@@ -1,0 +1,586 @@
+import CryptoKit
+import Foundation
+
+public struct CatalogSearchItem: Identifiable, Hashable, Sendable {
+    public var id: String
+    public var providerName: String
+    public var title: String
+    public var creator: String
+    public var year: Int?
+    public var genre: String
+    public var summary: String
+    public var identifierCode: String
+    public var numericMetric: Int?
+    public var price: Double?
+    public var externalURL: String
+    public var artworkURL: URL?
+
+    public init(
+        id: String = UUID().uuidString,
+        providerName: String,
+        title: String,
+        creator: String = "",
+        year: Int? = nil,
+        genre: String = "",
+        summary: String = "",
+        identifierCode: String = "",
+        numericMetric: Int? = nil,
+        price: Double? = nil,
+        externalURL: String = "",
+        artworkURL: URL? = nil
+    ) {
+        self.id = id
+        self.providerName = providerName
+        self.title = title
+        self.creator = creator
+        self.year = year
+        self.genre = genre
+        self.summary = summary
+        self.identifierCode = identifierCode
+        self.numericMetric = numericMetric
+        self.price = price
+        self.externalURL = externalURL
+        self.artworkURL = artworkURL
+    }
+}
+
+/// Safe, SSRF-hardened Online Catalog Auto-Fill Service supporting Zero-Key APIs,
+/// Keychain-backed Pro APIs (TMDB, Discogs, Google Books), and Declarative Custom JSON Endpoints.
+public struct CatalogService: Sendable {
+    private let cipher: SecretFieldCipher
+    private let policy: CurioPrivacyPolicy
+
+    public init(
+        cipher: SecretFieldCipher = SecretFieldCipher(),
+        policy: CurioPrivacyPolicy = .shared
+    ) {
+        self.cipher = cipher
+        self.policy = policy
+    }
+
+    public func search(
+        query: String,
+        category: CatalogCategory,
+        customConfig: CustomRESTCatalogConfig? = nil
+    ) async throws -> [CatalogSearchItem] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return [] }
+
+        if policy.isOfflineModeEnabled {
+            policy.recordOutboundAttempt(
+                host: "catalog-autofill",
+                method: "GET",
+                outcome: "Blocked (Offline Mode)",
+                wasBlocked: true
+            )
+            throw CurioSecurityError.offlineModeActive
+        }
+
+        switch category {
+        case .books:
+            if policy.isProviderEnabled(.googleBooks),
+               let gKey = cipher.loadAPIKey(for: .googleBooks),
+               let items = try? await searchGoogleBooks(query: trimmed, apiKey: gKey),
+               !items.isEmpty {
+                return items
+            }
+            guard policy.isProviderEnabled(.openLibrary) else {
+                throw CurioSecurityError.providerDisabled(CatalogProviderID.openLibrary.displayName)
+            }
+            return try await searchOpenLibrary(query: trimmed)
+
+        case .moviesAndTV:
+            if policy.isProviderEnabled(.tmdb),
+               let tmdbKey = cipher.loadAPIKey(for: .tmdb),
+               let items = try? await searchTMDB(query: trimmed, tokenOrKey: tmdbKey),
+               !items.isEmpty {
+                return items
+            }
+            guard policy.isProviderEnabled(.appleITunes) else {
+                throw CurioSecurityError.providerDisabled(CatalogProviderID.appleITunes.displayName)
+            }
+            return try await searchITunes(query: trimmed, media: "movie", entity: "movie", providerLabel: "Apple iTunes Movies")
+
+        case .musicAndVinyl:
+            if policy.isProviderEnabled(.discogs),
+               let discogsToken = cipher.loadAPIKey(for: .discogs),
+               let items = try? await searchDiscogs(query: trimmed, token: discogsToken),
+               !items.isEmpty {
+                return items
+            }
+            if policy.isProviderEnabled(.appleITunes),
+               let items = try? await searchITunes(query: trimmed, media: "music", entity: "album", providerLabel: "Apple Music / iTunes"),
+               !items.isEmpty {
+                return items
+            }
+            guard policy.isProviderEnabled(.musicBrainz) else {
+                throw CurioSecurityError.providerDisabled(CatalogProviderID.musicBrainz.displayName)
+            }
+            return try await searchMusicBrainz(query: trimmed)
+
+        case .videoGames, .generalWiki:
+            guard policy.isProviderEnabled(.wikipedia) else {
+                throw CurioSecurityError.providerDisabled(CatalogProviderID.wikipedia.displayName)
+            }
+            return try await searchWikipedia(query: trimmed)
+
+        case .customREST:
+            guard policy.isProviderEnabled(.customREST) else {
+                throw CurioSecurityError.providerDisabled(CatalogProviderID.customREST.displayName)
+            }
+            guard let customConfig, !customConfig.endpointTemplate.isEmpty else {
+                return []
+            }
+            return try await searchDeclarativeCustomREST(query: trimmed, config: customConfig)
+        }
+    }
+
+    /// Downloads cover art through `NetworkBoundaryGuard` and ingests it into `MediaVault`.
+    public func downloadAndIngestArtwork(
+        from url: URL,
+        into vault: MediaVault,
+        encryptionKey: SymmetricKey? = nil
+    ) async throws -> MediaReference {
+        var req = URLRequest(url: url)
+        req.setValue("Curio/1.0 (macOS; Native Collection Database)", forHTTPHeaderField: "User-Agent")
+        let (data, http) = try await NetworkBoundaryGuard.secureFetch(request: req, policy: policy)
+        guard (200..<300).contains(http.statusCode) else {
+            throw CurioSecurityError.unsafeURL("Artwork HTTP \(http.statusCode)")
+        }
+        return try vault.ingestImageData(
+            data,
+            originalFilename: url.lastPathComponent,
+            encryptionKeyForLockedCollection: encryptionKey
+        )
+    }
+
+    /// Maps a `CatalogSearchItem` onto any collection's `FieldDefinition` schema heuristically.
+    public static func applyCatalogItem(
+        _ item: CatalogSearchItem,
+        coverMedia: MediaReference?,
+        to fields: [FieldDefinition],
+        existingValues: [UUID: FieldValue] = [:]
+    ) -> [UUID: FieldValue] {
+        var values = existingValues
+        for field in fields where !field.kind.isComputed {
+            let lower = field.name.lowercased()
+            if field.isPrimaryTitle || lower == "title" || lower == "name" || lower == "album" {
+                values[field.id] = .text(item.title)
+                continue
+            }
+            if (field.isCoverImage || field.kind == .image), let coverMedia {
+                values[field.id] = .media(coverMedia)
+                continue
+            }
+            if lower.contains("author") || lower.contains("artist") || lower.contains("director") || lower.contains("creator") || lower.contains("developer") {
+                if field.kind == .text && !item.creator.isEmpty {
+                    values[field.id] = .text(item.creator)
+                }
+                continue
+            }
+            if lower.contains("year") || lower.contains("released") {
+                if let yr = item.year {
+                    if field.kind == .integer {
+                        values[field.id] = .integer(Int64(yr))
+                    } else if field.kind == .decimal {
+                        values[field.id] = .decimal(Double(yr))
+                    } else if field.kind == .text {
+                        values[field.id] = .text(String(yr))
+                    }
+                }
+                continue
+            }
+            if lower.contains("genre") || lower.contains("category") {
+                if !item.genre.isEmpty {
+                    values[field.id] = field.kind == .multiSelect
+                        ? .multiSelect([item.genre])
+                        : (field.kind == .select ? .select(item.genre) : .text(item.genre))
+                }
+                continue
+            }
+            if lower.contains("isbn") || lower.contains("barcode") || lower.contains("catalog") || lower.contains("sku") {
+                if !item.identifierCode.isEmpty && field.kind == .text {
+                    values[field.id] = .text(item.identifierCode)
+                }
+                continue
+            }
+            if lower.contains("page") || lower.contains("track") || lower.contains("runtime") {
+                if let metric = item.numericMetric {
+                    if field.kind == .integer {
+                        values[field.id] = .integer(Int64(metric))
+                    } else if field.kind == .decimal {
+                        values[field.id] = .decimal(Double(metric))
+                    }
+                }
+                continue
+            }
+            if (lower.contains("price") || lower.contains("value") || lower.contains("cost")),
+               let price = item.price,
+               (field.kind == .currency || field.kind == .decimal) {
+                values[field.id] = .decimal(price)
+                continue
+            }
+            if (lower.contains("note") || lower.contains("summary") || lower.contains("synopsis") || lower.contains("description")),
+               !item.summary.isEmpty,
+               (field.kind == .multilineText || field.kind == .text) {
+                values[field.id] = .text(item.summary)
+                continue
+            }
+            if field.kind == .url && !item.externalURL.isEmpty {
+                values[field.id] = .text(item.externalURL)
+            }
+        }
+        return values
+    }
+
+    // MARK: - Zero-Key Connectors
+
+    private func searchOpenLibrary(query: String) async throws -> [CatalogSearchItem] {
+        var comps = URLComponents(string: "https://openlibrary.org/search.json")!
+        comps.queryItems = [
+            URLQueryItem(name: "q", value: query),
+            URLQueryItem(name: "limit", value: "12")
+        ]
+        guard let url = comps.url else { return [] }
+        var req = URLRequest(url: url)
+        req.setValue("Curio/1.0 (macOS Collection Manager)", forHTTPHeaderField: "User-Agent")
+
+        let (data, _) = try await NetworkBoundaryGuard.secureFetch(request: req, policy: policy)
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let docs = root["docs"] as? [[String: Any]] else { return [] }
+
+        return docs.compactMap { doc in
+            guard let title = doc["title"] as? String, !title.isEmpty else { return nil }
+            let authors = (doc["author_name"] as? [String])?.joined(separator: ", ") ?? ""
+            let year = doc["first_publish_year"] as? Int
+            let pages = doc["number_of_pages_median"] as? Int
+            let isbn = (doc["isbn"] as? [String])?.first ?? ""
+            let subjects = (doc["subject"] as? [String])?.first ?? ""
+            let key = (doc["key"] as? String) ?? UUID().uuidString
+            let coverID = doc["cover_i"] as? Int
+            let coverURL = coverID.flatMap { URL(string: "https://covers.openlibrary.org/b/id/\($0)-L.jpg") }
+            return CatalogSearchItem(
+                id: key,
+                providerName: "OpenLibrary",
+                title: title,
+                creator: authors,
+                year: year,
+                genre: subjects,
+                identifierCode: isbn,
+                numericMetric: pages,
+                externalURL: key.hasPrefix("/") ? "https://openlibrary.org\(key)" : "",
+                artworkURL: coverURL
+            )
+        }
+    }
+
+    private func searchITunes(query: String, media: String, entity: String, providerLabel: String) async throws -> [CatalogSearchItem] {
+        var comps = URLComponents(string: "https://itunes.apple.com/search")!
+        comps.queryItems = [
+            URLQueryItem(name: "term", value: query),
+            URLQueryItem(name: "media", value: media),
+            URLQueryItem(name: "entity", value: entity),
+            URLQueryItem(name: "limit", value: "12")
+        ]
+        guard let url = comps.url else { return [] }
+        let (data, _) = try await NetworkBoundaryGuard.secureFetch(request: URLRequest(url: url), policy: policy)
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let results = root["results"] as? [[String: Any]] else { return [] }
+
+        return results.compactMap { item in
+            let title = (item["trackName"] as? String) ?? (item["collectionName"] as? String) ?? ""
+            guard !title.isEmpty else { return nil }
+            let creator = (item["artistName"] as? String) ?? ""
+            let genre = (item["primaryGenreName"] as? String) ?? ""
+            let desc = (item["longDescription"] as? String) ?? (item["shortDescription"] as? String) ?? ""
+            let releaseStr = (item["releaseDate"] as? String) ?? ""
+            let year = Int(releaseStr.prefix(4))
+            let count = (item["trackCount"] as? Int)
+            let price = (item["collectionPrice"] as? Double) ?? (item["trackPrice"] as? Double)
+            let viewURL = (item["trackViewUrl"] as? String) ?? (item["collectionViewUrl"] as? String) ?? ""
+            let artRaw = ((item["artworkUrl100"] as? String) ?? "")
+                .replacingOccurrences(of: "100x100bb", with: "600x600bb")
+            let artURL = artRaw.hasPrefix("https://") ? URL(string: artRaw) : nil
+
+            return CatalogSearchItem(
+                id: String((item["trackId"] as? Int) ?? (item["collectionId"] as? Int) ?? title.hashValue),
+                providerName: providerLabel,
+                title: title,
+                creator: creator,
+                year: year,
+                genre: genre,
+                summary: desc,
+                numericMetric: count,
+                price: price,
+                externalURL: viewURL,
+                artworkURL: artURL
+            )
+        }
+    }
+
+    private func searchMusicBrainz(query: String) async throws -> [CatalogSearchItem] {
+        var comps = URLComponents(string: "https://musicbrainz.org/ws/2/release")!
+        comps.queryItems = [
+            URLQueryItem(name: "query", value: query),
+            URLQueryItem(name: "fmt", value: "json"),
+            URLQueryItem(name: "limit", value: "10")
+        ]
+        guard let url = comps.url else { return [] }
+        var req = URLRequest(url: url)
+        req.setValue("Curio/1.0 (https://curiodb.app)", forHTTPHeaderField: "User-Agent")
+
+        let (data, _) = try await NetworkBoundaryGuard.secureFetch(request: req, policy: policy)
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let releases = root["releases"] as? [[String: Any]] else { return [] }
+
+        return releases.compactMap { rel in
+            guard let id = rel["id"] as? String,
+                  let title = rel["title"] as? String else { return nil }
+            let credits = (rel["artist-credit"] as? [[String: Any]])?.compactMap { $0["name"] as? String }.joined(separator: ", ") ?? ""
+            let dateStr = (rel["date"] as? String) ?? ""
+            let year = Int(dateStr.prefix(4))
+            let barcode = (rel["barcode"] as? String) ?? ""
+            let trackCount = rel["track-count"] as? Int
+            return CatalogSearchItem(
+                id: id,
+                providerName: "MusicBrainz",
+                title: title,
+                creator: credits,
+                year: year,
+                identifierCode: barcode,
+                numericMetric: trackCount,
+                externalURL: "https://musicbrainz.org/release/\(id)",
+                artworkURL: URL(string: "https://coverartarchive.org/release/\(id)/front-500")
+            )
+        }
+    }
+
+    private func searchWikipedia(query: String) async throws -> [CatalogSearchItem] {
+        var comps = URLComponents(string: "https://en.wikipedia.org/w/api.php")!
+        comps.queryItems = [
+            URLQueryItem(name: "action", value: "query"),
+            URLQueryItem(name: "generator", value: "search"),
+            URLQueryItem(name: "gsrsearch", value: query),
+            URLQueryItem(name: "gsrlimit", value: "10"),
+            URLQueryItem(name: "prop", value: "pageimages|extracts|info"),
+            URLQueryItem(name: "inprop", value: "url"),
+            URLQueryItem(name: "exintro", value: "1"),
+            URLQueryItem(name: "explaintext", value: "1"),
+            URLQueryItem(name: "exsentences", value: "3"),
+            URLQueryItem(name: "pithumbsize", value: "600"),
+            URLQueryItem(name: "format", value: "json")
+        ]
+        guard let url = comps.url else { return [] }
+        var req = URLRequest(url: url)
+        req.setValue("Curio/1.0 (macOS Collection Manager)", forHTTPHeaderField: "User-Agent")
+
+        let (data, _) = try await NetworkBoundaryGuard.secureFetch(request: req, policy: policy)
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let qObj = root["query"] as? [String: Any],
+              let pages = qObj["pages"] as? [String: [String: Any]] else { return [] }
+
+        return pages.values
+            .sorted { (($0["index"] as? Int) ?? 99) < (($1["index"] as? Int) ?? 99) }
+            .compactMap { page in
+                guard let title = page["title"] as? String else { return nil }
+                let extract = (page["extract"] as? String) ?? ""
+                let fullURL = (page["fullurl"] as? String) ?? ""
+                let thumb = ((page["thumbnail"] as? [String: Any])?["source"] as? String).flatMap {
+                    $0.hasPrefix("https://") ? URL(string: $0) : nil
+                }
+                return CatalogSearchItem(
+                    id: String((page["pageid"] as? Int) ?? title.hashValue),
+                    providerName: "Wikipedia",
+                    title: title,
+                    summary: extract,
+                    externalURL: fullURL,
+                    artworkURL: thumb
+                )
+            }
+    }
+
+    // MARK: - Keychain-Backed Pro Connectors
+
+    private func searchTMDB(query: String, tokenOrKey: String) async throws -> [CatalogSearchItem] {
+        var comps = URLComponents(string: "https://api.themoviedb.org/3/search/multi")!
+        var items = [URLQueryItem(name: "query", value: query)]
+        let isBearer = tokenOrKey.count > 45
+        if !isBearer {
+            items.append(URLQueryItem(name: "api_key", value: tokenOrKey))
+        }
+        comps.queryItems = items
+        guard let url = comps.url else { return [] }
+        var req = URLRequest(url: url)
+        if isBearer {
+            req.setValue("Bearer \(tokenOrKey)", forHTTPHeaderField: "Authorization")
+        }
+
+        let (data, _) = try await NetworkBoundaryGuard.secureFetch(request: req, policy: policy)
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let results = root["results"] as? [[String: Any]] else { return [] }
+
+        return results.compactMap { r in
+            let title = (r["title"] as? String) ?? (r["name"] as? String) ?? ""
+            guard !title.isEmpty else { return nil }
+            let dateStr = (r["release_date"] as? String) ?? (r["first_air_date"] as? String) ?? ""
+            let year = Int(dateStr.prefix(4))
+            let overview = (r["overview"] as? String) ?? ""
+            let poster = (r["poster_path"] as? String).flatMap { URL(string: "https://image.tmdb.org/t/p/w500\($0)") }
+            let mediaType = (r["media_type"] as? String)?.capitalized ?? "Film"
+            return CatalogSearchItem(
+                id: String((r["id"] as? Int) ?? title.hashValue),
+                providerName: "TMDB",
+                title: title,
+                year: year,
+                genre: mediaType,
+                summary: overview,
+                artworkURL: poster
+            )
+        }
+    }
+
+    private func searchDiscogs(query: String, token: String) async throws -> [CatalogSearchItem] {
+        var comps = URLComponents(string: "https://api.discogs.com/database/search")!
+        comps.queryItems = [
+            URLQueryItem(name: "q", value: query),
+            URLQueryItem(name: "type", value: "release"),
+            URLQueryItem(name: "per_page", value: "12")
+        ]
+        guard let url = comps.url else { return [] }
+        var req = URLRequest(url: url)
+        req.setValue("Discogs token=\(token)", forHTTPHeaderField: "Authorization")
+        req.setValue("Curio/1.0", forHTTPHeaderField: "User-Agent")
+
+        let (data, _) = try await NetworkBoundaryGuard.secureFetch(request: req, policy: policy)
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let results = root["results"] as? [[String: Any]] else { return [] }
+
+        return results.compactMap { r in
+            guard let fullTitle = r["title"] as? String else { return nil }
+            let parts = fullTitle.components(separatedBy: " - ")
+            let artist = parts.count > 1 ? parts[0] : ""
+            let album = parts.count > 1 ? parts.dropFirst().joined(separator: " - ") : fullTitle
+            let year: Int?
+            if let yInt = r["year"] as? Int { year = yInt }
+            else if let yStr = r["year"] as? String { year = Int(yStr) }
+            else { year = nil }
+            let genre = (r["genre"] as? [String])?.first ?? ""
+            let catno = (r["catno"] as? String) ?? ""
+            let cover = (r["cover_image"] as? String).flatMap { $0.hasPrefix("https://") ? URL(string: $0) : nil }
+            return CatalogSearchItem(
+                id: String((r["id"] as? Int) ?? fullTitle.hashValue),
+                providerName: "Discogs",
+                title: album,
+                creator: artist,
+                year: year,
+                genre: genre,
+                identifierCode: catno,
+                artworkURL: cover
+            )
+        }
+    }
+
+    private func searchGoogleBooks(query: String, apiKey: String) async throws -> [CatalogSearchItem] {
+        var comps = URLComponents(string: "https://www.googleapis.com/books/v1/volumes")!
+        comps.queryItems = [
+            URLQueryItem(name: "q", value: query),
+            URLQueryItem(name: "maxResults", value: "12"),
+            URLQueryItem(name: "key", value: apiKey)
+        ]
+        guard let url = comps.url else { return [] }
+        let (data, _) = try await NetworkBoundaryGuard.secureFetch(request: URLRequest(url: url), policy: policy)
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let items = root["items"] as? [[String: Any]] else { return [] }
+
+        return items.compactMap { item in
+            guard let info = item["volumeInfo"] as? [String: Any],
+                  let title = info["title"] as? String else { return nil }
+            let authors = (info["authors"] as? [String])?.joined(separator: ", ") ?? ""
+            let pubDate = (info["publishedDate"] as? String) ?? ""
+            let year = Int(pubDate.prefix(4))
+            let pages = info["pageCount"] as? Int
+            let desc = (info["description"] as? String) ?? ""
+            let cat = (info["categories"] as? [String])?.first ?? ""
+            let thumbRaw = ((info["imageLinks"] as? [String: Any])?["thumbnail"] as? String)?
+                .replacingOccurrences(of: "http://", with: "https://")
+            return CatalogSearchItem(
+                id: (item["id"] as? String) ?? UUID().uuidString,
+                providerName: "Google Books",
+                title: title,
+                creator: authors,
+                year: year,
+                genre: cat,
+                summary: desc,
+                numericMetric: pages,
+                externalURL: (info["infoLink"] as? String) ?? "",
+                artworkURL: thumbRaw.flatMap(URL.init(string:))
+            )
+        }
+    }
+
+    // MARK: - Declarative Custom HTTPS JSON Connector (Zero `eval()`)
+
+    public func searchDeclarativeCustomREST(
+        query: String,
+        config: CustomRESTCatalogConfig
+    ) async throws -> [CatalogSearchItem] {
+        guard let encodedQuery = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else {
+            return []
+        }
+        let expanded = config.endpointTemplate.replacingOccurrences(of: "{{query}}", with: encodedQuery)
+        guard let url = URL(string: expanded) else {
+            throw CurioSecurityError.unsafeURL("Malformed custom endpoint URL.")
+        }
+        let (data, _) = try await NetworkBoundaryGuard.secureFetch(request: URLRequest(url: url), policy: policy)
+        let json = try JSONSerialization.jsonObject(with: data)
+
+        let rawItems: [Any]
+        if config.resultsArrayPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            rawItems = (json as? [Any]) ?? []
+        } else {
+            rawItems = (Self.resolveJSONDotPath(config.resultsArrayPath, in: json) as? [Any]) ?? []
+        }
+
+        return rawItems.prefix(25).compactMap { entry in
+            let title = Self.stringAtDotPath(config.titlePath, in: entry)
+            guard !title.isEmpty else { return nil }
+            let subtitle = Self.stringAtDotPath(config.subtitlePath, in: entry)
+            let yrStr = Self.stringAtDotPath(config.yearPath, in: entry)
+            let desc = Self.stringAtDotPath(config.descriptionPath, in: entry)
+            let imgStr = Self.stringAtDotPath(config.imageURLPath, in: entry)
+            let imgURL = imgStr.hasPrefix("https://") ? URL(string: imgStr) : nil
+            return CatalogSearchItem(
+                providerName: config.name,
+                title: title,
+                creator: subtitle,
+                year: Int(yrStr.prefix(4)),
+                summary: desc,
+                artworkURL: imgURL
+            )
+        }
+    }
+
+    public static func resolveJSONDotPath(_ path: String, in object: Any) -> Any? {
+        let parts = path.split(separator: ".").map(String.init)
+        var current: Any? = object
+        for part in parts {
+            if let dict = current as? [String: Any] {
+                current = dict[part]
+            } else if let arr = current as? [Any], let idx = Int(part), idx >= 0, idx < arr.count {
+                current = arr[idx]
+            } else {
+                return nil
+            }
+        }
+        return current
+    }
+
+    public static func stringAtDotPath(_ path: String, in object: Any) -> String {
+        let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let val = resolveJSONDotPath(trimmed, in: object) else { return "" }
+        if let s = val as? String { return s }
+        if let n = val as? NSNumber { return n.stringValue }
+        if let arr = val as? [String] { return arr.joined(separator: ", ") }
+        return ""
+    }
+}

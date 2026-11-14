@@ -1,0 +1,69 @@
+{
+  "appPolicies" : {
+    "eula" : "",
+    "policies" : [
+      {
+        "locale" : "en_US",
+        "policyText" : "Curio stores your database locally on your Mac with zero tracking or cloud accounts.",
+        "policyURL" : "https://curiodb.app/privacy.html"
+      }
+    ]
+  },
+  "identifier" : "F9A2B112",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "12.99",
+      "familyShareable" : true,
+      "internalID" : "6739001002",
+      "localizations" : [
+        {
+          "description" : "Unlimited documents in every collection.",
+          "displayName" : "Curio Pro - Lifetime",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.curiodb.app.pro.lifetime",
+      "referenceName" : "Curio Pro - Lifetime",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_applicationInternalID" : "6739001000",
+    "_developerTeamID" : "52ZFU5Q53N",
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_storefront" : "USA",
+    "_storeKitErrors" : [
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Load Products"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Purchase"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Verification"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "App Store Sync"
+      }
+    ]
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}

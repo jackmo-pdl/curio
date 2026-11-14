@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Curio for Privacy — Local-First Offline Database &amp; Encrypted Vault for Mac</title>
+  <meta name="description" content="The zero-cloud Notion and Airtable alternative for macOS. 100% local SQLite database, Touch ID collection locks, CryptoKit AES-256-GCM secret fields, and zero telemetry.">
+  <link rel="canonical" href="https://curiodb.app/product/privacy-vault.html">
+  <link rel="icon" type="image/png" href="../assets/favicon.png">
+  <link rel="stylesheet" href="../assets/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a class="brand-link" href="../index.html">
+        <img src="../assets/app-icon.png" alt="Curio app icon" width="30" height="30">
+        <span>Curio</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <div class="nav-dropdown" data-open="false">
+          <button class="nav-dropdown-btn" type="button" data-dropdown-btn aria-expanded="false">
+            Product Pages <span aria-hidden="true">▾</span>
+          </button>
+          <div class="nav-dropdown-menu" role="menu">
+            <a class="dropdown-item" href="collectors.html"><strong>Collectors &amp; Media</strong><span>Books, vinyl, cinema &amp; auto-fill</span></a>
+            <a class="dropdown-item" href="privacy-vault.html"><strong>Privacy &amp; Zero-Cloud Vault</strong><span>Local SQLite, Touch ID &amp; secrets</span></a>
+            <a class="dropdown-item" href="automation-power.html"><strong>Power Users &amp; Automation</strong><span>Formulas, Shortcuts &amp; local API</span></a>
+            <a class="dropdown-item" href="inventory-assets.html"><strong>Home &amp; Studio Inventory</strong><span>Serial numbers, warranties &amp; rollups</span></a>
+          </div>
+        </div>
+        <a class="nav-link" href="../pricing.html">Pricing</a>
+        <a class="nav-link" href="../docs/index.html">Documentation</a>
+        <a class="nav-link" href="../about.html">About the Software</a>
+        <a class="nav-link" href="../download.html">Downloads</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme">◐</button>
+        <a class="btn btn-primary btn-sm" href="../download.html">Download Free</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="container">
+        <span class="eyebrow green">Privacy Nutrition Label: Data Not Collected</span>
+        <h1 class="display-hero" style="margin-top: 1rem;">Your personal database belongs<br>on your Mac, not our servers.</h1>
+        <p class="lead">
+          Curio has no sign-up screen, no cloud database, no analytics SDKs, and no telemetry. Everything lives in an auditable SQLite file on your Mac — protected by Touch ID and AES-256-GCM authenticated encryption.
+        </p>
+        <div class="hero-ctas">
+          <a class="btn btn-primary btn-lg" href="../download.html#dmg">Download Free .dmg</a>
+          <a class="btn btn-secondary btn-lg" href="https://apps.apple.com/app/curio/id6739001000?ppid=privacy-vault">View Privacy App Store Page</a>
+        </div>
+
+        <div class="window-frame">
+          <img src="../assets/screens/privacy-vault.png" width="1220" height="640" alt="Curio Touch ID private collection lock and verifiable local guarantees">
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="grid-3">
+          <div class="card">
+            <div class="icon-badge green">⛨</div>
+            <h3 class="card-title">Zero Possession Architecture</h3>
+            <p>Because Curio runs zero backend servers for user data, your personal records cannot be sold, mined for AI training, leaked in a cloud breach, or locked behind an expired login.</p>
+          </div>
+          <div class="card">
+            <div class="icon-badge indigo">⌘</div>
+            <h3 class="card-title">AES-256-GCM + AAD Secret Fields</h3>
+            <p>Store software license keys, recovery codes, or private IDs in <code>Secret</code> fields. Each value is encrypted with Apple CryptoKit using <code>(collectionID, fieldID)</code> as Authenticated Additional Data.</p>
+          </div>
+          <div class="card">
+            <div class="icon-badge">⎆</div>
+            <h3 class="card-title">Hardened Network &amp; Import Guards</h3>
+            <p>CSV exports neutralize spreadsheet formula-injection prefixes; catalog lookups use ephemeral cookie-free HTTPS sessions with RFC1918/loopback SSRF blocking.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-bottom" style="margin-top: 0; border-top: 0; padding-top: 0;">
+        <span>Copyright © 2026 Curio · <a href="../index.html">Home</a> · <a href="../pricing.html">Pricing</a> · <a href="../docs/index.html">Documentation</a> · <a href="../privacy.html">Privacy Policy</a></span>
+        <span>Paired with App Store Custom Product Page: <code>privacy-vault</code></span>
+      </div>
+    </div>
+  </footer>
+  <script src="../assets/app.js"></script>
+</body>
+</html>

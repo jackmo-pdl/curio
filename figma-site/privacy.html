@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy Policy — Curio for Mac</title>
+  <meta name="description" content="Curio Privacy Policy: Curio collects zero personal data, runs zero cloud servers for user collections, and includes zero analytics or tracking SDKs.">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a class="brand-link" href="index.html">
+        <img src="assets/app-icon.png" alt="Curio app icon" width="32" height="32">
+        <span>Curio</span>
+      </a>
+      <nav class="nav-tabs" aria-label="Site Sections">
+        <a class="nav-tab" href="index.html">Overview</a>
+        <a class="nav-tab" href="support.html">Support</a>
+        <a class="nav-tab active" href="privacy.html" aria-current="page">Privacy Policy</a>
+        <a class="nav-tab" href="terms.html">Terms</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="theme-btn" type="button" data-theme-toggle aria-label="Toggle light and dark appearance">◐</button>
+      </div>
+    </div>
+  </header>
+
+  <main style="flex: 1;">
+    <div class="container prose-wrap">
+      <div class="prose-header">
+        <span class="badge-pill">Effective Date: November 14, 2026</span>
+        <h1 class="prose-title">Privacy Policy</h1>
+        <p class="section-lead"><strong>Short version:</strong> Curio does not collect, transmit, store, or sell any of your personal data or database contents. Apple App Store Privacy Label: <strong>Data Not Collected</strong>.</p>
+      </div>
+
+      <div class="glass-card prose-section">
+        <h2>1. Local-Only Database Storage</h2>
+        <p>All collections, documents, custom fields, formulas, and attached images you create in Curio are stored exclusively on your Mac inside your local user container. Curio operates zero cloud servers for user databases and never uploads, syncs, or accesses your workspace.</p>
+      </div>
+
+      <div class="glass-card prose-section">
+        <h2>2. Zero Analytics, Telemetry, or Tracking</h2>
+        <p>Curio contains zero third-party analytics frameworks, crash-reporting trackers, advertising identifiers, or behavioral telemetry (<code>NSPrivacyTracking = false</code>). Curio does not track you across apps or websites.</p>
+      </div>
+
+      <div class="glass-card prose-section">
+        <h2>3. Biometrics, Encryption &amp; macOS Keychain</h2>
+        <p>When you lock a collection with Touch ID or store values inside an encrypted <code>Secret</code> field, biometric verification is performed locally by macOS <code>LocalAuthentication</code> and the Secure Enclave. Curio never accesses raw biometric data. Encryption keys and optional catalog API tokens are stored strictly in your local macOS Keychain (<code>kSecAttrAccessibleWhenUnlockedThisDeviceOnly</code>) and never leave your device.</p>
+      </div>
+
+      <div class="glass-card prose-section">
+        <h2>4. Optional Online Catalog Auto-Fill</h2>
+        <p>Offline Mode is enabled by default. Only when you explicitly initiate an <strong>Auto-Fill</strong> lookup (<code>⇧⌘K</code>) and confirm network access does your Mac send your search query directly over HTTPS—using an ephemeral, cookie-free session—to the public catalog provider you selected (such as OpenLibrary, Apple iTunes, MusicBrainz, Wikipedia, Discogs, TMDB, Google Books, or a custom HTTPS endpoint you configured). Those requests travel directly from your Mac to that provider under their respective privacy policies, never through a Curio server.</p>
+      </div>
+
+      <div class="glass-card prose-section">
+        <h2>5. In-App Purchases</h2>
+        <p>Purchases of <strong>Curio Pro - Lifetime</strong> (<code>com.curiodb.app.pro.lifetime</code>) on the Mac App Store are processed entirely by Apple Inc. via StoreKit 2. Curio never receives or stores your payment card or billing information.</p>
+      </div>
+
+      <div class="glass-card prose-section">
+        <h2>6. Contact</h2>
+        <p>If you have any questions about this Privacy Policy or Curio's security architecture, contact <a href="mailto:ryanmmcmillen@icloud.com">ryanmmcmillen@icloud.com</a>.</p>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Copyright © 2026 Curio. All rights reserved.</span>
+      <div class="footer-links">
+        <a href="index.html">Overview</a>
+        <a href="support.html">Support</a>
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="terms.html">Terms of Use</a>
+      </div>
+    </div>
+  </footer>
+  <script src="assets/site.js"></script>
+</body>
+</html>

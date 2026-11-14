@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Curio Documentation — User Guide, Formulas, Shortcuts &amp; Local API</title>
+  <meta name="description" content="Complete documentation for Curio on macOS: collections, sub-collections, 22 field types, AST formulas, relational backlinks, catalog auto-fill, spreadsheet sync, Siri Shortcuts, curio:// URLs, and the 127.0.0.1 JSON API.">
+  <link rel="canonical" href="https://curiodb.app/docs/">
+  <link rel="icon" type="image/png" href="../assets/favicon.png">
+  <link rel="stylesheet" href="../assets/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to documentation</a>
+
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a class="brand-link" href="../index.html">
+        <img src="../assets/app-icon.png" alt="Curio app icon" width="30" height="30">
+        <span>Curio</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <div class="nav-dropdown" data-open="false">
+          <button class="nav-dropdown-btn" type="button" data-dropdown-btn aria-expanded="false">
+            Product Pages <span aria-hidden="true">▾</span>
+          </button>
+          <div class="nav-dropdown-menu" role="menu">
+            <a class="dropdown-item" href="../product/collectors.html"><strong>Collectors &amp; Media</strong><span>Books, vinyl, cinema &amp; auto-fill</span></a>
+            <a class="dropdown-item" href="../product/privacy-vault.html"><strong>Privacy &amp; Zero-Cloud Vault</strong><span>Local SQLite, Touch ID &amp; secrets</span></a>
+            <a class="dropdown-item" href="../product/automation-power.html"><strong>Power Users &amp; Automation</strong><span>Formulas, Shortcuts &amp; local API</span></a>
+            <a class="dropdown-item" href="../product/inventory-assets.html"><strong>Home &amp; Studio Inventory</strong><span>Serial numbers, warranties &amp; rollups</span></a>
+          </div>
+        </div>
+        <a class="nav-link" href="../pricing.html">Pricing</a>
+        <a class="nav-link" href="index.html" aria-current="page">Documentation</a>
+        <a class="nav-link" href="../about.html">About the Software</a>
+        <a class="nav-link" href="../download.html">Downloads</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme">◐</button>
+        <a class="btn btn-primary btn-sm" href="../download.html">Download Free</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="container docs-layout">
+    <aside class="docs-sidebar" aria-label="Documentation Navigation">
+      <input id="docs-search-input" class="docs-search" type="search" placeholder="Filter docs… (press /)" aria-label="Filter documentation sections">
+
+      <div class="docs-nav-group">
+        <div class="docs-nav-title">Fundamentals</div>
+        <a class="docs-nav-link" href="#getting-started">Getting Started</a>
+        <a class="docs-nav-link" href="#collections">Collections &amp; Sub-Collections</a>
+        <a class="docs-nav-link" href="#fields">All 22 Field Types</a>
+        <a class="docs-nav-link" href="#views-charts">Explorer Views &amp; Swift Charts</a>
+      </div>
+
+      <div class="docs-nav-group">
+        <div class="docs-nav-title">Data &amp; Computation</div>
+        <a class="docs-nav-link" href="#relationships">Relationships &amp; Backlinks</a>
+        <a class="docs-nav-link" href="#formulas">Formulas &amp; Rollups Reference</a>
+        <a class="docs-nav-link" href="#catalog-autofill">Online Catalog Auto-Fill</a>
+        <a class="docs-nav-link" href="#spreadsheets">Spreadsheets, CSV &amp; Backups</a>
+      </div>
+
+      <div class="docs-nav-group">
+        <div class="docs-nav-title">Automation &amp; Security</div>
+        <a class="docs-nav-link" href="#shortcuts">Siri &amp; Apple Shortcuts (12)</a>
+        <a class="docs-nav-link" href="#url-schemes">URL Schemes (<code>curio://</code>)</a>
+        <a class="docs-nav-link" href="#local-api">Local 127.0.0.1 JSON API</a>
+        <a class="docs-nav-link" href="#security">Touch ID &amp; Secret Encryption</a>
+      </div>
+
+      <div class="docs-nav-group">
+        <div class="docs-nav-title">Reference</div>
+        <a class="docs-nav-link" href="#licensing">Curio Pro &amp; Licensing</a>
+        <a class="docs-nav-link" href="#keyboard-shortcuts">Keyboard Shortcuts</a>
+        <a class="docs-nav-link" href="#troubleshooting">FAQ &amp; Common Issues</a>
+      </div>
+    </aside>
+
+    <main id="main" class="docs-article">
+      <section id="getting-started">
+        <span class="eyebrow">Curio 2.4 Manual</span>
+        <h1 class="page-title" style="margin-top: 0.75rem; margin-bottom: 0.75rem;">Curio Documentation</h1>
+        <p class="lead">Everything you need to design collections, write cross-collection formulas, sync spreadsheets, and automate Curio on macOS.</p>
+
+        <h3>The 3-Column Liquid Glass Workspace</h3>
+        <p>Curio organizes your library into three calm, resizable columns:</p>
+        <ul>
+          <li><strong>Column 1 — Sidebar:</strong> Houses collapsible <em>Pinned</em> items (up to 6 quick-access documents plus <em>See All Pinned</em>), hierarchical <em>Collections</em> &amp; sub-collections, and Saved Views. Toggle anytime via the top-left sidebar button.</li>
+          <li><strong>Column 2 — Document List:</strong> Displays cards for the active collection with passive click-to-focus search (<code>⌘F</code>), optional customizable <em>Summary</em> rollups (collapsible or pinned to the bottom), and <code>+ New</code> document creation (<code>⌘N</code>).</li>
+          <li><strong>Column 3 — Document Detail:</strong> Opens automatically when you click a document (and closes cleanly when you click the active document again or press <code>⌥⌘I</code>). Renders grouped read-mode field cards separated by dividers, live computed values, clickable linked documents, and the document's 6-character <code>Short ID</code>.</li>
+        </ul>
+      </section>
+
+      <section id="collections">
+        <h2>Collections &amp; Sub-Collections</h2>
+        <h3>Creating a Collection</h3>
+        <p>Press <code>⇧⌘N</code> (or click <code>+</code> next to <em>Collections</em> in the sidebar) to open the two-step <strong>New Collection</strong> sheet. Start from a curated blueprint — such as <em>Personal Library</em>, <em>Vinyl Records</em>, <em>Subscriptions</em>, <em>Home Inventory</em>, or <em>Contacts / Authors</em> — or start from a blank schema. Choose from 20 SF Symbol badges and 11 color swatches.</p>
+
+        <h3>Adding, Moving &amp; Deleting Sub-Collections</h3>
+        <ul>
+          <li><strong>Add Sub-Collection:</strong> Right-click any collection in the sidebar and choose <em>New Sub-Collection…</em> to nest related schemas (for example, <em>Camera Bodies</em> and <em>Lenses</em> inside <em>Studio Gear</em>).</li>
+          <li><strong>Move Collection:</strong> Open <em>Edit Collection</em> from the collection menu (<code>⋯</code>) to reassign its parent folder or promote it back to the top level.</li>
+          <li><strong>Delete Collection:</strong> Choose <em>Delete Collection…</em> from the context menu. Because deletion removes the collection's schema and documents from your local SQLite file, export a CSV or JSON backup first if you may want an archive later.</li>
+        </ul>
+      </section>
+
+      <section id="fields">
+        <h2>All 22 Field Types &amp; Presentation Rules</h2>
+        <p>Press <code>⇧⌘F</code> (or choose <code>⋯ → Fields…</code>) to add, reorder, or configure fields on the active collection. Every field supports presentation attributes including <strong>Show in list</strong>, <strong>Style (Title / Detail)</strong>, <strong>Add divider after field</strong>, <strong>Hide if empty</strong>, <strong>Show caption</strong>, and <strong>Line limit</strong>.</p>
+
+        <table class="docs-table">
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th>Field Types</th>
+              <th>Storage &amp; Indexing Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Text &amp; Contact</strong></td>
+              <td><code>Text</code>, <code>Long Text</code>, <code>URL</code>, <code>Email</code>, <code>Phone</code>, <code>Short ID</code></td>
+              <td>Indexed in SQLite FTS5 for sub-millisecond full-text prefix search; 6-char alphanumeric <code>Short ID</code> can be regenerated anytime.</td>
+            </tr>
+            <tr>
+              <td><strong>Numbers &amp; Dates</strong></td>
+              <td><code>Integer</code>, <code>Decimal</code>, <code>Currency</code>, <code>Checkbox</code>, <code>Date</code>, <code>Star Rating</code></td>
+              <td>Composite B-tree numeric/epoch sort indexes for instant sorting, filtering, and Swift Charts aggregation.</td>
+            </tr>
+            <tr>
+              <td><strong>Lists &amp; Sets</strong></td>
+              <td><code>List Item</code> (Single Select), <code>Set</code> (Multi-Select), <code>Shared Picklists</code></td>
+              <td>Customizable color swatches per option; Shared Lists (<code>Collection → Lists…</code>) sync options across multiple collections.</td>
+            </tr>
+            <tr>
+              <td><strong>Media &amp; Vault</strong></td>
+              <td><code>Image / Cover Art</code>, <code>Secret</code></td>
+              <td>Images deduplicated by SHA-256 in <code>MediaVault</code>; <code>Secret</code> fields encrypted at rest with <code>AES-256-GCM</code> + AAD.</td>
+            </tr>
+            <tr>
+              <td><strong>Relational &amp; Computed</strong></td>
+              <td><code>Document</code>, <code>Documents</code>, <code>Inverse Relationship</code>, <code>Formula</code>, <code>Summary</code></td>
+              <td>Normalized <code>document_links</code> graph table with cycle-guarded AST formula and rollup evaluation.</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="views-charts">
+        <h2>Explorer Views &amp; Native Swift Charts</h2>
+        <p>Press <code>⇧⌘1</code> (or choose <code>Collection → Explorer &amp; Charts…</code>) to open the multi-mode Explorer for the active collection:</p>
+        <ul>
+          <li><strong>Table:</strong> Multi-column spreadsheet view with clickable column sorting, 120Hz column width dragging, and alternating row contrast.</li>
+          <li><strong>Gallery:</strong> Visual masonry/grid layout highlighting attached cover artwork and color badges.</li>
+          <li><strong>Kanban Board:</strong> Group documents into columns by any <code>List Item</code> status field with drag-and-drop status transitions.</li>
+          <li><strong>Swift Charts:</strong> Automatic accessible bar charts (with dashed average <code>RuleMark</code>), category distributions, and date timelines — also accessible directly from the <em>Explore Charts</em> button inside Column 2's Summary card.</li>
+        </ul>
+      </section>
+
+      <section id="relationships">
+        <h2>Cross-Collection Relationships &amp; Inverse Backlinks</h2>
+        <p>Connect collections together (e.g., <em>Books → Authors</em> or <em>Tasks → Projects</em>) using <code>Document</code> (single link) or <code>Documents</code> (multi-link) fields:</p>
+        <ol>
+          <li>Open <code>Fields…</code> (<code>⇧⌘F</code>), add a <strong>Document</strong> or <strong>Documents</strong> field, and choose the target collection.</li>
+          <li>Enable <strong>Add Inverse Relationship in Target Collection</strong> to automatically create the reciprocal backlink field on the target collection in one click.</li>
+          <li>When editing a document, use the searchable link picker popover — or type a new name to <strong>instant-create</strong> a linked record in the target collection without leaving your current sheet.</li>
+        </ol>
+      </section>
+
+      <section id="formulas">
+        <h2>Formulas &amp; Summary Rollups Reference</h2>
+        <p>Curio includes a deterministic, non-<code>eval</code> Abstract Syntax Tree (AST) formula evaluator with live syntax validation and output formatting (<code>Auto</code>, <code>Integer</code>, <code>Currency</code>, <code>Percent</code>).</p>
+
+        <h3>Referencing Fields &amp; Linked Collections</h3>
+        <pre><code># Same-document arithmetic
+{Current Value} - {Purchase Price}
+
+# Cross-collection dot-notation through a Document link
+{Logged Hours} * {Client.Hourly Rate}
+
+# Conditional status &amp; date countdowns
+IF(DAYS_UNTIL({Warranty Expires}) &lt; 30, "Renew Soon", "Active")</code></pre>
+
+        <h3>Supported Formula Functions</h3>
+        <table class="docs-table">
+          <thead>
+            <tr>
+              <th>Domain</th>
+              <th>Functions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Math</strong></td>
+              <td><code>ROUND(x, digits)</code>, <code>ABS(x)</code>, <code>MIN(a, b)</code>, <code>MAX(a, b)</code>, <code>CEIL(x)</code>, <code>FLOOR(x)</code>, <code>SQRT(x)</code>, <code>POW(base, exp)</code></td>
+            </tr>
+            <tr>
+              <td><strong>Logic</strong></td>
+              <td><code>IF(cond, then, else)</code>, <code>AND(a, b)</code>, <code>OR(a, b)</code>, <code>NOT(x)</code>, <code>EMPTY({Field})</code>, <code>COALESCE(a, b)</code></td>
+            </tr>
+            <tr>
+              <td><strong>Text &amp; Sets</strong></td>
+              <td><code>UPPER(s)</code>, <code>LOWER(s)</code>, <code>TRIM(s)</code>, <code>LEN(s)</code>, <code>CONCAT(a, b)</code>, <code>CONTAINS(s, sub)</code>, <code>INCLUDES({Tags}, "Mint")</code>, <code>COUNT_ITEMS({SetField})</code></td>
+            </tr>
+            <tr>
+              <td><strong>Dates &amp; Link Rollups</strong></td>
+              <td><code>DAYS_UNTIL({Date})</code>, <code>DATE_DIFF({End}, {Start}, "days")</code>, <code>YEAR({Date})</code>, <code>LINK_SUM</code>, <code>LINK_AVG</code>, <code>LINK_MIN</code>, <code>LINK_MAX</code>, <code>LINK_COUNT</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="catalog-autofill">
+        <h2>Online Catalog Auto-Fill</h2>
+        <p>Press <code>⇧⌘K</code> (or open <code>⌘K</code> Command Palette and switch to <em>Auto-Fill</em>) to query online catalogs over ephemeral, cookie-free HTTPS:</p>
+        <ul>
+          <li><strong>Zero-Configuration Providers:</strong> <em>OpenLibrary</em> (Books &amp; ISBNs), <em>iTunes / Apple Media</em> (Music, Movies, Podcasts, Apps), <em>MusicBrainz</em> (Releases &amp; Artists), and <em>Wikipedia</em> (Reference summaries &amp; images).</li>
+          <li><strong>Optional API Token Providers:</strong> Add your personal <em>Discogs</em>, <em>TMDB</em>, or <em>Google Books</em> API token in <code>Settings → Catalog API Keys</code> (stored strictly in macOS Keychain).</li>
+          <li><strong>Custom HTTPS JSON Mapper:</strong> Point Curio at any public HTTPS JSON endpoint using dot-path field mappings (e.g., <code>data.items.0.title</code>) — 100% declarative and App Store compliant.</li>
+        </ul>
+      </section>
+
+      <section id="spreadsheets">
+        <h2>Spreadsheets, CSV Import &amp; Workspace Backups</h2>
+        <ul>
+          <li><strong>Import CSV/TSV as New Collection (<code>⇧⌘I</code>):</strong> Automatically infers column types, neutralizes formula-injection prefixes, and creates a structured collection.</li>
+          <li><strong>Two-Way Clipboard Upsert Sync (<code>⇧⌘C</code> / <code>⌥⌘V</code>):</strong> Copy the active collection straight into Apple Numbers, Excel, or Google Sheets. Edit rows in bulk and press <code>⌥⌘V</code> in Curio — rows matching an existing <code>Short ID</code>, <code>UUID</code>, or Primary Title update cleanly in place while new rows are appended.</li>
+          <li><strong>Single-Prompt Export (<code>⇧⌘E</code> or <code>Settings → Spreadsheets, Import &amp; Export</code>):</strong> Export any collection as Excel UTF-8 BOM <code>.csv</code>, <code>.tsv</code>, <code>.md</code> Markdown Table, or <code>.json</code> records — or export a complete single-file Workspace Backup archive.</li>
+        </ul>
+      </section>
+
+      <section id="shortcuts">
+        <h2>Siri &amp; Apple Shortcuts (12 Native Actions)</h2>
+        <p>Open <strong>Settings → Siri &amp; Apple Shortcuts</strong> to add 1-click signed starter shortcuts or build custom workflows in macOS Shortcuts:</p>
+        <ol>
+          <li><strong>Add Document</strong> — Create a record with named field key/value pairs.</li>
+          <li><strong>Auto-Fill Document from Online Catalog</strong> — Search OpenLibrary, Discogs, TMDB, or iTunes and insert the top match with cover art.</li>
+          <li><strong>Find Documents</strong> — Filter and sort any collection with structured criteria.</li>
+          <li><strong>Get Document Field or JSON</strong> — Polymorphic action returning any field value (including live Formulas &amp; Summary Rollups!) or full JSON.</li>
+          <li><strong>Update Document</strong> — Modify fields on an existing record by Short ID or UUID.</li>
+          <li><strong>Calculate Collection Summary</strong> — Compute live Sum, Average, Min, Max, or Count across a collection.</li>
+          <li><strong>Sync Spreadsheet into Collection</strong> — Upsert CSV/TSV text directly from Shortcuts.</li>
+          <li><strong>Export Collection to Spreadsheet</strong> — Output CSV, TSV, Markdown, or JSON to downstream actions.</li>
+          <li><strong>Create Collection</strong>, <strong>Open Collection</strong>, <strong>Open Document</strong>, and <strong>Delete Document</strong>.</li>
+        </ol>
+      </section>
+
+      <section id="url-schemes">
+        <h2>URL Schemes (<code>curio://</code>) &amp; Deep Linking</h2>
+        <p>Reference any Curio collection or document from Apple Notes, Reminders, Things, OmniFocus, or Obsidian:</p>
+        <pre><code># Open a specific document by 6-char Short ID or UUID
+curio://document?id=DN65FH
+
+# Open a collection by name or ID
+curio://collection?name=Vinyl%20Records
+
+# Filter a collection immediately
+curio://search?collection=Personal%20Library&amp;q=Herbert
+
+# Create a new document via URL parameters
+curio://add?collection=Subscriptions&amp;title=Apple%20Music&amp;Amount=10.99&amp;pinned=true
+
+# Activate a Direct .dmg Pro license in 1 click
+curio://activate?license=CURIO1....</code></pre>
+      </section>
+
+      <section id="local-api">
+        <h2>Opt-In Local <code>127.0.0.1</code> Data Bridge API</h2>
+        <p>Disabled by default. When enabled in <strong>Settings → Data Queries &amp; Local API</strong>, Curio binds an HTTP listener strictly to loopback <code>127.0.0.1</code> (never exposed to LAN/Wi-Fi), protected by a 192-bit Keychain Bearer token verified in constant time with <code>HMAC-SHA256</code> and browser <code>Origin</code> anti-CSRF rejection. Locked collections and <code>Secret</code> fields are never exposed over the bridge.</p>
+        <pre><code>curl -s -H "Authorization: Bearer curio_sk_YOUR_KEYCHAIN_TOKEN" \
+  "http://127.0.0.1:49152/v1/collections" | jq .</code></pre>
+      </section>
+
+      <section id="security">
+        <h2>Touch ID Locks &amp; AES-256-GCM Secret Fields</h2>
+        <ul>
+          <li><strong>Touch ID Collection Lock:</strong> Toggle <em>Protect with password / Touch ID</em> on any collection. Locked collections require <code>LocalAuthentication</code> owner verification before viewing or editing, and are excluded from global search, Shortcuts, and the Local API while locked.</li>
+          <li><strong>Encrypted Secret Fields:</strong> Add a <code>Secret</code> field for API keys, PINs, or recovery phrases. Values are encrypted with 256-bit <code>CryptoKit.AES.GCM</code> binding <code>collectionID:fieldID</code> as Authenticated Additional Data (AAD) so ciphertext cannot be replayed across fields or collections, and are automatically stripped from CSV exports.</li>
+        </ul>
+      </section>
+
+      <section id="licensing">
+        <h2>Curio Pro, App Store IAP &amp; Direct <code>.dmg</code> Licensing</h2>
+        <p>Both editions of Curio include unlimited collections and up to <strong>100 documents per collection</strong> for free forever. To unlock unlimited documents per collection ($12.99 one-time, zero subscriptions):</p>
+        <ul>
+          <li><strong>Mac App Store Edition:</strong> Open <code>Settings → Curio Pro</code> and click <strong>Unlock Lifetime Pro — $12.99</strong> (or <strong>Restore Purchase</strong> on additional Macs; supports Apple Family Sharing).</li>
+          <li><strong>Direct <code>.dmg</code> Edition:</strong> Purchase your license key at <a href="../pricing.html#checkout">curiodb.app/pricing</a>, then click the <code>curio://activate</code> link on your receipt or paste your <code>CURIO1.…</code> key into <code>Settings → Curio Pro</code>. Your Ed25519-signed license is verified locally via CryptoKit and stored in macOS Keychain — requiring zero ongoing internet access.</li>
+        </ul>
+      </section>
+
+      <section id="keyboard-shortcuts">
+        <h2>Keyboard Shortcuts Reference</h2>
+        <table class="docs-table">
+          <thead>
+            <tr><th>Shortcut</th><th>Action</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>⌘N</code> / <code>⇧⌘N</code></td><td>New Document / New Collection</td></tr>
+            <tr><td><code>⌘E</code> / <code>⌘D</code></td><td>Edit Selected Document / Duplicate Document</td></tr>
+            <tr><td><code>⌘F</code> / <code>⌘K</code></td><td>Filter Active Collection / Global Search Palette</td></tr>
+            <tr><td><code>⇧⌘K</code></td><td>Online Catalog Auto-Fill</td></tr>
+            <tr><td><code>⇧⌘F</code> / <code>⇧⌘1</code></td><td>Manage Fields / Open Explorer &amp; Swift Charts</td></tr>
+            <tr><td><code>⌥⌘I</code> / <code>⌘[</code></td><td>Toggle Right Detail Column / Navigate Back</td></tr>
+            <tr><td><code>⇧⌘C</code> / <code>⌥⌘V</code></td><td>Copy TSV for Numbers &amp; Excel / Paste &amp; Upsert Spreadsheet Rows</td></tr>
+            <tr><td><code>⇧⌘I</code> / <code>⇧⌘E</code></td><td>Import CSV as Collection / Export Active Collection as CSV</td></tr>
+            <tr><td><code>⌥⌘Z</code></td><td>Restore Last Deleted Document</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="troubleshooting" style="border-bottom: 0;">
+        <h2>FAQ &amp; Common Issues</h2>
+        <h3>Where is my Curio database stored on disk?</h3>
+        <p>Direct <code>.dmg</code> builds store your SQLite database and deduplicated media inside <code>~/Library/Application Support/Curio/</code> (sandboxed Mac App Store builds use <code>~/Library/Containers/com.curiodb.app/Data/Library/Application Support/Curio/</code>). Back up your entire library anytime via <code>File → Export Full Workspace Backup (.json)…</code> or Time Machine.</p>
+
+        <h3>Why didn't Apple Shortcuts show Curio actions immediately after moving the app?</h3>
+        <p>Keep a single copy of <code>Curio.app</code> inside <code>/Applications/Curio.app</code> and launch it once after installing so macOS <code>LaunchServices</code> and <code>linkd</code> register the 12 embedded <code>AppIntents</code> actions.</p>
+
+        <h3>Why were only 100 rows imported from a large CSV?</h3>
+        <p>The Free Tier supports up to 100 documents per collection so you can test every feature without time limits. Unlocking <strong>Curio Pro</strong> ($12.99 once) removes the 100-row cap immediately — re-run <em>Sync Spreadsheet into Active Collection</em> and all remaining rows will upsert cleanly without duplicating the first 100.</p>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-bottom" style="margin-top: 0; border-top: 0; padding-top: 0;">
+        <span>Copyright © 2026 Curio · <a href="../index.html">Home</a> · <a href="../pricing.html">Pricing</a> · <a href="../download.html">Downloads</a> · <a href="../privacy.html">Privacy</a></span>
+        <span>Press <code>/</code> anytime to filter documentation</span>
+      </div>
+    </div>
+  </footer>
+  <script src="../assets/app.js"></script>
+</body>
+</html>

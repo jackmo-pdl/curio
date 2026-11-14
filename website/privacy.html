@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy Policy — Curio for Mac</title>
+  <meta name="description" content="Curio Privacy Policy: Curio collects zero personal data, runs zero cloud servers for user collections, and includes zero analytics or tracking SDKs.">
+  <link rel="canonical" href="https://curiodb.app/privacy.html">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a class="brand-link" href="index.html">
+        <img src="assets/app-icon.png" alt="Curio app icon" width="30" height="30">
+        <span>Curio</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a class="nav-link" href="index.html">Home</a>
+        <a class="nav-link" href="pricing.html">Pricing</a>
+        <a class="nav-link" href="docs/index.html">Documentation</a>
+        <a class="nav-link" href="download.html">Downloads</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme">◐</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" style="padding: 3.5rem 1.5rem 5rem; max-width: 780px;">
+    <span class="eyebrow green">Effective Date: November 13, 2026</span>
+    <h1 class="page-title" style="margin-top: 0.85rem;">Privacy Policy</h1>
+    <p class="lead" style="margin-top: 0.9rem;">Short version: <strong>Curio does not collect, transmit, store, or sell any of your personal data or database contents.</strong></p>
+
+    <div class="docs-article" style="margin-top: 2.5rem;">
+      <section>
+        <h2>1. Local-Only Database Storage</h2>
+        <p>All collections, documents, fields, formulas, and attached images you create in Curio are stored locally on your Mac inside your user folder (<code>~/Library/Application Support/Curio</code>, or its sandbox container on Mac App Store builds). Curio operates zero cloud servers for user databases and never uploads your workspace.</p>
+      </section>
+
+      <section>
+        <h2>2. Zero Analytics, Telemetry, or Tracking</h2>
+        <p>Curio contains zero third-party analytics SDKs, crash-reporting trackers, advertising identifiers, or behavioral telemetry (<code>NSPrivacyTracking = false</code>; Apple App Store Privacy Nutrition Label: <strong>Data Not Collected</strong>).</p>
+      </section>
+
+      <section>
+        <h2>3. Biometrics &amp; Encryption Keys</h2>
+        <p>When you lock a collection with Touch ID or encrypt a <code>Secret</code> field, biometric authentication is handled exclusively by macOS <code>LocalAuthentication</code> and the Secure Enclave. Encryption keys and optional API tokens are stored solely in your local macOS Keychain (<code>kSecAttrAccessibleWhenUnlockedThisDeviceOnly</code>) and are never transmitted off your device.</p>
+      </section>
+
+      <section>
+        <h2>4. Optional Online Catalog Auto-Fill</h2>
+        <p>Only when you explicitly initiate an <em>Online Catalog Auto-Fill</em> search (`⌘K`), your Mac sends your search query directly over HTTPS (using an ephemeral, cookie-free session) to the public catalog provider you selected (such as OpenLibrary, iTunes, MusicBrainz, Wikipedia, Discogs, TMDB, Google Books, or a custom HTTPS endpoint you configured). Those requests go directly from your Mac to that provider under their respective privacy policies, never through a Curio server.</p>
+      </section>
+
+      <section style="border-bottom: 0;">
+        <h2>5. Purchases &amp; Licensing</h2>
+        <p><strong>Mac App Store Edition:</strong> In-App Purchases (`com.curiodb.app.pro.lifetime`) are processed entirely by Apple Inc. via StoreKit 2; Curio never receives your payment card details.<br>
+        <strong>Direct .dmg Website Edition:</strong> When purchasing a Direct <code>.dmg</code> license online, payment processing is handled by our PCI-compliant payment processor (e.g., Stripe), and your email address is used strictly to issue your cryptographically signed <code>CURIO1-…</code> license receipt.</p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-bottom" style="margin-top: 0; border-top: 0; padding-top: 0;">
+        <span>Copyright © 2026 Curio · <a href="index.html">Home</a> · <a href="terms.html">Terms of Use</a></span>
+      </div>
+    </div>
+  </footer>
+  <script src="assets/app.js"></script>
+</body>
+</html>

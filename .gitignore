@@ -1,0 +1,41 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Xcode & Swift Package Manager
+build/
+dist/
+DerivedData/
+*.xcworkspace/xcuserdata/
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+.build/
+.swiftpm/
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Signing, Certificates & Local Secrets (NEVER commit)
+.env
+.env.*
+*.pem
+*.p8
+*.p12
+*.cer
+*.certSigningRequest
+*.mobileprovision
+*.provisionprofile
+
+# Local Reference Docs, Notes & Scratch Files
+*.pdf
+* - Help.html
+App Review Edits/
+logos/
+task_plan.md
+findings.md
+progress.md
+website/workers/.dev.vars
+website/workers/node_modules/
+node_modules/
