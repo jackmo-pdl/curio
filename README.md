@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="website/assets/app-icon.png" width="96" height="96" alt="Curio App Icon">
+  <img src="Curio/Assets.xcassets/AppIcon.appiconset/icon_256x256.png" width="96" height="96" alt="Curio App Icon">
 </p>
 
 <h1 align="center">Curio for Mac</h1>
