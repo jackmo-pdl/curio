@@ -204,7 +204,11 @@ public enum SpreadsheetBridgeCodec {
     ) -> String {
         let exportableFields = fields
             .sorted { $0.sortOrder < $1.sortOrder }
-            .filter { $0.kind != .secret && $0.kind != .image }
+            .filter {
+                $0.kind != .secret
+                    && $0.kind != .image
+                    && !($0.kind == .group && ($0.configuration.groupItemKind == .secret || $0.configuration.groupItemKind == .image))
+            }
 
         let sep = String(delimiter)
         var headers: [String] = []
@@ -256,7 +260,11 @@ public enum SpreadsheetBridgeCodec {
     ) -> String {
         let exportableFields = fields
             .sorted { $0.sortOrder < $1.sortOrder }
-            .filter { $0.kind != .secret && $0.kind != .image }
+            .filter {
+                $0.kind != .secret
+                    && $0.kind != .image
+                    && !($0.kind == .group && ($0.configuration.groupItemKind == .secret || $0.configuration.groupItemKind == .image))
+            }
 
         var headers = includeShortID ? ["Short ID"] : []
         headers.append(contentsOf: exportableFields.map { escapeMarkdownCell($0.name) })
@@ -295,13 +303,25 @@ public enum SpreadsheetBridgeCodec {
                 let targetFields = context.fieldsByCollection[target.collectionID] ?? []
                 return target.primaryTitle(fields: targetFields)
             }.joined(separator: "; ")
+        case .group:
+            if field.configuration.groupItemKind == .secret || field.configuration.groupItemKind == .image {
+                return ""
+            }
+            if field.configuration.groupItemKind == .documentReference {
+                let linked = FormulaAndSummaryEngine.resolveLinkedDocuments(for: field, on: doc, in: context)
+                return linked.map { target in
+                    let targetFields = context.fieldsByCollection[target.collectionID] ?? []
+                    return target.primaryTitle(fields: targetFields)
+                }.joined(separator: " • ")
+            }
+            return (doc.values[field.id] ?? .empty).scrubbedForPlaintextExport.formatted(for: field)
         case .formula, .summary:
             let computed = FormulaAndSummaryEngine.evaluateField(field, for: doc, in: context)
             return computed.formatted(for: field)
         case .secret, .image:
             return ""
         default:
-            return (doc.values[field.id] ?? .empty).stringValue
+            return (doc.values[field.id] ?? .empty).scrubbedForPlaintextExport.stringValue
         }
     }
 
@@ -315,7 +335,7 @@ public enum SpreadsheetBridgeCodec {
     ) -> Data {
         let sortedFields = fields
             .sorted { $0.sortOrder < $1.sortOrder }
-            .filter { $0.kind != .secret }
+            .filter { $0.kind != .secret && !($0.kind == .group && $0.configuration.groupItemKind == .secret) }
 
         let iso = ISO8601DateFormatter()
         let rows: [[String: Any]] = documents.map { doc in
@@ -337,6 +357,26 @@ public enum SpreadsheetBridgeCodec {
                             "shortID": target.shortID,
                             "title": target.primaryTitle(fields: tf)
                         ]
+                    }
+                case .group:
+                    if field.configuration.groupItemKind == .documentReference {
+                        let linked = FormulaAndSummaryEngine.resolveLinkedDocuments(for: field, on: doc, in: context)
+                        fieldDict[field.name] = linked.map { target in
+                            let tf = context.fieldsByCollection[target.collectionID] ?? []
+                            return [
+                                "shortID": target.shortID,
+                                "title": target.primaryTitle(fields: tf)
+                            ]
+                        }
+                    } else if case .group(let items) = doc.values[field.id]?.scrubbedForPlaintextExport {
+                        fieldDict[field.name] = items.filter { !$0.isEmpty }.map { item -> Any in
+                            if case .media(let ref) = item {
+                                return ref.originalFilename
+                            }
+                            return jsonPrimitive(for: item, iso: iso)
+                        }
+                    } else {
+                        fieldDict[field.name] = [Any]()
                     }
                 case .image:
                     if case .media(let ref) = doc.values[field.id] {
@@ -386,6 +426,12 @@ public enum SpreadsheetBridgeCodec {
             return id.uuidString
         case .documentRefs(let ids):
             return ids.map(\.uuidString)
+        case .group(let items):
+            return items.compactMap { item -> Any? in
+                if case .secret = item { return nil }
+                if item.isEmpty { return nil }
+                return jsonPrimitive(for: item, iso: iso)
+            }
         }
     }
 
@@ -661,6 +707,27 @@ public enum SpreadsheetBridgeCodec {
                 resolveTargetDocumentID($0, targetCollectionID: field.configuration.targetCollectionID, in: context)
             }
             return ids.isEmpty ? .empty : .documentRefs(ids)
+
+        case .group:
+            let itemField = field.syntheticGroupItemField()
+            if itemField.kind == .secret || itemField.kind == .image {
+                return .empty
+            }
+            let rawParts: [String]
+            if trimmed.contains("•") {
+                rawParts = trimmed.components(separatedBy: "•")
+            } else if trimmed.contains(";") {
+                rawParts = trimmed.components(separatedBy: ";")
+            } else {
+                rawParts = [trimmed]
+            }
+            let parsedItems = rawParts
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+                .map { resolveIncomingFieldValue($0, for: itemField, in: context) }
+                .filter { !$0.isEmpty }
+            guard !parsedItems.isEmpty else { return .empty }
+            return .group(field.normalizedGroupItems(from: .group(parsedItems)))
 
         default:
             return FieldValue.parseCSVCell(trimmed, as: field.kind)

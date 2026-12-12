@@ -3,15 +3,42 @@ import CurioCore
 import Foundation
 import UniformTypeIdentifiers
 
+// MARK: - Cross-Platform Host Store Resolution (macOS + iOS/iPadOS)
+
 @MainActor
-private func unlockedShortcutsStore() throws -> WorkspaceStore {
-    guard CurioPrivacyPolicy.shared.allowAppleShortcutsAccess else {
-        throw CurioSecurityError.externalAccessDisabled("Apple Shortcuts & Siri")
+private func resolveShortcutsHostStore() throws -> any CurioShortcutsHostStore {
+    #if os(macOS)
+    let env = CurioAppEnvironment.shared
+    if env.activeStore !== env.store || CurioShortcutsRuntimeRegistry.shared.activeStore == nil {
+        CurioShortcutsRuntimeRegistry.shared.activeStore = env.activeStore
     }
-    return CurioAppEnvironment.shared.activeStore
+    #else
+    if CurioShortcutsRuntimeRegistry.shared.activeStore == nil {
+        CurioShortcutsRuntimeRegistry.shared.activeStore = MobileWorkspaceStore.shared
+    }
+    #endif
+    return try CurioShortcutsRuntimeRegistry.shared.requireAuthorizedStore()
 }
 
-// MARK: - 1. AppEntities (Collections & Documents with Native Shortcuts Pickers)
+/// Strips any incoming `Key = Value` assignment targeting an encrypted `.secret` field.
+@MainActor
+private func stripSecretFieldAssignments(
+    _ rawAssignments: [String: String],
+    fields: [FieldDefinition]
+) -> [String: String] {
+    guard !rawAssignments.isEmpty else { return [:] }
+    let secretNames = Set(
+        fields
+            .filter { $0.kind == .secret }
+            .map { $0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+    )
+    guard !secretNames.isEmpty else { return rawAssignments }
+    return rawAssignments.filter { key, _ in
+        !secretNames.contains(key.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+    }
+}
+
+// MARK: - 1. Privacy-Hardened AppEntities (Zero Spotlight/Biome Donation + Blind Alias Tokens)
 
 public struct CurioCollectionEntity: AppEntity, Identifiable, Sendable {
     public static let typeDisplayRepresentation = TypeDisplayRepresentation(
@@ -20,10 +47,16 @@ public struct CurioCollectionEntity: AppEntity, Identifiable, Sendable {
     )
     public static let defaultQuery = CurioCollectionEntityQuery()
 
+    /// Never donate collection metadata to CoreSpotlight, Siri Biome, or system search indexes.
+    public static var isEligibleForSearch: Bool { false }
+
     public let id: UUID
 
     @Property(title: "Name")
     public var name: String
+
+    @Property(title: "Blind Alias Code")
+    public var aliasCode: String
 
     @Property(title: "Document Count")
     public var documentCount: Int
@@ -34,11 +67,30 @@ public struct CurioCollectionEntity: AppEntity, Identifiable, Sendable {
     @Property(title: "Deep Link URL")
     public var deepLinkURL: URL?
 
-    public init(id: UUID, name: String, documentCount: Int, iconName: String) {
+    private let useBlindAlias: Bool
+    private let requiresBiometricsPrompt: Bool
+
+    public init(
+        id: UUID,
+        name: String,
+        documentCount: Int,
+        iconName: String,
+        aliasCode: String? = nil,
+        useBlindAlias: Bool = CurioPrivacyPolicy.shared.useBlindShortcutAliases,
+        requiresBiometricsPrompt: Bool = false
+    ) {
         self.id = id
+        self.useBlindAlias = useBlindAlias
+        self.requiresBiometricsPrompt = requiresBiometricsPrompt
+        let resolvedAlias: String = {
+            let trimmed = aliasCode?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return trimmed.isEmpty ? CollectionSchema.defaultShortcutsAliasCode(for: id) : trimmed
+        }()
+        self.aliasCode = resolvedAlias
         self.name = name
         self.documentCount = documentCount
         self.iconName = iconName
+
         var comps = URLComponents()
         comps.scheme = "curio"
         comps.host = "collection"
@@ -46,10 +98,53 @@ public struct CurioCollectionEntity: AppEntity, Identifiable, Sendable {
         self.deepLinkURL = comps.url
     }
 
+    @MainActor
+    public static func from(
+        collection col: CollectionSchema,
+        in store: any CurioShortcutsHostStore,
+        policy: CurioPrivacyPolicy = .shared
+    ) -> CurioCollectionEntity {
+        let blind = policy.useBlindShortcutAliases
+        let unlocked = store.shortcutsIsCollectionUnlocked(col)
+        let count = unlocked ? store.shortcutsDocuments(in: col.id).count : 0
+        let displayLabel = col.shortcutsDisplayTitle(useBlindAlias: blind)
+        return CurioCollectionEntity(
+            id: col.id,
+            name: displayLabel,
+            documentCount: count,
+            iconName: col.iconName,
+            aliasCode: col.shortcutsAliasCode,
+            useBlindAlias: blind,
+            requiresBiometricsPrompt: col.effectiveShortcutsPolicy == .requireBiometrics || !unlocked
+        )
+    }
+
     public var displayRepresentation: DisplayRepresentation {
-        DisplayRepresentation(
-            title: "\(name)",
-            subtitle: "\(documentCount) document\(documentCount == 1 ? "" : "s")",
+        let serializedTitle: String
+        if useBlindAlias {
+            if aliasCode.uppercased().hasPrefix("COLLECTION ") {
+                serializedTitle = aliasCode
+            } else {
+                serializedTitle = "Collection \(aliasCode)"
+            }
+        } else {
+            serializedTitle = name
+        }
+
+        let subtitleText: String
+        if requiresBiometricsPrompt {
+            subtitleText = useBlindAlias
+                ? "Requires Biometrics • \(aliasCode)"
+                : "\(documentCount) document\(documentCount == 1 ? "" : "s") • Requires Biometrics • \(aliasCode)"
+        } else if useBlindAlias {
+            subtitleText = "\(documentCount) document\(documentCount == 1 ? "" : "s") • \(aliasCode)"
+        } else {
+            subtitleText = "\(documentCount) document\(documentCount == 1 ? "" : "s") • \(aliasCode)"
+        }
+
+        return DisplayRepresentation(
+            title: "\(serializedTitle)",
+            subtitle: "\(subtitleText)",
             image: .init(systemName: iconName)
         )
     }
@@ -60,49 +155,60 @@ public struct CurioCollectionEntityQuery: EntityStringQuery {
 
     @MainActor
     public func entities(for identifiers: [UUID]) async throws -> [CurioCollectionEntity] {
-        let store = try unlockedShortcutsStore()
-        let idSet = Set(identifiers)
-        return store.collections
-            .filter { idSet.contains($0.id) && store.isCollectionUnlocked($0) }
-            .map { col in
-                CurioCollectionEntity(
-                    id: col.id,
-                    name: col.name,
-                    documentCount: store.totalDocumentCount(in: col.id),
-                    iconName: col.iconName
-                )
-            }
+        let store = try resolveShortcutsHostStore()
+        let eligibleByID = Dictionary(
+            uniqueKeysWithValues: store.shortcutsEligibleCollections().map { ($0.id, $0) }
+        )
+        return identifiers.compactMap { id in
+            guard let col = eligibleByID[id] else { return nil }
+            return CurioCollectionEntity.from(collection: col, in: store)
+        }
     }
 
     @MainActor
     public func entities(matching string: String) async throws -> [CurioCollectionEntity] {
-        let store = try unlockedShortcutsStore()
-        let q = string.trimmingCharacters(in: .whitespacesAndNewlines)
-        return store.collections
-            .filter { store.isCollectionUnlocked($0) && (q.isEmpty || $0.name.localizedCaseInsensitiveContains(q)) }
-            .map { col in
-                CurioCollectionEntity(
-                    id: col.id,
-                    name: col.name,
-                    documentCount: store.totalDocumentCount(in: col.id),
-                    iconName: col.iconName
-                )
+        let store = try resolveShortcutsHostStore()
+        let eligible = store.shortcutsEligibleCollections()
+        let rawQuery = string.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !rawQuery.isEmpty else {
+            return eligible.map { CurioCollectionEntity.from(collection: $0, in: store) }
+        }
+
+        let strippedToken = rawQuery.replacingOccurrences(
+            of: "^collection\\s+",
+            with: "",
+            options: [.regularExpression, .caseInsensitive]
+        )
+
+        var orderedMatches: [CollectionSchema] = []
+        var seenIDs = Set<UUID>()
+
+        for candidateToken in [rawQuery, strippedToken] where !candidateToken.isEmpty {
+            if let direct = store.shortcutsFindCollection(matching: candidateToken),
+               seenIDs.insert(direct.id).inserted {
+                orderedMatches.append(direct)
             }
+        }
+
+        for col in eligible where !seenIDs.contains(col.id) {
+            let matchesUUID = col.id.uuidString.localizedCaseInsensitiveContains(strippedToken)
+            let matchesAlias = col.shortcutsAliasCode.localizedCaseInsensitiveContains(strippedToken)
+            let matchesName = col.name.localizedCaseInsensitiveContains(strippedToken)
+            if matchesUUID || matchesAlias || matchesName {
+                seenIDs.insert(col.id)
+                orderedMatches.append(col)
+            }
+        }
+
+        return orderedMatches.map { CurioCollectionEntity.from(collection: $0, in: store) }
     }
 
     @MainActor
     public func suggestedEntities() async throws -> [CurioCollectionEntity] {
-        let store = try unlockedShortcutsStore()
-        return store.collections
-            .filter { store.isCollectionUnlocked($0) }
-            .map { col in
-                CurioCollectionEntity(
-                    id: col.id,
-                    name: col.name,
-                    documentCount: store.totalDocumentCount(in: col.id),
-                    iconName: col.iconName
-                )
-            }
+        let store = try resolveShortcutsHostStore()
+        return store.shortcutsEligibleCollections().map {
+            CurioCollectionEntity.from(collection: $0, in: store)
+        }
     }
 }
 
@@ -112,6 +218,9 @@ public struct CurioDocumentEntity: AppEntity, Identifiable, Sendable {
         numericFormat: "\(placeholder: .int) documents"
     )
     public static let defaultQuery = CurioDocumentEntityQuery()
+
+    /// Never donate private document titles or field values to CoreSpotlight or Siri Biome.
+    public static var isEligibleForSearch: Bool { false }
 
     public let id: UUID
 
@@ -136,6 +245,8 @@ public struct CurioDocumentEntity: AppEntity, Identifiable, Sendable {
     @Property(title: "Deep Link URL")
     public var deepLinkURL: URL?
 
+    private let useBlindAlias: Bool
+
     public init(
         id: UUID,
         title: String,
@@ -143,9 +254,11 @@ public struct CurioDocumentEntity: AppEntity, Identifiable, Sendable {
         collectionName: String,
         isPinned: Bool,
         summaryText: String,
-        fieldsJSON: String
+        fieldsJSON: String,
+        useBlindAlias: Bool = CurioPrivacyPolicy.shared.useBlindShortcutAliases
     ) {
         self.id = id
+        self.useBlindAlias = useBlindAlias
         self.title = title
         self.shortID = shortID
         self.collectionName = collectionName
@@ -156,31 +269,68 @@ public struct CurioDocumentEntity: AppEntity, Identifiable, Sendable {
     }
 
     @MainActor
-    public static func from(document: DocumentRecord, in store: WorkspaceStore) -> CurioDocumentEntity {
-        let col = store.collections.first(where: { $0.id == document.collectionID })
-        let fields = store.fieldsByCollection[document.collectionID] ?? []
-        let jsonData = col.map {
-            SpreadsheetBridgeCodec.encodeJSONRecordsData(
-                collection: $0,
-                fields: fields,
-                documents: [document],
-                context: store.formulaContext
-            )
-        } ?? Data("[]".utf8)
+    public static func from(
+        document: DocumentRecord,
+        in store: any CurioShortcutsHostStore,
+        policy: CurioPrivacyPolicy = .shared
+    ) -> CurioDocumentEntity {
+        let blind = policy.useBlindShortcutAliases
+        let col = store.shortcutsCollection(id: document.collectionID)
+        let safeFields = store.shortcutsFields(for: document.collectionID).filter { $0.kind != .secret }
+        let collectionLabel = col?.shortcutsDisplayTitle(useBlindAlias: blind) ?? "Curio"
+
+        // Least-privilege output: when Blind Shortcut Aliases are enabled, never dump all document fields
+        // into `summaryText` or `fieldsJSON` automatically — workflows use `Get Document Field` explicitly.
+        let resolvedSummary: String
+        let resolvedJSON: String
+        if blind {
+            resolvedSummary = ""
+            resolvedJSON = "{}"
+        } else {
+            resolvedSummary = store.shortcutsFormattedDocumentSummary(for: document)
+            let jsonData = col.map {
+                SpreadsheetBridgeCodec.encodeJSONRecordsData(
+                    collection: $0,
+                    fields: safeFields,
+                    documents: [document],
+                    context: store.shortcutsFormulaContext()
+                )
+            } ?? Data("[]".utf8)
+            resolvedJSON = String(data: jsonData, encoding: .utf8) ?? "[]"
+        }
+
         return CurioDocumentEntity(
             id: document.id,
-            title: document.primaryTitle(fields: fields),
+            title: document.primaryTitle(fields: safeFields),
             shortID: document.shortID,
-            collectionName: col?.name ?? "Curio",
+            collectionName: collectionLabel,
             isPinned: document.isFavorite,
-            summaryText: store.formattedDocumentSummaryText(for: document),
-            fieldsJSON: String(data: jsonData, encoding: .utf8) ?? "[]"
+            summaryText: resolvedSummary,
+            fieldsJSON: resolvedJSON,
+            useBlindAlias: blind
+        )
+    }
+
+    fileprivate static func blindPlaceholder(
+        for document: DocumentRecord,
+        in collection: CollectionSchema
+    ) -> CurioDocumentEntity {
+        CurioDocumentEntity(
+            id: document.id,
+            title: "Document \(document.shortID)",
+            shortID: document.shortID,
+            collectionName: collection.shortcutsDisplayTitle(useBlindAlias: true),
+            isPinned: false,
+            summaryText: "",
+            fieldsJSON: "{}",
+            useBlindAlias: true
         )
     }
 
     public var displayRepresentation: DisplayRepresentation {
-        DisplayRepresentation(
-            title: "\(title)",
+        let serializedTitle = useBlindAlias ? "Document \(shortID)" : title
+        return DisplayRepresentation(
+            title: "\(serializedTitle)",
             subtitle: "\(collectionName) • \(shortID)",
             image: .init(systemName: isPinned ? "pin.fill" : "doc.text")
         )
@@ -192,43 +342,96 @@ public struct CurioDocumentEntityQuery: EntityStringQuery {
 
     @MainActor
     public func entities(for identifiers: [UUID]) async throws -> [CurioDocumentEntity] {
-        let store = try unlockedShortcutsStore()
+        let store = try resolveShortcutsHostStore()
+        let eligibleByID = Dictionary(
+            uniqueKeysWithValues: store.shortcutsEligibleCollections().map { ($0.id, $0) }
+        )
         return identifiers.compactMap { id -> CurioDocumentEntity? in
-            guard let doc = store.documentsByID[id],
-                  let col = store.collections.first(where: { $0.id == doc.collectionID }),
-                  store.isCollectionUnlocked(col) else {
+            guard let doc = store.shortcutsDocument(id: id),
+                  let col = eligibleByID[doc.collectionID] else {
                 return nil
             }
-            return CurioDocumentEntity.from(document: doc, in: store)
+            if store.shortcutsIsCollectionUnlocked(col) && col.effectiveShortcutsPolicy == .allowed {
+                return CurioDocumentEntity.from(document: doc, in: store)
+            }
+            // Return zero-knowledge placeholder during parameter resolution so `perform()` can run
+            // `authorizeShortcutsAccess(to:actionName:)` and prompt Touch ID / Face ID before reading fields.
+            return CurioDocumentEntity.blindPlaceholder(for: doc, in: col)
         }
     }
 
     @MainActor
     public func entities(matching string: String) async throws -> [CurioDocumentEntity] {
-        let store = try unlockedShortcutsStore()
-        let q = string.trimmingCharacters(in: .whitespacesAndNewlines)
-        let unlockedColIDs = Set(store.collections.filter { store.isCollectionUnlocked($0) }.map(\.id))
+        let store = try resolveShortcutsHostStore()
+        let eligible = store.shortcutsEligibleCollections()
+        let rawQuery = string.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        let matches = store.orderedDocumentIDs.compactMap { id -> DocumentRecord? in
-            guard let doc = store.documentsByID[id], unlockedColIDs.contains(doc.collectionID) else { return nil }
-            guard !q.isEmpty else { return doc }
-            if doc.shortID.localizedCaseInsensitiveContains(q) { return doc }
-            let fields = store.fieldsByCollection[doc.collectionID] ?? []
-            if doc.primaryTitle(fields: fields).localizedCaseInsensitiveContains(q) { return doc }
-            return nil
+        let strippedToken = rawQuery
+            .replacingOccurrences(of: "^document\\s+", with: "", options: [.regularExpression, .caseInsensitive])
+            .replacingOccurrences(of: "^doc-", with: "", options: [.regularExpression, .caseInsensitive])
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+
+        var matches: [CurioDocumentEntity] = []
+        var seenIDs = Set<UUID>()
+
+        if !strippedToken.isEmpty,
+           let direct = store.shortcutsFindDocument(matching: strippedToken, in: nil),
+           let col = eligible.first(where: { $0.id == direct.collectionID }),
+           seenIDs.insert(direct.id).inserted {
+            if store.shortcutsIsCollectionUnlocked(col) && col.effectiveShortcutsPolicy == .allowed {
+                matches.append(CurioDocumentEntity.from(document: direct, in: store))
+            } else {
+                matches.append(CurioDocumentEntity.blindPlaceholder(for: direct, in: col))
+            }
         }
-        return matches.prefix(50).map { CurioDocumentEntity.from(document: $0, in: store) }
+
+        for col in eligible {
+            let isUnlockedAllowed = store.shortcutsIsCollectionUnlocked(col) && col.effectiveShortcutsPolicy == .allowed
+            let safeFields = isUnlockedAllowed
+                ? store.shortcutsFields(for: col.id).filter { $0.kind != .secret }
+                : []
+
+            for doc in store.shortcutsDocuments(in: col.id) where !seenIDs.contains(doc.id) {
+                if rawQuery.isEmpty {
+                    guard isUnlockedAllowed else { continue }
+                    seenIDs.insert(doc.id)
+                    matches.append(CurioDocumentEntity.from(document: doc, in: store))
+                } else {
+                    let matchesID = doc.id.uuidString.localizedCaseInsensitiveContains(strippedToken)
+                        || doc.shortID.localizedCaseInsensitiveContains(strippedToken)
+                    let matchesTitle = isUnlockedAllowed
+                        && doc.primaryTitle(fields: safeFields).localizedCaseInsensitiveContains(rawQuery)
+                    if matchesID || matchesTitle {
+                        seenIDs.insert(doc.id)
+                        if isUnlockedAllowed {
+                            matches.append(CurioDocumentEntity.from(document: doc, in: store))
+                        } else {
+                            matches.append(CurioDocumentEntity.blindPlaceholder(for: doc, in: col))
+                        }
+                    }
+                }
+                if matches.count >= 50 {
+                    return matches
+                }
+            }
+        }
+        return matches
     }
 
     @MainActor
     public func suggestedEntities() async throws -> [CurioDocumentEntity] {
-        let store = try unlockedShortcutsStore()
-        let unlockedColIDs = Set(store.collections.filter { store.isCollectionUnlocked($0) }.map(\.id))
-        return store.orderedDocumentIDs
-            .compactMap { store.documentsByID[$0] }
-            .filter { unlockedColIDs.contains($0.collectionID) }
-            .prefix(25)
-            .map { CurioDocumentEntity.from(document: $0, in: store) }
+        let store = try resolveShortcutsHostStore()
+        var suggestions: [CurioDocumentEntity] = []
+        for col in store.shortcutsEligibleCollections()
+        where col.effectiveShortcutsPolicy == .allowed && store.shortcutsIsCollectionUnlocked(col) {
+            for doc in store.shortcutsDocuments(in: col.id) {
+                suggestions.append(CurioDocumentEntity.from(document: doc, in: store))
+                if suggestions.count >= 25 {
+                    return suggestions
+                }
+            }
+        }
+        return suggestions
     }
 }
 
@@ -309,9 +512,22 @@ public enum CurioShortcutTemplateChoice: String, AppEnum, Sendable {
         .expenses: "Expenses & Receipts",
         .contacts: "Contacts & CRM"
     ]
+
+    public var templateID: String? {
+        switch self {
+        case .customBlank: return nil
+        case .subscriptions: return "subscriptions"
+        case .books: return "books"
+        case .movies: return "movies"
+        case .music: return "vinyl"
+        case .inventory: return "inventory"
+        case .expenses: return "expenses"
+        case .contacts: return "contacts"
+        }
+    }
 }
 
-// MARK: - 3. Cohesive, High-Power Curio Shortcuts Actions
+// MARK: - 3. Cross-Platform, Privacy-Gated Curio Shortcuts Actions (All 12 Intents)
 
 /// 1. Quick Add Document (replaces multi-step Create + Set Field chains with a single clean action).
 public struct CurioAddDocumentIntent: AppIntent {
@@ -320,6 +536,7 @@ public struct CurioAddDocumentIntent: AppIntent {
         "Creates a new document in a Curio collection. Supports setting multiple typed fields at once via Key = Value lines or JSON.",
         categoryName: "Documents"
     )
+    public static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
 
     @Parameter(title: "Collection")
     public var collection: CurioCollectionEntity
@@ -359,29 +576,41 @@ public struct CurioAddDocumentIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<CurioDocumentEntity> & ProvidesDialog {
-        let store = try unlockedShortcutsStore()
-        let assignments = SpreadsheetBridgeCodec.parseKeyValueAssignments(fieldsInput ?? "")
-        let doc = try store.createDocumentWithNamedFields(
-            in: collection.id,
+        let store = try resolveShortcutsHostStore()
+        guard let col = store.shortcutsCollection(id: collection.id) else {
+            throw CurioSecurityError.vaultLocked
+        }
+        try await store.authorizeShortcutsAccess(to: col, actionName: "Add Document")
+
+        let fields = store.shortcutsFields(for: col.id)
+        let rawAssignments = SpreadsheetBridgeCodec.parseKeyValueAssignments(fieldsInput ?? "")
+        let safeAssignments = stripSecretFieldAssignments(rawAssignments, fields: fields)
+
+        let doc = try store.shortcutsCreateDocument(
+            in: col.id,
             primaryTitle: title,
-            namedFields: assignments,
+            namedFields: safeAssignments,
             isPinned: isPinned
         )
         let entity = CurioDocumentEntity.from(document: doc, in: store)
+        let blind = CurioPrivacyPolicy.shared.useBlindShortcutAliases
+        let docLabel = blind ? "Document \(doc.shortID)" : "\"\(entity.title)\""
+        let colLabel = col.shortcutsDisplayTitle(useBlindAlias: blind)
         return .result(
             value: entity,
-            dialog: "Added \"\(entity.title)\" to \(collection.name)."
+            dialog: "Added \(docLabel) to \(colLabel)."
         )
     }
 }
 
-/// 2. Auto-Fill Document from Online Catalog (exclusive Curio superpower: ISBN / Book / Movie / Album / Topic -> Rich Document + Cover Art).
+/// 2. Auto-Fill Document from Online Catalog (ISBN / Book / Movie / Album / Topic -> Rich Document + Cover Art).
 public struct CurioAutoFillCatalogIntent: AppIntent {
     public static let title: LocalizedStringResource = "Auto-Fill Document from Online Catalog"
     public static let description = IntentDescription(
         "Searches OpenLibrary, iTunes, MusicBrainz, TMDB, Discogs, Google Books, or Wikipedia and automatically creates a rich document with cover art.",
         categoryName: "Documents"
     )
+    public static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
 
     @Parameter(title: "Collection")
     public var collection: CurioCollectionEntity
@@ -395,47 +624,42 @@ public struct CurioAutoFillCatalogIntent: AppIntent {
 
     public init() {}
 
+    public init(collection: CurioCollectionEntity, searchQuery: String) {
+        self.collection = collection
+        self.searchQuery = searchQuery
+    }
+
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<CurioDocumentEntity> & ProvidesDialog {
-        let store = try unlockedShortcutsStore()
-        guard let col = store.collections.first(where: { $0.id == collection.id }),
-              store.isCollectionUnlocked(col) else {
-            throw CurioSecurityError.authenticationCancelled
+        let store = try resolveShortcutsHostStore()
+        guard let col = store.shortcutsCollection(id: collection.id) else {
+            throw CurioSecurityError.vaultLocked
         }
-        let results = try await store.catalogService.search(
-            query: searchQuery,
-            category: col.catalogCategory,
-            customConfig: col.customCatalogConfig
-        )
-        guard let best = results.first else {
-            let fallback = try store.createDocumentWithNamedFields(
-                in: col.id,
-                primaryTitle: searchQuery,
-                namedFields: [:],
-                isPinned: false
-            )
-            let entity = CurioDocumentEntity.from(document: fallback, in: store)
-            return .result(value: entity, dialog: "No online match found; added \"\(entity.title)\" to \(col.name).")
-        }
+        try await store.authorizeShortcutsAccess(to: col, actionName: "Auto-Fill from Catalog")
 
-        store.selectCollection(col.id, recordHistory: false)
-        await store.importCatalogItem(best)
-        let created = store.primarySelectedDocument ?? store.visibleDocuments.last!
+        let created = try await store.shortcutsAutoFillDocument(
+            in: col.id,
+            query: searchQuery
+        )
         let entity = CurioDocumentEntity.from(document: created, in: store)
+        let blind = CurioPrivacyPolicy.shared.useBlindShortcutAliases
+        let docLabel = blind ? "Document \(created.shortID)" : "\"\(entity.title)\""
+        let colLabel = col.shortcutsDisplayTitle(useBlindAlias: blind)
         return .result(
             value: entity,
-            dialog: "Auto-filled \"\(entity.title)\" from \(best.providerName) into \(col.name)."
+            dialog: "Auto-filled \(docLabel) into \(colLabel)."
         )
     }
 }
 
-/// 3. Find & Filter Documents (one fast FTS5 action replacing 4-step query chains).
+/// 3. Find & Filter Documents (one fast action replacing multi-step query chains).
 public struct CurioFindDocumentsIntent: AppIntent {
     public static let title: LocalizedStringResource = "Find Documents"
     public static let description = IntentDescription(
-        "Searches documents using Curio's instant full-text index, optionally scoped to a collection or pinned status.",
+        "Searches documents using Curio's instant index, optionally scoped to a collection or pinned status.",
         categoryName: "Search & Read"
     )
+    public static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
 
     @Parameter(title: "Search Query", default: "")
     public var query: String
@@ -473,42 +697,69 @@ public struct CurioFindDocumentsIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<[CurioDocumentEntity]> {
-        let store = try unlockedShortcutsStore()
-        let unlockedColIDs = Set(store.collections.filter { store.isCollectionUnlocked($0) }.map(\.id))
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let clampedLimit = max(1, min(500, limit))
+        let store = try resolveShortcutsHostStore()
+        let targetCollections: [CollectionSchema]
 
-        var candidates = store.orderedDocumentIDs.compactMap { id -> DocumentRecord? in
-            guard let doc = store.documentsByID[id], unlockedColIDs.contains(doc.collectionID) else { return nil }
-            if let targetCol = collection, doc.collectionID != targetCol.id { return nil }
-            if pinnedOnly && !doc.isFavorite { return nil }
-            return doc
+        if let targetColEntity = collection {
+            guard let col = store.shortcutsCollection(id: targetColEntity.id) else {
+                throw CurioSecurityError.vaultLocked
+            }
+            try await store.authorizeShortcutsAccess(to: col, actionName: "Find Documents")
+            targetCollections = [col]
+        } else {
+            targetCollections = store.shortcutsEligibleCollections().filter {
+                $0.effectiveShortcutsPolicy == .allowed && store.shortcutsIsCollectionUnlocked($0)
+            }
+            CurioPrivacyPolicy.shared.recordShortcutsActivity(
+                actionName: "Find Documents",
+                targetLabel: "Eligible Collections (\(targetCollections.count))",
+                status: "Allowed"
+            )
         }
 
-        if !trimmed.isEmpty {
-            let lower = trimmed.lowercased()
-            candidates = candidates.filter { doc in
-                if doc.shortID.lowercased() == lower { return true }
-                let fields = store.fieldsByCollection[doc.collectionID] ?? []
-                if doc.primaryTitle(fields: fields).lowercased().contains(lower) { return true }
-                return fields.contains { f in
-                    store.displayString(for: f, on: doc).lowercased().contains(lower)
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let strippedShortToken = trimmed
+            .replacingOccurrences(of: "^document\\s+", with: "", options: [.regularExpression, .caseInsensitive])
+            .replacingOccurrences(of: "^doc-", with: "", options: [.regularExpression, .caseInsensitive])
+            .lowercased()
+        let lowerQuery = trimmed.lowercased()
+        let clampedLimit = max(1, min(500, limit))
+
+        var results: [CurioDocumentEntity] = []
+        for col in targetCollections {
+            let safeFields = store.shortcutsFields(for: col.id).filter { $0.kind != .secret }
+            for doc in store.shortcutsDocuments(in: col.id) {
+                if pinnedOnly && !doc.isFavorite { continue }
+
+                if !lowerQuery.isEmpty {
+                    let matchesID = doc.shortID.lowercased() == strippedShortToken
+                        || doc.id.uuidString.lowercased() == strippedShortToken
+                    let matchesTitle = doc.primaryTitle(fields: safeFields).lowercased().contains(lowerQuery)
+                    let matchesField = safeFields.contains { field in
+                        store.shortcutsDisplayString(for: field, on: doc).lowercased().contains(lowerQuery)
+                    }
+                    guard matchesID || matchesTitle || matchesField else { continue }
+                }
+
+                results.append(CurioDocumentEntity.from(document: doc, in: store))
+                if results.count >= clampedLimit {
+                    return .result(value: results)
                 }
             }
         }
 
-        let entities = candidates.prefix(clampedLimit).map { CurioDocumentEntity.from(document: $0, in: store) }
-        return .result(value: entities)
+        return .result(value: results)
     }
 }
 
-/// 4. Unified Get Document Field or JSON (replaces 15+ separate GetValue* actions in Collections Database!).
+/// 4. Unified Least-Privilege Get Document Field or JSON (logs exact accessed field in Shortcuts Activity Audit Log).
 public struct CurioGetDocumentValueIntent: AppIntent {
     public static let title: LocalizedStringResource = "Get Document Field or JSON"
     public static let description = IntentDescription(
-        "Reads any field value (including live Formulas and Rollups) from a document, or returns all fields as clean JSON when Field Name is blank.",
+        "Reads any non-secret field value (including live Formulas and Rollups) from a document, or returns non-secret fields as JSON when Field Name is blank.",
         categoryName: "Search & Read"
     )
+    public static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
 
     @Parameter(title: "Document")
     public var document: CurioDocumentEntity
@@ -532,30 +783,65 @@ public struct CurioGetDocumentValueIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<String> {
-        let store = try unlockedShortcutsStore()
-        guard let doc = store.documentsByID[document.id],
-              let col = store.collections.first(where: { $0.id == doc.collectionID }),
-              store.isCollectionUnlocked(col) else {
-            throw CurioSecurityError.authenticationCancelled
+        let store = try resolveShortcutsHostStore()
+        guard let doc = store.shortcutsDocument(id: document.id),
+              let col = store.shortcutsCollection(id: doc.collectionID) else {
+            throw CurioSecurityError.vaultLocked
         }
-        let fields = store.fieldsByCollection[col.id] ?? []
+
         let trimmedField = fieldName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let actionLabel = trimmedField.isEmpty ? "Get Document JSON" : "Get Document Field (\(trimmedField))"
+        try await store.authorizeShortcutsAccess(to: col, actionName: actionLabel)
+
+        let allFields = store.shortcutsFields(for: col.id)
+        let safeFields = allFields.filter { $0.kind != .secret }
+        let blind = CurioPrivacyPolicy.shared.useBlindShortcutAliases
+        let targetAuditPrefix = blind
+            ? "\(col.shortcutsDisplayTitle(useBlindAlias: true)) • Document \(doc.shortID)"
+            : "\(col.name) • \(doc.primaryTitle(fields: safeFields))"
 
         if trimmedField.isEmpty {
+            CurioPrivacyPolicy.shared.recordShortcutsActivity(
+                actionName: "Get Document JSON",
+                targetLabel: "\(targetAuditPrefix) [All Non-Secret Fields]",
+                status: "Read JSON"
+            )
             let jsonData = SpreadsheetBridgeCodec.encodeJSONRecordsData(
                 collection: col,
-                fields: fields,
+                fields: safeFields,
                 documents: [doc],
-                context: store.formulaContext
+                context: store.shortcutsFormulaContext()
             )
             return .result(value: String(data: jsonData, encoding: .utf8) ?? "{}")
         }
 
-        guard let field = fields.first(where: { $0.name.caseInsensitiveCompare(trimmedField) == .orderedSame }),
-              field.kind != .secret else {
+        if let rawMatch = allFields.first(where: { $0.name.caseInsensitiveCompare(trimmedField) == .orderedSame }) {
+            guard rawMatch.kind != .secret else {
+                CurioPrivacyPolicy.shared.recordShortcutsActivity(
+                    actionName: "Get Document Field",
+                    targetLabel: "\(targetAuditPrefix) [\(rawMatch.name)]",
+                    status: "Blocked (Secret Field Redacted)"
+                )
+                return .result(value: "")
+            }
+            CurioPrivacyPolicy.shared.recordShortcutsActivity(
+                actionName: "Get Document Field",
+                targetLabel: "\(targetAuditPrefix) [\(rawMatch.name)]",
+                status: "Read Field"
+            )
+            return .result(value: store.shortcutsDisplayString(for: rawMatch, on: doc))
+        }
+
+        switch trimmedField.lowercased() {
+        case "short id", "shortid":
+            return .result(value: doc.shortID)
+        case "uuid", "id":
+            return .result(value: doc.id.uuidString)
+        case "title":
+            return .result(value: doc.primaryTitle(fields: safeFields))
+        default:
             return .result(value: "")
         }
-        return .result(value: store.displayString(for: field, on: doc))
     }
 }
 
@@ -563,9 +849,10 @@ public struct CurioGetDocumentValueIntent: AppIntent {
 public struct CurioUpdateDocumentIntent: AppIntent {
     public static let title: LocalizedStringResource = "Update Document"
     public static let description = IntentDescription(
-        "Updates one or multiple fields on an existing Curio document using 'Field = Value' lines or a JSON object.",
+        "Updates one or multiple non-secret fields on an existing Curio document using 'Field = Value' lines or a JSON object.",
         categoryName: "Documents"
     )
+    public static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
 
     @Parameter(title: "Document")
     public var document: CurioDocumentEntity
@@ -595,15 +882,26 @@ public struct CurioUpdateDocumentIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<CurioDocumentEntity> & ProvidesDialog {
-        let store = try unlockedShortcutsStore()
-        let assignments = SpreadsheetBridgeCodec.parseKeyValueAssignments(fieldsInput)
-        let updated = try store.updateDocumentWithNamedFields(
-            docID: document.id,
-            namedFields: assignments,
+        let store = try resolveShortcutsHostStore()
+        guard let existing = store.shortcutsDocument(id: document.id),
+              let col = store.shortcutsCollection(id: existing.collectionID) else {
+            throw CurioSecurityError.vaultLocked
+        }
+        try await store.authorizeShortcutsAccess(to: col, actionName: "Update Document")
+
+        let fields = store.shortcutsFields(for: col.id)
+        let rawAssignments = SpreadsheetBridgeCodec.parseKeyValueAssignments(fieldsInput)
+        let safeAssignments = stripSecretFieldAssignments(rawAssignments, fields: fields)
+
+        let updated = try store.shortcutsUpdateDocument(
+            id: existing.id,
+            namedFields: safeAssignments,
             isPinned: isPinned
         )
         let entity = CurioDocumentEntity.from(document: updated, in: store)
-        return .result(value: entity, dialog: "Updated \"\(entity.title)\".")
+        let blind = CurioPrivacyPolicy.shared.useBlindShortcutAliases
+        let docLabel = blind ? "Document \(updated.shortID)" : "\"\(entity.title)\""
+        return .result(value: entity, dialog: "Updated \(docLabel).")
     }
 }
 
@@ -614,6 +912,7 @@ public struct CurioCalculateSummaryIntent: AppIntent {
         "Computes live totals, averages, counts, or summary metrics across any Curio collection — including Formula fields.",
         categoryName: "Analytics & Summaries"
     )
+    public static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
 
     @Parameter(title: "Collection")
     public var collection: CurioCollectionEntity
@@ -644,49 +943,58 @@ public struct CurioCalculateSummaryIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
-        let store = try unlockedShortcutsStore()
-        guard let col = store.collections.first(where: { $0.id == collection.id }),
-              store.isCollectionUnlocked(col) else {
-            throw CurioSecurityError.authenticationCancelled
+        let store = try resolveShortcutsHostStore()
+        guard let col = store.shortcutsCollection(id: collection.id) else {
+            throw CurioSecurityError.vaultLocked
         }
-        let docs = store.orderedDocumentIDs.compactMap { id -> DocumentRecord? in
-            guard let d = store.documentsByID[id], d.collectionID == col.id else { return nil }
-            return d
-        }
-        let fields = store.fieldsByCollection[col.id] ?? []
+        try await store.authorizeShortcutsAccess(to: col, actionName: "Calculate Summary (\(metric.rawValue))")
+
+        let docs = store.shortcutsDocuments(in: col.id)
+        let safeFields = store.shortcutsFields(for: col.id).filter { $0.kind != .secret }
+        let context = store.shortcutsFormulaContext()
+        let blind = CurioPrivacyPolicy.shared.useBlindShortcutAliases
+        let colLabel = col.shortcutsDisplayTitle(useBlindAlias: blind)
 
         if metric == .count {
             let text = "\(docs.count)"
-            return .result(value: text, dialog: "\(col.name) has \(docs.count) document\(docs.count == 1 ? "" : "s").")
+            return .result(
+                value: text,
+                dialog: "\(colLabel) has \(docs.count) document\(docs.count == 1 ? "" : "s")."
+            )
         }
 
         if metric == .overview {
             var parts: [String] = ["\(docs.count) document\(docs.count == 1 ? "" : "s")"]
             for entry in col.summaryEntries {
-                if let fid = entry.fieldID, let f = fields.first(where: { $0.id == fid }) {
+                if let fid = entry.fieldID, let f = safeFields.first(where: { $0.id == fid }) {
                     let agg = FormulaAndSummaryEngine.computeAggregate(
                         function: entry.function,
                         field: f,
                         documents: docs,
-                        context: store.formulaContext
+                        context: context
                     )
                     parts.append("\(entry.title): \(agg.formatted(for: f))")
                 }
             }
-            let summaryLine = "\(col.name) — " + parts.joined(separator: " • ")
+            let summaryLine = "\(colLabel) — " + parts.joined(separator: " • ")
             return .result(value: summaryLine, dialog: "\(summaryLine)")
         }
 
         let targetField: FieldDefinition? = {
             if let fn = fieldName?.trimmingCharacters(in: .whitespacesAndNewlines), !fn.isEmpty {
-                return fields.first { $0.name.caseInsensitiveCompare(fn) == .orderedSame }
+                return safeFields.first { $0.name.caseInsensitiveCompare(fn) == .orderedSame }
             }
-            return fields.first { $0.kind == .currency || $0.kind == .decimal || $0.kind == .integer || $0.kind == .formula }
+            return safeFields.first {
+                $0.kind == .currency || $0.kind == .decimal || $0.kind == .integer || $0.kind == .formula
+            }
         }()
 
         guard let field = targetField else {
             let msg = "\(docs.count)"
-            return .result(value: msg, dialog: "\(col.name) has \(docs.count) documents.")
+            return .result(
+                value: msg,
+                dialog: "\(colLabel) has \(docs.count) document\(docs.count == 1 ? "" : "s")."
+            )
         }
 
         let fn: SummaryFunction = {
@@ -704,23 +1012,25 @@ public struct CurioCalculateSummaryIntent: AppIntent {
             function: fn,
             field: field,
             documents: docs,
-            context: store.formulaContext
+            context: context
         )
         let formatted = agg.formatted(for: field)
+        let fieldLabel = blind ? fn.displayName : "\(field.name) (\(fn.displayName))"
         return .result(
             value: formatted,
-            dialog: "\(field.name) (\(fn.displayName)) in \(col.name) is \(formatted)."
+            dialog: "\(fieldLabel) in \(colLabel) is \(formatted)."
         )
     }
 }
 
-/// 7. Sync Spreadsheet into Collection (idempotent CSV/TSV upsert for Apple Numbers, Excel & Google Sheets!).
+/// 7. Sync Spreadsheet into Collection (idempotent CSV/TSV upsert for Apple Numbers, Excel & Google Sheets).
 public struct CurioSyncSpreadsheetIntent: AppIntent {
     public static let title: LocalizedStringResource = "Sync Spreadsheet into Collection"
     public static let description = IntentDescription(
         "Upserts CSV or TSV rows from Apple Numbers, Excel, or Google Sheets into a Curio collection — updating matching Short IDs/Titles in place and adding new rows.",
         categoryName: "Spreadsheets & Data Bridge"
     )
+    public static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
 
     @Parameter(title: "Collection")
     public var collection: CurioCollectionEntity
@@ -761,7 +1071,12 @@ public struct CurioSyncSpreadsheetIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
-        let store = try unlockedShortcutsStore()
+        let store = try resolveShortcutsHostStore()
+        guard let col = store.shortcutsCollection(id: collection.id) else {
+            throw CurioSecurityError.vaultLocked
+        }
+        try await store.authorizeShortcutsAccess(to: col, actionName: "Sync Spreadsheet")
+
         let payload: Data
         if let file = spreadsheetFile {
             payload = file.data
@@ -771,8 +1086,13 @@ public struct CurioSyncSpreadsheetIntent: AppIntent {
             throw CurioCodecError.emptyTable
         }
 
-        let plan = try store.upsertSpreadsheetData(payload, into: collection.id, addNewColumns: addNewColumns)
-        let msg = "Synced \(collection.name): \(plan.insertedDocuments.count) added, \(plan.updatedDocuments.count) updated."
+        let plan = try store.shortcutsUpsertSpreadsheet(
+            data: payload,
+            into: col.id,
+            addNewColumns: addNewColumns
+        )
+        let colLabel = col.shortcutsDisplayTitle()
+        let msg = "Synced \(colLabel): \(plan.insertedDocuments.count) added, \(plan.updatedDocuments.count) updated."
         return .result(value: msg, dialog: "\(msg)")
     }
 }
@@ -781,9 +1101,10 @@ public struct CurioSyncSpreadsheetIntent: AppIntent {
 public struct CurioExportSpreadsheetIntent: AppIntent {
     public static let title: LocalizedStringResource = "Export Collection to Spreadsheet"
     public static let description = IntentDescription(
-        "Exports any Curio collection (including live Formula and Rollup results) as CSV, TSV, Markdown Table, or JSON.",
+        "Exports any Curio collection (including live Formula and Rollup results, excluding secret fields) as CSV, TSV, Markdown Table, or JSON.",
         categoryName: "Spreadsheets & Data Bridge"
     )
+    public static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
 
     @Parameter(title: "Collection")
     public var collection: CurioCollectionEntity
@@ -804,14 +1125,19 @@ public struct CurioExportSpreadsheetIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> {
-        let store = try unlockedShortcutsStore()
-        guard let exported = store.exportCollectionTable(
-            collectionID: collection.id,
-            format: format.coreFormat,
-            useVisibleFilter: false
-        ) else {
-            throw CurioSecurityError.authenticationCancelled
+        let store = try resolveShortcutsHostStore()
+        guard let col = store.shortcutsCollection(id: collection.id) else {
+            throw CurioSecurityError.vaultLocked
         }
+        try await store.authorizeShortcutsAccess(
+            to: col,
+            actionName: "Export Spreadsheet (\(format.coreFormat.displayName))"
+        )
+
+        let exported = try store.shortcutsExportSpreadsheet(
+            collectionID: col.id,
+            format: format.coreFormat
+        )
         let file = IntentFile(
             data: Data(exported.content.utf8),
             filename: exported.filename,
@@ -828,6 +1154,7 @@ public struct CurioCreateCollectionIntent: AppIntent {
         "Creates a new collection in Curio from a built-in template or a clean custom schema.",
         categoryName: "Collections"
     )
+    public static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
 
     @Parameter(title: "Collection Name")
     public var name: String
@@ -841,54 +1168,41 @@ public struct CurioCreateCollectionIntent: AppIntent {
 
     public init() {}
 
+    public init(name: String, template: CurioShortcutTemplateChoice = .customBlank) {
+        self.name = name
+        self.template = template
+    }
+
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<CurioCollectionEntity> & ProvidesDialog {
-        let store = try unlockedShortcutsStore()
-        let resolvedName = name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "New Collection" : name
-        let createdOpt: CollectionSchema?
-        if template == .customBlank {
-            createdOpt = store.createBlankCollection(
-                name: resolvedName,
-                iconName: "folder",
-                accentHex: "#007AFF"
-            )
-        } else {
-            let matchBlueprint: CollectionTemplateBlueprint = {
-                switch template {
-                case .subscriptions: return BuiltInTemplates.subscriptionsTemplate
-                case .books: return BuiltInTemplates.all.first { $0.id == "books" } ?? BuiltInTemplates.subscriptionsTemplate
-                case .movies: return BuiltInTemplates.all.first { $0.id == "movies" } ?? BuiltInTemplates.subscriptionsTemplate
-                case .music: return BuiltInTemplates.all.first { $0.id == "music" } ?? BuiltInTemplates.subscriptionsTemplate
-                case .inventory: return BuiltInTemplates.all.first { $0.id == "inventory" } ?? BuiltInTemplates.subscriptionsTemplate
-                case .expenses: return BuiltInTemplates.all.first { $0.id == "expenses" } ?? BuiltInTemplates.subscriptionsTemplate
-                case .contacts: return BuiltInTemplates.all.first { $0.id == "contacts" } ?? BuiltInTemplates.subscriptionsTemplate
-                case .customBlank: return BuiltInTemplates.subscriptionsTemplate
-                }
-            }()
-            createdOpt = store.createCollectionFromTemplate(matchBlueprint, customName: resolvedName)
-                ?? store.createBlankCollection(name: resolvedName, iconName: "folder", accentHex: "#007AFF")
-        }
-        guard let created = createdOpt else {
-            throw CurioCodecError.emptyTable
-        }
-        let entity = CurioCollectionEntity(
-            id: created.id,
-            name: created.name,
-            documentCount: store.totalDocumentCount(in: created.id),
-            iconName: created.iconName
+        let store = try resolveShortcutsHostStore()
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let resolvedName = trimmed.isEmpty ? "New Collection" : trimmed
+
+        let created = try store.shortcutsCreateCollection(
+            name: resolvedName,
+            templateID: template.templateID
         )
-        return .result(value: entity, dialog: "Created collection \"\(entity.name)\".")
+        let colLabel = created.shortcutsDisplayTitle()
+        CurioPrivacyPolicy.shared.recordShortcutsActivity(
+            actionName: "Create Collection",
+            targetLabel: colLabel,
+            status: "Created"
+        )
+        let entity = CurioCollectionEntity.from(collection: created, in: store)
+        return .result(value: entity, dialog: "Created collection \(colLabel).")
     }
 }
 
-/// 10. Open Collection (or Charts Explorer) in Curio.
+/// 10. Open Collection (or Charts Explorer) in Curio on Mac, iPhone, or iPad.
 public struct CurioOpenCollectionIntent: AppIntent {
     public static let title: LocalizedStringResource = "Open Collection"
     public static let description = IntentDescription(
-        "Brings Curio to the front and opens the chosen collection (optionally opening its Swift Charts Explorer).",
+        "Opens Curio and navigates directly to the chosen collection (optionally opening its Charts Explorer).",
         categoryName: "Navigation"
     )
     public static let openAppWhenRun: Bool = true
+    public static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
 
     @Parameter(title: "Collection")
     public var collection: CurioCollectionEntity
@@ -904,26 +1218,39 @@ public struct CurioOpenCollectionIntent: AppIntent {
 
     public init() {}
 
+    public init(collection: CurioCollectionEntity, openCharts: Bool = false) {
+        self.collection = collection
+        self.openCharts = openCharts
+    }
+
     @MainActor
     public func perform() async throws -> some IntentResult {
-        let store = try unlockedShortcutsStore()
-        store.selectCollection(collection.id)
+        let store = try resolveShortcutsHostStore()
+        guard let col = store.shortcutsCollection(id: collection.id) else {
+            throw CurioSecurityError.vaultLocked
+        }
+        try await store.authorizeShortcutsAccess(
+            to: col,
+            actionName: openCharts ? "Open Collection Charts" : "Open Collection"
+        )
         if openCharts {
-            store.activeLayout = .charts
-            store.showExplorerSheet = true
+            store.shortcutsOpenCollection(id: col.id, openCharts: true)
+        } else {
+            store.shortcutsOpenCollection(id: col.id)
         }
         return .result()
     }
 }
 
-/// 11. Open Document in Curio.
+/// 11. Open Document in Curio on Mac, iPhone, or iPad.
 public struct CurioOpenDocumentIntent: AppIntent {
     public static let title: LocalizedStringResource = "Open Document"
     public static let description = IntentDescription(
-        "Opens a specific document directly inside Curio's 3-column inspector.",
+        "Opens Curio and navigates directly to a specific document.",
         categoryName: "Navigation"
     )
     public static let openAppWhenRun: Bool = true
+    public static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
 
     @Parameter(title: "Document")
     public var document: CurioDocumentEntity
@@ -934,21 +1261,31 @@ public struct CurioOpenDocumentIntent: AppIntent {
 
     public init() {}
 
+    public init(document: CurioDocumentEntity) {
+        self.document = document
+    }
+
     @MainActor
     public func perform() async throws -> some IntentResult {
-        let store = try unlockedShortcutsStore()
-        store.navigateToDocument(id: document.id)
+        let store = try resolveShortcutsHostStore()
+        guard let doc = store.shortcutsDocument(id: document.id),
+              let col = store.shortcutsCollection(id: doc.collectionID) else {
+            throw CurioSecurityError.vaultLocked
+        }
+        try await store.authorizeShortcutsAccess(to: col, actionName: "Open Document")
+        store.shortcutsOpenDocument(id: doc.id)
         return .result()
     }
 }
 
-/// 12. Delete Document (Undo-safe).
+/// 12. Delete Document (Undo-safe on Mac; instant SQLite delete on iOS/iPadOS).
 public struct CurioDeleteDocumentIntent: AppIntent {
     public static let title: LocalizedStringResource = "Delete Document"
     public static let description = IntentDescription(
-        "Deletes a document from Curio (preserving an in-app Undo snapshot).",
+        "Deletes a document from Curio after verifying collection Shortcuts permissions.",
         categoryName: "Documents"
     )
+    public static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
 
     @Parameter(title: "Document")
     public var document: CurioDocumentEntity
@@ -959,13 +1296,43 @@ public struct CurioDeleteDocumentIntent: AppIntent {
 
     public init() {}
 
+    public init(document: CurioDocumentEntity) {
+        self.document = document
+    }
+
     @MainActor
     public func perform() async throws -> some IntentResult & ProvidesDialog {
-        let store = try unlockedShortcutsStore()
-        store.deleteDocuments(ids: [document.id])
-        return .result(dialog: "Deleted \"\(document.title)\" from \(document.collectionName).")
+        let store = try resolveShortcutsHostStore()
+        guard let doc = store.shortcutsDocument(id: document.id),
+              let col = store.shortcutsCollection(id: doc.collectionID) else {
+            throw CurioSecurityError.vaultLocked
+        }
+        try await store.authorizeShortcutsAccess(to: col, actionName: "Delete Document")
+
+        let blind = CurioPrivacyPolicy.shared.useBlindShortcutAliases
+        let safeFields = store.shortcutsFields(for: col.id).filter { $0.kind != .secret }
+        let docLabel = blind ? "Document \(doc.shortID)" : "\"\(doc.primaryTitle(fields: safeFields))\""
+        let colLabel = col.shortcutsDisplayTitle(useBlindAlias: blind)
+
+        try store.shortcutsDeleteDocument(id: doc.id)
+        return .result(dialog: "Deleted \(docLabel) from \(colLabel).")
     }
 }
+
+// MARK: - Backward-Compatible Typealiases
+
+public typealias AddDocumentIntent = CurioAddDocumentIntent
+public typealias AutoFillCatalogDocumentIntent = CurioAutoFillCatalogIntent
+public typealias FindDocumentsIntent = CurioFindDocumentsIntent
+public typealias GetDocumentFieldIntent = CurioGetDocumentValueIntent
+public typealias UpdateDocumentIntent = CurioUpdateDocumentIntent
+public typealias CalculateCollectionSummaryIntent = CurioCalculateSummaryIntent
+public typealias SyncSpreadsheetIntoCollectionIntent = CurioSyncSpreadsheetIntent
+public typealias ExportCollectionSpreadsheetIntent = CurioExportSpreadsheetIntent
+public typealias CreateCollectionIntent = CurioCreateCollectionIntent
+public typealias OpenCollectionIntent = CurioOpenCollectionIntent
+public typealias OpenDocumentIntent = CurioOpenDocumentIntent
+public typealias DeleteDocumentIntent = CurioDeleteDocumentIntent
 
 // MARK: - 4. Zero-Setup Siri & Spotlight App Shortcuts (`AppShortcutsProvider`)
 
@@ -982,6 +1349,36 @@ public struct CurioShortcutsProvider: AppShortcutsProvider {
             ],
             shortTitle: "Add Document",
             systemImageName: "plus.circle.fill"
+        )
+
+        AppShortcut(
+            intent: CurioOpenCollectionIntent(),
+            phrases: [
+                "Open \(\.$collection) in \(.applicationName)",
+                "Browse collection in \(.applicationName)"
+            ],
+            shortTitle: "Open Collection",
+            systemImageName: "folder.fill"
+        )
+
+        AppShortcut(
+            intent: CurioOpenDocumentIntent(),
+            phrases: [
+                "Open \(\.$document) in \(.applicationName)",
+                "Open document in \(.applicationName)"
+            ],
+            shortTitle: "Open Document",
+            systemImageName: "doc.text.fill"
+        )
+
+        AppShortcut(
+            intent: CurioFindDocumentsIntent(),
+            phrases: [
+                "Find documents in \(.applicationName)",
+                "Search documents in \(.applicationName)"
+            ],
+            shortTitle: "Find Documents",
+            systemImageName: "magnifyingglass"
         )
 
         AppShortcut(
@@ -1002,16 +1399,6 @@ public struct CurioShortcutsProvider: AppShortcutsProvider {
             ],
             shortTitle: "Summarize Collection",
             systemImageName: "chart.bar.xaxis"
-        )
-
-        AppShortcut(
-            intent: CurioOpenCollectionIntent(),
-            phrases: [
-                "Open \(\.$collection) in \(.applicationName)",
-                "Browse collection in \(.applicationName)"
-            ],
-            shortTitle: "Open Collection",
-            systemImageName: "folder.fill"
         )
 
         AppShortcut(

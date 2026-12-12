@@ -70,10 +70,13 @@ public enum CurioSecurityError: LocalizedError, Sendable, Equatable {
 
 public enum CatalogProviderID: String, CaseIterable, Sendable, Identifiable {
     case openLibrary = "openlibrary"
+    case imdb = "imdb"
     case appleITunes = "itunes"
     case musicBrainz = "musicbrainz"
     case wikipedia = "wikipedia"
     case tmdb = "tmdb"
+    case brandfetch = "brandfetch"
+    case braveSearch = "brave_search"
     case discogs = "discogs"
     case googleBooks = "googlebooks"
     case customREST = "custom_rest"
@@ -83,10 +86,13 @@ public enum CatalogProviderID: String, CaseIterable, Sendable, Identifiable {
     public var displayName: String {
         switch self {
         case .openLibrary: return "OpenLibrary"
-        case .appleITunes: return "Apple iTunes"
-        case .musicBrainz: return "MusicBrainz"
-        case .wikipedia: return "Wikipedia"
-        case .tmdb: return "TMDB"
+        case .imdb: return "IMDb"
+        case .appleITunes: return "Apple Music, Books & App Store"
+        case .musicBrainz: return "MusicBrainz & Cover Art Archive"
+        case .wikipedia: return "Wikipedia & Wikimedia"
+        case .tmdb: return "TMDB (Film & TV)"
+        case .brandfetch: return "Brandfetch & Logo.dev"
+        case .braveSearch: return "Web Image Search"
         case .discogs: return "Discogs"
         case .googleBooks: return "Google Books"
         case .customREST: return "Custom HTTPS"
@@ -119,6 +125,29 @@ public struct OutboundRequestLogEntry: Identifiable, Sendable, Equatable {
     }
 }
 
+/// RAM-only audit entry recording local Apple Shortcuts & Siri invocations without disk persistence.
+public struct ShortcutsActivityLogEntry: Identifiable, Sendable, Equatable {
+    public let id: UUID
+    public let timestamp: Date
+    public let actionName: String
+    public let targetLabel: String
+    public let status: String
+
+    public init(
+        id: UUID = UUID(),
+        timestamp: Date = Date(),
+        actionName: String,
+        targetLabel: String,
+        status: String
+    ) {
+        self.id = id
+        self.timestamp = timestamp
+        self.actionName = actionName
+        self.targetLabel = targetLabel
+        self.status = status
+    }
+}
+
 /// Centralized privacy & network lockdown configuration.
 /// Ships with **Offline Mode ON by default** (`isOfflineModeEnabled = true`) and **EXIF/GPS stripping ON by default**.
 public final class CurioPrivacyPolicy: @unchecked Sendable {
@@ -127,6 +156,7 @@ public final class CurioPrivacyPolicy: @unchecked Sendable {
     private let lock = NSLock()
     private let defaults: UserDefaults
     private var requestLog: [OutboundRequestLogEntry] = []
+    private var shortcutsLog: [ShortcutsActivityLogEntry] = []
     private let maxLogEntries = 100
 
     private enum Keys {
@@ -134,6 +164,7 @@ public final class CurioPrivacyPolicy: @unchecked Sendable {
         static let autoFillPromptSeen = "curio.privacy.hasSeenAutoFillPrompt"
         static let stripImageMetadata = "curio.privacy.stripImageMetadataOnImport"
         static let allowShortcuts = "curio.privacy.allowAppleShortcutsAccess"
+        static let blindShortcutAliases = "curio.privacy.useBlindShortcutAliases"
         static let allowURLScheme = "curio.privacy.allowExternalURLScheme"
         static let excludeBackups = "curio.privacy.excludeFromSystemBackups"
         static let blockScreenCapture = "curio.privacy.blockScreenCapture"
@@ -205,6 +236,24 @@ public final class CurioPrivacyPolicy: @unchecked Sendable {
         set {
             lock.lock()
             defaults.set(newValue, forKey: Keys.allowShortcuts)
+            lock.unlock()
+        }
+    }
+
+    /// Uses opaque `CUR-XXXX` / `DOC-XXXXXX` aliases in Shortcuts pickers & parameters (`true` by default)
+    /// so Apple's iCloud Shortcuts sync never learns real collection or document names.
+    public var useBlindShortcutAliases: Bool {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            if defaults.object(forKey: Keys.blindShortcutAliases) == nil {
+                return true
+            }
+            return defaults.bool(forKey: Keys.blindShortcutAliases)
+        }
+        set {
+            lock.lock()
+            defaults.set(newValue, forKey: Keys.blindShortcutAliases)
             lock.unlock()
         }
     }
@@ -329,26 +378,143 @@ public final class CurioPrivacyPolicy: @unchecked Sendable {
         requestLog.removeAll()
         lock.unlock()
     }
+
+    public func recordSyncRelayActivity(
+        host: String = "icloud.apple.com",
+        method: String = "SYNC",
+        statusSummary: String,
+        wasBlocked: Bool = false
+    ) {
+        recordOutboundAttempt(
+            host: host,
+            method: method,
+            outcome: statusSummary,
+            wasBlocked: wasBlocked
+        )
+    }
+
+    public func recordShortcutsActivity(
+        actionName: String,
+        targetLabel: String,
+        status: String = "Completed"
+    ) {
+        lock.lock()
+        let entry = ShortcutsActivityLogEntry(
+            actionName: actionName.isEmpty ? "Shortcut" : actionName,
+            targetLabel: targetLabel.isEmpty ? "Workspace" : targetLabel,
+            status: status
+        )
+        shortcutsLog.insert(entry, at: 0)
+        if shortcutsLog.count > maxLogEntries {
+            shortcutsLog.removeLast(shortcutsLog.count - maxLogEntries)
+        }
+        lock.unlock()
+    }
+
+    public var shortcutsActivityLog: [ShortcutsActivityLogEntry] {
+        lock.lock()
+        defer { lock.unlock() }
+        return shortcutsLog
+    }
+
+    public func clearShortcutsActivityLog() {
+        lock.lock()
+        shortcutsLog.removeAll()
+        lock.unlock()
+    }
 }
 
 // MARK: - Keychain & Secret Store Protocol
 
 /// Injectable secret storage boundary (production uses macOS/iOS Keychain; tests use isolated in-memory vault).
 public protocol SecretStoreProtocol: Sendable {
+    func hasAccount(_ account: String) -> Bool
     func readData(account: String) throws -> Data?
     func writeData(_ data: Data, account: String) throws
     func deleteData(account: String) throws
 }
 
+public extension SecretStoreProtocol {
+    func hasAccount(_ account: String) -> Bool {
+        (try? readData(account: account)) != nil
+    }
+}
+
+/// Process-lifetime RAM cache for consolidated Keychain bundles so unlocked secrets never trigger repeated IPC/ACL dialogs.
+private final class KeychainBundleSessionCache: @unchecked Sendable {
+    static let shared = KeychainBundleSessionCache()
+
+    private let lock = NSLock()
+    private var bundlesByService: [String: [String: Data]] = [:]
+
+    func cachedAccountData(service: String, account: String) -> (hit: Bool, data: Data?) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let dict = bundlesByService[service] else {
+            return (false, nil)
+        }
+        return (true, dict[account])
+    }
+
+    func cachedBundle(service: String) -> [String: Data]? {
+        lock.lock()
+        defer { lock.unlock() }
+        return bundlesByService[service]
+    }
+
+    func storeBundle(_ bundle: [String: Data], for service: String) {
+        lock.lock()
+        bundlesByService[service] = bundle
+        lock.unlock()
+    }
+}
+
 /// Production Keychain storage (`kSecAttrAccessibleWhenUnlockedThisDeviceOnly` — never synced to iCloud Keychain or backed up unencrypted).
+///
+/// Architecture hardening against macOS `login.keychain` password-prompt storms:
+/// 1. Consolidates all accounts into a **single Keychain entry** (`curio.vault.bundle.v2`) cached in RAM per session, eliminating `3x`–`8x` multi-row ACL prompts.
+/// 2. Uses metadata-only `SecItemCopyMatching` (`kSecReturnData: false`) + an account-name index before any secret read so checking unconfigured keys **never** invokes `SecACL` or prompts for a password.
+/// 3. Updates existing Keychain items in place via **`SecItemUpdate`** instead of `SecItemDelete` + `SecItemAdd`, preserving the user's `"Always Allow"` ACL across app updates and rebuilds.
 public struct KeychainSecretStore: SecretStoreProtocol {
     public let service: String
+    private static let bundleAccount = "curio.vault.bundle.v2"
 
     public init(service: String = "com.curiodb.app.secrets") {
         self.service = service
     }
 
-    public func readData(account: String) throws -> Data? {
+    private var presentAccountsDefaultsKey: String {
+        "curio.keychain.present_accounts.v2.\(service)"
+    }
+
+    private func knownPresentAccountsFromDefaults() -> Set<String>? {
+        guard let arr = UserDefaults.standard.stringArray(forKey: presentAccountsDefaultsKey) else {
+            return nil
+        }
+        return Set(arr)
+    }
+
+    private func savePresentAccountsToDefaults(_ accounts: Set<String>) {
+        UserDefaults.standard.set(Array(accounts).sorted(), forKey: presentAccountsDefaultsKey)
+    }
+
+    /// Silent metadata-only lookup (`kSecReturnData: false`) — never decrypts secret payload and never triggers a macOS Keychain password dialog.
+    private func rawKeychainItemExists(account: String) -> Bool {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: false,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        let status = SecItemCopyMatching(query as CFDictionary, nil)
+        return status == errSecSuccess || status == errSecInteractionNotAllowed
+    }
+
+    private func rawReadKeychainData(account: String) throws -> Data? {
+        guard rawKeychainItemExists(account: account) else {
+            return nil
+        }
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -361,37 +527,171 @@ public struct KeychainSecretStore: SecretStoreProtocol {
         if status == errSecItemNotFound {
             return nil
         }
+        if status == errSecUserCanceled || status == errSecAuthFailed || status == errSecInteractionNotAllowed {
+            throw CurioSecurityError.authenticationCancelled
+        }
         guard status == errSecSuccess, let data = result as? Data else {
             throw CurioSecurityError.invalidKeyData
         }
         return data
     }
 
-    public func writeData(_ data: Data, account: String) throws {
+    /// Writes or updates in place via `SecItemUpdate` so macOS `login.keychain` ACLs (`Always Allow`) are never wiped out.
+    private func rawUpsertKeychainData(_ data: Data, account: String) throws {
         let baseQuery: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account
         ]
-        SecItemDelete(baseQuery as CFDictionary)
-
-        var insertQuery = baseQuery
-        insertQuery[kSecValueData as String] = data
-        insertQuery[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-
-        let status = SecItemAdd(insertQuery as CFDictionary, nil)
-        guard status == errSecSuccess else {
-            throw CurioSecurityError.encryptionFailed
+        let attributesToUpdate: [String: Any] = [
+            kSecValueData as String: data
+        ]
+        let updateStatus = SecItemUpdate(baseQuery as CFDictionary, attributesToUpdate as CFDictionary)
+        if updateStatus == errSecSuccess {
+            return
         }
+        if updateStatus == errSecItemNotFound {
+            var insertQuery = baseQuery
+            insertQuery[kSecValueData as String] = data
+            insertQuery[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+            let addStatus = SecItemAdd(insertQuery as CFDictionary, nil)
+            guard addStatus == errSecSuccess else {
+                throw CurioSecurityError.encryptionFailed
+            }
+            return
+        }
+        throw CurioSecurityError.encryptionFailed
     }
 
-    public func deleteData(account: String) throws {
+    private func rawDeleteKeychainItem(account: String) {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account
         ]
         SecItemDelete(query as CFDictionary)
+    }
+
+    private func decodeBundle(_ raw: Data) -> [String: Data] {
+        guard let map = try? JSONDecoder().decode([String: String].self, from: raw) else {
+            return [:]
+        }
+        var out: [String: Data] = [:]
+        for (k, b64) in map {
+            if let d = Data(base64Encoded: b64) {
+                out[k] = d
+            }
+        }
+        return out
+    }
+
+    private func encodeBundle(_ bundle: [String: Data]) throws -> Data {
+        let map = bundle.mapValues { $0.base64EncodedString() }
+        return try JSONEncoder().encode(map)
+    }
+
+    private func loadOrInitializeBundle() throws -> [String: Data] {
+        if let mem = KeychainBundleSessionCache.shared.cachedBundle(service: service) {
+            return mem
+        }
+        if let rawBundle = try rawReadKeychainData(account: Self.bundleAccount) {
+            let decoded = decodeBundle(rawBundle)
+            KeychainBundleSessionCache.shared.storeBundle(decoded, for: service)
+            savePresentAccountsToDefaults(Set(decoded.keys))
+            return decoded
+        }
+        return [:]
+    }
+
+    private func persistBundle(_ bundle: [String: Data]) throws {
+        KeychainBundleSessionCache.shared.storeBundle(bundle, for: service)
+        savePresentAccountsToDefaults(Set(bundle.keys))
+        if bundle.isEmpty {
+            rawDeleteKeychainItem(account: Self.bundleAccount)
+        } else {
+            let encoded = try encodeBundle(bundle)
+            try rawUpsertKeychainData(encoded, account: Self.bundleAccount)
+        }
+    }
+
+    public func hasAccount(_ account: String) -> Bool {
+        let cached = KeychainBundleSessionCache.shared.cachedAccountData(service: service, account: account)
+        if cached.hit {
+            return cached.data != nil
+        }
+        if let indexed = knownPresentAccountsFromDefaults() {
+            if indexed.contains(account) {
+                return true
+            }
+            // Also check silent metadata for any pre-v2 legacy item not yet migrated
+            return rawKeychainItemExists(account: account)
+        }
+        if rawKeychainItemExists(account: account) {
+            return true
+        }
+        return rawKeychainItemExists(account: Self.bundleAccount)
+    }
+
+    public func readData(account: String) throws -> Data? {
+        let cached = KeychainBundleSessionCache.shared.cachedAccountData(service: service, account: account)
+        if cached.hit {
+            return cached.data
+        }
+
+        // Fast silent path: if neither the unified v2 bundle nor a legacy row for `account` exists, touch zero secret data!
+        let hasBundle = rawKeychainItemExists(account: Self.bundleAccount)
+        let hasLegacyAccount = rawKeychainItemExists(account: account)
+        if !hasBundle && !hasLegacyAccount {
+            return nil
+        }
+
+        // If v2 bundle is already indexed and doesn't list `account` (and no legacy item exists), skip decrypting Keychain.
+        if let indexed = knownPresentAccountsFromDefaults(),
+           !indexed.contains(account),
+           !hasLegacyAccount {
+            return nil
+        }
+
+        var bundle = hasBundle ? (try loadOrInitializeBundle()) : [:]
+        if let value = bundle[account] {
+            return value
+        }
+
+        // Transparently migrate individual pre-v2 account row into the unified bundle on first access
+        if hasLegacyAccount, let legacyData = try rawReadKeychainData(account: account) {
+            bundle[account] = legacyData
+            try? persistBundle(bundle)
+            rawDeleteKeychainItem(account: account)
+            return legacyData
+        }
+
+        return nil
+    }
+
+    public func writeData(_ data: Data, account: String) throws {
+        var bundle: [String: Data]
+        if KeychainBundleSessionCache.shared.cachedBundle(service: service) != nil || rawKeychainItemExists(account: Self.bundleAccount) {
+            bundle = try loadOrInitializeBundle()
+        } else {
+            bundle = [:]
+        }
+        bundle[account] = data
+        try persistBundle(bundle)
+        if account != Self.bundleAccount && rawKeychainItemExists(account: account) {
+            rawDeleteKeychainItem(account: account)
+        }
+    }
+
+    public func deleteData(account: String) throws {
+        if KeychainBundleSessionCache.shared.cachedBundle(service: service) != nil || rawKeychainItemExists(account: Self.bundleAccount) {
+            var bundle = try loadOrInitializeBundle()
+            if bundle.removeValue(forKey: account) != nil {
+                try persistBundle(bundle)
+            }
+        }
+        if account != Self.bundleAccount && rawKeychainItemExists(account: account) {
+            rawDeleteKeychainItem(account: account)
+        }
     }
 }
 
@@ -401,6 +701,12 @@ public final class InMemorySecretStore: SecretStoreProtocol, @unchecked Sendable
     private var storage: [String: Data] = [:]
 
     public init() {}
+
+    public func hasAccount(_ account: String) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return storage[account] != nil
+    }
 
     public func readData(account: String) throws -> Data? {
         lock.lock()
@@ -589,8 +895,7 @@ public final class CurioVaultKeyManager: VaultRecordCipherProtocol, @unchecked S
     public var isRAMOnlyPassphraseMode: Bool {
         lock.lock()
         defer { lock.unlock() }
-        return (try? store.readData(account: wrappedDEKAccount)) != nil
-            && (try? store.readData(account: recoveryKeyAccount)) == nil
+        return store.hasAccount(wrappedDEKAccount) && !store.hasAccount(recoveryKeyAccount)
     }
 
     public var isVaultKeyAvailable: Bool {
@@ -813,6 +1118,9 @@ public final class CurioVaultKeyManager: VaultRecordCipherProtocol, @unchecked S
         if let memKey = volatileSessionKey {
             return memKey
         }
+        guard store.hasAccount(recoveryKeyAccount) else {
+            return nil
+        }
         if let storedRecovery = try store.readData(account: recoveryKeyAccount),
            let recoveryStr = String(data: storedRecovery, encoding: .utf8),
            let derived = try? CrockfordRecoveryKey.deriveVaultSymmetricKey(fromRecoveryKey: recoveryStr) {
@@ -848,23 +1156,29 @@ public final class CurioVaultKeyManager: VaultRecordCipherProtocol, @unchecked S
 
 // MARK: - SecretFieldCipher (Per-Field `.secret` Encryption + Keychain API Tokens)
 
-/// Known third-party catalog API credential slots stored exclusively in Keychain.
+/// Known third-party catalog & image discovery API credential slots stored exclusively in Keychain.
 public enum CatalogAPIKeyKind: String, CaseIterable, Sendable, Identifiable {
     case tmdb = "api.tmdb.token"
+    case brandfetchClientID = "api.brandfetch.client_id"
+    case braveSearch = "api.brave.key"
     case discogs = "api.discogs.token"
     case igdbClientID = "api.igdb.client_id"
     case igdbAccessToken = "api.igdb.access_token"
     case googleBooks = "api.googlebooks.key"
+    case catalogProxyBaseURL = "api.proxy.base_url"
 
     public var id: String { rawValue }
 
     public var displayName: String {
         switch self {
         case .tmdb: return "TMDB API Read Token / Key"
+        case .brandfetchClientID: return "Brandfetch Client ID / Logo.dev Key"
+        case .braveSearch: return "Web Image Search API Key"
         case .discogs: return "Discogs Personal Access Token"
         case .igdbClientID: return "IGDB Client ID"
         case .igdbAccessToken: return "IGDB Bearer Token"
         case .googleBooks: return "Google Books API Key"
+        case .catalogProxyBaseURL: return "Cloudflare Worker Proxy Base URL"
         }
     }
 }
@@ -905,6 +1219,8 @@ public struct SecretFieldCipher: Sendable {
         )
     }
 
+    public static let demoShowcaseKeyIdentifier = "curio.demo.showcase"
+
     public func decrypt(
         envelope: EncryptedSecretEnvelope,
         collectionID: UUID,
@@ -912,6 +1228,12 @@ public struct SecretFieldCipher: Sendable {
     ) throws -> String {
         guard let combined = Data(base64Encoded: envelope.combinedCiphertextBase64) else {
             throw CurioSecurityError.decryptionFailed
+        }
+        if envelope.keyIdentifier == Self.demoShowcaseKeyIdentifier {
+            guard let demoPlain = String(data: combined, encoding: .utf8) else {
+                throw CurioSecurityError.decryptionFailed
+            }
+            return demoPlain
         }
         let key = try loadOrCreateMasterKey()
         let aad = Data("\(collectionID.uuidString):\(fieldID.uuidString)".utf8)
@@ -1101,7 +1423,8 @@ public enum NetworkBoundaryGuard {
 
     public static func secureFetch(
         request: URLRequest,
-        policy: CurioPrivacyPolicy = .shared
+        policy: CurioPrivacyPolicy = .shared,
+        timeoutInterval: TimeInterval? = nil
     ) async throws -> (Data, HTTPURLResponse) {
         guard let url = request.url else {
             throw CurioSecurityError.unsafeURL("Missing request URL.")
@@ -1132,14 +1455,24 @@ public enum NetworkBoundaryGuard {
             throw error
         }
 
+        let resolvedTimeout: TimeInterval = {
+            if let timeoutInterval, timeoutInterval > 0 {
+                return timeoutInterval
+            }
+            if request.timeoutInterval > 0 && request.timeoutInterval < 60 {
+                return request.timeoutInterval
+            }
+            return 12
+        }()
+
         let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = 12
-        config.timeoutIntervalForResource = 20
+        config.timeoutIntervalForRequest = resolvedTimeout
+        config.timeoutIntervalForResource = max(resolvedTimeout + 3, resolvedTimeout * 1.4)
         config.httpCookieAcceptPolicy = .never
         config.httpShouldSetCookies = false
         config.urlCache = nil
 
-        let delegate = RedirectValidatingDelegate()
+        let delegate = RedirectValidatingDelegate(policy: policy)
         let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }
 
@@ -1162,7 +1495,13 @@ public enum NetworkBoundaryGuard {
     }
 }
 
-private final class RedirectValidatingDelegate: NSObject, URLSessionTaskDelegate {
+private final class RedirectValidatingDelegate: NSObject, URLSessionTaskDelegate, Sendable {
+    private let policy: CurioPrivacyPolicy
+
+    init(policy: CurioPrivacyPolicy = .shared) {
+        self.policy = policy
+    }
+
     func urlSession(
         _ session: URLSession,
         task: URLSessionTask,
@@ -1170,7 +1509,7 @@ private final class RedirectValidatingDelegate: NSObject, URLSessionTaskDelegate
         newRequest request: URLRequest,
         completionHandler: @escaping (URLRequest?) -> Void
     ) {
-        guard !CurioPrivacyPolicy.shared.isOfflineModeEnabled,
+        guard !policy.isOfflineModeEnabled,
               let newURL = request.url,
               (try? NetworkBoundaryGuard.validateOutgoingHTTPSURL(newURL)) != nil else {
             completionHandler(nil)

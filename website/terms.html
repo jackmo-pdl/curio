@@ -3,13 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Terms of Use &amp; End-User License — Curio for Mac</title>
-  <meta name="description" content="Terms of Use and End-User License Agreement (EULA) for Curio for macOS (Mac App Store and Direct .dmg editions).">
+  <title>Terms of Use &amp; End-User License — Curio 2.9 for Mac, iPhone &amp; iPad</title>
+  <meta name="description" content="Terms of Use and End-User License Agreement (EULA) for Curio 2.9 across macOS, iOS, and iPadOS (Universal App Store and Mac Direct .dmg editions).">
   <link rel="canonical" href="https://curiodb.app/terms.html">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="stylesheet" href="assets/styles.css">
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
   <header class="site-header">
     <div class="container nav-inner">
       <a class="brand-link" href="index.html">
@@ -17,36 +19,49 @@
         <span>Curio</span>
       </a>
       <nav class="nav-links" aria-label="Primary">
-        <a class="nav-link" href="index.html">Home</a>
+        <div class="nav-dropdown" data-open="false">
+          <button class="nav-dropdown-btn" type="button" data-dropdown-btn aria-expanded="false">
+            Product Pages <span aria-hidden="true">▾</span>
+          </button>
+          <div class="nav-dropdown-menu" role="menu">
+            <a class="dropdown-item" href="product/ios-sync.html"><strong>iPhone, iPad &amp; Encrypted Sync</strong><span>Camera barcode scanner &amp; post-quantum QR sync</span></a>
+            <a class="dropdown-item" href="product/collectors.html"><strong>Collectors &amp; Media</strong><span>Books, vinyl, cinema &amp; 1-click catalog auto-fill</span></a>
+            <a class="dropdown-item" href="product/privacy-vault.html"><strong>Privacy &amp; Zero-Cloud Vault</strong><span>Offline by default, Face ID / Touch ID &amp; AES-256</span></a>
+            <a class="dropdown-item" href="product/automation-power.html"><strong>Power Users &amp; Automation</strong><span>Formulas, relational links, Shortcuts &amp; local API</span></a>
+            <a class="dropdown-item" href="product/inventory-assets.html"><strong>Home &amp; Studio Inventory</strong><span>Serial numbers, warranties &amp; insurance rollups</span></a>
+          </div>
+        </div>
         <a class="nav-link" href="pricing.html">Pricing</a>
         <a class="nav-link" href="docs/index.html">Documentation</a>
+        <a class="nav-link" href="about.html">About the Software</a>
         <a class="nav-link" href="download.html">Downloads</a>
       </nav>
       <div class="nav-actions">
         <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme">◐</button>
+        <a class="btn btn-primary btn-sm" href="download.html">Download Free</a>
       </div>
     </div>
   </header>
 
-  <main class="container" style="padding: 3.5rem 1.5rem 5rem; max-width: 780px;">
-    <span class="eyebrow">Effective Date: November 13, 2026</span>
+  <main id="main" class="container" style="padding: 3.5rem 1.5rem 5rem; max-width: 820px;">
+    <span class="eyebrow">Effective Date: November 23, 2026 · Curio 2.9</span>
     <h1 class="page-title" style="margin-top: 0.85rem;">Terms of Use &amp; License</h1>
 
     <div class="docs-article" style="margin-top: 2.5rem;">
       <section>
         <h2>1. License Grant</h2>
-        <p>Curio grants you a non-exclusive, non-transferable personal or internal business license to install and use Curio on macOS computers that you own or control. Copies downloaded from the Mac App Store are additionally governed by Apple's Standard Licensed Application End User License Agreement (EULA).</p>
+        <p>Curio grants you a non-exclusive, non-transferable personal or internal business license to install and use Curio on Apple devices (Mac, iPhone, and iPad) that you own or control. Copies downloaded from the Apple App Store or Mac App Store are additionally governed by Apple’s Standard Licensed Application End User License Agreement (EULA).</p>
       </section>
 
       <section>
-        <h2>2. Free Tier &amp; Curio Pro - Lifetime</h2>
-        <p><strong>Free Tier:</strong> Allows creating unlimited collections and sub-collections with up to 100 documents per collection at no cost.<br>
-        <strong>Curio Pro - Lifetime (`com.curiodb.app.pro.lifetime`):</strong> A single one-time payment ($12.99 USD or local App Store equivalent) unlocks unlimited documents per collection across Curio 2.x. Mac App Store purchases are unlocked via Apple StoreKit 2 (with Family Sharing where supported by Apple). Direct <code>.dmg</code> purchases are unlocked via an Ed25519-signed <code>CURIO1-…</code> license key issued to the purchaser's email and may not be publicly redistributed or resold.</p>
+        <h2>2. Free Tier &amp; Curio Pro — Universal Lifetime</h2>
+        <p><strong>Free Tier:</strong> Allows creating unlimited collections and sub-collections with up to 100 documents per collection across macOS, iOS, and iPadOS at no cost, including full access to all 23 field types, Conditional Visibility, vaults, and encrypted peer-to-peer sync.<br>
+        <strong>Curio Pro — Universal Lifetime (<code>com.curiodb.app.pro.lifetime</code>):</strong> A single one-time payment ($12.99 USD or local App Store equivalent) unlocks unlimited documents per collection across Curio 2.x. App Store purchases are unlocked universally across Mac, iPhone, and iPad via Apple StoreKit 2 (with Apple Family Sharing where supported by Apple). Mac Direct <code>.dmg</code> purchases are unlocked via an Ed25519-signed <code>CURIO1.…</code> license key issued to the purchaser’s email for personal multi-Mac use and may not be publicly redistributed or resold.</p>
       </section>
 
       <section>
-        <h2>3. Ownership of Your Data &amp; Backups</h2>
-        <p>You retain 100% ownership of all databases, text, formulas, and media you store in Curio. Because Curio stores data locally on your Mac with zero cloud backup operated by Curio, you are solely responsible for maintaining regular backups (via Time Machine, JSON/encrypted workspace archives, or CSV exports) and safeguarding any passphrases or keys you set.</p>
+        <h2>3. Ownership of Your Data, Zero-Knowledge Keys &amp; Backups</h2>
+        <p>You retain 100% ownership of all databases, text, formulas, and media you store in Curio. Because Curio stores data locally on your devices and employs zero-knowledge encryption with zero cloud key escrow operated by Curio, <strong>Curio cannot recover lost passphrases or decryption keys</strong>. You are solely responsible for safeguarding your 28-character Crockford Decryption Key or RAM-only passphrase and maintaining regular backups (via encrypted <code>.curioarchive</code> workspace backups, JSON/CSV exports, or system backups).</p>
       </section>
 
       <section style="border-bottom: 0;">
@@ -58,8 +73,46 @@
 
   <footer class="site-footer">
     <div class="container">
-      <div class="footer-bottom" style="margin-top: 0; border-top: 0; padding-top: 0;">
+      <div class="footer-grid">
+        <div class="footer-col">
+          <a class="brand-link" href="index.html" style="margin-bottom: 0.65rem;">
+            <img src="assets/app-icon.png" alt="Curio icon" width="26" height="26">
+            <span>Curio</span>
+          </a>
+          <p style="margin: 0; max-width: 32ch;">
+            Honest one-time licensing across Mac, iPhone, and iPad. Zero subscriptions.
+          </p>
+        </div>
+        <div class="footer-col">
+          <h4>Product Pages</h4>
+          <ul>
+            <li><a href="product/ios-sync.html">iPhone, iPad &amp; Encrypted Sync</a></li>
+            <li><a href="product/collectors.html">Collectors &amp; Media</a></li>
+            <li><a href="product/privacy-vault.html">Privacy &amp; Zero-Cloud Vault</a></li>
+            <li><a href="product/automation-power.html">Power Users &amp; Automation</a></li>
+            <li><a href="product/inventory-assets.html">Home &amp; Studio Inventory</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Resources</h4>
+          <ul>
+            <li><a href="about.html">Security Architecture</a></li>
+            <li><a href="docs/index.html">Documentation (2.9)</a></li>
+            <li><a href="download.html">Downloads</a></li>
+            <li><a href="pricing.html">Pricing</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Legal</h4>
+          <ul>
+            <li><a href="privacy.html">Privacy Policy</a></li>
+            <li><a href="terms.html">Terms of Use &amp; License</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
         <span>Copyright © 2026 Curio · <a href="index.html">Home</a> · <a href="privacy.html">Privacy Policy</a></span>
+        <span>v2.9.0 (Build 19)</span>
       </div>
     </div>
   </footer>

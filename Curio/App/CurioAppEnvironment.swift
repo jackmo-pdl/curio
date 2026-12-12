@@ -36,6 +36,7 @@ public final class CurioAppEnvironment {
             self.store = resolvedStore
             self.dataBridge = LocalDataBridgeServer(store: resolvedStore)
         }
+        CurioShortcutsRuntimeRegistry.shared.activeStore = self.store
     }
 
     /// Returns the active `WorkspaceStore` (or the isolated test override during unit test execution).
@@ -46,5 +47,6 @@ public final class CurioAppEnvironment {
     /// Temporarily binds an isolated `WorkspaceStore` so `AppIntents` can be unit-tested end-to-end without touching user data.
     public func setTestingStoreOverride(_ overrideStore: WorkspaceStore?) {
         self.testingStoreOverride = overrideStore
+        CurioShortcutsRuntimeRegistry.shared.activeStore = overrideStore ?? store
     }
 }

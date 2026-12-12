@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Curio for Mac — Fast, Local Personal Database &amp; Collection Manager</title>
-  <meta name="description" content="Organize books, vinyl, home inventory, subscriptions, and research in a fast native macOS Liquid Glass database. 100% local SQLite, 22 field types, live formulas, Siri Shortcuts, and zero subscriptions.">
+  <title>Curio 2.9 for Mac, iPhone &amp; iPad — Local Personal Database &amp; Zero-Knowledge Sync</title>
+  <meta name="description" content="Organize books, vinyl, home inventory, subscriptions, and private vaults across Mac, iPhone, and iPad. 100% local SQLite, Offline Mode ON by default, 23 field types with Group &amp; Conditional Visibility, 61 AST formula functions, camera barcode auto-fill, Signal-inspired post-quantum QR sync with Encrypted iCloud Relay, and zero subscriptions.">
   <link rel="canonical" href="https://curiodb.app/">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Curio for Mac — Your Personal Database, Crafted for macOS">
-  <meta property="og:description" content="100% local SQLite personal database with 22 field types, 1-click catalog auto-fill, live formulas, Touch ID locks, and Siri Shortcuts. Free download, no subscriptions.">
-  <meta property="og:image" content="https://curiodb.app/assets/screens/workspace-overview.png">
+  <meta property="og:title" content="Curio 2.9 — Your Personal Database for Mac, iPhone &amp; iPad">
+  <meta property="og:description" content="100% local SQLite personal database with 23 field types (including repeating Group fields &amp; Conditional Visibility), 61 AST formula functions, live camera ISBN/barcode auto-fill, Face ID &amp; Touch ID vaults, Signal-inspired XWingMLKEM768X25519 QR sync + Encrypted iCloud Relay, and a single $12.99 Universal Lifetime Pro unlock.">
+  <meta property="og:image" content="https://curiodb.app/assets/screens/mac-ios-ecosystem.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="assets/styles.css">
   <script type="application/ld+json">
@@ -18,10 +18,10 @@
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "Curio",
-    "operatingSystem": "macOS 15.0 or later",
+    "operatingSystem": "macOS 15.0+, iOS 18.0+, iPadOS 18.0+",
     "applicationCategory": "BusinessApplication",
-    "description": "Native macOS personal database and collection manager built on local SQLite3 and FTS5 with 22 field types, catalog auto-fill, live formulas, Touch ID locks, and Siri Shortcuts.",
-    "softwareVersion": "2.4.0",
+    "description": "Native macOS, iOS, and iPadOS personal database and collection manager built on local SQLite3 and FTS5 with 23 field types, repeating Group fields, Conditional Field Visibility, 61 AST formula functions, camera barcode catalog auto-fill, Face ID & Touch ID encrypted vaults, and Signal-inspired post-quantum QR sync over Local P2P, Encrypted iCloud Relay, or Blind Mailbox.",
+    "softwareVersion": "2.9.0",
     "offers": [
       {
         "@type": "Offer",
@@ -31,7 +31,8 @@
       },
       {
         "@type": "Offer",
-        "name": "Curio Pro - Lifetime",
+        "name": "Curio Pro - Universal Lifetime",
+        "sku": "com.curiodb.app.pro.lifetime",
         "price": "12.99",
         "priceCurrency": "USD"
       }
@@ -55,13 +56,17 @@
             Product Pages <span aria-hidden="true">▾</span>
           </button>
           <div class="nav-dropdown-menu" role="menu">
+            <a class="dropdown-item" href="product/ios-sync.html">
+              <strong>iPhone, iPad &amp; Encrypted Sync</strong>
+              <span>Camera barcode scanner &amp; post-quantum QR sync</span>
+            </a>
             <a class="dropdown-item" href="product/collectors.html">
               <strong>Collectors &amp; Media</strong>
               <span>Books, vinyl, cinema &amp; 1-click catalog auto-fill</span>
             </a>
             <a class="dropdown-item" href="product/privacy-vault.html">
               <strong>Privacy &amp; Zero-Cloud Vault</strong>
-              <span>Local SQLite, Touch ID &amp; AES-256 secret fields</span>
+              <span>Offline by default, Face ID / Touch ID &amp; AES-256</span>
             </a>
             <a class="dropdown-item" href="product/automation-power.html">
               <strong>Power Users &amp; Automation</strong>
@@ -89,60 +94,140 @@
   <main id="main">
     <section class="hero">
       <div class="container">
-        <span class="eyebrow warm">Curio 2.4 for macOS · Native Liquid Glass</span>
-        <h1 class="display-hero" style="margin-top: 1rem;">Your personal database,<br>crafted natively for Mac.</h1>
+        <span class="eyebrow warm">Curio 2.9 · Mac, iPhone &amp; iPad · Native Liquid Glass</span>
+        <h1 class="display-hero" style="margin-top: 1rem;">Your personal database,<br>crafted for Mac, iPhone &amp; iPad.</h1>
         <p class="lead">
-          Organize books, vinyl records, home inventory, subscriptions, client projects, and private vaults in one calm, instant workspace. Stored 100% locally in SQLite — with zero accounts, zero cloud lag, and zero subscriptions.
+          Organize books, vinyl records, home inventory, subscriptions, client projects, and private vaults in one calm, instant workspace. Stored 100% locally in SQLite with Offline Mode ON by default — and synced privately across your devices via Signal-inspired post-quantum QR pairing, Local Wi-Fi P2P, or 1-click Zero-Knowledge Encrypted iCloud Relay.
         </p>
 
+        <div class="device-pills" aria-label="Supported Apple platforms">
+          <span class="device-pill">macOS 15.0+ · 3-Column Workspace</span>
+          <span class="device-pill">iOS 18.0+ · 4-Tab iPhone + Camera Scanner</span>
+          <span class="device-pill">iPadOS 18.0+ · 3-Column Split View</span>
+          <span class="device-pill">0 Outbound Packets on Launch</span>
+        </div>
+
         <div class="hero-ctas">
-          <a class="btn btn-primary btn-lg" href="download.html#dmg">Download Free .dmg</a>
-          <a class="btn btn-secondary btn-lg" href="download.html#appstore">Mac App Store</a>
-          <a class="btn btn-secondary btn-lg" href="docs/index.html">Read the Docs</a>
+          <a class="btn btn-primary btn-lg" href="download.html#dmg">Download Free Mac .dmg</a>
+          <a class="btn btn-secondary btn-lg" href="download.html#ios">Mac &amp; iOS App Store</a>
+          <a class="btn btn-secondary btn-lg" href="product/ios-sync.html">Explore iPhone &amp; QR Sync</a>
         </div>
         <p class="hero-meta">
-          macOS 15.0+ · Universal Apple Silicon · Free up to 100 documents per collection · Optional $12.99 one-time Lifetime Pro
+          v2.9.0 (Build 19) · Free forever up to 100 documents per collection · Optional $12.99 one-time Universal Lifetime Pro (Mac, iPhone &amp; iPad + Family Sharing)
         </p>
 
         <div class="switcher-tabs" role="tablist" aria-label="Workspace Showcase">
           <button class="switcher-tab" role="tab" type="button" aria-selected="true"
+            data-showcase-src="assets/screens/mac-ios-ecosystem.png"
+            data-showcase-alt="Curio 2.9 synced workspace across Mac 3-column window and iPhone Liquid Glass app"
+            data-showcase-caption="Curio 2.9 across Mac and iPhone: 23 field types with Conditional Visibility &amp; repeating Groups, 61 AST formula functions, and zero-knowledge QR sync.">
+            Mac + iPhone Ecosystem
+          </button>
+          <button class="switcher-tab" role="tab" type="button" aria-selected="false"
             data-showcase-src="assets/screens/workspace-overview.png"
             data-showcase-alt="Curio 3-column macOS workspace showing Personal Library collection"
-            data-showcase-caption="3-Column Master–List–Detail workspace with instant FTS5 filtering, cross-collection links, and live formulas.">
-            Workspace Overview
+            data-showcase-caption="3-Column Master–List–Detail workspace on Mac with instant FTS5 filtering, cross-collection links, and live formulas.">
+            Mac Workspace
+          </button>
+          <button class="switcher-tab" role="tab" type="button" aria-selected="false"
+            data-showcase-src="assets/screens/qr-sync-safety.png"
+            data-showcase-alt="Curio Linked Devices sheet with optical QR pairing and 60-digit Safety Number verification"
+            data-showcase-caption="Pair devices optically via curio-pair://v1 QR codes with XWingMLKEM768X25519 hybrid post-quantum keys and 60-digit Safety Numbers.">
+            Post-Quantum QR Sync
+          </button>
+          <button class="switcher-tab" role="tab" type="button" aria-selected="false"
+            data-showcase-src="assets/screens/ios-barcode-scanner.png"
+            data-showcase-alt="Curio for iPhone live VisionKit camera ISBN and barcode catalog auto-fill scanner"
+            data-showcase-caption="Scan book ISBNs, vinyl UPCs, and gear serial barcodes with iPhone VisionKit camera to auto-fill metadata and cover art in one tap.">
+            iOS Barcode Scanner
           </button>
           <button class="switcher-tab" role="tab" type="button" aria-selected="false"
             data-showcase-src="assets/screens/catalog-autofill.png"
             data-showcase-alt="Curio Online Catalog Auto-Fill pulling vinyl and book metadata"
-            data-showcase-caption="Press Command-K to auto-fill cover artwork, creators, ISBNs, and release years from OpenLibrary, Discogs, TMDB, and iTunes.">
+            data-showcase-caption="Press Shift-Command-K on Mac (or scan on iPhone) to auto-fill cover artwork, creators, ISBNs, and years from OpenLibrary, Discogs, TMDB, and iTunes.">
             1-Click Auto-Fill
           </button>
           <button class="switcher-tab" role="tab" type="button" aria-selected="false"
             data-showcase-src="assets/screens/explorer-charts.png"
             data-showcase-alt="Curio Multi-Column Explorer table and Swift Charts valuation view"
-            data-showcase-caption="Resize columns at 120Hz in Explorer Table, browse Gallery & Kanban boards, or visualize distributions in Swift Charts.">
+            data-showcase-caption="Resize columns at 120Hz in Explorer Table, browse Gallery &amp; Kanban boards, or visualize distributions in native Swift Charts.">
             Table &amp; Swift Charts
           </button>
           <button class="switcher-tab" role="tab" type="button" aria-selected="false"
             data-showcase-src="assets/screens/privacy-vault.png"
-            data-showcase-alt="Curio Touch ID private collection lock and AES-256 secret encryption"
-            data-showcase-caption="Lock private collections behind Touch ID and encrypt sensitive fields with CryptoKit AES-256-GCM backed by macOS Keychain.">
-            Touch ID &amp; Privacy
+            data-showcase-alt="Curio Touch ID and Face ID private collection vault with AES-256-GCM encryption"
+            data-showcase-caption="Offline Mode ON by default, AES-256-GCM locked collections, 28-character Decryption Key, and 600,000-round PBKDF2 RAM-only passphrase.">
+            Zero-Trust Vault
           </button>
           <button class="switcher-tab" role="tab" type="button" aria-selected="false"
             data-showcase-src="assets/screens/automation-shortcuts.png"
             data-showcase-alt="Curio Siri Shortcuts gallery, spreadsheet sync, and local 127.0.0.1 JSON API"
-            data-showcase-caption="Automate collections with 12 native Siri Shortcuts actions, two-way Numbers/Excel upsert sync, and a localhost JSON API.">
+            data-showcase-caption="Automate collections with 12 native Siri Shortcuts actions, two-way Numbers/Excel upsert sync, and an opt-in 127.0.0.1 JSON API.">
             Shortcuts &amp; Local API
           </button>
         </div>
 
         <div class="window-frame">
-          <img id="hero-showcase-img" src="assets/screens/workspace-overview.png" width="1220" height="640" alt="Curio 3-column macOS workspace showing Personal Library collection">
+          <img id="hero-showcase-img" src="assets/screens/mac-ios-ecosystem.png" width="1220" height="640" alt="Curio 2.9 synced workspace across Mac 3-column window and iPhone Liquid Glass app">
         </div>
         <p id="hero-showcase-caption" class="hero-meta" style="margin-top: 0.9rem;">
-          3-Column Master–List–Detail workspace with instant FTS5 filtering, cross-collection links, and live formulas.
+          Curio 2.9 across Mac and iPhone: 23 field types with Conditional Visibility &amp; repeating Groups, 61 AST formula functions, and zero-knowledge QR sync.
         </p>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="sync-security-heading">
+      <div class="container">
+        <div class="section-header centered">
+          <span class="eyebrow indigo">Signal-Inspired Post-Quantum Continuity</span>
+          <h2 id="sync-security-heading" class="section-title" style="margin-top: 0.75rem;">Synced across Mac, iPhone &amp; iPad.<br>Without a single cloud server.</h2>
+          <p>Curio never asks for an email address and never holds your keys. Every device generates independent post-quantum cryptographic identities in its own hardware-backed Keychain and pairs optically face-to-face.</p>
+        </div>
+
+        <div class="arch-pipeline">
+          <div class="arch-step">
+            <span class="arch-step-num">1</span>
+            <h3 class="card-title">Optical QR Pairing &amp; Hybrid PQ Keys</h3>
+            <p>Each device generates independent <code>Ed25519</code> signing + <code>XWingMLKEM768X25519</code> (<code>ML-KEM-768</code> + <code>X25519</code>) keys in <code>ThisDeviceOnly</code> Keychain. Scan a <code>curio-pair://v1</code> QR code and verify <strong>60-digit Safety Numbers</strong> (<code>5,200</code> SHA-512 rounds).</p>
+          </div>
+          <div class="arch-step">
+            <span class="arch-step-num">2</span>
+            <h3 class="card-title">Forward-Secret Hash Ratchet &amp; Padding</h3>
+            <p>Every sync batch steps an <code>HKDF-SHA256</code> symmetric chain ratchet for one-time message keys, compresses with <code>LZFSE</code>, pads to fixed <code>4 KB</code> / <code>64 KB</code> / <code>1 MB</code> buckets, and seals with <code>AES-256-GCM</code> + blinded <code>HMAC</code> filenames.</p>
+          </div>
+          <div class="arch-step">
+            <span class="arch-step-num">3</span>
+            <h3 class="card-title">3 Zero-Knowledge Transports</h3>
+            <p>Sync directly over <strong>Local Wi-Fi / Hotspot P2P</strong> (<code>_curiosync._tcp</code>, works while Offline Mode is ON), enable 1-click <strong>Encrypted iCloud Relay</strong> (syncing cellular ↔ Mac with padded ciphertext only), or choose a custom <strong>Blind Mailbox folder</strong> (Proton Drive, Syncthing, Dropbox, NAS).</p>
+          </div>
+          <div class="arch-step">
+            <span class="arch-step-num">4</span>
+            <h3 class="card-title">Per-Field HLC Merge &amp; Instant Revocation</h3>
+            <p>Edit offline on Mac and iPhone simultaneously: per-field <strong>Hybrid Logical Clocks (<code>HLC</code>)</strong> merge non-conflicting fields cleanly and preserve concurrent notes. Mark sensitive vaults <strong>“Keep on this device only”</strong> or choose <strong>Unlink Device</strong> in a peer’s details page to rotate epoch keys instantly.</p>
+          </div>
+        </div>
+
+        <div class="split-row" style="margin-top: 3.5rem;">
+          <div>
+            <span class="eyebrow">Native iOS 27 &amp; iPadOS 27 Companion</span>
+            <h3 class="section-title" style="font-size: 1.65rem; margin-top: 0.75rem;">Pocket barcode scanner on iPhone. Three-column studio on iPad.</h3>
+            <p style="color: var(--text-secondary); margin-top: 0.75rem;">
+              Curio for iPhone and iPad isn’t a watered-down viewer — it runs the exact same <code>CurioCore</code> SQLite3, FTS5, and AST formula engine as Curio for Mac, tailored natively with 4-tab Liquid Glass navigation on iPhone and a 3-column <code>NavigationSplitView</code> on iPad.
+            </p>
+            <ul class="check-list">
+              <li><strong>Live <code>VisionKit</code> Camera Scanner:</strong> Scan ISBN, EAN, and UPC barcodes for 1-tap catalog auto-fill or pair directly with your Mac’s QR code</li>
+              <li><strong>Automatic Photo GPS/EXIF Scrubbing:</strong> Capture receipts, vinyl sleeves, or studio serial plates via <code>PhotosPicker</code> with location and camera serials stripped on import</li>
+              <li><strong>Face ID Vaults &amp; App Switcher Shield:</strong> Biometric collection locks, 30-second auto-expiring <code>localOnly</code> clipboard, and automatic background blur</li>
+            </ul>
+            <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 1.4rem;">
+              <a class="btn btn-primary" href="product/ios-sync.html">See iPhone, iPad &amp; Sync Tour</a>
+              <a class="btn btn-secondary" href="about.html#sync-architecture">Read Sync Cryptography Spec</a>
+            </div>
+          </div>
+          <div class="window-frame" style="margin-top: 0;">
+            <img src="assets/screens/ios-collections-hero.png" width="1220" height="640" loading="lazy" alt="Curio for iPhone Liquid Glass collections list, document detail cards, and field manager">
+          </div>
+        </div>
       </div>
     </section>
 
@@ -151,32 +236,40 @@
         <div class="section-header centered">
           <span class="eyebrow">Tailored Workflows</span>
           <h2 id="solutions-heading" class="section-title" style="margin-top: 0.75rem;">Built for every kind of collection.</h2>
-          <p>Explore how collectors, privacy advocates, researchers, and studios use Curio on macOS.</p>
+          <p>Explore how collectors, privacy advocates, researchers, and studios use Curio across Mac, iPhone, and iPad.</p>
         </div>
 
-        <div class="grid-2">
+        <div class="grid-3">
+          <a class="card card-link" href="product/ios-sync.html">
+            <div class="icon-badge indigo">⇄</div>
+            <h3 class="card-title">iPhone, iPad &amp; Encrypted Sync →</h3>
+            <p>Scan ISBNs and serial barcodes on the go, browse collections offline with Face ID, and sync via post-quantum QR pairing and 60-digit Safety Numbers.</p>
+          </a>
+
           <a class="card card-link" href="product/collectors.html">
-            <div class="icon-badge indigo">◎</div>
+            <div class="icon-badge warm">◎</div>
             <h3 class="card-title">Collectors &amp; Media Libraries →</h3>
-            <p>Catalog vinyl pressings, rare books, 4K cinema, and retro games. Pull cover art and release metadata in one click from Discogs, OpenLibrary, TMDB, MusicBrainz, and iTunes.</p>
+            <p>Catalog vinyl pressings, rare books, 4K cinema, and retro games. Pull cover art and release metadata from Discogs, OpenLibrary, TMDB, MusicBrainz, and iTunes.</p>
           </a>
 
           <a class="card card-link" href="product/privacy-vault.html">
             <div class="icon-badge green">⛨</div>
             <h3 class="card-title">Privacy &amp; Zero-Cloud Vaults →</h3>
-            <p>Replace cloud-mandatory databases with a pure on-device SQLite file. Protect private collections with Touch ID, AES-256-GCM secret fields, and zero telemetry.</p>
+            <p>Offline Mode ON by default, true at-rest AES-256-GCM locked collections, 28-character Decryption Key, 600k-round PBKDF2 RAM-only passphrase, and zero telemetry.</p>
           </a>
+        </div>
 
+        <div class="grid-2" style="margin-top: 1.25rem;">
           <a class="card card-link" href="product/automation-power.html">
             <div class="icon-badge">ƒ</div>
             <h3 class="card-title">Power Users, Formulas &amp; Automation →</h3>
-            <p>Connect relational tables with automatic backlinks, write <code>{Link.Field}</code> AST formulas, run 12 Siri Shortcuts actions, and query via an opt-in <code>127.0.0.1</code> JSON API.</p>
+            <p>Connect relational tables with automatic inverse backlinks, write <code>{Link.Field}</code> AST formulas, run 12 Siri Shortcuts actions, and query via an opt-in <code>127.0.0.1</code> JSON API.</p>
           </a>
 
           <a class="card card-link" href="product/inventory-assets.html">
             <div class="icon-badge warm">⌘</div>
             <h3 class="card-title">Home Inventory &amp; Studio Gear →</h3>
-            <p>Track serial numbers, purchase receipts, room locations, warranty expiry countdowns, and live insurance replacement totals — ready for 1-click CSV export anytime.</p>
+            <p>Walk rooms with your iPhone to photograph EXIF-scrubbed receipts, scan serial numbers, track warranty countdowns, and export 1-click insurance CSV rollups on Mac.</p>
           </a>
         </div>
       </div>
@@ -185,9 +278,9 @@
     <section class="section" aria-labelledby="fields-heading">
       <div class="container">
         <div class="section-header">
-          <span class="eyebrow indigo">22 Native Field Types</span>
-          <h2 id="fields-heading" class="section-title" style="margin-top: 0.75rem;">Spreadsheet speed meets relational structure.</h2>
-          <p>Every field in Curio is strongly typed, B-tree indexed in SQLite3, and customizable with presentation rules like <em>Show in list</em>, <em>Add divider</em>, <em>Hide if empty</em>, and custom color swatches.</p>
+          <span class="eyebrow indigo">23 Native Field Types + Conditional Visibility</span>
+          <h2 id="fields-heading" class="section-title" style="margin-top: 0.75rem;">Spreadsheet speed meets dynamic relational forms.</h2>
+          <p>Every field in Curio is strongly typed, B-tree indexed in SQLite3, tracked per-field by Hybrid Logical Clocks (<code>HLC</code>) for conflict-free sync, and customizable with <strong>Conditional Visibility</strong> (<em>Show Only When Conditions Match</em> via visual rules or formulas), <em>Show in list</em>, <em>Add divider</em>, and <em>Hide if empty</em>.</p>
         </div>
 
         <div class="pill-cloud">
@@ -205,11 +298,12 @@
           <span class="field-pill">URL</span>
           <span class="field-pill">Email</span>
           <span class="field-pill">Phone</span>
-          <span class="field-pill">Cover &amp; Vault Image</span>
+          <span class="field-pill">Cover &amp; Encrypted Vault Image</span>
           <span class="field-pill">Encrypted Secret <code>AES-256-GCM</code></span>
           <span class="field-pill">Document Link</span>
           <span class="field-pill">Multi-Document Links</span>
           <span class="field-pill">Inverse Backlinks</span>
+          <span class="field-pill">Repeating Group <code>Fixed / +Add</code></span>
           <span class="field-pill">Formula <code>{Link.Field}</code></span>
           <span class="field-pill">Summary Rollup <code>SUM / AVG</code></span>
           <span class="field-pill">6-Char Short ID</span>
@@ -219,20 +313,24 @@
 
     <section class="section" aria-labelledby="highlights-heading">
       <div class="container">
-        <h2 id="highlights-heading" class="section-title" style="margin-bottom: 2.5rem;">Engineered like a native Mac citizen.</h2>
+        <h2 id="highlights-heading" class="section-title" style="margin-bottom: 2.5rem;">Engineered for speed, longevity &amp; verifiable trust.</h2>
 
         <div class="split-row">
           <div>
-            <span class="eyebrow">Sub-Millisecond Engine</span>
-            <h3 class="section-title" style="font-size: 1.65rem; margin-top: 0.75rem;">Normalized SQLite3 + FTS5 under the hood.</h3>
+            <span class="eyebrow green">Zero-Trust Vaults &amp; Inspectable Diagnostics</span>
+            <h3 class="section-title" style="font-size: 1.65rem; margin-top: 0.75rem;">Offline by default. Encrypted at rest. Auditable line by line.</h3>
             <p style="color: var(--text-secondary); margin-top: 0.75rem;">
-              Cloud web apps stall on spinning loaders and trap your records behind proprietary APIs. Curio stores typed attributes in indexed SQLite tables with SHA-256 deduplicated media files on disk.
+              Curio launches with <strong>Offline Mode ON by default</strong> — emitting zero DNS or HTTP packets until you explicitly request an Online Catalog lookup. Locking a collection encrypts every value and attached photo on disk with <code>AES-256-GCM</code> and purges plaintext tokens from SQLite <code>documents_fts</code>.
             </p>
             <ul class="check-list">
-              <li>Instant FTS5 prefix &amp; ranked search across tens of thousands of documents</li>
-              <li>Zero-lag 120Hz column resizing &amp; memoized formula evaluation</li>
-              <li>Works 100% offline forever — your database is yours on your Mac</li>
+              <li><strong>28-Character Crockford Decryption Key</strong> (Secure Enclave unwrap) or <strong>600,000-round <code>PBKDF2</code> RAM-Only Passphrase</strong></li>
+              <li><strong>SQLite <code>PRAGMA secure_delete = ON</code></strong>, encrypted <code>.curioarchive</code> backups, and automatic GPS/EXIF photo scrubbing</li>
+              <li><strong>Zero-Telemetry <code>MetricKit</code> Diagnostics:</strong> Local-only crash/hang logs scrubbed by <code>DiagnosticSanitizer</code> that you inspect line-by-line before copying</li>
             </ul>
+            <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 1.4rem;">
+              <a class="btn btn-secondary" href="about.html">Read Security Architecture</a>
+              <a class="btn btn-secondary" href="privacy.html">Privacy Policy (Zero Data Collected)</a>
+            </div>
           </div>
           <div class="window-frame" style="margin-top: 0;">
             <img src="assets/screens/power-formulas.png" width="1220" height="640" loading="lazy" alt="Curio relational links and AST formula engine">
@@ -244,14 +342,14 @@
             <img src="assets/screens/collectors-vinyl.png" width="1220" height="640" loading="lazy" alt="Curio Vinyl Records collection with Discogs valuation">
           </div>
           <div>
-            <span class="eyebrow warm">Two Honest Ways to Download</span>
-            <h3 class="section-title" style="font-size: 1.65rem; margin-top: 0.75rem;">Free forever up to 100 items per collection. Pay once to remove every cap.</h3>
+            <span class="eyebrow warm">Universal Purchase · Zero Subscriptions</span>
+            <h3 class="section-title" style="font-size: 1.65rem; margin-top: 0.75rem;">Free forever up to 100 items per collection. $12.99 once unlocks Mac, iPhone &amp; iPad.</h3>
             <p style="color: var(--text-secondary); margin-top: 0.75rem;">
-              Download Curio for free either directly as a signed macOS <code>.dmg</code> or from the Mac App Store. Both editions give you every feature out of the box — and when your collections grow past 100 documents, a single <strong>$12.99</strong> lifetime unlock removes the limit permanently.
+              Start free on Mac, iPhone, and iPad with unlimited collections, all 23 field types, Conditional Visibility, camera barcode scanning, and encrypted sync included. When your collections grow past 100 documents, a single <strong>$12.99 Universal Lifetime Pro</strong> purchase unlocks every Apple device you own — with Apple Family Sharing included on the App Store, or an offline-verifiable <code>CURIO1.…</code> key for the Direct <code>.dmg</code>.
             </p>
             <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 1.4rem;">
-              <a class="btn btn-primary" href="pricing.html">Compare Free &amp; Pro</a>
-              <a class="btn btn-secondary" href="about.html">Explore Architecture</a>
+              <a class="btn btn-primary" href="pricing.html">Compare Free &amp; Universal Pro</a>
+              <a class="btn btn-secondary" href="download.html">All Download Channels</a>
             </div>
           </div>
         </div>
@@ -267,14 +365,15 @@
             <img src="assets/app-icon.png" alt="Curio icon" width="28" height="28">
             <span>Curio</span>
           </a>
-          <p style="margin-top: 0.75rem; max-width: 20rem;">
-            Clean-room native macOS personal database &amp; collection manager. Local SQLite, Liquid Glass, zero subscriptions.
+          <p style="margin-top: 0.75rem; max-width: 21rem;">
+            Clean-room native personal database &amp; collection manager for Mac, iPhone, and iPad. Local SQLite, post-quantum QR sync, zero subscriptions.
           </p>
         </div>
 
         <div class="footer-col">
           <h4>Product Pages</h4>
           <ul>
+            <li><a href="product/ios-sync.html">iPhone, iPad &amp; Encrypted Sync</a></li>
             <li><a href="product/collectors.html">Collectors &amp; Media</a></li>
             <li><a href="product/privacy-vault.html">Privacy &amp; Zero-Cloud</a></li>
             <li><a href="product/automation-power.html">Power &amp; Automation</a></li>
@@ -285,25 +384,26 @@
         <div class="footer-col">
           <h4>Resources</h4>
           <ul>
-            <li><a href="download.html">Download Free (.dmg &amp; App Store)</a></li>
-            <li><a href="pricing.html">Pricing &amp; Direct License</a></li>
-            <li><a href="docs/index.html">User Documentation</a></li>
-            <li><a href="about.html">Software Architecture</a></li>
+            <li><a href="download.html">Downloads (Mac .dmg &amp; App Store)</a></li>
+            <li><a href="pricing.html">Universal Pricing &amp; Direct License</a></li>
+            <li><a href="docs/index.html">User Documentation (2.9)</a></li>
+            <li><a href="about.html">Software &amp; Security Architecture</a></li>
           </ul>
         </div>
 
         <div class="footer-col">
-          <h4>Legal</h4>
+          <h4>Legal &amp; Trust</h4>
           <ul>
             <li><a href="privacy.html">Privacy Policy (Zero Data Collected)</a></li>
             <li><a href="terms.html">Terms of Use &amp; License</a></li>
+            <li><a href="about.html#verify">Terminal Verification Guide</a></li>
           </ul>
         </div>
       </div>
 
       <div class="footer-bottom">
-        <span>Copyright © 2026 Curio. All rights reserved. Mac, macOS, Touch ID, and App Store are trademarks of Apple Inc.</span>
-        <span>v2.4.0 · Bundle ID <code>com.curiodb.app</code></span>
+        <span>Copyright © 2026 Curio. All rights reserved. Mac, macOS, iPhone, iPad, iCloud, Face ID, Touch ID, and App Store are trademarks of Apple Inc.</span>
+        <span>v2.9.0 (Build 19) · Bundle ID <code>com.curiodb.app</code></span>
       </div>
     </div>
   </footer>

@@ -39,3 +39,8 @@ progress.md
 website/workers/.dev.vars
 website/workers/node_modules/
 node_modules/
+
+# Fastlane build artifacts & temporary reports
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/test_output/

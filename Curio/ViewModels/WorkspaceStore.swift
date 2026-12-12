@@ -24,6 +24,54 @@ public struct DocumentEditorSession: Identifiable, Equatable {
     }
 }
 
+/// Scope selector for Curio's unified Apple Notes–style top-right Search Bar (`🔍▾`).
+public enum WorkspaceSearchScope: String, CaseIterable, Sendable, Identifiable {
+    case allCollections = "All Collections"
+    case currentCollection = "Current Collection"
+
+    public var id: String { rawValue }
+}
+
+/// Quick search filter tokens shown when clicking into the unified Search Bar with an empty query.
+public enum WorkspaceQuickSearchToken: String, CaseIterable, Sendable, Identifiable {
+    case pinned = "Pinned Documents"
+    case withImages = "Documents with Images"
+    case withLinks = "Documents with Links"
+    case withFormulas = "Formulas"
+
+    public var id: String { rawValue }
+
+    public var symbolName: String {
+        switch self {
+        case .pinned: return "pin.fill"
+        case .withImages: return "photo"
+        case .withLinks: return "link"
+        case .withFormulas: return "function"
+        }
+    }
+}
+
+/// Identifies a live `.image` field requesting Web Image, App Icon & Brand Logo Discovery directly from read/inspector views.
+public struct WebImageFieldSearchRequest: Identifiable, Equatable {
+    public let id = UUID()
+    public let docID: UUID
+    public let fieldID: UUID
+    public let initialQuery: String
+    public let initialScope: WebImageSearchScope?
+
+    public init(
+        docID: UUID,
+        fieldID: UUID,
+        initialQuery: String,
+        initialScope: WebImageSearchScope? = nil
+    ) {
+        self.docID = docID
+        self.fieldID = fieldID
+        self.initialQuery = initialQuery
+        self.initialScope = initialScope
+    }
+}
+
 @MainActor
 public enum ConcealedClipboard {
     private static let concealedType = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
@@ -62,6 +110,15 @@ public final class WorkspaceStore {
     public let vaultKeyManager: CurioVaultKeyManager
     public let catalogService: CatalogService
     public let proStore: CurioProStore
+    public let syncKeyring: CurioSyncKeyring
+    public let syncCoordinator: CurioSyncCoordinator
+    public let localPeerSync: LocalPeerSyncService
+    public let blindMailboxRelay = BlindMailboxSyncRelay()
+    public let iCloudRelay = ZeroKnowledgeiCloudRelay.shared
+    public var syncStatusRevision: Int = 0
+    public var lastSyncSummary: String?
+    @ObservationIgnored private var autoSyncDebounceTask: Task<Void, Never>?
+    @ObservationIgnored private var isRunningSyncNow: Bool = false
 
     // MARK: - Hydrated Domain State
     public private(set) var collections: [CollectionSchema] = []
@@ -80,6 +137,7 @@ public final class WorkspaceStore {
         let showingFavoritesOnly: Bool
         let selectedCollectionID: UUID?
         let searchQuery: String
+        let quickToken: WorkspaceQuickSearchToken?
         let activeSortFieldID: UUID?
         let sortAscending: Bool
         let activeFilters: [FilterRule]
@@ -92,6 +150,7 @@ public final class WorkspaceStore {
     @ObservationIgnored private var _cachedCollectionCounts: (rev: UInt64, counts: [UUID: Int])?
     @ObservationIgnored private var _cachedPinnedDocs: (rev: UInt64, unlocked: Set<UUID>, docs: [DocumentRecord])?
     @ObservationIgnored private var _cachedVisibleDocs: (key: VisibleDocsCacheKey, docs: [DocumentRecord])?
+    @ObservationIgnored private let persistSidebarToUserDefaults: Bool
 
     // MARK: - Navigation & 3-Column UI State
     public var selectedCollectionID: UUID?
@@ -101,8 +160,21 @@ public final class WorkspaceStore {
     public var selectedDocumentIDs: Set<UUID> = []
     public var navigationHistory: [WorkspaceNavigationSnapshot] = []
     private var isPerformingSilentNavigation: Bool = false
+    public var sidebarSettings: SidebarCustomizationSettings = SidebarCustomizationSettings() {
+        didSet {
+            if persistSidebarToUserDefaults,
+               let encoded = try? JSONEncoder().encode(sidebarSettings) {
+                UserDefaults.standard.set(encoded, forKey: Self.sidebarSettingsDefaultsKey)
+            }
+        }
+    }
+    public static let sidebarSettingsDefaultsKey = "curio.sidebar.customization.v1"
 
     public var searchQuery: String = ""
+    public var searchScope: WorkspaceSearchScope = .allCollections
+    public var activeQuickSearchToken: WorkspaceQuickSearchToken?
+    public var inlineGalleryCollectionIDs: Set<UUID> = []
+    public var isViewingDocumentFromGallery: Bool = false
     public var activeLayout: ViewLayoutMode = .table
     public var activeSortFieldID: UUID?
     public var sortAscending: Bool = true
@@ -131,6 +203,7 @@ public final class WorkspaceStore {
     public var showNewCollectionSheet: Bool = false
     public var newCollectionDefaultParentID: UUID?
     public var editingCollection: CollectionSchema?
+    public var showSidebarCustomizeSheet: Bool = false
     public var showSchemaDesignerSheet: Bool = false
     public var openFieldsInEditMode: Bool = false
     public var showListsManagerSheet: Bool = false
@@ -153,29 +226,53 @@ public final class WorkspaceStore {
     public var pendingUnlockCollectionID: UUID?
     public var pendingEncryptedRestoreData: Data?
     public var showEncryptedRestorePromptSheet: Bool = false
+    public var showQuickRecipesSheet: Bool = false
+    public var quickRecipesInitialKind: QuickRecipeKind = .subscriptionQuickAdd
+    public var quickRecipesSourceDocumentID: UUID?
+    public var webImageSearchRequest: WebImageFieldSearchRequest?
+
+    public func openQuickRecipesSheet(
+        kind: QuickRecipeKind = .subscriptionQuickAdd,
+        sourceDocumentID: UUID? = nil
+    ) {
+        quickRecipesInitialKind = kind
+        quickRecipesSourceDocumentID = sourceDocumentID ?? primarySelectedDocument?.id
+        showQuickRecipesSheet = true
+    }
+
+    /// True whenever the workspace is actively presenting a modal sheet so parent window chrome
+    /// keeps its active accent appearance while an attached sheet holds key focus.
+    public var hasActiveModalSheet: Bool {
+        documentEditorSession != nil
+            || showNewCollectionSheet
+            || editingCollection != nil
+            || showSidebarCustomizeSheet
+            || showSchemaDesignerSheet
+            || showListsManagerSheet
+            || showSummaryConfigSheet
+            || showNewViewSheet
+            || showExplorerSheet
+            || showCommandPaletteSheet
+            || showAppSettingsSheet
+            || showProPaywallSheet
+            || showOfflineAutoFillConsentSheet
+            || showVaultPassphraseUnlockSheet
+            || showEncryptedRestorePromptSheet
+            || showQuickRecipesSheet
+            || webImageSearchRequest != nil
+    }
 
     public func openSettingsModal(subpage: String? = nil) {
         settingsInitialSubpage = subpage
         if showAppSettingsSheet {
             return
         }
-        let hadOtherSheet = showNewCollectionSheet
-            || editingCollection != nil
-            || showSchemaDesignerSheet
-            || showListsManagerSheet
-            || showSummaryConfigSheet
-            || showNewViewSheet
-            || showExplorerSheet
-            || documentEditorSession != nil
-            || showCommandPaletteSheet
-            || showProPaywallSheet
-            || showOfflineAutoFillConsentSheet
-            || showVaultPassphraseUnlockSheet
-            || showEncryptedRestorePromptSheet
+        let hadOtherSheet = hasActiveModalSheet
 
         if hadOtherSheet {
             showNewCollectionSheet = false
             editingCollection = nil
+            showSidebarCustomizeSheet = false
             showSchemaDesignerSheet = false
             showListsManagerSheet = false
             showSummaryConfigSheet = false
@@ -187,6 +284,8 @@ public final class WorkspaceStore {
             showOfflineAutoFillConsentSheet = false
             showVaultPassphraseUnlockSheet = false
             showEncryptedRestorePromptSheet = false
+            showQuickRecipesSheet = false
+            webImageSearchRequest = nil
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) { [weak self] in
                 self?.showAppSettingsSheet = true
             }
@@ -203,6 +302,13 @@ public final class WorkspaceStore {
         proStore: CurioProStore? = nil
     ) throws {
         let resolvedProStore = proStore ?? CurioProStore(secretStore: secretStore)
+        let isDefaultAppRoot = (storageRootURL == nil)
+        self.persistSidebarToUserDefaults = isDefaultAppRoot
+        if isDefaultAppRoot,
+           let rawSidebar = UserDefaults.standard.data(forKey: Self.sidebarSettingsDefaultsKey),
+           let decodedSidebar = try? JSONDecoder().decode(SidebarCustomizationSettings.self, from: rawSidebar) {
+            self.sidebarSettings = decodedSidebar
+        }
         let baseDir: URL
         if let storageRootURL {
             baseDir = storageRootURL
@@ -223,19 +329,60 @@ public final class WorkspaceStore {
         self.cipher = SecretFieldCipher(store: secretStore)
         self.catalogService = CatalogService(cipher: self.cipher)
         self.proStore = resolvedProStore
+        let resolvedKeyring = try CurioSyncKeyring(secretStore: secretStore)
+        self.syncKeyring = resolvedKeyring
+        let resolvedSyncCoordinator = CurioSyncCoordinator(
+            database: self.database,
+            mediaVault: self.mediaVault,
+            vaultKeyManager: resolvedVaultManager,
+            keyring: resolvedKeyring
+        )
+        self.syncCoordinator = resolvedSyncCoordinator
+        let resolvedLocalPeer = LocalPeerSyncService(coordinator: resolvedSyncCoordinator)
+        self.localPeerSync = resolvedLocalPeer
 
         try reloadFromDatabase()
         if collections.isEmpty {
             try seedInitialShowcaseWorkspace()
         }
+        if storageRootURL == nil,
+           ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil,
+           !UserDefaults.standard.bool(forKey: CurioExampleShowcase.seedDefaultsKey) {
+            if (try? installExampleCollections(overwriteExisting: false, avoidKeychainProvisioning: secretStore is KeychainSecretStore)) != nil {
+                UserDefaults.standard.set(true, forKey: CurioExampleShowcase.seedDefaultsKey)
+            }
+        }
+        // Clean up any preview Notebook / Quick Notes containers if previously seeded while Notes is deferred
+        let dormantNoteIDs = collections.filter { $0.containerKind != .collection }.map(\.id)
+        if !dormantNoteIDs.isEmpty {
+            for cid in dormantNoteIDs {
+                try? database.deleteCollection(id: cid)
+            }
+            try reloadFromDatabase()
+            UserDefaults.standard.removeObject(forKey: "curio.examples.notebooksSeeded.v1")
+        }
+        if collections.contains(where: { $0.id == CurioExampleShowcase.inlineGalleryExampleCollectionID }) {
+            inlineGalleryCollectionIDs.insert(CurioExampleShowcase.inlineGalleryExampleCollectionID)
+        }
         migrateLockedCollectionsAtRestIfNeeded()
         applyBackupExclusionPolicy()
         installSecurityLifecycleObservers()
+        resolvedLocalPeer.onSyncApplied = { [weak self] in
+            Task { @MainActor in
+                try? self?.reloadFromDatabase()
+                self?.syncStatusRevision &+= 1
+                self?.lastSyncSummary = "Synced over local encrypted channel"
+            }
+        }
+        if CurioSyncSettings.shared.isLocalPeerSyncEnabled {
+            resolvedLocalPeer.startListening()
+        }
         if selectedCollectionID == nil {
             if let firstRoot = rootCollections.first ?? collections.first {
                 selectCollection(firstRoot.id, recordHistory: false)
             }
         }
+        CurioShortcutsRuntimeRegistry.shared.activeStore = self
     }
 
     public func reloadFromDatabase() throws {
@@ -265,6 +412,28 @@ public final class WorkspaceStore {
         try importWorkspaceArchive(archive)
     }
 
+    /// Installs or refreshes the full personal & business example collections suite (all 23 field types,
+    /// Shared Lists, Sub-collections, Sections, Conditional Visibility, Groups, Formulas, Rollups, Secrets & MediaVault art)
+    /// without deleting unrelated user collections.
+    @discardableResult
+    public func installExampleCollections(
+        overwriteExisting: Bool = false,
+        avoidKeychainProvisioning: Bool = false
+    ) throws -> Int {
+        let count = try CurioExampleShowcase.install(
+            into: database,
+            mediaVault: mediaVault,
+            secretCipher: avoidKeychainProvisioning ? nil : cipher,
+            overwriteExisting: overwriteExisting
+        )
+        try reloadFromDatabase()
+        if collections.contains(where: { $0.id == CurioExampleShowcase.inlineGalleryExampleCollectionID }) {
+            inlineGalleryCollectionIDs.insert(CurioExampleShowcase.inlineGalleryExampleCollectionID)
+        }
+        scheduleAutomaticSyncIfEnabled()
+        return count
+    }
+
     // MARK: - Computed Lookups, Picklists & Formula Context
 
     public var formulaContext: FormulaEvaluationContext {
@@ -281,16 +450,26 @@ public final class WorkspaceStore {
         return built
     }
 
+    public var userCollections: [CollectionSchema] {
+        collections
+            .filter { $0.containerKind == .collection }
+            .sorted {
+                if $0.sortOrder != $1.sortOrder { return $0.sortOrder < $1.sortOrder }
+                return $0.createdAt < $1.createdAt
+            }
+    }
+
     public var rootCollections: [CollectionSchema] {
-        let allIDs = Set(collections.map(\.id))
-        return collections.filter { col in
+        let userCols = userCollections
+        let allIDs = Set(userCols.map(\.id))
+        return userCols.filter { col in
             guard let pid = col.parentID else { return true }
             return !allIDs.contains(pid)
         }
     }
 
     public func childCollections(of parentID: UUID) -> [CollectionSchema] {
-        collections.filter { $0.parentID == parentID }
+        userCollections.filter { $0.parentID == parentID }
     }
 
     public var activeCollection: CollectionSchema? {
@@ -318,23 +497,42 @@ public final class WorkspaceStore {
     }
 
     /// Splits a collection's fields into grouped cards according to `addDividerAfter`
-    /// (matching Collections Database's grouped detail & edit-document cards).
+    /// (matching Collections Database's grouped detail & edit-document cards), optionally filtering
+    /// conditionally hidden fields for `document` while preserving card divider boundaries.
     public func groupedFieldCards(
         for collectionID: UUID,
         includeHidden: Bool = false,
-        editableOnly: Bool = false
+        editableOnly: Bool = false,
+        evaluatingVisibilityFor document: DocumentRecord? = nil,
+        context: FormulaEvaluationContext? = nil
     ) -> [[FieldDefinition]] {
-        let allFields = (fieldsByCollection[collectionID] ?? []).filter { f in
+        let collectionFields = fieldsByCollection[collectionID] ?? []
+        let allFields = collectionFields.filter { f in
             if editableOnly && f.kind.isComputed { return false }
             if !includeHidden && f.configuration.isHiddenInDetail { return false }
             return true
         }
         guard !allFields.isEmpty else { return [] }
 
+        let resolvedCtx = document != nil ? (context ?? formulaContext) : nil
         var groups: [[FieldDefinition]] = []
         var current: [FieldDefinition] = []
 
         for field in allFields {
+            if let document, let resolvedCtx,
+               !FormulaAndSummaryEngine.isFieldConditionallyVisible(
+                   field,
+                   on: document,
+                   collectionFields: collectionFields,
+                   context: resolvedCtx
+               ) {
+                if field.configuration.addDividerAfter && !current.isEmpty {
+                    groups.append(current)
+                    current = []
+                }
+                continue
+            }
+
             // If transitioning into computed Formula/Summary fields and the user didn't explicitly divide,
             // start a clean card group just like Collections Database's computed block.
             if !editableOnly,
@@ -394,6 +592,142 @@ public final class WorkspaceStore {
         return pinned
     }
 
+    public var isSearchingWorkspace: Bool {
+        !searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || activeQuickSearchToken != nil
+    }
+
+    public var isActiveCollectionInlineGallery: Bool {
+        guard !showingFavoritesOnly, let colID = selectedCollectionID else { return false }
+        return inlineGalleryCollectionIDs.contains(colID)
+    }
+
+    public func setInlineGalleryMode(_ enabled: Bool, for collectionID: UUID) {
+        if enabled {
+            inlineGalleryCollectionIDs.insert(collectionID)
+        } else {
+            inlineGalleryCollectionIDs.remove(collectionID)
+        }
+        isViewingDocumentFromGallery = false
+    }
+
+    public func toggleInlineGalleryMode(for collectionID: UUID? = nil) {
+        guard let targetID = collectionID ?? selectedCollectionID else { return }
+        if inlineGalleryCollectionIDs.contains(targetID) {
+            inlineGalleryCollectionIDs.remove(targetID)
+        } else {
+            inlineGalleryCollectionIDs.insert(targetID)
+        }
+        isViewingDocumentFromGallery = false
+    }
+
+    public func openDocumentFromInlineGallery(_ docID: UUID) {
+        selectedDocumentIDs = [docID]
+        isInspectorVisible = true
+        isViewingDocumentFromGallery = true
+    }
+
+    public func returnToInlineGalleryGrid() {
+        isViewingDocumentFromGallery = false
+        selectedDocumentIDs = []
+        isInspectorVisible = false
+    }
+
+    private func matchesQuickSearchToken(
+        _ token: WorkspaceQuickSearchToken,
+        document: DocumentRecord,
+        fields: [FieldDefinition]
+    ) -> Bool {
+        switch token {
+        case .pinned:
+            return document.isFavorite
+        case .withImages:
+            return fields.contains { f in
+                if f.kind == .image {
+                    if case .media = document.values[f.id] { return true }
+                } else if f.kind == .group && f.configuration.groupItemKind == .image {
+                    if case .group(let items) = document.values[f.id] {
+                        return items.contains {
+                            if case .media = $0 { return true }
+                            return false
+                        }
+                    }
+                }
+                return false
+            }
+        case .withLinks:
+            return fields.contains { f in
+                switch f.kind {
+                case .url:
+                    return !(document.values[f.id]?.stringValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+                case .documentReference, .documents, .inverseRelationship:
+                    return !FormulaAndSummaryEngine.resolveLinkedDocuments(for: f, on: document, in: formulaContext).isEmpty
+                case .group:
+                    guard let ik = f.configuration.groupItemKind, (ik == .url || ik == .documentReference),
+                          case .group(let items) = document.values[f.id] else {
+                        return false
+                    }
+                    return items.contains { !$0.isEmpty }
+                default:
+                    return false
+                }
+            }
+        case .withFormulas:
+            return fields.contains { $0.kind == .formula || $0.kind == .summary }
+        }
+    }
+
+    /// Matches from OTHER unlocked collections when `searchScope == .allCollections` and a search query or quick filter is active.
+    public var crossCollectionSearchMatches: [DocumentRecord] {
+        guard searchScope == .allCollections,
+              isSearchingWorkspace,
+              !showingFavoritesOnly else {
+            return []
+        }
+
+        let trimmedSearch = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        let ctx = formulaContext
+        let otherUnlockedColIDs = Set(
+            collections
+                .filter { $0.id != selectedCollectionID && isCollectionUnlocked($0) }
+                .map(\.id)
+        )
+        guard !otherUnlockedColIDs.isEmpty else { return [] }
+
+        var candidates: [DocumentRecord] = orderedDocumentIDs.compactMap { id in
+            guard let doc = documentsByID[id], otherUnlockedColIDs.contains(doc.collectionID) else { return nil }
+            return doc
+        }
+
+        if let quick = activeQuickSearchToken {
+            candidates = candidates.filter { doc in
+                matchesQuickSearchToken(quick, document: doc, fields: fieldsByCollection[doc.collectionID] ?? [])
+            }
+        }
+
+        if !trimmedSearch.isEmpty {
+            if let ftsIDs = try? database.searchDocumentIDsFTS(query: trimmedSearch),
+               !ftsIDs.isEmpty {
+                let rankMap = Dictionary(uniqueKeysWithValues: ftsIDs.enumerated().map { ($1, $0) })
+                let ftsMatches = candidates
+                    .filter { rankMap[$0.id] != nil }
+                    .sorted { (rankMap[$0.id] ?? .max) < (rankMap[$1.id] ?? .max) }
+                if !ftsMatches.isEmpty {
+                    return ftsMatches
+                }
+            }
+            let lower = trimmedSearch.lowercased()
+            candidates = candidates.filter { doc in
+                let docFields = fieldsByCollection[doc.collectionID] ?? []
+                if doc.primaryTitle(fields: docFields).lowercased().contains(lower) { return true }
+                return docFields.contains { f in
+                    displayString(for: f, on: doc, context: ctx).lowercased().contains(lower)
+                }
+            }
+        }
+
+        return candidates
+    }
+
     /// Filtered & sorted documents for Column 2's Document List (and Explorer), memoized for 120Hz zero-lag window resizing.
     public var visibleDocuments: [DocumentRecord] {
         let cacheKey = VisibleDocsCacheKey(
@@ -402,6 +736,7 @@ public final class WorkspaceStore {
             showingFavoritesOnly: showingFavoritesOnly,
             selectedCollectionID: selectedCollectionID,
             searchQuery: searchQuery,
+            quickToken: activeQuickSearchToken,
             activeSortFieldID: activeSortFieldID,
             sortAscending: sortAscending,
             activeFilters: activeFilters,
@@ -416,13 +751,23 @@ public final class WorkspaceStore {
         let computed: [DocumentRecord]
         if showingFavoritesOnly {
             let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+            var pins = allPinnedDocuments
+            if let quick = activeQuickSearchToken {
+                pins = pins.filter { doc in
+                    matchesQuickSearchToken(quick, document: doc, fields: fieldsByCollection[doc.collectionID] ?? [])
+                }
+            }
             if trimmed.isEmpty {
-                computed = allPinnedDocuments
+                computed = pins
             } else {
                 let lower = trimmed.lowercased()
-                computed = allPinnedDocuments.filter { doc in
+                let ctx = formulaContext
+                computed = pins.filter { doc in
                     let fields = fieldsByCollection[doc.collectionID] ?? []
-                    return doc.primaryTitle(fields: fields).lowercased().contains(lower)
+                    if doc.primaryTitle(fields: fields).lowercased().contains(lower) { return true }
+                    return fields.contains { f in
+                        displayString(for: f, on: doc, context: ctx).lowercased().contains(lower)
+                    }
                 }
             }
             _cachedVisibleDocs = (cacheKey, computed)
@@ -439,6 +784,12 @@ public final class WorkspaceStore {
         var candidates: [DocumentRecord] = orderedDocumentIDs.compactMap { id in
             guard let doc = documentsByID[id], doc.collectionID == col.id else { return nil }
             return doc
+        }
+
+        if let quick = activeQuickSearchToken {
+            candidates = candidates.filter { doc in
+                matchesQuickSearchToken(quick, document: doc, fields: fields)
+            }
         }
 
         // Apply SQLite FTS5 search if query is non-empty
@@ -579,6 +930,7 @@ public final class WorkspaceStore {
         do {
             try database.upsertDocument(newDoc, collectionFields: fields, collectionIsLocked: col.isLocked)
             try reloadFromDatabase()
+            scheduleAutomaticSyncIfEnabled()
             return newDoc
         } catch {
             alertBannerMessage = error.localizedDescription
@@ -637,6 +989,60 @@ public final class WorkspaceStore {
         return agg.formatted(for: field)
     }
 
+    public struct LinkedDocumentLinkItem: Identifiable, Equatable, Sendable {
+        public let id: UUID
+        public let title: String
+
+        public init(id: UUID, title: String) {
+            self.id = id
+            self.title = title
+        }
+    }
+
+    public static func isRelatedDocumentField(_ field: FieldDefinition) -> Bool {
+        switch field.kind {
+        case .documentReference, .documents, .inverseRelationship:
+            return true
+        case .group:
+            return (field.configuration.groupItemKind ?? .text) == .documentReference
+        default:
+            return false
+        }
+    }
+
+    public func resolvedLinkedDocumentItems(
+        for field: FieldDefinition,
+        on document: DocumentRecord,
+        context: FormulaEvaluationContext? = nil
+    ) -> [LinkedDocumentLinkItem]? {
+        guard Self.isRelatedDocumentField(field) else { return nil }
+        let ctx = context ?? formulaContext
+        switch field.kind {
+        case .documentReference, .documents, .inverseRelationship:
+            let targets = FormulaAndSummaryEngine.resolveLinkedDocuments(for: field, on: document, in: ctx)
+            return targets.map { target in
+                let targetFields = ctx.fieldsByCollection[target.collectionID] ?? []
+                return LinkedDocumentLinkItem(id: target.id, title: target.primaryTitle(fields: targetFields))
+            }
+
+        case .group:
+            guard case .group(let items) = document.values[field.id] else { return [] }
+            var seen = Set<UUID>()
+            var out: [LinkedDocumentLinkItem] = []
+            for item in items {
+                guard case .documentRef(let targetID) = item,
+                      let target = ctx.documentsByID[targetID],
+                      seen.insert(target.id).inserted else { continue }
+                let targetFields = ctx.fieldsByCollection[target.collectionID] ?? []
+                out.append(LinkedDocumentLinkItem(id: target.id, title: target.primaryTitle(fields: targetFields)))
+            }
+            return out
+
+        default:
+            return nil
+        }
+    }
+
     public func displayString(
         for field: FieldDefinition,
         on document: DocumentRecord,
@@ -650,6 +1056,23 @@ public final class WorkspaceStore {
                 let targetFields = ctx.fieldsByCollection[target.collectionID] ?? []
                 return target.primaryTitle(fields: targetFields)
             }.joined(separator: ", ")
+
+        case .group:
+            guard case .group(let items) = document.values[field.id] else { return "" }
+            let itemKind = field.configuration.groupItemKind ?? .text
+            if itemKind == .documentReference {
+                let titles: [String] = items.compactMap { item in
+                    guard case .documentRef(let targetID) = item,
+                          let target = ctx.documentsByID[targetID] else { return nil }
+                    let targetFields = ctx.fieldsByCollection[target.collectionID] ?? []
+                    return target.primaryTitle(fields: targetFields)
+                }
+                return titles.joined(separator: " • ")
+            }
+            if itemKind == .secret {
+                return items.contains(where: { !$0.isEmpty }) ? "••••••••" : ""
+            }
+            return (document.values[field.id] ?? .empty).formatted(for: field)
 
         case .formula, .summary:
             let val = FormulaAndSummaryEngine.evaluateField(field, for: document, in: ctx)
@@ -665,10 +1088,17 @@ public final class WorkspaceStore {
         fields: [FieldDefinition],
         context: FormulaEvaluationContext? = nil
     ) -> String {
-        guard let subField = fields.first(where: \.isSubtitle) else {
+        let ctx = context ?? formulaContext
+        guard let subField = fields.first(where: \.isSubtitle),
+              FormulaAndSummaryEngine.isFieldConditionallyVisible(
+                  subField,
+                  on: document,
+                  collectionFields: fields,
+                  context: ctx
+              ) else {
             return ""
         }
-        return displayString(for: subField, on: document, context: context)
+        return displayString(for: subField, on: document, context: ctx)
     }
 
     // MARK: - Selection, Page History & Cross-Document Navigation
@@ -696,6 +1126,7 @@ public final class WorkspaceStore {
     public func closeActiveDocument() {
         selectedDocumentIDs = []
         isInspectorVisible = false
+        isViewingDocumentFromGallery = false
     }
 
     public func openPinnedPage(selectingDocumentID: UUID? = nil, recordHistory: Bool = true) {
@@ -708,6 +1139,8 @@ public final class WorkspaceStore {
         selectedSavedViewID = nil
         isMultiSelectMode = false
         activeIndexFilter = nil
+        activeQuickSearchToken = nil
+        isViewingDocumentFromGallery = false
         searchQuery = ""
         if let docID = selectingDocumentID {
             selectedDocumentIDs = [docID]
@@ -734,6 +1167,8 @@ public final class WorkspaceStore {
         selectedCollectionID = id
         isMultiSelectMode = false
         activeIndexFilter = nil
+        activeQuickSearchToken = nil
+        isViewingDocumentFromGallery = false
         if let col = collections.first(where: { $0.id == id }) {
             activeLayout = col.defaultLayout
             let fields = fieldsByCollection[id] ?? []
@@ -745,6 +1180,9 @@ public final class WorkspaceStore {
         if let docID = selectingDocumentID {
             selectedDocumentIDs = [docID]
             isInspectorVisible = true
+            if inlineGalleryCollectionIDs.contains(id) {
+                isViewingDocumentFromGallery = true
+            }
         } else {
             let existingInCollection = selectedDocumentIDs.filter { documentsByID[$0]?.collectionID == id }
             if !existingInCollection.isEmpty {
@@ -851,6 +1289,13 @@ public final class WorkspaceStore {
             }
         case "pinned":
             openPinnedPage()
+        case "seed-examples":
+            if let added = try? installExampleCollections(overwriteExisting: true) {
+                UserDefaults.standard.set(true, forKey: CurioExampleShowcase.seedDefaultsKey)
+                alertBannerMessage = added > 0
+                    ? "Loaded \(added) example collections and sample documents."
+                    : "Example collections are up to date."
+            }
         case "search":
             if let q = queryItems.first(where: { $0.name == "q" || $0.name == "query" })?.value {
                 if let colToken = queryItems.first(where: { $0.name == "collection" })?.value,
@@ -911,21 +1356,33 @@ public final class WorkspaceStore {
         _ blueprint: CollectionTemplateBlueprint,
         customName: String? = nil,
         iconName: String? = nil,
+        showsIcon: Bool = true,
         accentHex: String? = nil,
         parentID: UUID? = nil,
         isLocked: Bool = false,
-        groupingMode: CollectionGroupingMode = .dividers
+        localOnly: Bool = false,
+        groupingMode: CollectionGroupingMode = .dividers,
+        shortcutsPolicy: CollectionShortcutsPolicy = .allowed,
+        itemSingularName: String? = nil,
+        itemPluralName: String? = nil
     ) -> CollectionSchema? {
         var (col, fields, docs) = blueprint.makeSchema()
         if let customName, !customName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             col.name = customName.trimmingCharacters(in: .whitespacesAndNewlines)
         }
         if let iconName { col.iconName = iconName }
+        col.showsIcon = showsIcon
         if let accentHex { col.accentHex = accentHex }
         col.parentID = parentID
         col.isLocked = isLocked
+        col.localOnly = localOnly
         col.groupingMode = groupingMode
-        col.sortOrder = collections.count
+        col.shortcutsPolicy = shortcutsPolicy
+        let cleanedSingular = itemSingularName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let cleanedPlural = itemPluralName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !cleanedSingular.isEmpty { col.itemSingularName = cleanedSingular }
+        if !cleanedPlural.isEmpty { col.itemPluralName = cleanedPlural }
+        col.sortOrder = (collections.map(\.sortOrder).max() ?? -1) + 1
         if isLocked {
             unlockedCollectionIDs.insert(col.id)
         }
@@ -935,8 +1392,10 @@ public final class WorkspaceStore {
             for d in docs { try database.upsertDocument(d, collectionFields: fields, collectionIsLocked: col.isLocked) }
             try reloadFromDatabase()
             selectCollection(col.id)
+            scheduleAutomaticSyncIfEnabled()
             return col
         } catch {
+            ZeroTelemetryDiagnostics.shared.record(subsystem: "Database", code: "CREATE_COL", summary: error.localizedDescription)
             alertBannerMessage = error.localizedDescription
             return nil
         }
@@ -947,25 +1406,36 @@ public final class WorkspaceStore {
         name: String,
         subtitle: String = "",
         iconName: String = "folder",
+        showsIcon: Bool = true,
         accentHex: String = "#007AFF",
         parentID: UUID? = nil,
         isLocked: Bool = false,
+        localOnly: Bool = false,
         autoFillEnabled: Bool = false,
         catalogCategory: CatalogCategory = .generalWiki,
-        groupingMode: CollectionGroupingMode = .dividers
+        groupingMode: CollectionGroupingMode = .dividers,
+        shortcutsPolicy: CollectionShortcutsPolicy = .allowed,
+        itemSingularName: String? = nil,
+        itemPluralName: String? = nil
     ) -> CollectionSchema? {
         let col = CollectionSchema(
             parentID: parentID,
+            containerKind: .collection,
             name: name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Untitled Collection" : name,
             subtitle: subtitle,
             iconName: iconName,
+            showsIcon: showsIcon,
             accentHex: accentHex,
             isLocked: isLocked,
+            localOnly: localOnly,
             defaultLayout: .table,
             catalogCategory: catalogCategory,
             autoFillEnabled: autoFillEnabled,
             groupingMode: groupingMode,
-            sortOrder: collections.count
+            sortOrder: (collections.map(\.sortOrder).max() ?? -1) + 1,
+            shortcutsPolicy: shortcutsPolicy,
+            itemSingularName: itemSingularName,
+            itemPluralName: itemPluralName
         )
         if isLocked {
             unlockedCollectionIDs.insert(col.id)
@@ -982,11 +1452,105 @@ public final class WorkspaceStore {
             try database.upsertField(titleField)
             try reloadFromDatabase()
             selectCollection(col.id)
+            scheduleAutomaticSyncIfEnabled()
             return col
         } catch {
             alertBannerMessage = error.localizedDescription
             return nil
         }
+    }
+
+    // MARK: - Sidebar Collection & Sub-collection Reordering
+
+    public func isDescendantContainer(_ candidateID: UUID, of ancestorID: UUID) -> Bool {
+        var cursor: UUID? = candidateID
+        var visited = Set<UUID>()
+        while let current = cursor, visited.insert(current).inserted {
+            if current == ancestorID { return true }
+            cursor = collections.first(where: { $0.id == current })?.parentID
+        }
+        return false
+    }
+
+    /// Reorders root or child Collections within their sibling group (`parentID`).
+    public func reorderSiblingContainers(
+        parentID: UUID?,
+        movingID: UUID,
+        toIndex targetIndex: Int
+    ) {
+        let pool = userCollections
+        let poolIDs = Set(pool.map(\.id))
+        var siblings = pool.filter { item in
+            if let parentID {
+                return item.parentID == parentID
+            } else {
+                guard let pid = item.parentID else { return true }
+                return !poolIDs.contains(pid)
+            }
+        }
+        guard let fromIndex = siblings.firstIndex(where: { $0.id == movingID }) else { return }
+        let moved = siblings.remove(at: fromIndex)
+        let clampedTarget = max(0, min(siblings.count, targetIndex))
+        siblings.insert(moved, at: clampedTarget)
+
+        do {
+            for (idx, var item) in siblings.enumerated() {
+                if item.sortOrder != idx || item.parentID != parentID {
+                    item.sortOrder = idx
+                    item.parentID = parentID
+                    item.updatedAt = Date()
+                    try database.upsertCollection(item)
+                }
+            }
+            try reloadFromDatabase()
+            scheduleAutomaticSyncIfEnabled()
+        } catch {
+            alertBannerMessage = error.localizedDescription
+        }
+    }
+
+    public func moveSiblingContainerByStep(_ id: UUID, delta: Int) {
+        guard let target = collections.first(where: { $0.id == id }) else { return }
+        let pool = userCollections
+        let poolIDs = Set(pool.map(\.id))
+        let resolvedParent: UUID? = {
+            guard let pid = target.parentID, poolIDs.contains(pid) else { return nil }
+            return pid
+        }()
+        let siblings = pool.filter { item in
+            if let resolvedParent {
+                return item.parentID == resolvedParent
+            } else {
+                guard let pid = item.parentID else { return true }
+                return !poolIDs.contains(pid)
+            }
+        }
+        guard let idx = siblings.firstIndex(where: { $0.id == id }) else { return }
+        let nextIdx = max(0, min(siblings.count - 1, idx + delta))
+        guard nextIdx != idx else { return }
+        reorderSiblingContainers(parentID: resolvedParent, movingID: id, toIndex: nextIdx)
+    }
+
+    public func reparentContainer(_ id: UUID, newParentID: UUID?) {
+        guard var item = collections.first(where: { $0.id == id }) else { return }
+        if let newParentID {
+            guard newParentID != id, !isDescendantContainer(newParentID, of: id) else { return }
+        }
+        let pool = userCollections
+        let siblingCount = pool.filter { $0.parentID == newParentID && $0.id != id }.count
+        item.parentID = newParentID
+        item.sortOrder = siblingCount
+        updateCollection(item)
+    }
+
+    public func moveSidebarSection(_ sectionKind: SidebarSectionKind, delta: Int) {
+        var list = sidebarSettings.sections
+        guard let idx = list.firstIndex(where: { $0.kind == sectionKind }) else { return }
+        let next = max(0, min(list.count - 1, idx + delta))
+        guard next != idx else { return }
+        let item = list.remove(at: idx)
+        list.insert(item, at: next)
+        sidebarSettings.sections = list
     }
 
     public func updateCollection(_ updated: CollectionSchema) {
@@ -1026,6 +1590,7 @@ public final class WorkspaceStore {
                 }
             }
             try reloadFromDatabase()
+            scheduleAutomaticSyncIfEnabled()
         } catch {
             alertBannerMessage = error.localizedDescription
         }
@@ -1040,6 +1605,7 @@ public final class WorkspaceStore {
                 selectedDocumentIDs = []
                 isInspectorVisible = false
             }
+            scheduleAutomaticSyncIfEnabled()
         } catch {
             alertBannerMessage = error.localizedDescription
         }
@@ -1049,6 +1615,7 @@ public final class WorkspaceStore {
         do {
             try database.upsertPicklist(list)
             try reloadFromDatabase()
+            scheduleAutomaticSyncIfEnabled()
         } catch {
             alertBannerMessage = error.localizedDescription
         }
@@ -1058,6 +1625,7 @@ public final class WorkspaceStore {
         do {
             try database.deletePicklist(id: id)
             try reloadFromDatabase()
+            scheduleAutomaticSyncIfEnabled()
         } catch {
             alertBannerMessage = error.localizedDescription
         }
@@ -1067,6 +1635,7 @@ public final class WorkspaceStore {
         do {
             try database.upsertField(field)
             try reloadFromDatabase()
+            scheduleAutomaticSyncIfEnabled()
         } catch {
             alertBannerMessage = error.localizedDescription
         }
@@ -1079,6 +1648,7 @@ public final class WorkspaceStore {
                 try database.upsertField(f)
             }
             try reloadFromDatabase()
+            scheduleAutomaticSyncIfEnabled()
         } catch {
             alertBannerMessage = error.localizedDescription
         }
@@ -1088,6 +1658,7 @@ public final class WorkspaceStore {
         do {
             try database.deleteField(id: fieldID)
             try reloadFromDatabase()
+            scheduleAutomaticSyncIfEnabled()
         } catch {
             alertBannerMessage = error.localizedDescription
         }
@@ -1098,6 +1669,7 @@ public final class WorkspaceStore {
             try database.upsertSavedView(view)
             try reloadFromDatabase()
             applySavedView(view)
+            scheduleAutomaticSyncIfEnabled()
         } catch {
             alertBannerMessage = error.localizedDescription
         }
@@ -1123,6 +1695,7 @@ public final class WorkspaceStore {
             try database.deleteSavedView(id: id)
             if selectedSavedViewID == id { selectedSavedViewID = nil }
             try reloadFromDatabase()
+            scheduleAutomaticSyncIfEnabled()
         } catch {
             alertBannerMessage = error.localizedDescription
         }
@@ -1333,18 +1906,19 @@ public final class WorkspaceStore {
         )
         securityObserverTokens.append(
             appCenter.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-                Task { @MainActor in
+                MainActor.assumeIsolated {
                     guard let self else { return }
                     self.isApplicationActive = true
                     self.backgroundAutoLockTask?.cancel()
                     self.backgroundAutoLockTask = nil
                     self.applyWindowScreenCaptureProtection()
+                    self.scheduleAutomaticSyncIfEnabled(delayNanoseconds: 350_000_000)
                 }
             }
         )
         securityObserverTokens.append(
             appCenter.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
-                Task { @MainActor in
+                MainActor.assumeIsolated {
                     guard let self else { return }
                     self.isApplicationActive = false
                     self.scheduleBackgroundAutoLockIfNeeded()
@@ -1409,29 +1983,47 @@ public final class WorkspaceStore {
     }
 
     /// Commits a new or edited document draft from `EditDocumentSheet`.
-    public func commitDocumentEditorSession(_ session: DocumentEditorSession) {
-        guard let col = collections.first(where: { $0.id == session.collectionID }) else { return }
+    @discardableResult
+    public func commitDocumentEditorSession(
+        _ session: DocumentEditorSession,
+        clearSessionImmediately: Bool = true
+    ) -> Bool {
+        guard let col = collections.first(where: { $0.id == session.collectionID }) else { return false }
         if session.isNewDocument && documentsByID[session.draftDocument.id] == nil {
             let currentCount = totalDocumentCount(in: col.id)
             guard proStore.canInsertDocuments(currentCountInCollection: currentCount, adding: 1) else {
                 documentEditorSession = nil
                 showProPaywallSheet = true
-                return
+                return false
             }
         }
         let fields = fieldsByCollection[col.id] ?? []
         var doc = session.draftDocument
         doc.updatedAt = Date()
+        let existingValues = documentsByID[doc.id]?.values ?? [:]
+        var changedFields = Set<UUID>()
+        for fid in Set(existingValues.keys).union(doc.values.keys) where existingValues[fid] != doc.values[fid] {
+            changedFields.insert(fid)
+        }
         do {
             try database.upsertDocument(doc, collectionFields: fields, collectionIsLocked: col.isLocked)
+            if !changedFields.isEmpty {
+                syncCoordinator.recordLocalFieldEdits(docID: doc.id, editedFieldIDs: changedFields)
+            }
             try reloadFromDatabase()
             if selectedCollectionID == col.id {
                 selectedDocumentIDs = [doc.id]
                 isInspectorVisible = true
             }
-            documentEditorSession = nil
+            if clearSessionImmediately {
+                documentEditorSession = nil
+            }
+            scheduleAutomaticSyncIfEnabled()
+            return true
         } catch {
+            ZeroTelemetryDiagnostics.shared.record(subsystem: "Database", code: "SAVE_DOC", summary: error.localizedDescription)
             alertBannerMessage = error.localizedDescription
+            return false
         }
     }
 
@@ -1470,6 +2062,7 @@ public final class WorkspaceStore {
                 selectedDocumentIDs = [doc.id]
                 isInspectorVisible = true
             }
+            scheduleAutomaticSyncIfEnabled()
             return doc
         } catch {
             alertBannerMessage = error.localizedDescription
@@ -1489,8 +2082,11 @@ public final class WorkspaceStore {
         let fields = fieldsByCollection[col.id] ?? []
         do {
             try database.upsertDocument(doc, collectionFields: fields, collectionIsLocked: col.isLocked)
+            syncCoordinator.recordLocalFieldEdits(docID: doc.id, editedFieldIDs: [fieldID])
             try reloadFromDatabase()
+            scheduleAutomaticSyncIfEnabled()
         } catch {
+            ZeroTelemetryDiagnostics.shared.record(subsystem: "Database", code: "UPDATE_FIELD", summary: error.localizedDescription)
             alertBannerMessage = error.localizedDescription
         }
     }
@@ -1503,6 +2099,7 @@ public final class WorkspaceStore {
         let fields = fieldsByCollection[col.id] ?? []
         try? database.upsertDocument(doc, collectionFields: fields, collectionIsLocked: col.isLocked)
         try? reloadFromDatabase()
+        scheduleAutomaticSyncIfEnabled()
     }
 
     /// Clones a document (`⋯ → Duplicate` in Column 3 or Column 2).
@@ -1532,6 +2129,7 @@ public final class WorkspaceStore {
             try reloadFromDatabase()
             selectedDocumentIDs = [copy.id]
             isInspectorVisible = true
+            scheduleAutomaticSyncIfEnabled()
             return copy
         } catch {
             alertBannerMessage = error.localizedDescription
@@ -1554,18 +2152,26 @@ public final class WorkspaceStore {
         do {
             try database.upsertDocument(doc, collectionFields: fields, collectionIsLocked: col.isLocked)
             try reloadFromDatabase()
+            scheduleAutomaticSyncIfEnabled()
         } catch {
+            ZeroTelemetryDiagnostics.shared.record(subsystem: "Database", code: "SHORT_ID", summary: error.localizedDescription)
             alertBannerMessage = error.localizedDescription
         }
     }
 
     /// Formats all visible fields of a document as clean text for `Share info` / `Print`.
     public func formattedDocumentSummaryText(for doc: DocumentRecord) -> String {
-        let fields = (fieldsByCollection[doc.collectionID] ?? []).filter { !$0.configuration.isHiddenInDetail && $0.kind != .secret }
-        let title = doc.primaryTitle(fields: fields)
+        let allFields = fieldsByCollection[doc.collectionID] ?? []
+        let ctx = formulaContext
+        let fields = FormulaAndSummaryEngine.visibleFields(in: allFields, on: doc, context: ctx).filter {
+            !$0.configuration.isHiddenInDetail
+                && $0.kind != .secret
+                && !($0.kind == .group && $0.configuration.groupItemKind == .secret)
+        }
+        let title = doc.primaryTitle(fields: allFields)
         var lines = [title, String(repeating: "—", count: min(32, max(8, title.count)))]
-        for field in fields where field.kind != .image {
-            let val = displayString(for: field, on: doc)
+        for field in fields where field.kind != .image && !(field.kind == .group && field.configuration.groupItemKind == .image) {
+            let val = displayString(for: field, on: doc, context: ctx)
             if !val.isEmpty {
                 lines.append("\(field.name): \(val)")
             }
@@ -1589,6 +2195,7 @@ public final class WorkspaceStore {
             if selectedDocumentIDs.isEmpty {
                 isInspectorVisible = false
             }
+            scheduleAutomaticSyncIfEnabled()
         } catch {
             alertBannerMessage = error.localizedDescription
         }
@@ -1605,6 +2212,7 @@ public final class WorkspaceStore {
             try reloadFromDatabase()
             selectedDocumentIDs = Set(batch.map(\.id))
             isInspectorVisible = !selectedDocumentIDs.isEmpty
+            scheduleAutomaticSyncIfEnabled()
         } catch {
             alertBannerMessage = error.localizedDescription
         }
@@ -1655,11 +2263,25 @@ public final class WorkspaceStore {
         }
     }
 
-    public func importCatalogItem(_ item: CatalogSearchItem, intoExistingDocID: UUID? = nil) async {
+    public func importCatalogItem(
+        _ item: CatalogSearchItem,
+        categoryOverride: CatalogCategory? = nil,
+        intoExistingDocID: UUID? = nil
+    ) async {
         guard let col = activeCollection else { return }
         var fields = fieldsByCollection[col.id] ?? []
+        let effectiveCategory = categoryOverride ?? col.catalogCategory
 
-        if item.artworkURL != nil, !fields.contains(where: { $0.isCoverImage || $0.kind == .image }) {
+        let encKey = col.isLocked ? (try? vaultKeyManager.resolveOrCreateActiveKey()) : nil
+        let downloadedCover = await catalogService.resolveAndIngestArtwork(
+            for: item,
+            category: effectiveCategory,
+            into: mediaVault,
+            encryptionKey: encKey
+        )
+
+        if (item.artworkURL != nil || downloadedCover != nil),
+           !fields.contains(where: { $0.isCoverImage || $0.kind == .image }) {
             let coverField = FieldDefinition(
                 collectionID: col.id,
                 name: "Cover",
@@ -1672,16 +2294,6 @@ public final class WorkspaceStore {
             fields = fieldsByCollection[col.id] ?? []
         }
 
-        var downloadedCover: MediaReference?
-        if let artURL = item.artworkURL {
-            let encKey = col.isLocked ? (try? vaultKeyManager.resolveOrCreateActiveKey()) : nil
-            downloadedCover = try? await catalogService.downloadAndIngestArtwork(
-                from: artURL,
-                into: mediaVault,
-                encryptionKey: encKey
-            )
-        }
-
         if let docID = intoExistingDocID, var existing = documentsByID[docID] {
             existing.values = CatalogService.applyCatalogItem(
                 item,
@@ -1692,6 +2304,7 @@ public final class WorkspaceStore {
             existing.updatedAt = Date()
             try? database.upsertDocument(existing, collectionFields: fields, collectionIsLocked: col.isLocked)
             try? reloadFromDatabase()
+            scheduleAutomaticSyncIfEnabled()
         } else {
             let mapped = CatalogService.applyCatalogItem(item, coverMedia: downloadedCover, to: fields)
             _ = createDocument(in: col.id, initialValues: mapped)
@@ -1726,6 +2339,7 @@ public final class WorkspaceStore {
             }
             try reloadFromDatabase()
             selectCollection(parsed.collection.id)
+            scheduleAutomaticSyncIfEnabled()
         } catch {
             alertBannerMessage = error.localizedDescription
         }
@@ -1865,6 +2479,7 @@ public final class WorkspaceStore {
             try database.upsertDocument(newDoc, collectionFields: allFields, collectionIsLocked: col.isLocked)
         }
         try reloadFromDatabase()
+        scheduleAutomaticSyncIfEnabled()
         return plan
     }
 
@@ -1989,6 +2604,7 @@ public final class WorkspaceStore {
         if selectedCollectionID == col.id && !showingFavoritesOnly {
             selectedDocumentIDs = [doc.id]
         }
+        scheduleAutomaticSyncIfEnabled()
         return documentsByID[doc.id] ?? doc
     }
 
@@ -2005,6 +2621,7 @@ public final class WorkspaceStore {
         }
         let fields = fieldsByCollection[col.id] ?? []
         let ctx = formulaContext
+        var editedFieldIDs = Set<UUID>()
 
         for (rawKey, rawVal) in namedFields {
             let key = rawKey.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -2016,13 +2633,18 @@ public final class WorkspaceStore {
                 continue
             }
             doc.values[field.id] = SpreadsheetBridgeCodec.resolveIncomingFieldValue(rawVal, for: field, in: ctx)
+            editedFieldIDs.insert(field.id)
         }
         if let isPinned {
             doc.isFavorite = isPinned
         }
         doc.updatedAt = Date()
         try database.upsertDocument(doc, collectionFields: fields, collectionIsLocked: col.isLocked)
+        if !editedFieldIDs.isEmpty {
+            syncCoordinator.recordLocalFieldEdits(docID: doc.id, editedFieldIDs: editedFieldIDs)
+        }
         try reloadFromDatabase()
+        scheduleAutomaticSyncIfEnabled()
         return documentsByID[doc.id] ?? doc
     }
 
@@ -2203,5 +2825,548 @@ public final class WorkspaceStore {
         let ls = displayString(for: field, on: lhs, context: context)
         let rs = displayString(for: field, on: rhs, context: context)
         return ls.localizedStandardCompare(rs)
+    }
+
+    // MARK: - Signal-Inspired Multi-Device Sync & Zero-Telemetry Diagnostics
+
+    /// Debounced (~1.2s default) background sync trigger fired after local document/collection/schema edits,
+    /// Apple Shortcuts mutations, and app foregrounding (`NSApplication.didBecomeActiveNotification`).
+    public func scheduleAutomaticSyncIfEnabled(delayNanoseconds: UInt64 = 1_200_000_000) {
+        guard !syncKeyring.trustedPeers.isEmpty else { return }
+        let settings = CurioSyncSettings.shared
+        let hasActiveTransport =
+            (settings.isEncryptediCloudRelayEnabled && !CurioPrivacyPolicy.shared.isOfflineModeEnabled)
+            || (settings.blindMailboxDirectoryPath?.isEmpty == false)
+            || settings.isLocalPeerSyncEnabled
+        guard hasActiveTransport else { return }
+
+        autoSyncDebounceTask?.cancel()
+        autoSyncDebounceTask = Task { @MainActor [weak self] in
+            if delayNanoseconds > 0 {
+                try? await Task.sleep(nanoseconds: delayNanoseconds)
+            }
+            guard !Task.isCancelled, let self else { return }
+            await self.synchronizeLinkedDevicesNow(silent: true)
+        }
+    }
+
+    public func synchronizeLinkedDevicesNow(
+        pendingRotations: [EpochRotationEnvelope] = [],
+        silent: Bool = false
+    ) async {
+        guard !syncKeyring.trustedPeers.isEmpty || !pendingRotations.isEmpty else {
+            if !silent {
+                lastSyncSummary = "No linked devices yet."
+                syncStatusRevision &+= 1
+            }
+            return
+        }
+        if isRunningSyncNow && pendingRotations.isEmpty {
+            return
+        }
+        isRunningSyncNow = true
+        defer { isRunningSyncNow = false }
+
+        var parts: [String] = []
+        let syncSettings = CurioSyncSettings.shared
+        do {
+            if syncSettings.isEncryptediCloudRelayEnabled
+                && !CurioPrivacyPolicy.shared.isOfflineModeEnabled
+                && (iCloudRelay.isReadyWithoutFolderPrompt || !silent) {
+                let res = try await iCloudRelay.synchronize(
+                    using: syncCoordinator,
+                    pendingRotations: pendingRotations
+                )
+                parts.append("iCloud Relay: ↑\(res.pushed) ↓\(res.pulled)")
+            }
+            if let path = syncSettings.blindMailboxDirectoryPath, !path.isEmpty {
+                let folderURL = URL(fileURLWithPath: path, isDirectory: true)
+                let res = try blindMailboxRelay.synchronize(
+                    using: syncCoordinator,
+                    directoryURL: folderURL,
+                    pendingRotations: pendingRotations
+                )
+                parts.append("Mailbox: ↑\(res.pushed) ↓\(res.pulled)")
+            }
+            if syncSettings.isLocalPeerSyncEnabled {
+                let peers = try await localPeerSync.syncWithDiscoveredBonjourPeers()
+                if peers > 0 {
+                    parts.append("Local P2P: \(peers) peer(s)")
+                }
+            }
+            try reloadFromDatabase()
+            lastSyncSummary = parts.isEmpty ? "Up to date" : parts.joined(separator: " • ")
+            syncStatusRevision &+= 1
+        } catch {
+            ZeroTelemetryDiagnostics.shared.record(
+                subsystem: "Sync",
+                code: "SYNC_NOW",
+                summary: error.localizedDescription
+            )
+            lastSyncSummary = error.localizedDescription
+            if !silent {
+                alertBannerMessage = error.localizedDescription
+            }
+            syncStatusRevision &+= 1
+        }
+    }
+
+    public func unlinkPeerDevice(_ deviceID: UUID) {
+        do {
+            let rotations = try syncKeyring.unlinkPeerDevice(deviceID)
+            syncStatusRevision &+= 1
+            Task {
+                await synchronizeLinkedDevicesNow(pendingRotations: rotations)
+            }
+        } catch {
+            ZeroTelemetryDiagnostics.shared.record(
+                subsystem: "Sync",
+                code: "UNLINK_ERR",
+                summary: error.localizedDescription
+            )
+            alertBannerMessage = error.localizedDescription
+        }
+    }
+
+    public func generateInspectableDiagnosticReport() -> String {
+        let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.9.0"
+        let build = (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "19"
+        return ZeroTelemetryDiagnostics.shared.generateInspectableReport(
+            appVersion: version,
+            buildNumber: build,
+            isOfflineMode: CurioPrivacyPolicy.shared.isOfflineModeEnabled,
+            isRAMOnlyVault: vaultKeyManager.isRAMOnlyPassphraseMode,
+            isSecureDeleteOn: database.isSecureDeleteEnabled,
+            linkedDeviceCount: syncKeyring.trustedPeers.count,
+            syncEpoch: syncKeyring.currentEpochNumber,
+            localP2PEnabled: CurioSyncSettings.shared.isLocalPeerSyncEnabled,
+            blindMailboxConfigured: (CurioSyncSettings.shared.blindMailboxDirectoryPath?.isEmpty == false),
+            iCloudRelayEnabled: CurioSyncSettings.shared.isEncryptediCloudRelayEnabled
+        )
+    }
+
+    // MARK: - Cross-Collection Document Move (`Move to >`) & Built-In On-Device Quick Recipes
+
+    /// Moves `docID` into `targetCollectionID`, preserving its `id` and `shortID` while mapping its Primary Title,
+    /// cover/image attachments, and matching field names cleanly onto the destination collection's schema.
+    @discardableResult
+    public func moveDocument(_ docID: UUID, toCollectionID targetCollectionID: UUID) -> DocumentRecord? {
+        guard var doc = documentsByID[docID],
+              doc.collectionID != targetCollectionID,
+              let sourceCol = collections.first(where: { $0.id == doc.collectionID }),
+              let targetCol = collections.first(where: { $0.id == targetCollectionID }),
+              isCollectionUnlocked(sourceCol),
+              isCollectionUnlocked(targetCol) else {
+            return nil
+        }
+
+        let currentTargetCount = totalDocumentCount(in: targetCol.id)
+        guard proStore.canInsertDocuments(currentCountInCollection: currentTargetCount, adding: 1) else {
+            showProPaywallSheet = true
+            return nil
+        }
+
+        let sourceFields = fieldsByCollection[sourceCol.id] ?? []
+        let targetFields = fieldsByCollection[targetCol.id] ?? []
+        let ctx = formulaContext
+
+        let docTitle = doc.primaryTitle(fields: sourceFields)
+        var mappedValues: [UUID: FieldValue] = [:]
+
+        // 1. Seed default select options if present
+        for tf in targetFields where tf.kind == .select {
+            if let firstOpt = resolvedOptions(for: tf).first {
+                mappedValues[tf.id] = .select(firstOpt.name)
+            }
+        }
+
+        // 2. Map primary title
+        if let targetPrimary = targetFields.first(where: \.isPrimaryTitle) ?? targetFields.first(where: { $0.kind == .text }) {
+            mappedValues[targetPrimary.id] = .text(docTitle)
+        }
+
+        // 3. Map cover/image media
+        if let coverRef = doc.coverMedia(fields: sourceFields),
+           let targetImgField = targetFields.first(where: \.isCoverImage) ?? targetFields.first(where: { $0.kind == .image }) {
+            mappedValues[targetImgField.id] = .media(coverRef)
+        }
+
+        // 4. Map matching non-computed fields by case-insensitive field name
+        for sf in sourceFields where !sf.kind.isComputed && sf.kind != .secret {
+            guard let rawVal = doc.values[sf.id], !rawVal.isEmpty else { continue }
+            guard let tf = targetFields.first(where: {
+                !$0.kind.isComputed && $0.kind != .secret && $0.name.caseInsensitiveCompare(sf.name) == .orderedSame
+            }) else {
+                continue
+            }
+
+            if sf.kind == tf.kind {
+                mappedValues[tf.id] = rawVal
+            } else if tf.kind != .image {
+                let textRep = displayString(for: sf, on: doc, context: ctx)
+                let converted = SpreadsheetBridgeCodec.resolveIncomingFieldValue(textRep, for: tf, in: ctx)
+                if !converted.isEmpty {
+                    mappedValues[tf.id] = converted
+                }
+            }
+        }
+
+        doc.collectionID = targetCol.id
+        doc.values = mappedValues
+        doc.updatedAt = Date()
+
+        do {
+            try database.upsertDocument(doc, collectionFields: targetFields, collectionIsLocked: targetCol.isLocked)
+            if sourceCol.isLocked != targetCol.isLocked {
+                syncMediaEncryptionStateForAllCollections()
+            }
+            syncCoordinator.recordLocalFieldEdits(docID: doc.id, editedFieldIDs: Set(mappedValues.keys))
+            try reloadFromDatabase()
+            if selectedCollectionID == sourceCol.id && !showingFavoritesOnly && !isSearchingWorkspace {
+                selectedDocumentIDs.remove(doc.id)
+                if selectedDocumentIDs.isEmpty {
+                    isInspectorVisible = false
+                    isViewingDocumentFromGallery = false
+                }
+            }
+            alertBannerMessage = "Moved \"\(docTitle)\" to \(targetCol.name)."
+            scheduleAutomaticSyncIfEnabled()
+            return documentsByID[doc.id] ?? doc
+        } catch {
+            alertBannerMessage = error.localizedDescription
+            return nil
+        }
+    }
+
+    @discardableResult
+    public func applySubscriptionQuickRecipe(_ rawInput: String, in collectionID: UUID? = nil) -> DocumentRecord? {
+        guard let targetColID = collectionID ?? selectedCollectionID,
+              let col = collections.first(where: { $0.id == targetColID }),
+              isCollectionUnlocked(col) else {
+            alertBannerMessage = "Select an unlocked collection first."
+            return nil
+        }
+        let fields = fieldsByCollection[col.id] ?? []
+        let parsed = QuickRecipeEngine.parseSubscriptionQuickAdd(rawInput)
+        let values = parsed.buildFieldValues(for: fields, sharedPicklists: picklists)
+        guard let created = createDocument(in: col.id, initialValues: values) else { return nil }
+        alertBannerMessage = "Added \"\(parsed.serviceName)\" to \(col.name)."
+        return created
+    }
+
+    @discardableResult
+    public func applyURLBookmarkQuickRecipe(_ rawInput: String, in collectionID: UUID? = nil) -> DocumentRecord? {
+        guard let targetColID = collectionID ?? selectedCollectionID,
+              let col = collections.first(where: { $0.id == targetColID }),
+              isCollectionUnlocked(col) else {
+            alertBannerMessage = "Select an unlocked collection first."
+            return nil
+        }
+        guard let parsed = QuickRecipeEngine.parseURLBookmark(rawInput) else {
+            alertBannerMessage = "Enter a valid URL or Markdown bookmark."
+            return nil
+        }
+        let fields = fieldsByCollection[col.id] ?? []
+        let values = parsed.buildFieldValues(for: fields)
+        guard let created = createDocument(in: col.id, initialValues: values) else { return nil }
+        alertBannerMessage = "Saved bookmark \"\(parsed.suggestedTitle)\" in \(col.name)."
+        return created
+    }
+
+    @discardableResult
+    public func applyClipboardBatchQuickRecipe(_ rawClipboard: String, in collectionID: UUID? = nil) -> Int {
+        guard let targetColID = collectionID ?? selectedCollectionID,
+              let col = collections.first(where: { $0.id == targetColID }),
+              isCollectionUnlocked(col) else {
+            alertBannerMessage = "Select an unlocked collection first."
+            return 0
+        }
+        let fields = fieldsByCollection[col.id] ?? []
+        let batch = QuickRecipeEngine.parseKeyValueOrDelimitedClipboard(rawClipboard, targetFields: fields)
+        var builtDocs = batch.buildDocuments(in: col.id, fields: fields, context: formulaContext)
+        guard !builtDocs.isEmpty else {
+            alertBannerMessage = "No structured fields or rows detected."
+            return 0
+        }
+
+        let currentCount = totalDocumentCount(in: col.id)
+        if !proStore.isProUnlocked {
+            let remaining = max(0, CurioProStore.freeDocumentCapPerCollection - currentCount)
+            if remaining == 0 {
+                showProPaywallSheet = true
+                return 0
+            }
+            if builtDocs.count > remaining {
+                builtDocs = Array(builtDocs.prefix(remaining))
+            }
+        }
+
+        do {
+            for doc in builtDocs {
+                try database.upsertDocument(doc, collectionFields: fields, collectionIsLocked: col.isLocked)
+            }
+            try reloadFromDatabase()
+            if let last = builtDocs.last, selectedCollectionID == col.id {
+                selectedDocumentIDs = [last.id]
+                isInspectorVisible = true
+            }
+            alertBannerMessage = "Imported \(builtDocs.count) document\(builtDocs.count == 1 ? "" : "s") into \(col.name)."
+            scheduleAutomaticSyncIfEnabled()
+            return builtDocs.count
+        } catch {
+            alertBannerMessage = error.localizedDescription
+            return 0
+        }
+    }
+
+    @discardableResult
+    public func applyCleanTemplateCloneRecipe(
+        from sourceDocID: UUID,
+        clearPrimaryTitle: Bool = false,
+        resetDatesToToday: Bool = true
+    ) -> DocumentRecord? {
+        guard let sourceDoc = documentsByID[sourceDocID],
+              let col = collections.first(where: { $0.id == sourceDoc.collectionID }),
+              isCollectionUnlocked(col) else {
+            return nil
+        }
+        let currentCount = totalDocumentCount(in: col.id)
+        guard proStore.canInsertDocuments(currentCountInCollection: currentCount, adding: 1) else {
+            showProPaywallSheet = true
+            return nil
+        }
+        let fields = fieldsByCollection[col.id] ?? []
+        let cloned = QuickRecipeEngine.cloneDocumentAsCleanTemplate(
+            sourceDoc,
+            fields: fields,
+            clearPrimaryTitle: clearPrimaryTitle,
+            resetDatesToToday: resetDatesToToday
+        )
+        do {
+            try database.upsertDocument(cloned, collectionFields: fields, collectionIsLocked: col.isLocked)
+            try reloadFromDatabase()
+            if selectedCollectionID == col.id {
+                selectedDocumentIDs = [cloned.id]
+                isInspectorVisible = true
+            }
+            alertBannerMessage = "Created clean template copy."
+            scheduleAutomaticSyncIfEnabled()
+            return documentsByID[cloned.id] ?? cloned
+        } catch {
+            alertBannerMessage = error.localizedDescription
+            return nil
+        }
+    }
+}
+
+// MARK: - CurioShortcutsHostStore Conformance (macOS AppIntents & Siri Privacy Bridge)
+
+extension WorkspaceStore: CurioShortcutsHostStore {
+    public func shortcutsCollections() -> [CollectionSchema] {
+        collections
+    }
+
+    public func shortcutsFields(for collectionID: UUID) -> [FieldDefinition] {
+        fieldsByCollection[collectionID] ?? []
+    }
+
+    public func shortcutsDocuments(in collectionID: UUID) -> [DocumentRecord] {
+        orderedDocumentIDs.compactMap { id in
+            guard let doc = documentsByID[id], doc.collectionID == collectionID else { return nil }
+            return doc
+        }
+    }
+
+    public func shortcutsFormulaContext() -> FormulaEvaluationContext {
+        formulaContext
+    }
+
+    public func shortcutsIsCollectionUnlocked(_ collection: CollectionSchema) -> Bool {
+        isCollectionUnlocked(collection)
+    }
+
+    public func shortcutsAuthenticateBiometrics(reason: String) async -> Bool {
+        do {
+            let ok = try await BiometricGate.authenticate(reason: reason)
+            if ok {
+                if !vaultKeyManager.isRAMOnlyPassphraseMode || vaultKeyManager.isVaultKeyAvailable {
+                    _ = try? vaultKeyManager.resolveOrCreateActiveKey()
+                    for col in collections where col.isLocked && col.shortcutsPolicy == .requireBiometrics {
+                        unlockedCollectionIDs.insert(col.id)
+                    }
+                    try? reloadFromDatabase()
+                }
+            }
+            return ok
+        } catch {
+            return false
+        }
+    }
+
+    @discardableResult
+    public func shortcutsCreateDocument(
+        in collectionID: UUID,
+        primaryTitle: String?,
+        namedFields: [String: String],
+        isPinned: Bool
+    ) throws -> DocumentRecord {
+        try createDocumentWithNamedFields(
+            in: collectionID,
+            primaryTitle: primaryTitle,
+            namedFields: namedFields,
+            isPinned: isPinned
+        )
+    }
+
+    @discardableResult
+    public func shortcutsAutoFillDocument(
+        in collectionID: UUID,
+        query: String
+    ) async throws -> DocumentRecord {
+        guard let col = collections.first(where: { $0.id == collectionID }),
+              isCollectionUnlocked(col) else {
+            throw CurioSecurityError.vaultLocked
+        }
+        let currentCount = totalDocumentCount(in: collectionID)
+        guard proStore.canInsertDocuments(currentCountInCollection: currentCount, adding: 1) else {
+            throw NSError(
+                domain: "CurioStore",
+                code: 402,
+                userInfo: [NSLocalizedDescriptionKey: "Free Tier includes up to \(CurioProStore.freeDocumentCapPerCollection) documents per collection. Unlock Curio Pro for unlimited documents."]
+            )
+        }
+
+        let hits = try await catalogService.search(
+            query: query,
+            category: col.catalogCategory,
+            customConfig: col.customCatalogConfig
+        )
+        guard let best = hits.first else {
+            throw NSError(
+                domain: "CurioCatalog",
+                code: 404,
+                userInfo: [NSLocalizedDescriptionKey: "No catalog matches found for \"\(query)\"."]
+            )
+        }
+
+        var fields = fieldsByCollection[col.id] ?? []
+        let encKey = col.isLocked ? (try? vaultKeyManager.resolveOrCreateActiveKey()) : nil
+        let downloadedCover = await catalogService.resolveAndIngestArtwork(
+            for: best,
+            category: col.catalogCategory,
+            into: mediaVault,
+            encryptionKey: encKey
+        )
+
+        if (best.artworkURL != nil || downloadedCover != nil),
+           !fields.contains(where: { $0.isCoverImage || $0.kind == .image }) {
+            let coverField = FieldDefinition(
+                collectionID: col.id,
+                name: "Cover",
+                kind: .image,
+                sortOrder: fields.count,
+                isCoverImage: true,
+                showInTable: false
+            )
+            saveField(coverField)
+            fields = fieldsByCollection[col.id] ?? []
+        }
+
+        let mapped = CatalogService.applyCatalogItem(best, coverMedia: downloadedCover, to: fields)
+        let newDoc = DocumentRecord(collectionID: col.id, values: mapped)
+        try database.upsertDocument(newDoc, collectionFields: fields, collectionIsLocked: col.isLocked)
+        try reloadFromDatabase()
+        scheduleAutomaticSyncIfEnabled()
+        return documentsByID[newDoc.id] ?? newDoc
+    }
+
+    @discardableResult
+    public func shortcutsUpdateDocument(
+        id: UUID,
+        namedFields: [String: String],
+        isPinned: Bool?
+    ) throws -> DocumentRecord {
+        try updateDocumentWithNamedFields(docID: id, namedFields: namedFields, isPinned: isPinned)
+    }
+
+    public func shortcutsDeleteDocument(id: UUID) throws {
+        guard let doc = documentsByID[id],
+              let col = collections.first(where: { $0.id == doc.collectionID }),
+              isCollectionUnlocked(col) else {
+            throw CurioSecurityError.vaultLocked
+        }
+        deleteDocuments(ids: [id])
+    }
+
+    @discardableResult
+    public func shortcutsCreateCollection(
+        name: String,
+        templateID: String?
+    ) throws -> CollectionSchema {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let resolvedName = trimmed.isEmpty ? "New Collection" : trimmed
+
+        if let templateID,
+           !templateID.isEmpty,
+           templateID.lowercased() != "blank",
+           let tpl = BuiltInTemplates.all.first(where: {
+               $0.id.caseInsensitiveCompare(templateID) == .orderedSame
+                   || $0.name.caseInsensitiveCompare(templateID) == .orderedSame
+           }) {
+            if let created = createCollectionFromTemplate(tpl, customName: resolvedName) {
+                return created
+            }
+        } else if let created = createBlankCollection(name: resolvedName) {
+            return created
+        }
+
+        throw NSError(
+            domain: "CurioDatabase",
+            code: 500,
+            userInfo: [NSLocalizedDescriptionKey: "Unable to create collection \"\(resolvedName)\"."]
+        )
+    }
+
+    public func shortcutsOpenCollection(id: UUID, openCharts: Bool) {
+        NSApp.activate(ignoringOtherApps: true)
+        if let win = NSApp.windows.first(where: { $0.canBecomeKey }) {
+            win.makeKeyAndOrderFront(nil)
+        }
+        selectCollection(id)
+        if openCharts {
+            activeLayout = .charts
+            showExplorerSheet = true
+        }
+    }
+
+    public func shortcutsOpenDocument(id: UUID) {
+        NSApp.activate(ignoringOtherApps: true)
+        if let win = NSApp.windows.first(where: { $0.canBecomeKey }) {
+            win.makeKeyAndOrderFront(nil)
+        }
+        navigateToDocument(id: id)
+    }
+
+    public func shortcutsExportSpreadsheet(
+        collectionID: UUID,
+        format: SpreadsheetExportFormat
+    ) throws -> (filename: String, mimeType: String, content: String) {
+        guard let payload = exportCollectionTable(
+            collectionID: collectionID,
+            format: format,
+            useVisibleFilter: false
+        ) else {
+            throw CurioSecurityError.vaultLocked
+        }
+        return payload
+    }
+
+    @discardableResult
+    public func shortcutsUpsertSpreadsheet(
+        data: Data,
+        into collectionID: UUID,
+        addNewColumns: Bool
+    ) throws -> SpreadsheetUpsertPlan {
+        try upsertSpreadsheetData(data, into: collectionID, addNewColumns: addNewColumns)
     }
 }

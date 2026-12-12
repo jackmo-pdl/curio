@@ -1,4 +1,7 @@
+import AppIntents
 import AppKit
+import CoreImage.CIFilterBuiltins
+import CryptoKit
 import CurioCore
 import SwiftUI
 import UniformTypeIdentifiers
@@ -14,13 +17,18 @@ public struct NewCollectionSheet: View {
     @State private var selectedBlueprint: CollectionTemplateBlueprint?
     @State private var name: String
     @State private var iconName: String
+    @State private var showsIcon: Bool
     @State private var accentHex: String
     @State private var parentID: UUID?
     @State private var isLocked: Bool
+    @State private var localOnly: Bool
     @State private var autoFillEnabled: Bool
     @State private var catalogCategory: CatalogCategory
     @State private var customEndpoint: String
     @State private var groupingMode: CollectionGroupingMode
+    @State private var shortcutsPolicy: CollectionShortcutsPolicy
+    @State private var itemSingularName: String
+    @State private var itemPluralName: String
 
     private enum Step {
         case templateGrid
@@ -35,25 +43,35 @@ public struct NewCollectionSheet: View {
             _selectedBlueprint = State(initialValue: nil)
             _name = State(initialValue: col.name)
             _iconName = State(initialValue: col.iconName)
+            _showsIcon = State(initialValue: col.showsIcon)
             _accentHex = State(initialValue: col.accentHex)
             _parentID = State(initialValue: col.parentID)
             _isLocked = State(initialValue: col.isLocked)
+            _localOnly = State(initialValue: col.localOnly)
             _autoFillEnabled = State(initialValue: col.autoFillEnabled)
             _catalogCategory = State(initialValue: col.catalogCategory)
             _customEndpoint = State(initialValue: col.customCatalogConfig?.endpointTemplate ?? "")
             _groupingMode = State(initialValue: col.groupingMode)
+            _shortcutsPolicy = State(initialValue: col.shortcutsPolicy)
+            _itemSingularName = State(initialValue: col.itemSingularName ?? "")
+            _itemPluralName = State(initialValue: col.itemPluralName ?? "")
         } else {
             _step = State(initialValue: .templateGrid)
             _selectedBlueprint = State(initialValue: nil)
             _name = State(initialValue: "")
             _iconName = State(initialValue: "folder")
+            _showsIcon = State(initialValue: true)
             _accentHex = State(initialValue: "#007AFF")
             _parentID = State(initialValue: store.newCollectionDefaultParentID)
             _isLocked = State(initialValue: false)
+            _localOnly = State(initialValue: false)
             _autoFillEnabled = State(initialValue: false)
             _catalogCategory = State(initialValue: .books)
             _customEndpoint = State(initialValue: "")
             _groupingMode = State(initialValue: .dividers)
+            _shortcutsPolicy = State(initialValue: .allowed)
+            _itemSingularName = State(initialValue: "")
+            _itemPluralName = State(initialValue: "")
         }
     }
 
@@ -82,6 +100,8 @@ public struct NewCollectionSheet: View {
                             iconName = "folder"
                             accentHex = "#007AFF"
                             autoFillEnabled = false
+                            itemSingularName = ""
+                            itemPluralName = ""
                             withAnimation(CurioMotion.fluidSpring) {
                                 step = .form
                             }
@@ -139,6 +159,8 @@ public struct NewCollectionSheet: View {
                                 accentHex = tpl.accentHex
                                 autoFillEnabled = tpl.autoFillEnabled
                                 catalogCategory = tpl.catalogCategory
+                                itemSingularName = ""
+                                itemPluralName = ""
                                 withAnimation(CurioMotion.fluidSpring) {
                                     step = .form
                                 }
@@ -198,27 +220,71 @@ public struct NewCollectionSheet: View {
 
         return ScrollView {
             VStack(alignment: .leading, spacing: CurioFormMetrics.cardSpacing) {
-                // Name Card
+                    // Name & Smart Item Unit Card
+                    let previewName = name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        ? (selectedBlueprint?.name ?? "Untitled Collection")
+                        : name
+                    let inferredUnit = CollectionUnitInflector.inferUnit(
+                        collectionName: previewName,
+                        catalogCategory: autoFillEnabled ? catalogCategory : nil
+                    )
+
                     CurioFormCard {
                         CurioFormTextInputRow("Name", text: $name)
+                        CurioFormDivider()
+                        CurioFormTextInputRow(
+                            inferredUnit.singular,
+                            text: $itemSingularName,
+                            trailingCaption: "Singular unit (auto)"
+                        )
+                        CurioFormDivider()
+                        CurioFormTextInputRow(
+                            inferredUnit.plural,
+                            text: $itemPluralName,
+                            trailingCaption: "Plural unit (auto)"
+                        )
                     }
 
                     // Icon & Circular Color Swatches Card (`media_...9b09bdaf.jpg`)
                     CurioFormCard {
                         CurioFormControlRow("Icon", trailingInset: CurioFormMetrics.rowTrailingPadding) {
                             Menu {
+                                Button {
+                                    showsIcon = false
+                                } label: {
+                                    HStack {
+                                        Label("None (No Icon)", systemImage: "eye.slash")
+                                        if !showsIcon {
+                                            Image(systemName: "checkmark")
+                                        }
+                                    }
+                                }
+                                Divider()
                                 ForEach(CurioColorPalette.collectionIcons, id: \.self) { sym in
                                     Button {
                                         iconName = sym
+                                        showsIcon = true
                                     } label: {
-                                        Label(CurioColorPalette.iconLabel(for: sym), systemImage: sym)
+                                        HStack {
+                                            Label(CurioColorPalette.iconLabel(for: sym), systemImage: sym)
+                                            if showsIcon && iconName == sym {
+                                                Image(systemName: "checkmark")
+                                            }
+                                        }
                                     }
                                 }
                             } label: {
-                                Image(systemName: iconName)
-                                    .font(.system(size: 17, weight: .medium))
-                                    .foregroundStyle(Color(hex: accentHex))
-                                    .frame(width: 28, height: 24, alignment: .trailing)
+                                if showsIcon {
+                                    Image(systemName: iconName)
+                                        .font(.system(size: 17, weight: .medium))
+                                        .foregroundStyle(Color(hex: accentHex))
+                                        .frame(width: 28, height: 24, alignment: .trailing)
+                                } else {
+                                    Text("None")
+                                        .font(.system(size: 13, weight: .regular))
+                                        .foregroundStyle(.secondary)
+                                        .frame(height: 24, alignment: .trailing)
+                                }
                             }
                             .menuStyle(.borderlessButton)
                             .menuIndicator(.hidden)
@@ -261,7 +327,13 @@ public struct NewCollectionSheet: View {
                         CurioFormControlRow("Location") {
                             Picker("", selection: $parentID) {
                                 Text("Root").tag(UUID?.none)
-                                ForEach(store.collections.filter { $0.id != editingCollection?.id }) { candidate in
+                                ForEach(store.userCollections.filter { cand in
+                                    guard cand.id != editingCollection?.id else { return false }
+                                    if let eid = editingCollection?.id {
+                                        return !store.isDescendantContainer(cand.id, of: eid)
+                                    }
+                                    return true
+                                }) { candidate in
                                     Text(candidate.name).tag(UUID?.some(candidate.id))
                                 }
                             }
@@ -271,9 +343,42 @@ public struct NewCollectionSheet: View {
                         }
                     }
 
-                    // Protect with Touch ID / Password
+                    // Protect with Touch ID / Password, Device-Only Isolation & Shortcuts Privacy
                     CurioFormCard {
                         CurioFormToggleRow("Protect with password / Touch ID", isOn: $isLocked)
+                        CurioFormDivider()
+                        CurioFormToggleRow("Keep on this device only", isOn: $localOnly)
+                        CurioFormDivider()
+                        CurioFormControlRow("Shortcuts Access") {
+                            Picker("", selection: $shortcutsPolicy) {
+                                Text("Allowed").tag(CollectionShortcutsPolicy.allowed)
+                                Text("Require Touch ID").tag(CollectionShortcutsPolicy.requireBiometrics)
+                                Text("Hidden from Shortcuts").tag(CollectionShortcutsPolicy.disabled)
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.menu)
+                            .fixedSize()
+                        }
+                        if let col = editingCollection {
+                            CurioFormDivider()
+                            CurioFormControlRow("Shortcuts Blind Alias", secondaryLabelStyle: true, trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                                Button {
+                                    NSPasteboard.general.clearContents()
+                                    NSPasteboard.general.setString(col.shortcutsAliasCode, forType: .string)
+                                    store.alertBannerMessage = "Copied Shortcuts alias \(col.shortcutsAliasCode)."
+                                } label: {
+                                    HStack(spacing: 5) {
+                                        Text(col.shortcutsAliasCode)
+                                            .font(.system(size: 12, weight: .medium, design: .monospaced))
+                                        Image(systemName: "doc.on.doc")
+                                            .font(.system(size: 10.5))
+                                    }
+                                    .foregroundStyle(.secondary)
+                                }
+                                .buttonStyle(.plain)
+                                .help("Copy opaque iCloud Shortcuts alias")
+                            }
+                        }
                     }
 
                     // Auto Fill Online Catalog
@@ -371,15 +476,23 @@ public struct NewCollectionSheet: View {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let finalName = trimmed.isEmpty ? (selectedBlueprint?.name ?? "Untitled Collection") : trimmed
 
+        let cleanedSingular = itemSingularName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanedPlural = itemPluralName.trimmingCharacters(in: .whitespacesAndNewlines)
+
         if var existing = editingCollection {
             existing.name = finalName
             existing.iconName = iconName
+            existing.showsIcon = showsIcon
             existing.accentHex = accentHex
             existing.parentID = parentID
             existing.isLocked = isLocked
+            existing.localOnly = localOnly
             existing.autoFillEnabled = autoFillEnabled
             existing.catalogCategory = catalogCategory
             existing.groupingMode = groupingMode
+            existing.shortcutsPolicy = shortcutsPolicy
+            existing.itemSingularName = cleanedSingular.isEmpty ? nil : cleanedSingular
+            existing.itemPluralName = cleanedPlural.isEmpty ? nil : cleanedPlural
             if catalogCategory == .customREST {
                 var cfg = existing.customCatalogConfig ?? CustomRESTCatalogConfig()
                 cfg.endpointTemplate = customEndpoint
@@ -395,22 +508,32 @@ public struct NewCollectionSheet: View {
                 blueprint,
                 customName: finalName,
                 iconName: iconName,
+                showsIcon: showsIcon,
                 accentHex: accentHex,
                 parentID: parentID,
                 isLocked: isLocked,
-                groupingMode: groupingMode
+                localOnly: localOnly,
+                groupingMode: groupingMode,
+                shortcutsPolicy: shortcutsPolicy,
+                itemSingularName: cleanedSingular.isEmpty ? nil : cleanedSingular,
+                itemPluralName: cleanedPlural.isEmpty ? nil : cleanedPlural
             )
             dismiss()
         } else {
             _ = store.createBlankCollection(
                 name: finalName,
                 iconName: iconName,
+                showsIcon: showsIcon,
                 accentHex: accentHex,
                 parentID: parentID,
                 isLocked: isLocked,
+                localOnly: localOnly,
                 autoFillEnabled: autoFillEnabled,
                 catalogCategory: catalogCategory,
-                groupingMode: groupingMode
+                groupingMode: groupingMode,
+                shortcutsPolicy: shortcutsPolicy,
+                itemSingularName: cleanedSingular.isEmpty ? nil : cleanedSingular,
+                itemPluralName: cleanedPlural.isEmpty ? nil : cleanedPlural
             )
             dismiss()
             if openFieldsAfter {
@@ -423,6 +546,195 @@ public struct NewCollectionSheet: View {
     }
 }
 
+// MARK: - 1B. `Customize Sidebar` Sheet
+
+public struct SidebarCustomizeSheet: View {
+    @Bindable var store: WorkspaceStore
+    @Environment(\.dismiss) private var dismiss
+
+    public init(store: WorkspaceStore) {
+        self.store = store
+    }
+
+    public var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CurioFormMetrics.cardSpacing) {
+                // 1. Visual Style (`Cards` vs `Classic`)
+                VStack(alignment: .leading, spacing: 6) {
+                    CurioSectionHeader("Sidebar Layout")
+
+                    CurioFormCard {
+                        ForEach(Array(SidebarVisualStyle.allCases.enumerated()), id: \.element.id) { idx, style in
+                            CurioFormCheckmarkRow(
+                                style.displayName,
+                                subtitle: style.subtitle,
+                                iconName: style == .cards ? "rectangle.grid.1x2.fill" : "sidebar.left",
+                                isSelected: store.sidebarSettings.visualStyle == style
+                            ) {
+                                store.sidebarSettings.visualStyle = style
+                            }
+                            if idx < SidebarVisualStyle.allCases.count - 1 {
+                                CurioFormDivider(leadingInset: 48)
+                            }
+                        }
+                    }
+                }
+
+                // 2. Icon Display Mode
+                VStack(alignment: .leading, spacing: 6) {
+                    CurioSectionHeader(
+                        "Sidebar Icons",
+                        subtitle: "Individual Collections can also hide their icon via Edit or right-click."
+                    )
+
+                    CurioFormCard {
+                        ForEach(Array(SidebarIconMode.allCases.enumerated()), id: \.element.id) { idx, mode in
+                            let sym: String = {
+                                switch mode {
+                                case .containersOnly: return "folder.badge.gearshape"
+                                case .allIcons: return "sparkles.square.filled.on.square"
+                                case .minimalDots: return "circle.fill"
+                                case .none: return "text.alignleft"
+                                }
+                            }()
+                            CurioFormCheckmarkRow(
+                                mode.displayName,
+                                subtitle: mode.subtitle,
+                                iconName: sym,
+                                isSelected: store.sidebarSettings.iconMode == mode
+                            ) {
+                                store.sidebarSettings.iconMode = mode
+                            }
+                            if idx < SidebarIconMode.allCases.count - 1 {
+                                CurioFormDivider(leadingInset: 48)
+                            }
+                        }
+                    }
+                }
+
+                // 3. Sections Visibility & Order (`Pinned`, `Collections`)
+                VStack(alignment: .leading, spacing: 6) {
+                    CurioSectionHeader("Sections & Order")
+
+                    CurioFormCard {
+                        let sections = store.sidebarSettings.sections
+                        let visibleCount = sections.filter(\.isVisible).count
+                        ForEach(Array(sections.enumerated()), id: \.element.id) { idx, pref in
+                            HStack(spacing: 10) {
+                                Image(systemName: pref.kind.symbolName)
+                                    .font(.system(size: 13.5, weight: .medium))
+                                    .foregroundStyle(Color.accentColor)
+                                    .frame(width: 20)
+
+                                Text(pref.kind.displayName)
+                                    .font(.system(size: 13.5, weight: .medium))
+
+                                Spacer()
+
+                                HStack(spacing: 2) {
+                                    Button {
+                                        store.moveSidebarSection(pref.kind, delta: -1)
+                                    } label: {
+                                        Image(systemName: "chevron.up")
+                                            .font(.system(size: 11, weight: .semibold))
+                                            .frame(width: 22, height: 22)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .disabled(idx == 0)
+                                    .opacity(idx == 0 ? 0.3 : 0.85)
+                                    .help("Move Section Up")
+
+                                    Button {
+                                        store.moveSidebarSection(pref.kind, delta: 1)
+                                    } label: {
+                                        Image(systemName: "chevron.down")
+                                            .font(.system(size: 11, weight: .semibold))
+                                            .frame(width: 22, height: 22)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .disabled(idx == sections.count - 1)
+                                    .opacity(idx == sections.count - 1 ? 0.3 : 0.85)
+                                    .help("Move Section Down")
+                                }
+
+                                Toggle("", isOn: Binding(
+                                    get: { pref.isVisible },
+                                    set: { newVal in
+                                        guard newVal || visibleCount > 1 else { return }
+                                        if let targetIdx = store.sidebarSettings.sections.firstIndex(where: { $0.kind == pref.kind }) {
+                                            store.sidebarSettings.sections[targetIdx].isVisible = newVal
+                                        }
+                                    }
+                                ))
+                                .labelsHidden()
+                                .toggleStyle(.switch)
+                                .controlSize(.small)
+                            }
+                            .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
+                            .padding(.vertical, 9)
+
+                            if idx < sections.count - 1 {
+                                CurioFormDivider(leadingInset: 44)
+                            }
+                        }
+                    }
+                }
+
+                // 4. Pinned Preview & Item Counts
+                VStack(alignment: .leading, spacing: 6) {
+                    CurioSectionHeader("Previews & Badges")
+
+                    CurioFormCard {
+                        CurioFormControlRow("Pinned Preview Items") {
+                            Picker("", selection: $store.sidebarSettings.pinnedPreviewLimit) {
+                                Text("Hidden").tag(0)
+                                Text("3 Items").tag(3)
+                                Text("5 Items").tag(5)
+                                Text("8 Items").tag(8)
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.menu)
+                            .fixedSize()
+                        }
+
+                        CurioFormDivider()
+
+                        CurioFormToggleRow("Show item counts", isOn: $store.sidebarSettings.showItemCounts)
+                    }
+                }
+
+                HStack {
+                    Button("Reset to Defaults") {
+                        store.sidebarSettings = SidebarCustomizationSettings()
+                    }
+                    .curioPillButton(compact: true)
+                    Spacer()
+                }
+                .padding(.top, 2)
+            }
+            .padding(.horizontal, CurioFormMetrics.sheetHorizontalPadding)
+            .padding(.top, 4)
+            .padding(.bottom, 22)
+        }
+        .curioFluidScroll {
+            ZStack {
+                HStack {
+                    Spacer()
+                    Button("Done") {
+                        dismiss()
+                    }
+                    .curioGlassButton(prominent: true)
+                }
+                Text("Customize Sidebar")
+                    .font(.system(size: 14, weight: .semibold))
+            }
+            .padding(.horizontal, 20)
+            .frame(height: 54)
+        }
+        .frame(width: 460, height: 548)
+    }
+}
+
 // MARK: - 2. `Fields` & `Edit field` Navigation Sheet
 
 public struct FieldsManagerSheet: View {
@@ -432,9 +744,10 @@ public struct FieldsManagerSheet: View {
     @State private var isEditMode: Bool
     @State private var draggedFieldID: UUID?
 
-    public init(store: WorkspaceStore, initialEditMode: Bool = false) {
+    public init(store: WorkspaceStore, initialEditMode: Bool = false, initialEditingField: FieldDefinition? = nil) {
         self.store = store
         self._isEditMode = State(initialValue: initialEditMode)
+        self._editingFieldDraft = State(initialValue: initialEditingField)
     }
 
     public var body: some View {
@@ -718,42 +1031,54 @@ public struct FieldsManagerSheet: View {
     }
 
     private func existingFieldTypeSubtitle(for field: FieldDefinition) -> String {
-        switch field.kind {
-        case .formula:
-            if let curr = field.configuration.currencyCode, !curr.isEmpty {
-                return "Formula (\(curr))"
+        let base: String = {
+            switch field.kind {
+            case .formula:
+                if let curr = field.configuration.currencyCode, !curr.isEmpty {
+                    return "Formula (\(curr))"
+                }
+                if field.configuration.formulaFormat == "percent" {
+                    return "Formula (Percent)"
+                }
+                if field.configuration.formulaFormat == "integer" {
+                    return "Formula (Integer)"
+                }
+                return "Formula"
+            case .documentReference, .documents:
+                if let targetID = field.configuration.targetCollectionID,
+                   let targetCol = store.collections.first(where: { $0.id == targetID }) {
+                    return "\(field.kind.displayName) → \(targetCol.name)"
+                }
+                return field.kind.displayName
+            case .inverseRelationship:
+                if let srcID = field.configuration.inverseSourceCollectionID,
+                   let srcCol = store.collections.first(where: { $0.id == srcID }) {
+                    return "Inverse Relationship ← \(srcCol.name)"
+                }
+                return field.kind.displayName
+            case .group:
+                let itemKind = field.configuration.groupItemKind ?? .text
+                if field.configuration.groupRepeatMode == .fixedCount {
+                    return "Group · \(itemKind.displayName) × \(field.configuration.groupFixedCount)"
+                }
+                return "Group · \(itemKind.displayName)"
+            case .summary:
+                let fn = field.configuration.rollupFunction ?? .count
+                return "Summary (\(fn.displayName))"
+            case .select, .multiSelect:
+                if let listID = field.configuration.sharedPicklistID,
+                   let list = store.picklists.first(where: { $0.id == listID }) {
+                    return "\(field.kind.displayName) · \(list.name)"
+                }
+                return field.kind.displayName
+            default:
+                return field.kind.displayName
             }
-            if field.configuration.formulaFormat == "percent" {
-                return "Formula (Percent)"
-            }
-            if field.configuration.formulaFormat == "integer" {
-                return "Formula (Integer)"
-            }
-            return "Formula"
-        case .documentReference, .documents:
-            if let targetID = field.configuration.targetCollectionID,
-               let targetCol = store.collections.first(where: { $0.id == targetID }) {
-                return "\(field.kind.displayName) → \(targetCol.name)"
-            }
-            return field.kind.displayName
-        case .inverseRelationship:
-            if let srcID = field.configuration.inverseSourceCollectionID,
-               let srcCol = store.collections.first(where: { $0.id == srcID }) {
-                return "Inverse Relationship ← \(srcCol.name)"
-            }
-            return field.kind.displayName
-        case .summary:
-            let fn = field.configuration.rollupFunction ?? .count
-            return "Summary (\(fn.displayName))"
-        case .select, .multiSelect:
-            if let listID = field.configuration.sharedPicklistID,
-               let list = store.picklists.first(where: { $0.id == listID }) {
-                return "\(field.kind.displayName) · \(list.name)"
-            }
-            return field.kind.displayName
-        default:
-            return field.kind.displayName
+        }()
+        if !field.isPrimaryTitle && field.configuration.conditionalVisibility?.isEnabled == true {
+            return "\(base) · Conditional"
         }
+        return base
     }
 
     private func moveField(at index: Int, offset: Int, in current: [FieldDefinition]) {
@@ -842,9 +1167,18 @@ public struct FieldsManagerSheet: View {
                 cfg.rollupFunction = .count
                 initialName = "Linked Count"
             }
+        case .group:
+            cfg.groupItemKind = .text
+            cfg.groupRepeatMode = .dynamic
+            cfg.groupFixedCount = 3
+            initialName = "Items"
         case .formula:
             cfg.formulaExpression = ""
             initialName = "Calculated"
+        case .codeBlock:
+            cfg.codeLanguage = "auto"
+            cfg.showCodeLineNumbers = true
+            initialName = "Code Block"
         default:
             break
         }
@@ -854,9 +1188,9 @@ public struct FieldsManagerSheet: View {
             name: uniqueFieldName(preferred: initialName, existing: existingFields),
             kind: kind,
             sortOrder: existingCount,
-            isPrimaryTitle: existingCount == 0,
+            isPrimaryTitle: existingCount == 0 && kind != .group && kind != .image && kind != .secret && kind != .codeBlock && !kind.isComputed,
             isCoverImage: kind == .image && !existingFields.contains(where: \.isCoverImage),
-            showInTable: kind != .image && kind != .secret && kind != .multilineText,
+            showInTable: kind != .image && kind != .secret && kind != .multilineText && kind != .codeBlock,
             configuration: cfg
         )
         withAnimation(CurioMotion.fluidSpring) {
@@ -910,6 +1244,11 @@ private struct EditFieldView: View {
     @State private var newSharedListName: String = ""
     @State private var createInverseOnSave: Bool
     @State private var customInverseName: String = ""
+    @State private var formulaInsertRequest: FormulaInsertRequest?
+    @State private var conditionalFormulaInsertRequest: FormulaInsertRequest?
+    @State private var selectedFormulaCategory: FormulaCategory = .mathAndFinance
+    @State private var formulaSearchText: String = ""
+    @State private var showFormulaGuideSheet: Bool = false
 
     init(
         store: WorkspaceStore,
@@ -1020,7 +1359,7 @@ private struct EditFieldView: View {
                         }
                     }
 
-                    // 6. `Visibility`: `Visible` vs `Hidden`
+                    // 6. `Visibility`: `Visible` vs `Hidden` + Conditional Field Visibility (`Show Only When…`)
                     VStack(alignment: .leading, spacing: 6) {
                         CurioSectionHeader("Visibility")
 
@@ -1039,6 +1378,11 @@ private struct EditFieldView: View {
                                 isSelected: field.configuration.isHiddenInDetail
                             ) {
                                 field.configuration.isHiddenInDetail = true
+                            }
+
+                            if !field.isPrimaryTitle {
+                                CurioFormDivider()
+                                conditionalVisibilityControls
                             }
                         }
                     }
@@ -1167,11 +1511,58 @@ private struct EditFieldView: View {
         case .inverseRelationship:
             inverseRelationshipConfigCard
 
+        case .group:
+            groupConfigCard
+
         case .formula:
             formulaConfigCard
 
         case .summary:
             summaryRollupConfigCard
+
+        case .codeBlock:
+            VStack(alignment: .leading, spacing: 6) {
+                CurioSectionHeader("Code Block")
+
+                CurioFormCard {
+                    CurioFormControlRow("Default Language") {
+                        Picker(
+                            "",
+                            selection: Binding(
+                                get: { CodeBlockLanguage.fromAlias(field.configuration.codeLanguage) ?? .auto },
+                                set: { field.configuration.codeLanguage = $0.rawValue }
+                            )
+                        ) {
+                            ForEach(CodeBlockLanguage.allCases) { lang in
+                                Text(lang.displayName).tag(lang)
+                            }
+                        }
+                        .labelsHidden()
+                        .fixedSize()
+                    }
+
+                    CurioFormDivider()
+
+                    CurioFormToggleRow(
+                        "Show line numbers",
+                        isOn: $field.configuration.showCodeLineNumbers
+                    )
+                }
+            }
+
+        case .image:
+            VStack(alignment: .leading, spacing: 6) {
+                CurioSectionHeader("Image Options")
+
+                CurioFormCard {
+                    CurioFormToggleRow(
+                        "Allow Web Image & Logo Search",
+                        isOn: $field.configuration.allowWebImageSearch,
+                        iconName: "globe",
+                        subtitle: "Requires Offline Mode to be turned off"
+                    )
+                }
+            }
 
         default:
             EmptyView()
@@ -1616,7 +2007,7 @@ private struct EditFieldView: View {
         }
     }
 
-    // MARK: `Formula` Configuration Card (with Syntax Tooltip, Live Preview, Cross-Collection Chips & Function Snippets)
+    // MARK: `Formula` 2.0 Cursor-Aware Configuration Card (Interactive Function Catalog + Live Validation)
 
     private var formulaConfigCard: some View {
         let siblingFields = store.activeFields.filter { $0.id != field.id }
@@ -1640,15 +2031,13 @@ private struct EditFieldView: View {
             return Array(tokens.prefix(6))
         }()
 
-        let functionSnippets: [(label: String, insert: String, tip: String)] = [
-            ("IF(…)", "IF({Field} > 0, \"Yes\", \"No\")", "Conditional: IF(condition, value_if_true, value_if_false)"),
-            ("ROUND(…)", "ROUND({Field}, 2)", "Rounds a decimal to N places"),
-            ("DAYS_SINCE(…)", "DAYS_SINCE({Date})", "Whole days elapsed since a Date field"),
-            ("CONTAINS(…)", "CONTAINS({Tags}, \"Tag\")", "True if a Text or Set field contains an item"),
-            ("COUNT_ITEMS(…)", "COUNT_ITEMS({Tags})", "Counts items in a Set or linked Documents field"),
-            ("LINK_SUM(…)", "LINK_SUM(\"LinkField\", \"Amount\")", "Sums a numeric field across linked documents"),
-            ("CONCAT(…)", "CONCAT({Title}, \" — \", {Category})", "Joins multiple values into text")
-        ]
+        let filteredSpecs: [FormulaFunctionSpec] = {
+            let q = formulaSearchText.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !q.isEmpty {
+                return FormulaAndSummaryEngine.searchFunctions(q)
+            }
+            return FormulaAndSummaryEngine.functions(in: selectedFormulaCategory)
+        }()
 
         let selectedFormatTag: String = {
             if let c = field.configuration.currencyCode, !c.isEmpty { return "CURR:\(c)" }
@@ -1657,32 +2046,58 @@ private struct EditFieldView: View {
         }()
 
         return VStack(alignment: .leading, spacing: 6) {
-            CurioSectionHeader(
-                "Formula",
-                helpTitle: "Formula Syntax & Functions",
-                helpMessage: "Wrap field names in curly braces like {Amount}. Pull values from linked documents using {Author.Country} or REF(\"Author\", \"Country\").\n\nSupported Functions:\n• Math: ROUND(x, n), ABS(x), MIN(a, b), MAX(a, b), CEIL(x), FLOOR(x), SQRT(x), POW(x, y)\n• Logic: IF(cond, a, b), AND(a, b), OR(a, b), NOT(x), EMPTY({Field}), COALESCE(a, b)\n• Sets & Text: CONTAINS({Tags}, \"Sci-Fi\"), COUNT_ITEMS({Tags}), CONCAT(a, b), UPPER(s), LOWER(s), LEN(s), REPLACE(s, old, new)\n• Dates: TODAY(), YEAR({Date}), MONTH({Date}), DAYS_SINCE({Date}), DAYS_UNTIL({Date}), DATE_DIFF({End}, {Start})\n• Links: REF(\"Link\", \"Field\"), LINK_COUNT(\"Link\"), LINK_SUM(\"Link\", \"Field\"), LINK_AVG(\"Link\", \"Field\")",
-                helpExample: FieldKind.formula.tooltipExample
-            )
+            HStack {
+                CurioSectionHeader(
+                    "Formula",
+                    helpTitle: "Formulas 2.0 & Cursor Insertion",
+                    helpMessage: "Click any {Field} variable or Function below to insert directly at your live cursor position (or replace selected text) — never blindly appended at the end!",
+                    helpExample: "MONTHLY_COST({Amount}, {Duration})"
+                )
+                Spacer()
+                Button {
+                    showFormulaGuideSheet = true
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "book.pages")
+                            .font(.system(size: 11, weight: .semibold))
+                        Text("Formula Guide…")
+                            .font(.system(size: 12, weight: .medium))
+                    }
+                }
+                .curioPillButton(compact: true)
+            }
 
             CurioFormCard {
                 VStack(alignment: .leading, spacing: 10) {
-                    TextField(
-                        "",
-                        text: Binding(
-                            get: { field.configuration.formulaExpression ?? "" },
-                            set: { field.configuration.formulaExpression = $0 }
-                        ),
-                        prompt: Text("e.g. ROUND({Amount} * 12, 2) or IF(CONTAINS({Tags}, \"Pro\"), \"Yes\", \"No\")")
-                            .foregroundStyle(.secondary.opacity(0.55)),
-                        axis: .vertical
-                    )
-                    .lineLimit(2...5)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 12.5, design: .monospaced))
-                    .padding(9)
+                    // Cursor-Aware Native Monospaced Editor (`NSTextView` tracking live `selectedRange: NSRange`)
+                    ZStack(alignment: .topLeading) {
+                        if currentExpr.isEmpty {
+                            Text("e.g. MONTHLY_COST({Amount}, {Duration}) or ROUND({Price} * 1.0825, 2)")
+                                .font(.system(size: 12, design: .monospaced))
+                                .foregroundStyle(.secondary.opacity(0.55))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 8)
+                                .allowsHitTesting(false)
+                        }
+
+                        CursorAwareFormulaTextField(
+                            text: Binding(
+                                get: { field.configuration.formulaExpression ?? "" },
+                                set: { field.configuration.formulaExpression = $0 }
+                            ),
+                            placeholder: "e.g. MONTHLY_COST({Amount}, {Duration})",
+                            insertRequest: formulaInsertRequest
+                        )
+                        .frame(height: 68)
+                        .padding(2)
+                    }
                     .background(
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(Color.primary.opacity(0.04))
+                            .fill(Color.primary.opacity(0.045))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75)
                     )
 
                     // Live Syntax Validation OR Live Sample Evaluation Preview
@@ -1694,6 +2109,7 @@ private struct EditFieldView: View {
                             Text(validationError)
                                 .font(.system(size: 11.5))
                                 .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
@@ -1722,16 +2138,17 @@ private struct EditFieldView: View {
                         .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                     }
 
+                    // 1-Click Cursor-Aware `{Field}` & `{Link.Field}` Variable Chips
                     if !siblingFields.isEmpty {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Insert {Field} Token")
+                            Text("Insert Variable at Cursor")
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(.secondary)
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 5) {
                                     ForEach(siblingFields) { sf in
                                         Button {
-                                            appendFormulaSnippet("{\(sf.name)}")
+                                            insertAtFormulaCursor("{\(sf.name)}")
                                         } label: {
                                             Text("{\(sf.name)}")
                                                 .font(.system(size: 11, design: .monospaced))
@@ -1740,7 +2157,7 @@ private struct EditFieldView: View {
                                     }
                                     ForEach(crossCollectionTokens, id: \.self) { token in
                                         Button {
-                                            appendFormulaSnippet(token)
+                                            insertAtFormulaCursor(token)
                                         } label: {
                                             Text(token)
                                                 .font(.system(size: 11, design: .monospaced))
@@ -1754,26 +2171,110 @@ private struct EditFieldView: View {
                         }
                     }
 
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Insert Function")
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.secondary)
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 5) {
-                                ForEach(functionSnippets, id: \.label) { fn in
-                                    Button {
-                                        let cur = (field.configuration.formulaExpression ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                                        field.configuration.formulaExpression = cur.isEmpty ? fn.insert : "\(cur) + \(fn.insert)"
-                                    } label: {
-                                        Text(fn.label)
-                                            .font(.system(size: 11, design: .monospaced))
+                    // Categorized Functions & Examples Browser
+                    VStack(alignment: .leading, spacing: 7) {
+                        HStack(spacing: 8) {
+                            Image(systemName: "magnifyingglass")
+                                .font(.system(size: 11))
+                                .foregroundStyle(.tertiary)
+                            TextField(
+                                "",
+                                text: $formulaSearchText,
+                                prompt: Text("Filter 59 built-in functions (e.g. MONTHLY_COST, NEXT_RENEWAL, SWITCH)…")
+                                    .foregroundStyle(.secondary.opacity(0.55))
+                            )
+                            .textFieldStyle(.plain)
+                            .font(.system(size: 12))
+                            if !formulaSearchText.isEmpty {
+                                Button {
+                                    formulaSearchText = ""
+                                } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .font(.system(size: 11.5))
+                                        .foregroundStyle(.secondary)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5.5)
+                        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+
+                        if formulaSearchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 5) {
+                                    ForEach(FormulaCategory.allCases) { cat in
+                                        let active = (selectedFormulaCategory == cat)
+                                        Button {
+                                            selectedFormulaCategory = cat
+                                        } label: {
+                                            HStack(spacing: 4) {
+                                                Image(systemName: cat.symbolName)
+                                                    .font(.system(size: 10, weight: .semibold))
+                                                Text(cat.rawValue)
+                                                    .font(.system(size: 11, weight: active ? .semibold : .medium))
+                                            }
+                                            .foregroundStyle(active ? Color.white : Color.primary)
+                                            .padding(.horizontal, 9)
+                                            .padding(.vertical, 4)
+                                            .background(
+                                                Capsule().fill(active ? Color.accentColor : Color.primary.opacity(0.06))
+                                            )
+                                        }
+                                        .buttonStyle(.plain)
                                     }
-                                    .curioPillButton(compact: true)
-                                    .help(fn.tip)
+                                }
+                            }
+                            .curioFluidScroll(axes: .horizontal, edgeBlurLength: 14)
+                        }
+
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 6) {
+                                ForEach(filteredSpecs) { spec in
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                            Text(spec.signature)
+                                                .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                                                .foregroundStyle(.primary)
+                                                .lineLimit(1)
+                                            Spacer(minLength: 4)
+                                            Button("Insert") {
+                                                formulaInsertRequest = FormulaInsertRequest(
+                                                    snippet: spec.insertSnippet,
+                                                    cursorOffset: spec.cursorOffsetInSnippet
+                                                )
+                                            }
+                                            .curioPillButton(prominent: true, compact: true)
+
+                                            Button("Example") {
+                                                formulaInsertRequest = FormulaInsertRequest(
+                                                    snippet: spec.example,
+                                                    replaceEntireExpression: true
+                                                )
+                                            }
+                                            .curioPillButton(compact: true)
+                                        }
+
+                                        Text(spec.summary)
+                                            .font(.system(size: 11))
+                                            .foregroundStyle(.secondary)
+                                            .fixedSize(horizontal: false, vertical: true)
+
+                                        Text("\(spec.example)  →  \(spec.exampleOutput)")
+                                            .font(.system(size: 10.5, design: .monospaced))
+                                            .foregroundStyle(.tertiary)
+                                            .lineLimit(1)
+                                    }
+                                    .padding(8)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                            .fill(Color.primary.opacity(0.035))
+                                    )
                                 }
                             }
                         }
-                        .curioFluidScroll(axes: .horizontal, edgeBlurLength: 14)
+                        .curioFluidScroll(edgeBlurLength: 16)
+                        .frame(maxHeight: 168)
                     }
                 }
                 .padding(CurioFormMetrics.rowLeadingPadding)
@@ -1814,6 +2315,23 @@ private struct EditFieldView: View {
                     .fixedSize()
                 }
             }
+        }
+        .sheet(isPresented: $showFormulaGuideSheet) {
+            FormulaReferenceGuideSheet(
+                siblingFields: siblingFields,
+                onInsertSnippet: { spec in
+                    formulaInsertRequest = FormulaInsertRequest(
+                        snippet: spec.insertSnippet,
+                        cursorOffset: spec.cursorOffsetInSnippet
+                    )
+                },
+                onUseExample: { spec in
+                    formulaInsertRequest = FormulaInsertRequest(
+                        snippet: spec.example,
+                        replaceEntireExpression: true
+                    )
+                }
+            )
         }
     }
 
@@ -1994,13 +2512,8 @@ private struct EditFieldView: View {
         }
     }
 
-    private func appendFormulaSnippet(_ token: String) {
-        let cur = field.configuration.formulaExpression ?? ""
-        if cur.isEmpty || cur.hasSuffix(" ") || cur.hasSuffix("(") || cur.hasSuffix(",") {
-            field.configuration.formulaExpression = cur + token
-        } else {
-            field.configuration.formulaExpression = cur + " " + token
-        }
+    private func insertAtFormulaCursor(_ token: String) {
+        formulaInsertRequest = FormulaInsertRequest(snippet: token)
     }
 
     private func createSharedListInline() {
@@ -2037,6 +2550,561 @@ private struct EditFieldView: View {
         }
         newOptionText = ""
     }
+
+    // MARK: `Group` Field Configuration Card (`FieldKind.group`)
+
+    private var groupConfigCard: some View {
+        let itemKind = field.configuration.groupItemKind ?? .text
+
+        return VStack(alignment: .leading, spacing: CurioFormMetrics.cardSpacing) {
+            VStack(alignment: .leading, spacing: 6) {
+                CurioSectionHeader(
+                    "Group Configuration",
+                    helpTitle: "Repeating Group Fields",
+                    helpMessage: "Create either a dynamic list ('+ Add \(field.groupSingularItemLabel)') or an exact fixed count of numbered fields on every document.",
+                    helpExample: "COUNT_ITEMS({\(field.name)})  •  ITEM_AT({\(field.name)}, 1)"
+                )
+
+                CurioFormCard {
+                    CurioFormControlRow("Item Type") {
+                        Picker(
+                            "",
+                            selection: Binding(
+                                get: { field.configuration.groupItemKind ?? .text },
+                                set: { newKind in
+                                    field.configuration.groupItemKind = newKind
+                                    if newKind == .currency && field.configuration.currencyCode == nil {
+                                        field.configuration.currencyCode = "USD"
+                                    } else if (newKind == .select || newKind == .multiSelect)
+                                        && field.configuration.inlineOptions.isEmpty
+                                        && field.configuration.sharedPicklistID == nil {
+                                        field.configuration.inlineOptions = [
+                                            PicklistOption(name: "Option 1", colorHex: "#007AFF", sortOrder: 0),
+                                            PicklistOption(name: "Option 2", colorHex: "#34C759", sortOrder: 1)
+                                        ]
+                                    } else if newKind == .documentReference && field.configuration.targetCollectionID == nil {
+                                        let defaultTarget = store.collections.first(where: { store.isCollectionUnlocked($0) })?.id ?? field.collectionID
+                                        field.configuration.targetCollectionID = defaultTarget
+                                    }
+                                }
+                            )
+                        ) {
+                            ForEach(FieldKind.allowedGroupItemKinds) { k in
+                                Label(k.displayName, systemImage: k.symbolName).tag(k)
+                            }
+                        }
+                        .labelsHidden()
+                        .fixedSize()
+                    }
+
+                    CurioFormDivider()
+
+                    CurioFormTextInputRow(
+                        field.groupSingularItemLabel,
+                        text: Binding(
+                            get: { field.configuration.groupItemLabel ?? "" },
+                            set: { field.configuration.groupItemLabel = $0.isEmpty ? nil : $0 }
+                        ),
+                        trailingCaption: field.configuration.groupRepeatMode == .dynamic
+                            ? "+ Add \(field.groupSingularItemLabel)"
+                            : "Item Label"
+                    )
+
+                    CurioFormDivider()
+
+                    CurioFormControlRow("Repeat Mode") {
+                        Picker("", selection: $field.configuration.groupRepeatMode) {
+                            ForEach(GroupRepeatMode.allCases) { mode in
+                                Text(mode.displayName).tag(mode)
+                            }
+                        }
+                        .labelsHidden()
+                        .fixedSize()
+                    }
+
+                    if field.configuration.groupRepeatMode == .fixedCount {
+                        CurioFormDivider()
+
+                        CurioFormControlRow("Number of Fields") {
+                            HStack(spacing: 10) {
+                                Text("\(field.configuration.groupFixedCount)")
+                                    .font(.system(size: 13.5, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(.primary)
+                                Stepper(
+                                    "",
+                                    value: Binding(
+                                        get: { max(1, min(50, field.configuration.groupFixedCount)) },
+                                        set: { field.configuration.groupFixedCount = max(1, min(50, $0)) }
+                                    ),
+                                    in: 1...50
+                                )
+                                .labelsHidden()
+                            }
+                        }
+                    }
+                }
+            }
+
+            switch itemKind {
+            case .currency:
+                VStack(alignment: .leading, spacing: 6) {
+                    CurioSectionHeader("Currency")
+                    CurioFormCard {
+                        CurioFormControlRow("Currency Code") {
+                            Picker(
+                                "",
+                                selection: Binding(
+                                    get: { field.configuration.currencyCode ?? "USD" },
+                                    set: { field.configuration.currencyCode = $0 }
+                                )
+                            ) {
+                                ForEach(["USD", "EUR", "GBP", "CAD", "AUD", "JPY"], id: \.self) { code in
+                                    Text(code).tag(code)
+                                }
+                            }
+                            .labelsHidden()
+                            .fixedSize()
+                        }
+                    }
+                }
+
+            case .select, .multiSelect:
+                listItemAndSetConfigCard
+
+            case .documentReference:
+                VStack(alignment: .leading, spacing: 6) {
+                    CurioSectionHeader("Target Collection")
+                    CurioFormCard {
+                        CurioFormControlRow("Collection") {
+                            Picker("", selection: $field.configuration.targetCollectionID) {
+                                Text("Select…").tag(UUID?.none)
+                                ForEach(store.collections.filter { store.isCollectionUnlocked($0) }) { col in
+                                    Text(col.name).tag(UUID?.some(col.id))
+                                }
+                            }
+                            .labelsHidden()
+                            .fixedSize()
+                        }
+                    }
+                }
+
+            case .image:
+                VStack(alignment: .leading, spacing: 6) {
+                    CurioSectionHeader("Image Options")
+                    CurioFormCard {
+                        CurioFormToggleRow(
+                            "Allow Web Image & Logo Search",
+                            isOn: $field.configuration.allowWebImageSearch,
+                            iconName: "globe",
+                            subtitle: "Requires Offline Mode to be turned off"
+                        )
+                    }
+                }
+
+            default:
+                EmptyView()
+            }
+        }
+    }
+
+    // MARK: Conditional Field Visibility (`Show Only When Conditions Match` — Visual Rules + Formula)
+
+    private var conditionalVisibilityControls: some View {
+        let siblingFields = store.activeFields.filter { $0.id != field.id }
+        let rule = field.configuration.conditionalVisibility ?? ConditionalVisibilityRule()
+
+        return VStack(alignment: .leading, spacing: 0) {
+            CurioFormToggleRow(
+                "Show Only When Conditions Match",
+                isOn: Binding(
+                    get: { field.configuration.conditionalVisibility?.isEnabled ?? false },
+                    set: { enabled in
+                        var next = field.configuration.conditionalVisibility ?? ConditionalVisibilityRule()
+                        next.isEnabled = enabled
+                        if enabled && next.clauses.isEmpty, let firstSibling = siblingFields.first {
+                            next.clauses = [makeDefaultVisibilityClause(for: firstSibling)]
+                        }
+                        field.configuration.conditionalVisibility = next
+                    }
+                ),
+                iconName: "eye.trianglebadge.exclamationmark"
+            )
+
+            if rule.isEnabled {
+                CurioFormDivider()
+
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("Condition Mode")
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Picker(
+                            "",
+                            selection: Binding(
+                                get: { field.configuration.conditionalVisibility?.mode ?? .rules },
+                                set: { newMode in
+                                    var next = field.configuration.conditionalVisibility ?? ConditionalVisibilityRule(isEnabled: true)
+                                    next.mode = newMode
+                                    field.configuration.conditionalVisibility = next
+                                }
+                            )
+                        ) {
+                            ForEach(ConditionalVisibilityMode.allCases) { m in
+                                Text(m.displayName).tag(m)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.segmented)
+                        .frame(width: 196)
+                    }
+
+                    if rule.mode == .rules {
+                        visualVisibilityRulesEditor(rule: rule, siblingFields: siblingFields)
+                    } else {
+                        formulaVisibilityConditionEditor(rule: rule, siblingFields: siblingFields)
+                    }
+                }
+                .padding(CurioFormMetrics.rowLeadingPadding)
+            }
+        }
+    }
+
+    private func makeDefaultVisibilityClause(for sourceField: FieldDefinition) -> VisibilityConditionClause {
+        let ops = VisibilityConditionOperator.supportedOperators(for: sourceField.kind)
+        let defaultOp = ops.first ?? .equals
+        let initialValue: String = {
+            guard defaultOp.requiresComparisonValue else { return "" }
+            if sourceField.kind == .select || sourceField.kind == .multiSelect {
+                return store.resolvedOptions(for: sourceField).first?.name ?? ""
+            }
+            return ""
+        }()
+        return VisibilityConditionClause(
+            sourceFieldID: sourceField.id,
+            op: defaultOp,
+            comparisonValue: initialValue
+        )
+    }
+
+    @ViewBuilder
+    private func visualVisibilityRulesEditor(
+        rule: ConditionalVisibilityRule,
+        siblingFields: [FieldDefinition]
+    ) -> some View {
+        if siblingFields.isEmpty {
+            Text("Add at least one other field to this collection to create visual rules, or switch to Formula mode.")
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                if rule.clauses.count > 1 {
+                    HStack {
+                        Text("Match")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Picker(
+                            "",
+                            selection: Binding(
+                                get: { field.configuration.conditionalVisibility?.matchLogic ?? .all },
+                                set: { newLogic in
+                                    var next = field.configuration.conditionalVisibility ?? rule
+                                    next.matchLogic = newLogic
+                                    field.configuration.conditionalVisibility = next
+                                }
+                            )
+                        ) {
+                            ForEach(VisibilityMatchLogic.allCases) { logic in
+                                Text(logic.displayName).tag(logic)
+                            }
+                        }
+                        .labelsHidden()
+                        .fixedSize()
+                    }
+                }
+
+                ForEach(rule.clauses) { clause in
+                    let sourceField = siblingFields.first(where: { $0.id == clause.sourceFieldID }) ?? siblingFields[0]
+                    let supportedOps = VisibilityConditionOperator.supportedOperators(for: sourceField.kind)
+                    let activeOp = supportedOps.contains(clause.op) ? clause.op : (supportedOps.first ?? .equals)
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 6) {
+                            // 1. Sibling Field Picker
+                            Picker(
+                                "",
+                                selection: Binding(
+                                    get: { sourceField.id },
+                                    set: { newFieldID in
+                                        guard let picked = siblingFields.first(where: { $0.id == newFieldID }) else { return }
+                                        updateVisibilityClause(clause.id) { c in
+                                            c.sourceFieldID = picked.id
+                                            let nextOps = VisibilityConditionOperator.supportedOperators(for: picked.kind)
+                                            if !nextOps.contains(c.op) {
+                                                c.op = nextOps.first ?? .equals
+                                            }
+                                            if !c.op.requiresComparisonValue {
+                                                c.comparisonValue = ""
+                                            } else if picked.kind == .select || picked.kind == .multiSelect {
+                                                let opts = store.resolvedOptions(for: picked)
+                                                if !opts.contains(where: { $0.name == c.comparisonValue }) {
+                                                    c.comparisonValue = opts.first?.name ?? ""
+                                                }
+                                            }
+                                        }
+                                    }
+                                )
+                            ) {
+                                ForEach(siblingFields) { sf in
+                                    Text(sf.name).tag(sf.id)
+                                }
+                            }
+                            .labelsHidden()
+                            .frame(maxWidth: 165)
+
+                            // 2. Supported Operator Picker
+                            Picker(
+                                "",
+                                selection: Binding(
+                                    get: { activeOp },
+                                    set: { newOp in
+                                        updateVisibilityClause(clause.id) { c in
+                                            c.op = newOp
+                                            if !newOp.requiresComparisonValue {
+                                                c.comparisonValue = ""
+                                            } else if c.comparisonValue.isEmpty,
+                                                      (sourceField.kind == .select || sourceField.kind == .multiSelect) {
+                                                c.comparisonValue = store.resolvedOptions(for: sourceField).first?.name ?? ""
+                                            }
+                                        }
+                                    }
+                                )
+                            ) {
+                                ForEach(supportedOps) { op in
+                                    Text(op.displayName).tag(op)
+                                }
+                            }
+                            .labelsHidden()
+                            .fixedSize()
+
+                            Spacer(minLength: 4)
+
+                            Button {
+                                var next = field.configuration.conditionalVisibility ?? rule
+                                next.clauses.removeAll { $0.id == clause.id }
+                                field.configuration.conditionalVisibility = next
+                            } label: {
+                                Image(systemName: "minus.circle.fill")
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                            .help("Remove condition")
+                        }
+
+                        // 3. Smart Comparison Value Control (Option Dropdown for List Item / Set, Input for Text/Numbers, hidden for Unary)
+                        if activeOp.requiresComparisonValue {
+                            smartVisibilityValueControl(for: clause, sourceField: sourceField)
+                        }
+                    }
+                    .padding(9)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(Color.primary.opacity(0.038))
+                    )
+                }
+
+                HStack {
+                    Button {
+                        guard let firstSibling = siblingFields.first else { return }
+                        var next = field.configuration.conditionalVisibility ?? rule
+                        next.clauses.append(makeDefaultVisibilityClause(for: firstSibling))
+                        field.configuration.conditionalVisibility = next
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "plus")
+                                .font(.system(size: 10.5, weight: .bold))
+                            Text("Add Condition")
+                                .font(.system(size: 12, weight: .medium))
+                        }
+                    }
+                    .curioPillButton(compact: true)
+                    Spacer()
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func smartVisibilityValueControl(
+        for clause: VisibilityConditionClause,
+        sourceField: FieldDefinition
+    ) -> some View {
+        let isOptionField = sourceField.kind == .select
+            || sourceField.kind == .multiSelect
+            || (sourceField.kind == .group && (sourceField.configuration.groupItemKind == .select || sourceField.configuration.groupItemKind == .multiSelect))
+        let options = isOptionField ? store.resolvedOptions(for: sourceField) : []
+
+        if isOptionField && !options.isEmpty {
+            HStack(spacing: 8) {
+                Text("Option")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Menu {
+                    ForEach(options) { opt in
+                        Button {
+                            updateVisibilityClause(clause.id) { $0.comparisonValue = opt.name }
+                        } label: {
+                            HStack {
+                                Text(opt.name)
+                                if opt.name.caseInsensitiveCompare(clause.comparisonValue) == .orderedSame {
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
+                    }
+                } label: {
+                    let matchedOpt = options.first { $0.name.caseInsensitiveCompare(clause.comparisonValue) == .orderedSame }
+                    HStack(spacing: 6) {
+                        if let hex = matchedOpt?.colorHex {
+                            Circle()
+                                .fill(Color(hex: hex))
+                                .frame(width: 7, height: 7)
+                        }
+                        Text(clause.comparisonValue.isEmpty ? "Choose Option…" : (matchedOpt?.name ?? clause.comparisonValue))
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundStyle(clause.comparisonValue.isEmpty ? .secondary : .primary)
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+            }
+        } else {
+            let promptText: String = {
+                switch sourceField.kind {
+                case .integer, .decimal, .currency, .timeInterval:
+                    return "Enter number…"
+                case .rating:
+                    return "Rating (1 – 5)…"
+                case .date:
+                    return "YYYY-MM-DD…"
+                default:
+                    return "Comparison value…"
+                }
+            }()
+
+            TextField(
+                "",
+                text: Binding(
+                    get: { clause.comparisonValue },
+                    set: { val in
+                        updateVisibilityClause(clause.id) { $0.comparisonValue = val }
+                    }
+                ),
+                prompt: Text(promptText).foregroundStyle(.secondary.opacity(0.55))
+            )
+            .textFieldStyle(.plain)
+            .font(.system(size: 12.5))
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5.5)
+            .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+        }
+    }
+
+    private func updateVisibilityClause(
+        _ id: UUID,
+        mutate: (inout VisibilityConditionClause) -> Void
+    ) {
+        var next = field.configuration.conditionalVisibility ?? ConditionalVisibilityRule(isEnabled: true)
+        guard let idx = next.clauses.firstIndex(where: { $0.id == id }) else { return }
+        mutate(&next.clauses[idx])
+        field.configuration.conditionalVisibility = next
+    }
+
+    private func formulaVisibilityConditionEditor(
+        rule: ConditionalVisibilityRule,
+        siblingFields: [FieldDefinition]
+    ) -> some View {
+        let expr = rule.formulaCondition
+        let validationError = expr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? nil
+            : FormulaAndSummaryEngine.validateExpression(expr, collectionFields: siblingFields)
+
+        return VStack(alignment: .leading, spacing: 8) {
+            ZStack(alignment: .topLeading) {
+                if expr.isEmpty {
+                    Text("e.g. {Price} > 100 && INCLUDES({Tags}, \"VIP\")")
+                        .font(.system(size: 12, design: .monospaced))
+                        .foregroundStyle(.secondary.opacity(0.55))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 8)
+                        .allowsHitTesting(false)
+                }
+
+                CursorAwareFormulaTextField(
+                    text: Binding(
+                        get: { field.configuration.conditionalVisibility?.formulaCondition ?? "" },
+                        set: { newExpr in
+                            var next = field.configuration.conditionalVisibility ?? ConditionalVisibilityRule(isEnabled: true, mode: .formula)
+                            next.formulaCondition = newExpr
+                            field.configuration.conditionalVisibility = next
+                        }
+                    ),
+                    placeholder: "e.g. {Price} > 100 && INCLUDES({Tags}, \"VIP\")",
+                    insertRequest: conditionalFormulaInsertRequest
+                )
+                .frame(height: 54)
+                .padding(2)
+            }
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color.primary.opacity(0.045))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75)
+            )
+
+            if let validationError {
+                HStack(spacing: 6) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.orange)
+                    Text(validationError)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            if !siblingFields.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 5) {
+                        ForEach(siblingFields) { sf in
+                            Button {
+                                conditionalFormulaInsertRequest = FormulaInsertRequest(snippet: "{\(sf.name)}")
+                            } label: {
+                                Text("{\(sf.name)}")
+                                    .font(.system(size: 11, design: .monospaced))
+                            }
+                            .curioPillButton(compact: true)
+                        }
+                    }
+                }
+                .curioFluidScroll(axes: .horizontal, edgeBlurLength: 14)
+            }
+        }
+    }
 }
 
 // MARK: - 3. `Edit document` / `New document` Sheet (`media_...0d205698.jpg`)
@@ -2045,16 +3113,30 @@ public struct EditDocumentSheet: View {
     @Bindable var store: WorkspaceStore
     @State private var session: DocumentEditorSession
     @State private var secretDrafts: [UUID: String] = [:]
+    @State private var groupSecretDrafts: [String: String] = [:]
+    @State private var numericDrafts: [UUID: String] = [:]
+    @State private var groupNumericDrafts: [String: String] = [:]
     @State private var activeImagePickerFieldID: UUID?
+    @State private var activeGroupImageSlotIndex: Int?
     @State private var showImageImporter: Bool = false
     @State private var showInlineAutoFillSearch: Bool = false
     @State private var autoFillQuery: String = ""
+    @State private var autoFillCategoryOverride: CatalogCategory?
     @State private var autoFillResults: [CatalogSearchItem] = []
     @State private var isSearchingCatalog: Bool = false
+    @State private var isDownloadingAutoFillCover: Bool = false
     @State private var showLocalAutoFillConsent: Bool = false
     @State private var activeLinkPopoverFieldID: UUID?
+    @State private var activeGroupLinkPopoverKey: String?
     @State private var quickOptionDrafts: [UUID: String] = [:]
     @State private var showingQuickOptionFieldID: UUID?
+    @State private var webImageDiscoveryFieldID: UUID?
+    @State private var webImageDiscoverySlotIndex: Int?
+    @State private var webImageDiscoveryScope: WebImageSearchScope?
+    @State private var pendingWebImageFieldID: UUID?
+    @State private var pendingWebImageSlotIndex: Int?
+    @State private var pendingWebImageScope: WebImageSearchScope?
+    @State private var showWebImageOfflinePrompt: Bool = false
     @Environment(\.dismiss) private var dismiss
 
     public init(store: WorkspaceStore, initialSession: DocumentEditorSession) {
@@ -2064,29 +3146,55 @@ public struct EditDocumentSheet: View {
 
     public var body: some View {
         let col = store.collections.first(where: { $0.id == session.collectionID })
+        let allColFields = store.fieldsByCollection[session.collectionID] ?? []
+        let hasVisibilityRules = allColFields.contains { $0.configuration.conditionalVisibility?.isEnabled == true }
+        let hasComputedFields = allColFields.contains {
+            $0.kind == .formula || $0.kind == .summary || $0.kind == .inverseRelationship
+        }
+        let liveCtx: FormulaEvaluationContext? = (hasVisibilityRules || hasComputedFields) ? {
+            var liveDocs = store.documentsByID
+            liveDocs[session.draftDocument.id] = session.draftDocument
+            return FormulaEvaluationContext(
+                fieldsByCollection: store.fieldsByCollection,
+                documentsByID: liveDocs,
+                inverseLinksIndex: store.inverseLinksIndex
+            )
+        }() : nil
         let editableGroups = store.groupedFieldCards(
             for: session.collectionID,
             includeHidden: true,
-            editableOnly: true
+            editableOnly: true,
+            evaluatingVisibilityFor: hasVisibilityRules ? session.draftDocument : nil,
+            context: liveCtx
         )
-        let computedFields = (store.fieldsByCollection[session.collectionID] ?? []).filter {
-            $0.kind == .formula || $0.kind == .summary || $0.kind == .inverseRelationship
-        }
+        let computedFields: [FieldDefinition] = {
+            guard hasComputedFields, let liveCtx else { return [] }
+            return allColFields.filter {
+                ($0.kind == .formula || $0.kind == .summary || $0.kind == .inverseRelationship)
+                    && FormulaAndSummaryEngine.isFieldConditionallyVisible(
+                        $0,
+                        on: session.draftDocument,
+                        collectionFields: allColFields,
+                        context: liveCtx
+                    )
+            }
+        }()
+        let subgroups: [[FieldDefinition]] = editableGroups.flatMap { splitImageAndStandardSubgroups($0) }
+        let visibleStructureIDs: [UUID] = subgroups.flatMap { $0.map(\.id) } + computedFields.map(\.id)
 
         return ScrollView {
             VStack(alignment: .leading, spacing: CurioFormMetrics.cardSpacing) {
-                ForEach(Array(editableGroups.enumerated()), id: \.offset) { _, group in
-                    // Separate standalone Image fields into their own captioned `ICON` / `PICTURE` card just like `0d205698.jpg`
-                    ForEach(splitImageAndStandardSubgroups(group), id: \.first?.id) { subgroup in
-                        if subgroup.count == 1, let imgField = subgroup.first, imgField.kind == .image {
-                            imageEditorCard(field: imgField)
-                        } else {
-                            CurioFormCard {
-                                ForEach(Array(subgroup.enumerated()), id: \.element.id) { idx, field in
-                                    editableFieldRow(field: field)
-                                    if idx < subgroup.count - 1 {
-                                        CurioFormDivider()
-                                    }
+                ForEach(subgroups, id: \.first?.id) { subgroup in
+                    if subgroup.count == 1, let imgField = subgroup.first, imgField.kind == .image {
+                        imageEditorCard(field: imgField)
+                    } else if subgroup.count == 1, let grpField = subgroup.first, grpField.kind == .group {
+                        groupEditorCard(field: grpField)
+                    } else {
+                        CurioFormCard {
+                            ForEach(Array(subgroup.enumerated()), id: \.element.id) { idx, field in
+                                editableFieldRow(field: field)
+                                if idx < subgroup.count - 1 {
+                                    CurioFormDivider()
                                 }
                             }
                         }
@@ -2094,21 +3202,21 @@ public struct EditDocumentSheet: View {
                 }
 
                 // Live Read-Only Computed & Backlinks Preview Card while editing!
-                if !computedFields.isEmpty {
-                    liveComputedPreviewCard(fields: computedFields)
+                if !computedFields.isEmpty, let liveCtx {
+                    liveComputedPreviewCard(fields: computedFields, context: liveCtx)
                 }
             }
+            .animation(hasVisibilityRules ? .snappy(duration: 0.24, extraBounce: 0) : nil, value: visibleStructureIDs)
             .padding(.horizontal, CurioFormMetrics.sheetHorizontalPadding)
             .padding(.top, 4)
             .padding(.bottom, 24)
         }
-        .curioFluidScroll {
+        .curioFluidScroll(initialHeaderHeight: 54) {
             VStack(spacing: 0) {
                 // Header: `Cancel` | `Edit document` / `New document` | `Save`
                 ZStack {
                     HStack {
                         Button("Cancel") {
-                            store.documentEditorSession = nil
                             dismiss()
                         }
                         .curioGlassButton()
@@ -2116,7 +3224,7 @@ public struct EditDocumentSheet: View {
                         Spacer()
 
                         CurioGlassCluster(spacing: 8) {
-                            if col?.autoFillEnabled == true {
+                            if let col, !col.containerKind.isNoteContainer {
                                 Button {
                                     withAnimation(CurioMotion.fluidSpring) {
                                         showInlineAutoFillSearch.toggle()
@@ -2132,6 +3240,7 @@ public struct EditDocumentSheet: View {
                                 commitAndSave()
                             }
                             .curioGlassButton(prominent: true)
+                            .disabled(isDownloadingAutoFillCover)
                         }
                     }
 
@@ -2141,17 +3250,52 @@ public struct EditDocumentSheet: View {
                 .padding(.horizontal, 20)
                 .frame(height: 54)
 
-                // Optional inline Auto-Fill Catalog Search bar
+                // Optional inline Auto-Fill Catalog Search bar (Books, IMDb Movies & TV, Music, Games, Wikipedia)
                 if showInlineAutoFillSearch, let col {
+                    let activeCategory = resolvedAutoFillCategory(for: col)
                     VStack(alignment: .leading, spacing: 8) {
                         CurioFormCard {
                             HStack(spacing: 8) {
-                                Image(systemName: "magnifyingglass")
-                                    .foregroundStyle(.tertiary)
+                                Menu {
+                                    Section("Catalog Source") {
+                                        ForEach(CatalogCategory.allCases.filter { $0 != .customREST || col.customCatalogConfig != nil }) { cat in
+                                            Button {
+                                                autoFillCategoryOverride = cat
+                                                if !autoFillQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                                    performCatalogLookup(for: col)
+                                                }
+                                            } label: {
+                                                HStack {
+                                                    Label(cat.displayName, systemImage: cat.symbolName)
+                                                    if activeCategory == cat {
+                                                        Image(systemName: "checkmark")
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                } label: {
+                                    HStack(spacing: 4) {
+                                        Image(systemName: activeCategory.symbolName)
+                                            .font(.system(size: 11.5, weight: .semibold))
+                                        Text(activeCategory.shortName)
+                                            .font(.system(size: 11.5, weight: .medium))
+                                        Image(systemName: "chevron.down")
+                                            .font(.system(size: 8, weight: .bold))
+                                    }
+                                    .foregroundStyle(Color.accentColor)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(Color.accentColor.opacity(0.11), in: Capsule())
+                                }
+                                .menuStyle(.borderlessButton)
+                                .menuIndicator(.hidden)
+                                .fixedSize()
+
                                 TextField(
                                     "",
                                     text: $autoFillQuery,
-                                    prompt: Text("Search \(col.catalogCategory.displayName)…")
+                                    prompt: Text("Search \(activeCategory.shortName) (title, ISBN, or IMDb ID)…")
                                         .foregroundStyle(.secondary.opacity(0.55))
                                 )
                                     .textFieldStyle(.plain)
@@ -2172,21 +3316,47 @@ public struct EditDocumentSheet: View {
                         if !autoFillResults.isEmpty {
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 8) {
-                                    ForEach(Array(autoFillResults.prefix(8))) { item in
+                                    ForEach(Array(autoFillResults.prefix(10))) { item in
                                         Button {
                                             applyAutoFillResult(item, in: col)
                                         } label: {
-                                            VStack(alignment: .leading, spacing: 2) {
-                                                Text(item.title)
-                                                    .font(.system(size: 12, weight: .semibold))
-                                                    .lineLimit(1)
-                                                Text([item.creator, item.year.map(String.init) ?? ""].filter { !$0.isEmpty }.joined(separator: " • "))
-                                                    .font(.system(size: 11))
-                                                    .foregroundStyle(.secondary)
-                                                    .lineLimit(1)
+                                            HStack(spacing: 9) {
+                                                if let artURL = item.artworkURL {
+                                                    GuardedRemoteImageThumb(
+                                                        url: artURL,
+                                                        cornerRadius: 7,
+                                                        insetPadding: 5,
+                                                        fillFrame: false
+                                                    )
+                                                    .frame(width: 44, height: 50)
+                                                } else {
+                                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                                        .fill(Color.primary.opacity(0.05))
+                                                        .frame(width: 44, height: 50)
+                                                        .overlay {
+                                                            Image(systemName: activeCategory.symbolName)
+                                                                .font(.system(size: 13))
+                                                                .foregroundStyle(.tertiary)
+                                                        }
+                                                }
+
+                                                VStack(alignment: .leading, spacing: 2) {
+                                                    Text(item.title)
+                                                        .font(.system(size: 12, weight: .semibold))
+                                                        .foregroundStyle(.primary)
+                                                        .lineLimit(1)
+                                                    Text([item.creator, item.year.map(String.init) ?? ""].filter { !$0.isEmpty }.joined(separator: " • "))
+                                                        .font(.system(size: 11))
+                                                        .foregroundStyle(.secondary)
+                                                        .lineLimit(1)
+                                                    Text(item.providerName)
+                                                        .font(.system(size: 10, weight: .medium))
+                                                        .foregroundStyle(.tertiary)
+                                                        .lineLimit(1)
+                                                }
                                             }
-                                            .frame(width: 170, alignment: .leading)
-                                            .padding(10)
+                                            .frame(width: 214, alignment: .leading)
+                                            .padding(8)
                                             .curioGroupedCard(cornerRadius: 10)
                                         }
                                         .buttonStyle(.plain)
@@ -2201,12 +3371,15 @@ public struct EditDocumentSheet: View {
                 }
             }
         }
+        .background(CurioColumnBackground())
         .frame(width: 484, height: 590)
         .fileImporter(
             isPresented: $showImageImporter,
             allowedContentTypes: [.image],
             allowsMultipleSelection: false
         ) { result in
+            let slotIdx = activeGroupImageSlotIndex
+            activeGroupImageSlotIndex = nil
             guard let fieldID = activeImagePickerFieldID,
                   case .success(let urls) = result,
                   let url = urls.first else { return }
@@ -2219,7 +3392,12 @@ public struct EditDocumentSheet: View {
                    originalFilename: url.lastPathComponent,
                    encryptionKeyForLockedCollection: encKey
                ) {
-                session.draftDocument.values[fieldID] = .media(mediaRef)
+                if let slotIdx,
+                   let grpField = (store.fieldsByCollection[session.collectionID] ?? []).first(where: { $0.id == fieldID }) {
+                    setGroupSlotValue(field: grpField, slotIndex: slotIdx, value: .media(mediaRef))
+                } else {
+                    session.draftDocument.values[fieldID] = .media(mediaRef)
+                }
             }
         }
         .sheet(isPresented: $showLocalAutoFillConsent) {
@@ -2236,17 +3414,80 @@ public struct EditDocumentSheet: View {
                 }
             )
         }
+        .sheet(isPresented: $showWebImageOfflinePrompt) {
+            WebImageOfflineConsentSheet(
+                onKeepOffline: {
+                    pendingWebImageFieldID = nil
+                    pendingWebImageSlotIndex = nil
+                    pendingWebImageScope = nil
+                    showWebImageOfflinePrompt = false
+                },
+                onTurnOffOfflineAndSearch: {
+                    CurioPrivacyPolicy.shared.isOfflineModeEnabled = false
+                    store.privacyRefreshRevision &+= 1
+                    let targetFID = pendingWebImageFieldID
+                    let targetSlot = pendingWebImageSlotIndex
+                    let targetScope = pendingWebImageScope
+                    pendingWebImageFieldID = nil
+                    pendingWebImageSlotIndex = nil
+                    pendingWebImageScope = nil
+                    showWebImageOfflinePrompt = false
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
+                        webImageDiscoverySlotIndex = targetSlot
+                        webImageDiscoveryScope = targetScope
+                        webImageDiscoveryFieldID = targetFID
+                    }
+                }
+            )
+        }
+        .sheet(
+            isPresented: Binding(
+                get: { webImageDiscoveryFieldID != nil },
+                set: {
+                    if !$0 {
+                        webImageDiscoveryFieldID = nil
+                        webImageDiscoverySlotIndex = nil
+                        webImageDiscoveryScope = nil
+                    }
+                }
+            )
+        ) {
+            if let fieldID = webImageDiscoveryFieldID {
+                let colFields = store.fieldsByCollection[session.collectionID] ?? []
+                let rawTitle = session.draftDocument.primaryTitle(fields: colFields)
+                let fallbackSeed = autoFillQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+                let seedQuery: String = {
+                    if !rawTitle.hasPrefix("Untitled (") && rawTitle != "New Document" && !rawTitle.isEmpty {
+                        return rawTitle
+                    }
+                    return fallbackSeed
+                }()
+                let capturedSlot = webImageDiscoverySlotIndex
+                WebImageDiscoverySheet(
+                    store: store,
+                    initialQuery: seedQuery,
+                    initialScope: webImageDiscoveryScope,
+                    collectionIsLocked: col?.isLocked == true,
+                    onSelectMedia: { mediaRef in
+                        if let capturedSlot,
+                           let grpField = colFields.first(where: { $0.id == fieldID }) {
+                            setGroupSlotValue(field: grpField, slotIndex: capturedSlot, value: .media(mediaRef))
+                        } else {
+                            session.draftDocument.values[fieldID] = .media(mediaRef)
+                        }
+                        webImageDiscoverySlotIndex = nil
+                        webImageDiscoveryScope = nil
+                        webImageDiscoveryFieldID = nil
+                    }
+                )
+            }
+        }
     }
 
-    private func liveComputedPreviewCard(fields: [FieldDefinition]) -> some View {
-        var liveDocsByID = store.documentsByID
-        liveDocsByID[session.draftDocument.id] = session.draftDocument
-        let liveCtx = FormulaEvaluationContext(
-            fieldsByCollection: store.fieldsByCollection,
-            documentsByID: liveDocsByID,
-            inverseLinksIndex: store.inverseLinksIndex
-        )
-
+    private func liveComputedPreviewCard(
+        fields: [FieldDefinition],
+        context liveCtx: FormulaEvaluationContext
+    ) -> some View {
         return VStack(alignment: .leading, spacing: 6) {
             CurioSectionHeader("Computed & Backlinks Preview")
 
@@ -2297,7 +3538,7 @@ public struct EditDocumentSheet: View {
         var result: [[FieldDefinition]] = []
         var current: [FieldDefinition] = []
         for f in group {
-            if f.kind == .image {
+            if f.kind == .image || f.kind == .group {
                 if !current.isEmpty {
                     result.append(current)
                     current = []
@@ -2315,51 +3556,189 @@ public struct EditDocumentSheet: View {
 
     // MARK: Picture / Icon Card (`ICON` header + centered preview + `✕` button — `media_...0d205698.jpg`)
 
+    private func openEditorWebImageSearch(
+        for field: FieldDefinition,
+        slotIndex: Int? = nil,
+        scope: WebImageSearchScope? = nil
+    ) {
+        if CurioPrivacyPolicy.shared.isOfflineModeEnabled {
+            pendingWebImageFieldID = field.id
+            pendingWebImageSlotIndex = slotIndex
+            pendingWebImageScope = scope
+            showWebImageOfflinePrompt = true
+        } else {
+            webImageDiscoverySlotIndex = slotIndex
+            webImageDiscoveryScope = scope
+            webImageDiscoveryFieldID = field.id
+        }
+    }
+
+    private func imageSearchMenuButton(
+        for field: FieldDefinition,
+        slotIndex: Int? = nil,
+        prominentRowStyle: Bool = false
+    ) -> some View {
+        Menu {
+            Section("Search Image Source") {
+                ForEach(WebImageSearchScope.allCases) { scope in
+                    Button {
+                        openEditorWebImageSearch(for: field, slotIndex: slotIndex, scope: scope)
+                    } label: {
+                        Label(scope.displayName, systemImage: scope.symbolName)
+                    }
+                }
+            }
+        } label: {
+            if prominentRowStyle {
+                HStack(spacing: 6) {
+                    Image(systemName: "sparkle.magnifyingglass")
+                        .font(.system(size: 14))
+                    Text("Search Web…")
+                        .font(.system(size: 13.5, weight: .medium))
+                }
+                .foregroundStyle(Color.accentColor)
+                .padding(.vertical, 18)
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+            } else {
+                HStack(spacing: 4) {
+                    Image(systemName: "sparkle.magnifyingglass")
+                        .font(.system(size: 11, weight: .semibold))
+                    Text("Search Web…")
+                        .font(.system(size: 12, weight: .medium))
+                }
+            }
+        }
+    }
+
     private func imageEditorCard(field: FieldDefinition) -> some View {
         let currentVal = session.draftDocument.values[field.id] ?? .empty
+        let colFields = store.fieldsByCollection[session.collectionID] ?? []
+        let primaryCoverID = (colFields.first(where: \.isCoverImage) ?? colFields.first(where: { $0.kind == .image }))?.id
+        let isCoverLoading = isDownloadingAutoFillCover && field.id == primaryCoverID
 
         return VStack(alignment: .leading, spacing: 6) {
-            CurioSectionHeader(field.name)
+            HStack {
+                CurioSectionHeader(field.name)
+                if isCoverLoading {
+                    HStack(spacing: 5) {
+                        ProgressView()
+                            .controlSize(.mini)
+                        Text("Fetching cover…")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                if field.configuration.allowWebImageSearch {
+                    Menu {
+                        Section("Which search would you like to use?") {
+                            ForEach(WebImageSearchScope.allCases) { scope in
+                                Button {
+                                    openEditorWebImageSearch(for: field, scope: scope)
+                                } label: {
+                                    Label(scope.displayName, systemImage: scope.symbolName)
+                                }
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "sparkle.magnifyingglass")
+                                .font(.system(size: 11, weight: .semibold))
+                            Text("Find Image…")
+                                .font(.system(size: 12, weight: .medium))
+                        }
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                }
+            }
 
             CurioFormCard {
                 if case .media(let mediaRef) = currentVal {
-                    ZStack(alignment: .bottomTrailing) {
-                        VaultThumbnailImage(mediaRef: mediaRef, vault: store.mediaVault, preferOriginal: true, contentMode: .fit)
-                            .frame(maxWidth: 150, maxHeight: 105)
-                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    VStack(spacing: 10) {
+                        ZStack(alignment: .bottomTrailing) {
+                            VaultFittedImagePreview(
+                                mediaRef: mediaRef,
+                                vault: store.mediaVault,
+                                preferOriginal: false,
+                                maxWidth: 168,
+                                maxHeight: 156,
+                                cornerRadius: 10
+                            )
 
-                        Button {
-                            session.draftDocument.values.removeValue(forKey: field.id)
-                        } label: {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(.white)
-                                .frame(width: 22, height: 22)
-                                .background(Color.black.opacity(0.68), in: Circle())
+                            Button {
+                                session.draftDocument.values.removeValue(forKey: field.id)
+                            } label: {
+                                Image(systemName: "xmark")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 22, height: 22)
+                                    .background(Color.black.opacity(0.68), in: Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .padding(6)
+                            .accessibilityLabel("Remove \(field.name)")
                         }
-                        .buttonStyle(.plain)
-                        .padding(6)
-                        .accessibilityLabel("Remove \(field.name)")
+
+                        HStack(spacing: 8) {
+                            Button("Choose File…") {
+                                activeImagePickerFieldID = field.id
+                                showImageImporter = true
+                            }
+                            .curioPillButton(compact: true)
+
+                            if field.configuration.allowWebImageSearch {
+                                Button("Find Image…") {
+                                    openEditorWebImageSearch(for: field, scope: nil)
+                                }
+                                .curioPillButton(compact: true)
+                            }
+                        }
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 14)
                 } else {
-                    Button {
-                        activeImagePickerFieldID = field.id
-                        showImageImporter = true
-                    } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: "photo.badge.plus")
-                                .font(.system(size: 15))
-                            Text("Choose \(field.name)…")
-                                .font(.system(size: 13.5, weight: .medium))
+                    HStack(spacing: 12) {
+                        Button {
+                            activeImagePickerFieldID = field.id
+                            showImageImporter = true
+                        } label: {
+                            HStack(spacing: 7) {
+                                Image(systemName: "photo.badge.plus")
+                                    .font(.system(size: 14))
+                                Text("Choose \(field.name)…")
+                                    .font(.system(size: 13.5, weight: .medium))
+                            }
+                            .foregroundStyle(Color.accentColor)
+                            .padding(.vertical, 18)
+                            .frame(maxWidth: .infinity)
+                            .contentShape(Rectangle())
                         }
-                        .foregroundStyle(Color.accentColor)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 20)
-                        .contentShape(Rectangle())
+                        .buttonStyle(.plain)
+
+                        if field.configuration.allowWebImageSearch {
+                            Divider()
+                                .frame(height: 28)
+
+                            Button {
+                                openEditorWebImageSearch(for: field, scope: nil)
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "sparkle.magnifyingglass")
+                                        .font(.system(size: 14))
+                                    Text("Find Image…")
+                                        .font(.system(size: 13.5, weight: .medium))
+                                }
+                                .foregroundStyle(Color.accentColor)
+                                .padding(.vertical, 18)
+                                .frame(maxWidth: .infinity)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
-                    .buttonStyle(.plain)
+                    .padding(.horizontal, 8)
                 }
             }
         }
@@ -2405,15 +3784,30 @@ public struct EditDocumentSheet: View {
             .padding(.trailing, CurioFormMetrics.rowTrailingPadding)
             .padding(.vertical, 11)
 
+        case .codeBlock:
+            CurioCodeBlockEditorCard(
+                title: field.name,
+                configuredLanguage: field.configuration.codeLanguage,
+                showLineNumbers: field.configuration.showCodeLineNumbers,
+                rawText: Binding(
+                    get: { currentVal.stringValue },
+                    set: { session.draftDocument.values[field.id] = $0.isEmpty ? .empty : .text($0) }
+                )
+            )
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+
         case .integer:
             CurioFormTextInputRow(
                 "0",
                 text: Binding(
                     get: {
+                        if let raw = numericDrafts[field.id] { return raw }
                         if case .integer(let i) = currentVal { return String(i) }
                         return ""
                     },
                     set: { str in
+                        numericDrafts[field.id] = str
                         let t = str.trimmingCharacters(in: .whitespaces)
                         if let i = Int64(t) {
                             session.draftDocument.values[field.id] = .integer(i)
@@ -2430,6 +3824,7 @@ public struct EditDocumentSheet: View {
                 "0",
                 text: Binding(
                     get: {
+                        if let raw = numericDrafts[field.id] { return raw }
                         if let n = currentVal.numericValue {
                             return n.truncatingRemainder(dividingBy: 1) == 0
                                 ? String(Int64(n))
@@ -2438,6 +3833,7 @@ public struct EditDocumentSheet: View {
                         return ""
                     },
                     set: { str in
+                        numericDrafts[field.id] = str
                         let cleaned = str.replacingOccurrences(of: "[^0-9.-]", with: "", options: .regularExpression)
                         if let d = Double(cleaned) {
                             session.draftDocument.values[field.id] = field.kind == .timeInterval ? .timeInterval(d) : .decimal(d)
@@ -2917,6 +4313,29 @@ public struct EditDocumentSheet: View {
         showingQuickOptionFieldID = nil
     }
 
+    private func resolvedAutoFillCategory(for col: CollectionSchema) -> CatalogCategory {
+        if let override = autoFillCategoryOverride {
+            return override
+        }
+        if col.autoFillEnabled {
+            return col.catalogCategory
+        }
+        let lower = col.name.lowercased()
+        if lower.contains("movie") || lower.contains("film") || lower.contains("imdb") || lower.contains("tv") || lower.contains("show") || lower.contains("cinema") {
+            return .moviesAndTV
+        }
+        if lower.contains("book") || lower.contains("read") || lower.contains("library") {
+            return .books
+        }
+        if lower.contains("vinyl") || lower.contains("music") || lower.contains("album") || lower.contains("record") {
+            return .musicAndVinyl
+        }
+        if lower.contains("game") {
+            return .videoGames
+        }
+        return col.catalogCategory
+    }
+
     private func performCatalogLookup(for col: CollectionSchema) {
         let q = autoFillQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return }
@@ -2930,12 +4349,13 @@ public struct EditDocumentSheet: View {
     private func executeCatalogLookup(for col: CollectionSchema) {
         let q = autoFillQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return }
+        let activeCategory = resolvedAutoFillCategory(for: col)
         isSearchingCatalog = true
         Task {
             do {
                 let items = try await store.catalogService.search(
                     query: q,
-                    category: col.catalogCategory,
+                    category: activeCategory,
                     customConfig: col.customCatalogConfig
                 )
                 autoFillResults = items
@@ -2948,29 +4368,55 @@ public struct EditDocumentSheet: View {
     }
 
     private func applyAutoFillResult(_ item: CatalogSearchItem, in col: CollectionSchema) {
-        let fields = store.fieldsByCollection[col.id] ?? []
-        Task {
-            var downloadedCover: MediaReference?
-            if let artURL = item.artworkURL {
-                let encKey = col.isLocked ? (try? store.vaultKeyManager.resolveOrCreateActiveKey()) : nil
-                downloadedCover = try? await store.catalogService.downloadAndIngestArtwork(
-                    from: artURL,
-                    into: store.mediaVault,
-                    encryptionKey: encKey
-                )
-            }
-            session.draftDocument.values = CatalogService.applyCatalogItem(
-                item,
-                coverMedia: downloadedCover,
-                to: fields,
-                existingValues: session.draftDocument.values
+        var fields = store.fieldsByCollection[col.id] ?? []
+        let activeCategory = resolvedAutoFillCategory(for: col)
+
+        // Ensure collection has a Cover `.image` field if this catalog item includes artwork
+        if item.artworkURL != nil, !fields.contains(where: { $0.isCoverImage || $0.kind == .image }) {
+            let newCover = FieldDefinition(
+                collectionID: col.id,
+                name: "Cover",
+                kind: .image,
+                sortOrder: fields.count,
+                isCoverImage: true,
+                showInTable: false
             )
-            showInlineAutoFillSearch = false
+            store.saveField(newCover)
+            fields = store.fieldsByCollection[col.id] ?? []
+        }
+
+        // Populate text/numeric/URL fields immediately for instant feedback
+        numericDrafts.removeAll()
+        groupNumericDrafts.removeAll()
+        session.draftDocument.values = CatalogService.applyCatalogItem(
+            item,
+            coverMedia: nil,
+            to: fields,
+            existingValues: session.draftDocument.values
+        )
+        showInlineAutoFillSearch = false
+
+        // Download & ingest cover/poster artwork (with automatic fallback to WebImageDiscoveryService)
+        isDownloadingAutoFillCover = true
+        Task { @MainActor in
+            defer { isDownloadingAutoFillCover = false }
+            let encKey = col.isLocked ? (try? store.vaultKeyManager.resolveOrCreateActiveKey()) : nil
+            if let downloadedCover = await store.catalogService.resolveAndIngestArtwork(
+                for: item,
+                category: activeCategory,
+                into: store.mediaVault,
+                encryptionKey: encKey
+            ) {
+                let currentFields = store.fieldsByCollection[col.id] ?? fields
+                if let targetCover = currentFields.first(where: \.isCoverImage) ?? currentFields.first(where: { $0.kind == .image }) {
+                    session.draftDocument.values[targetCover.id] = .media(downloadedCover)
+                }
+            }
         }
     }
 
     private func commitAndSave() {
-        // Encrypt any newly typed secret drafts with AES-256-GCM + AAD
+        // Encrypt any newly typed scalar secret drafts with AES-256-GCM + AAD
         for (fieldID, plain) in secretDrafts where !plain.isEmpty {
             if let env = try? store.cipher.encrypt(
                 plaintext: plain,
@@ -2980,8 +4426,617 @@ public struct EditDocumentSheet: View {
                 session.draftDocument.values[fieldID] = .secret(env)
             }
         }
-        store.commitDocumentEditorSession(session)
-        dismiss()
+
+        // Encrypt any newly typed group-slot secret drafts & normalize group values
+        let colFields = store.fieldsByCollection[session.collectionID] ?? []
+        for grpField in colFields where grpField.kind == .group {
+            var items = grpField.normalizedGroupItems(from: session.draftDocument.values[grpField.id])
+            if (grpField.configuration.groupItemKind ?? .text) == .secret {
+                for idx in items.indices {
+                    let key = "\(grpField.id.uuidString):\(idx)"
+                    if let plain = groupSecretDrafts[key], !plain.isEmpty,
+                       let env = try? store.cipher.encrypt(
+                           plaintext: plain,
+                           collectionID: session.collectionID,
+                           fieldID: grpField.id
+                       ) {
+                        items[idx] = .secret(env)
+                    }
+                }
+            }
+            if items.allSatisfy(\.isEmpty) {
+                session.draftDocument.values.removeValue(forKey: grpField.id)
+            } else {
+                session.draftDocument.values[grpField.id] = .group(items)
+            }
+        }
+
+        if store.commitDocumentEditorSession(session, clearSessionImmediately: false) {
+            dismiss()
+        }
+    }
+
+    // MARK: `Group` Field Editor Card (Supports Both `.fixedCount` & `.dynamic` Across All 18 Item Kinds!)
+
+    private func groupEditorCard(field: FieldDefinition) -> some View {
+        let itemKind = field.configuration.groupItemKind ?? .text
+        let isFixed = field.configuration.groupRepeatMode == .fixedCount
+        let items = field.normalizedGroupItems(from: session.draftDocument.values[field.id])
+
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                CurioSectionHeader(field.name)
+                Spacer()
+                if isFixed {
+                    Text("\(items.count) \(items.count == 1 ? "field" : "fields")")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                } else {
+                    Button {
+                        withAnimation(.snappy(duration: 0.2, extraBounce: 0)) {
+                            appendDynamicGroupSlot(for: field)
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "plus")
+                                .font(.system(size: 10.5, weight: .bold))
+                            Text("Add \(field.groupSingularItemLabel)")
+                                .font(.system(size: 12, weight: .medium))
+                        }
+                    }
+                    .curioPillButton(compact: true)
+                }
+            }
+
+            CurioFormCard {
+                if items.isEmpty {
+                    Button {
+                        withAnimation(.snappy(duration: 0.2, extraBounce: 0)) {
+                            appendDynamicGroupSlot(for: field)
+                        }
+                    } label: {
+                        HStack(spacing: 7) {
+                            Image(systemName: "plus.circle.fill")
+                                .font(.system(size: 13.5))
+                            Text("Add \(field.groupSingularItemLabel)")
+                                .font(.system(size: 13.5, weight: .medium))
+                            Spacer()
+                        }
+                        .foregroundStyle(Color.accentColor)
+                        .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
+                        .frame(maxWidth: .infinity, minHeight: CurioFormMetrics.rowMinHeight)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    ForEach(Array(items.enumerated()), id: \.offset) { slotIndex, slotValue in
+                        HStack(alignment: .center, spacing: 8) {
+                            Text("#\(slotIndex + 1)")
+                                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Color.primary.opacity(0.055), in: Capsule())
+
+                            groupSlotInputControl(
+                                field: field,
+                                itemKind: itemKind,
+                                slotIndex: slotIndex,
+                                slotValue: slotValue
+                            )
+
+                            if !isFixed {
+                                HStack(spacing: 4) {
+                                    if items.count > 1 {
+                                        Button {
+                                            moveDynamicGroupSlot(field: field, from: slotIndex, delta: -1)
+                                        } label: {
+                                            Image(systemName: "chevron.up")
+                                                .font(.system(size: 10, weight: .semibold))
+                                                .foregroundStyle(.secondary)
+                                                .frame(width: 18, height: 18)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .disabled(slotIndex == 0)
+
+                                        Button {
+                                            moveDynamicGroupSlot(field: field, from: slotIndex, delta: 1)
+                                        } label: {
+                                            Image(systemName: "chevron.down")
+                                                .font(.system(size: 10, weight: .semibold))
+                                                .foregroundStyle(.secondary)
+                                                .frame(width: 18, height: 18)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .disabled(slotIndex == items.count - 1)
+                                    }
+
+                                    Button {
+                                        withAnimation(.snappy(duration: 0.2, extraBounce: 0)) {
+                                            removeDynamicGroupSlot(field: field, at: slotIndex)
+                                        }
+                                    } label: {
+                                        Image(systemName: "minus.circle.fill")
+                                            .font(.system(size: 13))
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .help("Remove \(field.groupSingularItemLabel) #\(slotIndex + 1)")
+                                }
+                            }
+                        }
+                        .padding(.leading, CurioFormMetrics.rowLeadingPadding)
+                        .padding(.trailing, CurioFormMetrics.rowTrailingPadding)
+                        .padding(.vertical, 8)
+                        .frame(maxWidth: .infinity, minHeight: CurioFormMetrics.rowMinHeight)
+
+                        if slotIndex < items.count - 1 {
+                            CurioFormDivider()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func groupSlotInputControl(
+        field: FieldDefinition,
+        itemKind: FieldKind,
+        slotIndex: Int,
+        slotValue: FieldValue
+    ) -> some View {
+        let itemLabel = "\(field.groupSingularItemLabel) #\(slotIndex + 1)"
+
+        switch itemKind {
+        case .text, .url, .email, .phone:
+            TextField(
+                "",
+                text: Binding(
+                    get: { slotValue.stringValue },
+                    set: { setGroupSlotValue(field: field, slotIndex: slotIndex, value: $0.isEmpty ? .empty : .text($0)) }
+                ),
+                prompt: Text(itemLabel).foregroundStyle(.secondary.opacity(0.55))
+            )
+            .textFieldStyle(.plain)
+            .font(.system(size: 13.5))
+            .frame(maxWidth: .infinity)
+
+        case .multilineText, .codeBlock:
+            TextField(
+                "",
+                text: Binding(
+                    get: { slotValue.stringValue },
+                    set: { setGroupSlotValue(field: field, slotIndex: slotIndex, value: $0.isEmpty ? .empty : .text($0)) }
+                ),
+                prompt: Text(itemLabel).foregroundStyle(.secondary.opacity(0.55)),
+                axis: .vertical
+            )
+            .lineLimit(2...5)
+            .textFieldStyle(.plain)
+            .font(itemKind == .codeBlock ? .system(size: 12.5, design: .monospaced) : .system(size: 13.5))
+            .frame(maxWidth: .infinity)
+
+        case .integer:
+            let numKey = "\(field.id.uuidString):\(slotIndex)"
+            TextField(
+                "",
+                text: Binding(
+                    get: {
+                        if let raw = groupNumericDrafts[numKey] { return raw }
+                        if case .integer(let i) = slotValue { return String(i) }
+                        return ""
+                    },
+                    set: { str in
+                        groupNumericDrafts[numKey] = str
+                        let t = str.trimmingCharacters(in: .whitespaces)
+                        if let i = Int64(t) {
+                            setGroupSlotValue(field: field, slotIndex: slotIndex, value: .integer(i))
+                        } else if t.isEmpty {
+                            setGroupSlotValue(field: field, slotIndex: slotIndex, value: .empty)
+                        }
+                    }
+                ),
+                prompt: Text("0").foregroundStyle(.secondary.opacity(0.55))
+            )
+            .textFieldStyle(.plain)
+            .font(.system(size: 13.5))
+            .frame(maxWidth: .infinity)
+
+        case .decimal, .currency, .timeInterval:
+            let numKey = "\(field.id.uuidString):\(slotIndex)"
+            HStack(spacing: 6) {
+                TextField(
+                    "",
+                    text: Binding(
+                        get: {
+                            if let raw = groupNumericDrafts[numKey] { return raw }
+                            if let n = slotValue.numericValue {
+                                return n.truncatingRemainder(dividingBy: 1) == 0
+                                    ? String(Int64(n))
+                                    : String(n)
+                            }
+                            return ""
+                        },
+                        set: { str in
+                            groupNumericDrafts[numKey] = str
+                            let cleaned = str.replacingOccurrences(of: "[^0-9.-]", with: "", options: .regularExpression)
+                            if let d = Double(cleaned) {
+                                setGroupSlotValue(
+                                    field: field,
+                                    slotIndex: slotIndex,
+                                    value: itemKind == .timeInterval ? .timeInterval(d) : .decimal(d)
+                                )
+                            } else if cleaned.isEmpty {
+                                setGroupSlotValue(field: field, slotIndex: slotIndex, value: .empty)
+                            }
+                        }
+                    ),
+                    prompt: Text("0").foregroundStyle(.secondary.opacity(0.55))
+                )
+                .textFieldStyle(.plain)
+                .font(.system(size: 13.5))
+
+                if itemKind == .currency {
+                    Text(field.configuration.currencyCode ?? "USD")
+                        .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity)
+
+        case .checkbox:
+            HStack {
+                Text(itemLabel)
+                    .font(.system(size: 13))
+                    .foregroundStyle(.primary)
+                Spacer()
+                Toggle(
+                    "",
+                    isOn: Binding(
+                        get: {
+                            if case .boolean(let b) = slotValue { return b }
+                            return false
+                        },
+                        set: { setGroupSlotValue(field: field, slotIndex: slotIndex, value: .boolean($0)) }
+                    )
+                )
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+            }
+
+        case .rating:
+            let stars: Int = {
+                if case .integer(let i) = slotValue { return max(0, min(5, Int(i))) }
+                return 0
+            }()
+            HStack(spacing: 4) {
+                ForEach(1...5, id: \.self) { idx in
+                    Button {
+                        let next = (stars == idx) ? 0 : idx
+                        setGroupSlotValue(field: field, slotIndex: slotIndex, value: next == 0 ? .empty : .integer(Int64(next)))
+                    } label: {
+                        Image(systemName: idx <= stars ? "star.fill" : "star")
+                            .foregroundStyle(idx <= stars ? Color.orange : .secondary.opacity(0.4))
+                    }
+                    .buttonStyle(.plain)
+                }
+                Spacer()
+            }
+
+        case .date:
+            let hasDate: Bool = {
+                if case .date = slotValue { return true }
+                return false
+            }()
+            HStack(spacing: 6) {
+                if hasDate {
+                    DatePicker(
+                        "",
+                        selection: Binding(
+                            get: {
+                                if case .date(let d) = slotValue { return d }
+                                return Date()
+                            },
+                            set: { setGroupSlotValue(field: field, slotIndex: slotIndex, value: .date($0)) }
+                        ),
+                        displayedComponents: .date
+                    )
+                    .labelsHidden()
+
+                    Button {
+                        setGroupSlotValue(field: field, slotIndex: slotIndex, value: .empty)
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    Button("Set Date") {
+                        setGroupSlotValue(field: field, slotIndex: slotIndex, value: .date(Date()))
+                    }
+                    .font(.system(size: 13))
+                    .foregroundStyle(Color.accentColor)
+                    .buttonStyle(.plain)
+                }
+                Spacer()
+            }
+
+        case .select:
+            let options = store.resolvedOptions(for: field)
+            let selected = slotValue.stringValue
+            let selectedHex = options.first(where: { $0.name == selected })?.colorHex
+            HStack {
+                Menu {
+                    Button("None") {
+                        setGroupSlotValue(field: field, slotIndex: slotIndex, value: .empty)
+                    }
+                    Divider()
+                    ForEach(options) { opt in
+                        Button {
+                            setGroupSlotValue(field: field, slotIndex: slotIndex, value: .select(opt.name))
+                        } label: {
+                            HStack {
+                                Text(opt.name)
+                                if opt.name == selected {
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        if let selectedHex, !selected.isEmpty {
+                            Circle()
+                                .fill(Color(hex: selectedHex))
+                                .frame(width: 7.5, height: 7.5)
+                        }
+                        Text(selected.isEmpty ? "Select \(field.groupSingularItemLabel)…" : selected)
+                            .font(.system(size: 13, weight: selected.isEmpty ? .regular : .medium))
+                            .foregroundStyle(selected.isEmpty ? .secondary : .primary)
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                Spacer()
+            }
+
+        case .multiSelect:
+            let options = store.resolvedOptions(for: field)
+            let currentTags: [String] = {
+                if case .multiSelect(let arr) = slotValue { return arr }
+                return []
+            }()
+            CurioWrappingFlowLayout(horizontalSpacing: 5, verticalSpacing: 5) {
+                ForEach(options) { opt in
+                    let active = currentTags.contains(opt.name)
+                    Button {
+                        var next = currentTags
+                        if let i = next.firstIndex(of: opt.name) {
+                            next.remove(at: i)
+                        } else {
+                            next.append(opt.name)
+                        }
+                        setGroupSlotValue(field: field, slotIndex: slotIndex, value: next.isEmpty ? .empty : .multiSelect(next))
+                    } label: {
+                        Text(opt.name)
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(active ? .white : Color(hex: opt.colorHex))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(
+                                Capsule().fill(active ? Color(hex: opt.colorHex) : Color(hex: opt.colorHex).opacity(0.14))
+                            )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+        case .color:
+            HStack(spacing: 8) {
+                ColorPicker(
+                    "",
+                    selection: Binding(
+                        get: { Color(hex: slotValue.stringValue.isEmpty ? "#007AFF" : slotValue.stringValue) },
+                        set: { setGroupSlotValue(field: field, slotIndex: slotIndex, value: .color($0.toHexString())) }
+                    ),
+                    supportsOpacity: false
+                )
+                .labelsHidden()
+                if !slotValue.stringValue.isEmpty {
+                    Text(slotValue.stringValue.uppercased())
+                        .font(.system(size: 12, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+            }
+
+        case .image:
+            HStack(spacing: 8) {
+                if case .media(let mediaRef) = slotValue {
+                    VaultFittedImagePreview(
+                        mediaRef: mediaRef,
+                        vault: store.mediaVault,
+                        preferOriginal: false,
+                        maxWidth: 52,
+                        maxHeight: 56,
+                        cornerRadius: 7
+                    )
+
+                    Button {
+                        setGroupSlotValue(field: field, slotIndex: slotIndex, value: .empty)
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Button("Choose File…") {
+                    activeImagePickerFieldID = field.id
+                    activeGroupImageSlotIndex = slotIndex
+                    showImageImporter = true
+                }
+                .curioPillButton(compact: true)
+
+                if field.configuration.allowWebImageSearch {
+                    Button("Find Image…") {
+                        openEditorWebImageSearch(for: field, slotIndex: slotIndex, scope: nil)
+                    }
+                    .curioPillButton(compact: true)
+                }
+
+                Spacer()
+            }
+
+        case .secret:
+            let secretKey = "\(field.id.uuidString):\(slotIndex)"
+            SecureField(
+                "",
+                text: Binding(
+                    get: { groupSecretDrafts[secretKey] ?? "" },
+                    set: { groupSecretDrafts[secretKey] = $0 }
+                ),
+                prompt: Text(slotValue.isEmpty ? "Enter secret…" : "•••••••• (enter to replace)")
+                    .foregroundStyle(.secondary.opacity(0.55))
+            )
+            .textFieldStyle(.plain)
+            .font(.system(size: 13.5))
+            .frame(maxWidth: .infinity)
+
+        case .documentReference:
+            let targetColID = field.configuration.targetCollectionID ?? session.collectionID
+            let targetCol = store.collections.first(where: { $0.id == targetColID })
+            let targetFields = store.fieldsByCollection[targetColID] ?? []
+            let selectedID: UUID? = {
+                if case .documentRef(let id) = slotValue { return id }
+                return nil
+            }()
+            let selectedDoc = selectedID.flatMap { store.documentsByID[$0] }
+            let popKey = "\(field.id.uuidString):\(slotIndex)"
+
+            HStack(spacing: 6) {
+                Button {
+                    activeGroupLinkPopoverKey = popKey
+                } label: {
+                    HStack(spacing: 5) {
+                        if let targetCol, selectedDoc != nil {
+                            Image(systemName: targetCol.iconName)
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(Color(hex: targetCol.accentHex))
+                        }
+                        Text(selectedDoc?.primaryTitle(fields: targetFields) ?? "Choose \(targetCol?.name ?? "Document")…")
+                            .font(.system(size: 13, weight: selectedDoc != nil ? .medium : .regular))
+                            .foregroundStyle(selectedDoc != nil ? Color.primary : Color.accentColor)
+                            .lineLimit(1)
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .popover(
+                    isPresented: Binding(
+                        get: { activeGroupLinkPopoverKey == popKey },
+                        set: { if !$0 && activeGroupLinkPopoverKey == popKey { activeGroupLinkPopoverKey = nil } }
+                    ),
+                    arrowEdge: .bottom
+                ) {
+                    CurioDocumentLinkPickerPopover(
+                        store: store,
+                        targetCollectionID: targetColID,
+                        excludingDocumentID: session.draftDocument.id,
+                        allowsMultiple: false,
+                        selectedIDs: selectedID.map { [$0] } ?? [],
+                        onUpdateIDs: { ids in
+                            setGroupSlotValue(
+                                field: field,
+                                slotIndex: slotIndex,
+                                value: ids.first.map { .documentRef($0) } ?? .empty
+                            )
+                            activeGroupLinkPopoverKey = nil
+                        }
+                    )
+                }
+
+                if selectedDoc != nil {
+                    Button {
+                        setGroupSlotValue(field: field, slotIndex: slotIndex, value: .empty)
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Spacer()
+            }
+
+        default:
+            EmptyView()
+        }
+    }
+
+    private func setGroupSlotValue(field: FieldDefinition, slotIndex: Int, value: FieldValue) {
+        var items = field.normalizedGroupItems(from: session.draftDocument.values[field.id])
+        guard items.indices.contains(slotIndex) else { return }
+        items[slotIndex] = value
+        session.draftDocument.values[field.id] = .group(items)
+    }
+
+    private func appendDynamicGroupSlot(for field: FieldDefinition) {
+        var items = field.normalizedGroupItems(from: session.draftDocument.values[field.id])
+        let seed: FieldValue = (field.configuration.groupItemKind == .checkbox) ? .boolean(false) : .empty
+        items.append(seed)
+        session.draftDocument.values[field.id] = .group(items)
+    }
+
+    private func removeDynamicGroupSlot(field: FieldDefinition, at index: Int) {
+        var items = field.normalizedGroupItems(from: session.draftDocument.values[field.id])
+        guard items.indices.contains(index) else { return }
+        let oldCount = items.count
+        items.remove(at: index)
+        for idx in index..<oldCount {
+            let curKey = "\(field.id.uuidString):\(idx)"
+            let nextKey = "\(field.id.uuidString):\(idx + 1)"
+            if (field.configuration.groupItemKind ?? .text) == .secret {
+                groupSecretDrafts[curKey] = groupSecretDrafts[nextKey]
+            }
+            groupNumericDrafts[curKey] = groupNumericDrafts[nextKey]
+        }
+        groupSecretDrafts.removeValue(forKey: "\(field.id.uuidString):\(oldCount - 1)")
+        groupNumericDrafts.removeValue(forKey: "\(field.id.uuidString):\(oldCount - 1)")
+        if items.isEmpty {
+            session.draftDocument.values.removeValue(forKey: field.id)
+        } else {
+            session.draftDocument.values[field.id] = .group(items)
+        }
+    }
+
+    private func moveDynamicGroupSlot(field: FieldDefinition, from index: Int, delta: Int) {
+        var items = field.normalizedGroupItems(from: session.draftDocument.values[field.id])
+        let target = index + delta
+        guard items.indices.contains(index), items.indices.contains(target) else { return }
+        items.swapAt(index, target)
+        let k1 = "\(field.id.uuidString):\(index)"
+        let k2 = "\(field.id.uuidString):\(target)"
+        if (field.configuration.groupItemKind ?? .text) == .secret {
+            let tmp = groupSecretDrafts[k1]
+            groupSecretDrafts[k1] = groupSecretDrafts[k2]
+            groupSecretDrafts[k2] = tmp
+        }
+        let tmpNum = groupNumericDrafts[k1]
+        groupNumericDrafts[k1] = groupNumericDrafts[k2]
+        groupNumericDrafts[k2] = tmpNum
+        session.draftDocument.values[field.id] = .group(items)
     }
 }
 
@@ -3778,7 +5833,9 @@ public struct CollectionExplorerSheet: View {
             .padding(.horizontal, 20)
             .frame(height: 58)
 
-            Divider()
+            if store.activeLayout == .table {
+                Divider()
+            }
 
             switch store.activeLayout {
             case .table:
@@ -3898,12 +5955,36 @@ public struct CollectionExplorerSheet: View {
 
                     HStack(spacing: 0) {
                         ForEach(fields) { f in
-                            Text(store.displayString(for: f, on: doc))
-                                .font(.system(size: 13, weight: f.isPrimaryTitle ? .semibold : .regular))
-                                .lineLimit(1)
-                                .frame(width: resolvedColumnWidth(for: f), alignment: .leading)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 9)
+                            let ctx = store.formulaContext
+                            let isVis = FormulaAndSummaryEngine.isFieldConditionallyVisible(
+                                f,
+                                on: doc,
+                                collectionFields: store.activeFields,
+                                context: ctx
+                            )
+                            Group {
+                                if isVis,
+                                   let linkedItems = store.resolvedLinkedDocumentItems(for: f, on: doc, context: ctx),
+                                   !linkedItems.isEmpty {
+                                    CurioRelatedDocumentLinksInlineView(
+                                        items: linkedItems,
+                                        fontSize: 13,
+                                        fontWeight: .regular,
+                                        allowMultipleLines: false,
+                                        maxVisibleItems: 3
+                                    ) { targetID in
+                                        store.navigateToDocument(id: targetID)
+                                        dismiss()
+                                    }
+                                } else {
+                                    Text(isVis ? store.displayString(for: f, on: doc, context: ctx) : "")
+                                        .font(.system(size: 13, weight: f.isPrimaryTitle ? .semibold : .regular))
+                                        .lineLimit(1)
+                                }
+                            }
+                            .frame(width: resolvedColumnWidth(for: f), alignment: .leading)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 9)
                         }
                     }
                     .background(zebraFill)
@@ -3933,26 +6014,59 @@ public struct CollectionExplorerSheet: View {
         )
 
         return ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 196, maximum: 246), spacing: 14)], spacing: 14) {
+            CurioAdaptiveCardsGridHost(
+                minCardWidth: 196,
+                minColumns: 2,
+                maxColumns: 6,
+                spacing: 14
+            ) {
                 ForEach(docs) { doc in
-                    let cover = doc.coverMedia(fields: store.activeFields)
+                    let ctx = store.formulaContext
+                    let visibleFields = FormulaAndSummaryEngine.visibleFields(
+                        in: store.activeFields,
+                        on: doc,
+                        context: ctx
+                    )
+                    let cover = doc.coverMedia(fields: visibleFields)
                     VStack(alignment: .leading, spacing: 8) {
                         if let cover {
-                            VaultThumbnailImage(mediaRef: cover, vault: store.mediaVault)
-                                .frame(height: 134)
-                                .frame(maxWidth: .infinity)
-                                .curioBackgroundExtensionEffect()
-                                .clipShape(RoundedRectangle(cornerRadius: innerMediaRadius, style: .continuous))
+                            VaultGalleryCoverHeader(
+                                mediaRef: cover,
+                                vault: store.mediaVault,
+                                height: 148,
+                                cornerRadius: innerMediaRadius
+                            )
                         }
                         Text(doc.primaryTitle(fields: fields))
                             .font(.system(size: 13.5, weight: .semibold))
                             .lineLimit(1)
-                        let sub = store.resolvedSubtitle(for: doc, fields: fields)
-                        if !sub.isEmpty {
-                            Text(sub)
-                                .font(.system(size: 12.5))
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
+                        if let subField = fields.first(where: \.isSubtitle),
+                           FormulaAndSummaryEngine.isFieldConditionallyVisible(
+                               subField,
+                               on: doc,
+                               collectionFields: fields,
+                               context: ctx
+                           ) {
+                            if let linkedItems = store.resolvedLinkedDocumentItems(for: subField, on: doc, context: ctx),
+                               !linkedItems.isEmpty {
+                                CurioRelatedDocumentLinksInlineView(
+                                    items: linkedItems,
+                                    fontSize: 12.5,
+                                    fontWeight: .regular,
+                                    allowMultipleLines: false
+                                ) { targetID in
+                                    store.navigateToDocument(id: targetID)
+                                    dismiss()
+                                }
+                            } else {
+                                let sub = store.displayString(for: subField, on: doc, context: ctx)
+                                if !sub.isEmpty {
+                                    Text(sub)
+                                        .font(.system(size: 12.5))
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                }
+                            }
                         }
                     }
                     .padding(12)
@@ -3961,6 +6075,7 @@ public struct CollectionExplorerSheet: View {
                         cornerRadius: CurioConcentricMetrics.cardRadius,
                         isSelected: store.selectedDocumentIDs.contains(doc.id)
                     )
+                    .geometryGroup()
                     .onTapGesture {
                         store.selectedDocumentIDs = [doc.id]
                         dismiss()
@@ -4048,8 +6163,10 @@ public struct CommandAndCatalogSheet: View {
     @Bindable var store: WorkspaceStore
     @State private var activeTab: Int
     @State private var query: String = ""
+    @State private var catalogCategoryOverride: CatalogCategory?
     @State private var catalogResults: [CatalogSearchItem] = []
     @State private var isSearchingCatalog: Bool = false
+    @State private var importingItemID: String?
     @State private var showLocalAutoFillConsent: Bool = false
     @Environment(\.dismiss) private var dismiss
 
@@ -4086,16 +6203,15 @@ public struct CommandAndCatalogSheet: View {
                     dismiss()
                 } label: {
                     Image(systemName: "xmark")
-                        .font(.system(size: 11, weight: .semibold))
-                        .frame(width: 20, height: 20)
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .frame(width: 22, height: 22)
                 }
                 .curioGlassButton(shape: .circle)
                 .accessibilityLabel("Close Search")
             }
             .padding(.horizontal, 18)
-            .padding(.vertical, 13)
-
-            Divider()
+            .padding(.top, 13)
+            .padding(.bottom, 6)
 
             if activeTab == 0 {
                 globalSearchList
@@ -4227,12 +6343,52 @@ public struct CommandAndCatalogSheet: View {
 
     private var onlineCatalogList: some View {
         let col = store.activeCollection
+        let activeCategory = catalogCategoryOverride ?? col?.catalogCategory ?? .books
         return VStack(spacing: 12) {
-            HStack {
-                Text("Target Collection: \(col?.name ?? "None")")
+            HStack(spacing: 10) {
+                Text("Target: \(col?.name ?? "None")")
                     .font(.system(size: 12.5))
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
+
+                Menu {
+                    Section("Catalog Source") {
+                        ForEach(CatalogCategory.allCases.filter { $0 != .customREST || col?.customCatalogConfig != nil }) { cat in
+                            Button {
+                                catalogCategoryOverride = cat
+                                if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                    runOnlineSearch()
+                                }
+                            } label: {
+                                HStack {
+                                    Label(cat.displayName, systemImage: cat.symbolName)
+                                    if activeCategory == cat {
+                                        Image(systemName: "checkmark")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: activeCategory.symbolName)
+                            .font(.system(size: 11, weight: .semibold))
+                        Text(activeCategory.shortName)
+                            .font(.system(size: 11.5, weight: .medium))
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 8, weight: .bold))
+                    }
+                    .foregroundStyle(Color.accentColor)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Color.accentColor.opacity(0.11), in: Capsule())
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+
                 Spacer()
+
                 Button("Search Online") { runOnlineSearch() }
                     .curioGlassButton(prominent: true)
                     .controlSize(.small)
@@ -4242,36 +6398,70 @@ public struct CommandAndCatalogSheet: View {
 
             if isSearchingCatalog {
                 Spacer()
-                ProgressView("Searching catalog…")
+                ProgressView("Searching \(activeCategory.shortName)…")
                 Spacer()
             } else if catalogResults.isEmpty {
                 Spacer()
-                Text("Type a book, film, album, game, or topic above and press Return to auto-fill a new document.")
+                Text("Type a book, IMDb movie/TV show, album, game, or topic above and press Return to auto-fill with cover art.")
                     .font(.system(size: 12.5))
                     .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 28)
                 Spacer()
             } else {
                 ScrollView {
                     VStack(spacing: 8) {
                         ForEach(catalogResults) { item in
-                            HStack {
+                            HStack(spacing: 12) {
+                                if let artURL = item.artworkURL {
+                                    GuardedRemoteImageThumb(
+                                        url: artURL,
+                                        cornerRadius: 8,
+                                        insetPadding: 6,
+                                        fillFrame: false
+                                    )
+                                    .frame(width: 48, height: 54)
+                                } else {
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .fill(Color.primary.opacity(0.05))
+                                        .frame(width: 48, height: 54)
+                                        .overlay {
+                                            Image(systemName: activeCategory.symbolName)
+                                                .font(.system(size: 15))
+                                                .foregroundStyle(.tertiary)
+                                        }
+                                }
+
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(item.title).font(.system(size: 13.5, weight: .semibold))
-                                    Text([item.creator, item.year.map(String.init) ?? "", item.providerName].filter { !$0.isEmpty }.joined(separator: " • "))
+                                    Text(item.title)
+                                        .font(.system(size: 13.5, weight: .semibold))
+                                        .lineLimit(1)
+                                    Text([item.creator, item.year.map(String.init) ?? "", item.genre, item.providerName].filter { !$0.isEmpty }.joined(separator: " • "))
                                         .font(.system(size: 12))
                                         .foregroundStyle(.secondary)
+                                        .lineLimit(1)
                                 }
                                 Spacer()
-                                Button("Add") {
+                                Button {
+                                    importingItemID = item.id
                                     Task {
-                                        await store.importCatalogItem(item)
+                                        await store.importCatalogItem(item, categoryOverride: activeCategory)
+                                        importingItemID = nil
                                         dismiss()
+                                    }
+                                } label: {
+                                    if importingItemID == item.id {
+                                        ProgressView()
+                                            .controlSize(.small)
+                                    } else {
+                                        Text("Add")
                                     }
                                 }
                                 .curioPillButton()
+                                .disabled(importingItemID != nil)
                             }
                             .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
-                            .padding(.vertical, 10)
+                            .padding(.vertical, 9)
                             .curioGroupedCard(cornerRadius: CurioFormMetrics.cardCornerRadius)
                         }
                     }
@@ -4298,12 +6488,13 @@ public struct CommandAndCatalogSheet: View {
         guard let col = store.activeCollection else { return }
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return }
+        let activeCategory = catalogCategoryOverride ?? col.catalogCategory
         isSearchingCatalog = true
         Task {
             do {
                 catalogResults = try await store.catalogService.search(
                     query: q,
-                    category: col.catalogCategory,
+                    category: activeCategory,
                     customConfig: col.customCatalogConfig
                 )
             } catch {
@@ -4351,8 +6542,10 @@ private struct CurioSettingsContent: View {
     @State private var subpage: Subpage?
     @State private var selectedGuideTopic: QuickGuideTopic?
     @State private var tmdbKey: String = ""
+    @State private var brandfetchKey: String = ""
     @State private var discogsKey: String = ""
     @State private var googleBooksKey: String = ""
+    @State private var workerProxyURL: String = ""
     @State private var portInputText: String = ""
     @State private var showExportFormatPrompt: Bool = false
     @State private var selectedExportFormat: SpreadsheetExportFormat = .csvExcelBOM
@@ -4362,10 +6555,13 @@ private struct CurioSettingsContent: View {
     @State private var showNetworkActivitySheet: Bool = false
     @State private var showDecryptionKeySheet: Bool = false
     @State private var showSecurityAuditSheet: Bool = false
+    @State private var showLinkedDevicesSheet: Bool = false
+    @State private var showDiagnosticsSheet: Bool = false
 
     private enum Subpage: Equatable {
         case spreadsheetsAndExport
         case shortcuts
+        case shortcutsActivity
         case dataBridge
         case catalogKeys
         case security
@@ -4443,7 +6639,7 @@ private struct CurioSettingsContent: View {
             case .collections:
                 return "Organize books, subscriptions, research, inventory, or media into structured collections — and nest sub-collections cleanly inside parent folders in the sidebar."
             case .fieldsAndFormulas:
-                return "Customize every collection with 22 specialized field types, visual card dividers, list row captions, live math/string Formulas, and cross-collection Rollups."
+                return "Customize every collection with 23 specialized field types (including repeating Group fields), Conditional Visibility, visual card dividers, live Formulas, and Rollups."
             case .documentsAndLinks:
                 return "Capture rich records with cover art, attachments, encrypted secrets, and two-way relational links that connect documents across collections."
             case .summaryExplorerCharts:
@@ -4614,6 +6810,12 @@ private struct CurioSettingsContent: View {
         .sheet(isPresented: $showSecurityAuditSheet) {
             PrivacyAuditProofSheet(store: store)
         }
+        .sheet(isPresented: $showLinkedDevicesSheet) {
+            LinkedDevicesSyncSheet(store: store)
+        }
+        .sheet(isPresented: $showDiagnosticsSheet) {
+            LocalDiagnosticsReportSheet(store: store)
+        }
     }
 
     private func applyInitialSubpageIfNeeded() {
@@ -4629,10 +6831,21 @@ private struct CurioSettingsContent: View {
             #endif
         case "shortcuts":
             subpage = .shortcuts
+        case "shortcutsActivity":
+            subpage = .shortcutsActivity
         case "spreadsheets", "exportBackups", "spreadsheetsAndExport":
             subpage = .spreadsheetsAndExport
         case "security", "privacy":
             subpage = .security
+        case "catalogKeys":
+            tmdbKey = store.cipher.loadAPIKey(for: .tmdb) ?? ""
+            brandfetchKey = store.cipher.loadAPIKey(for: .brandfetchClientID) ?? ""
+            discogsKey = store.cipher.loadAPIKey(for: .discogs) ?? ""
+            googleBooksKey = store.cipher.loadAPIKey(for: .googleBooks) ?? ""
+            workerProxyURL = store.cipher.loadAPIKey(for: .catalogProxyBaseURL) ?? ""
+            subpage = .catalogKeys
+        case "quickGuide", "help":
+            subpage = .quickGuide
         case "activationKey", "activation":
             #if !CURIO_APP_STORE
             subpage = .activationKey
@@ -4657,6 +6870,18 @@ private struct CurioSettingsContent: View {
                 }
                 .curioGlassButton(shape: .circle)
                 .accessibilityLabel("Back to Quick Guide")
+            } else if subpage == .shortcutsActivity {
+                Button {
+                    withAnimation(CurioMotion.fluidSpring) {
+                        subpage = .shortcuts
+                    }
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 13, weight: .semibold))
+                        .frame(width: 22, height: 22)
+                }
+                .curioGlassButton(shape: .circle)
+                .accessibilityLabel("Back to Siri & Apple Shortcuts")
             } else if subpage != nil {
                 Button {
                     withAnimation(CurioMotion.fluidSpring) {
@@ -4706,6 +6931,7 @@ private struct CurioSettingsContent: View {
         case .none: return "Settings"
         case .spreadsheetsAndExport: return "Spreadsheets, Import & Export"
         case .shortcuts: return "Siri & Apple Shortcuts"
+        case .shortcutsActivity: return "Shortcuts Activity"
         case .dataBridge: return "Data Queries & Local API"
         case .catalogKeys: return "Catalog API Keys"
         case .security: return "Privacy & Security"
@@ -4741,13 +6967,23 @@ private struct CurioSettingsContent: View {
         case .shortcuts:
             return (
                 title: "Siri & Apple Shortcuts",
-                summary: "Automate Curio from macOS Shortcuts, Siri voice commands, Raycast, Alfred, or Markdown apps using native App Intents and curio:// URLs.",
+                summary: "Automate Curio from macOS Shortcuts, Siri voice commands, Raycast, Alfred, or Markdown apps using native App Intents and curio:// URLs — with Blind Alias protection so sensitive collection names never sync to iCloud Shortcuts.",
                 steps: [
-                    ("Add Starter Actions", "Click Add next to any action below to open a pre-wired Shortcut directly in Apple Shortcuts, or click Open Shortcuts to browse Curio's 12 actions."),
-                    ("Batch Field Updates", "Pass multiple fields in 'Key = Value' lines or JSON when creating or updating records."),
+                    ("Blind iCloud Aliases", "Keep 'Hide Names in iCloud Shortcuts' enabled so Shortcuts workflows store opaque CUR-XXXX tokens instead of real collection names."),
+                    ("Per-Collection Access", "Set each collection to Allowed, Require Touch ID, or Hidden from Shortcuts, or run 100% local Quick Recipes without Shortcuts."),
                     ("Zero-Code URL Capture", "Open curio://add?... links from any launcher, script, or bookmarklet to add records instantly.")
                 ],
                 example: "curio://add?collection=Subscriptions&title=Linear&Amount=10&Duration=Month"
+            )
+        case .shortcutsActivity:
+            return (
+                title: "Shortcuts Activity (RAM-Only)",
+                summary: "Inspect recent Apple Shortcuts & Siri actions executed during this session. Entries live strictly in volatile memory and are never written to disk.",
+                steps: [
+                    ("Verify Automation Access", "Review which action ran, which collection or alias was targeted, and whether access succeeded or was blocked."),
+                    ("Ephemeral Audit Trail", "Quitting Curio or clicking Clear immediately purges the in-memory activity list.")
+                ],
+                example: nil
             )
         case .dataBridge:
             return (
@@ -4762,12 +6998,12 @@ private struct CurioSettingsContent: View {
             )
         case .catalogKeys:
             return (
-                title: "Online Catalog API Keys",
-                summary: "Curio's Auto-Fill searches OpenLibrary, iTunes, MusicBrainz, and Wikipedia automatically when Offline Mode is off. Add optional free tokens below for richer metadata.",
+                title: "Catalog & Image Search API Keys",
+                summary: "Music (iTunes 1000×1000 & Cover Art Archive), Books (Open Library & Apple Books), Apps, Brandfetch, and Web Image Search work automatically with zero setup whenever Online Services are enabled. Add optional keys below for TMDB theatrical posters, Brandfetch/Logo.dev dark-mode wordmarks, or a Cloudflare Worker proxy.",
                 steps: [
-                    ("TMDB (Movies & TV)", "Create a free key at themoviedb.org → Settings → API for high-res posters, directors, and cast."),
-                    ("Discogs & Google Books", "Generate a personal token at discogs.com → Settings → Developers, or a Books API key in Google Cloud Console."),
-                    ("This-Device-Only Keychain", "Keys are stored exclusively in your local macOS Keychain — leave a field blank and click Save to clear it.")
+                    ("Film & Logos (TMDB + Brandfetch / Logo.dev)", "Add a free TMDB key for textless 2:3 posters & title logos, and a publishable Brandfetch Client ID or Logo.dev pk_ key for light/dark brand logos."),
+                    ("Built-In Web Image Search & Optional Proxy", "Web image search is ready out of the box when Offline Mode is off. Optionally route catalog lookups through your own HTTPS Cloudflare Worker URL."),
+                    ("This-Device-Only Keychain", "Keys are stored exclusively in your local macOS Keychain — leave any field blank and click Save to clear it.")
                 ],
                 example: nil
             )
@@ -4852,8 +7088,10 @@ private struct CurioSettingsContent: View {
                         title: "Catalog API Keys"
                     ) {
                         tmdbKey = store.cipher.loadAPIKey(for: .tmdb) ?? ""
+                        brandfetchKey = store.cipher.loadAPIKey(for: .brandfetchClientID) ?? ""
                         discogsKey = store.cipher.loadAPIKey(for: .discogs) ?? ""
                         googleBooksKey = store.cipher.loadAPIKey(for: .googleBooks) ?? ""
+                        workerProxyURL = store.cipher.loadAPIKey(for: .catalogProxyBaseURL) ?? ""
                         withAnimation(CurioMotion.fluidSpring) { subpage = .catalogKeys }
                     }
                 }
@@ -4989,6 +7227,9 @@ private struct CurioSettingsContent: View {
         case .shortcuts:
             shortcutsGallerySubpage
 
+        case .shortcutsActivity:
+            shortcutsActivitySubpage
+
         case .dataBridge:
             dataBridgeSubpage
 
@@ -5007,13 +7248,21 @@ private struct CurioSettingsContent: View {
         case .catalogKeys:
             ScrollView {
                 VStack(alignment: .leading, spacing: CurioFormMetrics.cardSpacing) {
-                    CurioSectionHeader("Provider API Keys")
+                    CurioSectionHeader("Media, Logo & Web Search Keys")
 
                     CurioFormCard {
                         catalogSecretRow(
-                            providerLabel: "TMDB",
-                            placeholder: "Optional API Key or Token",
+                            providerLabel: "TMDB (Film)",
+                            placeholder: "Optional API Key or Read Token",
                             text: $tmdbKey
+                        )
+
+                        CurioFormDivider()
+
+                        catalogSecretRow(
+                            providerLabel: "Brandfetch / Logo.dev",
+                            placeholder: "Publishable Client ID or pk_…",
+                            text: $brandfetchKey
                         )
 
                         CurioFormDivider()
@@ -5034,18 +7283,29 @@ private struct CurioSettingsContent: View {
 
                         CurioFormDivider()
 
+                        CurioFormTextInputRow(
+                            "https://proxy.example.workers.dev",
+                            text: $workerProxyURL,
+                            trailingCaption: "Worker Proxy",
+                            monospaced: true
+                        )
+
+                        CurioFormDivider()
+
                         CurioFormControlRow("Keychain Credentials", trailingInset: CurioFormMetrics.rowTrailingPadding) {
                             Button("Save") {
                                 try? store.cipher.saveAPIKey(tmdbKey, for: .tmdb)
+                                try? store.cipher.saveAPIKey(brandfetchKey, for: .brandfetchClientID)
                                 try? store.cipher.saveAPIKey(discogsKey, for: .discogs)
                                 try? store.cipher.saveAPIKey(googleBooksKey, for: .googleBooks)
+                                try? store.cipher.saveAPIKey(workerProxyURL, for: .catalogProxyBaseURL)
                                 store.alertBannerMessage = "Saved API keys to macOS Keychain."
                             }
                             .curioPillButton()
                         }
                     }
 
-                    settingsFooterCaption("OpenLibrary, iTunes, MusicBrainz, and Wikipedia work automatically without API keys.")
+                    settingsFooterCaption("Music (Apple iTunes 1000×1000 & Cover Art Archive), Books (Open Library), Apps, Brandfetch, and Web Image Search work automatically with zero API keys. This product uses the TMDB API when configured, but is not endorsed or certified by TMDB.")
                 }
                 .padding(.horizontal, CurioFormMetrics.sheetHorizontalPadding)
                 .padding(.top, 4)
@@ -5073,6 +7333,19 @@ private struct CurioSettingsContent: View {
                         CurioFormControlRow("Library Folder", trailingInset: CurioFormMetrics.rowTrailingPadding) {
                             Button("Show in Finder") {
                                 NSWorkspace.shared.activateFileViewerSelecting([store.database.databaseURL])
+                            }
+                            .curioPillButton()
+                        }
+                        CurioFormDivider()
+                        CurioFormControlRow("Example Collections", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                            Button("Add Examples") {
+                                do {
+                                    let count = try store.installExampleCollections(overwriteExisting: true)
+                                    UserDefaults.standard.set(true, forKey: CurioExampleShowcase.seedDefaultsKey)
+                                    store.alertBannerMessage = "Loaded \(count) example collections and sample documents."
+                                } catch {
+                                    store.alertBannerMessage = error.localizedDescription
+                                }
                             }
                             .curioPillButton()
                         }
@@ -5244,13 +7517,22 @@ private struct CurioSettingsContent: View {
                     }
                 }
 
-                // Card 2: Zero-Knowledge Encryption & Auto-Lock
-                CurioSectionHeader("Encryption & Auto-Lock")
+                // Card 2: Zero-Knowledge Encryption & Linked Devices
+                CurioSectionHeader("Encryption & Sync")
 
                 CurioFormCard {
                     CurioFormControlRow("Decryption Key & Passphrase", trailingInset: CurioFormMetrics.rowTrailingPadding) {
                         Button("Manage…") {
                             showDecryptionKeySheet = true
+                        }
+                        .curioPillButton()
+                    }
+
+                    CurioFormDivider()
+
+                    CurioFormControlRow("Linked Devices & QR Sync", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                        Button("Manage…") {
+                            showLinkedDevicesSheet = true
                         }
                         .curioPillButton()
                     }
@@ -5413,6 +7695,15 @@ private struct CurioSettingsContent: View {
                     CurioFormControlRow("Security & Privacy Audit", trailingInset: CurioFormMetrics.rowTrailingPadding) {
                         Button("Verify…") {
                             showSecurityAuditSheet = true
+                        }
+                        .curioPillButton()
+                    }
+
+                    CurioFormDivider()
+
+                    CurioFormControlRow("Local Diagnostics", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                        Button("Inspect…") {
+                            showDiagnosticsSheet = true
                         }
                         .curioPillButton()
                     }
@@ -5650,14 +7941,130 @@ private struct CurioSettingsContent: View {
     // MARK: - 2. Siri & Apple Shortcuts Subpage
 
     private var shortcutsGallerySubpage: some View {
-        ScrollView {
+        let _ = store.privacyRefreshRevision
+        let policy = CurioPrivacyPolicy.shared
+        let activityCount = policy.shortcutsActivityLog.count
+
+        return ScrollView {
             VStack(alignment: .leading, spacing: CurioFormMetrics.cardSpacing) {
-                HStack {
+                HStack(spacing: 8) {
                     AppleShortcutsLinkButton()
                     Spacer()
+                    Button {
+                        onClose?()
+                        DispatchQueue.main.asyncAfter(deadline: .now() + (onClose == nil ? 0.0 : 0.12)) {
+                            store.showQuickRecipesSheet = true
+                        }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "wand.and.stars")
+                                .font(.system(size: 11.5, weight: .semibold))
+                            Text("Quick Recipes…")
+                                .font(.system(size: 12.5, weight: .medium))
+                        }
+                    }
+                    .curioPillButton()
                 }
                 .padding(.horizontal, 2)
                 .padding(.top, 2)
+
+                CurioSectionHeader("iCloud Shortcuts Privacy")
+
+                CurioFormCard {
+                    CurioFormToggleRow(
+                        "Hide Names in iCloud Shortcuts",
+                        isOn: Binding(
+                            get: { policy.useBlindShortcutAliases },
+                            set: { newVal in
+                                policy.useBlindShortcutAliases = newVal
+                                store.privacyRefreshRevision &+= 1
+                                CurioShortcutsProvider.updateAppShortcutParameters()
+                            }
+                        ),
+                        iconName: "eye.slash.fill",
+                        iconColor: Color(hex: "#5856D6"),
+                        subtitle: "Stores blind CUR-XXXX aliases inside Apple Shortcuts instead of real collection names"
+                    )
+
+                    CurioFormDivider()
+
+                    CurioFormControlRow("Shortcuts Activity", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                        Button(activityCount == 0 ? "Inspect…" : "\(activityCount) Recent…") {
+                            withAnimation(CurioMotion.fluidSpring) {
+                                subpage = .shortcutsActivity
+                            }
+                        }
+                        .curioPillButton()
+                    }
+                }
+
+                if !store.collections.isEmpty {
+                    CurioSectionHeader("Collection Shortcuts Access")
+
+                    CurioFormCard {
+                        ForEach(Array(store.collections.enumerated()), id: \.element.id) { idx, col in
+                            HStack(spacing: 10) {
+                                Image(systemName: col.iconName)
+                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .foregroundStyle(Color(hex: col.accentHex))
+                                    .frame(width: 20)
+
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(col.name)
+                                        .font(.system(size: 13.5, weight: .regular))
+                                        .foregroundStyle(.primary)
+                                        .lineLimit(1)
+
+                                    Button {
+                                        NSPasteboard.general.clearContents()
+                                        NSPasteboard.general.setString(col.shortcutsAliasCode, forType: .string)
+                                        store.alertBannerMessage = "Copied Blind Alias \(col.shortcutsAliasCode)."
+                                    } label: {
+                                        HStack(spacing: 4) {
+                                            Text(col.shortcutsAliasCode)
+                                                .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                                            Image(systemName: "doc.on.doc")
+                                                .font(.system(size: 9.5))
+                                        }
+                                        .foregroundStyle(.secondary)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .help("Copy Blind Alias token for Apple Shortcuts")
+                                }
+
+                                Spacer(minLength: 8)
+
+                                Picker(
+                                    "",
+                                    selection: Binding(
+                                        get: { col.shortcutsPolicy },
+                                        set: { newPolicy in
+                                            var copy = col
+                                            copy.shortcutsPolicy = newPolicy
+                                            store.updateCollection(copy)
+                                            CurioShortcutsProvider.updateAppShortcutParameters()
+                                        }
+                                    )
+                                ) {
+                                    ForEach(CollectionShortcutsPolicy.allCases) { p in
+                                        Text(p.displayName).tag(p)
+                                    }
+                                }
+                                .labelsHidden()
+                                .pickerStyle(.menu)
+                                .fixedSize()
+                            }
+                            .frame(maxWidth: .infinity, minHeight: CurioFormMetrics.rowMinHeight)
+                            .padding(.leading, CurioFormMetrics.rowLeadingPadding)
+                            .padding(.trailing, CurioFormMetrics.switchTrailingPadding)
+                            .padding(.vertical, 6)
+
+                            if idx < store.collections.count - 1 {
+                                CurioFormDivider(leadingInset: 46)
+                            }
+                        }
+                    }
+                }
 
                 CurioSectionHeader("Actions")
 
@@ -5839,6 +8246,96 @@ private struct CurioSettingsContent: View {
                 }
 
                 settingsFooterCaption("curio://add?collection=Subscriptions&title=Linear&Amount=10&Duration=Month", monospaced: true)
+            }
+            .padding(.horizontal, CurioFormMetrics.sheetHorizontalPadding)
+            .padding(.top, 4)
+            .padding(.bottom, 22)
+        }
+        .curioFluidScroll { settingsHeaderBar }
+    }
+
+    private var shortcutsActivitySubpage: some View {
+        let _ = store.privacyRefreshRevision
+        let entries = CurioPrivacyPolicy.shared.shortcutsActivityLog
+
+        return ScrollView {
+            VStack(alignment: .leading, spacing: CurioFormMetrics.cardSpacing) {
+                HStack {
+                    CurioSectionHeader("Session Shortcuts Log")
+                    Spacer()
+                    if !entries.isEmpty {
+                        Button("Clear") {
+                            CurioPrivacyPolicy.shared.clearShortcutsActivityLog()
+                            store.privacyRefreshRevision &+= 1
+                        }
+                        .curioPillButton(compact: true)
+                    }
+                }
+
+                CurioFormCard {
+                    if entries.isEmpty {
+                        VStack(spacing: 6) {
+                            Image(systemName: "checkmark.shield")
+                                .font(.system(size: 20, weight: .medium))
+                                .foregroundStyle(.secondary)
+                            Text("No Shortcuts Activity in This Session")
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(.primary)
+                            Text("Invocations from Apple Shortcuts and Siri appear here in volatile RAM and are never saved to disk.")
+                                .font(.system(size: 11.5))
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 22)
+                        .padding(.horizontal, 16)
+                    } else {
+                        ForEach(Array(entries.enumerated()), id: \.element.id) { idx, entry in
+                            let isBlocked = entry.status.localizedCaseInsensitiveContains("block")
+                                || entry.status.localizedCaseInsensitiveContains("denied")
+                                || entry.status.localizedCaseInsensitiveContains("cancel")
+
+                            HStack(alignment: .top, spacing: 10) {
+                                Image(systemName: isBlocked ? "hand.raised.fill" : "sparkles")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(isBlocked ? Color.orange : Color.accentColor)
+                                    .frame(width: 18)
+                                    .padding(.top, 2)
+
+                                VStack(alignment: .leading, spacing: 2) {
+                                    HStack(spacing: 6) {
+                                        Text(entry.actionName)
+                                            .font(.system(size: 13, weight: .medium))
+                                            .foregroundStyle(.primary)
+                                        Spacer()
+                                        Text(entry.timestamp.formatted(date: .omitted, time: .standard))
+                                            .font(.system(size: 11, design: .monospaced))
+                                            .foregroundStyle(.tertiary)
+                                    }
+                                    HStack(spacing: 6) {
+                                        Text(entry.targetLabel)
+                                            .font(.system(size: 11.5, design: .monospaced))
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(1)
+                                        Spacer()
+                                        Text(entry.status)
+                                            .font(.system(size: 11, weight: .medium))
+                                            .foregroundStyle(isBlocked ? Color.orange : .secondary)
+                                            .lineLimit(1)
+                                    }
+                                }
+                            }
+                            .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
+                            .padding(.vertical, 9)
+
+                            if idx < entries.count - 1 {
+                                CurioFormDivider(leadingInset: 42)
+                            }
+                        }
+                    }
+                }
+
+                settingsFooterCaption("RAM-only log: entries exist solely in memory while Curio is open and clear automatically on quit.")
             }
             .padding(.horizontal, CurioFormMetrics.sheetHorizontalPadding)
             .padding(.top, 4)
@@ -7445,6 +9942,2224 @@ private struct PrivacyAuditProofSheet: View {
                 store.alertBannerMessage = "Copied audit command for Terminal."
             }
             .curioPillButton()
+        }
+    }
+}
+
+// MARK: - 12. Signal-Inspired QR Device Linking, Safety Numbers & Scrubbed Diagnostics Sheets
+
+/// Renders a crisp nearest-neighbor QR code from a `curio-pair://` URI using Apple's built-in `CIQRCodeGenerator`.
+public struct CurioQRCodeImageView: View {
+    public let payload: String
+    public var size: CGFloat = 176
+
+    public init(payload: String, size: CGFloat = 176) {
+        self.payload = payload
+        self.size = size
+    }
+
+    public var body: some View {
+        if let nsImg = Self.makeQRImage(from: payload) {
+            Image(nsImage: nsImg)
+                .interpolation(.none)
+                .resizable()
+                .scaledToFit()
+                .frame(width: size, height: size)
+                .padding(12)
+                .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(Color.black.opacity(0.08), lineWidth: 1)
+                )
+        } else {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Color.primary.opacity(0.06))
+                .frame(width: size, height: size)
+        }
+    }
+
+    private static func makeQRImage(from string: String) -> NSImage? {
+        let context = CIContext()
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(string.utf8)
+        filter.correctionLevel = "M"
+        guard let outputImage = filter.outputImage else { return nil }
+        let scaled = outputImage.transformed(by: CGAffineTransform(scaleX: 10, y: 10))
+        guard let cgImage = context.createCGImage(scaled, from: scaled.extent) else { return nil }
+        return NSImage(cgImage: cgImage, size: NSSize(width: scaled.extent.width, height: scaled.extent.height))
+    }
+}
+
+public struct LinkedDevicesSyncSheet: View {
+    @Bindable var store: WorkspaceStore
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var activeSession: QRPairingSessionDescriptor?
+    @State private var offlineOfferToken: String?
+    @State private var joinURIInput: String = ""
+    @State private var isSyncingNow: Bool = false
+    @State private var isPairingPeer: Bool = false
+    @State private var selectedPeer: TrustedPeerDevice?
+    @State private var statusBanner: String?
+    @State private var showiCloudOfflineConsentAlert: Bool = false
+
+    public init(store: WorkspaceStore) {
+        self.store = store
+    }
+
+    public var body: some View {
+        let _ = store.syncStatusRevision
+        let _ = store.privacyRefreshRevision
+        let syncSettings = CurioSyncSettings.shared
+        let peers = store.syncKeyring.trustedPeers
+        let localDesc = store.syncKeyring.localDeviceDescriptor
+
+        return Group {
+            if let peer = selectedPeer {
+                peerDeviceDetailPage(for: peer)
+            } else {
+                mainSyncPage(syncSettings: syncSettings, peers: peers, localDeviceName: localDesc.deviceName)
+            }
+        }
+        .frame(width: 478, height: 556)
+        .alert("Turn Off Offline Mode for Encrypted iCloud Relay?", isPresented: $showiCloudOfflineConsentAlert) {
+            Button("Keep Offline", role: .cancel) {}
+            Button("Turn Off Offline Mode & Enable") {
+                CurioPrivacyPolicy.shared.isOfflineModeEnabled = false
+                store.privacyRefreshRevision &+= 1
+                completeEnableEncryptediCloudRelay()
+            }
+        } message: {
+            Text("Encrypted iCloud Relay sends only QR-keyed post-quantum padded ciphertext over iCloud — never collection names, document titles, or encryption keys.")
+        }
+        .task(id: activeSession?.sessionID) {
+            guard let session = activeSession else { return }
+            while !Task.isCancelled && Date() < session.expiresAt {
+                try? await Task.sleep(nanoseconds: 2_500_000_000)
+                guard !Task.isCancelled,
+                      CurioSyncSettings.shared.isEncryptediCloudRelayEnabled,
+                      !CurioPrivacyPolicy.shared.isOfflineModeEnabled else {
+                    continue
+                }
+                if (try? await store.iCloudRelay.approvePendingPairingRequestIfPresent(
+                    descriptor: session,
+                    using: store.syncCoordinator
+                )) == true {
+                    try? store.reloadFromDatabase()
+                    activeSession = nil
+                    offlineOfferToken = nil
+                    statusBanner = "Linked device over Encrypted iCloud Relay."
+                    store.syncStatusRevision &+= 1
+                    break
+                }
+            }
+        }
+    }
+
+    private func mainSyncPage(
+        syncSettings: CurioSyncSettings,
+        peers: [TrustedPeerDevice],
+        localDeviceName: String
+    ) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CurioFormMetrics.cardSpacing) {
+                // 1. Optical QR Pairing Card
+                CurioSectionHeader("Link a Device")
+
+                CurioFormCard {
+                    if let session = activeSession {
+                        VStack(spacing: 12) {
+                            CurioQRCodeImageView(payload: session.qrURIString, size: 172)
+
+                            VStack(spacing: 3) {
+                                Text("Scan in Curio on iPhone or iPad")
+                                    .font(.system(size: 13, weight: .semibold))
+                                Text("Expires \(session.expiresAt, style: .relative)")
+                                    .font(.system(size: 11.5))
+                                    .foregroundStyle(.secondary)
+                                    .multilineTextAlignment(.center)
+                            }
+
+                            HStack(spacing: 8) {
+                                Button("Copy Link") {
+                                    NSPasteboard.general.clearContents()
+                                    NSPasteboard.general.setString(session.qrURIString, forType: .string)
+                                    statusBanner = "Copied pairing link."
+                                }
+                                .curioPillButton()
+
+                                Button("Refresh") {
+                                    generatePairingCodeAfterAuth()
+                                }
+                                .curioPillButton()
+
+                                Button("Hide") {
+                                    activeSession = nil
+                                    offlineOfferToken = nil
+                                }
+                                .curioPillButton()
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(16)
+                    } else {
+                        CurioFormControlRow("QR Pairing Code", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                            Button("Show Code…") {
+                                generatePairingCodeAfterAuth()
+                            }
+                            .curioPillButton(prominent: true)
+                        }
+                    }
+
+                    CurioFormDivider()
+
+                    HStack(spacing: 8) {
+                        TextField(
+                            "",
+                            text: $joinURIInput,
+                            prompt: Text("Or paste curio-pair:// link…")
+                                .foregroundStyle(.secondary.opacity(0.6))
+                        )
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 12.5, design: .monospaced))
+
+                        Button(isPairingPeer ? "Linking…" : "Join") {
+                            joinPeerByURI()
+                        }
+                        .curioPillButton()
+                        .disabled(isPairingPeer || joinURIInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                    .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
+                    .frame(minHeight: CurioFormMetrics.rowMinHeight)
+                }
+
+                if let banner = statusBanner ?? store.lastSyncSummary, !banner.isEmpty {
+                    Text(banner)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 6)
+                        .padding(.top, -4)
+                }
+
+                // 2. Linked Devices (clean rows -> click device to open separate Details page)
+                CurioSectionHeader("Linked Devices")
+
+                CurioFormCard {
+                    HStack(spacing: 10) {
+                        Image(systemName: "laptopcomputer")
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(Color.accentColor)
+                            .frame(width: 22)
+                        Text(localDeviceName)
+                            .font(.system(size: 13, weight: .medium))
+                        Spacer()
+                        Text("This Mac")
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
+                    .padding(.vertical, 10)
+
+                    ForEach(peers) { peer in
+                        CurioFormDivider(leadingInset: 46)
+                        Button {
+                            withAnimation(CurioMotion.fluidSpring) {
+                                selectedPeer = peer
+                            }
+                        } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: peer.platform.lowercased().contains("mac") ? "desktopcomputer" : (peer.platform.lowercased().contains("pad") ? "ipad" : "iphone"))
+                                    .font(.system(size: 14, weight: .medium))
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 22)
+
+                                VStack(alignment: .leading, spacing: 1.5) {
+                                    Text(peer.deviceName)
+                                        .font(.system(size: 13, weight: .medium))
+                                        .foregroundStyle(.primary)
+                                    Text(peer.lastSyncedAt.map { "Last synced \($0.formatted(.relative(presentation: .named)))" } ?? "Linked")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(.secondary)
+                                }
+
+                                Spacer(minLength: 8)
+
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(.tertiary)
+                            }
+                            .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
+                            .padding(.vertical, 9)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                // 3. Zero-Knowledge Encrypted Transports
+                CurioSectionHeader("Sync Transport & Options")
+
+                CurioFormCard {
+                    CurioFormToggleRow(
+                        "Local Wi-Fi & Hotspot Peer Sync",
+                        isOn: Binding(
+                            get: { syncSettings.isLocalPeerSyncEnabled },
+                            set: { enabled in
+                                syncSettings.isLocalPeerSyncEnabled = enabled
+                                if enabled {
+                                    store.localPeerSync.startListening()
+                                    store.scheduleAutomaticSyncIfEnabled(delayNanoseconds: 250_000_000)
+                                } else {
+                                    store.localPeerSync.stopListening()
+                                }
+                                store.syncStatusRevision &+= 1
+                            }
+                        )
+                    )
+
+                    CurioFormDivider()
+
+                    CurioFormToggleRow(
+                        "Encrypted iCloud Relay",
+                        isOn: Binding(
+                            get: { syncSettings.isEncryptediCloudRelayEnabled },
+                            set: { enabled in
+                                handleEncryptediCloudRelayToggle(enabled)
+                            }
+                        )
+                    )
+
+                    if syncSettings.isEncryptediCloudRelayEnabled
+                        && !ZeroKnowledgeiCloudRelay.isCloudKitContainerEntitled
+                        && !ZeroKnowledgeiCloudRelay.isUbiquityContainerEntitled {
+                        CurioFormDivider()
+
+                        CurioFormControlRow("iCloud Relay Folder", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                            HStack(spacing: 6) {
+                                if let displayPath = syncSettings.iCloudRelayFolderDisplayPath, !displayPath.isEmpty {
+                                    Text((displayPath as NSString).lastPathComponent)
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                }
+                                Button("Choose…") {
+                                    _ = chooseiCloudRelayFolder()
+                                }
+                                .curioPillButton()
+                            }
+                        }
+                    }
+
+                    CurioFormDivider()
+
+                    CurioFormControlRow("Blind Mailbox Folder", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                        HStack(spacing: 6) {
+                            if let path = syncSettings.blindMailboxDirectoryPath, !path.isEmpty {
+                                Text((path as NSString).lastPathComponent)
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                Button("Clear") {
+                                    syncSettings.blindMailboxDirectoryPath = nil
+                                    store.syncStatusRevision &+= 1
+                                }
+                                .curioPillButton(compact: true)
+                            }
+                            Button("Choose…") {
+                                chooseBlindMailboxFolder()
+                            }
+                            .curioPillButton()
+                        }
+                    }
+
+                    CurioFormDivider()
+
+                    CurioFormToggleRow(
+                        "Download Full-Resolution Media",
+                        isOn: Binding(
+                            get: { syncSettings.downloadOriginalsAutomatically },
+                            set: { val in
+                                syncSettings.downloadOriginalsAutomatically = val
+                                store.syncStatusRevision &+= 1
+                            }
+                        )
+                    )
+
+                    CurioFormDivider()
+
+                    CurioFormControlRow("Sync Now", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                        Button(isSyncingNow ? "Syncing…" : "Sync Now") {
+                            isSyncingNow = true
+                            Task {
+                                await store.synchronizeLinkedDevicesNow()
+                                isSyncingNow = false
+                            }
+                        }
+                        .curioPillButton(prominent: true)
+                        .disabled(isSyncingNow || peers.isEmpty)
+                    }
+                }
+            }
+            .padding(.horizontal, CurioFormMetrics.sheetHorizontalPadding)
+            .padding(.top, 4)
+            .padding(.bottom, 22)
+        }
+        .curioFluidScroll {
+            ZStack {
+                HStack {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 12, weight: .semibold))
+                            .frame(width: 22, height: 22)
+                    }
+                    .curioGlassButton(shape: .circle)
+                    .accessibilityLabel("Close")
+                    Spacer()
+                    CurioHeaderInfoButton(
+                        title: "Zero-Knowledge Encrypted Sync",
+                        summary: "Link Mac, iPhone, and iPad optically via QR code using post-quantum XWingMLKEM768X25519 key encapsulation and forward-secret ratchets — with zero cloud key custody.",
+                        steps: [
+                            ("Local Wi-Fi & Hotspot Peer Sync", "Syncs directly peer-to-peer over Bonjour TCP on your local network, even while Offline Mode is enabled."),
+                            ("Encrypted iCloud Relay", "Exchanges fixed-bucket (4 KB / 64 KB / 1 MB) padded ciphertext across iCloud anywhere so Apple Shortcuts and mobile edits stay synced automatically."),
+                            ("Blind Mailbox Folder", "Syncs sealed envelopes through any custom folder such as Proton Drive, Syncthing, Nextcloud, or NAS.")
+                        ],
+                        example: "Compare the 60-digit Safety Number on any linked device to verify cryptographic authenticity."
+                    )
+                }
+                Text("Linked Devices & QR Sync")
+                    .font(.system(size: 14, weight: .semibold))
+            }
+            .padding(.horizontal, 20)
+            .frame(height: 52)
+        }
+    }
+
+    private func peerDeviceDetailPage(for peer: TrustedPeerDevice) -> some View {
+        let safety = store.syncKeyring.safetyNumber(with: peer)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: CurioFormMetrics.cardSpacing) {
+                CurioSectionHeader("Device")
+
+                CurioFormCard {
+                    CurioFormControlRow("Name", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                        Text(peer.deviceName)
+                            .font(.system(size: 13))
+                            .foregroundStyle(.secondary)
+                    }
+                    CurioFormDivider()
+                    CurioFormControlRow("Platform", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                        Text(peer.platform)
+                            .font(.system(size: 13))
+                            .foregroundStyle(.secondary)
+                    }
+                    CurioFormDivider()
+                    CurioFormControlRow("Status", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                        Text(peer.lastSyncedAt.map { "Synced \($0.formatted(.relative(presentation: .named)))" } ?? "Linked")
+                            .font(.system(size: 13))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                CurioSectionHeader("Safety Number")
+
+                CurioFormCard {
+                    VStack(spacing: 12) {
+                        Text(safety)
+                            .font(.system(size: 16, weight: .semibold, design: .monospaced))
+                            .multilineTextAlignment(.center)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, 4)
+
+                        Text("Compare these 60 digits with Curio on \"\(peer.deviceName)\" to verify your encrypted connection.")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    .padding(16)
+
+                    CurioFormDivider()
+
+                    CurioFormControlRow("Verification Code", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                        Button("Copy Safety Number") {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(safety, forType: .string)
+                            statusBanner = "Copied Safety Number."
+                        }
+                        .curioPillButton()
+                    }
+                }
+
+                CurioFormCard {
+                    CurioFormControlRow("Remove Access", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                        Button("Unlink Device") {
+                            store.unlinkPeerDevice(peer.deviceID)
+                            statusBanner = "Unlinked \(peer.deviceName)."
+                            withAnimation(CurioMotion.fluidSpring) {
+                                selectedPeer = nil
+                            }
+                        }
+                        .foregroundStyle(.red)
+                        .curioPillButton()
+                    }
+                }
+            }
+            .padding(.horizontal, CurioFormMetrics.sheetHorizontalPadding)
+            .padding(.top, 4)
+            .padding(.bottom, 22)
+        }
+        .curioFluidScroll {
+            ZStack {
+                HStack {
+                    Button {
+                        withAnimation(CurioMotion.fluidSpring) {
+                            selectedPeer = nil
+                        }
+                    } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 13, weight: .semibold))
+                            .frame(width: 22, height: 22)
+                    }
+                    .curioGlassButton(shape: .circle)
+                    .accessibilityLabel("Back to Linked Devices")
+                    Spacer()
+                }
+                Text(peer.deviceName)
+                    .font(.system(size: 14, weight: .semibold))
+            }
+            .padding(.horizontal, 20)
+            .frame(height: 52)
+        }
+    }
+
+    private func generatePairingCodeAfterAuth() {
+        Task {
+            let authed = (try? await BiometricGate.authenticate(reason: "Link a trusted device to your Curio workspace")) ?? false
+            guard authed else {
+                statusBanner = "Authentication cancelled."
+                return
+            }
+            if store.collections.contains(where: { $0.isLocked && !$0.localOnly }),
+               !store.vaultKeyManager.isVaultKeyAvailable {
+                statusBanner = "Unlock a protected collection first so your vault key can be encapsulated for the new device."
+                return
+            }
+            store.localPeerSync.startListening()
+            try? await Task.sleep(nanoseconds: 80_000_000)
+            let lanIP = LocalPeerSyncService.primaryLocalIPv4Address()
+            let port = store.localPeerSync.listeningPort
+            do {
+                let (desc, offer) = try store.syncKeyring.createPairingSession(localHost: lanIP, localPort: port)
+                activeSession = desc
+                offlineOfferToken = offer
+                statusBanner = lanIP.map { "Listening on local network (\($0):\(port ?? 0))" }
+            } catch {
+                statusBanner = error.localizedDescription
+            }
+        }
+    }
+
+    private func joinPeerByURI() {
+        let trimmed = joinURIInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        isPairingPeer = true
+        Task {
+            do {
+                try await store.localPeerSync.pairOverLocalNetwork(qrURI: trimmed)
+                try? store.reloadFromDatabase()
+                joinURIInput = ""
+                statusBanner = "Linked device and completed initial encrypted sync."
+                store.syncStatusRevision &+= 1
+            } catch let localError {
+                if CurioSyncSettings.shared.isEncryptediCloudRelayEnabled && !CurioPrivacyPolicy.shared.isOfflineModeEnabled {
+                    do {
+                        let descriptor = try QRPairingSessionDescriptor.parse(qrURI: trimmed)
+                        try await store.iCloudRelay.depositPairingRequest(descriptor: descriptor, using: store.syncCoordinator)
+                        statusBanner = "Waiting for host approval over Encrypted iCloud Relay…"
+                        var linked = false
+                        for _ in 0..<15 {
+                            try? await Task.sleep(nanoseconds: 2_000_000_000)
+                            if try await store.iCloudRelay.pollPairingGrant(descriptor: descriptor, using: store.syncCoordinator) {
+                                linked = true
+                                break
+                            }
+                        }
+                        if linked {
+                            try? store.reloadFromDatabase()
+                            joinURIInput = ""
+                            statusBanner = "Linked device over Encrypted iCloud Relay."
+                            store.syncStatusRevision &+= 1
+                        } else {
+                            statusBanner = "Timed out waiting for host approval over iCloud Relay."
+                        }
+                    } catch {
+                        statusBanner = error.localizedDescription
+                    }
+                } else {
+                    statusBanner = localError.localizedDescription
+                }
+            }
+            isPairingPeer = false
+        }
+    }
+
+    private func handleEncryptediCloudRelayToggle(_ requested: Bool) {
+        let syncSettings = CurioSyncSettings.shared
+        guard requested else {
+            syncSettings.isEncryptediCloudRelayEnabled = false
+            store.syncStatusRevision &+= 1
+            return
+        }
+        if CurioPrivacyPolicy.shared.isOfflineModeEnabled {
+            showiCloudOfflineConsentAlert = true
+            return
+        }
+        completeEnableEncryptediCloudRelay()
+    }
+
+    private func completeEnableEncryptediCloudRelay() {
+        let syncSettings = CurioSyncSettings.shared
+        if !ZeroKnowledgeiCloudRelay.isCloudKitContainerEntitled && !store.iCloudRelay.isReadyWithoutFolderPrompt {
+            guard chooseiCloudRelayFolder() else {
+                syncSettings.isEncryptediCloudRelayEnabled = false
+                store.syncStatusRevision &+= 1
+                return
+            }
+        }
+        syncSettings.isEncryptediCloudRelayEnabled = true
+        if ZeroKnowledgeiCloudRelay.isCloudKitContainerEntitled {
+            NSApplication.shared.registerForRemoteNotifications()
+        }
+        statusBanner = "Enabled Encrypted iCloud Relay (\(store.iCloudRelay.activeTransportBacking.displayLabel))."
+        store.syncStatusRevision &+= 1
+        store.scheduleAutomaticSyncIfEnabled(delayNanoseconds: 200_000_000)
+    }
+
+    @discardableResult
+    private func chooseiCloudRelayFolder() -> Bool {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Enable iCloud Relay"
+        panel.message = "Select your iCloud Drive folder so Curio can exchange zero-knowledge padded sync envelopes in CurioEncryptedRelay."
+
+        if let defaultRoot = ZeroKnowledgeiCloudRelay.defaultLocaliCloudDriveRootURL,
+           FileManager.default.fileExists(atPath: defaultRoot.path) {
+            let suggestedSubfolder = defaultRoot.appendingPathComponent(
+                ZeroKnowledgeiCloudRelay.relaySubfolderName,
+                isDirectory: true
+            )
+            try? FileManager.default.createDirectory(at: suggestedSubfolder, withIntermediateDirectories: true)
+            panel.directoryURL = FileManager.default.fileExists(atPath: suggestedSubfolder.path)
+                ? suggestedSubfolder
+                : defaultRoot
+        }
+
+        guard panel.runModal() == .OK, let selectedURL = panel.url else {
+            return false
+        }
+        do {
+            let configuredURL = try ZeroKnowledgeiCloudRelay.configureRelayDirectoryBookmark(from: selectedURL)
+            statusBanner = "Configured iCloud Relay folder: \(configuredURL.lastPathComponent)"
+            store.syncStatusRevision &+= 1
+            return true
+        } catch {
+            statusBanner = error.localizedDescription
+            return false
+        }
+    }
+
+    private func chooseBlindMailboxFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Choose Sync Folder"
+        panel.message = "Choose an iCloud Drive, Proton Drive, Syncthing, or local folder for blinded encrypted sync envelopes."
+        if panel.runModal() == .OK, let url = panel.url {
+            CurioSyncSettings.shared.blindMailboxDirectoryPath = url.path
+            store.syncStatusRevision &+= 1
+            statusBanner = "Configured Blind Mailbox folder: \(url.lastPathComponent)"
+        }
+    }
+}
+
+/// Displays the strictly scrubbed, zero-telemetry plain-text report on screen for line-by-line user inspection before copying or saving.
+public struct LocalDiagnosticsReportSheet: View {
+    @Bindable var store: WorkspaceStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var reportText: String = ""
+
+    public init(store: WorkspaceStore) {
+        self.store = store
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ZStack {
+                HStack {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 12, weight: .semibold))
+                            .frame(width: 22, height: 22)
+                    }
+                    .curioGlassButton(shape: .circle)
+                    .accessibilityLabel("Close")
+                    Spacer()
+                }
+                Text("Local Diagnostic Report")
+                    .font(.system(size: 14, weight: .semibold))
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 12)
+
+            Text("Zero telemetry: Curio never uploads crash logs or diagnostics automatically. Inspect every line below — paths, UUIDs, keys, and collection/document names are automatically scrubbed.")
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 20)
+
+            ScrollView {
+                Text(reportText)
+                    .font(.system(size: 11.5, design: .monospaced))
+                    .foregroundStyle(.primary)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(14)
+            }
+            .curioFluidScroll(edgeBlurLength: 18)
+            .curioGroupedCard(cornerRadius: 12)
+            .padding(.horizontal, 20)
+
+            HStack(spacing: 8) {
+                Button("Clear") {
+                    ZeroTelemetryDiagnostics.shared.clearAll()
+                    reportText = store.generateInspectableDiagnosticReport()
+                }
+                .curioPillButton()
+
+                Spacer()
+
+                Button("Copy") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(reportText, forType: .string)
+                    store.alertBannerMessage = "Copied scrubbed diagnostic report."
+                }
+                .curioPillButton()
+
+                Button("Save…") {
+                    let panel = NSSavePanel()
+                    panel.nameFieldStringValue = "Curio-Diagnostics-Report.txt"
+                    panel.allowedContentTypes = [.plainText]
+                    if panel.runModal() == .OK, let url = panel.url {
+                        try? Data(reportText.utf8).write(to: url, options: .atomic)
+                        store.alertBannerMessage = "Saved diagnostic report."
+                    }
+                }
+                .curioPillButton(prominent: true)
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 16)
+        }
+        .frame(width: 520, height: 470)
+        .onAppear {
+            reportText = store.generateInspectableDiagnosticReport()
+        }
+    }
+}
+
+// MARK: - 13. Formulas 2.0 Interactive Guide & Function Reference Sheet
+
+public struct FormulaReferenceGuideSheet: View {
+    public let siblingFields: [FieldDefinition]
+    public let onInsertSnippet: (FormulaFunctionSpec) -> Void
+    public let onUseExample: (FormulaFunctionSpec) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var searchText: String = ""
+    @State private var selectedCategory: FormulaCategory?
+
+    public init(
+        siblingFields: [FieldDefinition],
+        onInsertSnippet: @escaping (FormulaFunctionSpec) -> Void,
+        onUseExample: @escaping (FormulaFunctionSpec) -> Void
+    ) {
+        self.siblingFields = siblingFields
+        self.onInsertSnippet = onInsertSnippet
+        self.onUseExample = onUseExample
+    }
+
+    private var visibleSpecs: [FormulaFunctionSpec] {
+        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !q.isEmpty {
+            return FormulaAndSummaryEngine.searchFunctions(q)
+        }
+        if let cat = selectedCategory {
+            return FormulaAndSummaryEngine.functions(in: cat)
+        }
+        return FormulaAndSummaryEngine.functionCatalog
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ZStack {
+                HStack {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 12, weight: .semibold))
+                            .frame(width: 22, height: 22)
+                    }
+                    .curioGlassButton(shape: .circle)
+                    .accessibilityLabel("Close Formula Guide")
+                    Spacer()
+                }
+                Text("Formula Guide & Functions")
+                    .font(.system(size: 14, weight: .semibold))
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 14)
+
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                    TextField(
+                        "",
+                        text: $searchText,
+                        prompt: Text("Search 59 functions (e.g. MONTHLY_COST, NEXT_RENEWAL, REGEX_EXTRACT, LINK_SUM)…")
+                            .foregroundStyle(.secondary.opacity(0.6))
+                    )
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 13))
+                    if !searchText.isEmpty {
+                        Button {
+                            searchText = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 12))
+                                .foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 11)
+                .padding(.vertical, 7)
+                .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        categoryChip(label: "All (\(FormulaAndSummaryEngine.functionCatalog.count))", symbol: "square.grid.2x2", isSelected: selectedCategory == nil) {
+                            selectedCategory = nil
+                        }
+                        ForEach(FormulaCategory.allCases) { cat in
+                            categoryChip(label: cat.rawValue, symbol: cat.symbolName, isSelected: selectedCategory == cat) {
+                                selectedCategory = cat
+                            }
+                        }
+                    }
+                }
+                .curioFluidScroll(axes: .horizontal, edgeBlurLength: 18)
+            }
+            .padding(.horizontal, 20)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    // Syntax Primer Card
+                    CurioFormCard {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Syntax Essentials")
+                                .font(.system(size: 12.5, weight: .semibold))
+                            Text("• Wrap field names in curly braces: `{Amount} * 12` or cross-collection dot lookups `{Publisher.Country}`.\n• Operators: `+`, `-`, `*`, `/`, `%`, `&` (string concat), `==`, `!=`, `<`, `<=`, `>`, `>=`, `&&`, `||`.\n• Clicking Insert places the function right at your live cursor inside the formula editor.")
+                                .font(.system(size: 11.5))
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(12)
+                    }
+
+                    ForEach(visibleSpecs) { spec in
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text(spec.signature)
+                                    .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(.primary)
+                                    .textSelection(.enabled)
+
+                                Text(spec.category.rawValue)
+                                    .font(.system(size: 10, weight: .medium))
+                                    .foregroundStyle(.secondary)
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 2)
+                                    .background(Color.primary.opacity(0.06), in: Capsule())
+
+                                Spacer()
+
+                                Button("Insert") {
+                                    onInsertSnippet(spec)
+                                    dismiss()
+                                }
+                                .curioPillButton(prominent: true, compact: true)
+
+                                Button("Use Example") {
+                                    onUseExample(spec)
+                                    dismiss()
+                                }
+                                .curioPillButton(compact: true)
+                            }
+
+                            Text(spec.summary)
+                                .font(.system(size: 12))
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+
+                            HStack(spacing: 6) {
+                                Text(spec.example)
+                                    .font(.system(size: 11, design: .monospaced))
+                                    .foregroundStyle(.primary.opacity(0.85))
+                                    .textSelection(.enabled)
+                                Image(systemName: "arrow.right")
+                                    .font(.system(size: 9.5, weight: .semibold))
+                                    .foregroundStyle(.tertiary)
+                                Text(spec.exampleOutput)
+                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(Color.accentColor)
+                            }
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 5)
+                            .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        }
+                        .padding(12)
+                        .curioGroupedCard(cornerRadius: 11)
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 18)
+            }
+            .curioFluidScroll(edgeBlurLength: 22)
+        }
+        .frame(width: 610, height: 560)
+    }
+
+    private func categoryChip(label: String, symbol: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Image(systemName: symbol)
+                    .font(.system(size: 10.5, weight: .semibold))
+                Text(label)
+                    .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
+            }
+            .foregroundStyle(isSelected ? Color.white : Color.primary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(Capsule().fill(isSelected ? Color.accentColor : Color.primary.opacity(0.06)))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - 14. Per-Field Web Image & Brand Logo Discovery Sheets
+
+public struct WebImageOfflineConsentSheet: View {
+    public let onKeepOffline: () -> Void
+    public let onTurnOffOfflineAndSearch: () -> Void
+
+    public init(
+        onKeepOffline: @escaping () -> Void,
+        onTurnOffOfflineAndSearch: @escaping () -> Void
+    ) {
+        self.onKeepOffline = onKeepOffline
+        self.onTurnOffOfflineAndSearch = onTurnOffOfflineAndSearch
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                Image(systemName: "wifi.slash")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(Color.accentColor)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Offline Mode Is Enabled")
+                        .font(.system(size: 15, weight: .semibold))
+                    Text("Web Image & Logo Search requires outbound HTTPS access.")
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Text("Turn off Offline Mode to search App Store icons, company logos, book/IMDb covers, and general web images through Curio's SSRF-guarded network boundary. Selected images are stripped of EXIF/GPS metadata and saved locally into your MediaVault.")
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 8) {
+                Spacer()
+                Button("Keep Offline") {
+                    onKeepOffline()
+                }
+                .curioPillButton()
+                .keyboardShortcut(.cancelAction)
+
+                Button("Turn Off Offline Mode & Search") {
+                    onTurnOffOfflineAndSearch()
+                }
+                .curioPillButton(prominent: true)
+                .keyboardShortcut(.defaultAction)
+            }
+            .padding(.top, 4)
+        }
+        .padding(20)
+        .frame(width: 430)
+    }
+}
+
+@MainActor
+private final class WebImagePreviewCache {
+    static let shared = WebImagePreviewCache()
+    private var entries: [URL: NSImage] = [:]
+    private var insertionOrder: [URL] = []
+    private let capacity = 128
+
+    func image(for url: URL) -> NSImage? {
+        entries[url]
+    }
+
+    func store(_ image: NSImage, for url: URL) {
+        if entries[url] == nil {
+            insertionOrder.append(url)
+            if insertionOrder.count > capacity, let oldest = insertionOrder.first {
+                insertionOrder.removeFirst()
+                entries.removeValue(forKey: oldest)
+            }
+        }
+        entries[url] = image
+    }
+}
+
+fileprivate struct GuardedRemoteImageThumb: View {
+    let url: URL
+    var placeholderURL: URL? = nil
+    var cornerRadius: CGFloat = 10
+    var insetPadding: CGFloat = 10
+    var fillFrame: Bool = false
+
+    @State private var loadedImage: NSImage?
+    @State private var placeholderImage: NSImage?
+    @State private var didFail = false
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                .fill(Color.primary.opacity(0.045))
+
+            if let loadedImage {
+                if fillFrame {
+                    Image(nsImage: loadedImage)
+                        .resizable()
+                        .interpolation(.high)
+                        .scaledToFill()
+                } else {
+                    Image(nsImage: loadedImage)
+                        .resizable()
+                        .interpolation(.high)
+                        .scaledToFit()
+                        .clipShape(RoundedRectangle(cornerRadius: max(4, cornerRadius - 3), style: .continuous))
+                        .padding(insetPadding)
+                }
+            } else if let placeholderImage {
+                Image(nsImage: placeholderImage)
+                    .resizable()
+                    .scaledToFit()
+                    .blur(radius: 6)
+                    .opacity(0.85)
+                    .clipShape(RoundedRectangle(cornerRadius: max(4, cornerRadius - 3), style: .continuous))
+                    .padding(insetPadding)
+            } else if didFail {
+                Image(systemName: "photo")
+                    .font(.system(size: 18, weight: .regular))
+                    .foregroundStyle(.tertiary)
+            } else {
+                ProgressView()
+                    .controlSize(.small)
+            }
+        }
+        .task(id: placeholderURL) {
+            guard loadedImage == nil, let pURL = placeholderURL else { return }
+            if let cached = WebImagePreviewCache.shared.image(for: pURL) {
+                placeholderImage = cached
+                return
+            }
+            var req = URLRequest(url: pURL)
+            req.timeoutInterval = 4
+            if let (data, resp) = try? await NetworkBoundaryGuard.secureFetch(request: req, timeoutInterval: 4),
+               (200..<300).contains(resp.statusCode),
+               let img = NSImage(data: data) {
+                WebImagePreviewCache.shared.store(img, for: pURL)
+                if loadedImage == nil {
+                    placeholderImage = img
+                }
+            }
+        }
+        .task(id: url) {
+            if let cached = WebImagePreviewCache.shared.image(for: url) {
+                loadedImage = cached
+                didFail = false
+                return
+            }
+            loadedImage = nil
+            placeholderImage = placeholderURL.flatMap { WebImagePreviewCache.shared.image(for: $0) }
+            didFail = false
+            var req = URLRequest(url: url)
+            req.httpMethod = "GET"
+            req.timeoutInterval = 8
+            req.setValue("Curio/2.8 (https://curiodb.app; macOS Collection Organizer)", forHTTPHeaderField: "User-Agent")
+            req.setValue("image/png,image/jpeg,image/webp,image/*,*/*;q=0.8", forHTTPHeaderField: "Accept")
+            do {
+                let (data, response) = try await NetworkBoundaryGuard.secureFetch(request: req, timeoutInterval: 8)
+                guard (200..<300).contains(response.statusCode),
+                      let img = NSImage(data: data) else {
+                    didFail = true
+                    return
+                }
+                WebImagePreviewCache.shared.store(img, for: url)
+                loadedImage = img
+            } catch {
+                if !Task.isCancelled {
+                    didFail = true
+                }
+            }
+        }
+    }
+}
+
+public struct WebImageDiscoverySheet: View {
+    @Bindable var store: WorkspaceStore
+    public let initialQuery: String
+    public let initialScope: WebImageSearchScope?
+    public let collectionIsLocked: Bool
+    public let onSelectMedia: (MediaReference) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+    @FocusState private var isQueryFocused: Bool
+    @State private var queryText: String
+    @State private var selectedScope: WebImageSearchScope?
+    @State private var candidates: [WebImageCandidate] = []
+    @State private var isSearching: Bool = false
+    @State private var ingestingID: String?
+    @State private var errorMessage: String?
+    @State private var showScopePromptPopover: Bool = false
+
+    public init(
+        store: WorkspaceStore,
+        initialQuery: String,
+        initialScope: WebImageSearchScope? = nil,
+        collectionIsLocked: Bool,
+        onSelectMedia: @escaping (MediaReference) -> Void
+    ) {
+        self.store = store
+        self.initialQuery = initialQuery
+        self.initialScope = initialScope
+        self.collectionIsLocked = collectionIsLocked
+        self.onSelectMedia = onSelectMedia
+        self._queryText = State(initialValue: initialQuery)
+        self._selectedScope = State(initialValue: initialScope)
+    }
+
+    private var gridColumns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 12), count: 3)
+    }
+
+    private var searchPlaceholder: String {
+        selectedScope?.placeholderPrompt ?? "Enter a search term, then choose which search to use below…"
+    }
+
+    public var body: some View {
+        Group {
+            if !candidates.isEmpty {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        if let errorMessage {
+                            errorBanner(errorMessage)
+                        }
+
+                        LazyVGrid(
+                            columns: gridColumns,
+                            spacing: 12
+                        ) {
+                            ForEach(candidates) { candidate in
+                                candidateCard(candidate)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 6)
+                    .padding(.bottom, 20)
+                }
+                .curioFluidScroll(edgeBlurLength: 22) {
+                    topHeaderStack
+                }
+            } else {
+                VStack(spacing: 0) {
+                    topHeaderStack
+
+                    if let errorMessage {
+                        errorBanner(errorMessage)
+                            .padding(.horizontal, 20)
+                            .padding(.top, 4)
+                    }
+
+                    if isSearching {
+                        VStack(spacing: 10) {
+                            Spacer()
+                            ProgressView()
+                            Text("Searching \(selectedScope?.displayName ?? "image") catalog…")
+                                .font(.system(size: 12.5))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else if let activeScope = selectedScope {
+                        VStack(spacing: 8) {
+                            Spacer()
+                            Image(systemName: activeScope.symbolName)
+                                .font(.system(size: 28, weight: .regular))
+                                .foregroundStyle(.tertiary)
+                            Text(queryText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                 ? activeScope.placeholderPrompt
+                                 : "No matches in \(activeScope.displayName) — switch tabs above or try a broader search")
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 36)
+                            Text("Dedicated catalogs: Music (1:1) · Film (2:3) · Books (2:3) · Logos · Apps · Web")
+                                .font(.system(size: 11.5))
+                                .foregroundStyle(.tertiary)
+                            Spacer()
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else {
+                        scopeSelectionPromptView
+                    }
+                }
+            }
+        }
+        .frame(width: 604, height: 530)
+        .onAppear {
+            if queryText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                isQueryFocused = true
+            }
+        }
+        .task {
+            if selectedScope != nil,
+               !queryText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+               candidates.isEmpty {
+                await performSearchAsync()
+            }
+        }
+        .onChange(of: colorScheme) { _, _ in
+            if selectedScope == .logos && !queryText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                runSearch()
+            }
+        }
+    }
+
+    private var scopeSelectionPromptView: some View {
+        let trimmed = queryText.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        return ScrollView {
+            VStack(spacing: 16) {
+                VStack(spacing: 5) {
+                    Image(systemName: "sparkle.magnifyingglass")
+                        .font(.system(size: 24, weight: .medium))
+                        .foregroundStyle(Color.accentColor)
+                        .padding(.bottom, 2)
+
+                    Text("Which search would you like to use?")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.primary)
+
+                    Text(
+                        trimmed.isEmpty
+                            ? "Enter a search term above, then choose a search source below."
+                            : "Select a search source below to look up \"\(trimmed)\"."
+                    )
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 28)
+                }
+                .padding(.top, 18)
+
+                LazyVGrid(columns: gridColumns, spacing: 10) {
+                    ForEach(WebImageSearchScope.allCases) { scope in
+                        Button {
+                            chooseScopeAndSearch(scope)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack(spacing: 7) {
+                                    Image(systemName: scope.symbolName)
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(Color.accentColor)
+                                        .frame(width: 24, height: 24)
+                                        .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+
+                                    Text(scope.displayName)
+                                        .font(.system(size: 13, weight: .semibold))
+                                        .foregroundStyle(.primary)
+
+                                    Spacer(minLength: 0)
+                                }
+
+                                Text(scope.catalogSummary)
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.leading)
+                            }
+                            .padding(12)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .curioGroupedCard(cornerRadius: 12)
+                            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 20)
+            }
+        }
+    }
+
+    private var topHeaderStack: some View {
+        VStack(spacing: 9) {
+            HStack(spacing: 10) {
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 12, weight: .semibold))
+                        .frame(width: 22, height: 22)
+                }
+                .curioGlassButton(shape: .circle)
+                .accessibilityLabel("Close Web Image Search")
+
+                HStack(spacing: 7) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+
+                    TextField(
+                        "",
+                        text: $queryText,
+                        prompt: Text(searchPlaceholder)
+                            .foregroundStyle(.secondary.opacity(0.62))
+                    )
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 13.5))
+                    .focused($isQueryFocused)
+                    .onSubmit {
+                        handleSearchTrigger()
+                    }
+
+                    if !queryText.isEmpty {
+                        Button {
+                            queryText = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 12.5))
+                                .foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Clear query")
+                    }
+                }
+                .padding(.horizontal, 12)
+                .frame(height: 32)
+                .frame(maxWidth: .infinity)
+                .curioLiquidGlassCapsule(interactive: true)
+
+                Button {
+                    handleSearchTrigger()
+                } label: {
+                    Group {
+                        if isSearching {
+                            ProgressView()
+                                .controlSize(.small)
+                        } else {
+                            Image(systemName: "magnifyingglass")
+                                .font(.system(size: 13, weight: .semibold))
+                        }
+                    }
+                    .frame(width: 22, height: 22)
+                }
+                .curioGlassButton(prominent: true, shape: .circle)
+                .disabled(queryText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSearching)
+                .help("Search")
+                .accessibilityLabel("Search")
+                .popover(isPresented: $showScopePromptPopover, arrowEdge: .bottom) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Which search would you like to use?")
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .padding(.horizontal, 8)
+                            .padding(.top, 4)
+
+                        ForEach(WebImageSearchScope.allCases) { scope in
+                            Button {
+                                showScopePromptPopover = false
+                                chooseScopeAndSearch(scope)
+                            } label: {
+                                HStack(spacing: 8) {
+                                    Image(systemName: scope.symbolName)
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(Color.accentColor)
+                                        .frame(width: 18)
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(scope.displayName)
+                                            .font(.system(size: 12.5, weight: .medium))
+                                            .foregroundStyle(.primary)
+                                        Text(scope.catalogSummary)
+                                            .font(.system(size: 10.5))
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer(minLength: 8)
+                                }
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 5)
+                                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(8)
+                    .frame(width: 250)
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 11)
+
+            // Segmented Category Tabs: Music · Film · Books · Logos · Apps · Web (no default selected initially)
+            HStack(spacing: 5) {
+                ForEach(WebImageSearchScope.allCases) { scope in
+                    let isSelected = selectedScope == scope
+                    Button {
+                        chooseScopeAndSearch(scope)
+                    } label: {
+                        HStack(spacing: 4.5) {
+                            Image(systemName: scope.symbolName)
+                                .font(.system(size: 11, weight: .semibold))
+                            Text(scope.displayName)
+                                .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
+                        }
+                        .foregroundStyle(isSelected ? Color.white : Color.primary.opacity(0.84))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                        .background(
+                            Capsule()
+                                .fill(isSelected ? Color.accentColor : Color.primary.opacity(0.055))
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.bottom, 6)
+        }
+    }
+
+    private func errorBanner(_ message: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 12))
+                .foregroundStyle(.orange)
+            Text(message)
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func candidateCard(_ candidate: WebImageCandidate) -> some View {
+        let thumbRadius: CGFloat = 10
+
+        return Button {
+            ingest(candidate)
+        } label: {
+            VStack(alignment: .leading, spacing: 7) {
+                ZStack(alignment: .topTrailing) {
+                    GuardedRemoteImageThumb(
+                        url: candidate.previewURL,
+                        placeholderURL: candidate.placeholderURL,
+                        cornerRadius: thumbRadius,
+                        insetPadding: candidate.isLogo ? 14 : 5,
+                        fillFrame: false
+                    )
+                    .frame(height: 132)
+                    .frame(maxWidth: .infinity)
+                    .clipShape(RoundedRectangle(cornerRadius: thumbRadius, style: .continuous))
+
+                    if let badge = candidate.badgeLabel, !badge.isEmpty {
+                        Text(badge)
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 5.5)
+                            .padding(.vertical, 2)
+                            .background(Color.black.opacity(0.62), in: Capsule())
+                            .padding(6)
+                    }
+
+                    if ingestingID == candidate.id {
+                        RoundedRectangle(cornerRadius: thumbRadius, style: .continuous)
+                            .fill(.ultraThinMaterial)
+                            .frame(height: 132)
+                            .overlay {
+                                ProgressView()
+                                    .controlSize(.small)
+                            }
+                    }
+                }
+
+                Text(candidate.title)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+
+                Text(candidate.subtitle.isEmpty ? candidate.sourceName : "\(candidate.sourceName) • \(candidate.subtitle)")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            .padding(10)
+            .curioGroupedCard(cornerRadius: 13)
+            .contentShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .disabled(ingestingID != nil)
+    }
+
+    private func chooseScopeAndSearch(_ scope: WebImageSearchScope) {
+        withAnimation(CurioMotion.microSpring) {
+            selectedScope = scope
+        }
+        candidates = []
+        errorMessage = nil
+        if !queryText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            runSearch()
+        } else {
+            isQueryFocused = true
+        }
+    }
+
+    private func handleSearchTrigger() {
+        let trimmed = queryText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            isQueryFocused = true
+            return
+        }
+        if selectedScope == nil {
+            showScopePromptPopover = true
+        } else {
+            runSearch()
+        }
+    }
+
+    private func runSearch() {
+        Task {
+            await performSearchAsync()
+        }
+    }
+
+    @MainActor
+    private func performSearchAsync() async {
+        let trimmed = queryText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        guard let activeScope = selectedScope else {
+            showScopePromptPopover = true
+            return
+        }
+        isSearching = true
+        errorMessage = nil
+        defer { isSearching = false }
+        do {
+            let service = WebImageDiscoveryService(cipher: store.cipher)
+            candidates = try await service.searchImages(
+                query: trimmed,
+                scope: activeScope,
+                prefersDarkTheme: colorScheme == .dark
+            )
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func ingest(_ candidate: WebImageCandidate) {
+        guard ingestingID == nil else { return }
+        ingestingID = candidate.id
+        errorMessage = nil
+        Task { @MainActor in
+            defer { ingestingID = nil }
+            do {
+                let encKey: SymmetricKey? = collectionIsLocked
+                    ? (try? store.vaultKeyManager.resolveOrCreateActiveKey())
+                    : nil
+                let service = WebImageDiscoveryService(cipher: store.cipher)
+                let ref = try await service.downloadAndIngest(
+                    candidate,
+                    into: store.mediaVault,
+                    encryptionKey: encKey
+                )
+                onSelectMedia(ref)
+                dismiss()
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+}
+
+public struct WebImageFieldRequestHostSheet: View {
+    @Bindable var store: WorkspaceStore
+    public let request: WebImageFieldSearchRequest
+
+    @State private var needsOfflineConsent: Bool = CurioPrivacyPolicy.shared.isOfflineModeEnabled
+
+    public init(store: WorkspaceStore, request: WebImageFieldSearchRequest) {
+        self.store = store
+        self.request = request
+    }
+
+    public var body: some View {
+        let colIsLocked: Bool = {
+            guard let doc = store.documentsByID[request.docID],
+                  let col = store.collections.first(where: { $0.id == doc.collectionID }) else {
+                return false
+            }
+            return col.isLocked
+        }()
+
+        if needsOfflineConsent {
+            WebImageOfflineConsentSheet(
+                onKeepOffline: {
+                    store.webImageSearchRequest = nil
+                },
+                onTurnOffOfflineAndSearch: {
+                    CurioPrivacyPolicy.shared.isOfflineModeEnabled = false
+                    store.privacyRefreshRevision &+= 1
+                    needsOfflineConsent = false
+                }
+            )
+        } else {
+            WebImageDiscoverySheet(
+                store: store,
+                initialQuery: request.initialQuery,
+                initialScope: request.initialScope,
+                collectionIsLocked: colIsLocked,
+                onSelectMedia: { mediaRef in
+                    store.updateDocumentValue(
+                        docID: request.docID,
+                        fieldID: request.fieldID,
+                        value: .media(mediaRef)
+                    )
+                    store.webImageSearchRequest = nil
+                }
+            )
+        }
+    }
+}
+
+// MARK: - 15. Built-In 100% Local On-Device Quick Recipes Sheet (`QuickRecipeEngine`)
+
+public struct QuickRecipesSheet: View {
+    @Bindable var store: WorkspaceStore
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var selectedRecipe: QuickRecipeKind = .subscriptionQuickAdd
+    @State private var targetCollectionID: UUID?
+    @State private var subscriptionInput: String = ""
+    @State private var urlInput: String = ""
+    @State private var clipboardInput: String = ""
+    @State private var sourceDocumentID: UUID?
+    @State private var clearPrimaryTitle: Bool = false
+    @State private var resetDatesToToday: Bool = true
+
+    public init(store: WorkspaceStore) {
+        self.store = store
+    }
+
+    private var unlockedCollections: [CollectionSchema] {
+        store.collections.filter { store.isCollectionUnlocked($0) }
+    }
+
+    private var resolvedCollection: CollectionSchema? {
+        if let id = targetCollectionID, let hit = unlockedCollections.first(where: { $0.id == id }) {
+            return hit
+        }
+        if let active = store.activeCollection, store.isCollectionUnlocked(active) {
+            return active
+        }
+        return unlockedCollections.first
+    }
+
+    private var documentsInResolvedCollection: [DocumentRecord] {
+        guard let col = resolvedCollection else { return [] }
+        return store.orderedDocumentIDs.compactMap { id in
+            guard let d = store.documentsByID[id], d.collectionID == col.id else { return nil }
+            return d
+        }
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            ZStack {
+                HStack {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 12, weight: .semibold))
+                            .frame(width: 22, height: 22)
+                    }
+                    .curioGlassButton(shape: .circle)
+                    .accessibilityLabel("Close Quick Recipes")
+                    Spacer()
+                }
+                Text("Quick Recipes")
+                    .font(.system(size: 14, weight: .semibold))
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 14)
+
+            Text("100% on-device smart capture and clean templates — runs locally with zero iCloud Shortcuts sync and zero network calls.")
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 20)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(QuickRecipeKind.allCases) { kind in
+                        let isSelected = (selectedRecipe == kind)
+                        Button {
+                            selectedRecipe = kind
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: kind.symbolName)
+                                    .font(.system(size: 11, weight: .semibold))
+                                Text(shortTabLabel(for: kind))
+                                    .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
+                            }
+                            .foregroundStyle(isSelected ? Color.white : Color.primary)
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 6)
+                            .background(Capsule().fill(isSelected ? Color.accentColor : Color.primary.opacity(0.06)))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 20)
+            }
+            .curioFluidScroll(axes: .horizontal, edgeBlurLength: 18)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    CurioFormCard {
+                        CurioFormControlRow("Target Collection", trailingInset: CurioFormMetrics.switchTrailingPadding) {
+                            Picker(
+                                "",
+                                selection: Binding(
+                                    get: { resolvedCollection?.id },
+                                    set: { newID in
+                                        targetCollectionID = newID
+                                        sourceDocumentID = nil
+                                    }
+                                )
+                            ) {
+                                if unlockedCollections.isEmpty {
+                                    Text("No Unlocked Collections").tag(UUID?.none)
+                                } else {
+                                    ForEach(unlockedCollections) { col in
+                                        Text(col.name).tag(UUID?.some(col.id))
+                                    }
+                                }
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.menu)
+                            .fixedSize()
+                        }
+                    }
+
+                    Text(selectedRecipe.subtitle)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 4)
+
+                    recipeFormBody
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 16)
+            }
+            .curioFluidScroll(edgeBlurLength: 20)
+
+            HStack(spacing: 8) {
+                Spacer()
+                Button("Cancel") {
+                    dismiss()
+                }
+                .curioPillButton()
+                .keyboardShortcut(.cancelAction)
+
+                Button(primaryActionTitle) {
+                    executeSelectedRecipe()
+                }
+                .curioPillButton(prominent: true)
+                .keyboardShortcut(.defaultAction)
+                .disabled(!canExecuteSelectedRecipe)
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 16)
+        }
+        .frame(width: 530, height: 485)
+        .onAppear {
+            targetCollectionID = store.activeCollection?.id ?? unlockedCollections.first?.id
+            if let selDoc = store.primarySelectedDocument {
+                sourceDocumentID = selDoc.id
+            } else {
+                sourceDocumentID = documentsInResolvedCollection.first?.id
+            }
+        }
+    }
+
+    private func shortTabLabel(for kind: QuickRecipeKind) -> String {
+        switch kind {
+        case .subscriptionQuickAdd: return "Subscription"
+        case .urlBookmark: return "URL Bookmark"
+        case .structuredClipboard: return "Paste Rows / K=V"
+        case .cloneCleanTemplate: return "Clean Template"
+        }
+    }
+
+    @ViewBuilder
+    private var recipeFormBody: some View {
+        switch selectedRecipe {
+        case .subscriptionQuickAdd:
+            let trimmed = subscriptionInput.trimmingCharacters(in: .whitespacesAndNewlines)
+            let parsed = QuickRecipeEngine.parseSubscriptionQuickAdd(trimmed.isEmpty ? "Netflix $15.49/mo" : trimmed)
+
+            CurioFormCard {
+                HStack(spacing: 8) {
+                    TextField(
+                        "",
+                        text: $subscriptionInput,
+                        prompt: Text("e.g. Netflix $15.49/mo, Apple Developer $99 yearly, Raycast €8/month")
+                            .foregroundStyle(.secondary.opacity(0.6))
+                    )
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 13.5))
+                    .onSubmit {
+                        if canExecuteSelectedRecipe { executeSelectedRecipe() }
+                    }
+                }
+                .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
+                .frame(minHeight: CurioFormMetrics.rowMinHeight)
+            }
+
+            CurioFormCard {
+                CurioFormControlRow("Service", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                    Text(parsed.serviceName)
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(trimmed.isEmpty ? .secondary : .primary)
+                }
+                CurioFormDivider()
+                CurioFormControlRow("Amount & Currency", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                    Text(parsed.amount.map { String(format: "%.2f %@", $0, parsed.currencyCode) } ?? "—")
+                        .font(.system(size: 12.5, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                }
+                CurioFormDivider()
+                CurioFormControlRow("Billing Cycle", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                    Text(parsed.billingCycle)
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+        case .urlBookmark:
+            let trimmed = urlInput.trimmingCharacters(in: .whitespacesAndNewlines)
+            let parsed = QuickRecipeEngine.parseURLBookmark(trimmed)
+
+            CurioFormCard {
+                HStack(spacing: 8) {
+                    TextField(
+                        "",
+                        text: $urlInput,
+                        prompt: Text("https://linear.app/features — Linear Product Guide")
+                            .foregroundStyle(.secondary.opacity(0.6))
+                    )
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 13))
+                    .onSubmit {
+                        if canExecuteSelectedRecipe { executeSelectedRecipe() }
+                    }
+
+                    Button("Paste") {
+                        if let str = NSPasteboard.general.string(forType: .string) {
+                            urlInput = str.trimmingCharacters(in: .whitespacesAndNewlines)
+                        }
+                    }
+                    .curioPillButton(compact: true)
+                }
+                .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
+                .frame(minHeight: CurioFormMetrics.rowMinHeight)
+            }
+
+            if let parsed {
+                CurioFormCard {
+                    CurioFormControlRow("Suggested Title", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                        Text(parsed.suggestedTitle)
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .lineLimit(1)
+                    }
+                    CurioFormDivider()
+                    CurioFormControlRow("Domain", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                        Text(parsed.hostDomain)
+                            .font(.system(size: 12, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+
+        case .structuredClipboard:
+            let targetFields = resolvedCollection.map { store.fieldsByCollection[$0.id] ?? [] } ?? []
+            let batch = QuickRecipeEngine.parseKeyValueOrDelimitedClipboard(clipboardInput, targetFields: targetFields)
+
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("Paste `Key: Value` lines, JSON, TSV/CSV rows, or plain titles:")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Load Clipboard") {
+                        if let str = NSPasteboard.general.string(forType: .string) {
+                            clipboardInput = str
+                        }
+                    }
+                    .curioPillButton(compact: true)
+                }
+
+                TextEditor(text: $clipboardInput)
+                    .font(.system(size: 12, design: .monospaced))
+                    .scrollContentBackground(.hidden)
+                    .padding(8)
+                    .frame(height: 124)
+                    .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75)
+                    )
+
+                if !batch.records.isEmpty {
+                    let modeLabel: String = {
+                        switch batch.mode {
+                        case .keyValueRecord: return "Key = Value Record"
+                        case .tabularRows: return "Spreadsheet / JSON Rows"
+                        case .plainLines: return "Title Lines"
+                        }
+                    }()
+                    Text("Detected \(batch.records.count) record\(batch.records.count == 1 ? "" : "s") (\(modeLabel)).")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(Color.accentColor)
+                        .padding(.horizontal, 4)
+                }
+            }
+
+        case .cloneCleanTemplate:
+            let docs = documentsInResolvedCollection
+            let fields = resolvedCollection.map { store.fieldsByCollection[$0.id] ?? [] } ?? []
+
+            CurioFormCard {
+                CurioFormControlRow("Source Document", trailingInset: CurioFormMetrics.switchTrailingPadding) {
+                    Picker(
+                        "",
+                        selection: Binding(
+                            get: { sourceDocumentID ?? docs.first?.id },
+                            set: { sourceDocumentID = $0 }
+                        )
+                    ) {
+                        if docs.isEmpty {
+                            Text("No Documents").tag(UUID?.none)
+                        } else {
+                            ForEach(docs) { d in
+                                Text(d.primaryTitle(fields: fields)).tag(UUID?.some(d.id))
+                            }
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .frame(maxWidth: 230)
+                }
+
+                CurioFormDivider()
+
+                CurioFormToggleRow(
+                    "Clear Primary Title",
+                    isOn: $clearPrimaryTitle,
+                    subtitle: "Leaves title blank instead of appending ' (Template)'"
+                )
+
+                CurioFormDivider()
+
+                CurioFormToggleRow(
+                    "Reset Dates to Today",
+                    isOn: $resetDatesToToday,
+                    subtitle: "Updates date fields to today while scrubbing secrets & serial/ISBN codes"
+                )
+            }
+        }
+    }
+
+    private var primaryActionTitle: String {
+        switch selectedRecipe {
+        case .subscriptionQuickAdd: return "Add Subscription"
+        case .urlBookmark: return "Save Bookmark"
+        case .structuredClipboard: return "Import Records"
+        case .cloneCleanTemplate: return "Clone Clean Template"
+        }
+    }
+
+    private var canExecuteSelectedRecipe: Bool {
+        guard resolvedCollection != nil else { return false }
+        switch selectedRecipe {
+        case .subscriptionQuickAdd:
+            return !subscriptionInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        case .urlBookmark:
+            return QuickRecipeEngine.parseURLBookmark(urlInput) != nil
+        case .structuredClipboard:
+            return !clipboardInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        case .cloneCleanTemplate:
+            return (sourceDocumentID ?? documentsInResolvedCollection.first?.id) != nil
+        }
+    }
+
+    private func executeSelectedRecipe() {
+        guard let col = resolvedCollection else { return }
+        switch selectedRecipe {
+        case .subscriptionQuickAdd:
+            if store.applySubscriptionQuickRecipe(subscriptionInput, in: col.id) != nil {
+                dismiss()
+            }
+        case .urlBookmark:
+            if store.applyURLBookmarkQuickRecipe(urlInput, in: col.id) != nil {
+                dismiss()
+            }
+        case .structuredClipboard:
+            if store.applyClipboardBatchQuickRecipe(clipboardInput, in: col.id) > 0 {
+                dismiss()
+            }
+        case .cloneCleanTemplate:
+            if let docID = sourceDocumentID ?? documentsInResolvedCollection.first?.id,
+               store.applyCleanTemplateCloneRecipe(
+                   from: docID,
+                   clearPrimaryTitle: clearPrimaryTitle,
+                   resetDatesToToday: resetDatesToToday
+               ) != nil {
+                dismiss()
+            }
+        }
+    }
+}
+
+// MARK: - Craft-Style Monospaced Code Block Editor Card (macOS)
+
+struct CurioCodeBlockEditorCard: View {
+    let title: String
+    let configuredLanguage: String?
+    let showLineNumbers: Bool
+    @Binding var rawText: String
+
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var isPreviewingHighlight: Bool = false
+
+    var body: some View {
+        let parsed = CodeBlockParsedContent.parse(raw: rawText, configuredLanguage: configuredLanguage)
+        let activeOverride = parsed.explicitFenceLanguage
+        let displayLang = parsed.resolvedLanguage
+        let langColor = Color(hex: displayLang.accentHex)
+        let lines = parsed.lines
+        let charCount = parsed.code.count
+        let cardSurface = colorScheme == .dark
+            ? Color(red: 0.11, green: 0.12, blue: 0.145)
+            : Color(red: 0.962, green: 0.967, blue: 0.978)
+
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 8) {
+                Label(title, systemImage: "curlybraces")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                Spacer()
+            }
+
+            VStack(alignment: .leading, spacing: 0) {
+                // Top Craft-style Code Block Bar: Language Selector Pill + Edit/Preview + Paste
+                HStack(spacing: 8) {
+                    Menu {
+                        Button {
+                            rawText = CodeBlockParsedContent.encode(code: parsed.code, overrideLanguage: nil)
+                        } label: {
+                            HStack {
+                                Text("Auto-Detect")
+                                if activeOverride == nil { Image(systemName: "checkmark") }
+                            }
+                        }
+                        Divider()
+                        ForEach(CodeBlockLanguage.allCases.filter { $0 != .auto }) { lang in
+                            Button {
+                                rawText = CodeBlockParsedContent.encode(code: parsed.code, overrideLanguage: lang)
+                            } label: {
+                                HStack {
+                                    Text(lang.displayName)
+                                    if activeOverride == lang { Image(systemName: "checkmark") }
+                                }
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "curlybraces")
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .foregroundStyle(langColor)
+                            Text(displayLang.displayName)
+                                .font(.system(size: 11.5, weight: .semibold))
+                                .foregroundStyle(.primary)
+                            Image(systemName: "chevron.up.chevron.down")
+                                .font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3.5)
+                        .background(langColor.opacity(colorScheme == .dark ? 0.20 : 0.12), in: Capsule())
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+
+                    Spacer(minLength: 6)
+
+                    Button {
+                        isPreviewingHighlight.toggle()
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: isPreviewingHighlight ? "pencil" : "sparkles")
+                                .font(.system(size: 10, weight: .semibold))
+                            Text(isPreviewingHighlight ? "Edit" : "Highlight")
+                                .font(.system(size: 11, weight: .semibold))
+                        }
+                        .foregroundStyle(isPreviewingHighlight ? Color.accentColor : .secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3.5)
+                        .background(Color.primary.opacity(0.055), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        if let clip = NSPasteboard.general.string(forType: .string), !clip.isEmpty {
+                            rawText = CodeBlockParsedContent.encode(code: clip, overrideLanguage: activeOverride)
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "doc.on.clipboard")
+                                .font(.system(size: 10, weight: .semibold))
+                            Text("Paste")
+                                .font(.system(size: 11, weight: .semibold))
+                        }
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3.5)
+                        .background(Color.primary.opacity(0.055), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 11)
+                .padding(.vertical, 7)
+                .background(Color.primary.opacity(colorScheme == .dark ? 0.035 : 0.025))
+
+                Divider().opacity(0.55)
+
+                if isPreviewingHighlight && !parsed.code.isEmpty {
+                    CurioCodeBlockCardView(
+                        rawValue: rawText,
+                        configuredLanguage: configuredLanguage,
+                        showLineNumbers: showLineNumbers
+                    )
+                    .padding(8)
+                } else {
+                    HStack(alignment: .top, spacing: 0) {
+                        if showLineNumbers {
+                            VStack(alignment: .trailing, spacing: 3) {
+                                ForEach(1...max(1, lines.count), id: \.self) { num in
+                                    Text("\(num)")
+                                        .font(.system(size: 12, weight: .regular, design: .monospaced))
+                                        .foregroundStyle(.tertiary)
+                                        .frame(height: 17, alignment: .trailing)
+                                }
+                            }
+                            .padding(.leading, 10)
+                            .padding(.trailing, 8)
+                            .padding(.vertical, 10)
+                            .background(Color.primary.opacity(colorScheme == .dark ? 0.025 : 0.018))
+
+                            Rectangle()
+                                .fill(Color.primary.opacity(0.06))
+                                .frame(width: 1)
+                        }
+
+                        TextField(
+                            "",
+                            text: Binding(
+                                get: { parsed.code },
+                                set: { updatedBody in
+                                    rawText = CodeBlockParsedContent.encode(code: updatedBody, overrideLanguage: activeOverride)
+                                }
+                            ),
+                            prompt: Text("// Enter code, cURL command, SQL query, or design tokens…")
+                                .foregroundStyle(.secondary.opacity(0.6)),
+                            axis: .vertical
+                        )
+                        .lineLimit(5...16)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 12.5, weight: .regular, design: .monospaced))
+                        .autocorrectionDisabled(true)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+
+                Divider().opacity(0.45)
+
+                HStack {
+                    Text("SF Mono · \(lines.count) \(lines.count == 1 ? "line" : "lines")")
+                        .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                        .foregroundStyle(.tertiary)
+                    Spacer()
+                    Text("\(charCount) chars")
+                        .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                        .foregroundStyle(.tertiary)
+                }
+                .padding(.horizontal, 11)
+                .padding(.vertical, 5)
+                .background(Color.primary.opacity(colorScheme == .dark ? 0.02 : 0.015))
+            }
+            .background(cardSurface, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.15 : 0.09), lineWidth: 1)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
     }
 }

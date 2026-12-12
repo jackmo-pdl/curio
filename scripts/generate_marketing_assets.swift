@@ -23,6 +23,7 @@ process.arguments = [
     "-scheme", "Curio",
     "-destination", "platform=macOS,arch=arm64",
     "-configuration", "AppStoreRelease",
+    "-derivedDataPath", "/tmp/CurioMacMarketingBuild",
     "ENABLE_TESTABILITY=YES",
     "ONLY_ACTIVE_ARCH=YES",
     "CODE_SIGN_ENTITLEMENTS=",

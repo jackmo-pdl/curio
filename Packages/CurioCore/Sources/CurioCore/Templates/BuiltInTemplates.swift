@@ -383,7 +383,7 @@ public enum BuiltInTemplates {
     public static let moviesTemplate = CollectionTemplateBlueprint(
         id: "movies",
         name: "Movies & TV",
-        subtitle: "Cinema log with iTunes/TMDB posters, directors, watch status & ratings",
+        subtitle: "Cinema log with IMDb/TMDB posters, cast, watch status & ratings",
         iconName: "film",
         accentHex: "#FF2D55",
         defaultLayout: .grid,

@@ -3,13 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Privacy Policy — Curio for Mac</title>
-  <meta name="description" content="Curio Privacy Policy: Curio collects zero personal data, runs zero cloud servers for user collections, and includes zero analytics or tracking SDKs.">
+  <title>Privacy Policy — Curio 2.9 for Mac, iPhone &amp; iPad</title>
+  <meta name="description" content="Curio 2.9 Privacy Policy: Offline Mode ON by default, zero personal data collected, zero Curio servers, Signal-inspired XWingMLKEM768X25519 post-quantum QR sync, Zero-Knowledge Encrypted iCloud Relay, CUR-XXXX Shortcuts blind aliases, and human-inspectable local diagnostics.">
   <link rel="canonical" href="https://curiodb.app/privacy.html">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="stylesheet" href="assets/styles.css">
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
   <header class="site-header">
     <div class="container nav-inner">
       <a class="brand-link" href="index.html">
@@ -17,55 +19,126 @@
         <span>Curio</span>
       </a>
       <nav class="nav-links" aria-label="Primary">
-        <a class="nav-link" href="index.html">Home</a>
+        <div class="nav-dropdown" data-open="false">
+          <button class="nav-dropdown-btn" type="button" data-dropdown-btn aria-expanded="false">
+            Product Pages <span aria-hidden="true">▾</span>
+          </button>
+          <div class="nav-dropdown-menu" role="menu">
+            <a class="dropdown-item" href="product/ios-sync.html"><strong>iPhone, iPad &amp; Encrypted Sync</strong><span>Camera barcode scanner &amp; post-quantum QR sync</span></a>
+            <a class="dropdown-item" href="product/collectors.html"><strong>Collectors &amp; Media</strong><span>Books, vinyl, cinema &amp; 1-click catalog auto-fill</span></a>
+            <a class="dropdown-item" href="product/privacy-vault.html"><strong>Privacy &amp; Zero-Cloud Vault</strong><span>Offline by default, Face ID / Touch ID &amp; AES-256</span></a>
+            <a class="dropdown-item" href="product/automation-power.html"><strong>Power Users &amp; Automation</strong><span>Formulas, relational links, Shortcuts &amp; local API</span></a>
+            <a class="dropdown-item" href="product/inventory-assets.html"><strong>Home &amp; Studio Inventory</strong><span>Serial numbers, warranties &amp; insurance rollups</span></a>
+          </div>
+        </div>
         <a class="nav-link" href="pricing.html">Pricing</a>
         <a class="nav-link" href="docs/index.html">Documentation</a>
+        <a class="nav-link" href="about.html">About the Software</a>
         <a class="nav-link" href="download.html">Downloads</a>
       </nav>
       <div class="nav-actions">
         <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme">◐</button>
+        <a class="btn btn-primary btn-sm" href="download.html">Download Free</a>
       </div>
     </div>
   </header>
 
-  <main class="container" style="padding: 3.5rem 1.5rem 5rem; max-width: 780px;">
-    <span class="eyebrow green">Effective Date: November 13, 2026</span>
+  <main id="main" class="container" style="padding: 3.5rem 1.5rem 5rem; max-width: 820px;">
+    <span class="eyebrow green">Effective Date: November 23, 2026 · Curio 2.9 (Mac, iPhone &amp; iPad)</span>
     <h1 class="page-title" style="margin-top: 0.85rem;">Privacy Policy</h1>
-    <p class="lead" style="margin-top: 0.9rem;">Short version: <strong>Curio does not collect, transmit, store, or sell any of your personal data or database contents.</strong></p>
+    <p class="lead" style="margin-top: 0.9rem;">Short version: <strong>Curio does not collect, transmit, store, or sell any of your personal data, encryption keys, diagnostics, or database contents.</strong></p>
 
     <div class="docs-article" style="margin-top: 2.5rem;">
       <section>
-        <h2>1. Local-Only Database Storage</h2>
-        <p>All collections, documents, fields, formulas, and attached images you create in Curio are stored locally on your Mac inside your user folder (<code>~/Library/Application Support/Curio</code>, or its sandbox container on Mac App Store builds). Curio operates zero cloud servers for user databases and never uploads your workspace.</p>
+        <h2>1. Local-Only Storage &amp; Offline Mode ON by Default</h2>
+        <p>All collections, documents, fields, formulas, and attached media you create in Curio on macOS, iOS, and iPadOS are stored locally on your device inside its application container (<code>~/Library/Application Support/Curio</code> on Direct <code>.dmg</code> builds, or the sandboxed app container on Mac, iPhone, and iPad App Store builds) with SQLite <code>PRAGMA secure_delete = ON</code> enabled by default so deleted documents are overwritten with zeroes on disk.</p>
+        <p>Curio ships with <strong>Offline Mode ON by default</strong> enforced at its lowest transport guard (<code>NetworkBoundaryGuard</code>), meaning Curio emits <strong>0 outbound DNS or HTTP packets</strong> on launch and operates zero cloud backend servers.</p>
       </section>
 
       <section>
-        <h2>2. Zero Analytics, Telemetry, or Tracking</h2>
-        <p>Curio contains zero third-party analytics SDKs, crash-reporting trackers, advertising identifiers, or behavioral telemetry (<code>NSPrivacyTracking = false</code>; Apple App Store Privacy Nutrition Label: <strong>Data Not Collected</strong>).</p>
+        <h2>2. Zero Analytics, Zero Telemetry &amp; Human-Inspectable Local Diagnostics</h2>
+        <p>Curio embeds zero third-party analytics SDKs, crash-reporting trackers, advertising identifiers, or behavioral telemetry (<code>NSPrivacyTracking = false</code>; Apple App Store Privacy Nutrition Label across macOS, iOS, and iPadOS: <strong>Data Not Collected</strong>).</p>
+        <p>For reliability troubleshooting, Curio includes a strictly local Apple <code>MetricKit</code> (<code>MXMetricManager</code>) crash/hang subscriber paired with a deterministic PII scrubber (<code>DiagnosticSanitizer</code>) that strips file paths, UUIDs, email addresses, API tokens, 28-character Decryption Keys, and quoted user strings. Diagnostic entries are stored solely on your device and are <strong>never uploaded automatically</strong> — you can inspect every plain-text line inside <em>Settings → Privacy &amp; Security → Local Diagnostics</em> before choosing whether to copy or clear them.</p>
       </section>
 
       <section>
-        <h2>3. Biometrics &amp; Encryption Keys</h2>
-        <p>When you lock a collection with Touch ID or encrypt a <code>Secret</code> field, biometric authentication is handled exclusively by macOS <code>LocalAuthentication</code> and the Secure Enclave. Encryption keys and optional API tokens are stored solely in your local macOS Keychain (<code>kSecAttrAccessibleWhenUnlockedThisDeviceOnly</code>) and are never transmitted off your device.</p>
+        <h2>3. Biometrics, At-Rest Vault Encryption &amp; Zero-Knowledge Keys</h2>
+        <p>When you lock a collection or encrypt a <code>Secret</code> field, biometric authentication (Touch ID or Face ID) is evaluated exclusively on-device by Apple <code>LocalAuthentication</code> and the Secure Enclave. Locked collections encrypt all field values (<code>AES-256-GCM</code> with <code>collectionID:fieldID</code> AAD) and attached <code>MediaVault</code> photos on disk while purging plaintext tokens from SQLite <code>documents_fts</code>.</p>
+        <p>Your vault is protected either by a <strong>28-character Crockford Decryption Key</strong> stored strictly in your local <code>kSecAttrAccessibleWhenUnlockedThisDeviceOnly</code> Keychain, or by an optional <strong>600,000-round <code>PBKDF2-HMAC-SHA256</code> RAM-Only Passphrase</strong> whose derived key is held solely in volatile memory while unlocked and zeroed immediately on lock. Encrypted <code>.curioarchive</code> backups are sealed locally with <code>LZFSE</code> + <code>AES-256-GCM</code>. Because Curio never possesses your keys, neither Curio nor any third party can decrypt your locked collections or archives.</p>
       </section>
 
       <section>
-        <h2>4. Optional Online Catalog Auto-Fill</h2>
-        <p>Only when you explicitly initiate an <em>Online Catalog Auto-Fill</em> search (`⌘K`), your Mac sends your search query directly over HTTPS (using an ephemeral, cookie-free session) to the public catalog provider you selected (such as OpenLibrary, iTunes, MusicBrainz, Wikipedia, Discogs, TMDB, Google Books, or a custom HTTPS endpoint you configured). Those requests go directly from your Mac to that provider under their respective privacy policies, never through a Curio server.</p>
+        <h2>4. Signal-Inspired Post-Quantum Device Sync (Zero Curio Relay Servers)</h2>
+        <p>When you opt in to sync between your Mac, iPhone, and iPad, Curio never routes your data through a Curio server or requires an account:</p>
+        <ul>
+          <li><strong>Per-Device Post-Quantum Identities:</strong> Each device generates independent <code>Ed25519</code> signing keys and hybrid post-quantum <code>XWingMLKEM768X25519</code> (<code>ML-KEM-768</code> + <code>X25519</code>) key-encapsulation keys inside its own <code>ThisDeviceOnly</code> Keychain. Private identity keys never leave the device.</li>
+          <li><strong>Optical QR Pairing &amp; Safety Numbers:</strong> Devices pair directly via an optical <code>curio-pair://v1</code> QR handshake and display verifiable <strong>60-digit Safety Numbers</strong> (<code>5,200</code> SHA-512 rounds). Revoking (<em>Unlinking</em>) a device rotates epoch keys via fresh post-quantum KEM encapsulation.</li>
+          <li><strong>Forward-Secret Sealed Envelopes:</strong> Change batches advance an <code>HKDF-SHA256</code> symmetric chain ratchet for one-time message keys, pad payloads to fixed <code>4 KB</code>, <code>64 KB</code>, or <code>1 MB</code> buckets, encrypt with <code>AES-256-GCM</code>, and use blinded <code>HMAC</code> filenames. Collections marked <em>“Keep on This Device Only”</em> (<code>localOnly</code>) never enter any sync queue.</li>
+          <li><strong>3 User-Controlled Zero-Knowledge Transports:</strong> Ciphertext moves across your choice of three transports — all disabled or local-only until you link a device: (1) <strong>Local Wi-Fi / Personal Hotspot P2P</strong> (<code>_curiosync._tcp</code>, which functions even while Internet Offline Mode is ON), (2) opt-in <strong>Encrypted iCloud Relay</strong> (<code>ZeroKnowledgeiCloudRelay</code>, which stores strictly QR-keyed, fixed-bucket <code>4 KB</code>/<code>64 KB</code>/<code>1 MB</code> padded <code>AES-256-GCM</code> envelopes and epoch rotation blobs inside your own private <code>iCloud.com.curiodb.app</code> CloudKit database or <code>CurioEncryptedRelay</code> iCloud Drive folder — with <strong>zero collection names, zero document titles, and zero field schemas</strong>, strictly blocked whenever Offline Mode is ON, and logged in Curio’s Outbound Network Activity view), or (3) a custom <strong>Blind Mailbox folder</strong> you select (Proton Drive, Syncthing, Dropbox, or a local NAS). Any third-party cloud or storage provider you enable sees only padded, blinded ciphertext governed by that provider’s terms.</li>
+          <li><strong>Apple Shortcuts iCloud Privacy Protections:</strong> By default, <em>Hide Names in iCloud Shortcuts</em> (<code>useBlindShortcutAliases</code>) serializes opaque alias tokens (<code>CUR-XXXX</code> / 6-char Short IDs) instead of plaintext collection or document titles inside Shortcuts parameters, excludes entities from Spotlight/Biome indexing (<code>isEligibleForSearch = false</code>), strips <code>Secret</code> fields, and enforces per-collection Shortcuts Access policies (<code>Allowed</code>, <code>Require Touch ID / Face ID</code>, or <code>Hidden</code>).</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>5. Camera, Photo EXIF Scrubbing &amp; Clipboard Hygiene</h2>
+        <p>On iPhone and iPad, camera access (<code>VisionKit</code>) is used exclusively in real time on-device when you tap to scan an ISBN/EAN/UPC barcode or a <code>curio-pair://v1</code> QR code; camera frames are never saved or transmitted. When you import photos on Mac, iPhone, or iPad, Curio automatically strips GPS coordinates, camera serial numbers, and EXIF/TIFF timestamps by default before writing to <code>MediaVault</code>. Copied secrets use concealed/local-only pasteboard markers and automatically clear after 30 seconds.</p>
+      </section>
+
+      <section>
+        <h2>6. Optional Online Catalog &amp; Web Image Auto-Fill</h2>
+        <p>Only after you explicitly permit Online Catalog Auto-Fill and initiate a lookup (<code>⇧⌘K</code> or barcode scan), your device sends that search query directly over HTTPS (using an ephemeral, cookie-free session) to the public catalog provider you selected (OpenLibrary, iTunes, MusicBrainz, Wikipedia, Discogs, TMDB, Google Books, or a custom HTTPS JSON endpoint you configured). Those requests travel directly from your device to that provider under their respective privacy policies — never through a Curio server — and can be inspected in Curio’s session-ephemeral Outbound Network Activity log or disabled anytime by turning Offline Mode back ON.</p>
       </section>
 
       <section style="border-bottom: 0;">
-        <h2>5. Purchases &amp; Licensing</h2>
-        <p><strong>Mac App Store Edition:</strong> In-App Purchases (`com.curiodb.app.pro.lifetime`) are processed entirely by Apple Inc. via StoreKit 2; Curio never receives your payment card details.<br>
-        <strong>Direct .dmg Website Edition:</strong> When purchasing a Direct <code>.dmg</code> license online, payment processing is handled by our PCI-compliant payment processor (e.g., Stripe), and your email address is used strictly to issue your cryptographically signed <code>CURIO1-…</code> license receipt.</p>
+        <h2>7. Purchases &amp; Licensing</h2>
+        <p><strong>Mac, iPhone &amp; iPad App Store Editions:</strong> Universal In-App Purchases (<code>com.curiodb.app.pro.lifetime</code>) are processed entirely by Apple Inc. via StoreKit 2; Curio never receives your identity or payment card details.<br>
+        <strong>Mac Direct .dmg Website Edition:</strong> When purchasing a Direct <code>.dmg</code> license online, payment processing is handled by our PCI-compliant payment processor (e.g., Stripe), and your email address is used strictly to deliver your Ed25519-signed <code>CURIO1.…</code> license key receipt — which verifies 100% offline in your Mac’s Keychain thereafter.</p>
       </section>
     </div>
   </main>
 
   <footer class="site-footer">
     <div class="container">
-      <div class="footer-bottom" style="margin-top: 0; border-top: 0; padding-top: 0;">
-        <span>Copyright © 2026 Curio · <a href="index.html">Home</a> · <a href="terms.html">Terms of Use</a></span>
+      <div class="footer-grid">
+        <div class="footer-col">
+          <a class="brand-link" href="index.html" style="margin-bottom: 0.65rem;">
+            <img src="assets/app-icon.png" alt="Curio icon" width="26" height="26">
+            <span>Curio</span>
+          </a>
+          <p style="margin: 0; max-width: 32ch;">
+            Zero data collected. Offline by default. Verifiable cryptography on Mac, iPhone, and iPad.
+          </p>
+        </div>
+        <div class="footer-col">
+          <h4>Product Pages</h4>
+          <ul>
+            <li><a href="product/ios-sync.html">iPhone, iPad &amp; Encrypted Sync</a></li>
+            <li><a href="product/collectors.html">Collectors &amp; Media</a></li>
+            <li><a href="product/privacy-vault.html">Privacy &amp; Zero-Cloud Vault</a></li>
+            <li><a href="product/automation-power.html">Power Users &amp; Automation</a></li>
+            <li><a href="product/inventory-assets.html">Home &amp; Studio Inventory</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Resources</h4>
+          <ul>
+            <li><a href="about.html">Security Architecture</a></li>
+            <li><a href="docs/index.html">Documentation (2.9)</a></li>
+            <li><a href="download.html">Downloads</a></li>
+            <li><a href="pricing.html">Pricing</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Legal</h4>
+          <ul>
+            <li><a href="privacy.html">Privacy Policy</a></li>
+            <li><a href="terms.html">Terms of Use &amp; License</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>Copyright © 2026 Curio · App Store Privacy Label: Data Not Collected</span>
+        <span>v2.9.0 (Build 19)</span>
       </div>
     </div>
   </footer>

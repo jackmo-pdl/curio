@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>About the Software &amp; Security Architecture — Curio 2.9</title>
+  <meta name="description" content="Inside Curio 2.9: Clean-room Swift 6 &amp; SQLite3 architecture, 23 field types with Group &amp; Conditional Visibility, Offline Mode ON by default, AES-256-GCM vaults, Signal-inspired XWingMLKEM768X25519 post-quantum QR sync, Zero-Knowledge Encrypted iCloud Relay, and zero-telemetry MetricKit diagnostics.">
+  <link rel="canonical" href="https://curiodb.app/about.html">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="About Curio 2.9 — Software &amp; Post-Quantum Security Architecture">
+  <meta property="og:description" content="How Curio combines sub-millisecond local SQLite3 speed across Mac, iPhone, and iPad with Signal-inspired post-quantum QR sync, Zero-Knowledge Encrypted iCloud Relay, and human-inspectable zero-telemetry diagnostics.">
+  <meta property="og:image" content="https://curiodb.app/assets/screens/qr-sync-safety.png">
+  <link rel="stylesheet" href="assets/styles.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Curio",
+    "operatingSystem": "macOS 15.0+, iOS 18.0+, iPadOS 18.0+",
+    "applicationCategory": "BusinessApplication",
+    "softwareVersion": "2.9.0",
+    "description": "Clean-room native personal database for Mac, iPhone, and iPad built on SQLite3, FTS5, AES-256-GCM at-rest vaults, XWingMLKEM768X25519 post-quantum device sync, and Zero-Knowledge Encrypted iCloud Relay.",
+    "offers": [
+      {
+        "@type": "Offer",
+        "name": "Curio Free",
+        "price": "0.00",
+        "priceCurrency": "USD"
+      },
+      {
+        "@type": "Offer",
+        "name": "Curio Pro - Universal Lifetime",
+        "sku": "com.curiodb.app.pro.lifetime",
+        "price": "12.99",
+        "priceCurrency": "USD"
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a class="brand-link" href="index.html">
+        <img src="assets/app-icon.png" alt="Curio app icon" width="30" height="30">
+        <span>Curio</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <div class="nav-dropdown" data-open="false">
+          <button class="nav-dropdown-btn" type="button" data-dropdown-btn aria-expanded="false">
+            Product Pages <span aria-hidden="true">▾</span>
+          </button>
+          <div class="nav-dropdown-menu" role="menu">
+            <a class="dropdown-item" href="product/ios-sync.html"><strong>iPhone, iPad &amp; Encrypted Sync</strong><span>Camera barcode scanner &amp; post-quantum QR sync</span></a>
+            <a class="dropdown-item" href="product/collectors.html"><strong>Collectors &amp; Media</strong><span>Books, vinyl, cinema &amp; 1-click catalog auto-fill</span></a>
+            <a class="dropdown-item" href="product/privacy-vault.html"><strong>Privacy &amp; Zero-Cloud Vault</strong><span>Offline by default, Face ID / Touch ID &amp; AES-256</span></a>
+            <a class="dropdown-item" href="product/automation-power.html"><strong>Power Users &amp; Automation</strong><span>Formulas, relational links, Shortcuts &amp; local API</span></a>
+            <a class="dropdown-item" href="product/inventory-assets.html"><strong>Home &amp; Studio Inventory</strong><span>Serial numbers, warranties &amp; insurance rollups</span></a>
+          </div>
+        </div>
+        <a class="nav-link" href="pricing.html">Pricing</a>
+        <a class="nav-link" href="docs/index.html">Documentation</a>
+        <a class="nav-link" href="about.html" aria-current="page">About the Software</a>
+        <a class="nav-link" href="download.html">Downloads</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme">◐</button>
+        <a class="btn btn-primary btn-sm" href="download.html">Download Free</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" style="padding-bottom: 3rem;">
+      <div class="container">
+        <span class="eyebrow indigo">Curio 2.9 · Software &amp; Security Architecture</span>
+        <h1 class="page-title" style="margin-top: 0.9rem;">Built to outlast cloud startups.<br>Secured by verifiable mathematics.</h1>
+        <p class="lead">
+          Curio is a clean-room native Swift 6 application built exclusively on Apple system frameworks and SQLite3. We operate zero user accounts, zero cloud databases, and zero telemetry servers — so your collections remain fast, private, and yours decades from now.
+        </p>
+        <div class="crypto-badge-row" style="justify-content: center;">
+          <span class="crypto-badge">Swift 6 Strict Concurrency</span>
+          <span class="crypto-badge">SQLite3 + FTS5 + PRAGMA secure_delete</span>
+          <span class="crypto-badge">XWingMLKEM768X25519 PQ-KEM</span>
+          <span class="crypto-badge">AES-256-GCM + HKDF-SHA256</span>
+          <span class="crypto-badge">0 Third-Party SDKs</span>
+        </div>
+
+        <div class="window-frame">
+          <img src="assets/screens/mac-ios-ecosystem.png" width="1220" height="640" alt="Curio 2.6 running natively across macOS and iOS with shared CurioCore SQLite engine">
+        </div>
+      </div>
+    </section>
+
+    <section id="engine" class="section" aria-labelledby="engine-heading">
+      <div class="container">
+        <div class="section-header">
+          <span class="eyebrow">1 · Shared Multiplatform Core (<code>CurioCore</code>)</span>
+          <h2 id="engine-heading" class="section-title" style="margin-top: 0.75rem;">One deterministic engine across Mac, iPhone, and iPad.</h2>
+          <p>Instead of wrapping a web view or Electron runtime, Curio compiles to native Apple Silicon machine code with shared persistence, indexing, and cryptography across macOS 15+, iOS 18+, and iPadOS 18+.</p>
+        </div>
+
+        <div class="grid-3">
+          <div class="card">
+            <div class="icon-badge">⛁</div>
+            <h3 class="card-title">Normalized SQLite3 + FTS5</h3>
+            <p>Typed attributes live in composite B-tree indexed tables alongside a normalized <code>document_links</code> relational graph and an FTS5 prefix index for sub-millisecond search across tens of thousands of items.</p>
+          </div>
+          <div class="card">
+            <div class="icon-badge indigo">ƒ</div>
+            <h3 class="card-title">Non-<code>eval</code> AST Formula Engine</h3>
+            <p>Formulas parse into a strongly typed Abstract Syntax Tree supporting cross-collection dot-notation (<code>{Link.Field}</code>), cycle guards, date diffs, and <code>LINK_SUM</code> / <code>LINK_AVG</code> rollups without dynamic code execution.</p>
+          </div>
+          <div class="card">
+            <div class="icon-badge warm">◈</div>
+            <h3 class="card-title">Liquid Glass Without Blur Stacking</h3>
+            <p>Curio strictly separates the floating functional Liquid Glass control layer from elevated semantic content cards — maintaining crisp legibility, 120Hz scrolling, and full <code>Reduce Transparency</code> support.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="vault-architecture" class="section" aria-labelledby="vault-heading">
+      <div class="container">
+        <div class="split-row">
+          <div>
+            <span class="eyebrow green">2 · Network Lockdown &amp; At-Rest Vaults</span>
+            <h2 id="vault-heading" class="section-title" style="margin-top: 0.75rem;">Offline Mode ON by default. True disk-level vault encryption.</h2>
+            <p style="color: var(--text-secondary); margin-top: 0.75rem;">
+              Most “local” apps still open sockets on launch for feature flags, crash analytics, or account pings. Curio’s <code>NetworkBoundaryGuard.secureFetch</code> blocks all outbound DNS and HTTPS traffic out of the box — verified as <strong>0 packets</strong> in Little Snitch and LuLu until you explicitly opt in to Online Catalog Auto-Fill.
+            </p>
+            <ul class="check-list">
+              <li><strong>True Cryptographic Collection Locks:</strong> Locking a collection encrypts every field row (<code>value_tag = 'vault_enc'</code>) with <code>AES-256-GCM</code> binding <code>collectionID:fieldID</code> as AAD, purges plaintext tokens from <code>documents_fts</code>, and encrypts attached <code>MediaVault</code> images (<code>CURIOENC</code>) on disk.</li>
+              <li><strong>28-Character Crockford Decryption Key:</strong> Hardware-protected in <code>ThisDeviceOnly</code> Keychain with Touch ID / Face ID Secure Enclave unwrap — zero keys ever stored by Curio.</li>
+              <li><strong>600,000-Round <code>PBKDF2-HMAC-SHA256</code> RAM-Only Passphrase:</strong> Optional compelled-biometric defense where derived keys live strictly in active memory and are zeroed immediately on lock, sleep, or <code>⌃⌘L</code>.</li>
+              <li><strong>Forensic Hygiene:</strong> SQLite <code>PRAGMA secure_delete = ON</code> zeroes deleted documents on disk; photo imports strip GPS coordinates, camera serials, and EXIF timestamps; copied secrets auto-expire from the clipboard after 30 seconds; and <code>.curioarchive</code> backups use <code>LZFSE</code> + <code>AES-256-GCM</code>.</li>
+            </ul>
+          </div>
+          <div class="window-frame" style="margin-top: 0;">
+            <img src="assets/screens/privacy-vault.png" width="1220" height="640" loading="lazy" alt="Curio Privacy and Security settings showing Offline Mode, 28-character Decryption Key, and Vault controls">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="sync-architecture" class="section" aria-labelledby="sync-heading">
+      <div class="container">
+        <div class="split-row reverse">
+          <div class="window-frame" style="margin-top: 0;">
+            <img src="assets/screens/qr-sync-safety.png" width="1220" height="640" loading="lazy" alt="Curio Linked Devices QR pairing and 60-digit Safety Number verification sheet">
+          </div>
+          <div>
+            <span class="eyebrow indigo">3 · Signal-Inspired Post-Quantum Sync (<code>SignalSyncEngine</code>)</span>
+            <h2 id="sync-heading" class="section-title" style="margin-top: 0.75rem;">How Mac, iPhone &amp; iPad sync with zero cloud trust.</h2>
+            <p style="color: var(--text-secondary); margin-top: 0.75rem;">
+              Syncing between desktop and mobile usually forces a trade-off: hand your database to a vendor’s cloud or give up multi-device continuity. Curio 2.6 solves this with a peer-authenticated, post-quantum hybrid cryptographic protocol modeled on Signal’s security principles.
+            </p>
+            <div class="safety-number-card" style="margin-top: 1.25rem;" aria-label="Example 60-digit Safety Number">
+              <div style="display: flex; justify-content: space-between; font-size: 0.74rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.06em;">
+                <span>60-Digit Safety Number · 5,200× SHA-512</span>
+                <span style="color: #34c759;">● Verified</span>
+              </div>
+              <div class="safety-number-grid">
+                <span>48291</span><span>03948</span><span>77120</span><span>59304</span>
+                <span>11842</span><span>90451</span><span>62839</span><span>34012</span>
+                <span>85710</span><span>29483</span><span>50192</span><span>76438</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-3" style="margin-top: 2.5rem;">
+          <div class="card">
+            <h3 class="card-title">Per-Device Hybrid PQ Identities</h3>
+            <p>Every Mac, iPhone, and iPad generates its own non-exportable <code>Curve25519</code> (<code>Ed25519</code>) signing key and Apple CryptoKit <code>XWingMLKEM768X25519</code> hybrid post-quantum KEM key (<code>ML-KEM-768</code> + <code>X25519</code>) inside <code>ThisDeviceOnly</code> Keychain. Long-term device identity keys are never copied over any network.</p>
+          </div>
+          <div class="card">
+            <h3 class="card-title">Optical QR Handshake &amp; Epoch Rotation</h3>
+            <p>Scanning a live <code>curio-pair://v1</code> QR code binds an optical proof token and establishes a quantum-resistant root secret. Selecting <strong>Unlink Device</strong> inside a peer’s Device Details page immediately increments the group epoch and performs fresh post-quantum KEM re-encapsulation to remaining peers.</p>
+          </div>
+          <div class="card">
+            <h3 class="card-title">Forward-Secret Hash Ratchet</h3>
+            <p>Each outgoing change batch advances an <code>HKDF-SHA256</code> symmetric chain ratchet to derive a single-use 256-bit message key and immediately zeroes the predecessor key — ensuring past sync batches stay undecipherable even if future state is compromised.</p>
+          </div>
+          <div class="card">
+            <h3 class="card-title">Fixed-Bucket Padded Sealed Envelopes</h3>
+            <p>Payloads are compressed with <code>LZFSE</code>, padded with CSPRNG bytes to fixed <strong><code>4 KB</code>, <code>64 KB</code>, or <code>1 MB</code></strong> buckets, sealed with <code>AES-256-GCM</code>, and written under blinded <code>HMAC-SHA256</code> filenames so passive observers cannot infer collection names or document counts.</p>
+          </div>
+          <div class="card">
+            <h3 class="card-title">Per-Field HLC Smart Merge &amp; <code>localOnly</code></h3>
+            <p>SQLite’s <code>field_hlc</code> table tracks Hybrid Logical Clocks per individual field: editing <em>Rating</em> on iPhone and <em>Location</em> on Mac while both are offline merges both edits cleanly, while concurrent Long Notes preserve a <code>[Synced Conflict Copy]</code>. Any collection can also be marked <strong>“Keep on This Device Only”</strong> (<code>localOnly</code>).</p>
+          </div>
+          <div class="card">
+            <h3 class="card-title">3 Zero-Knowledge Transports (Incl. iCloud Relay)</h3>
+            <p>Sync directly over LAN/Hotspot via Bonjour <code>_curiosync._tcp</code> (permitted while Offline Mode is ON), enable 1-click <strong>Encrypted iCloud Relay</strong> (<code>ZeroKnowledgeiCloudRelay</code> storing strictly QR-keyed <code>4 KB</code>/<code>64 KB</code>/<code>1 MB</code> padded ciphertext in private CloudKit or <code>CurioEncryptedRelay</code> with zero titles or schemas), or choose a custom <strong>Blind Mailbox folder</strong> (Proton Drive, Syncthing, Dropbox, NAS).</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="diagnostics" class="section" aria-labelledby="diagnostics-heading">
+      <div class="container">
+        <div class="split-row">
+          <div>
+            <span class="eyebrow amber">4 · Zero-Telemetry Human-Inspectable Diagnostics</span>
+            <h2 id="diagnostics-heading" class="section-title" style="margin-top: 0.75rem;">Crash &amp; hang diagnostics you read first — never phoned home.</h2>
+            <p style="color: var(--text-secondary); margin-top: 0.75rem;">
+              Third-party crash SDKs silently upload stack traces, device identifiers, and memory breadcrumbs to external servers. Curio contains zero crash-reporting or analytics SDKs. Instead, <code>ZeroTelemetryDiagnostics</code> subscribes locally to Apple’s system <code>MetricKit</code> (<code>MXMetricManager</code>) and passes every entry through a deterministic sanitizer before writing to a tiny local ring buffer:
+            </p>
+            <ul class="check-list">
+              <li><code>DiagnosticSanitizer</code> automatically redacts 28-character Crockford Decryption Keys, <code>Bearer</code>/API tokens, email addresses, UUIDs, macOS/iOS filesystem paths (including paths with spaces), and double-quoted document or collection titles.</li>
+              <li>Nothing is ever uploaded automatically — open <strong>Settings → Privacy &amp; Security → Local Diagnostics → Inspect…</strong> to read the exact plain-text report line-by-line before choosing whether to copy or clear it.</li>
+            </ul>
+          </div>
+          <div>
+            <pre class="code-block"><code># Example Human-Inspectable Local Diagnostic Entry
+# (Generated on-device; 0 bytes ever transmitted)
+
+[2026-11-14T18:14:02Z] [INFO] [SyncEngine:PQ_EPOCH_OK]
+Peer handshake verified (XWingMLKEM768X25519, epoch 2).
+Mailbox path: &lt;local-path&gt;
+Collection title: "&lt;redacted&gt;"
+Peer ID: &lt;uuid&gt; · Decryption key: &lt;redacted-decryption-key&gt;</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="verify" class="section" aria-labelledby="verify-heading">
+      <div class="container">
+        <div class="section-header">
+          <span class="eyebrow green">5 · Don’t Trust — Verify</span>
+          <h2 id="verify-heading" class="section-title" style="margin-top: 0.75rem;">Audit Curio on your own Mac in 30 seconds.</h2>
+          <p>Every privacy and cryptographic guarantee in Curio 2.6 can be verified directly from macOS Terminal without trusting marketing claims.</p>
+        </div>
+
+        <pre class="code-block"><code># 1. Confirm Developer ID signature &amp; Hardened Runtime
+codesign --verify --deep --strict --verbose=2 /Applications/Curio.app
+
+# 2. Verify zero third-party analytics, crash, or network SDKs are linked
+otool -L /Applications/Curio.app/Contents/MacOS/Curio
+
+# 3. Confirm SQLite secure_delete is active (overwrites deleted rows with zeroes)
+sqlite3 ~/Library/Application\ Support/Curio/curio.sqlite "PRAGMA secure_delete;"
+# Output: 1
+
+# 4. Verify locked collection values are encrypted (AES-256-GCM 'vault_enc') &amp; FTS5 is purged
+sqlite3 ~/Library/Application\ Support/Curio/curio.sqlite \
+  "SELECT value_tag, length(secret_blob) FROM document_values WHERE value_tag = 'vault_enc' LIMIT 5;"</code></pre>
+
+        <div style="display: flex; gap: 0.8rem; flex-wrap: wrap; margin-top: 1.75rem;">
+          <a class="btn btn-primary" href="download.html">Download Curio 2.6 Free</a>
+          <a class="btn btn-secondary" href="docs/index.html#device-sync">Read Full Sync &amp; Vault Documentation</a>
+          <a class="btn btn-secondary" href="privacy.html">Read Privacy Policy</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-col">
+          <a class="brand-link" href="index.html">
+            <img src="assets/app-icon.png" alt="Curio icon" width="28" height="28">
+            <span>Curio</span>
+          </a>
+          <p style="margin-top: 0.75rem; max-width: 21rem;">
+            Clean-room native personal database &amp; collection manager for Mac, iPhone, and iPad. Local SQLite, post-quantum QR sync, zero subscriptions.
+          </p>
+        </div>
+        <div class="footer-col">
+          <h4>Product Pages</h4>
+          <ul>
+            <li><a href="product/ios-sync.html">iPhone, iPad &amp; Encrypted Sync</a></li>
+            <li><a href="product/collectors.html">Collectors &amp; Media</a></li>
+            <li><a href="product/privacy-vault.html">Privacy &amp; Zero-Cloud</a></li>
+            <li><a href="product/automation-power.html">Power &amp; Automation</a></li>
+            <li><a href="product/inventory-assets.html">Home &amp; Studio Inventory</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Resources</h4>
+          <ul>
+            <li><a href="download.html">Downloads &amp; SHA-256</a></li>
+            <li><a href="pricing.html">Universal Pricing</a></li>
+            <li><a href="docs/index.html">Documentation (2.9)</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Legal &amp; Trust</h4>
+          <ul>
+            <li><a href="privacy.html">Privacy Policy</a></li>
+            <li><a href="terms.html">Terms of Use &amp; License</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>Copyright © 2026 Curio · Built with Swift 6, SwiftUI, SQLite3 &amp; Apple CryptoKit.</span>
+        <span>v2.9.0 (Build 19) · <code>com.curiodb.app</code></span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/app.js"></script>
+</body>
+</html>

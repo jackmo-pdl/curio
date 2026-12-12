@@ -26,6 +26,7 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>curio</string>
+				<string>curio-pair</string>
 			</array>
 		</dict>
 	</array>
@@ -35,7 +36,13 @@
 	<false/>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.productivity</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_curiosync._tcp</string>
+	</array>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Curio uses Touch ID to unlock private collections and reveal encrypted secret fields.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Curio uses your local Wi-Fi or Personal Hotspot to sync end-to-end encrypted collections directly between your Mac, iPhone, and iPad without cloud servers.</string>
 </dict>
 </plist>

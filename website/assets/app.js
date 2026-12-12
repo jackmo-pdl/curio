@@ -133,7 +133,7 @@
       } catch (_) {
         if (statusEl) {
           statusEl.innerHTML =
-            "<strong>Checkout Ready to Connect:</strong> Deploy <code>website/workers/stripe-license-worker.js</code> with your <code>STRIPE_SECRET_KEY</code> and <code>CURIO_LICENSE_PRIVATE_KEY</code> to redirect straight to Stripe Checkout ($12.99 once) and auto-deliver signed <code>CURIO1-…</code> keys + <code>curio://activate?license=…</code> 1-click links.";
+            "<strong>Checkout Ready to Connect:</strong> Deploy <code>website/workers/stripe-license-worker.js</code> with your <code>STRIPE_SECRET_KEY</code> and <code>CURIO_LICENSE_PRIVATE_KEY</code> to redirect straight to Stripe Checkout ($12.99 once) and auto-deliver signed <code>CURIO1.…</code> keys + <code>curio://activate?license=…</code> 1-click links.";
         }
       }
     });

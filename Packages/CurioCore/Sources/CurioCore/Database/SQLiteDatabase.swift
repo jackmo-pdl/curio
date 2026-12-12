@@ -19,10 +19,50 @@ public enum CurioDatabaseError: LocalizedError, Sendable {
 
 private let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
-/// Normalized SQLite3 + FTS5 + Cross-Document Graph persistence engine (`CKSyncEngine`-ready).
+public struct SyncChangeRecord: Codable, Hashable, Sendable {
+    public var seq: Int64
+    public var entityType: String
+    public var entityID: UUID
+    public var operation: String
+    public var changedAt: Date
+
+    public init(seq: Int64, entityType: String, entityID: UUID, operation: String, changedAt: Date) {
+        self.seq = seq
+        self.entityType = entityType
+        self.entityID = entityID
+        self.operation = operation
+        self.changedAt = changedAt
+    }
+}
+
+/// Monotonic Hybrid Logical Clock stamp `(physicalMillis, counter, deviceID)` for deterministic per-field conflict resolution.
+public struct FieldHLCStamp: Codable, Hashable, Sendable, Comparable {
+    public var physicalMillis: Int64
+    public var counter: Int32
+    public var deviceID: String
+
+    public init(physicalMillis: Int64, counter: Int32 = 0, deviceID: String) {
+        self.physicalMillis = physicalMillis
+        self.counter = counter
+        self.deviceID = deviceID
+    }
+
+    public static func < (lhs: FieldHLCStamp, rhs: FieldHLCStamp) -> Bool {
+        if lhs.physicalMillis != rhs.physicalMillis {
+            return lhs.physicalMillis < rhs.physicalMillis
+        }
+        if lhs.counter != rhs.counter {
+            return lhs.counter < rhs.counter
+        }
+        return lhs.deviceID < rhs.deviceID
+    }
+}
+
+/// Normalized SQLite3 + FTS5 + Cross-Document Graph persistence engine (`CKSyncEngine` & Signal-Sync ready).
 public final class CurioDatabase: @unchecked Sendable {
     private let queue = DispatchQueue(label: "com.curiodb.sqlite.serial", qos: .userInitiated)
     private var db: OpaquePointer?
+    private var suppressChangeLog: Bool = false
     public let databaseURL: URL
     public let vaultCipher: VaultRecordCipherProtocol?
 
@@ -87,7 +127,129 @@ public final class CurioDatabase: @unchecked Sendable {
                     bindings: [.int(3), .double(Date().timeIntervalSince1970)]
                 )
             }
+            if currentVersion < 4 {
+                try applyMigrationV4()
+                try runPrepared(
+                    "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?);",
+                    bindings: [.int(4), .double(Date().timeIntervalSince1970)]
+                )
+            }
+            if currentVersion < 5 {
+                try applyMigrationV5()
+                try runPrepared(
+                    "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?);",
+                    bindings: [.int(5), .double(Date().timeIntervalSince1970)]
+                )
+            }
+            if currentVersion < 6 {
+                try applyMigrationV6()
+                try runPrepared(
+                    "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?);",
+                    bindings: [.int(6), .double(Date().timeIntervalSince1970)]
+                )
+            }
+            if currentVersion < 7 {
+                try applyMigrationV7()
+                try runPrepared(
+                    "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?);",
+                    bindings: [.int(7), .double(Date().timeIntervalSince1970)]
+                )
+            }
+            if currentVersion < 8 {
+                try applyMigrationV8()
+                try runPrepared(
+                    "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?);",
+                    bindings: [.int(8), .double(Date().timeIntervalSince1970)]
+                )
+            }
         }
+    }
+
+    private func applyMigrationV8() throws {
+        let hasCollectionsTable = try querySingleInt(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'collections';"
+        ) > 0
+        guard hasCollectionsTable else { return }
+
+        var existingColumns = Set<String>()
+        try queryPrepared("PRAGMA table_info(collections);") { stmt in
+            if let colName = colText(stmt, 1) {
+                existingColumns.insert(colName)
+            }
+        }
+        if !existingColumns.contains("item_singular_name") {
+            try execRaw("ALTER TABLE collections ADD COLUMN item_singular_name TEXT;")
+        }
+        if !existingColumns.contains("item_plural_name") {
+            try execRaw("ALTER TABLE collections ADD COLUMN item_plural_name TEXT;")
+        }
+    }
+
+    private func applyMigrationV7() throws {
+        let hasFieldsTable = try querySingleInt(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'fields';"
+        ) > 0
+        guard hasFieldsTable else { return }
+
+        let decoder = JSONDecoder()
+        let encoder = JSONEncoder()
+        var updates: [(id: String, blob: Data)] = []
+
+        try queryPrepared("SELECT id, kind, config_json FROM fields;") { stmt in
+            guard let idStr = colText(stmt, 0),
+                  let kindStr = colText(stmt, 1) else { return }
+            var cfg = colBlob(stmt, 2).flatMap { try? decoder.decode(FieldConfiguration.self, from: $0) } ?? FieldConfiguration()
+            let isImageCapable = (kindStr == FieldKind.image.rawValue)
+                || (kindStr == FieldKind.group.rawValue && cfg.groupItemKind == .image)
+            if isImageCapable && !cfg.allowWebImageSearch {
+                cfg.allowWebImageSearch = true
+                if let encoded = try? encoder.encode(cfg) {
+                    updates.append((idStr, encoded))
+                }
+            }
+        }
+
+        for item in updates {
+            try runPrepared(
+                "UPDATE fields SET config_json = ? WHERE id = ?;",
+                bindings: [.blob(item.blob), .text(item.id)]
+            )
+        }
+    }
+
+    private func applyMigrationV6() throws {
+        try execRaw("""
+        ALTER TABLE collections ADD COLUMN container_kind TEXT NOT NULL DEFAULT 'collection';
+        ALTER TABLE collections ADD COLUMN shows_icon INTEGER NOT NULL DEFAULT 1;
+        """)
+    }
+
+    private func applyMigrationV5() throws {
+        try execRaw("""
+        ALTER TABLE collections ADD COLUMN shortcuts_policy TEXT NOT NULL DEFAULT 'allowed';
+        ALTER TABLE collections ADD COLUMN shortcuts_alias_code TEXT NOT NULL DEFAULT '';
+        UPDATE collections
+           SET shortcuts_alias_code = 'CUR-' || UPPER(SUBSTR(id, 1, 4))
+         WHERE shortcuts_alias_code = '';
+        """)
+    }
+
+    private func applyMigrationV4() throws {
+        try execRaw("""
+        ALTER TABLE collections ADD COLUMN local_only INTEGER NOT NULL DEFAULT 0;
+
+        CREATE TABLE IF NOT EXISTS field_hlc (
+            doc_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+            field_id TEXT NOT NULL,
+            physical_ms INTEGER NOT NULL,
+            counter INTEGER NOT NULL DEFAULT 0,
+            device_id TEXT NOT NULL,
+            PRIMARY KEY (doc_id, field_id)
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_field_hlc_doc
+            ON field_hlc(doc_id);
+        """)
     }
 
     private func applyMigrationV3() throws {
@@ -249,7 +411,9 @@ public final class CurioDatabase: @unchecked Sendable {
                 SELECT id, parent_id, name, subtitle, icon_name, accent_hex, is_locked,
                        default_layout, catalog_category, custom_catalog_json, sort_order, created_at, updated_at,
                        show_summary_ribbon, show_item_count_summary,
-                       summary_entries_json, summary_pinned_bottom, grouping_mode, autofill_enabled
+                       summary_entries_json, summary_pinned_bottom, grouping_mode, autofill_enabled, local_only,
+                       shortcuts_policy, shortcuts_alias_code, container_kind, shows_icon,
+                       item_singular_name, item_plural_name
                 FROM collections
                 ORDER BY sort_order ASC, created_at ASC;
                 """
@@ -277,16 +441,27 @@ public final class CurioDatabase: @unchecked Sendable {
                 let summaryPinnedToBottom = sqlite3_column_int64(stmt, 16) != 0
                 let groupingMode = CollectionGroupingMode(rawValue: colText(stmt, 17) ?? "dividers") ?? .dividers
                 let autoFillEnabled = sqlite3_column_int64(stmt, 18) != 0
+                let localOnly = sqlite3_column_int64(stmt, 19) != 0
+                let shortcutsPolicy = CollectionShortcutsPolicy(rawValue: colText(stmt, 20) ?? "allowed") ?? .allowed
+                let rawAlias = colText(stmt, 21)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let shortcutsAliasCode = rawAlias.isEmpty ? CollectionSchema.defaultShortcutsAliasCode(for: id) : rawAlias
+                let containerKind = CollectionContainerKind(rawValue: colText(stmt, 22) ?? "collection") ?? .collection
+                let showsIcon = sqlite3_column_type(stmt, 23) == SQLITE_NULL ? true : (sqlite3_column_int64(stmt, 23) != 0)
+                let itemSingularName = colText(stmt, 24)
+                let itemPluralName = colText(stmt, 25)
 
                 items.append(
                     CollectionSchema(
                         id: id,
                         parentID: parentID,
+                        containerKind: containerKind,
                         name: name,
                         subtitle: subtitle,
                         iconName: iconName,
+                        showsIcon: showsIcon,
                         accentHex: accentHex,
                         isLocked: isLocked,
+                        localOnly: localOnly,
                         defaultLayout: layout,
                         catalogCategory: cat,
                         autoFillEnabled: autoFillEnabled,
@@ -298,7 +473,11 @@ public final class CurioDatabase: @unchecked Sendable {
                         groupingMode: groupingMode,
                         sortOrder: sortOrder,
                         createdAt: createdAt,
-                        updatedAt: updatedAt
+                        updatedAt: updatedAt,
+                        shortcutsPolicy: shortcutsPolicy,
+                        shortcutsAliasCode: shortcutsAliasCode,
+                        itemSingularName: itemSingularName,
+                        itemPluralName: itemPluralName
                     )
                 )
             }
@@ -311,6 +490,11 @@ public final class CurioDatabase: @unchecked Sendable {
             let encoder = JSONEncoder()
             let customBlob = try collection.customCatalogConfig.map { try encoder.encode($0) }
             let summaryBlob = try encoder.encode(collection.summaryEntries)
+            let resolvedAlias = collection.shortcutsAliasCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ? CollectionSchema.defaultShortcutsAliasCode(for: collection.id)
+                : collection.shortcutsAliasCode.trimmingCharacters(in: .whitespacesAndNewlines)
+            let cleanedSingular = collection.itemSingularName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let cleanedPlural = collection.itemPluralName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             try inTransaction {
                 try runPrepared(
                     """
@@ -318,8 +502,10 @@ public final class CurioDatabase: @unchecked Sendable {
                         id, parent_id, name, subtitle, icon_name, accent_hex, is_locked,
                         default_layout, catalog_category, custom_catalog_json, sort_order, created_at, updated_at,
                         show_summary_ribbon, show_item_count_summary,
-                        summary_entries_json, summary_pinned_bottom, grouping_mode, autofill_enabled
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        summary_entries_json, summary_pinned_bottom, grouping_mode, autofill_enabled, local_only,
+                        shortcuts_policy, shortcuts_alias_code, container_kind, shows_icon,
+                        item_singular_name, item_plural_name
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(id) DO UPDATE SET
                         parent_id = excluded.parent_id,
                         name = excluded.name,
@@ -337,7 +523,14 @@ public final class CurioDatabase: @unchecked Sendable {
                         summary_entries_json = excluded.summary_entries_json,
                         summary_pinned_bottom = excluded.summary_pinned_bottom,
                         grouping_mode = excluded.grouping_mode,
-                        autofill_enabled = excluded.autofill_enabled;
+                        autofill_enabled = excluded.autofill_enabled,
+                        local_only = excluded.local_only,
+                        shortcuts_policy = excluded.shortcuts_policy,
+                        shortcuts_alias_code = excluded.shortcuts_alias_code,
+                        container_kind = excluded.container_kind,
+                        shows_icon = excluded.shows_icon,
+                        item_singular_name = excluded.item_singular_name,
+                        item_plural_name = excluded.item_plural_name;
                     """,
                     bindings: [
                         .text(collection.id.uuidString),
@@ -358,7 +551,14 @@ public final class CurioDatabase: @unchecked Sendable {
                         .blob(summaryBlob),
                         .int(collection.summaryPinnedToBottom ? 1 : 0),
                         .text(collection.groupingMode.rawValue),
-                        .int(collection.autoFillEnabled ? 1 : 0)
+                        .int(collection.autoFillEnabled ? 1 : 0),
+                        .int(collection.localOnly ? 1 : 0),
+                        .text(collection.shortcutsPolicy.rawValue),
+                        .text(resolvedAlias),
+                        .text(collection.containerKind.rawValue),
+                        .int(collection.showsIcon ? 1 : 0),
+                        cleanedSingular.isEmpty ? .null : .text(cleanedSingular),
+                        cleanedPlural.isEmpty ? .null : .text(cleanedPlural)
                     ]
                 )
 
@@ -544,20 +744,26 @@ public final class CurioDatabase: @unchecked Sendable {
 
     public func upsertSavedView(_ view: SavedViewDefinition) throws {
         try queue.sync {
-            let blob = try JSONEncoder().encode(view)
-            try runPrepared(
-                """
-                INSERT INTO saved_views (id, collection_id, payload_json) VALUES (?, ?, ?)
-                ON CONFLICT(id) DO UPDATE SET payload_json = excluded.payload_json;
-                """,
-                bindings: [.text(view.id.uuidString), .text(view.collectionID.uuidString), .blob(blob)]
-            )
+            try inTransaction {
+                let blob = try JSONEncoder().encode(view)
+                try runPrepared(
+                    """
+                    INSERT INTO saved_views (id, collection_id, payload_json) VALUES (?, ?, ?)
+                    ON CONFLICT(id) DO UPDATE SET payload_json = excluded.payload_json;
+                    """,
+                    bindings: [.text(view.id.uuidString), .text(view.collectionID.uuidString), .blob(blob)]
+                )
+                try recordChangeLog(entityType: "saved_view", entityID: view.id, op: "upsert")
+            }
         }
     }
 
     public func deleteSavedView(id: UUID) throws {
         try queue.sync {
-            try runPrepared("DELETE FROM saved_views WHERE id = ?;", bindings: [.text(id.uuidString)])
+            try inTransaction {
+                try runPrepared("DELETE FROM saved_views WHERE id = ?;", bindings: [.text(id.uuidString)])
+                try recordChangeLog(entityType: "saved_view", entityID: id, op: "delete")
+            }
         }
     }
 
@@ -700,6 +906,13 @@ public final class CurioDatabase: @unchecked Sendable {
                             try insertLinkIfTargetExists(sourceID: document.id, fieldID: fieldID, targetID: targetID, position: idx)
                         }
                     default:
+                        if case .group(let groupItems) = val {
+                            for (idx, gItem) in groupItems.enumerated() {
+                                if case .documentRef(let targetID) = gItem {
+                                    try insertLinkIfTargetExists(sourceID: document.id, fieldID: fieldID, targetID: targetID, position: idx)
+                                }
+                            }
+                        }
                         if collectionIsLocked, let cipher = vaultCipher {
                             let plainJSON = try encoder.encode(val)
                             let sealedBlob = try cipher.encryptRecordValue(
@@ -736,10 +949,18 @@ public final class CurioDatabase: @unchecked Sendable {
                                     encoded.blob.map { .blob($0) } ?? .null
                                 ]
                             )
-                            // Index only non-secret text/tags into FTS5
-                            if case .secret = val {
-                                // Strictly excluded from FTS5!
-                            } else {
+                            // Index only non-secret text/tags/group items into FTS5
+                            switch val {
+                            case .secret:
+                                break // Strictly excluded from FTS5!
+                            case .group(let items):
+                                for item in items {
+                                    if case .secret = item { continue }
+                                    if case .documentRef = item { continue }
+                                    let s = item.stringValue
+                                    if !s.isEmpty { searchableChunks.append(s) }
+                                }
+                            default:
                                 let s = val.stringValue
                                 if !s.isEmpty { searchableChunks.append(s) }
                             }
@@ -869,6 +1090,21 @@ public final class CurioDatabase: @unchecked Sendable {
             return EncodedValueRow(tag: "media", text: ref.originalFilename, blob: try encoder.encode(ref))
         case .secret(let env):
             return EncodedValueRow(tag: "secret", blob: try encoder.encode(env))
+        case .group(let items):
+            let nonSecretText = items
+                .compactMap { item -> String? in
+                    if case .secret = item { return nil }
+                    if case .documentRef = item { return nil }
+                    let s = item.stringValue
+                    return s.isEmpty ? nil : s
+                }
+                .joined(separator: " • ")
+            return EncodedValueRow(
+                tag: "group",
+                text: nonSecretText.isEmpty ? nil : nonSecretText,
+                num: val.numericValue,
+                blob: try encoder.encode(items)
+            )
         case .documentRef, .documentRefs:
             return EncodedValueRow(tag: "empty")
         }
@@ -905,6 +1141,11 @@ public final class CurioDatabase: @unchecked Sendable {
         case "secret":
             if let blob = colBlob(stmt, 6), let env = try? decoder.decode(EncryptedSecretEnvelope.self, from: blob) {
                 return .secret(env)
+            }
+            return .empty
+        case "group":
+            if let blob = colBlob(stmt, 6), let items = try? decoder.decode([FieldValue].self, from: blob) {
+                return .group(items)
             }
             return .empty
         default:
@@ -948,7 +1189,91 @@ public final class CurioDatabase: @unchecked Sendable {
         return fields
     }
 
+    // MARK: - Sync Change Log & Hybrid Logical Clock (HLC) Persistence
+
+    public func maxChangeLogSequence() throws -> Int64 {
+        try queue.sync {
+            Int64(try querySingleInt("SELECT COALESCE(MAX(seq), 0) FROM sync_change_log;"))
+        }
+    }
+
+    public func fetchChangeLogEntries(afterSeq: Int64) throws -> [SyncChangeRecord] {
+        try queue.sync {
+            var rows: [SyncChangeRecord] = []
+            try queryPrepared(
+                """
+                SELECT seq, entity_type, entity_id, operation, changed_at
+                FROM sync_change_log
+                WHERE seq > ?
+                ORDER BY seq ASC;
+                """,
+                bindings: [.int(afterSeq)]
+            ) { stmt in
+                let seq = sqlite3_column_int64(stmt, 0)
+                guard let et = colText(stmt, 1),
+                      let eidStr = colText(stmt, 2),
+                      let eid = UUID(uuidString: eidStr),
+                      let op = colText(stmt, 3) else { return }
+                let dt = Date(timeIntervalSince1970: sqlite3_column_double(stmt, 4))
+                rows.append(SyncChangeRecord(seq: seq, entityType: et, entityID: eid, operation: op, changedAt: dt))
+            }
+            return rows
+        }
+    }
+
+    public func fetchFieldHLCMap(for docID: UUID) throws -> [UUID: FieldHLCStamp] {
+        try queue.sync {
+            var map: [UUID: FieldHLCStamp] = [:]
+            try queryPrepared(
+                "SELECT field_id, physical_ms, counter, device_id FROM field_hlc WHERE doc_id = ?;",
+                bindings: [.text(docID.uuidString)]
+            ) { stmt in
+                guard let fStr = colText(stmt, 0),
+                      let fid = UUID(uuidString: fStr),
+                      let dev = colText(stmt, 3) else { return }
+                let phys = sqlite3_column_int64(stmt, 1)
+                let ctr = Int32(sqlite3_column_int64(stmt, 2))
+                map[fid] = FieldHLCStamp(physicalMillis: phys, counter: ctr, deviceID: dev)
+            }
+            return map
+        }
+    }
+
+    public func upsertFieldHLCMap(_ map: [UUID: FieldHLCStamp], for docID: UUID) throws {
+        try queue.sync {
+            try inTransaction {
+                for (fid, stamp) in map {
+                    try runPrepared(
+                        """
+                        INSERT INTO field_hlc (doc_id, field_id, physical_ms, counter, device_id)
+                        VALUES (?, ?, ?, ?, ?)
+                        ON CONFLICT(doc_id, field_id) DO UPDATE SET
+                            physical_ms = excluded.physical_ms,
+                            counter = excluded.counter,
+                            device_id = excluded.device_id;
+                        """,
+                        bindings: [
+                            .text(docID.uuidString),
+                            .text(fid.uuidString),
+                            .int(stamp.physicalMillis),
+                            .int(Int64(stamp.counter)),
+                            .text(stamp.deviceID)
+                        ]
+                    )
+                }
+            }
+        }
+    }
+
+    /// Executes incoming remote sync mutations without echoing them back into `sync_change_log`.
+    public func performRemoteSyncApply(_ block: () throws -> Void) throws {
+        queue.sync { suppressChangeLog = true }
+        defer { queue.sync { suppressChangeLog = false } }
+        try block()
+    }
+
     private func recordChangeLog(entityType: String, entityID: UUID, op: String) throws {
+        guard !suppressChangeLog else { return }
         try runPrepared(
             "INSERT INTO sync_change_log (entity_type, entity_id, operation, changed_at) VALUES (?, ?, ?, ?);",
             bindings: [

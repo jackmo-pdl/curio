@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(NaturalLanguage)
+import NaturalLanguage
+#endif
 
 /// Summary/aggregation function usable in both Summary Rollup fields and Collection Summary cards.
 public enum SummaryFunction: String, Codable, CaseIterable, Sendable, Identifiable {
@@ -115,6 +118,173 @@ public struct PicklistDefinition: Codable, Hashable, Sendable, Identifiable {
     }
 }
 
+/// Repeat cardinality mode for `FieldKind.group` fields.
+public enum GroupRepeatMode: String, Codable, CaseIterable, Sendable, Identifiable {
+    case dynamic
+    case fixedCount
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .dynamic: return "User Can Add Any Number"
+        case .fixedCount: return "Fixed Number of Fields"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .dynamic:
+            return "Shows a '+ Add' button so each document can hold as many items as needed."
+        case .fixedCount:
+            return "Displays an exact number of numbered slots (#1, #2, #3…) on every document."
+        }
+    }
+}
+
+/// Combinator (`AND` vs `OR`) for visual conditional field visibility clauses.
+public enum VisibilityMatchLogic: String, Codable, CaseIterable, Sendable, Identifiable {
+    case all
+    case any
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .all: return "All conditions match (AND)"
+        case .any: return "Any condition matches (OR)"
+        }
+    }
+}
+
+/// Comparison operators for Conditional Field Visibility (`Show Only When…`).
+public enum VisibilityConditionOperator: String, Codable, CaseIterable, Sendable, Identifiable {
+    case equals
+    case notEquals
+    case contains
+    case notContains
+    case startsWith
+    case greaterThan
+    case greaterOrEqual
+    case lessThan
+    case lessOrEqual
+    case isEmpty
+    case isNotEmpty
+    case isTrue
+    case isFalse
+    case includesOption
+    case excludesOption
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .equals: return "is"
+        case .notEquals: return "is not"
+        case .contains: return "contains"
+        case .notContains: return "does not contain"
+        case .startsWith: return "starts with"
+        case .greaterThan: return ">"
+        case .greaterOrEqual: return "≥"
+        case .lessThan: return "<"
+        case .lessOrEqual: return "≤"
+        case .isEmpty: return "is empty"
+        case .isNotEmpty: return "is not empty"
+        case .isTrue: return "is checked"
+        case .isFalse: return "is unchecked"
+        case .includesOption: return "includes"
+        case .excludesOption: return "does not include"
+        }
+    }
+
+    public var requiresComparisonValue: Bool {
+        switch self {
+        case .isEmpty, .isNotEmpty, .isTrue, .isFalse:
+            return false
+        default:
+            return true
+        }
+    }
+
+    /// Returns the intuitive subset of operators tailored to a sibling source field's `FieldKind`.
+    public static func supportedOperators(for kind: FieldKind) -> [VisibilityConditionOperator] {
+        switch kind {
+        case .select:
+            return [.equals, .notEquals, .isEmpty, .isNotEmpty]
+        case .multiSelect:
+            return [.includesOption, .excludesOption, .isEmpty, .isNotEmpty]
+        case .checkbox:
+            return [.isTrue, .isFalse]
+        case .integer, .decimal, .currency, .rating, .timeInterval, .date:
+            return [.equals, .notEquals, .greaterThan, .greaterOrEqual, .lessThan, .lessOrEqual, .isEmpty, .isNotEmpty]
+        case .text, .multilineText, .codeBlock, .url, .email, .phone, .color:
+            return [.equals, .notEquals, .contains, .notContains, .startsWith, .isEmpty, .isNotEmpty]
+        case .group, .documentReference, .documents, .inverseRelationship, .image, .secret:
+            return [.isNotEmpty, .isEmpty, .contains]
+        case .formula, .summary:
+            return [.equals, .notEquals, .contains, .greaterThan, .greaterOrEqual, .lessThan, .lessOrEqual, .isEmpty, .isNotEmpty]
+        }
+    }
+}
+
+/// Single visual comparison clause inside `ConditionalVisibilityRule`.
+public struct VisibilityConditionClause: Codable, Hashable, Sendable, Identifiable {
+    public var id: UUID
+    public var sourceFieldID: UUID
+    public var op: VisibilityConditionOperator
+    public var comparisonValue: String
+
+    public init(
+        id: UUID = UUID(),
+        sourceFieldID: UUID,
+        op: VisibilityConditionOperator = .equals,
+        comparisonValue: String = ""
+    ) {
+        self.id = id
+        self.sourceFieldID = sourceFieldID
+        self.op = op
+        self.comparisonValue = comparisonValue
+    }
+}
+
+/// Authoring mode for Conditional Field Visibility (`Visual Rules` vs `Formula`).
+public enum ConditionalVisibilityMode: String, Codable, CaseIterable, Sendable, Identifiable {
+    case rules
+    case formula
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .rules: return "Visual Rules"
+        case .formula: return "Formula"
+        }
+    }
+}
+
+/// Complete per-field Conditional Visibility specification (`Show Only When…`).
+public struct ConditionalVisibilityRule: Codable, Hashable, Sendable {
+    public var isEnabled: Bool
+    public var mode: ConditionalVisibilityMode
+    public var matchLogic: VisibilityMatchLogic
+    public var clauses: [VisibilityConditionClause]
+    public var formulaCondition: String
+
+    public init(
+        isEnabled: Bool = false,
+        mode: ConditionalVisibilityMode = .rules,
+        matchLogic: VisibilityMatchLogic = .all,
+        clauses: [VisibilityConditionClause] = [],
+        formulaCondition: String = ""
+    ) {
+        self.isEnabled = isEnabled
+        self.mode = mode
+        self.matchLogic = matchLogic
+        self.clauses = clauses
+        self.formulaCondition = formulaCondition
+    }
+}
+
 /// Type-specific & presentation configuration attached to a `FieldDefinition`.
 public struct FieldConfiguration: Codable, Hashable, Sendable {
     /// Currency ISO code (e.g. "USD", "EUR") for `.currency` and numeric formulas.
@@ -151,6 +321,24 @@ public struct FieldConfiguration: Codable, Hashable, Sendable {
     public var showCaptionInList: Bool
     /// `LIST`: allows value to wrap across multiple lines in Column 2 Document List.
     public var multipleLinesInList: Bool
+    /// Enables in-app Web Image, App Icon & Brand Logo Discovery for `.image` fields (`true` by default).
+    public var allowWebImageSearch: Bool
+
+    // MARK: - Group Field & Conditional Visibility Attributes (`Curio 2.9`)
+    /// Underlying item `FieldKind` when `field.kind == .group` (defaults to `.text` when `nil`).
+    public var groupItemKind: FieldKind?
+    /// Whether the user can add any number of items (`.dynamic`) or edits an exact slot count (`.fixedCount`).
+    public var groupRepeatMode: GroupRepeatMode
+    /// Exact repeating slot count (`1...50`) when `groupRepeatMode == .fixedCount`.
+    public var groupFixedCount: Int
+    /// Optional singular label for `+ Add <Label>` buttons and numbered rows inside a `.group` field.
+    public var groupItemLabel: String?
+    /// Optional dynamic visibility rule (`Show Only When…`) evaluated live while editing and viewing documents.
+    public var conditionalVisibility: ConditionalVisibilityRule?
+    /// Default syntax language identifier for `.codeBlock` fields (e.g. `"auto"`, `"swift"`, `"sql"`, `"shell"`).
+    public var codeLanguage: String?
+    /// Shows a left monospaced line-number gutter inside `.codeBlock` cards (`true` by default).
+    public var showCodeLineNumbers: Bool
 
     public init(
         currencyCode: String? = nil,
@@ -170,7 +358,15 @@ public struct FieldConfiguration: Codable, Hashable, Sendable {
         isHiddenInDetail: Bool = false,
         hideIfEmptyInList: Bool = false,
         showCaptionInList: Bool = true,
-        multipleLinesInList: Bool = false
+        multipleLinesInList: Bool = false,
+        allowWebImageSearch: Bool = true,
+        groupItemKind: FieldKind? = nil,
+        groupRepeatMode: GroupRepeatMode = .dynamic,
+        groupFixedCount: Int = 3,
+        groupItemLabel: String? = nil,
+        conditionalVisibility: ConditionalVisibilityRule? = nil,
+        codeLanguage: String? = nil,
+        showCodeLineNumbers: Bool = true
     ) {
         self.currencyCode = currencyCode
         self.inlineOptions = inlineOptions
@@ -190,6 +386,14 @@ public struct FieldConfiguration: Codable, Hashable, Sendable {
         self.hideIfEmptyInList = hideIfEmptyInList
         self.showCaptionInList = showCaptionInList
         self.multipleLinesInList = multipleLinesInList
+        self.allowWebImageSearch = allowWebImageSearch
+        self.groupItemKind = groupItemKind
+        self.groupRepeatMode = groupRepeatMode
+        self.groupFixedCount = max(1, min(50, groupFixedCount))
+        self.groupItemLabel = groupItemLabel
+        self.conditionalVisibility = conditionalVisibility
+        self.codeLanguage = codeLanguage
+        self.showCodeLineNumbers = showCodeLineNumbers
     }
 
     enum CodingKeys: String, CodingKey {
@@ -198,6 +402,9 @@ public struct FieldConfiguration: Codable, Hashable, Sendable {
         case formulaExpression, formulaFormat, rollupLinkFieldID, rollupTargetFieldName, rollupFunction
         case addDividerAfter, sectionTitle, sectionDescription
         case isHiddenInDetail, hideIfEmptyInList, showCaptionInList, multipleLinesInList
+        case allowWebImageSearch
+        case groupItemKind, groupRepeatMode, groupFixedCount, groupItemLabel, conditionalVisibility
+        case codeLanguage, showCodeLineNumbers
     }
 
     public init(from decoder: Decoder) throws {
@@ -220,6 +427,15 @@ public struct FieldConfiguration: Codable, Hashable, Sendable {
         self.hideIfEmptyInList = try c.decodeIfPresent(Bool.self, forKey: .hideIfEmptyInList) ?? false
         self.showCaptionInList = try c.decodeIfPresent(Bool.self, forKey: .showCaptionInList) ?? true
         self.multipleLinesInList = try c.decodeIfPresent(Bool.self, forKey: .multipleLinesInList) ?? false
+        self.allowWebImageSearch = try c.decodeIfPresent(Bool.self, forKey: .allowWebImageSearch) ?? true
+        self.groupItemKind = try c.decodeIfPresent(FieldKind.self, forKey: .groupItemKind)
+        self.groupRepeatMode = try c.decodeIfPresent(GroupRepeatMode.self, forKey: .groupRepeatMode) ?? .dynamic
+        let rawFixed = try c.decodeIfPresent(Int.self, forKey: .groupFixedCount) ?? 3
+        self.groupFixedCount = max(1, min(50, rawFixed))
+        self.groupItemLabel = try c.decodeIfPresent(String.self, forKey: .groupItemLabel)
+        self.conditionalVisibility = try c.decodeIfPresent(ConditionalVisibilityRule.self, forKey: .conditionalVisibility)
+        self.codeLanguage = try c.decodeIfPresent(String.self, forKey: .codeLanguage)
+        self.showCodeLineNumbers = try c.decodeIfPresent(Bool.self, forKey: .showCodeLineNumbers) ?? true
     }
 }
 
@@ -238,6 +454,80 @@ public struct FieldDefinition: Codable, Hashable, Sendable, Identifiable {
     public var showInCard: Bool
     public var footerSummary: SummaryFunction?
     public var configuration: FieldConfiguration
+
+    /// Resolved singular item label for `FieldKind.group` buttons (e.g. `"Phone Numbers"` -> `"Phone Number"`, `"+ Add Phone Number"`).
+    public var groupSingularItemLabel: String {
+        if let custom = configuration.groupItemLabel?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !custom.isEmpty {
+            return custom
+        }
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lower = trimmed.lowercased()
+        if !trimmed.isEmpty && lower != "group" && lower != "untitled" {
+            let vowels: Set<Character> = ["a", "e", "i", "o", "u"]
+            if lower.hasSuffix("ies"), trimmed.count > 4, !lower.hasSuffix("movies"), !lower.hasSuffix("cookies"), !lower.hasSuffix("series") {
+                let beforeIES = Array(lower)[lower.count - 4]
+                if !vowels.contains(beforeIES) {
+                    return String(trimmed.dropLast(3)) + "y"
+                }
+            }
+            for esSuffix in ["ses", "xes", "zes", "ches", "shes"] where lower.hasSuffix(esSuffix) && trimmed.count > esSuffix.count + 1 {
+                return String(trimmed.dropLast(2))
+            }
+            if lower.hasSuffix("s"),
+               !lower.hasSuffix("ss"),
+               !lower.hasSuffix("us"),
+               !lower.hasSuffix("is"),
+               trimmed.count > 2 {
+                return String(trimmed.dropLast())
+            }
+            return trimmed
+        }
+        return (configuration.groupItemKind ?? .text).displayName
+    }
+
+    /// Builds a synthetic scalar `FieldDefinition` representing a single slot inside a `.group` field.
+    public func syntheticGroupItemField() -> FieldDefinition {
+        let resolvedKind: FieldKind = {
+            let k = configuration.groupItemKind ?? .text
+            return (k == .group || k.isComputed) ? .text : k
+        }()
+        return FieldDefinition(
+            id: id,
+            collectionID: collectionID,
+            name: groupSingularItemLabel,
+            kind: resolvedKind,
+            sortOrder: sortOrder,
+            configuration: configuration
+        )
+    }
+
+    /// Extracts or pre-sizes `.group([FieldValue])` items for editing (automatically padding/trimming to `groupFixedCount` in `.fixedCount` mode).
+    public func normalizedGroupItems(from rawValue: FieldValue?) -> [FieldValue] {
+        var items: [FieldValue]
+        if let rawValue {
+            switch rawValue {
+            case .group(let existing):
+                items = existing
+            case .empty:
+                items = []
+            default:
+                items = [rawValue]
+            }
+        } else {
+            items = []
+        }
+
+        if configuration.groupRepeatMode == .fixedCount {
+            let targetCount = max(1, min(50, configuration.groupFixedCount))
+            if items.count < targetCount {
+                items.append(contentsOf: Array(repeating: .empty, count: targetCount - items.count))
+            } else if items.count > targetCount {
+                items = Array(items.prefix(targetCount))
+            }
+        }
+        return items
+    }
 
     /// Maps cleanly to `Show in list` in Collections Database's `Edit field` sheet.
     public var showInList: Bool {
@@ -306,12 +596,34 @@ public enum CatalogCategory: String, Codable, CaseIterable, Sendable, Identifiab
 
     public var displayName: String {
         switch self {
-        case .books: return "Books (OpenLibrary / Google Books)"
-        case .moviesAndTV: return "Movies & TV (iTunes / TMDB)"
-        case .musicAndVinyl: return "Music & Vinyl (MusicBrainz / iTunes / Discogs)"
-        case .videoGames: return "Games & Collectibles (Wikidata)"
+        case .books: return "Books (OpenLibrary / Apple Books)"
+        case .moviesAndTV: return "Movies & TV (IMDb / TMDB)"
+        case .musicAndVinyl: return "Music & Vinyl (iTunes / MusicBrainz / Discogs)"
+        case .videoGames: return "Video Games (IMDb / Wikipedia)"
         case .generalWiki: return "Encyclopedia / General (Wikipedia)"
         case .customREST: return "Custom HTTPS JSON Endpoint"
+        }
+    }
+
+    public var shortName: String {
+        switch self {
+        case .books: return "Books"
+        case .moviesAndTV: return "IMDb · Movies & TV"
+        case .musicAndVinyl: return "Music & Vinyl"
+        case .videoGames: return "Video Games"
+        case .generalWiki: return "Wikipedia"
+        case .customREST: return "Custom API"
+        }
+    }
+
+    public var symbolName: String {
+        switch self {
+        case .books: return "book.closed"
+        case .moviesAndTV: return "film"
+        case .musicAndVinyl: return "opticaldisc"
+        case .videoGames: return "gamecontroller"
+        case .generalWiki: return "globe"
+        case .customREST: return "curlybraces"
         }
     }
 }
@@ -350,16 +662,215 @@ public struct CustomRESTCatalogConfig: Codable, Hashable, Sendable {
     }
 }
 
-/// Collection schema supporting hierarchical Sub-collections (`parentID`), Touch ID locking (`isLocked`),
-/// Grouping mode (`Dividers` / `Sections`), and customizable `SUMMARY` card (`Pin to bottom`).
+/// Per-collection Apple Shortcuts & Siri exposure policy protecting sensitive collections from iCloud Shortcut graph leakage.
+public enum CollectionShortcutsPolicy: String, Codable, CaseIterable, Sendable, Identifiable {
+    case allowed
+    case requireBiometrics
+    case disabled
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .allowed: return "Allowed"
+        case .requireBiometrics: return "Require Biometrics"
+        case .disabled: return "Hidden from Shortcuts"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .allowed:
+            return "Accessible to Shortcuts and Siri while unlocked."
+        case .requireBiometrics:
+            return "Requires Touch ID or Face ID before Shortcuts can read or edit records."
+        case .disabled:
+            return "Never exposed to Apple Shortcuts, Siri, or iCloud workflow sync."
+        }
+    }
+
+    public var symbolName: String {
+        switch self {
+        case .allowed: return "checkmark.circle"
+        case .requireBiometrics: return "touchid"
+        case .disabled: return "eye.slash"
+        }
+    }
+}
+
+/// Distinguishes structured Collections from Craft-style Notebooks and the Quick Notes inbox.
+public enum CollectionContainerKind: String, Codable, CaseIterable, Sendable, Identifiable {
+    case collection
+    case notebook
+    case quickNotesInbox
+
+    public var id: String { rawValue }
+
+    public var isNoteContainer: Bool {
+        self == .notebook || self == .quickNotesInbox
+    }
+}
+
+/// Top-level sections displayed in the customizable left sidebar.
+public enum SidebarSectionKind: String, Codable, CaseIterable, Sendable, Identifiable {
+    case pinned
+    case collections
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .pinned: return "Pinned"
+        case .collections: return "Collections"
+        }
+    }
+
+    public var symbolName: String {
+        switch self {
+        case .pinned: return "pin.fill"
+        case .collections: return "folder"
+        }
+    }
+}
+
+/// Visual layout style for the left sidebar (`Cards` inspired by Craft vs. `Classic` flat source list).
+public enum SidebarVisualStyle: String, Codable, CaseIterable, Sendable, Identifiable {
+    case cards
+    case classic
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .cards: return "Cards"
+        case .classic: return "Classic"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .cards: return "Groups Pinned and Collections into tactile rounded cards."
+        case .classic: return "Flat macOS sidebar list without section card backgrounds."
+        }
+    }
+}
+
+/// Controls how icons or minimal accent indicators appear in the left sidebar.
+public enum SidebarIconMode: String, Codable, CaseIterable, Sendable, Identifiable {
+    case containersOnly
+    case allIcons
+    case minimalDots
+    case none
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .containersOnly: return "Collections Only"
+        case .allIcons: return "All Items"
+        case .minimalDots: return "Minimal Dots"
+        case .none: return "Text Only"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .containersOnly: return "Colored icons on Collections; clean dots on Pinned preview items."
+        case .allIcons: return "Show icons across all sections and items."
+        case .minimalDots: return "Replace icons with subtle colored accent dots."
+        case .none: return "Hide all sidebar icons for pure typography."
+        }
+    }
+}
+
+public struct SidebarSectionPreference: Codable, Hashable, Sendable, Identifiable {
+    public var kind: SidebarSectionKind
+    public var isVisible: Bool
+
+    public var id: String { kind.rawValue }
+
+    public init(kind: SidebarSectionKind, isVisible: Bool = true) {
+        self.kind = kind
+        self.isVisible = isVisible
+    }
+}
+
+/// User-customizable sidebar configuration persisted locally.
+public struct SidebarCustomizationSettings: Codable, Hashable, Sendable {
+    public var visualStyle: SidebarVisualStyle
+    public var iconMode: SidebarIconMode
+    public var sections: [SidebarSectionPreference]
+    public var pinnedPreviewLimit: Int
+    public var showItemCounts: Bool
+
+    public init(
+        visualStyle: SidebarVisualStyle = .cards,
+        iconMode: SidebarIconMode = .containersOnly,
+        sections: [SidebarSectionPreference] = [
+            SidebarSectionPreference(kind: .pinned, isVisible: true),
+            SidebarSectionPreference(kind: .collections, isVisible: true)
+        ],
+        pinnedPreviewLimit: Int = 5,
+        showItemCounts: Bool = true
+    ) {
+        self.visualStyle = visualStyle
+        self.iconMode = iconMode
+        var normalized = sections
+        for required in SidebarSectionKind.allCases where !normalized.contains(where: { $0.kind == required }) {
+            normalized.append(SidebarSectionPreference(kind: required, isVisible: true))
+        }
+        self.sections = normalized
+        self.pinnedPreviewLimit = max(0, min(15, pinnedPreviewLimit))
+        self.showItemCounts = showItemCounts
+    }
+
+    private struct RawSectionEntry: Decodable {
+        var kind: String
+        var isVisible: Bool?
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case visualStyle, iconMode, sections, pinnedPreviewLimit, showItemCounts
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let style = try c.decodeIfPresent(SidebarVisualStyle.self, forKey: .visualStyle) ?? .cards
+        let mode = try c.decodeIfPresent(SidebarIconMode.self, forKey: .iconMode) ?? .containersOnly
+        let rawSections = try c.decodeIfPresent([RawSectionEntry].self, forKey: .sections) ?? []
+        var parsed: [SidebarSectionPreference] = []
+        for entry in rawSections {
+            guard let kind = SidebarSectionKind(rawValue: entry.kind),
+                  !parsed.contains(where: { $0.kind == kind }) else { continue }
+            parsed.append(SidebarSectionPreference(kind: kind, isVisible: entry.isVisible ?? true))
+        }
+        let pinLimit = try c.decodeIfPresent(Int.self, forKey: .pinnedPreviewLimit) ?? 5
+        let counts = try c.decodeIfPresent(Bool.self, forKey: .showItemCounts) ?? true
+        self.init(
+            visualStyle: style,
+            iconMode: mode,
+            sections: parsed,
+            pinnedPreviewLimit: pinLimit,
+            showItemCounts: counts
+        )
+    }
+}
+
+/// Collection schema supporting hierarchical Sub-collections (`parentID`), Craft-style Notebooks (`containerKind`),
+/// optional sidebar icons (`showsIcon`), Touch ID locking (`isLocked`), Grouping mode (`Dividers` / `Sections`),
+/// and customizable `SUMMARY` card (`Pin to bottom`).
 public struct CollectionSchema: Codable, Hashable, Sendable, Identifiable {
     public var id: UUID
     public var parentID: UUID?
+    public var containerKind: CollectionContainerKind
     public var name: String
     public var subtitle: String
     public var iconName: String
+    public var showsIcon: Bool
     public var accentHex: String
     public var isLocked: Bool
+    /// When `true`, this collection and its records/media stay strictly on this physical device and are never included in multi-device sync envelopes.
+    public var localOnly: Bool
     public var defaultLayout: ViewLayoutMode
     public var catalogCategory: CatalogCategory
     public var autoFillEnabled: Bool
@@ -372,15 +883,107 @@ public struct CollectionSchema: Codable, Hashable, Sendable, Identifiable {
     public var sortOrder: Int
     public var createdAt: Date
     public var updatedAt: Date
+    public var shortcutsPolicy: CollectionShortcutsPolicy
+    public var shortcutsAliasCode: String
+    /// Optional user-specified singular noun for items in this collection (e.g. `"subscription"`, `"book"`, `"bottle"`). When `nil`, inferred automatically on-device.
+    public var itemSingularName: String?
+    /// Optional user-specified plural noun for items in this collection (e.g. `"subscriptions"`, `"books"`, `"bottles"`). When `nil`, inferred automatically on-device.
+    public var itemPluralName: String?
+
+    public static func defaultShortcutsAliasCode(for id: UUID) -> String {
+        "CUR-" + String(id.uuidString.prefix(4)).uppercased()
+    }
+
+    /// Smart on-device singular/plural item unit inferred from the collection's name, container kind, and catalog category (zero network calls).
+    public var inferredItemUnit: (singular: String, plural: String) {
+        CollectionUnitInflector.inferUnit(
+            collectionName: name,
+            containerKind: containerKind,
+            catalogCategory: autoFillEnabled ? catalogCategory : nil
+        )
+    }
+
+    /// True when the user has explicitly customized either the singular or plural item unit.
+    public var hasCustomItemUnit: Bool {
+        let s = itemSingularName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let p = itemPluralName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return !s.isEmpty || !p.isEmpty
+    }
+
+    /// Resolved singular item noun (e.g. `"subscription"`), honoring user overrides and falling back to on-device linguistic inference.
+    public var resolvedItemSingular: String {
+        let customSingular = itemSingularName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let customPlural = itemPluralName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !customSingular.isEmpty {
+            return customSingular
+        }
+        if !customPlural.isEmpty {
+            return CollectionUnitInflector.singularizePhrase(customPlural)
+        }
+        return inferredItemUnit.singular
+    }
+
+    /// Resolved plural item noun (e.g. `"subscriptions"`), honoring user overrides and falling back to on-device linguistic inference.
+    public var resolvedItemPlural: String {
+        let customSingular = itemSingularName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let customPlural = itemPluralName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !customPlural.isEmpty {
+            return customPlural
+        }
+        if !customSingular.isEmpty {
+            return CollectionUnitInflector.pluralizePhrase(customSingular)
+        }
+        return inferredItemUnit.plural
+    }
+
+    /// Title-cased singular item noun for headers, buttons, and axis titles (e.g. `"Subscription"`).
+    public var resolvedItemSingularCapitalized: String {
+        CollectionUnitInflector.displayCapitalized(resolvedItemSingular)
+    }
+
+    /// Title-cased plural item noun for headers, KPI pills, and axis titles (e.g. `"Subscriptions"`).
+    public var resolvedItemPluralCapitalized: String {
+        CollectionUnitInflector.displayCapitalized(resolvedItemPlural)
+    }
+
+    /// Formats a count with the collection's singular or plural item noun (e.g. `"1 subscription"`, `"6 subscriptions"`).
+    public func formattedItemCount(_ count: Int, capitalized: Bool = false) -> String {
+        let unit: String
+        if count == 1 {
+            unit = capitalized ? resolvedItemSingularCapitalized : resolvedItemSingular
+        } else {
+            unit = capitalized ? resolvedItemPluralCapitalized : resolvedItemPlural
+        }
+        return "\(count) \(unit)"
+    }
+
+    /// Protects locked and `localOnly` collections from iCloud Shortcuts by default unless `.requireBiometrics` was explicitly selected.
+    public var effectiveShortcutsPolicy: CollectionShortcutsPolicy {
+        if (isLocked || localOnly) && shortcutsPolicy == .allowed {
+            return .disabled
+        }
+        return shortcutsPolicy
+    }
+
+    /// Returns the opaque `CUR-XXXX` alias when Blind Shortcut Aliases are enabled so iCloud-synced `.shortcut` plists never leak real collection names.
+    public func shortcutsDisplayTitle(useBlindAlias: Bool = CurioPrivacyPolicy.shared.useBlindShortcutAliases) -> String {
+        if useBlindAlias {
+            return shortcutsAliasCode.isEmpty ? Self.defaultShortcutsAliasCode(for: id) : shortcutsAliasCode
+        }
+        return name
+    }
 
     public init(
         id: UUID = UUID(),
         parentID: UUID? = nil,
+        containerKind: CollectionContainerKind = .collection,
         name: String,
         subtitle: String = "",
         iconName: String = "folder",
+        showsIcon: Bool = true,
         accentHex: String = "#007AFF",
         isLocked: Bool = false,
+        localOnly: Bool = false,
         defaultLayout: ViewLayoutMode = .table,
         catalogCategory: CatalogCategory = .books,
         autoFillEnabled: Bool = true,
@@ -392,15 +995,22 @@ public struct CollectionSchema: Codable, Hashable, Sendable, Identifiable {
         groupingMode: CollectionGroupingMode = .dividers,
         sortOrder: Int = 0,
         createdAt: Date = Date(),
-        updatedAt: Date = Date()
+        updatedAt: Date = Date(),
+        shortcutsPolicy: CollectionShortcutsPolicy = .allowed,
+        shortcutsAliasCode: String? = nil,
+        itemSingularName: String? = nil,
+        itemPluralName: String? = nil
     ) {
         self.id = id
         self.parentID = parentID
+        self.containerKind = containerKind
         self.name = name
         self.subtitle = subtitle
         self.iconName = iconName
+        self.showsIcon = showsIcon
         self.accentHex = accentHex
         self.isLocked = isLocked
+        self.localOnly = localOnly
         self.defaultLayout = defaultLayout
         self.catalogCategory = catalogCategory
         self.autoFillEnabled = autoFillEnabled
@@ -413,24 +1023,37 @@ public struct CollectionSchema: Codable, Hashable, Sendable, Identifiable {
         self.sortOrder = sortOrder
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+        self.shortcutsPolicy = shortcutsPolicy
+        let cleanedAlias = shortcutsAliasCode?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        self.shortcutsAliasCode = cleanedAlias.isEmpty ? Self.defaultShortcutsAliasCode(for: id) : cleanedAlias
+        let cleanedSingular = itemSingularName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        self.itemSingularName = cleanedSingular.isEmpty ? nil : cleanedSingular
+        let cleanedPlural = itemPluralName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        self.itemPluralName = cleanedPlural.isEmpty ? nil : cleanedPlural
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, parentID, name, subtitle, iconName, accentHex, isLocked
+        case id, parentID, containerKind, name, subtitle, iconName, showsIcon, accentHex, isLocked, localOnly
         case defaultLayout, catalogCategory, autoFillEnabled, customCatalogConfig
         case showSummaryRibbon, showItemCountInSummary, summaryEntries, summaryPinnedToBottom, groupingMode
         case sortOrder, createdAt, updatedAt
+        case shortcutsPolicy, shortcutsAliasCode
+        case itemSingularName, itemPluralName
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.id = try c.decode(UUID.self, forKey: .id)
+        let decodedID = try c.decode(UUID.self, forKey: .id)
+        self.id = decodedID
         self.parentID = try c.decodeIfPresent(UUID.self, forKey: .parentID)
+        self.containerKind = try c.decodeIfPresent(CollectionContainerKind.self, forKey: .containerKind) ?? .collection
         self.name = try c.decode(String.self, forKey: .name)
         self.subtitle = try c.decodeIfPresent(String.self, forKey: .subtitle) ?? ""
         self.iconName = try c.decodeIfPresent(String.self, forKey: .iconName) ?? "folder"
+        self.showsIcon = try c.decodeIfPresent(Bool.self, forKey: .showsIcon) ?? true
         self.accentHex = try c.decodeIfPresent(String.self, forKey: .accentHex) ?? "#007AFF"
         self.isLocked = try c.decodeIfPresent(Bool.self, forKey: .isLocked) ?? false
+        self.localOnly = try c.decodeIfPresent(Bool.self, forKey: .localOnly) ?? false
         self.defaultLayout = try c.decodeIfPresent(ViewLayoutMode.self, forKey: .defaultLayout) ?? .table
         self.catalogCategory = try c.decodeIfPresent(CatalogCategory.self, forKey: .catalogCategory) ?? .books
         self.autoFillEnabled = try c.decodeIfPresent(Bool.self, forKey: .autoFillEnabled) ?? true
@@ -443,7 +1066,342 @@ public struct CollectionSchema: Codable, Hashable, Sendable, Identifiable {
         self.sortOrder = try c.decodeIfPresent(Int.self, forKey: .sortOrder) ?? 0
         self.createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
         self.updatedAt = try c.decodeIfPresent(Date.self, forKey: .updatedAt) ?? Date()
+        self.shortcutsPolicy = try c.decodeIfPresent(CollectionShortcutsPolicy.self, forKey: .shortcutsPolicy) ?? .allowed
+        let decodedAlias = try c.decodeIfPresent(String.self, forKey: .shortcutsAliasCode)?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        self.shortcutsAliasCode = decodedAlias.isEmpty ? Self.defaultShortcutsAliasCode(for: decodedID) : decodedAlias
+        let decodedSingular = try c.decodeIfPresent(String.self, forKey: .itemSingularName)?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        self.itemSingularName = decodedSingular.isEmpty ? nil : decodedSingular
+        let decodedPlural = try c.decodeIfPresent(String.self, forKey: .itemPluralName)?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        self.itemPluralName = decodedPlural.isEmpty ? nil : decodedPlural
     }
+}
+
+/// Pure on-device linguistic inflector (`NaturalLanguage` lemmatizer + deterministic morphology)
+/// that derives singular and plural item nouns from collection names without any network calls.
+public enum CollectionUnitInflector {
+    private static let irregularSingularToPlural: [String: String] = [
+        "person": "people",
+        "child": "children",
+        "man": "men",
+        "woman": "women",
+        "tooth": "teeth",
+        "foot": "feet",
+        "mouse": "mice",
+        "knife": "knives",
+        "leaf": "leaves",
+        "shelf": "shelves",
+        "life": "lives",
+        "wolf": "wolves",
+        "half": "halves",
+        "loaf": "loaves",
+        "index": "indices",
+        "matrix": "matrices",
+        "vertex": "vertices",
+        "criterion": "criteria",
+        "phenomenon": "phenomena",
+        "lens": "lenses",
+        "bus": "buses",
+        "alias": "aliases",
+        "status": "statuses",
+        "canvas": "canvases",
+        "atlas": "atlases",
+        "quiz": "quizzes",
+        "hero": "heroes",
+        "potato": "potatoes",
+        "tomato": "tomatoes",
+        "series": "series",
+        "species": "species",
+        "aircraft": "aircraft"
+    ]
+
+    private static let irregularPluralToSingular: [String: String] = {
+        var map: [String: String] = [:]
+        for (sing, plur) in irregularSingularToPlural {
+            map[plur] = sing
+        }
+        map["indexes"] = "index"
+        map["matrices"] = "matrix"
+        return map
+    }()
+
+    private static let uncountableNouns: Set<String> = [
+        "gear", "equipment", "inventory", "software", "hardware", "furniture",
+        "jewelry", "luggage", "apparel", "clothing", "tech", "media", "music",
+        "art", "data", "stuff", "research", "merch", "memorabilia", "stationery",
+        "produce", "cash", "money", "realestate", "information", "work"
+    ]
+
+    private static let leadingStopWords: Set<String> = [
+        "my", "our", "the", "all", "personal", "private", "shared", "family",
+        "home", "work", "office", "favorite", "favourite", "saved", "active", "new"
+    ]
+
+    private static let trailingContainerWords: Set<String> = [
+        "collection", "collections", "database", "db", "tracker", "catalog",
+        "catalogue", "log", "logs", "list", "lists", "archive", "archives",
+        "directory", "registry", "manager", "hub", "organizer", "ledger",
+        "portfolio", "tracker", "stack", "index", "guide"
+    ]
+
+    private static let domainContainerFallbacks: [String: (singular: String, plural: String)] = [
+        "library": ("book", "books"),
+        "bookshelf": ("book", "books"),
+        "reading": ("book", "books"),
+        "cellar": ("bottle", "bottles"),
+        "watchlist": ("title", "titles"),
+        "cinema": ("movie", "movies"),
+        "filmography": ("film", "films"),
+        "discography": ("album", "albums"),
+        "vinyl": ("record", "records"),
+        "vinyls": ("record", "records"),
+        "vault": ("entry", "entries"),
+        "wardrobe": ("piece", "pieces"),
+        "closet": ("piece", "pieces"),
+        "pantry": ("ingredient", "ingredients")
+    ]
+
+    public static func inferUnit(
+        collectionName: String,
+        containerKind: CollectionContainerKind = .collection,
+        catalogCategory: CatalogCategory? = nil
+    ) -> (singular: String, plural: String) {
+        if containerKind.isNoteContainer {
+            return ("note", "notes")
+        }
+
+        let trimmed = collectionName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lowerFull = trimmed.lowercased()
+        if trimmed.isEmpty
+            || lowerFull == "untitled"
+            || lowerFull == "untitled collection"
+            || lowerFull == "new collection"
+            || lowerFull == "collection"
+            || lowerFull == "general" {
+            return ("document", "documents")
+        }
+
+        // Take the primary clause before conjunctions/separators (e.g. "Subscriptions & Bills" -> "Subscriptions").
+        let primaryClause = extractPrimaryClause(from: trimmed)
+        var tokens = primaryClause
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+            .filter { !$0.isEmpty }
+
+        while let first = tokens.first, tokens.count > 1, leadingStopWords.contains(first) {
+            tokens.removeFirst()
+        }
+
+        // Check domain-specific last word before stripping container suffixes (e.g. "Personal Library" -> book, "Wine Cellar" -> bottle).
+        if let last = tokens.last, let mapped = domainContainerFallbacks[last] {
+            if tokens.count == 1 || leadingStopWords.contains(tokens[0]) || last == "library" || last == "bookshelf" || last == "cellar" || last == "vault" || last == "watchlist" || last == "vinyl" || last == "vinyls" {
+                return mapped
+            }
+        }
+
+        while let last = tokens.last, tokens.count > 1, trailingContainerWords.contains(last) {
+            tokens.removeLast()
+        }
+
+        guard let headWord = tokens.last else {
+            return fallbackForCategory(catalogCategory) ?? ("document", "documents")
+        }
+
+        if let mapped = domainContainerFallbacks[headWord] {
+            return mapped
+        }
+
+        if trailingContainerWords.contains(headWord) || leadingStopWords.contains(headWord) {
+            return fallbackForCategory(catalogCategory) ?? ("item", "items")
+        }
+
+        if uncountableNouns.contains(headWord) {
+            if headWord == "music", catalogCategory == .musicAndVinyl {
+                return ("album", "albums")
+            }
+            return ("item", "items")
+        }
+
+        let singular = singularizeWord(headWord)
+        if uncountableNouns.contains(singular) {
+            return ("item", "items")
+        }
+        let plural = pluralizeWord(singular)
+        return (singular, plural)
+    }
+
+    public static func singularizePhrase(_ phrase: String) -> String {
+        let trimmed = phrase.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "document" }
+        var parts = trimmed.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
+        guard let last = parts.last else { return trimmed }
+        parts[parts.count - 1] = matchCasing(of: last, with: singularizeWord(last.lowercased()))
+        return parts.joined(separator: " ")
+    }
+
+    public static func pluralizePhrase(_ phrase: String) -> String {
+        let trimmed = phrase.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "documents" }
+        var parts = trimmed.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
+        guard let last = parts.last else { return trimmed }
+        parts[parts.count - 1] = matchCasing(of: last, with: pluralizeWord(last.lowercased()))
+        return parts.joined(separator: " ")
+    }
+
+    public static func displayCapitalized(_ phrase: String) -> String {
+        let trimmed = phrase.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "Documents" }
+        // Preserve intentional uppercase acronyms (e.g. "API", "LP", "PC") while capitalizing lowercase words.
+        return trimmed
+            .split(separator: " ", omittingEmptySubsequences: true)
+            .map { word -> String in
+                let str = String(word)
+                if str.uppercased() == str && str.count > 1 {
+                    return str
+                }
+                return str.prefix(1).uppercased() + str.dropFirst()
+            }
+            .joined(separator: " ")
+    }
+
+    public static func singularizeWord(_ lowerWord: String) -> String {
+        let w = lowerWord.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard w.count > 1 else { return w }
+
+        if let irreg = irregularPluralToSingular[w] {
+            return irreg
+        }
+        if irregularSingularToPlural[w] != nil {
+            return w
+        }
+        if w.hasSuffix("ss") || w.hasSuffix("us") || w.hasSuffix("is") {
+            return w
+        }
+
+        let vowels: Set<Character> = ["a", "e", "i", "o", "u"]
+        if w.hasSuffix("ies"), w.count > 4,
+           !w.hasSuffix("movies"), !w.hasSuffix("cookies"), !w.hasSuffix("brownies"), !w.hasSuffix("rookies"), !w.hasSuffix("hoodies") {
+            let chars = Array(w)
+            let beforeIES = chars[chars.count - 4]
+            if !vowels.contains(beforeIES) {
+                return String(w.dropLast(3)) + "y"
+            }
+        }
+
+        for esSuffix in ["ches", "shes", "xes", "zes", "sses"] where w.hasSuffix(esSuffix) && w.count > esSuffix.count + 1 {
+            return String(w.dropLast(2))
+        }
+
+        if w.hasSuffix("ses"), w.count > 4 {
+            // Words like "licenses", "courses", "houses", "expenses", "leases", "cases", "releases" end in silent 'e' in singular;
+            // words like "buses", "gases", "lenses", "viruses", "bonuses" drop "-es".
+            let dropOne = String(w.dropLast(1)) // e.g. "expense", "license", "course", "release"
+            let dropTwo = String(w.dropLast(2)) // e.g. "bus", "gas", "lens", "bonus"
+            if dropTwo.hasSuffix("us") || dropTwo.hasSuffix("is") || dropTwo == "gas" {
+                return dropTwo
+            }
+            #if canImport(NaturalLanguage)
+            if let lemma = nlLemma(for: w), (lemma == dropOne || lemma == dropTwo) {
+                return lemma
+            }
+            #endif
+            return dropOne
+        }
+
+        #if canImport(NaturalLanguage)
+        if w.hasSuffix("s"), let lemma = nlLemma(for: w), !lemma.isEmpty, lemma.count >= 2, lemma != w {
+            return lemma
+        }
+        #endif
+
+        if w.hasSuffix("s"), w.count > 2 {
+            return String(w.dropLast(1))
+        }
+        return w
+    }
+
+    public static func pluralizeWord(_ lowerSingular: String) -> String {
+        let w = lowerSingular.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !w.isEmpty else { return "documents" }
+
+        if let irreg = irregularSingularToPlural[w] {
+            return irreg
+        }
+        if irregularPluralToSingular[w] != nil {
+            return w
+        }
+
+        let vowels: Set<Character> = ["a", "e", "i", "o", "u"]
+        if w.hasSuffix("y"), w.count > 2 {
+            let chars = Array(w)
+            let beforeY = chars[chars.count - 2]
+            if !vowels.contains(beforeY) {
+                return String(w.dropLast(1)) + "ies"
+            }
+        }
+
+        if w.hasSuffix("s") || w.hasSuffix("x") || w.hasSuffix("z") || w.hasSuffix("ch") || w.hasSuffix("sh") {
+            return w + "es"
+        }
+
+        return w + "s"
+    }
+
+    private static func extractPrimaryClause(from raw: String) -> String {
+        let separators = [" & ", " / ", " • ", " · ", " — ", " – ", " - ", ": ", " | ", " and "]
+        var current = raw
+        for sep in separators {
+            if let range = current.range(of: sep, options: [.caseInsensitive]) {
+                let prefix = String(current[..<range.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+                if !prefix.isEmpty {
+                    current = prefix
+                }
+            }
+        }
+        if current.contains("&") {
+            let parts = current.split(separator: "&").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            if let first = parts.first, !first.isEmpty {
+                current = first
+            }
+        }
+        return current
+    }
+
+    private static func fallbackForCategory(_ category: CatalogCategory?) -> (singular: String, plural: String)? {
+        guard let category else { return nil }
+        switch category {
+        case .books: return ("book", "books")
+        case .moviesAndTV: return ("title", "titles")
+        case .musicAndVinyl: return ("album", "albums")
+        case .videoGames: return ("game", "games")
+        case .generalWiki, .customREST: return nil
+        }
+    }
+
+    private static func matchCasing(of original: String, with transformedLower: String) -> String {
+        guard !original.isEmpty else { return transformedLower }
+        if original.uppercased() == original && original.count > 1 {
+            return transformedLower.uppercased()
+        }
+        if original.first?.isUppercase == true {
+            return transformedLower.prefix(1).uppercased() + transformedLower.dropFirst()
+        }
+        return transformedLower
+    }
+
+    #if canImport(NaturalLanguage)
+    private static func nlLemma(for word: String) -> String? {
+        // Phrase context ("many <word>") ensures NLTagger treats ambiguous noun/verb tokens (like "watches", "releases", "accounts") as plural nouns.
+        let context = "many \(word)"
+        let tagger = NLTagger(tagSchemes: [.lemma])
+        tagger.string = context
+        let wordStart = context.index(context.startIndex, offsetBy: 5)
+        let (tag, _) = tagger.tag(at: wordStart, unit: .word, scheme: .lemma)
+        return tag?.rawValue.lowercased()
+    }
+    #endif
 }
 
 /// Layout mode for the Pinned view.

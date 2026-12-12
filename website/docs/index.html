@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Curio Documentation — User Guide, Formulas, Shortcuts &amp; Local API</title>
-  <meta name="description" content="Complete documentation for Curio on macOS: collections, sub-collections, 22 field types, AST formulas, relational backlinks, catalog auto-fill, spreadsheet sync, Siri Shortcuts, curio:// URLs, and the 127.0.0.1 JSON API.">
+  <title>Curio 2.9 Documentation — Mac, iPhone &amp; iPad Guide, Group Fields, Conditional Visibility, Vaults &amp; Formulas 2.0</title>
+  <meta name="description" content="Complete user manual for Curio 2.9 across macOS, iOS, and iPadOS: 23 field types (including repeating Group fields &amp; Conditional Visibility), 61 AST formula functions, camera barcode auto-fill, Signal-inspired XWingMLKEM768X25519 QR sync, Encrypted iCloud Relay, CUR-XXXX Shortcuts blind aliases, AES-256-GCM vaults, and the 127.0.0.1 API.">
   <link rel="canonical" href="https://curiodb.app/docs/">
   <link rel="icon" type="image/png" href="../assets/favicon.png">
   <link rel="stylesheet" href="../assets/styles.css">
@@ -24,10 +24,11 @@
             Product Pages <span aria-hidden="true">▾</span>
           </button>
           <div class="nav-dropdown-menu" role="menu">
-            <a class="dropdown-item" href="../product/collectors.html"><strong>Collectors &amp; Media</strong><span>Books, vinyl, cinema &amp; auto-fill</span></a>
-            <a class="dropdown-item" href="../product/privacy-vault.html"><strong>Privacy &amp; Zero-Cloud Vault</strong><span>Local SQLite, Touch ID &amp; secrets</span></a>
-            <a class="dropdown-item" href="../product/automation-power.html"><strong>Power Users &amp; Automation</strong><span>Formulas, Shortcuts &amp; local API</span></a>
-            <a class="dropdown-item" href="../product/inventory-assets.html"><strong>Home &amp; Studio Inventory</strong><span>Serial numbers, warranties &amp; rollups</span></a>
+            <a class="dropdown-item" href="../product/ios-sync.html"><strong>iPhone, iPad &amp; Encrypted Sync</strong><span>Camera barcode scanner &amp; post-quantum QR sync</span></a>
+            <a class="dropdown-item" href="../product/collectors.html"><strong>Collectors &amp; Media</strong><span>Books, vinyl, cinema &amp; 1-click catalog auto-fill</span></a>
+            <a class="dropdown-item" href="../product/privacy-vault.html"><strong>Privacy &amp; Zero-Cloud Vault</strong><span>Offline by default, Face ID / Touch ID &amp; AES-256</span></a>
+            <a class="dropdown-item" href="../product/automation-power.html"><strong>Power Users &amp; Automation</strong><span>Formulas, relational links, Shortcuts &amp; local API</span></a>
+            <a class="dropdown-item" href="../product/inventory-assets.html"><strong>Home &amp; Studio Inventory</strong><span>Serial numbers, warranties &amp; insurance rollups</span></a>
           </div>
         </div>
         <a class="nav-link" href="../pricing.html">Pricing</a>
@@ -48,9 +49,10 @@
 
       <div class="docs-nav-group">
         <div class="docs-nav-title">Fundamentals</div>
-        <a class="docs-nav-link" href="#getting-started">Getting Started</a>
-        <a class="docs-nav-link" href="#collections">Collections &amp; Sub-Collections</a>
-        <a class="docs-nav-link" href="#fields">All 22 Field Types</a>
+        <a class="docs-nav-link" href="#getting-started">Getting Started (2.9)</a>
+        <a class="docs-nav-link" href="#ios-mobile">iPhone &amp; iPad Companion</a>
+        <a class="docs-nav-link" href="#collections">Collections &amp; Local-Only Flag</a>
+        <a class="docs-nav-link" href="#fields">23 Fields, Groups &amp; Conditions</a>
         <a class="docs-nav-link" href="#views-charts">Explorer Views &amp; Swift Charts</a>
       </div>
 
@@ -58,21 +60,23 @@
         <div class="docs-nav-title">Data &amp; Computation</div>
         <a class="docs-nav-link" href="#relationships">Relationships &amp; Backlinks</a>
         <a class="docs-nav-link" href="#formulas">Formulas &amp; Rollups Reference</a>
-        <a class="docs-nav-link" href="#catalog-autofill">Online Catalog Auto-Fill</a>
-        <a class="docs-nav-link" href="#spreadsheets">Spreadsheets, CSV &amp; Backups</a>
+        <a class="docs-nav-link" href="#catalog-autofill">Catalog &amp; Barcode Auto-Fill</a>
+        <a class="docs-nav-link" href="#spreadsheets">Spreadsheets &amp; .curioarchive</a>
       </div>
 
       <div class="docs-nav-group">
-        <div class="docs-nav-title">Automation &amp; Security</div>
+        <div class="docs-nav-title">Sync, Privacy &amp; Vaults</div>
+        <a class="docs-nav-link" href="#device-sync">Post-Quantum QR Sync</a>
+        <a class="docs-nav-link" href="#security">Vaults, Keys &amp; Offline Mode</a>
+        <a class="docs-nav-link" href="#diagnostics">Zero-Telemetry Diagnostics</a>
+      </div>
+
+      <div class="docs-nav-group">
+        <div class="docs-nav-title">Automation &amp; Reference</div>
         <a class="docs-nav-link" href="#shortcuts">Siri &amp; Apple Shortcuts (12)</a>
         <a class="docs-nav-link" href="#url-schemes">URL Schemes (<code>curio://</code>)</a>
         <a class="docs-nav-link" href="#local-api">Local 127.0.0.1 JSON API</a>
-        <a class="docs-nav-link" href="#security">Touch ID &amp; Secret Encryption</a>
-      </div>
-
-      <div class="docs-nav-group">
-        <div class="docs-nav-title">Reference</div>
-        <a class="docs-nav-link" href="#licensing">Curio Pro &amp; Licensing</a>
+        <a class="docs-nav-link" href="#licensing">Universal Pro &amp; Licensing</a>
         <a class="docs-nav-link" href="#keyboard-shortcuts">Keyboard Shortcuts</a>
         <a class="docs-nav-link" href="#troubleshooting">FAQ &amp; Common Issues</a>
       </div>
@@ -80,110 +84,137 @@
 
     <main id="main" class="docs-article">
       <section id="getting-started">
-        <span class="eyebrow">Curio 2.4 Manual</span>
+        <span class="eyebrow">Curio 2.9 Manual · Mac, iPhone &amp; iPad</span>
         <h1 class="page-title" style="margin-top: 0.75rem; margin-bottom: 0.75rem;">Curio Documentation</h1>
-        <p class="lead">Everything you need to design collections, write cross-collection formulas, sync spreadsheets, and automate Curio on macOS.</p>
+        <p class="lead">Everything you need to design collections, scan barcodes, write cross-collection formulas, lock zero-knowledge vaults, and sync privately across Mac, iPhone, and iPad.</p>
 
-        <h3>The 3-Column Liquid Glass Workspace</h3>
-        <p>Curio organizes your library into three calm, resizable columns:</p>
+        <h3>The 3-Column Mac Liquid Glass Workspace</h3>
+        <p>On macOS, Curio organizes your library into three calm, resizable columns beneath a unified 46pt toolbar:</p>
         <ul>
-          <li><strong>Column 1 — Sidebar:</strong> Houses collapsible <em>Pinned</em> items (up to 6 quick-access documents plus <em>See All Pinned</em>), hierarchical <em>Collections</em> &amp; sub-collections, and Saved Views. Toggle anytime via the top-left sidebar button.</li>
+          <li><strong>Column 1 — Sidebar:</strong> Houses collapsible <em>Pinned</em> items (up to 6 inline quick-access documents plus <em>See All Pinned</em>), hierarchical <em>Collections</em> &amp; sub-collections, and Saved Views.</li>
           <li><strong>Column 2 — Document List:</strong> Displays cards for the active collection with passive click-to-focus search (<code>⌘F</code>), optional customizable <em>Summary</em> rollups (collapsible or pinned to the bottom), and <code>+ New</code> document creation (<code>⌘N</code>).</li>
-          <li><strong>Column 3 — Document Detail:</strong> Opens automatically when you click a document (and closes cleanly when you click the active document again or press <code>⌥⌘I</code>). Renders grouped read-mode field cards separated by dividers, live computed values, clickable linked documents, and the document's 6-character <code>Short ID</code>.</li>
+          <li><strong>Column 3 — Document Detail:</strong> Opens cleanly when you select a document (and collapses when you click the open card again or press <code>⌥⌘I</code>). Renders grouped read-mode field cards separated by dividers, live computed values, linked documents, and the document’s 6-character <code>Short ID</code>.</li>
+        </ul>
+      </section>
+
+      <section id="ios-mobile">
+        <h2>Curio for iPhone &amp; iPad (1:1 Mac Parity)</h2>
+        <p>Curio 2.9 runs natively on iOS 18+ and iPadOS 18+ (styled in iOS 27 Liquid Glass) using the exact same <code>CurioCore</code> SQLite3, FTS5, and AST formula engine — and the exact same calm, low-density design language and terminology — as Curio for Mac:</p>
+        <ul>
+          <li><strong>Identical Terminology &amp; Subpages:</strong> Both Mac and iOS use the exact same nouns and controls everywhere — <strong>Documents</strong>, <strong>Pinned</strong>, <strong>Fields</strong>, <strong>Lists</strong>, <strong>Summary</strong>, and <strong>Explorer</strong> (<code>Table</code>, <code>Gallery</code>, <code>Board</code>, <code>Charts</code>), plus matching collection switches (<em>Protect with password / Face ID</em>, <em>Keep on this device only</em>, <em>Auto fill from online catalog</em>) and clean progressive-disclosure Settings subpages (<em>Spreadsheets, Import &amp; Export</em>, <em>Siri &amp; Apple Shortcuts</em>, <em>URL &amp; Automation</em>, <em>Catalog API Keys</em>, <em>Lists</em>, <em>Privacy &amp; Security</em>, <em>Storage Usage</em>, <em>Curio Pro</em>, and <em>Quick Guide</em>).</li>
+          <li><strong>iPhone 4-Tab &amp; iPad 3-Column Layouts:</strong> Navigate across <em>Collections</em>, <em>Pinned</em>, <em>Sync</em>, and <em>Settings</em> on iPhone, or use the full 3-column <code>NavigationSplitView</code> on iPad Pro and iPad Air.</li>
+          <li><strong>Live <code>VisionKit</code> Barcode &amp; QR Camera Scanner:</strong> Tap the camera badge in <em>New document</em> or <em>Edit document</em> to scan book ISBN-13s, vinyl EAN/UPCs, or equipment serial barcodes directly into Online Catalog Auto-Fill — or tap <strong>Scan QR Code</strong> in <em>Sync</em> to pair optically with your Mac.</li>
+          <li><strong>GPS/EXIF-Scrubbed Photos &amp; Mobile Privacy:</strong> Attach cover art or receipts via <code>PhotosPicker</code> with automatic GPS, camera serial, and EXIF timestamp stripping, Face ID collection/secret locks, 30-second expiring <code>localOnly</code> clipboard, and an automatic App Switcher blur shield.</li>
         </ul>
       </section>
 
       <section id="collections">
-        <h2>Collections &amp; Sub-Collections</h2>
+        <h2>Collections, Sub-Collections &amp; “Keep on This Device Only”</h2>
         <h3>Creating a Collection</h3>
-        <p>Press <code>⇧⌘N</code> (or click <code>+</code> next to <em>Collections</em> in the sidebar) to open the two-step <strong>New Collection</strong> sheet. Start from a curated blueprint — such as <em>Personal Library</em>, <em>Vinyl Records</em>, <em>Subscriptions</em>, <em>Home Inventory</em>, or <em>Contacts / Authors</em> — or start from a blank schema. Choose from 20 SF Symbol badges and 11 color swatches.</p>
+        <p>Press <code>⇧⌘N</code> on Mac (or tap <code>+</code> in <em>Collections</em> on iPhone/iPad) to open the <strong>New Collection</strong> sheet. Start from a curated blueprint — <em>Personal Library</em>, <em>Vinyl Records</em>, <em>Subscriptions</em>, <em>Home Inventory</em>, or <em>Contacts / Authors</em> — or build a custom schema from scratch with 20 SF Symbol badges and 11 color swatches.</p>
 
-        <h3>Adding, Moving &amp; Deleting Sub-Collections</h3>
+        <h3>Sub-Collections &amp; Per-Collection Sync Isolation</h3>
         <ul>
-          <li><strong>Add Sub-Collection:</strong> Right-click any collection in the sidebar and choose <em>New Sub-Collection…</em> to nest related schemas (for example, <em>Camera Bodies</em> and <em>Lenses</em> inside <em>Studio Gear</em>).</li>
-          <li><strong>Move Collection:</strong> Open <em>Edit Collection</em> from the collection menu (<code>⋯</code>) to reassign its parent folder or promote it back to the top level.</li>
-          <li><strong>Delete Collection:</strong> Choose <em>Delete Collection…</em> from the context menu. Because deletion removes the collection's schema and documents from your local SQLite file, export a CSV or JSON backup first if you may want an archive later.</li>
+          <li><strong>Add Sub-Collection:</strong> Right-click (or long-press) any collection and choose <em>New Sub-Collection…</em> to nest related schemas (such as <em>Camera Bodies</em> and <em>Lenses</em> inside <em>Studio Gear</em>).</li>
+          <li><strong>Keep on This Device Only (<code>localOnly</code>):</strong> Toggle <strong>Keep on this device only</strong> in <em>New Collection</em> or <em>Edit Collection</em> whenever a vault or scratchpad should remain strictly bound to the current hardware and excluded from all Local P2P and Blind Mailbox sync batches.</li>
         </ul>
       </section>
 
       <section id="fields">
-        <h2>All 22 Field Types &amp; Presentation Rules</h2>
-        <p>Press <code>⇧⌘F</code> (or choose <code>⋯ → Fields…</code>) to add, reorder, or configure fields on the active collection. Every field supports presentation attributes including <strong>Show in list</strong>, <strong>Style (Title / Detail)</strong>, <strong>Add divider after field</strong>, <strong>Hide if empty</strong>, <strong>Show caption</strong>, and <strong>Line limit</strong>.</p>
+        <h2>All 23 Field Types, Repeating Groups &amp; Conditional Visibility</h2>
+        <p>Press <code>⇧⌘F</code> (or open <code>⋯ → Fields…</code>) to add, reorder, or customize fields. Tapping <em>Edit</em> smoothly slides in <code>+</code> / <code>−</code> controls and drag handles. Every field supports presentation rules including <strong>Show Only When Conditions Match</strong> (Conditional Visibility), <strong>Show in list</strong>, <strong>Style (Title / Detail)</strong>, <strong>Add divider</strong>, <strong>Hide if empty</strong>, <strong>Show caption</strong>, and <strong>Line limit</strong>.</p>
 
         <table class="docs-table">
           <thead>
             <tr>
               <th>Category</th>
               <th>Field Types</th>
-              <th>Storage &amp; Indexing Notes</th>
+              <th>Storage &amp; Sync Notes</th>
             </tr>
           </thead>
           <tbody>
             <tr>
               <td><strong>Text &amp; Contact</strong></td>
               <td><code>Text</code>, <code>Long Text</code>, <code>URL</code>, <code>Email</code>, <code>Phone</code>, <code>Short ID</code></td>
-              <td>Indexed in SQLite FTS5 for sub-millisecond full-text prefix search; 6-char alphanumeric <code>Short ID</code> can be regenerated anytime.</td>
+              <td>Indexed in SQLite FTS5 when unlocked (purged on lock); concurrent <code>Long Text</code> edits preserve a <code>[Synced Conflict Copy]</code> during HLC merge.</td>
             </tr>
             <tr>
               <td><strong>Numbers &amp; Dates</strong></td>
               <td><code>Integer</code>, <code>Decimal</code>, <code>Currency</code>, <code>Checkbox</code>, <code>Date</code>, <code>Star Rating</code></td>
-              <td>Composite B-tree numeric/epoch sort indexes for instant sorting, filtering, and Swift Charts aggregation.</td>
+              <td>Composite B-tree numeric/epoch sort indexes for sub-millisecond sorting, filtering, and Swift Charts aggregation.</td>
             </tr>
             <tr>
               <td><strong>Lists &amp; Sets</strong></td>
               <td><code>List Item</code> (Single Select), <code>Set</code> (Multi-Select), <code>Shared Picklists</code></td>
-              <td>Customizable color swatches per option; Shared Lists (<code>Collection → Lists…</code>) sync options across multiple collections.</td>
+              <td>Customizable color swatches per option; Shared Lists (<code>Settings → Lists</code>) sync choices across collections.</td>
             </tr>
             <tr>
               <td><strong>Media &amp; Vault</strong></td>
               <td><code>Image / Cover Art</code>, <code>Secret</code></td>
-              <td>Images deduplicated by SHA-256 in <code>MediaVault</code>; <code>Secret</code> fields encrypted at rest with <code>AES-256-GCM</code> + AAD.</td>
+              <td>Photos GPS/EXIF-scrubbed &amp; deduplicated by SHA-256 in <code>MediaVault</code> (encrypted with <code>CURIOENC</code> <code>AES-256-GCM</code> in locked collections); <code>Secret</code> fields bind <code>collectionID:fieldID</code> AAD.</td>
             </tr>
             <tr>
-              <td><strong>Relational &amp; Computed</strong></td>
-              <td><code>Document</code>, <code>Documents</code>, <code>Inverse Relationship</code>, <code>Formula</code>, <code>Summary</code></td>
-              <td>Normalized <code>document_links</code> graph table with cycle-guarded AST formula and rollup evaluation.</td>
+              <td><strong>Repeating &amp; Relational</strong></td>
+              <td><code>Group</code>, <code>Document</code>, <code>Documents</code>, <code>Inverse Relationship</code></td>
+              <td><code>Group</code> stores fixed-count (<code>1…50</code>) or dynamic (<code>+ Add Item</code>) arrays of any scalar, picklist, image, secret, or document-link kind; FTS5-indexed when unlocked and <code>AES-256-GCM</code> encrypted when locked.</td>
+            </tr>
+            <tr>
+              <td><strong>Computed</strong></td>
+              <td><code>Formula</code>, <code>Summary</code></td>
+              <td>Deterministic, cycle-guarded AST formula and rollup evaluation across document fields, <code>Group</code> arrays, and linked collections.</td>
             </tr>
           </tbody>
         </table>
+
+        <h3>Repeating <code>Group</code> Fields (Fixed Count vs. Dynamic Across 18 Item Types)</h3>
+        <p>Add a <strong>Group</strong> field whenever a document needs multiple values of a type — such as multiple phone numbers, recipe ingredients, vinyl tracklists, serial numbers, or reference photos. Choose from <strong>18 supported Item Types</strong> (text, multiline notes, integer, decimal, currency, checkbox, image, list item, set, date, time interval, star rating, email, URL, phone, color, document link, or encrypted secret), customize the singular <strong>Item Label</strong> (e.g., <em>+ Add Phone Number</em>), and pick either <strong>User Can Add Any Number</strong> (Dynamic) or <strong>Fixed Number of Fields</strong> (<code>1…50</code> pre-sized slots).</p>
+
+        <h3>Conditional Field Visibility (“Show Only When Conditions Match”)</h3>
+        <p>Toggle <strong>Show Only When Conditions Match</strong> on any field (except the Primary Title) to dynamically reveal or hide it in real time while filling out a document and when viewing documents:</p>
+        <ul>
+          <li><strong>Visual Rules Mode:</strong> Combine one or more clauses with <em>All conditions (AND)</em> or <em>Any condition (OR)</em> across Text, Numbers/Currency/Ratings, Checkboxes, or smart option dropdowns for <code>List Item</code> and <code>Set</code> fields.</li>
+          <li><strong>Formula Condition Mode:</strong> Write expressive boolean expressions such as <code>{Price} &gt; 100 AND INCLUDES({Tags}, "Insured")</code>.</li>
+        </ul>
       </section>
 
       <section id="views-charts">
         <h2>Explorer Views &amp; Native Swift Charts</h2>
-        <p>Press <code>⇧⌘1</code> (or choose <code>Collection → Explorer &amp; Charts…</code>) to open the multi-mode Explorer for the active collection:</p>
+        <p>Press <code>⇧⌘1</code> on Mac (or open the Explorer switcher on iPhone/iPad) to visualize the active collection:</p>
         <ul>
-          <li><strong>Table:</strong> Multi-column spreadsheet view with clickable column sorting, 120Hz column width dragging, and alternating row contrast.</li>
-          <li><strong>Gallery:</strong> Visual masonry/grid layout highlighting attached cover artwork and color badges.</li>
-          <li><strong>Kanban Board:</strong> Group documents into columns by any <code>List Item</code> status field with drag-and-drop status transitions.</li>
-          <li><strong>Swift Charts:</strong> Automatic accessible bar charts (with dashed average <code>RuleMark</code>), category distributions, and date timelines — also accessible directly from the <em>Explore Charts</em> button inside Column 2's Summary card.</li>
+          <li><strong>Table:</strong> Multi-column spreadsheet view with clickable column sorting, zero-lag 120Hz column resizing, and alternating row contrast.</li>
+          <li><strong>Gallery:</strong> Visual grid layout highlighting attached cover artwork and status color badges.</li>
+          <li><strong>Kanban Board:</strong> Group documents into columns by any <code>List Item</code> field with drag-and-drop transitions.</li>
+          <li><strong>Swift Charts:</strong> Accessible bar charts (with dashed average <code>RuleMark</code>), category distributions, and date timelines — also accessible from <em>Explore Charts</em> inside Summary cards.</li>
         </ul>
       </section>
 
       <section id="relationships">
         <h2>Cross-Collection Relationships &amp; Inverse Backlinks</h2>
-        <p>Connect collections together (e.g., <em>Books → Authors</em> or <em>Tasks → Projects</em>) using <code>Document</code> (single link) or <code>Documents</code> (multi-link) fields:</p>
+        <p>Connect collections together (e.g., <em>Books → Authors</em> or <em>Lenses → Camera Bodies</em>) using <code>Document</code> (single link) or <code>Documents</code> (multi-link) fields:</p>
         <ol>
-          <li>Open <code>Fields…</code> (<code>⇧⌘F</code>), add a <strong>Document</strong> or <strong>Documents</strong> field, and choose the target collection.</li>
-          <li>Enable <strong>Add Inverse Relationship in Target Collection</strong> to automatically create the reciprocal backlink field on the target collection in one click.</li>
-          <li>When editing a document, use the searchable link picker popover — or type a new name to <strong>instant-create</strong> a linked record in the target collection without leaving your current sheet.</li>
+          <li>Open <code>Fields…</code> (<code>⇧⌘F</code>), add a <strong>Document</strong> or <strong>Documents</strong> field, and pick the target collection.</li>
+          <li>Enable <strong>Add Inverse Relationship in Target Collection</strong> to create the reciprocal backlink field automatically.</li>
+          <li>While editing a document, search existing documents in the link picker — or type a new title to <strong>instant-create</strong> a linked document on the spot.</li>
         </ol>
       </section>
 
       <section id="formulas">
-        <h2>Formulas &amp; Summary Rollups Reference</h2>
-        <p>Curio includes a deterministic, non-<code>eval</code> Abstract Syntax Tree (AST) formula evaluator with live syntax validation and output formatting (<code>Auto</code>, <code>Integer</code>, <code>Currency</code>, <code>Percent</code>).</p>
+        <h2>Formulas 2.0 &amp; 61-Function Reference</h2>
+        <p>Curio includes a deterministic, non-<code>eval</code> Abstract Syntax Tree (AST) formula engine with a cursor-aware editor, searchable <strong>Formula Guide &amp; Examples</strong> (61 built-in functions across 5 categories), friendly syntax validation, and output formatting (<code>Auto</code>, <code>Integer</code>, <code>Currency</code>, <code>Percent</code>).</p>
 
         <h3>Referencing Fields &amp; Linked Collections</h3>
-        <pre><code># Same-document arithmetic
+        <pre><code># Same-document arithmetic &amp; normalized subscription cost
 {Current Value} - {Purchase Price}
+MONTHLY_COST({Amount}, {Billing Cycle})
 
 # Cross-collection dot-notation through a Document link
 {Logged Hours} * {Client.Hourly Rate}
 
-# Conditional status &amp; date countdowns
+# Upcoming renewal date &amp; conditional countdowns
+NEXT_RENEWAL({Start Date}, {Billing Cycle})
 IF(DAYS_UNTIL({Warranty Expires}) &lt; 30, "Renew Soon", "Active")</code></pre>
 
-        <h3>Supported Formula Functions</h3>
+        <h3>Supported Formula Functions (61 Built-In)</h3>
         <table class="docs-table">
           <thead>
             <tr>
@@ -193,105 +224,141 @@ IF(DAYS_UNTIL({Warranty Expires}) &lt; 30, "Renew Soon", "Active")</code></pre>
           </thead>
           <tbody>
             <tr>
-              <td><strong>Math</strong></td>
-              <td><code>ROUND(x, digits)</code>, <code>ABS(x)</code>, <code>MIN(a, b)</code>, <code>MAX(a, b)</code>, <code>CEIL(x)</code>, <code>FLOOR(x)</code>, <code>SQRT(x)</code>, <code>POW(base, exp)</code></td>
+              <td><strong>Math &amp; Finance</strong></td>
+              <td><code>MONTHLY_COST(amt, cycle)</code>, <code>ANNUAL_COST(amt, cycle)</code>, <code>PMT(ratePct, mos, prin)</code>, <code>COMPOUND(prin, ratePct, yrs)</code>, <code>SUM</code>, <code>AVG</code>, <code>MEDIAN</code>, <code>ROUND</code>, <code>CLAMP</code>, <code>CURRENCY</code>, <code>PERCENT</code>, <code>ABS</code>, <code>MIN</code>, <code>MAX</code>, <code>CEIL</code>, <code>FLOOR</code>, <code>SQRT</code>, <code>POW</code></td>
             </tr>
             <tr>
-              <td><strong>Logic</strong></td>
-              <td><code>IF(cond, then, else)</code>, <code>AND(a, b)</code>, <code>OR(a, b)</code>, <code>NOT(x)</code>, <code>EMPTY({Field})</code>, <code>COALESCE(a, b)</code></td>
+              <td><strong>Dates &amp; Renewals</strong></td>
+              <td><code>TODAY()</code>, <code>NEXT_RENEWAL(start, cycle)</code>, <code>DAYS_UNTIL</code>, <code>DAYS_SINCE</code>, <code>DATE_DIFF</code>, <code>MONTHS_BETWEEN</code>, <code>YEARS_SINCE</code>, <code>ADD_DAYS</code>, <code>ADD_MONTHS</code>, <code>FORMAT_DATE(d, style)</code>, <code>YEAR</code>, <code>MONTH</code>, <code>DAY</code></td>
             </tr>
             <tr>
-              <td><strong>Text &amp; Sets</strong></td>
-              <td><code>UPPER(s)</code>, <code>LOWER(s)</code>, <code>TRIM(s)</code>, <code>LEN(s)</code>, <code>CONCAT(a, b)</code>, <code>CONTAINS(s, sub)</code>, <code>INCLUDES({Tags}, "Mint")</code>, <code>COUNT_ITEMS({SetField})</code></td>
+              <td><strong>Text, Cleaning &amp; Groups</strong></td>
+              <td><code>PROPER(s)</code>, <code>UPPER(s)</code>, <code>LOWER(s)</code>, <code>TRIM(s)</code>, <code>LEFT(s, n)</code>, <code>RIGHT(s, n)</code>, <code>SLICE(s, start, len)</code>, <code>REPLACE(s, old, new)</code>, <code>REGEX_EXTRACT(s, pat)</code>, <code>REGEX_MATCH(s, pat)</code>, <code>LEN</code>, <code>CONCAT</code>, <code>CONTAINS</code>, <code>INCLUDES</code>, <code>COUNT_ITEMS</code>, <code>ITEM_AT({Group}, idx)</code>, <code>JOIN_ITEMS({Group}, sep)</code></td>
             </tr>
             <tr>
-              <td><strong>Dates &amp; Link Rollups</strong></td>
-              <td><code>DAYS_UNTIL({Date})</code>, <code>DATE_DIFF({End}, {Start}, "days")</code>, <code>YEAR({Date})</code>, <code>LINK_SUM</code>, <code>LINK_AVG</code>, <code>LINK_MIN</code>, <code>LINK_MAX</code>, <code>LINK_COUNT</code></td>
+              <td><strong>Logic &amp; Linked Rollups</strong></td>
+              <td><code>IF(cond, then, else)</code>, <code>SWITCH(expr, m1, v1, ..., fallback)</code>, <code>COALESCE(a, b, ...)</code>, <code>AND</code>, <code>OR</code>, <code>NOT</code>, <code>EMPTY</code>, <code>LINK_SUM</code>, <code>LINK_AVG</code>, <code>LINK_MIN</code>, <code>LINK_MAX</code>, <code>LINK_COUNT</code>, <code>LINK_JOIN</code></td>
             </tr>
           </tbody>
         </table>
       </section>
 
       <section id="catalog-autofill">
-        <h2>Online Catalog Auto-Fill</h2>
-        <p>Press <code>⇧⌘K</code> (or open <code>⌘K</code> Command Palette and switch to <em>Auto-Fill</em>) to query online catalogs over ephemeral, cookie-free HTTPS:</p>
+        <h2>Online Catalog, Barcode &amp; Web Image Auto-Fill</h2>
+        <p>Because Curio ships with <strong>Offline Mode ON by default</strong>, invoking Online Catalog Auto-Fill (<code>⇧⌘K</code> on Mac or camera barcode scan on iPhone/iPad) or per-field <strong>Find Image…</strong> for the first time presents a clean consent prompt (<em>Keep Offline</em> vs. <em>Turn Off Offline Mode</em>). When allowed, queries use ephemeral, cookie-free HTTPS sessions routed through <code>NetworkBoundaryGuard</code>:</p>
         <ul>
-          <li><strong>Zero-Configuration Providers:</strong> <em>OpenLibrary</em> (Books &amp; ISBNs), <em>iTunes / Apple Media</em> (Music, Movies, Podcasts, Apps), <em>MusicBrainz</em> (Releases &amp; Artists), and <em>Wikipedia</em> (Reference summaries &amp; images).</li>
-          <li><strong>Optional API Token Providers:</strong> Add your personal <em>Discogs</em>, <em>TMDB</em>, or <em>Google Books</em> API token in <code>Settings → Catalog API Keys</code> (stored strictly in macOS Keychain).</li>
-          <li><strong>Custom HTTPS JSON Mapper:</strong> Point Curio at any public HTTPS JSON endpoint using dot-path field mappings (e.g., <code>data.items.0.title</code>) — 100% declarative and App Store compliant.</li>
+          <li><strong>Zero-Configuration Providers:</strong> <em>OpenLibrary</em> (Books &amp; ISBNs), <em>iTunes / Apple Media</em> (Music, Movies, Podcasts, Apps), <em>MusicBrainz</em> (Releases &amp; Barcodes), and <em>Wikipedia</em>.</li>
+          <li><strong>Per-Field Web Image &amp; Brand Logo Search:</strong> Enable <em>Allow Web Image &amp; Logo Search</em> on any Image field to search Direct Domain icons, App Store artwork, Wikimedia, and Openverse — automatically GPS/EXIF-stripped and encrypted inside locked vaults.</li>
+          <li><strong>Optional Keychain Token Providers &amp; Custom JSON Mapper:</strong> Add personal <em>Discogs</em>, <em>TMDB</em>, or <em>Google Books</em> API keys in <code>Settings → Catalog API Keys</code>, or map any public HTTPS JSON endpoint with automatic private-IP SSRF protection.</li>
         </ul>
       </section>
 
       <section id="spreadsheets">
-        <h2>Spreadsheets, CSV Import &amp; Workspace Backups</h2>
+        <h2>Spreadsheets, CSV Import &amp; Encrypted <code>.curioarchive</code> Backups</h2>
         <ul>
-          <li><strong>Import CSV/TSV as New Collection (<code>⇧⌘I</code>):</strong> Automatically infers column types, neutralizes formula-injection prefixes, and creates a structured collection.</li>
-          <li><strong>Two-Way Clipboard Upsert Sync (<code>⇧⌘C</code> / <code>⌥⌘V</code>):</strong> Copy the active collection straight into Apple Numbers, Excel, or Google Sheets. Edit rows in bulk and press <code>⌥⌘V</code> in Curio — rows matching an existing <code>Short ID</code>, <code>UUID</code>, or Primary Title update cleanly in place while new rows are appended.</li>
-          <li><strong>Single-Prompt Export (<code>⇧⌘E</code> or <code>Settings → Spreadsheets, Import &amp; Export</code>):</strong> Export any collection as Excel UTF-8 BOM <code>.csv</code>, <code>.tsv</code>, <code>.md</code> Markdown Table, or <code>.json</code> records — or export a complete single-file Workspace Backup archive.</li>
+          <li><strong>Import CSV/TSV as New Collection (<code>⇧⌘I</code>):</strong> Infers column types automatically and neutralizes spreadsheet formula-injection prefixes.</li>
+          <li><strong>Two-Way Clipboard Upsert Sync (<code>⇧⌘C</code> / <code>⌥⌘V</code>):</strong> Copy a collection into Apple Numbers, Excel, or Google Sheets, edit in bulk, and press <code>⌥⌘V</code> in Curio — rows matching an existing <code>Short ID</code>, <code>UUID</code>, or Primary Title update in place while new rows append cleanly.</li>
+          <li><strong>Zero-Knowledge Encrypted Backups (<code>.curioarchive</code>):</strong> In addition to CSV, TSV, Markdown, and plaintext JSON exports, export full workspace archives compressed with <code>LZFSE</code> and encrypted with passphrase-derived <code>AES-256-GCM</code> so backups stored on USB drives or cloud folders remain unreadable to anyone else.</li>
         </ul>
       </section>
 
-      <section id="shortcuts">
-        <h2>Siri &amp; Apple Shortcuts (12 Native Actions)</h2>
-        <p>Open <strong>Settings → Siri &amp; Apple Shortcuts</strong> to add 1-click signed starter shortcuts or build custom workflows in macOS Shortcuts:</p>
+      <section id="device-sync">
+        <h2>Post-Quantum QR Sync &amp; 3 Zero-Knowledge Transports</h2>
+        <p>Curio 2.9 keeps your Mac, iPhone, iPad, and Apple Shortcuts synchronized without accounts or Curio relay servers using <code>SignalSyncEngine</code> and <code>ZeroKnowledgeiCloudRelay</code>:</p>
+
+        <h3>1. Pairing Devices via QR Code</h3>
         <ol>
-          <li><strong>Add Document</strong> — Create a record with named field key/value pairs.</li>
-          <li><strong>Auto-Fill Document from Online Catalog</strong> — Search OpenLibrary, Discogs, TMDB, or iTunes and insert the top match with cover art.</li>
-          <li><strong>Find Documents</strong> — Filter and sort any collection with structured criteria.</li>
-          <li><strong>Get Document Field or JSON</strong> — Polymorphic action returning any field value (including live Formulas &amp; Summary Rollups!) or full JSON.</li>
-          <li><strong>Update Document</strong> — Modify fields on an existing record by Short ID or UUID.</li>
-          <li><strong>Calculate Collection Summary</strong> — Compute live Sum, Average, Min, Max, or Count across a collection.</li>
-          <li><strong>Sync Spreadsheet into Collection</strong> — Upsert CSV/TSV text directly from Shortcuts.</li>
-          <li><strong>Export Collection to Spreadsheet</strong> — Output CSV, TSV, Markdown, or JSON to downstream actions.</li>
+          <li>On your Mac, open <strong>Settings → Privacy &amp; Security → Linked Devices &amp; QR Sync → Manage…</strong> (or tap <strong>Show Pairing Code</strong> in <em>Sync</em> on iPhone/iPad, unlocking with Touch ID / Face ID or your vault passphrase) to display a short-lived optical <code>curio-pair://v1</code> QR code.</li>
+          <li>On your other device, open <strong>Sync</strong>, tap <strong>Scan QR Code</strong>, and point the camera at the pairing code.</li>
+          <li>Under the hood, both devices exchange independent <code>Ed25519</code> signing keys and Apple CryptoKit <strong><code>XWingMLKEM768X25519</code></strong> hybrid post-quantum KEM keys (<code>ML-KEM-768</code> + <code>X25519</code>) stored strictly in <code>ThisDeviceOnly</code> Keychain. Click or tap any peer in <strong>Linked Devices</strong> (on Mac, iPhone, or iPad) to open its dedicated <strong>Device Details</strong> page and compare the <strong>60-digit Safety Number</strong> (computed via <code>5,200</code> rounds of <code>SHA-512</code>).</li>
+        </ol>
+
+        <h3>2. Forward-Secret Ratchet, Padding &amp; Smart Merge</h3>
+        <ul>
+          <li><strong>One-Time Batch Keys:</strong> Every sync batch advances an <code>HKDF-SHA256</code> symmetric chain ratchet and zeroes previous keys for forward secrecy.</li>
+          <li><strong>Fixed-Bucket Sealed Envelopes:</strong> Change sets are compressed with <code>LZFSE</code>, padded with CSPRNG bytes to fixed <strong><code>4 KB</code>, <code>64 KB</code>, or <code>1 MB</code></strong> buckets, encrypted with <code>AES-256-GCM</code>, and stored under blinded <code>HMAC</code> filenames.</li>
+          <li><strong>Per-Field HLC Smart Merge:</strong> Each field carries a Hybrid Logical Clock (<code>field_hlc</code>) so concurrent offline edits to different fields on the same document merge losslessly, while simultaneous edits to the same <code>Long Text</code> field preserve both versions with a <code>[Synced Conflict Copy]</code> marker.</li>
+        </ul>
+
+        <h3>3. Choosing Across All 3 Zero-Knowledge Transports</h3>
+        <ul>
+          <li><strong>Local Wi-Fi &amp; Hotspot Peer Sync (<code>_curiosync._tcp</code>):</strong> Discovers and syncs directly between nearby linked devices over LAN or Personal Hotspot — explicitly permitted even while Internet Offline Mode remains ON.</li>
+          <li><strong>Encrypted iCloud Relay (1-Click Zero-Knowledge Anywhere Sync):</strong> Toggle <strong>Encrypted iCloud Relay</strong> in <em>Linked Devices &amp; QR Sync</em> (Mac) or <em>Sync → Sync Transport &amp; Options</em> (iPhone/iPad) to sync automatically across cellular and remote networks (including cross-network QR pairing and automatic ~1.2s debounced pushes after Apple Shortcuts mutations). Stores strictly QR-keyed <code>XWingMLKEM768X25519</code> + <code>HKDF-SHA256</code> ratcheted <code>4 KB</code>/<code>64 KB</code>/<code>1 MB</code> padded <code>CurioSealedEnvelope</code> records inside your private <code>iCloud.com.curiodb.app</code> CloudKit database or <code>CurioEncryptedRelay</code> iCloud Drive folder — zero collection names, zero document titles, and strictly blocked whenever Offline Mode is ON.</li>
+          <li><strong>Custom Blind Mailbox Folder:</strong> Select any third-party synced directory (Proton Drive, Syncthing, Dropbox, or SMB/NAS) to exchange padded sealed envelopes asynchronously.</li>
+          <li><strong>Instant Device Revocation (<em>Unlink Device</em>):</strong> Open any peer’s <em>Device Details</em> page in <strong>Linked Devices</strong> and choose <strong>Unlink Device</strong> to immediately increment the sync key epoch and perform a fresh post-quantum KEM key rotation across your remaining trusted devices.</li>
+        </ul>
+      </section>
+
+      <section id="security">
+        <h2>Offline Lockdown, At-Rest Vaults &amp; Zero-Knowledge Keys</h2>
+        <ul>
+          <li><strong>Offline Mode ON by Default:</strong> Enforced in <code>NetworkBoundaryGuard.secureFetch</code> prior to DNS resolution (<code>0</code> outbound packets on launch). View session catalog lookups anytime in <em>Settings → Privacy &amp; Security → Outbound Network Activity</em>.</li>
+          <li><strong>Cryptographic Collection Locks:</strong> Locking a collection encrypts all field values (<code>AES-256-GCM</code> with <code>collectionID:fieldID</code> AAD), purges plaintext tokens from <code>documents_fts</code>, and encrypts attached <code>MediaVault</code> photos on disk (decrypted strictly in RAM cache while unlocked). Press <code>⌃⌘L</code> on Mac anytime to lock all vaults immediately.</li>
+          <li><strong>28-Character Crockford Decryption Key vs. RAM-Only Passphrase:</strong> Use Curio’s 256-bit <strong>28-character Decryption Key</strong> (<code>XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX</code>) unwrapped via Touch ID / Face ID in <code>ThisDeviceOnly</code> Keychain for fast everyday access, or enable a <strong>600,000-round <code>PBKDF2-HMAC-SHA256</code> RAM-Only Passphrase</strong> so no vault key ever touches disk or Keychain.</li>
+          <li><strong>Forensic Hygiene:</strong> SQLite runs with <code>PRAGMA secure_delete = ON</code> (plus 1-click <code>VACUUM</code> free-space wipe), photo imports strip GPS/EXIF metadata automatically, copied secrets auto-clear from the clipboard after 30 seconds, and optional toggles block screen recording or blur inactive windows.</li>
+        </ul>
+      </section>
+
+      <section id="diagnostics">
+        <h2>Zero-Telemetry Human-Inspectable Diagnostics</h2>
+        <p>Curio contains zero remote crash or analytics SDKs. Instead, <code>ZeroTelemetryDiagnostics</code> listens locally to Apple’s <code>MetricKit</code> (<code>MXMetricManager</code>) for crash or hang payloads and scrubs every message through <code>DiagnosticSanitizer</code> — deterministically redacting 28-character Decryption Keys, <code>Bearer</code> tokens, email addresses, UUIDs, file paths (including paths with spaces), and quoted user titles.</p>
+        <p>Open <strong>Settings → Privacy &amp; Security → Local Diagnostics → Inspect…</strong> on Mac, iPhone, or iPad to read the entire plain-text buffer line-by-line before copying or clearing it.</p>
+      </section>
+
+      <section id="shortcuts">
+        <h2>Siri &amp; Apple Shortcuts (12 Actions + iCloud Privacy)</h2>
+        <p>All 12 <code>AppIntents</code> actions and bundled starter <code>.shortcut</code> workflows run natively on Mac, iPhone, and iPad. By default, <strong>Hide Names in iCloud Shortcuts</strong> replaces real collection and document titles inside synced Shortcuts definitions with opaque <strong><code>CUR-XXXX</code> Blind Aliases</strong>, blocks Spotlight/Biome entity indexing, enforces per-collection <strong>Shortcuts Access</strong> (<code>Allowed</code>, <code>Require Touch ID / Face ID</code>, <code>Hidden</code>), and logs every run in a RAM-only <strong>Shortcuts Activity</strong> view (plus 4 built-in <strong>Quick Recipes</strong> in-app):</p>
+        <ol>
+          <li><strong>Add Document</strong> — Create a document with named field key/value pairs.</li>
+          <li><strong>Auto-Fill Document from Online Catalog</strong> — Query OpenLibrary, Discogs, TMDB, or iTunes and save cover art locally.</li>
+          <li><strong>Find Documents</strong> — Filter and sort any unlocked collection.</li>
+          <li><strong>Get Document Field or JSON</strong> — Return any field value (including live Formulas &amp; Summary Rollups) or full JSON.</li>
+          <li><strong>Update Document</strong> — Modify fields by 6-char Short ID or UUID.</li>
+          <li><strong>Calculate Collection Summary</strong> — Compute live Sum, Average, Min, Max, or Count.</li>
+          <li><strong>Sync Spreadsheet into Collection</strong> — Upsert CSV/TSV rows idempotently.</li>
+          <li><strong>Export Collection to Spreadsheet</strong> — Emit CSV, TSV, Markdown, or JSON.</li>
           <li><strong>Create Collection</strong>, <strong>Open Collection</strong>, <strong>Open Document</strong>, and <strong>Delete Document</strong>.</li>
         </ol>
       </section>
 
       <section id="url-schemes">
-        <h2>URL Schemes (<code>curio://</code>) &amp; Deep Linking</h2>
-        <p>Reference any Curio collection or document from Apple Notes, Reminders, Things, OmniFocus, or Obsidian:</p>
+        <h2>URL Schemes (<code>curio://</code> &amp; <code>curio-pair://</code>)</h2>
+        <p>Deep-link into Curio from Apple Notes, Reminders, Things, OmniFocus, Raycast, or Obsidian (can be disabled anytime in <em>Settings → Privacy &amp; Security</em>):</p>
         <pre><code># Open a specific document by 6-char Short ID or UUID
 curio://document?id=DN65FH
 
-# Open a collection by name or ID
+# Open or search a collection
 curio://collection?name=Vinyl%20Records
-
-# Filter a collection immediately
 curio://search?collection=Personal%20Library&amp;q=Herbert
 
 # Create a new document via URL parameters
 curio://add?collection=Subscriptions&amp;title=Apple%20Music&amp;Amount=10.99&amp;pinned=true
 
-# Activate a Direct .dmg Pro license in 1 click
+# Optical post-quantum device pairing URI (generated inside Linked Devices QR sheet)
+curio-pair://v1?...
+
+# Activate a Mac Direct .dmg Pro license in 1 click
 curio://activate?license=CURIO1....</code></pre>
       </section>
 
       <section id="local-api">
-        <h2>Opt-In Local <code>127.0.0.1</code> Data Bridge API</h2>
-        <p>Disabled by default. When enabled in <strong>Settings → Data Queries &amp; Local API</strong>, Curio binds an HTTP listener strictly to loopback <code>127.0.0.1</code> (never exposed to LAN/Wi-Fi), protected by a 192-bit Keychain Bearer token verified in constant time with <code>HMAC-SHA256</code> and browser <code>Origin</code> anti-CSRF rejection. Locked collections and <code>Secret</code> fields are never exposed over the bridge.</p>
+        <h2>Opt-In Local <code>127.0.0.1</code> Data Bridge API (Mac .dmg)</h2>
+        <p>Disabled by default. When enabled in <strong>Settings → Data Queries &amp; Local API</strong> on the Mac Direct <code>.dmg</code> edition, Curio binds an HTTP listener strictly to loopback <code>127.0.0.1:51420</code> (never exposed to LAN), protected by a 192-bit Keychain Bearer token verified in constant time with <code>HMAC-SHA256</code> and browser <code>Origin</code> anti-CSRF rejection. Locked collections and <code>Secret</code> fields are never exposed.</p>
         <pre><code>curl -s -H "Authorization: Bearer curio_sk_YOUR_KEYCHAIN_TOKEN" \
-  "http://127.0.0.1:49152/v1/collections" | jq .</code></pre>
-      </section>
-
-      <section id="security">
-        <h2>Touch ID Locks &amp; AES-256-GCM Secret Fields</h2>
-        <ul>
-          <li><strong>Touch ID Collection Lock:</strong> Toggle <em>Protect with password / Touch ID</em> on any collection. Locked collections require <code>LocalAuthentication</code> owner verification before viewing or editing, and are excluded from global search, Shortcuts, and the Local API while locked.</li>
-          <li><strong>Encrypted Secret Fields:</strong> Add a <code>Secret</code> field for API keys, PINs, or recovery phrases. Values are encrypted with 256-bit <code>CryptoKit.AES.GCM</code> binding <code>collectionID:fieldID</code> as Authenticated Additional Data (AAD) so ciphertext cannot be replayed across fields or collections, and are automatically stripped from CSV exports.</li>
-        </ul>
+  "http://127.0.0.1:51420/api/v1/collections" | jq .</code></pre>
       </section>
 
       <section id="licensing">
-        <h2>Curio Pro, App Store IAP &amp; Direct <code>.dmg</code> Licensing</h2>
-        <p>Both editions of Curio include unlimited collections and up to <strong>100 documents per collection</strong> for free forever. To unlock unlimited documents per collection ($12.99 one-time, zero subscriptions):</p>
+        <h2>Universal Lifetime Pro ($12.99) &amp; Direct <code>.dmg</code> Licensing</h2>
+        <p>Every edition of Curio includes unlimited collections and up to <strong>100 documents per collection</strong> for free forever. To unlock unlimited documents per collection ($12.99 one-time, zero subscriptions):</p>
         <ul>
-          <li><strong>Mac App Store Edition:</strong> Open <code>Settings → Curio Pro</code> and click <strong>Unlock Lifetime Pro — $12.99</strong> (or <strong>Restore Purchase</strong> on additional Macs; supports Apple Family Sharing).</li>
-          <li><strong>Direct <code>.dmg</code> Edition:</strong> Purchase your license key at <a href="../pricing.html#checkout">curiodb.app/pricing</a>, then click the <code>curio://activate</code> link on your receipt or paste your <code>CURIO1.…</code> key into <code>Settings → Curio Pro</code>. Your Ed25519-signed license is verified locally via CryptoKit and stored in macOS Keychain — requiring zero ongoing internet access.</li>
+          <li><strong>Mac, iPhone &amp; iPad App Store (Universal Purchase):</strong> Open <code>Settings → Curio Pro</code> on any Apple device and tap <strong>Unlock Lifetime Pro — $12.99</strong> (<code>com.curiodb.app.pro.lifetime</code>). Tap <strong>Restore Purchase</strong> on your other devices signed into the same Apple ID — includes Apple Family Sharing for up to 6 members.</li>
+          <li><strong>Mac Direct <code>.dmg</code> Edition:</strong> Purchase at <a href="../pricing.html#checkout">curiodb.app/pricing</a>, then click <code>curio://activate</code> on your receipt or paste your <code>CURIO1.…</code> key into <code>Settings → Curio Pro</code>. Verified locally via CryptoKit Ed25519 in macOS Keychain with zero internet required.</li>
         </ul>
       </section>
 
       <section id="keyboard-shortcuts">
-        <h2>Keyboard Shortcuts Reference</h2>
+        <h2>Keyboard Shortcuts Reference (Mac &amp; iPad)</h2>
         <table class="docs-table">
           <thead>
             <tr><th>Shortcut</th><th>Action</th></tr>
@@ -302,9 +369,10 @@ curio://activate?license=CURIO1....</code></pre>
             <tr><td><code>⌘F</code> / <code>⌘K</code></td><td>Filter Active Collection / Global Search Palette</td></tr>
             <tr><td><code>⇧⌘K</code></td><td>Online Catalog Auto-Fill</td></tr>
             <tr><td><code>⇧⌘F</code> / <code>⇧⌘1</code></td><td>Manage Fields / Open Explorer &amp; Swift Charts</td></tr>
+            <tr><td><code>⌃⌘L</code></td><td>Lock All Encrypted Vaults Immediately</td></tr>
             <tr><td><code>⌥⌘I</code> / <code>⌘[</code></td><td>Toggle Right Detail Column / Navigate Back</td></tr>
-            <tr><td><code>⇧⌘C</code> / <code>⌥⌘V</code></td><td>Copy TSV for Numbers &amp; Excel / Paste &amp; Upsert Spreadsheet Rows</td></tr>
-            <tr><td><code>⇧⌘I</code> / <code>⇧⌘E</code></td><td>Import CSV as Collection / Export Active Collection as CSV</td></tr>
+            <tr><td><code>⇧⌘C</code> / <code>⌥⌘V</code></td><td>Copy TSV for Numbers &amp; Excel / Paste &amp; Upsert Rows</td></tr>
+            <tr><td><code>⇧⌘I</code> / <code>⇧⌘E</code></td><td>Import CSV as Collection / Export Collection</td></tr>
             <tr><td><code>⌥⌘Z</code></td><td>Restore Last Deleted Document</td></tr>
           </tbody>
         </table>
@@ -312,14 +380,14 @@ curio://activate?license=CURIO1....</code></pre>
 
       <section id="troubleshooting" style="border-bottom: 0;">
         <h2>FAQ &amp; Common Issues</h2>
-        <h3>Where is my Curio database stored on disk?</h3>
-        <p>Direct <code>.dmg</code> builds store your SQLite database and deduplicated media inside <code>~/Library/Application Support/Curio/</code> (sandboxed Mac App Store builds use <code>~/Library/Containers/com.curiodb.app/Data/Library/Application Support/Curio/</code>). Back up your entire library anytime via <code>File → Export Full Workspace Backup (.json)…</code> or Time Machine.</p>
+        <h3>Can I sync between Mac and iPhone while Offline Mode is kept ON?</h3>
+        <p>Yes. Curio’s <strong>Local Wi-Fi / Personal Hotspot P2P</strong> transport (<code>_curiosync._tcp</code>) communicates strictly between cryptographically paired peers on your local link without making any internet DNS or HTTPS requests — so Internet Offline Mode stays ON.</p>
 
-        <h3>Why didn't Apple Shortcuts show Curio actions immediately after moving the app?</h3>
-        <p>Keep a single copy of <code>Curio.app</code> inside <code>/Applications/Curio.app</code> and launch it once after installing so macOS <code>LaunchServices</code> and <code>linkd</code> register the 12 embedded <code>AppIntents</code> actions.</p>
+        <h3>What happens if I lose my 28-character Decryption Key or RAM-Only Passphrase?</h3>
+        <p>Because Curio is strictly zero-knowledge and runs zero key-escrow servers, encrypted vaults and <code>.curioarchive</code> backups cannot be decrypted without your key or passphrase. Store your 28-character Crockford Decryption Key in a safe offline place when enabling vault encryption.</p>
 
         <h3>Why were only 100 rows imported from a large CSV?</h3>
-        <p>The Free Tier supports up to 100 documents per collection so you can test every feature without time limits. Unlocking <strong>Curio Pro</strong> ($12.99 once) removes the 100-row cap immediately — re-run <em>Sync Spreadsheet into Active Collection</em> and all remaining rows will upsert cleanly without duplicating the first 100.</p>
+        <p>The Free Tier supports up to 100 documents per collection so you can evaluate every feature without time limits. Unlocking <strong>Curio Pro</strong> ($12.99 once) removes the cap immediately — re-run <em>Sync Spreadsheet into Active Collection</em> and remaining rows upsert cleanly without duplicating the first 100.</p>
       </section>
     </main>
   </div>
@@ -327,8 +395,8 @@ curio://activate?license=CURIO1....</code></pre>
   <footer class="site-footer">
     <div class="container">
       <div class="footer-bottom" style="margin-top: 0; border-top: 0; padding-top: 0;">
-        <span>Copyright © 2026 Curio · <a href="../index.html">Home</a> · <a href="../pricing.html">Pricing</a> · <a href="../download.html">Downloads</a> · <a href="../privacy.html">Privacy</a></span>
-        <span>Press <code>/</code> anytime to filter documentation</span>
+        <span>Copyright © 2026 Curio · <a href="../index.html">Home</a> · <a href="../product/ios-sync.html">iPhone &amp; Sync</a> · <a href="../about.html">Architecture</a> · <a href="../pricing.html">Pricing</a> · <a href="../download.html">Downloads</a> · <a href="../privacy.html">Privacy</a> · <a href="../terms.html">Terms</a></span>
+        <span>v2.9.0 · Press <code>/</code> anytime to filter documentation</span>
       </div>
     </div>
   </footer>

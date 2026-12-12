@@ -7,6 +7,8 @@
  *   - STRIPE_PRICE_ID            (price_... for $12.99 one-time Curio Pro Lifetime)
  *   - STRIPE_WEBHOOK_SECRET      (whsec_...)
  *   - CURIO_LICENSE_PRIVATE_KEY  (32-byte raw Ed25519 seed in Base64, generated via `swift scripts/manage_licenses.swift keygen`)
+ * Optional Secret Environment Variables (for Curio Catalog & Brave Image Search Proxy):
+ *   - BRAVE_SEARCH_API_KEY       (Brave Search Image API X-Subscription-Token for GET /brave/images)
  * Optional KV Namespace Binding:
  *   - LICENSES_KV                (maps order/session codes -> signed CURIO1-... tokens)
  */
@@ -141,6 +143,38 @@ export default {
         { error: "No paid license found for that code. Paste the full CURIO1-... key from your receipt." },
         { status: 404, headers: corsHeaders }
       );
+    }
+
+    // 3. Brave Search Image Proxy (`GET /brave/images?q=...&safesearch=strict&count=36`)
+    if (request.method === "GET" && url.pathname === "/brave/images") {
+      if (!env.BRAVE_SEARCH_API_KEY) {
+        return Response.json({ error: "Brave Search proxy is not configured on this worker." }, { status: 503 });
+      }
+      const q = (url.searchParams.get("q") || "").trim().slice(0, 400);
+      if (!q) {
+        return Response.json({ results: [] });
+      }
+      const count = String(Math.min(50, Math.max(1, parseInt(url.searchParams.get("count") || "36", 10) || 36)));
+      const safesearch = url.searchParams.get("safesearch") === "off" ? "off" : "strict";
+      const upstream = new URL("https://api.search.brave.com/res/v1/images/search");
+      upstream.searchParams.set("q", q);
+      upstream.searchParams.set("count", count);
+      upstream.searchParams.set("safesearch", safesearch);
+
+      const braveRes = await fetch(upstream.toString(), {
+        headers: {
+          Accept: "application/json",
+          "X-Subscription-Token": env.BRAVE_SEARCH_API_KEY
+        }
+      });
+      const bodyText = await braveRes.text();
+      return new Response(bodyText, {
+        status: braveRes.status,
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "public, max-age=300"
+        }
+      });
     }
 
     return Response.json({ error: "Not found" }, { status: 404, headers: corsHeaders });

@@ -182,6 +182,11 @@ h3.card-title {
   color: var(--accent-indigo);
 }
 
+.eyebrow.amber {
+  background: rgba(217, 119, 6, 0.13);
+  color: var(--accent-amber);
+}
+
 /* Translucent Liquid Glass Header */
 .site-header {
   position: sticky;
@@ -581,13 +586,118 @@ h3.card-title {
   color: var(--accent-indigo);
 }
 
-/* Pricing Cards */
+/* Pricing & Multi-Platform Download Grids */
 .pricing-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1.5rem;
   max-width: 920px;
   margin: 0 auto;
+}
+
+.download-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.35rem;
+  align-items: stretch;
+}
+
+/* Cross-Device & Cryptographic Architecture Components */
+.device-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 1.1rem;
+}
+
+.device-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.32rem 0.78rem;
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  box-shadow: var(--shadow-card);
+}
+
+.arch-pipeline {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 1.75rem;
+}
+
+.arch-step {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  padding: 1.35rem;
+  box-shadow: var(--shadow-card);
+  position: relative;
+}
+
+.arch-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: var(--badge-indigo-bg);
+  color: var(--accent-indigo);
+  margin-bottom: 0.75rem;
+}
+
+.arch-step p {
+  margin: 0.45rem 0 0;
+  font-size: 0.89rem;
+  color: var(--text-secondary);
+}
+
+.safety-number-card {
+  background: var(--bg-code);
+  color: #e2e8f0;
+  border-radius: var(--radius-md);
+  padding: 1.25rem 1.4rem;
+  border: 1px solid var(--border-strong);
+  font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+
+.safety-number-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem 0.85rem;
+  margin-top: 0.75rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: #f8fafc;
+}
+
+.crypto-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 1rem;
+}
+
+.crypto-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.28rem 0.65rem;
+  border-radius: 7px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.76rem;
+  color: var(--text-primary);
 }
 
 .price-card {
@@ -823,8 +933,11 @@ pre code {
 
 /* Responsive Breakpoints */
 @media (max-width: 960px) {
-  .grid-3, .grid-4, .pricing-grid, .split-row, .split-row.reverse {
+  .grid-3, .grid-4, .pricing-grid, .download-grid-3, .arch-pipeline, .split-row, .split-row.reverse {
     grid-template-columns: 1fr;
+  }
+  .safety-number-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .docs-layout {
     grid-template-columns: 1fr;

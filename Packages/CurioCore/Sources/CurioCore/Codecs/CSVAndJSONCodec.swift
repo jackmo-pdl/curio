@@ -60,7 +60,11 @@ public enum CSVAndJSONCodec {
     ) -> String {
         let exportableFields = fields
             .sorted { $0.sortOrder < $1.sortOrder }
-            .filter { $0.kind != .secret } // Never export encrypted passwords into plaintext CSV!
+            .filter { field in
+                if field.kind == .secret { return false }
+                if field.kind == .group && field.configuration.groupItemKind == .secret { return false }
+                return true
+            } // Never export encrypted passwords into plaintext CSV!
 
         var lines: [String] = []
         let header = exportableFields.map { escapeCSVField($0.name, neutralizeFormulas: neutralizeFormulas) }.joined(separator: ",")
@@ -76,11 +80,21 @@ public enum CSVAndJSONCodec {
                         let targetFields = context.fieldsByCollection[target.collectionID] ?? []
                         return target.primaryTitle(fields: targetFields)
                     }.joined(separator: "; ")
+                case .group:
+                    if field.configuration.groupItemKind == .documentReference {
+                        let linked = FormulaAndSummaryEngine.resolveLinkedDocuments(for: field, on: doc, in: context)
+                        rawString = linked.map { target in
+                            let targetFields = context.fieldsByCollection[target.collectionID] ?? []
+                            return target.primaryTitle(fields: targetFields)
+                        }.joined(separator: " • ")
+                    } else {
+                        rawString = (doc.values[field.id] ?? .empty).scrubbedForPlaintextExport.formatted(for: field)
+                    }
                 case .formula, .summary:
                     let computed = FormulaAndSummaryEngine.evaluateField(field, for: doc, in: context)
                     rawString = computed.formatted(for: field)
                 default:
-                    rawString = (doc.values[field.id] ?? .empty).stringValue
+                    rawString = (doc.values[field.id] ?? .empty).scrubbedForPlaintextExport.stringValue
                 }
                 return escapeCSVField(rawString, neutralizeFormulas: neutralizeFormulas)
             }

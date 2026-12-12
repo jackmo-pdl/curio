@@ -1,4 +1,8 @@
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import CryptoKit
 import CurioCore
 import Foundation
@@ -6,14 +10,14 @@ import Observation
 import StoreKit
 
 /// Identifies how this copy of Curio was distributed so each edition uses its compliant unlock mechanism:
-/// - `.appStore`: Mac App Store build — uses StoreKit 2 In-App Purchase exclusively (App Review Guideline 3.1.1 compliant; zero external links or license inputs).
+/// - `.appStore`: Mac/iOS App Store build — uses StoreKit 2 In-App Purchase exclusively (App Review Guideline 3.1.1 compliant; zero external links or license inputs).
 /// - `.directDMG`: Website `.dmg` download — free download (100 docs/collection), unlocked via online checkout + Ed25519-signed license key stored in Keychain.
 public enum CurioDistributionChannel: String, Sendable, Equatable {
     case appStore
     case directDMG
 
     public static var current: CurioDistributionChannel {
-        #if CURIO_APP_STORE
+        #if CURIO_APP_STORE || !os(macOS)
         return .appStore
         #else
         if let receiptURL = Bundle.main.appStoreReceiptURL,
@@ -445,7 +449,36 @@ public final class CurioProStore {
 
     // MARK: - Direct .dmg Online Checkout & Cryptographic License Activation
 
+    private static let defaultsLicenseTokenKey = "curio.pro.direct_license.token.v2"
+    private static let defaultsLicenseMigratedKey = "curio.pro.direct_license.migrated.v2"
+
+    private var usesKeychainFreeDefaultsStorage: Bool {
+        secretStore is KeychainSecretStore
+    }
+
     private func loadPersistedDirectLicense() {
+        if usesKeychainFreeDefaultsStorage {
+            if let token = UserDefaults.standard.string(forKey: Self.defaultsLicenseTokenKey),
+               let verified = try? CurioLicenseVerifier.verify(token: token, publicKey: customVerifierPublicKey) {
+                activatedDirectLicense = verified.payload
+                return
+            }
+            if !UserDefaults.standard.bool(forKey: Self.defaultsLicenseMigratedKey) {
+                UserDefaults.standard.set(true, forKey: Self.defaultsLicenseMigratedKey)
+                if secretStore.hasAccount(Self.keychainLicenseAccount),
+                   let rawData = try? secretStore.readData(account: Self.keychainLicenseAccount),
+                   let token = String(data: rawData, encoding: .utf8),
+                   let verified = try? CurioLicenseVerifier.verify(token: token, publicKey: customVerifierPublicKey) {
+                    UserDefaults.standard.set(verified.normalizedToken, forKey: Self.defaultsLicenseTokenKey)
+                    try? secretStore.deleteData(account: Self.keychainLicenseAccount)
+                    activatedDirectLicense = verified.payload
+                    return
+                }
+            }
+            activatedDirectLicense = nil
+            return
+        }
+
         guard let rawData = try? secretStore.readData(account: Self.keychainLicenseAccount),
               let token = String(data: rawData, encoding: .utf8),
               let verified = try? CurioLicenseVerifier.verify(token: token, publicKey: customVerifierPublicKey) else {
@@ -457,7 +490,11 @@ public final class CurioProStore {
 
     #if !CURIO_APP_STORE
     public func openDirectWebCheckout() {
+        #if os(macOS)
         NSWorkspace.shared.open(Self.directCheckoutURL)
+        #else
+        UIApplication.shared.open(Self.directCheckoutURL)
+        #endif
     }
     #endif
 
@@ -495,7 +532,12 @@ public final class CurioProStore {
                 token: resolvedToken,
                 publicKey: customVerifierPublicKey
             )
-            try secretStore.writeData(Data(verified.normalizedToken.utf8), account: Self.keychainLicenseAccount)
+            if usesKeychainFreeDefaultsStorage {
+                UserDefaults.standard.set(verified.normalizedToken, forKey: Self.defaultsLicenseTokenKey)
+                UserDefaults.standard.set(true, forKey: Self.defaultsLicenseMigratedKey)
+            } else {
+                try secretStore.writeData(Data(verified.normalizedToken.utf8), account: Self.keychainLicenseAccount)
+            }
             activatedDirectLicense = verified.payload
             purchaseStatusMessage = "Activated Curio Pro Lifetime for \(verified.payload.purchaserEmail)."
             return true
@@ -507,6 +549,9 @@ public final class CurioProStore {
 
     public func deactivateDirectLicense() {
         guard channel == .directDMG else { return }
+        if usesKeychainFreeDefaultsStorage {
+            UserDefaults.standard.removeObject(forKey: Self.defaultsLicenseTokenKey)
+        }
         try? secretStore.deleteData(account: Self.keychainLicenseAccount)
         activatedDirectLicense = nil
         purchaseErrorMessage = nil
