@@ -209,7 +209,7 @@ public struct CurioTutorialStep: Identifiable, Equatable, Sendable {
                     id: "barcode-webclips",
                     symbolName: "barcode.viewfinder",
                     heading: "Barcode Studio & Safari Web Clips",
-                    detail: "Scan 1D/2D ISBN, EAN, and QR codes, generate custom labels, or clip web pages from any browser via the Share menu."
+                    detail: "Scan & parse 1D/2D barcodes (ISBN, UPC, QR, and PDF417 IDs), generate multi-line codes, or clip web pages from any browser via Share."
                 ),
                 CurioTutorialHighlight(
                     id: "spreadsheet-sync",
