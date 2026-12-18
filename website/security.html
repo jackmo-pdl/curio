@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy &amp; Security — Curio</title>
+  <meta name="description" content="Built-in privacy protections and user security controls in Curio: local storage, zero data collection, offline mode, encrypted sync, and biometric collection locks.">
+  <link rel="canonical" href="https://curiodb.app/security.html">
+  <link rel="icon" type="image/svg+xml" href="assets/brand/mark-light.svg">
+  <link rel="alternate icon" type="image/png" href="assets/favicon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Privacy &amp; Security — Curio">
+  <meta property="og:description" content="Built-in privacy protections and security controls in Curio.">
+  <meta property="og:image" content="https://curiodb.app/assets/brand/og-card.png">
+  <script>try{var t=localStorage.getItem("curio-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="nav-inner">
+      <a class="brand-link" href="index.html" aria-label="Curio home">
+        <img class="brand-logotype brand-only-light" src="assets/brand/logotype-light.svg" alt="curio" width="71" height="23">
+        <img class="brand-logotype brand-only-dark" src="assets/brand/logotype-dark.svg" alt="curio" width="71" height="23">
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a class="nav-link" href="index.html#use-cases">Use Cases</a>
+        <a class="nav-link" href="security.html" aria-current="page">Privacy &amp; Security</a>
+        <a class="nav-link" href="pricing.html">Pricing</a>
+        <a class="nav-link" href="learn/index.html">Learn</a>
+        <a class="nav-link" href="docs/index.html">Documentation</a>
+        <a class="btn btn-primary nav-cta" href="download.html">Download</a>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme" title="Toggle theme">◐</button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="container">
+    <section class="hero" style="padding-bottom: 2.25rem;">
+      <h1>Privacy &amp; Security</h1>
+      <p class="lead">
+        Curio stores your data locally on Mac, iPhone, and iPad, requires no user account, and collects zero personal information.
+      </p>
+    </section>
+
+    <section class="section" aria-labelledby="protections-heading">
+      <div class="section-intro">
+        <h2 id="protections-heading">Protections built in</h2>
+      </div>
+
+      <ul class="lined-list">
+        <li><strong>Local on-device SQLite storage:</strong> All collections, items, and attached photos live inside Curio’s local container on your Mac, iPhone, and iPad—never on Curio servers.</li>
+        <li><strong>Zero analytics or telemetry:</strong> Curio includes no third-party analytics SDKs, ad trackers, or automatic crash uploads (App Store Privacy Label: <strong>Data Not Collected</strong>).</li>
+        <li><strong>Offline by default:</strong> Offline Mode starts turned on (<code>0</code> outbound connections on launch), blocking internet requests until you explicitly enable online catalog lookups or Encrypted iCloud Relay.</li>
+        <li><strong>Photo metadata removal:</strong> Imported images automatically have GPS coordinates and camera EXIF metadata stripped.</li>
+        <li><strong>Automatic clipboard clearing:</strong> Values copied from Encrypted Password fields clear from your local clipboard automatically after 30 seconds.</li>
+        <li><strong>Post-quantum encrypted QR sync:</strong> Paired devices verify a 60-digit Safety Number and seal every update on-device (<code>XWingMLKEM768X25519</code> + <code>AES-256-GCM</code>) before transferring it over Local Wi-Fi &amp; Hotspot Peer Sync, Encrypted iCloud Relay, or a Blind Mailbox Folder.</li>
+      </ul>
+    </section>
+
+    <section class="section" aria-labelledby="controls-heading">
+      <div class="section-intro">
+        <h2 id="controls-heading">Controls you have</h2>
+      </div>
+
+      <ul class="lined-list">
+        <li><strong>Touch ID &amp; Face ID collection locks:</strong> Lock any collection behind Touch ID or Face ID so its items and photos are encrypted on disk with <code>AES-256-GCM</code> and removed from search and widgets while locked.</li>
+        <li><strong>28-character decryption key or memory-only passphrase:</strong> Choose daily biometric unlocking backed by a 28-character decryption key in device-only Keychain, or use a 600,000-round <code>PBKDF2-HMAC-SHA256</code> memory-only passphrase that leaves no key in Keychain.</li>
+        <li><strong>Encrypted Password fields:</strong> Add masked, individually encrypted password or key fields inside an otherwise unlocked collection.</li>
+        <li><strong>Device-only collections:</strong> Enable <em>Keep on this device only</em> on any collection to exclude it from multi-device sync completely.</li>
+        <li><strong>Shortcuts &amp; URL permissions:</strong> Set Apple Shortcuts access independently for each collection (<em>Allowed</em>, <em>Require Touch ID / Face ID</em>, or <em>Hidden</em>), keep blind <code>CUR-XXXX</code> aliases enabled, and toggle external <code>curio://</code> links on or off anytime.</li>
+        <li><strong>Network &amp; diagnostic inspection:</strong> View session network requests and sanitized local diagnostics directly inside Settings.</li>
+        <li><strong>Open exports &amp; encrypted backups:</strong> Export CSV, TSV, Markdown, or JSON files anytime, or save full encrypted <code>.curioarchive</code> backups bundling photos and vault keys.</li>
+      </ul>
+
+      <div class="actions" style="margin-top: 2rem;">
+        <a class="btn btn-primary" href="learn/index.html#privacy-controls">How Security Controls Work in Learn</a>
+        <a class="btn btn-secondary" href="privacy.html">Privacy Policy</a>
+        <a class="btn btn-secondary" href="terms.html">Terms of Use</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span class="footer-brand">
+        <img class="footer-mark brand-only-light" src="assets/brand/mark-light.svg" alt="" width="17" height="17">
+        <img class="footer-mark brand-only-dark" src="assets/brand/mark-dark.svg" alt="" width="17" height="17">
+        <span>© 2026 curio</span>
+      </span>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="index.html#use-cases">Use Cases</a>
+        <a href="security.html">Privacy &amp; Security</a>
+        <a href="pricing.html">Pricing</a>
+        <a href="learn/index.html">Learn</a>
+        <a href="docs/index.html">Documentation</a>
+        <a href="download.html">Download</a>
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="terms.html">Terms</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+/about.html /security.html 301
+/guide /learn/ 301
+/guide/* /learn/ 301
+/help /learn/ 301
+/help/* /learn/ 301
+/product/privacy-vault.html /security.html 301
+/product/collectors.html /for/vinyl-and-books.html 301
+/product/inventory-assets.html /for/home-inventory.html 301
+/product/automation-power.html /for/research-and-projects.html 301
+/product/* / 301

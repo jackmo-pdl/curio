@@ -15,13 +15,14 @@ import UniformTypeIdentifiers
 @MainActor
 struct MarketingAssetRenderTests {
 
-    @Test("Generate Mac App Store, IAP, CPP, and Website Screenshots from Live Curio Views")
+    @Test(
+        "Generate Mac App Store, IAP, CPP, and Website Screenshots from Live Curio Views",
+        .enabled(if: ProcessInfo.processInfo.environment["CURIO_GENERATE_SCREENSHOTS"] == "1")
+    )
     func generateAllMarketingAssets() throws {
-        guard ProcessInfo.processInfo.environment["CURIO_GENERATE_SCREENSHOTS"] == "1" else {
-            return
-        }
-
-        let repoRoot = URL(fileURLWithPath: "/Users/jack/Projects/CollectionsApp", isDirectory: true)
+        let repoRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
         let seedMediaDir = repoRoot.appendingPathComponent("marketing/assets/seed-media", isDirectory: true)
         let bezelsDir = repoRoot.appendingPathComponent("marketing/assets/bezels", isDirectory: true)
         let marketingDir = repoRoot.appendingPathComponent("marketing/screenshots", isDirectory: true)
@@ -158,10 +159,10 @@ struct MarketingAssetRenderTests {
         store.activeLayout = .kanban
         store.activeKanbanFieldID = seeded.inventoryCategoryFieldID
         let kanbanSheetCG = try captureRawSheetView(size: NSSize(width: 980, height: 580)) {
-            CollectionExplorerSheet(store: store)
+            MainWorkspaceView(store: store)
         }
         let kanbanSheetNS = nsImage(from: kanbanSheetCG)
-        store.activeLayout = .table
+        store.setInlineWorkspaceMode(.list, for: seeded.inventoryColID)
 
         store.settingsInitialSubpage = "spreadsheetsAndExport"
         let spreadsheetsSheetCG = try captureRawSheetView(size: NSSize(width: 500, height: 536)) {

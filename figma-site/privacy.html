@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy Policy — Curio</title>
+  <meta name="description" content="Curio Privacy Policy: zero personal data collected, offline by default, and local storage on Mac, iPhone, and iPad.">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a class="brand-link" href="index.html">
+        <img src="assets/app-icon.png" alt="Curio app icon" width="32" height="32">
+        <span>Curio</span>
+      </a>
+      <nav class="nav-tabs" aria-label="Site Sections">
+        <a class="nav-tab" href="index.html">Overview</a>
+        <a class="nav-tab" href="support.html">Support</a>
+        <a class="nav-tab active" href="privacy.html" aria-current="page">Privacy Policy</a>
+        <a class="nav-tab" href="terms.html">Terms</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="theme-btn" type="button" data-theme-toggle aria-label="Toggle light and dark appearance">◐</button>
+      </div>
+    </div>
+  </header>
+
+  <main style="flex: 1;">
+    <div class="container prose-wrap">
+      <div class="prose-header">
+        <span class="badge-pill">Effective Date: December 17, 2026</span>
+        <h1 class="prose-title">Privacy Policy</h1>
+        <p class="section-lead"><strong>Short version:</strong> Curio does not collect, transmit, store, or sell your personal data, encryption keys, diagnostics, or database contents. Apple App Store Privacy Label: <strong>Data Not Collected</strong>.</p>
+      </div>
+
+      <div class="glass-card prose-section">
+        <h2>1. Local Storage &amp; Offline Default</h2>
+        <p>All collections, items, fields, formulas, and attached photos you create in Curio are stored locally on your Mac, iPhone, or iPad inside the app’s sandboxed container. Curio launches with Offline Mode enabled by default (<code>0</code> outbound connections on launch) and operates no user accounts or cloud databases.</p>
+      </div>
+
+      <div class="glass-card prose-section">
+        <h2>2. Zero Analytics, Telemetry, or Tracking</h2>
+        <p>Curio contains zero third-party analytics frameworks, crash-reporting trackers, advertising identifiers, or behavioral telemetry (<code>NSPrivacyTracking = false</code>). Local diagnostic logs remain strictly on-device unless you inspect and share them yourself.</p>
+      </div>
+
+      <div class="glass-card prose-section">
+        <h2>3. Biometrics, Encryption &amp; Encrypted QR Sync</h2>
+        <p>Touch ID and Face ID authentication are evaluated strictly on-device by Apple system frameworks. Locked collections, Encrypted Password fields, and <code>.curioarchive</code> backups are sealed locally with <code>AES-256-GCM</code> using keys in your device-only Keychain or derived in memory via 600,000-round <code>PBKDF2-HMAC-SHA256</code>. When you pair devices via QR code, sync updates are end-to-end encrypted on-device (<code>XWingMLKEM768X25519</code> + <code>AES-256-GCM</code>) across Local Wi-Fi &amp; Hotspot Peer Sync, Encrypted iCloud Relay, or a Blind Mailbox Folder.</p>
+      </div>
+
+      <div class="glass-card prose-section">
+        <h2>4. Camera, Photos &amp; Optional Online Lookups</h2>
+        <p>Camera access on iPhone and iPad is used solely on-device to scan barcodes and QR pairing codes. Imported photos strip GPS and EXIF metadata automatically, and copied secrets expire from the local clipboard after 30 seconds. Only when you turn off Offline Mode and initiate an online lookup does your device query the selected catalog or stateless web image provider over HTTPS.</p>
+      </div>
+
+      <div class="glass-card prose-section">
+        <h2>5. In-App Purchases &amp; Contact</h2>
+        <p>Purchases of <strong>Curio Pro</strong> (<code>com.curiodb.app.pro.lifetime</code>) on the Apple App Store are processed entirely by Apple Inc. via StoreKit 2. For questions, contact <a href="mailto:ryanmmcmillen@icloud.com">ryanmmcmillen@icloud.com</a>.</p>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Copyright © 2026 Curio. All rights reserved.</span>
+      <div class="footer-links">
+        <a href="index.html">Overview</a>
+        <a href="support.html">Support</a>
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="terms.html">Terms of Use</a>
+        <a href="https://github.com/jackmo-pdl/curio" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </footer>
+  <script src="assets/site.js"></script>
+</body>
+</html>

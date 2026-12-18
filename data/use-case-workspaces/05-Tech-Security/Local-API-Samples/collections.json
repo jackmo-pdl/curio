@@ -1,0 +1,484 @@
+{
+  "collections" : [
+    {
+      "accentHex" : "#DC2626",
+      "documentCount" : 10,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/9F0A90FF-8B28-4A63-9080-BC3395A4DED0\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/9F0A90FF-8B28-4A63-9080-BC3395A4DED0\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/9F0A90FF-8B28-4A63-9080-BC3395A4DED0\/tsv",
+        "upsert" : "\/api\/v1\/collections\/9F0A90FF-8B28-4A63-9080-BC3395A4DED0\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Finding Title"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "select",
+          "name" : "Severity"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "decimal",
+          "name" : "CVSS Score"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "SLA Countdown"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "select",
+          "name" : "Remediation Status"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "documentReference",
+          "name" : "Scoped Target"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "codeBlock",
+          "name" : "PoC Reproduction Payload"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "multiSelect",
+          "name" : "CWE Tags"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "date",
+          "name" : "Reported Date"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "image",
+          "name" : "Service Icon"
+        }
+      ],
+      "icon" : "ladybug.fill",
+      "id" : "9F0A90FF-8B28-4A63-9080-BC3395A4DED0",
+      "name" : "Pentest & CVE Findings"
+    },
+    {
+      "accentHex" : "#EA580C",
+      "documentCount" : 6,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/0F45162C-E24E-4839-BE1D-189629B2E208\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/0F45162C-E24E-4839-BE1D-189629B2E208\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/0F45162C-E24E-4839-BE1D-189629B2E208\/tsv",
+        "upsert" : "\/api\/v1\/collections\/0F45162C-E24E-4839-BE1D-189629B2E208\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Target Service"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "image",
+          "name" : "Vendor Icon"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "url",
+          "name" : "Base Endpoint"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "select",
+          "name" : "Environment"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "text",
+          "name" : "Auth Mechanism"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "inverseRelationship",
+          "name" : "Reported Findings"
+        }
+      ],
+      "icon" : "network.badge.shield.half.filled",
+      "id" : "0F45162C-E24E-4839-BE1D-189629B2E208",
+      "name" : "Scoped Targets & APIs"
+    },
+    {
+      "accentHex" : "#0284C7",
+      "documentCount" : 9,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/72D990D8-3C85-42B5-9F52-EDAF8A9F89C0\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/72D990D8-3C85-42B5-9F52-EDAF8A9F89C0\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/72D990D8-3C85-42B5-9F52-EDAF8A9F89C0\/tsv",
+        "upsert" : "\/api\/v1\/collections\/72D990D8-3C85-42B5-9F52-EDAF8A9F89C0\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Hostname"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "text",
+          "name" : "Rack Slot & Role"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "text",
+          "name" : "Primary IPv4"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "decimal",
+          "name" : "Idle Watts"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "Monthly kWh Cost"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "inverseRelationship",
+          "name" : "Hosted Services"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "codeBlock",
+          "name" : "Bare-Metal Recovery Runbook"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "inverseRelationship",
+          "name" : "Attached ZFS Bays"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "image",
+          "name" : "Platform Logo"
+        }
+      ],
+      "icon" : "server.rack",
+      "id" : "72D990D8-3C85-42B5-9F52-EDAF8A9F89C0",
+      "name" : "Homelab Rack & CMDB"
+    },
+    {
+      "accentHex" : "#0D9488",
+      "documentCount" : 6,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/9E5737BB-C25D-4D03-957F-2663414917CA\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/9E5737BB-C25D-4D03-957F-2663414917CA\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/9E5737BB-C25D-4D03-957F-2663414917CA\/tsv",
+        "upsert" : "\/api\/v1\/collections\/9E5737BB-C25D-4D03-957F-2663414917CA\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Service Name"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "image",
+          "name" : "Stack Icon"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "documentReference",
+          "name" : "Host Node"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "text",
+          "name" : "OCI Image Tag"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "text",
+          "name" : "Ingress Port"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "select",
+          "name" : "Health Check"
+        }
+      ],
+      "icon" : "shippingbox.fill",
+      "id" : "9E5737BB-C25D-4D03-957F-2663414917CA",
+      "name" : "Containers & Services"
+    },
+    {
+      "accentHex" : "#4F46E5",
+      "documentCount" : 4,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/D8277943-4693-4119-A521-BBC8254AEC04\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/D8277943-4693-4119-A521-BBC8254AEC04\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/D8277943-4693-4119-A521-BBC8254AEC04\/tsv",
+        "upsert" : "\/api\/v1\/collections\/D8277943-4693-4119-A521-BBC8254AEC04\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Bay & Drive Model"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "documentReference",
+          "name" : "Host Node"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "text",
+          "name" : "ZFS Pool & VDEV"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "integer",
+          "name" : "SMART Temp (°C)"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "select",
+          "name" : "Scrub Status"
+        }
+      ],
+      "icon" : "internaldrive.fill",
+      "id" : "D8277943-4693-4119-A521-BBC8254AEC04",
+      "name" : "ZFS Storage Bays"
+    },
+    {
+      "accentHex" : "#4F46E5",
+      "documentCount" : 10,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/F005BE21-C5DD-4E5A-A9EA-50B2705F19A3\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/F005BE21-C5DD-4E5A-A9EA-50B2705F19A3\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/F005BE21-C5DD-4E5A-A9EA-50B2705F19A3\/tsv",
+        "upsert" : "\/api\/v1\/collections\/F005BE21-C5DD-4E5A-A9EA-50B2705F19A3\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Token Identifier"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "select",
+          "name" : "Token Tier"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "color",
+          "name" : "Preview Swatch"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "Platform Parity"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "group",
+          "name" : "Light \/ Dark \/ Contrast Hexes"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "codeBlock",
+          "name" : "SwiftUI Token Definition"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "checkbox",
+          "name" : "macOS Ready"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "checkbox",
+          "name" : "iOS Ready"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "checkbox",
+          "name" : "watchOS Ready"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "checkbox",
+          "name" : "WCAG AA Verified"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "inverseRelationship",
+          "name" : "Consuming Components"
+        }
+      ],
+      "icon" : "swatchpalette.fill",
+      "id" : "F005BE21-C5DD-4E5A-A9EA-50B2705F19A3",
+      "name" : "Design Tokens & HIG Kit"
+    },
+    {
+      "accentHex" : "#0D9488",
+      "documentCount" : 4,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/4DEF4036-8E74-44B0-B757-14CC71F38F92\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/4DEF4036-8E74-44B0-B757-14CC71F38F92\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/4DEF4036-8E74-44B0-B757-14CC71F38F92\/tsv",
+        "upsert" : "\/api\/v1\/collections\/4DEF4036-8E74-44B0-B757-14CC71F38F92\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Component View"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "text",
+          "name" : "HIG Pattern Category"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "documents",
+          "name" : "Consumed Tokens"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "checkbox",
+          "name" : "Dynamic Type Audited"
+        }
+      ],
+      "icon" : "slider.horizontal.below.rectangle",
+      "id" : "4DEF4036-8E74-44B0-B757-14CC71F38F92",
+      "name" : "UI Components & Parity"
+    },
+    {
+      "accentHex" : "#B45309",
+      "documentCount" : 8,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/67363DF0-9CEA-4428-AF76-FAD1AFE1212D\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/67363DF0-9CEA-4428-AF76-FAD1AFE1212D\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/67363DF0-9CEA-4428-AF76-FAD1AFE1212D\/tsv",
+        "upsert" : "\/api\/v1\/collections\/67363DF0-9CEA-4428-AF76-FAD1AFE1212D\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Investigative Claim"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "text",
+          "name" : "Docket \/ Registry Ref"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "Editorial Verification Gate"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "select",
+          "name" : "Verification Stage"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "integer",
+          "name" : "Corroborating Sources Count"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "integer",
+          "name" : "Documentary Exhibits Count"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "image",
+          "name" : "Primary Archival Exhibit"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "multilineText",
+          "name" : "Exhibit Chain-of-Custody Summary"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "date",
+          "name" : "Exhibit Date"
+        }
+      ],
+      "icon" : "doc.text.magnifyingglass",
+      "id" : "67363DF0-9CEA-4428-AF76-FAD1AFE1212D",
+      "name" : "Investigative Source Dossier"
+    }
+  ]
+}

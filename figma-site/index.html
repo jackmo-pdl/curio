@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Curio — Personal Database &amp; Organizer for Mac, iPhone &amp; iPad</title>
+  <meta name="description" content="Curio is a personal database to organize collections, projects, and private items locally on Mac, iPhone, and iPad—with 25 field types, 62 formula functions, Apple Maps, Swift Charts, Touch ID &amp; Face ID locks, and encrypted QR sync.">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a class="brand-link" href="index.html" data-nav-target="overview">
+        <img src="assets/app-icon.png" alt="Curio app icon" width="32" height="32">
+        <span>Curio</span>
+      </a>
+
+      <nav class="nav-tabs" aria-label="Site Sections">
+        <a class="nav-tab active" href="index.html" data-nav-target="overview">Overview</a>
+        <a class="nav-tab" href="support.html" data-nav-target="support">Support</a>
+        <a class="nav-tab" href="privacy.html" data-nav-target="privacy">Privacy Policy</a>
+        <a class="nav-tab" href="terms.html" data-nav-target="terms">Terms</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button class="theme-btn" type="button" data-theme-toggle aria-label="Toggle light and dark appearance" title="Toggle theme">◐</button>
+      </div>
+    </div>
+  </header>
+
+  <main style="flex: 1;">
+    <!-- 1. OVERVIEW / MARKETING VIEW -->
+    <div class="page-view active" data-page-view="overview">
+      <section class="hero">
+        <div class="container">
+          <div class="badge-pill">
+            <span class="badge-dot" aria-hidden="true"></span>
+            <span>Native for Mac, iPhone &amp; iPad · Local SQLite · Open Source (GPLv3)</span>
+          </div>
+
+          <h1 class="hero-title">Structured items.<br>Stored on your devices.</h1>
+
+          <p class="hero-subtitle">
+            Curio is a personal database to organize collections, projects, and private items locally on Mac, iPhone, and iPad—with 25 field types, 62 formula functions, Apple Maps, Swift Charts, Touch ID &amp; Face ID locks, and encrypted QR sync.
+          </p>
+
+          <div class="hero-cta">
+            <a class="btn btn-primary" href="https://apps.apple.com/app/curio/id6834726486">App Store · Free Download</a>
+            <a class="btn btn-secondary" href="support.html" data-nav-target="support">Support &amp; Quick Guide</a>
+          </div>
+          <div class="hero-meta">
+            <strong>Curio Free</strong> up to 100 items per collection · Optional <strong>Curio Pro ($12.99 one-time)</strong> with Family Sharing
+          </div>
+
+          <div class="hero-shot-wrap">
+            <img src="assets/screens/workspace-overview.png" alt="Curio 3-column macOS workspace showing collections, client engagements, and relational inspector">
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="container">
+          <div class="section-header">
+            <h2 class="section-title">Database power without cloud lock-in</h2>
+            <p class="section-lead">Everything lives in a fast local SQLite database on your Mac, iPhone, and iPad—instant search, zero accounts, and zero telemetry.</p>
+          </div>
+
+          <div class="grid-3">
+            <article class="glass-card">
+              <div class="feature-icon" aria-hidden="true">⊞</div>
+              <h3>25 Field Types</h3>
+              <p>Text, code blocks, currency, ratings, dates, tags, Apple Maps addresses, images, repeating groups, conditional visibility, links, rollups, formulas, and Encrypted Password fields.</p>
+            </article>
+
+            <article class="glass-card">
+              <div class="feature-icon" aria-hidden="true">ƒ</div>
+              <h3>62 Formula Functions</h3>
+              <p>Calculate margins, monthly burn, renewal dates, and cross-collection totals automatically with dot-notation lookups like <code>{Client.Rate}</code> and Summary rollups.</p>
+            </article>
+
+            <article class="glass-card">
+              <div class="feature-icon" aria-hidden="true">⛨</div>
+              <h3>Touch ID &amp; Face ID Vaults</h3>
+              <p>Lock private collections with Touch ID or Face ID (<code>AES-256-GCM</code>), sync across devices by QR code, and save encrypted <code>.curioarchive</code> backups.</p>
+            </article>
+
+            <article class="glass-card">
+              <div class="feature-icon" aria-hidden="true">📊</div>
+              <h3>6 Inline Views</h3>
+              <p>Switch any collection directly inside the main window between List, Gallery, interactive Apple Map, sortable Table, Board, and Swift Charts.</p>
+            </article>
+
+            <article class="glass-card">
+              <div class="feature-icon" aria-hidden="true">⇄</div>
+              <h3>Spreadsheets &amp; Catalog Packs</h3>
+              <p>Copy and paste two-way with Numbers, Excel, and Google Sheets, scan barcodes on iPhone and iPad, search Offline Catalog Packs in under 2 ms, or export CSV, TSV, Markdown, and JSON.</p>
+            </article>
+
+            <article class="glass-card">
+              <div class="feature-icon" aria-hidden="true">⌘</div>
+              <h3>52 Shortcuts Actions &amp; Widgets</h3>
+              <p>Automate workflows with 52 privacy-gated Apple Shortcuts actions (35 starter shortcuts), Web Clips, interactive widgets, and <code>curio://</code> links.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="container">
+          <div class="glass-card showcase-card">
+            <div>
+              <div class="badge-pill" style="margin-bottom: 0.9rem;">Connected Schemas</div>
+              <h3 style="font-size: 1.45rem; margin-bottom: 0.6rem;">Connected items and live calculations</h3>
+              <p>Connect projects to clients, gear to warranties, or notes to sources. Changes propagate instantaneously across linked items, Summary rollups, and 62 built-in formula functions.</p>
+            </div>
+            <div class="showcase-shot">
+              <img src="assets/screens/power-formulas.png" alt="Curio formulas and relational backlinks">
+            </div>
+          </div>
+
+          <div class="glass-card showcase-card reverse">
+            <div class="showcase-shot">
+              <img src="assets/screens/explorer-charts.png" alt="Curio Explorer and Swift Charts analytics">
+            </div>
+            <div>
+              <div class="badge-pill" style="margin-bottom: 0.9rem;">Visual Analytics</div>
+              <h3 style="font-size: 1.45rem; margin-bottom: 0.6rem;">Explore tables, boards, and live charts</h3>
+              <p>Filter across multiple conditions, group by status on a Kanban board, and visualize budgets, inventory values, or timelines with native Swift Charts.</p>
+            </div>
+          </div>
+
+          <div class="glass-card showcase-card">
+            <div>
+              <div class="badge-pill" style="margin-bottom: 0.9rem;">Private by Design</div>
+              <h3 style="font-size: 1.45rem; margin-bottom: 0.6rem;">Offline by default. Locked with Touch ID &amp; Face ID.</h3>
+              <p>Offline Mode starts turned on. Lock private collections with Touch ID or Face ID, sync directly between Mac, iPhone, and iPad by QR code, and keep 100% ownership of your files.</p>
+            </div>
+            <div class="showcase-shot">
+              <img src="assets/screens/privacy-vault.png" alt="Curio Privacy and Security settings with Touch ID locks">
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="pricing" class="section">
+        <div class="container">
+          <div class="section-header">
+            <h2 class="section-title">Simple pricing. Pay once, own forever.</h2>
+            <p class="section-lead">Every feature is unlocked in the Free Tier so you can build real workflows before spending a cent.</p>
+          </div>
+
+          <div class="grid-2" style="max-width: 880px; margin: 0 auto;">
+            <div class="glass-card pricing-card">
+              <div class="badge-pill" style="align-self: flex-start;">Curio Free</div>
+              <div class="price-tag">$0 <span>forever</span></div>
+              <p>Ideal for personal collections, active projects, and using every feature without time limits.</p>
+              <ul class="check-list">
+                <li><strong>Unlimited collections</strong> &amp; sub-collections</li>
+                <li>Up to <strong>100 items</strong> per collection</li>
+                <li>All 25 field types, 62 formula functions &amp; 6 inline views</li>
+                <li>Camera barcode scanner &amp; Offline Catalog Packs</li>
+                <li>Touch ID &amp; Face ID locks, encrypted QR sync &amp; backups</li>
+                <li>Web Clips, widgets &amp; all 52 Apple Shortcuts actions</li>
+              </ul>
+            </div>
+
+            <div class="glass-card pricing-card featured">
+              <div class="badge-pill" style="align-self: flex-start; color: var(--accent-blue);">Curio Pro</div>
+              <div class="price-tag">$12.99 <span>one-time</span></div>
+              <p>Unlock unlimited scale across Mac, iPhone, and iPad with a single Universal Purchase—no recurring fees.</p>
+              <ul class="check-list">
+                <li><strong>Unlimited items</strong> in every collection</li>
+                <li><strong>Unlimited CSV &amp; spreadsheet row imports</strong></li>
+                <li><strong>Universal App Store purchase</strong> across Mac, iPhone &amp; iPad</li>
+                <li>Includes <strong>Apple Family Sharing</strong> (up to 6 members)</li>
+                <li>Instant one-click <strong>Restore Purchase</strong> on all your devices</li>
+                <li>Zero subscriptions, zero cloud accounts, zero telemetry</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 2. SUPPORT VIEW (REQUIRED FOR APP STORE CONNECT SUPPORT URL) -->
+    <div class="page-view" data-page-view="support">
+      <div class="container prose-wrap">
+        <div class="prose-header">
+          <span class="badge-pill">Customer Support &amp; Documentation</span>
+          <h1 class="prose-title">Curio Support</h1>
+          <p class="section-lead">Need help with Curio on Mac, iPhone, or iPad, restoring Curio Pro, or syncing devices? Reach out directly anytime.</p>
+        </div>
+
+        <div class="grid-2" style="margin-bottom: 1.5rem;">
+          <div class="glass-card">
+            <h3>Direct Email Support</h3>
+            <p style="margin-bottom: 1rem;">We respond to support questions, bug reports, and feature requests within 1–2 business days.</p>
+            <a class="btn btn-primary btn-sm" href="mailto:ryanmmcmillen@icloud.com?subject=Curio%20Support">Email Support</a>
+            <p style="margin-top: 0.75rem; font-size: 0.84rem; color: var(--text-tertiary);">ryanmmcmillen@icloud.com</p>
+          </div>
+
+          <div class="glass-card">
+            <h3>System Requirements</h3>
+            <ul class="check-list" style="margin-top: 0.5rem;">
+              <li><strong>macOS 15.0 (Sequoia)</strong> or later</li>
+              <li><strong>iOS 18.0</strong> / <strong>iPadOS 18.0</strong> or later</li>
+              <li>Touch ID or Face ID optional (passphrase fallback included)</li>
+              <li>Zero internet connection required</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="glass-card prose-section">
+          <h2>Restoring Curio Pro ($12.99)</h2>
+          <p>If you purchased <strong>Curio Pro</strong> (<code>com.curiodb.app.pro.lifetime</code>, <em>Curio Pro - Lifetime</em> on the App Store)—or share purchases via Apple Family Sharing—you can unlock unlimited items on any Mac, iPhone, or iPad signed into your Apple Account:</p>
+          <ul>
+            <li>Open <strong>Curio</strong> and open <strong>Settings</strong> (<code>⌘,</code> on Mac, or the <strong>Settings</strong> tab on iPhone and iPad).</li>
+            <li>Select <strong>Curio Pro</strong>.</li>
+            <li>Choose <strong>Restore Purchase</strong>. StoreKit 2 verifies your Apple Account entitlement immediately.</li>
+          </ul>
+        </div>
+
+        <div class="glass-card prose-section">
+          <h2>Frequently Asked Questions</h2>
+
+          <details class="faq-item" open>
+            <summary>Where is my Curio database stored?</summary>
+            <p>Curio stores all collections, items, fields, and attached photos locally inside your app sandbox container on your Mac, iPhone, and iPad. You can create a portable encrypted <code>.curioarchive</code> backup or export CSV, TSV, Markdown, or JSON anytime from <strong>Settings</strong>.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary>How do I import or sync spreadsheets from Numbers, Excel, or Google Sheets?</summary>
+            <p>Import any <code>.csv</code> or <code>.tsv</code> file to create a new collection, or use <strong>Copy Table</strong> (<code>⇧⌘C</code>) and <strong>Paste Rows</strong> (<code>⌥⌘V</code>) on Mac (or <strong>Sync Spreadsheet</strong> in Settings on iPhone and iPad) to update matching items in place by Short ID without duplicates.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary>What happens if I lock a collection with Touch ID or Face ID?</summary>
+            <p>Locked collections encrypt every item value and attached image on disk using <strong>AES-256-GCM</strong> via Apple CryptoKit and remove them from search and widgets while locked. Keep your 28-character decryption key or memory-only passphrase safe, as Curio runs zero servers and never holds your keys.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary>Does Curio send any data over the internet?</summary>
+            <p>No—<strong>Offline Mode starts turned on</strong> (<code>0</code> outbound connections on launch), and Curio includes zero analytics, telemetry, or tracking SDKs. Offline Catalog Packs work completely offline; online catalog lookups and Encrypted iCloud Relay run only if you explicitly enable them.</p>
+          </details>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. PRIVACY POLICY VIEW (REQUIRED FOR APP STORE CONNECT PRIVACY POLICY URL) -->
+    <div class="page-view" data-page-view="privacy">
+      <div class="container prose-wrap">
+        <div class="prose-header">
+          <span class="badge-pill">Effective Date: December 17, 2026</span>
+          <h1 class="prose-title">Privacy Policy</h1>
+          <p class="section-lead"><strong>Short version:</strong> Curio does not collect, transmit, store, or sell your personal data, encryption keys, diagnostics, or database contents. Apple App Store Privacy Label: <strong>Data Not Collected</strong>.</p>
+        </div>
+
+        <div class="glass-card prose-section">
+          <h2>1. Local Storage &amp; Offline Default</h2>
+          <p>All collections, items, fields, formulas, and attached photos you create in Curio are stored locally on your Mac, iPhone, or iPad inside the app’s sandboxed container. Curio launches with Offline Mode enabled by default (<code>0</code> outbound connections on launch) and operates no user accounts or cloud databases.</p>
+        </div>
+
+        <div class="glass-card prose-section">
+          <h2>2. Zero Analytics, Telemetry, or Tracking</h2>
+          <p>Curio contains zero third-party analytics frameworks, crash-reporting trackers, advertising identifiers, or behavioral telemetry (<code>NSPrivacyTracking = false</code>). Local diagnostic logs remain strictly on-device unless you inspect and share them yourself.</p>
+        </div>
+
+        <div class="glass-card prose-section">
+          <h2>3. Biometrics, Encryption &amp; Encrypted QR Sync</h2>
+          <p>Touch ID and Face ID authentication are evaluated strictly on-device by Apple system frameworks. Locked collections, Encrypted Password fields, and <code>.curioarchive</code> backups are sealed locally with <code>AES-256-GCM</code> using keys in your device-only Keychain or derived in memory via 600,000-round <code>PBKDF2-HMAC-SHA256</code>. When you pair devices via QR code, sync updates are end-to-end encrypted on-device (<code>XWingMLKEM768X25519</code> + <code>AES-256-GCM</code>) across Local Wi-Fi &amp; Hotspot Peer Sync, Encrypted iCloud Relay, or a Blind Mailbox Folder.</p>
+        </div>
+
+        <div class="glass-card prose-section">
+          <h2>4. Camera, Photos &amp; Optional Online Lookups</h2>
+          <p>Camera access on iPhone and iPad is used solely on-device to scan barcodes and QR pairing codes. Imported photos strip GPS and EXIF metadata automatically, and copied secrets expire from the local clipboard after 30 seconds. Only when you turn off Offline Mode and initiate an online lookup does your device query the selected catalog or stateless web image provider over HTTPS.</p>
+        </div>
+
+        <div class="glass-card prose-section">
+          <h2>5. In-App Purchases &amp; Contact</h2>
+          <p>Purchases of <strong>Curio Pro</strong> (<code>com.curiodb.app.pro.lifetime</code>) on the Apple App Store are processed entirely by Apple Inc. via StoreKit 2. For questions, contact <a href="mailto:ryanmmcmillen@icloud.com">ryanmmcmillen@icloud.com</a>.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. TERMS OF USE VIEW -->
+    <div class="page-view" data-page-view="terms">
+      <div class="container prose-wrap">
+        <div class="prose-header">
+          <span class="badge-pill">Effective Date: December 17, 2026</span>
+          <h1 class="prose-title">Terms of Use &amp; License</h1>
+          <p class="section-lead">Terms governing your use of Curio on Mac, iPhone, and iPad.</p>
+        </div>
+
+        <div class="glass-card prose-section">
+          <h2>1. License Grant, Open Source &amp; Apple Standard EULA</h2>
+          <p>Official signed builds of Curio downloaded from the Apple App Store are licensed for use on Mac, iPhone, and iPad devices that you own or control, subject to Apple's <a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" target="_blank" rel="noopener">Licensed Application End User License Agreement (Standard EULA)</a>. Curio's source code is publicly available on <a href="https://github.com/jackmo-pdl/curio" target="_blank" rel="noopener">GitHub</a> under the <strong>GNU General Public License v3.0 (GPLv3)</strong>.</p>
+        </div>
+
+        <div class="glass-card prose-section">
+          <h2>2. Curio Free &amp; Curio Pro</h2>
+          <p><strong>Curio Free:</strong> Includes unlimited collections and sub-collections with up to 100 items per collection at no charge, with every feature unlocked.<br>
+          <strong>Curio Pro (<code>com.curiodb.app.pro.lifetime</code>):</strong> A single one-time Universal In-App Purchase ($12.99 USD or local App Store equivalent, displayed on the App Store as <em>Curio Pro - Lifetime</em>) unlocks unlimited items in every collection across Mac, iPhone, and iPad, including Apple Family Sharing where supported by Apple.</p>
+        </div>
+
+        <div class="glass-card prose-section">
+          <h2>3. Data Ownership &amp; Backups</h2>
+          <p>You retain 100% ownership of all collections, items, formulas, and media you create in Curio. Because Curio stores data locally on your devices and never holds copies of your decryption keys or passphrases, lost keys cannot be recovered by Curio—please keep encrypted <code>.curioarchive</code> backups and your decryption key in a safe place.</p>
+        </div>
+
+        <div class="glass-card prose-section">
+          <h2>4. Disclaimer of Warranties &amp; Limitation of Liability</h2>
+          <p>TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, CURIO IS PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED. IN NO EVENT SHALL CURIO OR ITS DEVELOPER BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, OR CONSEQUENTIAL DAMAGES, OR DATA LOSS, EXCEEDING THE AMOUNT YOU PAID FOR CURIO PRO.</p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Copyright © 2026 Curio. All rights reserved.</span>
+      <div class="footer-links">
+        <a href="index.html" data-nav-target="overview">Overview</a>
+        <a href="support.html" data-nav-target="support">Support</a>
+        <a href="privacy.html" data-nav-target="privacy">Privacy Policy</a>
+        <a href="terms.html" data-nav-target="terms">Terms of Use</a>
+        <a href="https://github.com/jackmo-pdl/curio" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/site.js"></script>
+</body>
+</html>

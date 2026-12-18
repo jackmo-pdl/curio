@@ -3,403 +3,1239 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Curio 2.9 Documentation — Mac, iPhone &amp; iPad Guide, Group Fields, Conditional Visibility, Vaults &amp; Formulas 2.0</title>
-  <meta name="description" content="Complete user manual for Curio 2.9 across macOS, iOS, and iPadOS: 23 field types (including repeating Group fields &amp; Conditional Visibility), 61 AST formula functions, camera barcode auto-fill, Signal-inspired XWingMLKEM768X25519 QR sync, Encrypted iCloud Relay, CUR-XXXX Shortcuts blind aliases, AES-256-GCM vaults, and the 127.0.0.1 API.">
+  <title>Documentation — Curio</title>
+  <meta name="description" content="Curio technical documentation: value protocols, field storage types, formula syntax and all 62 built-in functions, custom HTTPS JSON catalog endpoints, curio:// URL scheme, Apple Shortcuts payloads, and security architecture.">
   <link rel="canonical" href="https://curiodb.app/docs/">
-  <link rel="icon" type="image/png" href="../assets/favicon.png">
+  <link rel="icon" type="image/svg+xml" href="../assets/brand/mark-light.svg">
+  <link rel="alternate icon" type="image/png" href="../assets/favicon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Documentation — Curio Technical Reference">
+  <meta property="og:description" content="Protocols, formula functions, custom JSON sources, URL automation, Apple Shortcuts payloads, and encryption specs.">
+  <meta property="og:image" content="https://curiodb.app/assets/brand/og-card.png">
+  <script>try{var t=localStorage.getItem("curio-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
   <link rel="stylesheet" href="../assets/styles.css">
 </head>
-<body>
+<body class="cd-shell">
   <a class="skip-link" href="#main">Skip to documentation</a>
 
   <header class="site-header">
-    <div class="container nav-inner">
-      <a class="brand-link" href="../index.html">
-        <img src="../assets/app-icon.png" alt="Curio app icon" width="30" height="30">
-        <span>Curio</span>
+    <div class="nav-inner">
+      <a class="brand-link" href="../index.html" aria-label="Curio home">
+        <img class="brand-logotype brand-only-light" src="../assets/brand/logotype-light.svg" alt="curio" width="71" height="23">
+        <img class="brand-logotype brand-only-dark" src="../assets/brand/logotype-dark.svg" alt="curio" width="71" height="23">
       </a>
       <nav class="nav-links" aria-label="Primary">
-        <div class="nav-dropdown" data-open="false">
-          <button class="nav-dropdown-btn" type="button" data-dropdown-btn aria-expanded="false">
-            Product Pages <span aria-hidden="true">▾</span>
-          </button>
-          <div class="nav-dropdown-menu" role="menu">
-            <a class="dropdown-item" href="../product/ios-sync.html"><strong>iPhone, iPad &amp; Encrypted Sync</strong><span>Camera barcode scanner &amp; post-quantum QR sync</span></a>
-            <a class="dropdown-item" href="../product/collectors.html"><strong>Collectors &amp; Media</strong><span>Books, vinyl, cinema &amp; 1-click catalog auto-fill</span></a>
-            <a class="dropdown-item" href="../product/privacy-vault.html"><strong>Privacy &amp; Zero-Cloud Vault</strong><span>Offline by default, Face ID / Touch ID &amp; AES-256</span></a>
-            <a class="dropdown-item" href="../product/automation-power.html"><strong>Power Users &amp; Automation</strong><span>Formulas, relational links, Shortcuts &amp; local API</span></a>
-            <a class="dropdown-item" href="../product/inventory-assets.html"><strong>Home &amp; Studio Inventory</strong><span>Serial numbers, warranties &amp; insurance rollups</span></a>
-          </div>
-        </div>
+        <a class="nav-link" href="../index.html#use-cases">Use Cases</a>
+        <a class="nav-link" href="../security.html">Privacy &amp; Security</a>
         <a class="nav-link" href="../pricing.html">Pricing</a>
+        <a class="nav-link" href="../learn/index.html">Learn</a>
         <a class="nav-link" href="index.html" aria-current="page">Documentation</a>
-        <a class="nav-link" href="../about.html">About the Software</a>
-        <a class="nav-link" href="../download.html">Downloads</a>
+        <a class="btn btn-primary nav-cta" href="../download.html">Download</a>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme" title="Toggle theme">◐</button>
       </nav>
-      <div class="nav-actions">
-        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme">◐</button>
-        <a class="btn btn-primary btn-sm" href="../download.html">Download Free</a>
-      </div>
     </div>
   </header>
 
-  <div class="container docs-layout">
-    <aside class="docs-sidebar" aria-label="Documentation Navigation">
-      <input id="docs-search-input" class="docs-search" type="search" placeholder="Filter docs… (press /)" aria-label="Filter documentation sections">
-
-      <div class="docs-nav-group">
-        <div class="docs-nav-title">Fundamentals</div>
-        <a class="docs-nav-link" href="#getting-started">Getting Started (2.9)</a>
-        <a class="docs-nav-link" href="#ios-mobile">iPhone &amp; iPad Companion</a>
-        <a class="docs-nav-link" href="#collections">Collections &amp; Local-Only Flag</a>
-        <a class="docs-nav-link" href="#fields">23 Fields, Groups &amp; Conditions</a>
-        <a class="docs-nav-link" href="#views-charts">Explorer Views &amp; Swift Charts</a>
+  <div class="cd-columns">
+    <aside class="cd-column-sidebar" aria-label="Documentation topics">
+      <div class="cd-sidebar-filter-wrap">
+        <input class="cd-sidebar-filter" type="search" data-cd-filter placeholder="Filter docs &amp; functions… (/)" aria-label="Filter documentation topics">
       </div>
-
-      <div class="docs-nav-group">
-        <div class="docs-nav-title">Data &amp; Computation</div>
-        <a class="docs-nav-link" href="#relationships">Relationships &amp; Backlinks</a>
-        <a class="docs-nav-link" href="#formulas">Formulas &amp; Rollups Reference</a>
-        <a class="docs-nav-link" href="#catalog-autofill">Catalog &amp; Barcode Auto-Fill</a>
-        <a class="docs-nav-link" href="#spreadsheets">Spreadsheets &amp; .curioarchive</a>
-      </div>
-
-      <div class="docs-nav-group">
-        <div class="docs-nav-title">Sync, Privacy &amp; Vaults</div>
-        <a class="docs-nav-link" href="#device-sync">Post-Quantum QR Sync</a>
-        <a class="docs-nav-link" href="#security">Vaults, Keys &amp; Offline Mode</a>
-        <a class="docs-nav-link" href="#diagnostics">Zero-Telemetry Diagnostics</a>
-      </div>
-
-      <div class="docs-nav-group">
-        <div class="docs-nav-title">Automation &amp; Reference</div>
-        <a class="docs-nav-link" href="#shortcuts">Siri &amp; Apple Shortcuts (12)</a>
-        <a class="docs-nav-link" href="#url-schemes">URL Schemes (<code>curio://</code>)</a>
-        <a class="docs-nav-link" href="#local-api">Local 127.0.0.1 JSON API</a>
-        <a class="docs-nav-link" href="#licensing">Universal Pro &amp; Licensing</a>
-        <a class="docs-nav-link" href="#keyboard-shortcuts">Keyboard Shortcuts</a>
-        <a class="docs-nav-link" href="#troubleshooting">FAQ &amp; Common Issues</a>
-      </div>
+      <nav class="cd-menu" aria-label="Documentation Topics">
+<div data-cd-group>
+<ul>
+<li><a class="cd-menu-item is-active" href="#get-started">Get started</a></li>
+<li><a class="cd-menu-item" href="#protocols">Protocols</a></li>
+<li><a class="cd-menu-item" href="#fields">Field types & storage</a></li>
+</ul></div>
+<div data-cd-group>
+<div class="cd-menu-sep"></div>
+<div class="cd-menu-title">Formulas</div>
+<ul>
+<li><a class="cd-menu-item" href="#formula-syntax">Syntax & operators</a></li>
+<li>
+<button type="button" class="cd-menu-expand" data-cd-expand="fn-list" aria-expanded="true"><span class="cd-menu-chevron"><svg width="8" height="12" viewBox="0 0 8 12" fill="none" aria-hidden="true"><path d="M1.5 1.5L6 6L1.5 10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Formula functions</span></button>
+<ul class="cd-submenu is-open" data-cd-submenu="fn-list">
+<li><a class="cd-menu-item" href="#formulas">Math & finance</a></li>
+<li><a class="cd-menu-item" href="#fn-dates">Dates</a></li>
+<li><a class="cd-menu-item" href="#fn-text">Text</a></li>
+<li><a class="cd-menu-item" href="#fn-logic">Logic & containers</a></li>
+<li><a class="cd-menu-item" href="#fn-links">Linked lookups</a></li>
+</ul></li>
+</ul></div>
+<div data-cd-group>
+<div class="cd-menu-sep"></div>
+<div class="cd-menu-title">Catalog & APIs</div>
+<ul>
+<li><a class="cd-menu-item" href="#catalog-apis">Custom JSON sources</a></li>
+<li><a class="cd-menu-item" href="#catalog-providers">Catalog providers</a></li>
+</ul></div>
+<div data-cd-group>
+<div class="cd-menu-sep"></div>
+<div class="cd-menu-title">Automation & Formats</div>
+<ul>
+<li><a class="cd-menu-item" href="#url-schemes">URL scheme (curio://)</a></li>
+<li><a class="cd-menu-item" href="#shortcuts">Apple Shortcuts</a></li>
+<li><a class="cd-menu-item" href="#codecs-archives">CSV & archive formats</a></li>
+<li><a class="cd-menu-item" href="#keyboard-shortcuts">Keyboard shortcuts</a></li>
+</ul></div>
+<div data-cd-group>
+<div class="cd-menu-sep"></div>
+<div class="cd-menu-title">Security & Storage</div>
+<ul>
+<li><a class="cd-menu-item" href="#security">Vault encryption</a></li>
+<li><a class="cd-menu-item" href="#architecture">Storage, sync & CLI audit</a></li>
+</ul></div>
+</nav>
     </aside>
 
-    <main id="main" class="docs-article">
-      <section id="getting-started">
-        <span class="eyebrow">Curio 2.9 Manual · Mac, iPhone &amp; iPad</span>
-        <h1 class="page-title" style="margin-top: 0.75rem; margin-bottom: 0.75rem;">Curio Documentation</h1>
-        <p class="lead">Everything you need to design collections, scan barcodes, write cross-collection formulas, lock zero-knowledge vaults, and sync privately across Mac, iPhone, and iPad.</p>
+    <div class="cd-column-page">
+      <div class="cd-mobile-bar"><button class="cd-mobile-menu-btn" type="button" data-cd-open-drawer aria-label="Open documentation topics">☰ Topics</button></div>
+      <main id="main" class="cd-content-help">
+        <article id="get-started" class="cd-topic is-active" data-aliases="overview">
+  <h2 class="cd-page-title">Get started</h2>
+  <div class="cd-body">
 
-        <h3>The 3-Column Mac Liquid Glass Workspace</h3>
-        <p>On macOS, Curio organizes your library into three calm, resizable columns beneath a unified 46pt toolbar:</p>
-        <ul>
-          <li><strong>Column 1 — Sidebar:</strong> Houses collapsible <em>Pinned</em> items (up to 6 inline quick-access documents plus <em>See All Pinned</em>), hierarchical <em>Collections</em> &amp; sub-collections, and Saved Views.</li>
-          <li><strong>Column 2 — Document List:</strong> Displays cards for the active collection with passive click-to-focus search (<code>⌘F</code>), optional customizable <em>Summary</em> rollups (collapsible or pinned to the bottom), and <code>+ New</code> document creation (<code>⌘N</code>).</li>
-          <li><strong>Column 3 — Document Detail:</strong> Opens cleanly when you select a document (and collapses when you click the open card again or press <code>⌥⌘I</code>). Renders grouped read-mode field cards separated by dividers, live computed values, linked documents, and the document’s 6-character <code>Short ID</code>.</li>
-        </ul>
-      </section>
+<section>
+  <p>This Documentation covers technical topics—such as underlying value protocols, formula syntax and functions, custom JSON catalog sources, URL automation, Apple Shortcuts payloads, and local encryption. It is aimed at power users and developers.</p>
+  <p class="cd-tip">Looking for step-by-step instructions on how to use Curio from beginning to end? Open the <a href="../learn/index.html">Learn</a> guide instead.</p>
+</section>
+<section class="cd-blocks">
+  <div class="cd-block">
+    <h3><a href="#protocols">Protocols &amp; Field Types</a></h3>
+    <p>How values compare, convert, index, and behave inside views and formulas.</p>
+  </div>
+  <div class="cd-block">
+    <h3><a href="#formulas">Formula Functions</a></h3>
+    <p>Syntax rules, operators, and all 62 built-in functions with parameters and examples.</p>
+  </div>
+  <div class="cd-block">
+    <h3><a href="#catalog-apis">APIs &amp; Automation</a></h3>
+    <p>Custom HTTPS JSON sources, <code>curio://</code> URL routes, and Apple Shortcuts JSON.</p>
+  </div>
+  <div class="cd-block">
+    <h3><a href="#architecture">Security &amp; Audit CLI</a></h3>
+    <p>On-disk AES-256-GCM encryption, QR sync protocol, and macOS Terminal checks.</p>
+  </div>
+</section>
 
-      <section id="ios-mobile">
-        <h2>Curio for iPhone &amp; iPad (1:1 Mac Parity)</h2>
-        <p>Curio 2.9 runs natively on iOS 18+ and iPadOS 18+ (styled in iOS 27 Liquid Glass) using the exact same <code>CurioCore</code> SQLite3, FTS5, and AST formula engine — and the exact same calm, low-density design language and terminology — as Curio for Mac:</p>
-        <ul>
-          <li><strong>Identical Terminology &amp; Subpages:</strong> Both Mac and iOS use the exact same nouns and controls everywhere — <strong>Documents</strong>, <strong>Pinned</strong>, <strong>Fields</strong>, <strong>Lists</strong>, <strong>Summary</strong>, and <strong>Explorer</strong> (<code>Table</code>, <code>Gallery</code>, <code>Board</code>, <code>Charts</code>), plus matching collection switches (<em>Protect with password / Face ID</em>, <em>Keep on this device only</em>, <em>Auto fill from online catalog</em>) and clean progressive-disclosure Settings subpages (<em>Spreadsheets, Import &amp; Export</em>, <em>Siri &amp; Apple Shortcuts</em>, <em>URL &amp; Automation</em>, <em>Catalog API Keys</em>, <em>Lists</em>, <em>Privacy &amp; Security</em>, <em>Storage Usage</em>, <em>Curio Pro</em>, and <em>Quick Guide</em>).</li>
-          <li><strong>iPhone 4-Tab &amp; iPad 3-Column Layouts:</strong> Navigate across <em>Collections</em>, <em>Pinned</em>, <em>Sync</em>, and <em>Settings</em> on iPhone, or use the full 3-column <code>NavigationSplitView</code> on iPad Pro and iPad Air.</li>
-          <li><strong>Live <code>VisionKit</code> Barcode &amp; QR Camera Scanner:</strong> Tap the camera badge in <em>New document</em> or <em>Edit document</em> to scan book ISBN-13s, vinyl EAN/UPCs, or equipment serial barcodes directly into Online Catalog Auto-Fill — or tap <strong>Scan QR Code</strong> in <em>Sync</em> to pair optically with your Mac.</li>
-          <li><strong>GPS/EXIF-Scrubbed Photos &amp; Mobile Privacy:</strong> Attach cover art or receipts via <code>PhotosPicker</code> with automatic GPS, camera serial, and EXIF timestamp stripping, Face ID collection/secret locks, 30-second expiring <code>localOnly</code> clipboard, and an automatic App Switcher blur shield.</li>
-        </ul>
-      </section>
+  </div>
+</article>
 
-      <section id="collections">
-        <h2>Collections, Sub-Collections &amp; “Keep on This Device Only”</h2>
-        <h3>Creating a Collection</h3>
-        <p>Press <code>⇧⌘N</code> on Mac (or tap <code>+</code> in <em>Collections</em> on iPhone/iPad) to open the <strong>New Collection</strong> sheet. Start from a curated blueprint — <em>Personal Library</em>, <em>Vinyl Records</em>, <em>Subscriptions</em>, <em>Home Inventory</em>, or <em>Contacts / Authors</em> — or build a custom schema from scratch with 20 SF Symbol badges and 11 color swatches.</p>
+<article id="protocols" class="cd-topic">
+  <h2 class="cd-page-title">Protocols</h2>
+  <div class="cd-body">
 
-        <h3>Sub-Collections &amp; Per-Collection Sync Isolation</h3>
-        <ul>
-          <li><strong>Add Sub-Collection:</strong> Right-click (or long-press) any collection and choose <em>New Sub-Collection…</em> to nest related schemas (such as <em>Camera Bodies</em> and <em>Lenses</em> inside <em>Studio Gear</em>).</li>
-          <li><strong>Keep on This Device Only (<code>localOnly</code>):</strong> Toggle <strong>Keep on this device only</strong> in <em>New Collection</em> or <em>Edit Collection</em> whenever a vault or scratchpad should remain strictly bound to the current hardware and excluded from all Local P2P and Blind Mailbox sync batches.</li>
-        </ul>
-      </section>
+<section>
+  <p>A <b>protocol</b> defines a specific behavior of a value (or a field). A value <i>conforms</i> to a protocol when it supports that behavior.</p>
+  <p class="cd-tip">A single field type can conform to multiple protocols at the same time—for example, a <i>Duration / Time Unit</i> field is both comparable and convertible to a number of seconds.</p>
+</section>
+<section>
+  <h3>Equatable</h3>
+  <p>The value can be tested for equality against another value (<code>==</code>, <code>!=</code>). For example, a <i>Text</i> value equals another <i>Text</i> value with the same characters, a <i>Document</i> link equals another link pointing to the same target document, and exact base-10 <i>Currency</i> values compare cleanly against <i>Decimal Number</i> values without floating-point drift.</p>
+</section>
+<section>
+  <h3>Comparable</h3>
+  <p>The value can be ordered (greater than, less than, or equal to) and sorted via SQLite B-tree indexes. For example, <code>8</code> is greater than <code>6</code>, and <i>Feb 2, 2026</i> is earlier than <i>Feb 5, 2026</i>.</p>
+</section>
+<section>
+  <h3>Convertible to string</h3>
+  <p>The value converts cleanly into a formatted string for display, full-text search (FTS5), concatenation, and CSV export. For example, a <i>Date</i> renders as a formatted date string, a <i>Document</i> link returns the linked document’s title, and a <i>Set</i> returns its selected items separated by commas.</p>
+</section>
+<section>
+  <h3>Convertible to number</h3>
+  <p>The value projects to a numeric scalar for arithmetic, Summary totals, and Charts. For example, a <i>Duration / Time Unit</i> returns total elapsed seconds, a <i>Checkbox</i> returns <code>1</code> (checked) or <code>0</code> (unchecked), and a numeric <i>Group</i> returns the sum of its numeric items.</p>
+</section>
+<section>
+  <h3>Convertible to color</h3>
+  <p>The value carries an associated color hex swatch—used by <i>Color Swatch</i> fields and color-coded <i>Single-Select</i> / <i>Multi-Select</i> options across Board columns and Breakdown charts.</p>
+</section>
+<section>
+  <h3>Container</h3>
+  <p>The value holds an ordered list of items that can be counted with <code>COUNT_ITEMS()</code>, indexed with <code>ITEM_AT()</code>, joined with <code>JOIN_ITEMS()</code>, or tested with <code>CONTAINS()</code>. Conforming fields: <i>Group</i>, <i>Multi-Select</i>, <i>Documents</i>, and <i>Inverse Relationship</i>.</p>
+</section>
 
-      <section id="fields">
-        <h2>All 23 Field Types, Repeating Groups &amp; Conditional Visibility</h2>
-        <p>Press <code>⇧⌘F</code> (or open <code>⋯ → Fields…</code>) to add, reorder, or customize fields. Tapping <em>Edit</em> smoothly slides in <code>+</code> / <code>−</code> controls and drag handles. Every field supports presentation rules including <strong>Show Only When Conditions Match</strong> (Conditional Visibility), <strong>Show in list</strong>, <strong>Style (Title / Detail)</strong>, <strong>Add divider</strong>, <strong>Hide if empty</strong>, <strong>Show caption</strong>, and <strong>Line limit</strong>.</p>
+  </div>
+</article>
 
-        <table class="docs-table">
-          <thead>
-            <tr>
-              <th>Category</th>
-              <th>Field Types</th>
-              <th>Storage &amp; Sync Notes</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>Text &amp; Contact</strong></td>
-              <td><code>Text</code>, <code>Long Text</code>, <code>URL</code>, <code>Email</code>, <code>Phone</code>, <code>Short ID</code></td>
-              <td>Indexed in SQLite FTS5 when unlocked (purged on lock); concurrent <code>Long Text</code> edits preserve a <code>[Synced Conflict Copy]</code> during HLC merge.</td>
-            </tr>
-            <tr>
-              <td><strong>Numbers &amp; Dates</strong></td>
-              <td><code>Integer</code>, <code>Decimal</code>, <code>Currency</code>, <code>Checkbox</code>, <code>Date</code>, <code>Star Rating</code></td>
-              <td>Composite B-tree numeric/epoch sort indexes for sub-millisecond sorting, filtering, and Swift Charts aggregation.</td>
-            </tr>
-            <tr>
-              <td><strong>Lists &amp; Sets</strong></td>
-              <td><code>List Item</code> (Single Select), <code>Set</code> (Multi-Select), <code>Shared Picklists</code></td>
-              <td>Customizable color swatches per option; Shared Lists (<code>Settings → Lists</code>) sync choices across collections.</td>
-            </tr>
-            <tr>
-              <td><strong>Media &amp; Vault</strong></td>
-              <td><code>Image / Cover Art</code>, <code>Secret</code></td>
-              <td>Photos GPS/EXIF-scrubbed &amp; deduplicated by SHA-256 in <code>MediaVault</code> (encrypted with <code>CURIOENC</code> <code>AES-256-GCM</code> in locked collections); <code>Secret</code> fields bind <code>collectionID:fieldID</code> AAD.</td>
-            </tr>
-            <tr>
-              <td><strong>Repeating &amp; Relational</strong></td>
-              <td><code>Group</code>, <code>Document</code>, <code>Documents</code>, <code>Inverse Relationship</code></td>
-              <td><code>Group</code> stores fixed-count (<code>1…50</code>) or dynamic (<code>+ Add Item</code>) arrays of any scalar, picklist, image, secret, or document-link kind; FTS5-indexed when unlocked and <code>AES-256-GCM</code> encrypted when locked.</td>
-            </tr>
-            <tr>
-              <td><strong>Computed</strong></td>
-              <td><code>Formula</code>, <code>Summary</code></td>
-              <td>Deterministic, cycle-guarded AST formula and rollup evaluation across document fields, <code>Group</code> arrays, and linked collections.</td>
-            </tr>
-          </tbody>
-        </table>
+<article id="fields" class="cd-topic">
+  <h2 class="cd-page-title">Field types & storage</h2>
+  <div class="cd-body">
 
-        <h3>Repeating <code>Group</code> Fields (Fixed Count vs. Dynamic Across 18 Item Types)</h3>
-        <p>Add a <strong>Group</strong> field whenever a document needs multiple values of a type — such as multiple phone numbers, recipe ingredients, vinyl tracklists, serial numbers, or reference photos. Choose from <strong>18 supported Item Types</strong> (text, multiline notes, integer, decimal, currency, checkbox, image, list item, set, date, time interval, star rating, email, URL, phone, color, document link, or encrypted secret), customize the singular <strong>Item Label</strong> (e.g., <em>+ Add Phone Number</em>), and pick either <strong>User Can Add Any Number</strong> (Dynamic) or <strong>Fixed Number of Fields</strong> (<code>1…50</code> pre-sized slots).</p>
+<section>
+  <p>Each field definition specifies a <code>FieldKind</code> identifier and stores strongly typed <code>FieldValue</code> records in SQLite. For user-friendly explanations and examples of every field, see <a href="../learn/index.html#field-text">Fields list in Learn</a>.</p>
+</section>
+<section>
+  <div class="cd-api-list">
+    <div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-prop">shortID</span> <span class="cd-api-tag">string (6-char)</span></div>
+  <div class="cd-api-desc">Built-in document identifier derived uniformly from 30 bits of SHA-256(UUID) using unambiguous characters A–Z and 2–9. Conforms to Equatable, String.</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-prop">text</span> <span class="cd-api-tag">string</span></div>
+  <div class="cd-api-desc">Single-line UTF-8 text. Indexed in SQLite FTS5 when unlocked. Conforms to Equatable, Comparable, String.</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-prop">multilineText</span> <span class="cd-api-tag">string</span></div>
+  <div class="cd-api-desc">Multi-paragraph text. Concurrent offline edits preserve both versions via an HLC conflict marker. Conforms to Equatable, String.</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-prop">codeBlock</span> <span class="cd-api-tag">string</span></div>
+  <div class="cd-api-desc">Syntax-tokenized monospaced text paired with codeLanguage and showCodeLineNumbers. Conforms to Equatable, String.</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-prop">integer</span> <span class="cd-api-tag">int64</span></div>
+  <div class="cd-api-desc">64-bit signed integer with overflow-safe clamping. Conforms to Equatable, Comparable, Number, String.</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-prop">decimal</span> <span class="cd-api-tag">double</span></div>
+  <div class="cd-api-desc">IEEE-754 double-precision float (NaN/±Infinity sanitized to null in JSON). Conforms to Equatable, Comparable, Number, String.</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-prop">currency</span> <span class="cd-api-tag">decimal (base-10)</span></div>
+  <div class="cd-api-desc">Exact base-10 Decimal paired with ISO 4217 currencyCode (USD, EUR, GBP, CAD, AUD, JPY). Conforms to Equatable, Comparable, Number, String.</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-prop">checkbox</span> <span class="cd-api-tag">bool</span></div>
+  <div class="cd-api-desc">Boolean flag (projects to 1 or 0 in numeric contexts). Conforms to Equatable, Number, String.</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-prop">rating</span> <span class="cd-api-tag">int64 (0..5)</span></div>
+  <div class="cd-api-desc">Star score bounded between 0 and 5. Conforms to Equatable, Comparable, Number, String.</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-prop">date</span> <span class="cd-api-tag">date</span></div>
+  <div class="cd-api-desc">Calendar date persisted as UTC epoch timestamp. Conforms to Equatable, Comparable, String.</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-prop">timeInterval</span> <span class="cd-api-tag">seconds (double)</span></div>
+  <div class="cd-api-desc">Elapsed duration stored in seconds and formatted as HH:MM:SS. Conforms to Equatable, Comparable, Number, String.</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-prop">select</span> <span class="cd-api-tag">single-select</span></div>
+  <div class="cd-api-desc">Single option key bound to inline options or a workspace sharedPicklistID. Conforms to Equatable, Comparable, String, Color.</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-prop">multiSelect</span> <span class="cd-api-tag">multi-select</span></div>
+  <div class="cd-api-desc">Deduplicated array of option or tag names. Conforms to Equatable, Container, String.</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-prop">url</span> <span class="cd-api-tag">string (allowlisted URI)</span></div>
+  <div class="cd-api-desc">Normalized URL permitting only https, http, and curio schemes. Conforms to Equatable, String.</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-prop">email</span> <span class="cd-api-tag">string</span></div>
+  <div class="cd-api-desc">Email string supporting mailto: actions. Conforms to Equatable, Comparable, String.</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-prop">phone</span> <span class="cd-api-tag">string</span></div>
+  <div class="cd-api-desc">Telephone string supporting tel: actions. Conforms to Equatable, String.</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-prop">address</span> <span class="cd-api-tag">AddressFieldValue (JSON + coordinates)</span></div>
+  <div class="cd-api-desc">Structured street address, place label, and optional latitude/longitude coordinates rendered on Apple Maps (documentMapDisplay &amp; collectionMapDisplay). Conforms to Equatable, String.</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-prop">color</span> <span class="cd-api-tag">hex string (#RRGGBB)</span></div>
+  <div class="cd-api-desc">Hex color value. Conforms to Equatable, String, Color.</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-prop">image</span> <span class="cd-api-tag">MediaReference (SHA-256)</span></div>
+  <div class="cd-api-desc">Content-addressed image stored outside SQLite; GPS/EXIF stripped on import; encrypted as .cenc when locked. Conforms to Equatable.</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-prop">secret</span> <span class="cd-api-tag">EncryptedSecretEnvelope</span></div>
+  <div class="cd-api-desc">Per-field AES-256-GCM ciphertext gated by Touch ID / Face ID; excluded from FTS5, Shortcuts, and plaintext CSV.</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-prop">documentReference</span> <span class="cd-api-tag">UUID</span></div>
+  <div class="cd-api-desc">Single reference to targetCollectionID; traversable via {Link.Field} or REF(). Conforms to Equatable, String.</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-prop">documents</span> <span class="cd-api-tag">array of UUID</span></div>
+  <div class="cd-api-desc">Ordered multi-document link stored in document_links. Conforms to Equatable, Container, String.</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-prop">inverseRelationship</span> <span class="cd-api-tag">computed container</span></div>
+  <div class="cd-api-desc">Read-only reciprocal backlink array resolved from inverseLinksIndex. Conforms to Container, String.</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-prop">group</span> <span class="cd-api-tag">array of FieldValue</span></div>
+  <div class="cd-api-desc">Dynamic or fixed-count (1..50) repeating array of any of 18 scalar/link item kinds. Conforms to Equatable, Container, String, Number.</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-prop">formula</span> <span class="cd-api-tag">computed AST value</span></div>
+  <div class="cd-api-desc">Evaluated live via deterministic AST without eval(). Projects dynamically to Number, Date, Bool, or String.</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-prop">summary</span> <span class="cd-api-tag">computed rollup</span></div>
+  <div class="cd-api-desc">Aggregates count, countNotEmpty, sum, average, minimum, maximum, or percentTrue across a relationship field.</div>
+  
+  
+</div>
+  </div>
+</section>
 
-        <h3>Conditional Field Visibility (“Show Only When Conditions Match”)</h3>
-        <p>Toggle <strong>Show Only When Conditions Match</strong> on any field (except the Primary Title) to dynamically reveal or hide it in real time while filling out a document and when viewing documents:</p>
-        <ul>
-          <li><strong>Visual Rules Mode:</strong> Combine one or more clauses with <em>All conditions (AND)</em> or <em>Any condition (OR)</em> across Text, Numbers/Currency/Ratings, Checkboxes, or smart option dropdowns for <code>List Item</code> and <code>Set</code> fields.</li>
-          <li><strong>Formula Condition Mode:</strong> Write expressive boolean expressions such as <code>{Price} &gt; 100 AND INCLUDES({Tags}, "Insured")</code>.</li>
-        </ul>
-      </section>
+  </div>
+</article>
 
-      <section id="views-charts">
-        <h2>Explorer Views &amp; Native Swift Charts</h2>
-        <p>Press <code>⇧⌘1</code> on Mac (or open the Explorer switcher on iPhone/iPad) to visualize the active collection:</p>
-        <ul>
-          <li><strong>Table:</strong> Multi-column spreadsheet view with clickable column sorting, zero-lag 120Hz column resizing, and alternating row contrast.</li>
-          <li><strong>Gallery:</strong> Visual grid layout highlighting attached cover artwork and status color badges.</li>
-          <li><strong>Kanban Board:</strong> Group documents into columns by any <code>List Item</code> field with drag-and-drop transitions.</li>
-          <li><strong>Swift Charts:</strong> Accessible bar charts (with dashed average <code>RuleMark</code>), category distributions, and date timelines — also accessible from <em>Explore Charts</em> inside Summary cards.</li>
-        </ul>
-      </section>
+<article id="formula-syntax" class="cd-topic">
+  <h2 class="cd-page-title">Syntax & operators</h2>
+  <div class="cd-body">
 
-      <section id="relationships">
-        <h2>Cross-Collection Relationships &amp; Inverse Backlinks</h2>
-        <p>Connect collections together (e.g., <em>Books → Authors</em> or <em>Lenses → Camera Bodies</em>) using <code>Document</code> (single link) or <code>Documents</code> (multi-link) fields:</p>
-        <ol>
-          <li>Open <code>Fields…</code> (<code>⇧⌘F</code>), add a <strong>Document</strong> or <strong>Documents</strong> field, and pick the target collection.</li>
-          <li>Enable <strong>Add Inverse Relationship in Target Collection</strong> to create the reciprocal backlink field automatically.</li>
-          <li>While editing a document, search existing documents in the link picker — or type a new title to <strong>instant-create</strong> a linked document on the spot.</li>
-        </ol>
-      </section>
+<section>
+  <p>Curio evaluates formulas and conditional visibility rules using a native Swift recursive-descent AST engine (<code>FormulaAndSummaryEngine</code>)—never calling <code>JavaScriptCore</code> or <code>eval()</code>. Dependency chains are cycle-guarded (maximum recursion depth <code>8</code>, maximum AST depth <code>64</code>).</p>
+</section>
+<section>
+  <div class="cd-api-list">
+    <div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">{Field Name}</span> <span class="cd-api-tag">field reference</span></div>
+  <div class="cd-api-desc">Reads a field on the current document (case-insensitive).</div>
+  <div class="cd-api-example">{Market Value} - {Paid}</div>
+  
+</div>
+    <div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">{Link Field.Target Field}</span> <span class="cd-api-tag">cross-collection lookup</span></div>
+  <div class="cd-api-desc">Follows a Document reference field and reads a field on the linked record (shorthand for REF()).</div>
+  <div class="cd-api-example">{Logged Hours} * {Client.Hourly Rate}</div>
+  
+</div>
+    <div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">+  -  *  /  ( )</span> <span class="cd-api-tag">arithmetic</span></div>
+  <div class="cd-api-desc">Standard math operators with unary negation and parentheses. Division by zero returns empty safely instead of trapping.</div>
+  <div class="cd-api-example">ROUND({Price} * 1.0825, 2)</div>
+  
+</div>
+    <div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">==  !=  &gt;  &gt;=  &lt;  &lt;=</span> <span class="cd-api-tag">comparison</span></div>
+  <div class="cd-api-desc">Compares numbers, currencies, dates, ratings, booleans, and strings (also accepts = and &lt;&gt;).</div>
+  <div class="cd-api-example">IF({Rating} &gt;= 4, &quot;Essential&quot;, &quot;Standard&quot;)</div>
+  
+</div>
+    <div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">AND  OR  NOT</span> <span class="cd-api-tag">boolean logic</span></div>
+  <div class="cd-api-desc">Usable either as functions AND(a, b) or infix operators a AND b (including inside Conditional Visibility formulas).</div>
+  <div class="cd-api-example">{Replacement Cost} &gt;= 1000 AND CONTAINS({Tags}, &quot;Insured&quot;)</div>
+  
+</div>
+  </div>
+</section>
+<section>
+  <h3>Examples</h3>
+  <div class="cd-code-snippet">
+  <button class="copy-btn" type="button" data-copy>Copy</button>
+  <pre><code>MONTHLY_COST({Amount}, {Billing Cycle})
 
-      <section id="formulas">
-        <h2>Formulas 2.0 &amp; 61-Function Reference</h2>
-        <p>Curio includes a deterministic, non-<code>eval</code> Abstract Syntax Tree (AST) formula engine with a cursor-aware editor, searchable <strong>Formula Guide &amp; Examples</strong> (61 built-in functions across 5 categories), friendly syntax validation, and output formatting (<code>Auto</code>, <code>Integer</code>, <code>Currency</code>, <code>Percent</code>).</p>
+IF(EMPTY({Warranty Expires}), &quot;None&quot;,
+  IF(DAYS_UNTIL({Warranty Expires}) &lt; 0, &quot;Expired&quot;,
+    IF(DAYS_UNTIL({Warranty Expires}) &lt; 30, &quot;Renew Soon&quot;, &quot;Active&quot;)))</code></pre>
+</div>
+</section>
 
-        <h3>Referencing Fields &amp; Linked Collections</h3>
-        <pre><code># Same-document arithmetic &amp; normalized subscription cost
-{Current Value} - {Purchase Price}
-MONTHLY_COST({Amount}, {Billing Cycle})
+  </div>
+</article>
 
-# Cross-collection dot-notation through a Document link
-{Logged Hours} * {Client.Hourly Rate}
+<article id="formulas" class="cd-topic" data-aliases="fn-math">
+  <h2 class="cd-page-title">Math & finance functions</h2>
+  <div class="cd-body">
 
-# Upcoming renewal date &amp; conditional countdowns
-NEXT_RENEWAL({Start Date}, {Billing Cycle})
-IF(DAYS_UNTIL({Warranty Expires}) &lt; 30, "Renew Soon", "Active")</code></pre>
+<section>
+  <p>Built-in arithmetic, rounding, subscription normalization, loan payment, and currency/percent formatting functions.</p>
+</section>
+<section>
+  <div class="cd-api-list">
+    <div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">MONTHLY_COST(</span><span class="cd-api-param">amount, cycle</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">number</span></div>
+  <div class="cd-api-desc">Converts any recurring billing amount (Yearly, Quarterly, Weekly, Biweekly, or Monthly) into its equivalent monthly cost.</div>
+  <div class="cd-api-example">MONTHLY_COST({Amount}, {Duration})  →  $9.99</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">ANNUAL_COST(</span><span class="cd-api-param">amount, cycle</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">number</span></div>
+  <div class="cd-api-desc">Normalizes any recurring subscription or membership cost into a full 12-month annual total.</div>
+  <div class="cd-api-example">ANNUAL_COST({Amount}, {Duration})  →  $119.88</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">PMT(</span><span class="cd-api-param">annualRatePct, months, principal</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">number</span></div>
+  <div class="cd-api-desc">Calculates the fixed monthly payment for a loan or financed purchase given APR %, term in months, and principal.</div>
+  <div class="cd-api-example">ROUND(PMT(5.9, 60, {Principal}), 2)  →  $482.16</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">COMPOUND(</span><span class="cd-api-param">principal, annualRatePct, years</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">number</span></div>
+  <div class="cd-api-desc">Projects future compounded value from a starting principal, annual growth rate %, and number of years.</div>
+  <div class="cd-api-example">ROUND(COMPOUND({Value}, 7, 10), 2)  →  $1,967.15</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">SUM(</span><span class="cd-api-param">a, b, ...</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">number</span></div>
+  <div class="cd-api-desc">Adds two or more numbers or numeric fields together.</div>
+  <div class="cd-api-example">SUM({Subtotal}, {Shipping}, {Tax})  →  148.50</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">AVG(</span><span class="cd-api-param">a, b, ...</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">number</span> <span class="cd-api-tag">alias: AVERAGE</span></div>
+  <div class="cd-api-desc">Computes the arithmetic average across multiple numbers or fields on a document.</div>
+  <div class="cd-api-example">AVG({Score 1}, {Score 2}, {Score 3})  →  88.4</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">MEDIAN(</span><span class="cd-api-param">a, b, ...</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">number</span></div>
+  <div class="cd-api-desc">Returns the middle value of a set of numbers so extreme outliers do not skew your estimate.</div>
+  <div class="cd-api-example">MEDIAN({Low Quote}, {Mid Quote}, {High Quote})  →  450</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">ROUND(</span><span class="cd-api-param">number, decimals</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">number</span></div>
+  <div class="cd-api-desc">Rounds a number to the specified number of decimal places (0 for whole numbers, 2 for cents).</div>
+  <div class="cd-api-example">ROUND({Price} * 1.0825, 2)  →  32.48</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">CEIL(</span><span class="cd-api-param">number</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">number</span> <span class="cd-api-tag">alias: CEILING</span></div>
+  <div class="cd-api-desc">Rounds a number upward to the next whole integer.</div>
+  <div class="cd-api-example">CEIL({Hours} / 8)  →  3</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">FLOOR(</span><span class="cd-api-param">number</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">number</span></div>
+  <div class="cd-api-desc">Rounds a number downward to the nearest whole integer.</div>
+  <div class="cd-api-example">FLOOR({Minutes} / 60)  →  2</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">CLAMP(</span><span class="cd-api-param">value, min, max</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">number</span></div>
+  <div class="cd-api-desc">Restricts a number so it stays safely between a minimum and maximum bound.</div>
+  <div class="cd-api-example">CLAMP({Progress}, 0, 100)  →  100</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">MIN(</span><span class="cd-api-param">a, b, ...</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">number</span></div>
+  <div class="cd-api-desc">Returns the smallest value among the provided numbers.</div>
+  <div class="cd-api-example">MIN({Retail Price}, {Sale Price})  →  24.99</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">MAX(</span><span class="cd-api-param">a, b, ...</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">number</span></div>
+  <div class="cd-api-desc">Returns the largest value among the provided numbers.</div>
+  <div class="cd-api-example">MAX({Bid A}, {Bid B})  →  120</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">ABS(</span><span class="cd-api-param">number</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">number</span></div>
+  <div class="cd-api-desc">Returns the non-negative magnitude of a number.</div>
+  <div class="cd-api-example">ABS({Budget} - {Actual})  →  45.00</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">POW(</span><span class="cd-api-param">base, exponent</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">number</span> <span class="cd-api-tag">alias: POWER</span></div>
+  <div class="cd-api-desc">Raises a base number to an exponent power.</div>
+  <div class="cd-api-example">POW({Side}, 2)  →  64</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">SQRT(</span><span class="cd-api-param">number</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">number</span></div>
+  <div class="cd-api-desc">Computes the positive square root of a number.</div>
+  <div class="cd-api-example">ROUND(SQRT({Area}), 2)  →  12.5</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">CURRENCY(</span><span class="cd-api-param">amount, code</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">string</span></div>
+  <div class="cd-api-desc">Formats a number as a localized currency string (defaults to &quot;USD&quot;, supports &quot;EUR&quot;, &quot;GBP&quot;, &quot;JPY&quot;, etc.).</div>
+  <div class="cd-api-example">CURRENCY({Amount}, &quot;USD&quot;)  →  $15.49</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">PERCENT(</span><span class="cd-api-param">ratioOrPct, decimals</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">string</span></div>
+  <div class="cd-api-desc">Formats either a 0–1 ratio (e.g. 0.75) or percentage figure (e.g. 75) cleanly with a % sign.</div>
+  <div class="cd-api-example">PERCENT({Pages Read} / {Pages}, 0)  →  75%</div>
+  
+</div>
+  </div>
+</section>
 
-        <h3>Supported Formula Functions (61 Built-In)</h3>
-        <table class="docs-table">
-          <thead>
-            <tr>
-              <th>Domain</th>
-              <th>Functions</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>Math &amp; Finance</strong></td>
-              <td><code>MONTHLY_COST(amt, cycle)</code>, <code>ANNUAL_COST(amt, cycle)</code>, <code>PMT(ratePct, mos, prin)</code>, <code>COMPOUND(prin, ratePct, yrs)</code>, <code>SUM</code>, <code>AVG</code>, <code>MEDIAN</code>, <code>ROUND</code>, <code>CLAMP</code>, <code>CURRENCY</code>, <code>PERCENT</code>, <code>ABS</code>, <code>MIN</code>, <code>MAX</code>, <code>CEIL</code>, <code>FLOOR</code>, <code>SQRT</code>, <code>POW</code></td>
-            </tr>
-            <tr>
-              <td><strong>Dates &amp; Renewals</strong></td>
-              <td><code>TODAY()</code>, <code>NEXT_RENEWAL(start, cycle)</code>, <code>DAYS_UNTIL</code>, <code>DAYS_SINCE</code>, <code>DATE_DIFF</code>, <code>MONTHS_BETWEEN</code>, <code>YEARS_SINCE</code>, <code>ADD_DAYS</code>, <code>ADD_MONTHS</code>, <code>FORMAT_DATE(d, style)</code>, <code>YEAR</code>, <code>MONTH</code>, <code>DAY</code></td>
-            </tr>
-            <tr>
-              <td><strong>Text, Cleaning &amp; Groups</strong></td>
-              <td><code>PROPER(s)</code>, <code>UPPER(s)</code>, <code>LOWER(s)</code>, <code>TRIM(s)</code>, <code>LEFT(s, n)</code>, <code>RIGHT(s, n)</code>, <code>SLICE(s, start, len)</code>, <code>REPLACE(s, old, new)</code>, <code>REGEX_EXTRACT(s, pat)</code>, <code>REGEX_MATCH(s, pat)</code>, <code>LEN</code>, <code>CONCAT</code>, <code>CONTAINS</code>, <code>INCLUDES</code>, <code>COUNT_ITEMS</code>, <code>ITEM_AT({Group}, idx)</code>, <code>JOIN_ITEMS({Group}, sep)</code></td>
-            </tr>
-            <tr>
-              <td><strong>Logic &amp; Linked Rollups</strong></td>
-              <td><code>IF(cond, then, else)</code>, <code>SWITCH(expr, m1, v1, ..., fallback)</code>, <code>COALESCE(a, b, ...)</code>, <code>AND</code>, <code>OR</code>, <code>NOT</code>, <code>EMPTY</code>, <code>LINK_SUM</code>, <code>LINK_AVG</code>, <code>LINK_MIN</code>, <code>LINK_MAX</code>, <code>LINK_COUNT</code>, <code>LINK_JOIN</code></td>
-            </tr>
-          </tbody>
-        </table>
-      </section>
+  </div>
+</article>
 
-      <section id="catalog-autofill">
-        <h2>Online Catalog, Barcode &amp; Web Image Auto-Fill</h2>
-        <p>Because Curio ships with <strong>Offline Mode ON by default</strong>, invoking Online Catalog Auto-Fill (<code>⇧⌘K</code> on Mac or camera barcode scan on iPhone/iPad) or per-field <strong>Find Image…</strong> for the first time presents a clean consent prompt (<em>Keep Offline</em> vs. <em>Turn Off Offline Mode</em>). When allowed, queries use ephemeral, cookie-free HTTPS sessions routed through <code>NetworkBoundaryGuard</code>:</p>
-        <ul>
-          <li><strong>Zero-Configuration Providers:</strong> <em>OpenLibrary</em> (Books &amp; ISBNs), <em>iTunes / Apple Media</em> (Music, Movies, Podcasts, Apps), <em>MusicBrainz</em> (Releases &amp; Barcodes), and <em>Wikipedia</em>.</li>
-          <li><strong>Per-Field Web Image &amp; Brand Logo Search:</strong> Enable <em>Allow Web Image &amp; Logo Search</em> on any Image field to search Direct Domain icons, App Store artwork, Wikimedia, and Openverse — automatically GPS/EXIF-stripped and encrypted inside locked vaults.</li>
-          <li><strong>Optional Keychain Token Providers &amp; Custom JSON Mapper:</strong> Add personal <em>Discogs</em>, <em>TMDB</em>, or <em>Google Books</em> API keys in <code>Settings → Catalog API Keys</code>, or map any public HTTPS JSON endpoint with automatic private-IP SSRF protection.</li>
-        </ul>
-      </section>
+<article id="fn-dates" class="cd-topic">
+  <h2 class="cd-page-title">Date functions</h2>
+  <div class="cd-body">
 
-      <section id="spreadsheets">
-        <h2>Spreadsheets, CSV Import &amp; Encrypted <code>.curioarchive</code> Backups</h2>
-        <ul>
-          <li><strong>Import CSV/TSV as New Collection (<code>⇧⌘I</code>):</strong> Infers column types automatically and neutralizes spreadsheet formula-injection prefixes.</li>
-          <li><strong>Two-Way Clipboard Upsert Sync (<code>⇧⌘C</code> / <code>⌥⌘V</code>):</strong> Copy a collection into Apple Numbers, Excel, or Google Sheets, edit in bulk, and press <code>⌥⌘V</code> in Curio — rows matching an existing <code>Short ID</code>, <code>UUID</code>, or Primary Title update in place while new rows append cleanly.</li>
-          <li><strong>Zero-Knowledge Encrypted Backups (<code>.curioarchive</code>):</strong> In addition to CSV, TSV, Markdown, and plaintext JSON exports, export full workspace archives compressed with <code>LZFSE</code> and encrypted with passphrase-derived <code>AES-256-GCM</code> so backups stored on USB drives or cloud folders remain unreadable to anyone else.</li>
-        </ul>
-      </section>
+<section>
+  <p>Functions for renewal dates, countdowns, elapsed days/years, date offsets, and calendar formatting.</p>
+</section>
+<section>
+  <div class="cd-api-list">
+    <div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">NEXT_RENEWAL(</span><span class="cd-api-param">startDate, cycle</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">date</span></div>
+  <div class="cd-api-desc">Advances a start or billing date by its cycle (Monthly, Yearly, Quarterly, Weekly, Biweekly) to find the next renewal on or after today.</div>
+  <div class="cd-api-example">NEXT_RENEWAL({Start Date}, {Duration})  →  Dec 15, 2026</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">TODAY(</span><span class="cd-api-param"></span><span class="cd-api-fn">)</span> <span class="cd-api-tag">date</span></div>
+  <div class="cd-api-desc">Returns today&#x27;s calendar date for live countdowns, age calculations, and status checks.</div>
+  <div class="cd-api-example">FORMAT_DATE(TODAY(), &quot;iso&quot;)  →  2026-11-19</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">DAYS_UNTIL(</span><span class="cd-api-param">date</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">integer</span></div>
+  <div class="cd-api-desc">Counts whole days remaining from today until a future deadline, warranty expiration, or renewal date.</div>
+  <div class="cd-api-example">DAYS_UNTIL(NEXT_RENEWAL({Start Date}, {Duration}))  →  12</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">DAYS_SINCE(</span><span class="cd-api-param">date</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">integer</span></div>
+  <div class="cd-api-desc">Counts whole days elapsed since a past purchase, release, or acquisition date.</div>
+  <div class="cd-api-example">DAYS_SINCE({Purchased Date})  →  184</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">DATE_DIFF(</span><span class="cd-api-param">startDate, endDate</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">integer</span></div>
+  <div class="cd-api-desc">Calculates the number of days between two dates (endDate minus startDate).</div>
+  <div class="cd-api-example">DATE_DIFF({Started}, {Finished})  →  14</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">MONTHS_BETWEEN(</span><span class="cd-api-param">startDate, endDate</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">integer</span></div>
+  <div class="cd-api-desc">Computes the number of calendar months between two dates.</div>
+  <div class="cd-api-example">MONTHS_BETWEEN({Lease Start}, {Lease End})  →  12</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">YEARS_SINCE(</span><span class="cd-api-param">date</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">integer</span></div>
+  <div class="cd-api-desc">Computes completed calendar years elapsed since a date (ideal for anniversaries, age, or equipment lifespan).</div>
+  <div class="cd-api-example">YEARS_SINCE({Acquired Date})  →  3</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">ADD_DAYS(</span><span class="cd-api-param">date, days</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">date</span></div>
+  <div class="cd-api-desc">Adds (or subtracts when negative) a number of days to a date.</div>
+  <div class="cd-api-example">ADD_DAYS({Trial Start}, 14)  →  Dec 3, 2026</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">ADD_MONTHS(</span><span class="cd-api-param">date, months</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">date</span></div>
+  <div class="cd-api-desc">Adds (or subtracts) calendar months to a date — great for 12-month or 24-month warranty expirations.</div>
+  <div class="cd-api-example">ADD_MONTHS({Purchase Date}, 24)  →  Nov 19, 2028</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">FORMAT_DATE(</span><span class="cd-api-param">date, style</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">string</span></div>
+  <div class="cd-api-desc">Formats a date as text using &quot;iso&quot; (YYYY-MM-DD), &quot;short&quot;, or &quot;medium&quot;.</div>
+  <div class="cd-api-example">FORMAT_DATE({Release Date}, &quot;iso&quot;)  →  2026-11-19</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">YEAR(</span><span class="cd-api-param">date</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">integer</span></div>
+  <div class="cd-api-desc">Extracts the 4-digit calendar year from a date.</div>
+  <div class="cd-api-example">YEAR({Release Date})  →  2026</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">MONTH(</span><span class="cd-api-param">date</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">integer</span></div>
+  <div class="cd-api-desc">Extracts the month number (1–12) from a date.</div>
+  <div class="cd-api-example">MONTH({Date})  →  11</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">DAY(</span><span class="cd-api-param">date</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">integer</span></div>
+  <div class="cd-api-desc">Extracts the day of the month (1–31) from a date.</div>
+  <div class="cd-api-example">DAY({Date})  →  19</div>
+  
+</div>
+  </div>
+</section>
 
-      <section id="device-sync">
-        <h2>Post-Quantum QR Sync &amp; 3 Zero-Knowledge Transports</h2>
-        <p>Curio 2.9 keeps your Mac, iPhone, iPad, and Apple Shortcuts synchronized without accounts or Curio relay servers using <code>SignalSyncEngine</code> and <code>ZeroKnowledgeiCloudRelay</code>:</p>
+  </div>
+</article>
 
-        <h3>1. Pairing Devices via QR Code</h3>
-        <ol>
-          <li>On your Mac, open <strong>Settings → Privacy &amp; Security → Linked Devices &amp; QR Sync → Manage…</strong> (or tap <strong>Show Pairing Code</strong> in <em>Sync</em> on iPhone/iPad, unlocking with Touch ID / Face ID or your vault passphrase) to display a short-lived optical <code>curio-pair://v1</code> QR code.</li>
-          <li>On your other device, open <strong>Sync</strong>, tap <strong>Scan QR Code</strong>, and point the camera at the pairing code.</li>
-          <li>Under the hood, both devices exchange independent <code>Ed25519</code> signing keys and Apple CryptoKit <strong><code>XWingMLKEM768X25519</code></strong> hybrid post-quantum KEM keys (<code>ML-KEM-768</code> + <code>X25519</code>) stored strictly in <code>ThisDeviceOnly</code> Keychain. Click or tap any peer in <strong>Linked Devices</strong> (on Mac, iPhone, or iPad) to open its dedicated <strong>Device Details</strong> page and compare the <strong>60-digit Safety Number</strong> (computed via <code>5,200</code> rounds of <code>SHA-512</code>).</li>
-        </ol>
+<article id="fn-text" class="cd-topic">
+  <h2 class="cd-page-title">Text functions</h2>
+  <div class="cd-body">
 
-        <h3>2. Forward-Secret Ratchet, Padding &amp; Smart Merge</h3>
-        <ul>
-          <li><strong>One-Time Batch Keys:</strong> Every sync batch advances an <code>HKDF-SHA256</code> symmetric chain ratchet and zeroes previous keys for forward secrecy.</li>
-          <li><strong>Fixed-Bucket Sealed Envelopes:</strong> Change sets are compressed with <code>LZFSE</code>, padded with CSPRNG bytes to fixed <strong><code>4 KB</code>, <code>64 KB</code>, or <code>1 MB</code></strong> buckets, encrypted with <code>AES-256-GCM</code>, and stored under blinded <code>HMAC</code> filenames.</li>
-          <li><strong>Per-Field HLC Smart Merge:</strong> Each field carries a Hybrid Logical Clock (<code>field_hlc</code>) so concurrent offline edits to different fields on the same document merge losslessly, while simultaneous edits to the same <code>Long Text</code> field preserve both versions with a <code>[Synced Conflict Copy]</code> marker.</li>
-        </ul>
+<section>
+  <p>Functions for joining strings or groups, casing, trimming, substrings, and regular expressions.</p>
+</section>
+<section>
+  <div class="cd-api-list">
+    <div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">CONCAT(</span><span class="cd-api-param">a, b, ...</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">string</span></div>
+  <div class="cd-api-desc">Joins multiple text strings, fields, or numbers into one combined label.</div>
+  <div class="cd-api-example">CONCAT({Place}, &quot; · &quot;, {Neighborhood})  →  Ceres Wood-Fired Pizza · West Village</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">PROPER(</span><span class="cd-api-param">text</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">string</span></div>
+  <div class="cd-api-desc">Capitalizes the first letter of each word for clean Title Case formatting.</div>
+  <div class="cd-api-example">PROPER({Neighborhood})  →  Arts District</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">UPPER(</span><span class="cd-api-param">text</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">string</span></div>
+  <div class="cd-api-desc">Converts text to ALL UPPERCASE.</div>
+  <div class="cd-api-example">UPPER({SKU})  →  CUR-4092</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">LOWER(</span><span class="cd-api-param">text</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">string</span></div>
+  <div class="cd-api-desc">Converts text to all lowercase (handy for slugs, tags, and email normalization).</div>
+  <div class="cd-api-example">LOWER({Email})  →  hello@curiodb.app</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">TRIM(</span><span class="cd-api-param">text</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">string</span></div>
+  <div class="cd-api-desc">Strips accidental leading and trailing spaces or line breaks from imported text.</div>
+  <div class="cd-api-example">TRIM({Imported Name})  →  Clean Title</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">LEFT(</span><span class="cd-api-param">text, count</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">string</span></div>
+  <div class="cd-api-desc">Extracts the first N characters from the start of a text value.</div>
+  <div class="cd-api-example">LEFT({Catalog Code}, 3)  →  ECM</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">RIGHT(</span><span class="cd-api-param">text, count</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">string</span></div>
+  <div class="cd-api-desc">Extracts the last N characters from the end of a text value (such as last 4 digits).</div>
+  <div class="cd-api-example">RIGHT({Card}, 4)  →  4821</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">SLICE(</span><span class="cd-api-param">text, start, length</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">string</span></div>
+  <div class="cd-api-desc">Extracts a substring starting at 0-based index `start` for `length` characters.</div>
+  <div class="cd-api-example">SLICE({ISBN}, 4, 6)  →  044117</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">REPLACE(</span><span class="cd-api-param">text, target, replacement</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">string</span></div>
+  <div class="cd-api-desc">Replaces every occurrence of `target` inside `text` with `replacement`.</div>
+  <div class="cd-api-example">REPLACE({Website}, &quot;https://&quot;, &quot;&quot;)  →  curiodb.app</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">LEN(</span><span class="cd-api-param">text</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">integer</span></div>
+  <div class="cd-api-desc">Counts the number of characters in a text value.</div>
+  <div class="cd-api-example">LEN({Notes})  →  142</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">REGEX_EXTRACT(</span><span class="cd-api-param">text, pattern</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">string</span></div>
+  <div class="cd-api-desc">Extracts the first regular-expression match (or first capture group) from text.</div>
+  <div class="cd-api-example">REGEX_EXTRACT({Website}, &quot;https?://([^/]+)&quot;)  →  netflix.com</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">REGEX_MATCH(</span><span class="cd-api-param">text, pattern</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">bool</span></div>
+  <div class="cd-api-desc">Returns true if the text matches the given regular expression pattern.</div>
+  <div class="cd-api-example">REGEX_MATCH({ISBN}, &quot;^97[89][0-9]{10}$&quot;)  →  Yes</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">JOIN_ITEMS(</span><span class="cd-api-param">{Group}, separator</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">string</span> <span class="cd-api-tag">alias: JOIN</span></div>
+  <div class="cd-api-desc">Joins all non-empty items in a Group or Set field into one clean text string using a custom separator.</div>
+  <div class="cd-api-example">JOIN_ITEMS({Ingredients}, &quot;, &quot;)  →  Espresso, Oat Milk, Cinnamon</div>
+  
+</div>
+  </div>
+</section>
 
-        <h3>3. Choosing Across All 3 Zero-Knowledge Transports</h3>
-        <ul>
-          <li><strong>Local Wi-Fi &amp; Hotspot Peer Sync (<code>_curiosync._tcp</code>):</strong> Discovers and syncs directly between nearby linked devices over LAN or Personal Hotspot — explicitly permitted even while Internet Offline Mode remains ON.</li>
-          <li><strong>Encrypted iCloud Relay (1-Click Zero-Knowledge Anywhere Sync):</strong> Toggle <strong>Encrypted iCloud Relay</strong> in <em>Linked Devices &amp; QR Sync</em> (Mac) or <em>Sync → Sync Transport &amp; Options</em> (iPhone/iPad) to sync automatically across cellular and remote networks (including cross-network QR pairing and automatic ~1.2s debounced pushes after Apple Shortcuts mutations). Stores strictly QR-keyed <code>XWingMLKEM768X25519</code> + <code>HKDF-SHA256</code> ratcheted <code>4 KB</code>/<code>64 KB</code>/<code>1 MB</code> padded <code>CurioSealedEnvelope</code> records inside your private <code>iCloud.com.curiodb.app</code> CloudKit database or <code>CurioEncryptedRelay</code> iCloud Drive folder — zero collection names, zero document titles, and strictly blocked whenever Offline Mode is ON.</li>
-          <li><strong>Custom Blind Mailbox Folder:</strong> Select any third-party synced directory (Proton Drive, Syncthing, Dropbox, or SMB/NAS) to exchange padded sealed envelopes asynchronously.</li>
-          <li><strong>Instant Device Revocation (<em>Unlink Device</em>):</strong> Open any peer’s <em>Device Details</em> page in <strong>Linked Devices</strong> and choose <strong>Unlink Device</strong> to immediately increment the sync key epoch and perform a fresh post-quantum KEM key rotation across your remaining trusted devices.</li>
-        </ul>
-      </section>
+  </div>
+</article>
 
-      <section id="security">
-        <h2>Offline Lockdown, At-Rest Vaults &amp; Zero-Knowledge Keys</h2>
-        <ul>
-          <li><strong>Offline Mode ON by Default:</strong> Enforced in <code>NetworkBoundaryGuard.secureFetch</code> prior to DNS resolution (<code>0</code> outbound packets on launch). View session catalog lookups anytime in <em>Settings → Privacy &amp; Security → Outbound Network Activity</em>.</li>
-          <li><strong>Cryptographic Collection Locks:</strong> Locking a collection encrypts all field values (<code>AES-256-GCM</code> with <code>collectionID:fieldID</code> AAD), purges plaintext tokens from <code>documents_fts</code>, and encrypts attached <code>MediaVault</code> photos on disk (decrypted strictly in RAM cache while unlocked). Press <code>⌃⌘L</code> on Mac anytime to lock all vaults immediately.</li>
-          <li><strong>28-Character Crockford Decryption Key vs. RAM-Only Passphrase:</strong> Use Curio’s 256-bit <strong>28-character Decryption Key</strong> (<code>XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX</code>) unwrapped via Touch ID / Face ID in <code>ThisDeviceOnly</code> Keychain for fast everyday access, or enable a <strong>600,000-round <code>PBKDF2-HMAC-SHA256</code> RAM-Only Passphrase</strong> so no vault key ever touches disk or Keychain.</li>
-          <li><strong>Forensic Hygiene:</strong> SQLite runs with <code>PRAGMA secure_delete = ON</code> (plus 1-click <code>VACUUM</code> free-space wipe), photo imports strip GPS/EXIF metadata automatically, copied secrets auto-clear from the clipboard after 30 seconds, and optional toggles block screen recording or blur inactive windows.</li>
-        </ul>
-      </section>
+<article id="fn-logic" class="cd-topic">
+  <h2 class="cd-page-title">Logic & container functions</h2>
+  <div class="cd-body">
 
-      <section id="diagnostics">
-        <h2>Zero-Telemetry Human-Inspectable Diagnostics</h2>
-        <p>Curio contains zero remote crash or analytics SDKs. Instead, <code>ZeroTelemetryDiagnostics</code> listens locally to Apple’s <code>MetricKit</code> (<code>MXMetricManager</code>) for crash or hang payloads and scrubs every message through <code>DiagnosticSanitizer</code> — deterministically redacting 28-character Decryption Keys, <code>Bearer</code> tokens, email addresses, UUIDs, file paths (including paths with spaces), and quoted user titles.</p>
-        <p>Open <strong>Settings → Privacy &amp; Security → Local Diagnostics → Inspect…</strong> on Mac, iPhone, or iPad to read the entire plain-text buffer line-by-line before copying or clearing it.</p>
-      </section>
+<section>
+  <p>Conditional branching (IF, SWITCH, COALESCE), boolean logic, and container helpers for Group, Set, and Documents fields.</p>
+</section>
+<section>
+  <div class="cd-api-list">
+    <div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">IF(</span><span class="cd-api-param">condition, whenTrue, whenFalse</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">value / bool</span></div>
+  <div class="cd-api-desc">Evaluates a condition and returns the first result when true, or the fallback result when false.</div>
+  <div class="cd-api-example">IF({Rating} &gt;= 4, &quot;Essential&quot;, &quot;Archive&quot;)  →  Essential</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">SWITCH(</span><span class="cd-api-param">expr, match1, val1, ..., fallback</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">value / bool</span></div>
+  <div class="cd-api-desc">Matches a field against clean value pairs without deeply nested IF statements.</div>
+  <div class="cd-api-example">SWITCH({Status}, &quot;Reading&quot;, &quot;📖 Active&quot;, &quot;Finished&quot;, &quot;✅ Done&quot;, &quot;📚 Queue&quot;)  →  📖 Active</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">COALESCE(</span><span class="cd-api-param">a, b, ...</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">value / bool</span></div>
+  <div class="cd-api-desc">Returns the first non-empty value in the list — great for clean default fallbacks.</div>
+  <div class="cd-api-example">COALESCE({Nickname}, {Name}, &quot;Unnamed&quot;)  →  Ursula</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">CONTAINS(</span><span class="cd-api-param">fieldOrText, search</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">bool</span> <span class="cd-api-tag">alias: INCLUDES</span></div>
+  <div class="cd-api-desc">Checks whether a Set (multi-select) includes an option or whether text contains a phrase.</div>
+  <div class="cd-api-example">CONTAINS({Genres}, &quot;Sci-Fi&quot;)  →  Yes</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">COUNT_ITEMS(</span><span class="cd-api-param">field</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">integer</span></div>
+  <div class="cd-api-desc">Counts filled items in a Group, selected tags in a Set, or linked documents on a relationship field.</div>
+  <div class="cd-api-example">COUNT_ITEMS({Phone Numbers})  →  3</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">ITEM_AT(</span><span class="cd-api-param">{Group}, index</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">value / bool</span></div>
+  <div class="cd-api-desc">Returns the Nth item from a Group, Set, or Documents field (1 = first item #1, -1 = last item).</div>
+  <div class="cd-api-example">ITEM_AT({Phone Numbers}, 1)  →  (555) 019-2834</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">EMPTY(</span><span class="cd-api-param">field</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">bool</span> <span class="cd-api-tag">alias: IS_EMPTY</span></div>
+  <div class="cd-api-desc">Returns true when a field has no value set.</div>
+  <div class="cd-api-example">IF(EMPTY({ISBN}), &quot;Missing ISBN&quot;, &quot;Cataloged&quot;)  →  Cataloged</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">NOT_EMPTY(</span><span class="cd-api-param">field</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">bool</span></div>
+  <div class="cd-api-desc">Returns true when a field is filled in.</div>
+  <div class="cd-api-example">NOT_EMPTY({Receipt})  →  Yes</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">AND(</span><span class="cd-api-param">cond1, cond2, ...</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">bool</span></div>
+  <div class="cd-api-desc">Returns true only when every condition inside is true.</div>
+  <div class="cd-api-example">AND({Insured}, {Total Value} &gt;= 500)  →  Yes</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">OR(</span><span class="cd-api-param">cond1, cond2, ...</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">bool</span></div>
+  <div class="cd-api-desc">Returns true when at least one condition inside is true.</div>
+  <div class="cd-api-example">OR({Status} == &quot;Reading&quot;, {Rating} == 5)  →  Yes</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">NOT(</span><span class="cd-api-param">condition</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">bool</span></div>
+  <div class="cd-api-desc">Flips true to false and false to true.</div>
+  <div class="cd-api-example">NOT({Archived})  →  Yes</div>
+  
+</div>
+  </div>
+</section>
 
-      <section id="shortcuts">
-        <h2>Siri &amp; Apple Shortcuts (12 Actions + iCloud Privacy)</h2>
-        <p>All 12 <code>AppIntents</code> actions and bundled starter <code>.shortcut</code> workflows run natively on Mac, iPhone, and iPad. By default, <strong>Hide Names in iCloud Shortcuts</strong> replaces real collection and document titles inside synced Shortcuts definitions with opaque <strong><code>CUR-XXXX</code> Blind Aliases</strong>, blocks Spotlight/Biome entity indexing, enforces per-collection <strong>Shortcuts Access</strong> (<code>Allowed</code>, <code>Require Touch ID / Face ID</code>, <code>Hidden</code>), and logs every run in a RAM-only <strong>Shortcuts Activity</strong> view (plus 4 built-in <strong>Quick Recipes</strong> in-app):</p>
-        <ol>
-          <li><strong>Add Document</strong> — Create a document with named field key/value pairs.</li>
-          <li><strong>Auto-Fill Document from Online Catalog</strong> — Query OpenLibrary, Discogs, TMDB, or iTunes and save cover art locally.</li>
-          <li><strong>Find Documents</strong> — Filter and sort any unlocked collection.</li>
-          <li><strong>Get Document Field or JSON</strong> — Return any field value (including live Formulas &amp; Summary Rollups) or full JSON.</li>
-          <li><strong>Update Document</strong> — Modify fields by 6-char Short ID or UUID.</li>
-          <li><strong>Calculate Collection Summary</strong> — Compute live Sum, Average, Min, Max, or Count.</li>
-          <li><strong>Sync Spreadsheet into Collection</strong> — Upsert CSV/TSV rows idempotently.</li>
-          <li><strong>Export Collection to Spreadsheet</strong> — Emit CSV, TSV, Markdown, or JSON.</li>
-          <li><strong>Create Collection</strong>, <strong>Open Collection</strong>, <strong>Open Document</strong>, and <strong>Delete Document</strong>.</li>
-        </ol>
-      </section>
+  </div>
+</article>
 
-      <section id="url-schemes">
-        <h2>URL Schemes (<code>curio://</code> &amp; <code>curio-pair://</code>)</h2>
-        <p>Deep-link into Curio from Apple Notes, Reminders, Things, OmniFocus, Raycast, or Obsidian (can be disabled anytime in <em>Settings → Privacy &amp; Security</em>):</p>
-        <pre><code># Open a specific document by 6-char Short ID or UUID
-curio://document?id=DN65FH
+<article id="fn-links" class="cd-topic">
+  <h2 class="cd-page-title">Linked lookup functions</h2>
+  <div class="cd-body">
 
-# Open or search a collection
-curio://collection?name=Vinyl%20Records
-curio://search?collection=Personal%20Library&amp;q=Herbert
+<section>
+  <p>Cross-collection reference lookups and multi-record aggregations across Document, Documents, and Inverse Relationship fields.</p>
+</section>
+<section>
+  <div class="cd-api-list">
+    <div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">REF(</span><span class="cd-api-param">{LinkField}, &quot;TargetField&quot;</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">value</span></div>
+  <div class="cd-api-desc">Reads a field from a linked Document in another collection (also available via {Link.Field} shorthand).</div>
+  <div class="cd-api-example">REF({Author}, &quot;Country&quot;)  →  Italy</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">LINK_COUNT(</span><span class="cd-api-param">{LinkField}</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">integer</span></div>
+  <div class="cd-api-desc">Counts how many records are connected through a Document, Documents, or Inverse Relationship field.</div>
+  <div class="cd-api-example">LINK_COUNT({Books in Library})  →  4</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">LINK_SUM(</span><span class="cd-api-param">{LinkField}, &quot;TargetField&quot;</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">number</span></div>
+  <div class="cd-api-desc">Totals a numeric or currency field across all linked or backlinked documents.</div>
+  <div class="cd-api-example">LINK_SUM({Books in Library}, &quot;Pages&quot;)  →  1,382</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">LINK_AVG(</span><span class="cd-api-param">{LinkField}, &quot;TargetField&quot;</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">number</span></div>
+  <div class="cd-api-desc">Computes the average of a numeric or rating field across all linked documents.</div>
+  <div class="cd-api-example">ROUND(LINK_AVG({Books in Library}, &quot;Rating&quot;), 1)  →  4.5</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">LINK_MIN(</span><span class="cd-api-param">{LinkField}, &quot;TargetField&quot;</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">number</span></div>
+  <div class="cd-api-desc">Finds the minimum value of a numeric field across linked documents.</div>
+  <div class="cd-api-example">LINK_MIN({Books in Library}, &quot;Year&quot;)  →  1969</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">LINK_MAX(</span><span class="cd-api-param">{LinkField}, &quot;TargetField&quot;</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">number</span></div>
+  <div class="cd-api-desc">Finds the maximum value of a numeric field across linked documents.</div>
+  <div class="cd-api-example">LINK_MAX({Saved Ideas}, &quot;Price&quot;)  →  345</div>
+  
+</div>
+<div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">LINK_JOIN(</span><span class="cd-api-param">{LinkField}, &quot;TargetField&quot;, &quot;, &quot;</span><span class="cd-api-fn">)</span> <span class="cd-api-tag">string</span></div>
+  <div class="cd-api-desc">Joins a field from all linked documents into a single formatted string using a custom separator.</div>
+  <div class="cd-api-example">LINK_JOIN({Saved Ideas}, &quot;Item&quot;, &quot;, &quot;)  →  Fellow Ode Brew Grinder Gen 2, Le Labo Santal 33</div>
+  
+</div>
+  </div>
+</section>
 
-# Create a new document via URL parameters
-curio://add?collection=Subscriptions&amp;title=Apple%20Music&amp;Amount=10.99&amp;pinned=true
+  </div>
+</article>
 
-# Optical post-quantum device pairing URI (generated inside Linked Devices QR sheet)
-curio-pair://v1?...
+<article id="catalog-apis" class="cd-topic">
+  <h2 class="cd-page-title">Custom JSON sources</h2>
+  <div class="cd-body">
 
-# Activate a Mac Direct .dmg Pro license in 1 click
-curio://activate?license=CURIO1....</code></pre>
-      </section>
+<section>
+  <p>Instead of running arbitrary scripts, Curio supports declarative HTTPS JSON sources (<code>CustomRESTCatalogConfig</code>) to query external APIs safely. To enable one, open a collection → <code>⋯ → Edit → Edit Collection</code> → turn on <b>Auto fill from online catalog</b> → choose <b>Custom HTTPS JSON Endpoint</b>.</p>
+  <p class="cd-tip">All requests require HTTPS, block private/loopback/metadata IPs, and stay disabled whenever Offline Mode is turned on.</p>
+</section>
+<section>
+  <div class="cd-api-list">
+    <div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">CustomRESTCatalogConfig</span></div>
+  <div class="cd-api-desc">Declarative JSON response mapping for custom catalog lookups.</div>
+  
+  <div class="cd-api-children"><div class="cd-api-child">
+  <div class="cd-api-sig"><span class="cd-api-prop">endpointTemplate</span> <span class="cd-api-tag">https url string</span></div>
+  <div class="cd-api-desc">HTTPS URL containing <code>{{query}}</code>, which Curio replaces with the URL-encoded search text or scanned barcode.</div>
+</div><div class="cd-api-child">
+  <div class="cd-api-sig"><span class="cd-api-prop">resultsArrayPath</span> <span class="cd-api-tag">dot-path string</span></div>
+  <div class="cd-api-desc">Dot-separated path to the JSON array of search results (for example, <code>"docs"</code> or <code>"results"</code>). Leave empty <code>""</code> if the root response is already an array.</div>
+</div><div class="cd-api-child">
+  <div class="cd-api-sig"><span class="cd-api-prop">titlePath</span> <span class="cd-api-tag">dot-path string</span></div>
+  <div class="cd-api-desc">Relative dot-path to each item’s primary title (supports array indices such as <code>"titles.0"</code>).</div>
+</div><div class="cd-api-child">
+  <div class="cd-api-sig"><span class="cd-api-prop">subtitlePath</span> <span class="cd-api-tag">dot-path string</span></div>
+  <div class="cd-api-desc">Relative dot-path to creator, author, or subtitle (for example, <code>"author_name.0"</code>).</div>
+</div><div class="cd-api-child">
+  <div class="cd-api-sig"><span class="cd-api-prop">yearPath</span> <span class="cd-api-tag">dot-path string</span></div>
+  <div class="cd-api-desc">Relative dot-path to a 4-digit release or publication year.</div>
+</div><div class="cd-api-child">
+  <div class="cd-api-sig"><span class="cd-api-prop">descriptionPath</span> <span class="cd-api-tag">dot-path string</span></div>
+  <div class="cd-api-desc">Relative dot-path to summary or notes text.</div>
+</div><div class="cd-api-child">
+  <div class="cd-api-sig"><span class="cd-api-prop">imageURLPath</span> <span class="cd-api-tag">dot-path string</span></div>
+  <div class="cd-api-desc">Relative dot-path to an HTTPS cover or thumbnail image URL.</div>
+</div></div>
+</div>
+  </div>
+  <div class="cd-code-snippet">
+  <button class="copy-btn" type="button" data-copy>Copy</button>
+  <pre><code>{
+  &quot;name&quot;: &quot;OpenLibrary Custom Search&quot;,
+  &quot;endpointTemplate&quot;: &quot;https://openlibrary.org/search.json?q={{query}}&amp;limit=10&quot;,
+  &quot;resultsArrayPath&quot;: &quot;docs&quot;,
+  &quot;titlePath&quot;: &quot;title&quot;,
+  &quot;subtitlePath&quot;: &quot;author_name.0&quot;,
+  &quot;yearPath&quot;: &quot;first_publish_year&quot;,
+  &quot;descriptionPath&quot;: &quot;first_sentence.0&quot;,
+  &quot;imageURLPath&quot;: &quot;&quot;
+}</code></pre>
+</div>
+</section>
 
-      <section id="local-api">
-        <h2>Opt-In Local <code>127.0.0.1</code> Data Bridge API (Mac .dmg)</h2>
-        <p>Disabled by default. When enabled in <strong>Settings → Data Queries &amp; Local API</strong> on the Mac Direct <code>.dmg</code> edition, Curio binds an HTTP listener strictly to loopback <code>127.0.0.1:51420</code> (never exposed to LAN), protected by a 192-bit Keychain Bearer token verified in constant time with <code>HMAC-SHA256</code> and browser <code>Origin</code> anti-CSRF rejection. Locked collections and <code>Secret</code> fields are never exposed.</p>
-        <pre><code>curl -s -H "Authorization: Bearer curio_sk_YOUR_KEYCHAIN_TOKEN" \
-  "http://127.0.0.1:51420/api/v1/collections" | jq .</code></pre>
-      </section>
+  </div>
+</article>
 
-      <section id="licensing">
-        <h2>Universal Lifetime Pro ($12.99) &amp; Direct <code>.dmg</code> Licensing</h2>
-        <p>Every edition of Curio includes unlimited collections and up to <strong>100 documents per collection</strong> for free forever. To unlock unlimited documents per collection ($12.99 one-time, zero subscriptions):</p>
-        <ul>
-          <li><strong>Mac, iPhone &amp; iPad App Store (Universal Purchase):</strong> Open <code>Settings → Curio Pro</code> on any Apple device and tap <strong>Unlock Lifetime Pro — $12.99</strong> (<code>com.curiodb.app.pro.lifetime</code>). Tap <strong>Restore Purchase</strong> on your other devices signed into the same Apple ID — includes Apple Family Sharing for up to 6 members.</li>
-          <li><strong>Mac Direct <code>.dmg</code> Edition:</strong> Purchase at <a href="../pricing.html#checkout">curiodb.app/pricing</a>, then click <code>curio://activate</code> on your receipt or paste your <code>CURIO1.…</code> key into <code>Settings → Curio Pro</code>. Verified locally via CryptoKit Ed25519 in macOS Keychain with zero internet required.</li>
-        </ul>
-      </section>
+<article id="catalog-providers" class="cd-topic">
+  <h2 class="cd-page-title">Catalog providers</h2>
+  <div class="cd-body">
 
-      <section id="keyboard-shortcuts">
-        <h2>Keyboard Shortcuts Reference (Mac &amp; iPad)</h2>
-        <table class="docs-table">
-          <thead>
-            <tr><th>Shortcut</th><th>Action</th></tr>
-          </thead>
-          <tbody>
-            <tr><td><code>⌘N</code> / <code>⇧⌘N</code></td><td>New Document / New Collection</td></tr>
-            <tr><td><code>⌘E</code> / <code>⌘D</code></td><td>Edit Selected Document / Duplicate Document</td></tr>
-            <tr><td><code>⌘F</code> / <code>⌘K</code></td><td>Filter Active Collection / Global Search Palette</td></tr>
-            <tr><td><code>⇧⌘K</code></td><td>Online Catalog Auto-Fill</td></tr>
-            <tr><td><code>⇧⌘F</code> / <code>⇧⌘1</code></td><td>Manage Fields / Open Explorer &amp; Swift Charts</td></tr>
-            <tr><td><code>⌃⌘L</code></td><td>Lock All Encrypted Vaults Immediately</td></tr>
-            <tr><td><code>⌥⌘I</code> / <code>⌘[</code></td><td>Toggle Right Detail Column / Navigate Back</td></tr>
-            <tr><td><code>⇧⌘C</code> / <code>⌥⌘V</code></td><td>Copy TSV for Numbers &amp; Excel / Paste &amp; Upsert Rows</td></tr>
-            <tr><td><code>⇧⌘I</code> / <code>⇧⌘E</code></td><td>Import CSV as Collection / Export Collection</td></tr>
-            <tr><td><code>⌥⌘Z</code></td><td>Restore Last Deleted Document</td></tr>
-          </tbody>
-        </table>
-      </section>
+<section>
+  <p>Personal API keys configured in <b>Settings → Catalog API Keys</b> are stored strictly inside your device’s local Keychain (<code>ThisDeviceOnly</code>) and are never synced or sent to Curio.</p>
+</section>
+<section>
+  <div class="cd-api-list">
+    <div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">Offline Catalog Packs</span> <span class="cd-api-tag">LocalCatalogIndex (.curiocatalog.json.gz)</span></div>
+  <div class="cd-api-desc">Sub-2 ms air-gapped SQLite FTS5 catalog auto-fill backed by a bundled 655-item Core Reference Pack and SHA-256-verified domain packs (Cinema &amp; TV, Video Games, Fine Art, Musical Instruments, and CVEs)—works even while Offline Mode remains ON.</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">Books</span> <span class="cd-api-tag">OpenLibrary, Apple Books, Google Books</span></div>
+  <div class="cd-api-desc">Queries OpenLibrary Search/ISBN and Apple Books with zero configuration. Add an optional Google Books API key in Settings → Catalog API Keys for extended publisher and ISBN-13 metadata.</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">Movies &amp; TV</span> <span class="cd-api-tag">IMDb, Wikipedia, TMDB</span></div>
+  <div class="cd-api-desc">Works out of the box for film and series titles. Add an optional TMDB API key in Settings → Catalog API Keys for high-resolution 2:3 theatrical posters and cast/crew metadata.</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">Music &amp; Vinyl</span> <span class="cd-api-tag">iTunes, MusicBrainz, Discogs</span></div>
+  <div class="cd-api-desc">Queries Apple iTunes and MusicBrainz by default. Add an optional Discogs Personal Access Token in Settings → Catalog API Keys for pressing catalog numbers, matrix runouts, and vinyl tracklists.</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">Logos &amp; General</span> <span class="cd-api-tag">Wikipedia, Brandfetch, Logo.dev</span></div>
+  <div class="cd-api-desc">Queries Wikipedia summaries out of the box, with optional Brandfetch Client ID or Logo.dev publishable key (pk_) support for crisp app icons and brand wordmarks.</div>
+  
+  
+</div>
+  </div>
+</section>
 
-      <section id="troubleshooting" style="border-bottom: 0;">
-        <h2>FAQ &amp; Common Issues</h2>
-        <h3>Can I sync between Mac and iPhone while Offline Mode is kept ON?</h3>
-        <p>Yes. Curio’s <strong>Local Wi-Fi / Personal Hotspot P2P</strong> transport (<code>_curiosync._tcp</code>) communicates strictly between cryptographically paired peers on your local link without making any internet DNS or HTTPS requests — so Internet Offline Mode stays ON.</p>
+  </div>
+</article>
 
-        <h3>What happens if I lose my 28-character Decryption Key or RAM-Only Passphrase?</h3>
-        <p>Because Curio is strictly zero-knowledge and runs zero key-escrow servers, encrypted vaults and <code>.curioarchive</code> backups cannot be decrypted without your key or passphrase. Store your 28-character Crockford Decryption Key in a safe offline place when enabling vault encryption.</p>
+<article id="url-schemes" class="cd-topic">
+  <h2 class="cd-page-title">URL scheme (curio://)</h2>
+  <div class="cd-body">
 
-        <h3>Why were only 100 rows imported from a large CSV?</h3>
-        <p>The Free Tier supports up to 100 documents per collection so you can evaluate every feature without time limits. Unlocking <strong>Curio Pro</strong> ($12.99 once) removes the cap immediately — re-run <em>Sync Spreadsheet into Active Collection</em> and remaining rows upsert cleanly without duplicating the first 100.</p>
-      </section>
-    </main>
+<section>
+  <p>Deep-link into Curio from Obsidian, Apple Notes, Things, OmniFocus, or Raycast. External URL handling can be turned off globally anytime in <b>Settings → Privacy &amp; Security</b>.</p>
+</section>
+<section>
+  <div class="cd-api-list">
+    <div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">curio://document</span>(<span class="cd-api-param">id</span> <span class="cd-api-tag">shortid | uuid | title</span>)</div>
+  <div class="cd-api-desc">Opens a specific document in an unlocked collection (alias: curio://open).</div>
+  <div class="cd-api-example">curio://document?id=DN65FH</div>
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">curio://collection</span>(<span class="cd-api-param">name</span> <span class="cd-api-tag">string | uuid | alias</span>, <span class="cd-api-opt">view</span> <span class="cd-api-tag">string</span>)</div>
+  <div class="cd-api-desc">Opens a collection and optionally activates a named Saved View.</div>
+  <div class="cd-api-example">curio://collection?name=Vinyl%20Records&amp;view=Favorites</div>
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">curio://add</span>(<span class="cd-api-param">collection</span>, <span class="cd-api-param">title</span>, <span class="cd-api-opt">FieldName=Value...</span>, <span class="cd-api-opt">token</span> <span class="cd-api-tag">string</span>)</div>
+  <div class="cd-api-desc">Without token, opens a pre-filled New Document draft sheet for confirmation. With your Keychain URL Automation Token (Settings → Privacy & Security), inserts the document headlessly (locked collections and Encrypted Password fields always reject URL writes).</div>
+  <div class="cd-api-example">curio://add?collection=Subscriptions&amp;title=Linear&amp;Amount=10.00&amp;Duration=Month</div>
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">curio://search</span>, <span class="cd-api-fn">curio://scan</span>, <span class="cd-api-fn">curio://new-sheet</span>, <span class="cd-api-fn">curio://pinned</span></div>
+  <div class="cd-api-desc">Opens global/scoped search, launches the iOS/iPadOS barcode scanner, opens a blank New Document sheet, or jumps to Pinned items.</div>
+  <div class="cd-api-example">curio://scan?collection=Books</div>
+  
+</div>
+  </div>
+  <div class="cd-code-snippet">
+  <button class="copy-btn" type="button" data-copy>Copy</button>
+  <pre><code>curio://document?id=DN65FH
+curio://collection?name=Personal%20Library
+curio://add?collection=Subscriptions&amp;title=Apple%20Music&amp;Amount=10.99&amp;pinned=true</code></pre>
+</div>
+</section>
+
+  </div>
+</article>
+
+<article id="shortcuts" class="cd-topic">
+  <h2 class="cd-page-title">Apple Shortcuts</h2>
+  <div class="cd-body">
+
+<section>
+  <p>Curio exposes 52 native Swift <code>AppIntents</code> for Apple Shortcuts across Mac, iPhone, and iPad (plus 7 interactive Widget and Control Center intents and 35 bundled starter shortcuts). Each collection can be set independently to <i>Allowed</i>, <i>Require Touch ID / Face ID</i>, or <i>Hidden from Shortcuts</i>, and Blind Shortcut Aliases (<code>CUR-XXXX</code>) prevent real collection names from leaking into iCloud-synced shortcut files.</p>
+</section>
+<section>
+  <div class="cd-api-list">
+    <div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">Add / Update / Clone / Pin / Delete Document</span> <span class="cd-api-tag">AppIntent</span></div>
+  <div class="cd-api-desc">Creates, updates, clones, pins, unpins, or deletes an item. Accepts multi-field assignments as Key = Value lines or a UTF-8 JSON dictionary, plus typed setters for single fields, images, tags, and Repeating Group values.</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">Find &amp; Typed Getters</span> (<span class="cd-api-param">Text, Number, Date, Duration, Bool, Image, Location, Links, Group</span>) <span class="cd-api-tag">AppIntent</span></div>
+  <div class="cd-api-desc">Runs SQLite FTS5 queries across unlocked collections or Saved Views and returns strongly typed values (including live Formulas and Summaries) or full item JSON (Encrypted Password fields are always omitted).</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">Collections, Fields, Shared Lists &amp; Views</span> <span class="cd-api-tag">AppIntent</span></div>
+  <div class="cd-api-desc">Finds, creates, configures, or deletes collections, schema fields, Shared Lists, list options, and Saved Views, or opens specific collections, items, charts, and maps directly.</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">Auto-Fill Catalog, Summary &amp; Spreadsheets</span> <span class="cd-api-tag">AppIntent</span></div>
+  <div class="cd-api-desc">Populates metadata and cover art from Offline Catalog Packs or online providers, computes live Sum/Average/Min/Max/Count metrics, and idempotently syncs or exports CSV, TSV, Markdown, and JSON spreadsheets.</div>
+  
+  
+</div>
+  </div>
+  <h3>Multi-field payload formats</h3>
+  <div class="cd-code-snippet">
+  <button class="copy-btn" type="button" data-copy>Copy</button>
+  <pre><code># Format A: Key = Value lines
+Client = Northwind Press
+Stage = Active
+Logged Hours = 12.5
+
+# Format B: JSON dictionary
+{
+  &quot;Client&quot;: &quot;DN65FH&quot;,
+  &quot;Stage&quot;: &quot;Active&quot;,
+  &quot;Logged Hours&quot;: 12.5,
+  &quot;Insured&quot;: true
+}</code></pre>
+</div>
+</section>
+
+  </div>
+</article>
+
+<article id="codecs-archives" class="cd-topic">
+  <h2 class="cd-page-title">CSV & archive formats</h2>
+  <div class="cd-body">
+
+<section class="cd-block">
+  <h3>Spreadsheet upsert matching order</h3>
+  <p>When pasting tabular rows (<code>⌥⌘V</code>) or syncing a CSV/TSV file into an existing collection, Curio matches rows deterministically in this order:</p>
+  <ol>
+    <li><b>Short ID column:</b> Matches the 6-character alphanumeric <code>Short ID</code> (allowing safe in-place title renames without duplicates).</li>
+    <li><b>UUID / ID column:</b> Matches canonical 128-bit UUIDs from JSON or raw exports.</li>
+    <li><b>Primary Title fallback:</b> Case-insensitive match on the primary Title field when no ID column is present; unmatched rows append as new documents.</li>
+  </ol>
+  <p>Exported CSV/TSV cells starting with <code>=</code>, <code>+</code>, <code>-</code>, or <code>@</code> are neutralized automatically against spreadsheet formula injection.</p>
+</section>
+<section class="cd-block">
+  <h3>Workspace archive schema (<code>.curioarchive</code> v3)</h3>
+  <p>Backups serialize <code>CurioWorkspaceArchive</code> (<code>formatVersion: 3</code>) containing all collections, shared lists, fields, Saved Views, documents, and content-addressed Base64 <code>mediaAssets</code> keyed by <code>SHA-256</code>. Encrypted <code>.curioarchive</code> files derive a 256-bit key via <code>600,000</code> rounds of <code>PBKDF2-HMAC-SHA256</code> and seal the compressed payload with authenticated <code>AES-256-GCM</code>.</p>
+</section>
+
+  </div>
+</article>
+
+<article id="keyboard-shortcuts" class="cd-topic">
+  <h2 class="cd-page-title">Keyboard shortcuts</h2>
+  <div class="cd-body">
+
+<section>
+  <p>Hardware keyboard shortcuts available on Mac and iPad:</p>
+  <div class="cd-api-list">
+    <div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">⌘N / ⇧⌘N</span></div>
+  <div class="cd-api-desc">New Document / New Collection</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">⌘E / ⌘D</span></div>
+  <div class="cd-api-desc">Edit Selected Document / Duplicate Document</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">⌥⌘Z</span></div>
+  <div class="cd-api-desc">Undo Last Document Deletion</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">⌘F / ⌘K</span></div>
+  <div class="cd-api-desc">Filter Active Collection / Global Search</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">⇧⌘K</span></div>
+  <div class="cd-api-desc">Online Catalog Auto-Fill</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">⇧⌘F</span></div>
+  <div class="cd-api-desc">Manage Fields</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">⇧⌘1 / ⇧⌘G</span></div>
+  <div class="cd-api-desc">List View / Gallery View</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">⇧⌘2 / ⇧⌘3 / ⇧⌘4</span></div>
+  <div class="cd-api-desc">Table View / Board View / Charts</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">⇧⌘P</span></div>
+  <div class="cd-api-desc">Pinned View</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">⌥⌘I / ⌘[</span></div>
+  <div class="cd-api-desc">Toggle Detail Inspector / Navigate Back</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">⇧⌘C / ⌥⌘V</span></div>
+  <div class="cd-api-desc">Copy TSV for Numbers &amp; Excel / Paste &amp; Upsert Rows</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">⇧⌘I / ⇧⌘E</span></div>
+  <div class="cd-api-desc">Import CSV as Collection / Export Collection</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">⌃⌘L</span></div>
+  <div class="cd-api-desc">Lock All Protected Collections Immediately</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">⌘,</span></div>
+  <div class="cd-api-desc">Open Settings</div>
+  
+  
+</div>
+  </div>
+</section>
+
+  </div>
+</article>
+
+<article id="security" class="cd-topic">
+  <h2 class="cd-page-title">Vault encryption</h2>
+  <div class="cd-body">
+
+<section>
+  <p>Locking a collection in Curio encrypts underlying database rows and media files on disk rather than placing a prompt in front of a plaintext SQLite file (for our plain-English privacy policy, see <a href="../security.html">Privacy &amp; Security</a>).</p>
+</section>
+<section class="cd-block">
+  <h3>On-disk cryptographic protections</h3>
+  <ul>
+    <li><b>Row-level authenticated encryption:</b> Every value row in <code>document_values</code> is sealed with <code>AES-256-GCM</code> using <code>collectionID:fieldID</code> as Additional Authenticated Data (AAD), blocking cross-field ciphertext transplant.</li>
+    <li><b>FTS5 index purge &amp; encrypted media:</b> Locking a collection deletes all plaintext search tokens for that collection from SQLite FTS5 and encrypts attached images and thumbnails on disk as <code>.cenc</code> files.</li>
+  </ul>
+</section>
+<section class="cd-blocks">
+  <div class="cd-block">
+    <h3>Mode A: 28-Char Decryption Key</h3>
+    <p>256-bit Crockford Base32 key stored in the hardware-backed <code>ThisDeviceOnly</code> Keychain and unlocked via Touch ID or Face ID.</p>
+  </div>
+  <div class="cd-block">
+    <h3>Mode B: RAM-Only Passphrase</h3>
+    <p>Derives the key via 600,000 rounds of <code>PBKDF2-HMAC-SHA256</code> strictly in volatile RAM while unlocked and zeroes it on lock (<code>⌃⌘L</code>) or quit.</p>
+  </div>
+</section>
+
+  </div>
+</article>
+
+<article id="architecture" class="cd-topic">
+  <h2 class="cd-page-title">Storage, sync & CLI audit</h2>
+  <div class="cd-body">
+
+<section>
+  <p>Curio is compiled natively in Swift 6 with strict concurrency checking, Xcode Enhanced Security pointer authentication &amp; bounds safety, bundled Apple Privacy Manifests (<code>PrivacyInfo.xcprivacy</code>), and zero third-party SDKs.</p>
+</section>
+<section class="cd-block">
+  <ul>
+    <li><b>SQLite3 engine:</b> Normalized relational schema with composite B-tree sort indexes, token-capped FTS5 prefix queries, and <code>PRAGMA secure_delete = ON</code> so deleted rows are zero-overwritten on disk.</li>
+    <li><b>Network boundary guard:</b> Blocks all outbound sockets while Offline Mode is ON, enforces HTTPS-only public endpoints, blocks loopback / RFC1918 / link-local / NAT64 / trailing-dot SSRF targets, and strips auth headers across cross-host redirects.</li>
+    <li><b>Hybrid post-quantum sync:</b> Per-device <code>Ed25519</code> signing keys paired with Apple CryptoKit <code>XWingMLKEM768X25519</code> hybrid post-quantum KEM (with <code>X25519</code> fallback), 6-digit SAS pairing confirmation, forward-secret <code>HKDF-SHA256</code> chain ratchets, fixed <code>4 KB</code> / <code>64 KB</code> / <code>1 MB</code> padded <code>LZFSE</code> + <code>AES-256-GCM</code> envelopes, blinded <code>HMAC-SHA256</code> filenames, and per-field Hybrid Logical Clocks (<code>field_hlc</code>).</li>
+    <li><b>Zero-telemetry diagnostics:</b> Local Apple <code>MetricKit</code> ring buffer scrubbed on-device by <code>DiagnosticSanitizer</code> and never uploaded anywhere.</li>
+  </ul>
+</section>
+<section>
+  <h3>Verify on your own Mac</h3>
+  <div class="cd-code-snippet">
+  <button class="copy-btn" type="button" data-copy>Copy</button>
+  <pre><code># 1. Verify App Store signature &amp; Hardened Runtime
+codesign --verify --deep --strict --verbose=2 /Applications/Curio.app
+
+# 2. Confirm zero third-party SDKs (Apple frameworks &amp; libsqlite3 only)
+otool -L /Applications/Curio.app/Contents/MacOS/Curio
+
+# 3. Confirm SQLite secure_delete is active (returns 1)
+sqlite3 &quot;$HOME/Library/Containers/com.curiodb.app/Data/Library/Application Support/Curio/curio.sqlite&quot; \
+  &quot;PRAGMA secure_delete;&quot;</code></pre>
+</div>
+</section>
+
+  </div>
+</article>
+        <nav id="cd-topic-pager" class="cd-pager" aria-label="Topic pagination"></nav>
+      </main>
+    </div>
   </div>
 
-  <footer class="site-footer">
-    <div class="container">
-      <div class="footer-bottom" style="margin-top: 0; border-top: 0; padding-top: 0;">
-        <span>Copyright © 2026 Curio · <a href="../index.html">Home</a> · <a href="../product/ios-sync.html">iPhone &amp; Sync</a> · <a href="../about.html">Architecture</a> · <a href="../pricing.html">Pricing</a> · <a href="../download.html">Downloads</a> · <a href="../privacy.html">Privacy</a> · <a href="../terms.html">Terms</a></span>
-        <span>v2.9.0 · Press <code>/</code> anytime to filter documentation</span>
+  <div id="cd-mobile-drawer" class="cd-drawer" aria-label="Mobile navigation">
+    <div class="cd-drawer-overlay"></div>
+    <div class="cd-drawer-panel">
+      <div class="cd-drawer-top">
+        <button class="cd-drawer-close" type="button" data-cd-close-drawer aria-label="Close menu">✕</button>
       </div>
+      <div class="cd-drawer-site-links">
+        <a class="cd-menu-item" href="../index.html#use-cases">Use Cases</a>
+        <a class="cd-menu-item" href="../security.html">Privacy &amp; Security</a>
+        <a class="cd-menu-item" href="../pricing.html">Pricing</a>
+        <a class="cd-menu-item" href="../learn/index.html">Learn</a>
+        <a class="cd-menu-item is-active" href="index.html">Documentation</a>
+        <a class="cd-menu-item" href="../download.html">Download</a>
+      </div>
+      <div class="cd-sidebar-filter-wrap">
+        <input class="cd-sidebar-filter" type="search" data-cd-filter placeholder="Filter docs &amp; functions…" aria-label="Filter documentation topics">
+      </div>
+      <nav class="cd-menu" aria-label="Documentation Topics">
+<div data-cd-group>
+<ul>
+<li><a class="cd-menu-item is-active" href="#get-started">Get started</a></li>
+<li><a class="cd-menu-item" href="#protocols">Protocols</a></li>
+<li><a class="cd-menu-item" href="#fields">Field types & storage</a></li>
+</ul></div>
+<div data-cd-group>
+<div class="cd-menu-sep"></div>
+<div class="cd-menu-title">Formulas</div>
+<ul>
+<li><a class="cd-menu-item" href="#formula-syntax">Syntax & operators</a></li>
+<li>
+<button type="button" class="cd-menu-expand" data-cd-expand="fn-list" aria-expanded="true"><span class="cd-menu-chevron"><svg width="8" height="12" viewBox="0 0 8 12" fill="none" aria-hidden="true"><path d="M1.5 1.5L6 6L1.5 10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Formula functions</span></button>
+<ul class="cd-submenu is-open" data-cd-submenu="fn-list">
+<li><a class="cd-menu-item" href="#formulas">Math & finance</a></li>
+<li><a class="cd-menu-item" href="#fn-dates">Dates</a></li>
+<li><a class="cd-menu-item" href="#fn-text">Text</a></li>
+<li><a class="cd-menu-item" href="#fn-logic">Logic & containers</a></li>
+<li><a class="cd-menu-item" href="#fn-links">Linked lookups</a></li>
+</ul></li>
+</ul></div>
+<div data-cd-group>
+<div class="cd-menu-sep"></div>
+<div class="cd-menu-title">Catalog & APIs</div>
+<ul>
+<li><a class="cd-menu-item" href="#catalog-apis">Custom JSON sources</a></li>
+<li><a class="cd-menu-item" href="#catalog-providers">Catalog providers</a></li>
+</ul></div>
+<div data-cd-group>
+<div class="cd-menu-sep"></div>
+<div class="cd-menu-title">Automation & Formats</div>
+<ul>
+<li><a class="cd-menu-item" href="#url-schemes">URL scheme (curio://)</a></li>
+<li><a class="cd-menu-item" href="#shortcuts">Apple Shortcuts</a></li>
+<li><a class="cd-menu-item" href="#codecs-archives">CSV & archive formats</a></li>
+<li><a class="cd-menu-item" href="#keyboard-shortcuts">Keyboard shortcuts</a></li>
+</ul></div>
+<div data-cd-group>
+<div class="cd-menu-sep"></div>
+<div class="cd-menu-title">Security & Storage</div>
+<ul>
+<li><a class="cd-menu-item" href="#security">Vault encryption</a></li>
+<li><a class="cd-menu-item" href="#architecture">Storage, sync & CLI audit</a></li>
+</ul></div>
+</nav>
     </div>
-  </footer>
+  </div>
+
   <script src="../assets/app.js"></script>
 </body>
 </html>

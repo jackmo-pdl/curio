@@ -7,146 +7,7 @@ import LocalAuthentication
 import Security
 import UniformTypeIdentifiers
 
-public enum CurioSecurityError: LocalizedError, Sendable, Equatable {
-    case invalidKeyData
-    case encryptionFailed
-    case decryptionFailed
-    case authenticationCancelled
-    case offlineModeActive
-    case providerDisabled(String)
-    case vaultLocked
-    case invalidRecoveryKey
-    case invalidBackupArchive
-    case externalAccessDisabled(String)
-    case unsafeURL(String)
-    case blockedPrivateAddress(String)
-    case responseTooLarge(Int)
-    case invalidImagePayload
-    case imageDimensionsExceeded(Int, Int)
-    case pathOutsideAllowlistedVault(String)
-    case missingVaultOwnershipMarker
-
-    public var errorDescription: String? {
-        switch self {
-        case .invalidKeyData:
-            return "Invalid cryptographic key material."
-        case .encryptionFailed:
-            return "Unable to encrypt sensitive data."
-        case .decryptionFailed:
-            return "Unable to decrypt data (key or authentication tag mismatch)."
-        case .authenticationCancelled:
-            return "Authentication was cancelled or failed."
-        case .offlineModeActive:
-            return "Offline Mode is enabled. All outbound network connections are blocked."
-        case .providerDisabled(let provider):
-            return "\(provider) is disabled in Privacy & Security settings."
-        case .vaultLocked:
-            return "Vault decryption key is locked. Authenticate to unlock protected records."
-        case .invalidRecoveryKey:
-            return "Enter a valid 28-character Curio Decryption Key."
-        case .invalidBackupArchive:
-            return "Unable to decrypt backup archive. Verify your passphrase or Decryption Key."
-        case .externalAccessDisabled(let surface):
-            return "\(surface) access is currently disabled in Curio Privacy & Security."
-        case .unsafeURL(let reason):
-            return "Blocked unsafe URL: \(reason)"
-        case .blockedPrivateAddress(let host):
-            return "Blocked non-public network destination: \(host)"
-        case .responseTooLarge(let limit):
-            return "Remote payload exceeded \(limit / (1024 * 1024)) MB safety limit."
-        case .invalidImagePayload:
-            return "File is not a valid decodable image."
-        case .imageDimensionsExceeded(let w, let h):
-            return "Image dimensions (\(w)×\(h)) exceed decompression safety bounds."
-        case .pathOutsideAllowlistedVault(let path):
-            return "Refused operation outside allowlisted media vault: \(path)"
-        case .missingVaultOwnershipMarker:
-            return "Media vault ownership marker is missing; refusing destructive path action."
-        }
-    }
-}
-
 // MARK: - Zero-Trust Privacy Policy & Ephemeral Outbound Request Log
-
-public enum CatalogProviderID: String, CaseIterable, Sendable, Identifiable {
-    case openLibrary = "openlibrary"
-    case imdb = "imdb"
-    case appleITunes = "itunes"
-    case musicBrainz = "musicbrainz"
-    case wikipedia = "wikipedia"
-    case tmdb = "tmdb"
-    case brandfetch = "brandfetch"
-    case braveSearch = "brave_search"
-    case discogs = "discogs"
-    case googleBooks = "googlebooks"
-    case customREST = "custom_rest"
-
-    public var id: String { rawValue }
-
-    public var displayName: String {
-        switch self {
-        case .openLibrary: return "OpenLibrary"
-        case .imdb: return "IMDb"
-        case .appleITunes: return "Apple Music, Books & App Store"
-        case .musicBrainz: return "MusicBrainz & Cover Art Archive"
-        case .wikipedia: return "Wikipedia & Wikimedia"
-        case .tmdb: return "TMDB (Film & TV)"
-        case .brandfetch: return "Brandfetch & Logo.dev"
-        case .braveSearch: return "Web Image Search"
-        case .discogs: return "Discogs"
-        case .googleBooks: return "Google Books"
-        case .customREST: return "Custom HTTPS"
-        }
-    }
-}
-
-public struct OutboundRequestLogEntry: Identifiable, Sendable, Equatable {
-    public let id: UUID
-    public let timestamp: Date
-    public let host: String
-    public let method: String
-    public let outcome: String
-    public let wasBlocked: Bool
-
-    public init(
-        id: UUID = UUID(),
-        timestamp: Date = Date(),
-        host: String,
-        method: String = "GET",
-        outcome: String,
-        wasBlocked: Bool
-    ) {
-        self.id = id
-        self.timestamp = timestamp
-        self.host = host
-        self.method = method
-        self.outcome = outcome
-        self.wasBlocked = wasBlocked
-    }
-}
-
-/// RAM-only audit entry recording local Apple Shortcuts & Siri invocations without disk persistence.
-public struct ShortcutsActivityLogEntry: Identifiable, Sendable, Equatable {
-    public let id: UUID
-    public let timestamp: Date
-    public let actionName: String
-    public let targetLabel: String
-    public let status: String
-
-    public init(
-        id: UUID = UUID(),
-        timestamp: Date = Date(),
-        actionName: String,
-        targetLabel: String,
-        status: String
-    ) {
-        self.id = id
-        self.timestamp = timestamp
-        self.actionName = actionName
-        self.targetLabel = targetLabel
-        self.status = status
-    }
-}
 
 /// Centralized privacy & network lockdown configuration.
 /// Ships with **Offline Mode ON by default** (`isOfflineModeEnabled = true`) and **EXIF/GPS stripping ON by default**.
@@ -169,6 +30,7 @@ public final class CurioPrivacyPolicy: @unchecked Sendable {
         static let excludeBackups = "curio.privacy.excludeFromSystemBackups"
         static let blockScreenCapture = "curio.privacy.blockScreenCapture"
         static let blurWhenInactive = "curio.privacy.blurWhenInactive"
+        static let appLockEnabled = "curio.privacy.isAppLockEnabled"
         static let autoLockSeconds = "curio.privacy.autoLockTimeoutSeconds"
         static let disabledProviders = "curio.privacy.disabledCatalogProviders"
     }
@@ -190,7 +52,12 @@ public final class CurioPrivacyPolicy: @unchecked Sendable {
         set {
             lock.lock()
             defaults.set(newValue, forKey: Keys.offlineMode)
+            let isStandardDefaults = (defaults === UserDefaults.standard)
             lock.unlock()
+            if isStandardDefaults {
+                WebClipSpoolQueue.shared.syncOfflineModeFlag(isOffline: newValue)
+                NotificationCenter.default.post(name: .curioOfflineModeDidChange, object: self)
+            }
         }
     }
 
@@ -312,6 +179,20 @@ public final class CurioPrivacyPolicy: @unchecked Sendable {
         set {
             lock.lock()
             defaults.set(newValue, forKey: Keys.blurWhenInactive)
+            lock.unlock()
+        }
+    }
+
+    /// Requires Face ID / Touch ID (or device passcode) to unlock the entire Curio app on launch and after the Auto-Lock interval.
+    public var isAppLockEnabled: Bool {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return defaults.bool(forKey: Keys.appLockEnabled)
+        }
+        set {
+            lock.lock()
+            defaults.set(newValue, forKey: Keys.appLockEnabled)
             lock.unlock()
         }
     }
@@ -441,7 +322,7 @@ public extension SecretStoreProtocol {
 }
 
 /// Process-lifetime RAM cache for consolidated Keychain bundles so unlocked secrets never trigger repeated IPC/ACL dialogs.
-private final class KeychainBundleSessionCache: @unchecked Sendable {
+final class KeychainBundleSessionCache: @unchecked Sendable {
     static let shared = KeychainBundleSessionCache()
 
     private let lock = NSLock()
@@ -475,11 +356,25 @@ private final class KeychainBundleSessionCache: @unchecked Sendable {
 /// 1. Consolidates all accounts into a **single Keychain entry** (`curio.vault.bundle.v2`) cached in RAM per session, eliminating `3x`–`8x` multi-row ACL prompts.
 /// 2. Uses metadata-only `SecItemCopyMatching` (`kSecReturnData: false`) + an account-name index before any secret read so checking unconfigured keys **never** invokes `SecACL` or prompts for a password.
 /// 3. Updates existing Keychain items in place via **`SecItemUpdate`** instead of `SecItemDelete` + `SecItemAdd`, preserving the user's `"Always Allow"` ACL across app updates and rebuilds.
+/// Canonical runtime identifiers for Curio (`com.curiodb.app`).
+public enum CurioRuntimeProfile: Sendable {
+    public static let appSupportDirectoryName = "Curio"
+    public static let defaultKeychainService = "com.curiodb.app.secrets"
+    public static let defaultLoopbackPort: UInt16 = 51420
+    public static let primaryURLScheme = "curio"
+}
+
 public struct KeychainSecretStore: SecretStoreProtocol {
     public let service: String
     private static let bundleAccount = "curio.vault.bundle.v2"
+    /// Vault master/wrapped keys live in standalone Keychain entries (never bundled with sync state or cached in `KeychainBundleSessionCache`).
+    private static let standaloneVaultAccounts: Set<String> = [
+        "curio.vault.recovery_key.v1",
+        "curio.vault.wrapped_dek.v1",
+        "curio.vault.raw_dek.v1"
+    ]
 
-    public init(service: String = "com.curiodb.app.secrets") {
+    public init(service: String = CurioRuntimeProfile.defaultKeychainService) {
         self.service = service
     }
 
@@ -615,6 +510,15 @@ public struct KeychainSecretStore: SecretStoreProtocol {
     }
 
     public func hasAccount(_ account: String) -> Bool {
+        if Self.standaloneVaultAccounts.contains(account) {
+            if rawKeychainItemExists(account: account) {
+                return true
+            }
+            if let indexed = knownPresentAccountsFromDefaults(), indexed.contains(account) {
+                return true
+            }
+            return false
+        }
         let cached = KeychainBundleSessionCache.shared.cachedAccountData(service: service, account: account)
         if cached.hit {
             return cached.data != nil
@@ -633,6 +537,23 @@ public struct KeychainSecretStore: SecretStoreProtocol {
     }
 
     public func readData(account: String) throws -> Data? {
+        if Self.standaloneVaultAccounts.contains(account) {
+            if rawKeychainItemExists(account: account),
+               let standalone = try rawReadKeychainData(account: account) {
+                return standalone
+            }
+            // One-time migration out of `curio.vault.bundle.v2` into a standalone Keychain entry
+            if rawKeychainItemExists(account: Self.bundleAccount) {
+                var bundle = try loadOrInitializeBundle()
+                if let migrated = bundle.removeValue(forKey: account) {
+                    try rawUpsertKeychainData(migrated, account: account)
+                    try? persistBundle(bundle)
+                    return migrated
+                }
+            }
+            return nil
+        }
+
         let cached = KeychainBundleSessionCache.shared.cachedAccountData(service: service, account: account)
         if cached.hit {
             return cached.data
@@ -669,6 +590,16 @@ public struct KeychainSecretStore: SecretStoreProtocol {
     }
 
     public func writeData(_ data: Data, account: String) throws {
+        if Self.standaloneVaultAccounts.contains(account) {
+            try rawUpsertKeychainData(data, account: account)
+            if KeychainBundleSessionCache.shared.cachedBundle(service: service) != nil || rawKeychainItemExists(account: Self.bundleAccount) {
+                var bundle = try loadOrInitializeBundle()
+                if bundle.removeValue(forKey: account) != nil {
+                    try? persistBundle(bundle)
+                }
+            }
+            return
+        }
         var bundle: [String: Data]
         if KeychainBundleSessionCache.shared.cachedBundle(service: service) != nil || rawKeychainItemExists(account: Self.bundleAccount) {
             bundle = try loadOrInitializeBundle()
@@ -727,139 +658,6 @@ public final class InMemorySecretStore: SecretStoreProtocol, @unchecked Sendable
     }
 }
 
-// MARK: - PBKDF2-HMAC-SHA256 & Apple-Style 28-Character Zero-Knowledge Recovery Key
-
-public enum PBKDF2KeyDerivator {
-    public static let defaultIterations: UInt32 = 600_000
-
-    public static func randomSalt(byteCount: Int = 32) throws -> Data {
-        var bytes = [UInt8](repeating: 0, count: byteCount)
-        let status = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
-        guard status == errSecSuccess else {
-            throw CurioSecurityError.invalidKeyData
-        }
-        return Data(bytes)
-    }
-
-    public static func deriveSymmetricKey(
-        secret: String,
-        salt: Data,
-        iterations: UInt32 = defaultIterations
-    ) throws -> SymmetricKey {
-        let secretData = Data(secret.precomposedStringWithCanonicalMapping.utf8)
-        guard !secretData.isEmpty, !salt.isEmpty else {
-            throw CurioSecurityError.invalidKeyData
-        }
-        var derivedBytes = [UInt8](repeating: 0, count: 32)
-        defer {
-            for idx in derivedBytes.indices { derivedBytes[idx] = 0 }
-        }
-
-        let status: Int32 = secretData.withUnsafeBytes { secretRaw in
-            salt.withUnsafeBytes { saltRaw in
-                let secretPtr = secretRaw.bindMemory(to: Int8.self).baseAddress
-                let saltPtr = saltRaw.bindMemory(to: UInt8.self).baseAddress
-                return CCKeyDerivationPBKDF(
-                    CCPBKDFAlgorithm(kCCPBKDF2),
-                    secretPtr,
-                    secretData.count,
-                    saltPtr,
-                    salt.count,
-                    CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256),
-                    iterations,
-                    &derivedBytes,
-                    32
-                )
-            }
-        }
-        guard status == kCCSuccess else {
-            throw CurioSecurityError.invalidKeyData
-        }
-        return SymmetricKey(data: Data(derivedBytes))
-    }
-}
-
-/// Generates and validates 28-character Crockford Base32 Zero-Knowledge Decryption Keys (`XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX`),
-/// matching Apple's Recovery Key / crypto wallet conventions (unambiguous uppercase alphabet, 140-bit CSPRNG entropy, HKDF-SHA256 -> 256-bit AES key).
-public enum CrockfordRecoveryKey {
-    private static let alphabet: [Character] = Array("0123456789ABCDEFGHJKMNPQRSTVWXYZ")
-    private static let charToValue: [Character: UInt8] = {
-        var map: [Character: UInt8] = [:]
-        for (idx, ch) in alphabet.enumerated() {
-            map[ch] = UInt8(idx)
-        }
-        map["O"] = 0
-        map["I"] = 1
-        map["L"] = 1
-        return map
-    }()
-
-    public static func generateFormattedKey() throws -> String {
-        var randomBytes = [UInt8](repeating: 0, count: 28)
-        let status = SecRandomCopyBytes(kSecRandomDefault, randomBytes.count, &randomBytes)
-        guard status == errSecSuccess else {
-            throw CurioSecurityError.invalidKeyData
-        }
-        defer {
-            for i in randomBytes.indices { randomBytes[i] = 0 }
-        }
-        let chars: [Character] = randomBytes.map { alphabet[Int($0 & 0x1F)] }
-        return formatCanonicalCharacters(chars)
-    }
-
-    public static func normalizeFormattedKey(_ rawInput: String) throws -> String {
-        var cleaned = rawInput
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .uppercased()
-        if cleaned.hasPrefix("CURIO-") {
-            cleaned.removeFirst(6)
-        } else if cleaned.hasPrefix("RK-") {
-            cleaned.removeFirst(3)
-        }
-        cleaned = cleaned.replacingOccurrences(of: "-", with: "")
-            .replacingOccurrences(of: " ", with: "")
-
-        guard cleaned.count == 28 else {
-            throw CurioSecurityError.invalidRecoveryKey
-        }
-        var canonicalChars: [Character] = []
-        canonicalChars.reserveCapacity(28)
-        for ch in cleaned {
-            guard let val = charToValue[ch] else {
-                throw CurioSecurityError.invalidRecoveryKey
-            }
-            canonicalChars.append(alphabet[Int(val)])
-        }
-        return formatCanonicalCharacters(canonicalChars)
-    }
-
-    public static func deriveVaultSymmetricKey(fromRecoveryKey rawInput: String) throws -> SymmetricKey {
-        let canonical = try normalizeFormattedKey(rawInput)
-        let stripped = canonical.replacingOccurrences(of: "-", with: "")
-        var fiveBitIndices: [UInt8] = []
-        fiveBitIndices.reserveCapacity(28)
-        for ch in stripped {
-            guard let v = charToValue[ch] else {
-                throw CurioSecurityError.invalidRecoveryKey
-            }
-            fiveBitIndices.append(v)
-        }
-        let ikm = SymmetricKey(data: Data(fiveBitIndices))
-        return HKDF<SHA256>.deriveKey(
-            inputKeyMaterial: ikm,
-            salt: Data("curio.recovery.salt.v1".utf8),
-            info: Data("curio.vault.dek.aes256.v1".utf8),
-            outputByteCount: 32
-        )
-    }
-
-    private static func formatCanonicalCharacters(_ chars: [Character]) -> String {
-        stride(from: 0, to: chars.count, by: 4).map { start in
-            String(chars[start..<min(start + 4, chars.count)])
-        }.joined(separator: "-")
-    }
-}
-
 /// Cipher interface consumed by `CurioDatabase` to encrypt/decrypt locked-collection `document_values` at rest.
 public protocol VaultRecordCipherProtocol: Sendable {
     var isVaultKeyAvailable: Bool { get }
@@ -867,7 +665,7 @@ public protocol VaultRecordCipherProtocol: Sendable {
     func decryptRecordValue(_ combinedCiphertext: Data, collectionID: UUID, docID: UUID, fieldID: UUID) throws -> Data
 }
 
-private struct WrappedVaultKeyEnvelope: Codable, Sendable {
+struct WrappedVaultKeyEnvelope: Codable, Sendable {
     var iterations: UInt32
     var saltBase64: String
     var combinedCiphertextBase64: String
@@ -882,6 +680,7 @@ public final class CurioVaultKeyManager: VaultRecordCipherProtocol, @unchecked S
 
     private let recoveryKeyAccount = "curio.vault.recovery_key.v1"
     private let wrappedDEKAccount = "curio.vault.wrapped_dek.v1"
+    private let rawDEKAccount = "curio.vault.raw_dek.v1"
     private let verifierAccount = "curio.vault.key_verifier.v1"
 
     /// Volatile in-memory session key (wiped immediately when `lockVolatileSession()` is called in RAM-Only Mode).
@@ -895,16 +694,47 @@ public final class CurioVaultKeyManager: VaultRecordCipherProtocol, @unchecked S
     public var isRAMOnlyPassphraseMode: Bool {
         lock.lock()
         defer { lock.unlock() }
-        return store.hasAccount(wrappedDEKAccount) && !store.hasAccount(recoveryKeyAccount)
+        return store.hasAccount(wrappedDEKAccount) && !store.hasAccount(recoveryKeyAccount) && !store.hasAccount(rawDEKAccount)
+    }
+
+    /// True when a 28-character Decryption Key has been provisioned in Keychain.
+    public var hasKeychainProvisionedKey: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return store.hasAccount(recoveryKeyAccount) || store.hasAccount(rawDEKAccount)
     }
 
     public var isVaultKeyAvailable: Bool {
-        (try? resolveActiveSymmetricKeyLockedOrKeychain()) != nil
+        lock.lock()
+        defer { lock.unlock() }
+        return volatileSessionKey != nil
     }
 
-    /// Returns the active 256-bit `SymmetricKey` if currently unlocked (or stored in local Keychain mode).
+    /// Returns the active 256-bit `SymmetricKey` strictly when the current session has been unlocked.
+    /// Cold app launch leaves this `nil` even in Everyday Keychain Mode until biometric/passphrase unlock or explicit provisioning runs.
     public var unlockedSymmetricKey: SymmetricKey? {
-        try? resolveActiveSymmetricKeyLockedOrKeychain()
+        lock.lock()
+        defer { lock.unlock() }
+        return volatileSessionKey
+    }
+
+    /// Temporarily loads the Everyday Keychain vault key strictly for the duration of a background sync operation,
+    /// wiping `volatileSessionKey` back to `nil` on exit if the interactive UI session was locked.
+    public func withEphemeralSyncUnlockIfAvailable<T>(_ body: () throws -> T) rethrows -> T {
+        let hadSessionKey: Bool = {
+            lock.lock()
+            defer { lock.unlock() }
+            return volatileSessionKey != nil
+        }()
+        if !hadSessionKey, !isRAMOnlyPassphraseMode {
+            _ = try? loadEverydayKeyIntoVolatileSession()
+        }
+        defer {
+            if !hadSessionKey {
+                lockVolatileSession()
+            }
+        }
+        return try body()
     }
 
     /// Provisions a 28-character Decryption Key on first use (in Everyday Keychain Mode) or returns the existing one if stored in Keychain.
@@ -1015,6 +845,7 @@ public final class CurioVaultKeyManager: VaultRecordCipherProtocol, @unchecked S
         try persistVerifierLocked(for: activeKey)
         // Purge unwrapped key from Keychain so key lives strictly in RAM while unlocked!
         try store.deleteData(account: recoveryKeyAccount)
+        try store.deleteData(account: rawDEKAccount)
         volatileSessionKey = activeKey
     }
 
@@ -1034,6 +865,7 @@ public final class CurioVaultKeyManager: VaultRecordCipherProtocol, @unchecked S
         }
         try store.writeData(Data(canonical.utf8), account: recoveryKeyAccount)
         try store.deleteData(account: wrappedDEKAccount)
+        try store.deleteData(account: rawDEKAccount)
         try persistVerifierLocked(for: derived)
         volatileSessionKey = derived
     }
@@ -1048,9 +880,55 @@ public final class CurioVaultKeyManager: VaultRecordCipherProtocol, @unchecked S
 
         try store.writeData(Data(canonical.utf8), account: recoveryKeyAccount)
         try store.deleteData(account: wrappedDEKAccount)
+        try store.deleteData(account: rawDEKAccount)
         try persistVerifierLocked(for: derived)
         volatileSessionKey = derived
         return canonical
+    }
+
+    /// Provisions a 256-bit DEK unpacked from an authenticated `.curioarchive` restore onto a fresh device (without overwriting a conflicting local vault key).
+    public func importRestoredArchiveDEK(_ rawDEK: Data) throws {
+        guard rawDEK.count == 32 else {
+            throw CurioSecurityError.invalidKeyData
+        }
+        let candidate = SymmetricKey(data: rawDEK)
+        lock.lock()
+        defer { lock.unlock() }
+
+        if let existingVerifier = try store.readData(account: verifierAccount), !existingVerifier.isEmpty {
+            let expected = computeVerifierTag(for: candidate)
+            guard expected == existingVerifier else {
+                // Local vault already holds a different key; keep existing key untouched
+                return
+            }
+            volatileSessionKey = candidate
+            return
+        }
+        if !store.hasAccount(wrappedDEKAccount) && !store.hasAccount(recoveryKeyAccount) {
+            try store.writeData(rawDEK, account: rawDEKAccount)
+        }
+        try persistVerifierLocked(for: candidate)
+        volatileSessionKey = candidate
+    }
+
+    /// Installs an ephemeral session DEK granted during a RAM-Only Passphrase peer handshake (`vaultRawDEK`), without writing unwrapped bytes to disk.
+    public func acceptEphemeralPeerDEK(_ rawDEK: Data) throws {
+        guard rawDEK.count == 32 else {
+            throw CurioSecurityError.invalidKeyData
+        }
+        let candidate = SymmetricKey(data: rawDEK)
+        lock.lock()
+        defer { lock.unlock() }
+
+        if let existingVerifier = try store.readData(account: verifierAccount), !existingVerifier.isEmpty {
+            let expected = computeVerifierTag(for: candidate)
+            guard expected == existingVerifier else {
+                throw CurioSecurityError.invalidRecoveryKey
+            }
+        } else {
+            try persistVerifierLocked(for: candidate)
+        }
+        volatileSessionKey = candidate
     }
 
     /// Wipes the unwrapped key from active RAM immediately on collection lock, idle timeout, sleep, or app quit.
@@ -1083,7 +961,7 @@ public final class CurioVaultKeyManager: VaultRecordCipherProtocol, @unchecked S
         docID: UUID,
         fieldID: UUID
     ) throws -> Data {
-        guard let key = try resolveActiveSymmetricKeyLockedOrKeychain() else {
+        guard let key = unlockedSymmetricKey else {
             throw CurioSecurityError.vaultLocked
         }
         let aad = Data("curio.record.v1:\(collectionID.uuidString):\(docID.uuidString):\(fieldID.uuidString)".utf8)
@@ -1098,32 +976,40 @@ public final class CurioVaultKeyManager: VaultRecordCipherProtocol, @unchecked S
     // MARK: - Private Helpers
 
     public func resolveOrCreateActiveKey() throws -> SymmetricKey {
-        if let existing = try resolveActiveSymmetricKeyLockedOrKeychain() {
+        if let existing = unlockedSymmetricKey {
             return existing
+        }
+        if let loaded = try loadEverydayKeyIntoVolatileSession() {
+            return loaded
         }
         if isRAMOnlyPassphraseMode {
             throw CurioSecurityError.vaultLocked
         }
         _ = try ensureProvisionedAndReadRecoveryKey()
-        guard let provisioned = try resolveActiveSymmetricKeyLockedOrKeychain() else {
+        guard let provisioned = unlockedSymmetricKey else {
             throw CurioSecurityError.vaultLocked
         }
         return provisioned
     }
 
-    private func resolveActiveSymmetricKeyLockedOrKeychain() throws -> SymmetricKey? {
+    private func loadEverydayKeyIntoVolatileSession() throws -> SymmetricKey? {
         lock.lock()
         defer { lock.unlock() }
 
         if let memKey = volatileSessionKey {
             return memKey
         }
-        guard store.hasAccount(recoveryKeyAccount) else {
-            return nil
-        }
-        if let storedRecovery = try store.readData(account: recoveryKeyAccount),
+        if store.hasAccount(recoveryKeyAccount),
+           let storedRecovery = try store.readData(account: recoveryKeyAccount),
            let recoveryStr = String(data: storedRecovery, encoding: .utf8),
            let derived = try? CrockfordRecoveryKey.deriveVaultSymmetricKey(fromRecoveryKey: recoveryStr) {
+            volatileSessionKey = derived
+            return derived
+        }
+        if store.hasAccount(rawDEKAccount),
+           let rawDEK = try store.readData(account: rawDEKAccount),
+           rawDEK.count == 32 {
+            let derived = SymmetricKey(data: rawDEK)
             volatileSessionKey = derived
             return derived
         }
@@ -1162,8 +1048,6 @@ public enum CatalogAPIKeyKind: String, CaseIterable, Sendable, Identifiable {
     case brandfetchClientID = "api.brandfetch.client_id"
     case braveSearch = "api.brave.key"
     case discogs = "api.discogs.token"
-    case igdbClientID = "api.igdb.client_id"
-    case igdbAccessToken = "api.igdb.access_token"
     case googleBooks = "api.googlebooks.key"
     case catalogProxyBaseURL = "api.proxy.base_url"
 
@@ -1175,56 +1059,111 @@ public enum CatalogAPIKeyKind: String, CaseIterable, Sendable, Identifiable {
         case .brandfetchClientID: return "Brandfetch Client ID / Logo.dev Key"
         case .braveSearch: return "Web Image Search API Key"
         case .discogs: return "Discogs Personal Access Token"
-        case .igdbClientID: return "IGDB Client ID"
-        case .igdbAccessToken: return "IGDB Bearer Token"
         case .googleBooks: return "Google Books API Key"
         case .catalogProxyBaseURL: return "Cloudflare Worker Proxy Base URL"
         }
     }
 }
 
-/// AES-GCM 256-bit authenticated field encryption binding `(collectionID, fieldID)` as AAD.
+/// AES-GCM 256-bit authenticated field encryption derived via `HKDF<SHA256>` from the 256-bit Vault DEK (`"curio.vault.hkdf.v2"`),
+/// binding `(collectionID, docID, fieldID)` as AAD while retaining lossless local read fallback for `"curio.master.aes256.v1"`.
 public struct SecretFieldCipher: Sendable {
     private let store: SecretStoreProtocol
-    private let masterKeyAccount = "curio.master.aes256.v1"
+    private let vaultKeyManager: CurioVaultKeyManager?
+    private let legacyMasterKeyAccount = "curio.master.aes256.v1"
+    private let standaloneRecoveryKeyAccount = "curio.vault.recovery_key.v1"
+    private let standaloneRawDEKAccount = "curio.vault.raw_dek.v1"
 
-    public init(store: SecretStoreProtocol = KeychainSecretStore()) {
+    public static let vaultHKDFKeyIdentifier = "curio.vault.hkdf.v2"
+    public static let demoShowcaseKeyIdentifier = "curio.demo.showcase"
+
+    public init(
+        store: SecretStoreProtocol = KeychainSecretStore(),
+        vaultKeyManager: CurioVaultKeyManager? = nil
+    ) {
         self.store = store
+        self.vaultKeyManager = vaultKeyManager
     }
 
-    private func loadOrCreateMasterKey() throws -> SymmetricKey {
-        if let existing = try store.readData(account: masterKeyAccount), existing.count == 32 {
-            return SymmetricKey(data: existing)
+    private static func deriveHKDFSecretFieldKey(from vaultDEK: SymmetricKey) -> SymmetricKey {
+        HKDF<SHA256>.deriveKey(
+            inputKeyMaterial: vaultDEK,
+            salt: Data("curio.secret.hkdf.salt.v2".utf8),
+            info: Data("curio.secret.field.key.v2".utf8),
+            outputByteCount: 32
+        )
+    }
+
+    private static func v2AAD(collectionID: UUID, docID: UUID?, fieldID: UUID) -> Data {
+        let docComponent = docID?.uuidString ?? "*"
+        return Data("curio.secret.v2:\(collectionID.uuidString):\(docComponent):\(fieldID.uuidString)".utf8)
+    }
+
+    private func resolveVaultSecretFieldKey(createIfMissing: Bool) throws -> SymmetricKey {
+        if let mgr = vaultKeyManager {
+            if let mem = mgr.unlockedSymmetricKey {
+                return Self.deriveHKDFSecretFieldKey(from: mem)
+            }
+            if createIfMissing {
+                let resolved = try mgr.resolveOrCreateActiveKey()
+                return Self.deriveHKDFSecretFieldKey(from: resolved)
+            }
+            throw CurioSecurityError.vaultLocked
         }
-        let fresh = SymmetricKey(size: .bits256)
-        let raw = fresh.withUnsafeBytes { Data($0) }
-        try store.writeData(raw, account: masterKeyAccount)
-        return fresh
+
+        if store.hasAccount(standaloneRecoveryKeyAccount),
+           let data = try store.readData(account: standaloneRecoveryKeyAccount),
+           let str = String(data: data, encoding: .utf8) {
+            let dek = try CrockfordRecoveryKey.deriveVaultSymmetricKey(fromRecoveryKey: str)
+            return Self.deriveHKDFSecretFieldKey(from: dek)
+        }
+        if store.hasAccount(standaloneRawDEKAccount),
+           let raw = try store.readData(account: standaloneRawDEKAccount),
+           raw.count == 32 {
+            return Self.deriveHKDFSecretFieldKey(from: SymmetricKey(data: raw))
+        }
+        guard createIfMissing else {
+            throw CurioSecurityError.vaultLocked
+        }
+        let freshFormatted = try CrockfordRecoveryKey.generateFormattedKey()
+        let dek = try CrockfordRecoveryKey.deriveVaultSymmetricKey(fromRecoveryKey: freshFormatted)
+        // Single atomic write (`writeDataCalls == 1`) when `SecretFieldCipher` is used standalone
+        try store.writeData(Data(freshFormatted.utf8), account: standaloneRecoveryKeyAccount)
+        return Self.deriveHKDFSecretFieldKey(from: dek)
+    }
+
+    private func loadLegacyV1MasterKey() throws -> SymmetricKey {
+        guard store.hasAccount(legacyMasterKeyAccount),
+              let existing = try store.readData(account: legacyMasterKeyAccount),
+              existing.count == 32 else {
+            throw CurioSecurityError.decryptionFailed
+        }
+        return SymmetricKey(data: existing)
     }
 
     public func encrypt(
         plaintext: String,
         collectionID: UUID,
-        fieldID: UUID
+        fieldID: UUID,
+        docID: UUID? = nil
     ) throws -> EncryptedSecretEnvelope {
-        let key = try loadOrCreateMasterKey()
-        let aad = Data("\(collectionID.uuidString):\(fieldID.uuidString)".utf8)
+        let key = try resolveVaultSecretFieldKey(createIfMissing: true)
+        let aad = Self.v2AAD(collectionID: collectionID, docID: docID, fieldID: fieldID)
         let sealed = try AES.GCM.seal(Data(plaintext.utf8), using: key, authenticating: aad)
         guard let combined = sealed.combined else {
             throw CurioSecurityError.encryptionFailed
         }
         return EncryptedSecretEnvelope(
             combinedCiphertextBase64: combined.base64EncodedString(),
-            keyIdentifier: masterKeyAccount
+            keyIdentifier: Self.vaultHKDFKeyIdentifier
         )
     }
-
-    public static let demoShowcaseKeyIdentifier = "curio.demo.showcase"
 
     public func decrypt(
         envelope: EncryptedSecretEnvelope,
         collectionID: UUID,
-        fieldID: UUID
+        fieldID: UUID,
+        docID: UUID? = nil
     ) throws -> String {
         guard let combined = Data(base64Encoded: envelope.combinedCiphertextBase64) else {
             throw CurioSecurityError.decryptionFailed
@@ -1235,17 +1174,158 @@ public struct SecretFieldCipher: Sendable {
             }
             return demoPlain
         }
-        let key = try loadOrCreateMasterKey()
-        let aad = Data("\(collectionID.uuidString):\(fieldID.uuidString)".utf8)
+
+        if envelope.keyIdentifier == Self.vaultHKDFKeyIdentifier {
+            let key = try resolveVaultSecretFieldKey(createIfMissing: false)
+            let box = try? AES.GCM.SealedBox(combined: combined)
+            guard let sealedBox = box else {
+                throw CurioSecurityError.decryptionFailed
+            }
+            var candidateAADs: [Data] = [Self.v2AAD(collectionID: collectionID, docID: docID, fieldID: fieldID)]
+            if docID != nil {
+                candidateAADs.append(Self.v2AAD(collectionID: collectionID, docID: nil, fieldID: fieldID))
+            }
+            for aad in candidateAADs {
+                if let clear = try? AES.GCM.open(sealedBox, using: key, authenticating: aad),
+                   let str = String(data: clear, encoding: .utf8) {
+                    return str
+                }
+            }
+            throw CurioSecurityError.decryptionFailed
+        }
+
+        // Lossless local v1 read fallback (`"curio.master.aes256.v1"` / `"curio.default.aes256"`)
+        let legacyKey = try loadLegacyV1MasterKey()
+        let legacyAAD = Data("\(collectionID.uuidString):\(fieldID.uuidString)".utf8)
         do {
             let box = try AES.GCM.SealedBox(combined: combined)
-            let data = try AES.GCM.open(box, using: key, authenticating: aad)
+            let data = try AES.GCM.open(box, using: legacyKey, authenticating: legacyAAD)
             guard let str = String(data: data, encoding: .utf8) else {
                 throw CurioSecurityError.decryptionFailed
             }
             return str
         } catch {
             throw CurioSecurityError.decryptionFailed
+        }
+    }
+
+    /// Re-encrypts `.secret` and `.group([.secret])` envelopes when duplicating or moving a document across collections/fields/IDs,
+    /// upgrading legacy v1 secrets to `"curio.vault.hkdf.v2"` and scrubbing any un-decryptable ciphertexts to `.empty`.
+    public func rebindSecretValue(
+        _ value: FieldValue,
+        fromCollectionID: UUID,
+        fromDocID: UUID?,
+        fromFieldID: UUID,
+        toCollectionID: UUID,
+        toDocID: UUID,
+        toFieldID: UUID
+    ) -> FieldValue {
+        switch value {
+        case .secret(let env):
+            if env.keyIdentifier == Self.demoShowcaseKeyIdentifier && fromCollectionID == toCollectionID && fromFieldID == toFieldID {
+                return .secret(env)
+            }
+            guard let plain = try? decrypt(envelope: env, collectionID: fromCollectionID, fieldID: fromFieldID, docID: fromDocID),
+                  let reEncrypted = try? encrypt(plaintext: plain, collectionID: toCollectionID, fieldID: toFieldID, docID: toDocID) else {
+                return .empty
+            }
+            return .secret(reEncrypted)
+
+        case .group(let items):
+            var reboundItems: [FieldValue] = []
+            reboundItems.reserveCapacity(items.count)
+            for item in items {
+                if case .secret = item {
+                    reboundItems.append(
+                        rebindSecretValue(
+                            item,
+                            fromCollectionID: fromCollectionID,
+                            fromDocID: fromDocID,
+                            fromFieldID: fromFieldID,
+                            toCollectionID: toCollectionID,
+                            toDocID: toDocID,
+                            toFieldID: toFieldID
+                        )
+                    )
+                } else {
+                    reboundItems.append(item)
+                }
+            }
+            return reboundItems.allSatisfy(\.isEmpty) ? .empty : .group(reboundItems)
+
+        default:
+            return value
+        }
+    }
+
+    /// Re-encrypts `.secret` and `.group([.secret])` envelopes from an imported `.curioarchive`'s source Vault DEK
+    /// onto this device's active local Vault DEK so cross-device restores remain decryptable without split-key corruption.
+    public func reencryptArchiveSecretValue(
+        _ value: FieldValue,
+        sourceVaultDEK: SymmetricKey,
+        collectionID: UUID,
+        docID: UUID,
+        fieldID: UUID
+    ) throws -> FieldValue {
+        let sourceHKDF = Self.deriveHKDFSecretFieldKey(from: sourceVaultDEK)
+
+        func rewrap(_ env: EncryptedSecretEnvelope) throws -> FieldValue {
+            if env.keyIdentifier == Self.demoShowcaseKeyIdentifier {
+                return .secret(env)
+            }
+            if env.keyIdentifier == Self.vaultHKDFKeyIdentifier,
+               let combined = Data(base64Encoded: env.combinedCiphertextBase64),
+               let sealedBox = try? AES.GCM.SealedBox(combined: combined) {
+                let candidateAADs = [
+                    Self.v2AAD(collectionID: collectionID, docID: docID, fieldID: fieldID),
+                    Self.v2AAD(collectionID: collectionID, docID: nil, fieldID: fieldID)
+                ]
+                for aad in candidateAADs {
+                    if let clear = try? AES.GCM.open(sealedBox, using: sourceHKDF, authenticating: aad),
+                       let plain = String(data: clear, encoding: .utf8) {
+                        let rebound = try encrypt(
+                            plaintext: plain,
+                            collectionID: collectionID,
+                            fieldID: fieldID,
+                            docID: docID
+                        )
+                        return .secret(rebound)
+                    }
+                }
+            }
+            if let alreadyLocalPlain = try? decrypt(
+                envelope: env,
+                collectionID: collectionID,
+                fieldID: fieldID,
+                docID: docID
+            ) {
+                let rebound = try encrypt(
+                    plaintext: alreadyLocalPlain,
+                    collectionID: collectionID,
+                    fieldID: fieldID,
+                    docID: docID
+                )
+                return .secret(rebound)
+            }
+            throw CurioSecurityError.decryptionFailed
+        }
+
+        switch value {
+        case .secret(let env):
+            return try rewrap(env)
+        case .group(let items):
+            var out: [FieldValue] = []
+            out.reserveCapacity(items.count)
+            for item in items {
+                if case .secret(let env) = item {
+                    out.append(try rewrap(env))
+                } else {
+                    out.append(item)
+                }
+            }
+            return out.allSatisfy(\.isEmpty) ? .empty : .group(out)
+        default:
+            return value
         }
     }
 
@@ -1266,22 +1346,68 @@ public struct SecretFieldCipher: Sendable {
         }
         return str
     }
-}
 
-/// Biometric / system authentication gate for locked collections and encrypted field reveal.
-public enum BiometricGate {
-    public static func authenticate(reason: String) async throws -> Bool {
-        let context = LAContext()
-        var authError: NSError?
-        let policy: LAPolicy = .deviceOwnerAuthentication
-        guard context.canEvaluatePolicy(policy, error: &authError) else {
-            throw CurioSecurityError.authenticationCancelled
+    public static let workerProAuthAccount = "curio.pro.worker_auth.v1"
+    public static let directLicenseAccount = "curio.pro.direct_license.v1"
+    public static let urlAutomationTokenAccount = "curio.automation.url_token.v1"
+
+    /// Loads the optional Pro entitlement credential (`CURIO1.` Ed25519 license or StoreKit 2 signed JWS)
+    /// attached to Curio's Cloudflare Worker `/brave/images` proxy for higher Pro rate limits.
+    public func loadWorkerAuthBearerToken() -> String? {
+        for account in [Self.workerProAuthAccount, Self.directLicenseAccount] {
+            if let data = try? store.readData(account: account),
+               let token = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !token.isEmpty {
+                return token
+            }
         }
-        do {
-            return try await context.evaluatePolicy(policy, localizedReason: reason)
-        } catch {
-            throw CurioSecurityError.authenticationCancelled
+        return nil
+    }
+
+    /// Returns the user's Keychain-backed `curio://add?token=...` automation token, creating a 192-bit random token on first request.
+    @discardableResult
+    public func ensureURLAutomationToken() -> String {
+        if store.hasAccount(Self.urlAutomationTokenAccount),
+           let data = try? store.readData(account: Self.urlAutomationTokenAccount),
+           let existing = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !existing.isEmpty {
+            return existing
         }
+        return rotateURLAutomationToken()
+    }
+
+    /// Generates and persists a fresh 192-bit Keychain token for headless `curio://add?token=...` automation.
+    @discardableResult
+    public func rotateURLAutomationToken() -> String {
+        var randomBytes = [UInt8](repeating: 0, count: 24)
+        _ = SecRandomCopyBytes(kSecRandomDefault, randomBytes.count, &randomBytes)
+        let encoded = Data(randomBytes).base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+        let token = "curio_url_\(encoded)"
+        try? store.writeData(Data(token.utf8), account: Self.urlAutomationTokenAccount)
+        return token
+    }
+
+    /// Constant-time verification of a `curio://add?token=...` query parameter against Keychain without triggering prompts if unconfigured.
+    public func verifyURLAutomationToken(_ candidate: String?) -> Bool {
+        guard let candidate = candidate?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !candidate.isEmpty,
+              store.hasAccount(Self.urlAutomationTokenAccount),
+              let storedData = try? store.readData(account: Self.urlAutomationTokenAccount),
+              let expected = String(data: storedData, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !expected.isEmpty else {
+            return false
+        }
+        let lhs = Array(candidate.utf8)
+        let rhs = Array(expected.utf8)
+        guard lhs.count == rhs.count else { return false }
+        var diff: UInt8 = 0
+        for i in 0..<lhs.count {
+            diff |= lhs[i] ^ rhs[i]
+        }
+        return diff == 0
     }
 }
 
@@ -1290,8 +1416,49 @@ public enum BiometricGate {
 /// SSRF & outbound URL validator blocking Offline Mode, non-HTTPS schemes, loopback, link-local, metadata, and RFC1918 addresses.
 public enum NetworkBoundaryGuard {
     public static let maxPayloadBytes = 15 * 1024 * 1024
+    private static let dnsResolutionQueue = DispatchQueue(
+        label: "com.curiodb.network.dns-guard",
+        qos: .userInitiated,
+        attributes: .concurrent
+    )
 
-    public static func validateOutgoingHTTPSURL(_ url: URL, resolveDNS: Bool = true) throws {
+    private final class AsyncDNSContinuationGate: @unchecked Sendable {
+        private let lock = NSLock()
+        private var continuation: CheckedContinuation<Void, Error>?
+
+        init(_ continuation: CheckedContinuation<Void, Error>) {
+            self.continuation = continuation
+        }
+
+        func resume(with result: Result<Void, Error>) {
+            lock.lock()
+            let pending = continuation
+            continuation = nil
+            lock.unlock()
+            pending?.resume(with: result)
+        }
+    }
+
+    private final class SyncDNSOutcomeBox: @unchecked Sendable {
+        private let lock = NSLock()
+        private var result: Result<Void, Error>?
+
+        func store(_ outcome: Result<Void, Error>) {
+            lock.lock()
+            if result == nil {
+                result = outcome
+            }
+            lock.unlock()
+        }
+
+        func take() -> Result<Void, Error>? {
+            lock.lock()
+            defer { lock.unlock() }
+            return result
+        }
+    }
+
+    private static func normalizedCleanHostname(from url: URL) throws -> String {
         guard let scheme = url.scheme?.lowercased(), scheme == "https" else {
             throw CurioSecurityError.unsafeURL("Only HTTPS URLs are permitted.")
         }
@@ -1302,7 +1469,13 @@ public enum NetworkBoundaryGuard {
             throw CurioSecurityError.unsafeURL("Missing hostname.")
         }
 
-        let cleanHost = host.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+        var cleanHost = host.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+        while cleanHost.hasSuffix(".") {
+            cleanHost.removeLast()
+        }
+        guard !cleanHost.isEmpty else {
+            throw CurioSecurityError.unsafeURL("Missing hostname.")
+        }
         if cleanHost == "localhost"
             || cleanHost.hasSuffix(".localhost")
             || cleanHost.hasSuffix(".local")
@@ -1310,6 +1483,14 @@ public enum NetworkBoundaryGuard {
             || cleanHost.hasSuffix(".arpa") {
             throw CurioSecurityError.blockedPrivateAddress(cleanHost)
         }
+        if cleanHost == "invalid" || cleanHost.hasSuffix(".invalid") {
+            throw CurioSecurityError.unsafeURL("Reserved invalid domain: \(cleanHost)")
+        }
+        return cleanHost
+    }
+
+    public static func validateOutgoingHTTPSURL(_ url: URL, resolveDNS: Bool = true) throws {
+        let cleanHost = try normalizedCleanHostname(from: url)
 
         if isIPv4Literal(cleanHost) {
             if isBlockedIPv4(cleanHost) {
@@ -1330,6 +1511,29 @@ public enum NetworkBoundaryGuard {
         }
     }
 
+    private static func validateOutgoingHTTPSURLAsync(_ url: URL, timeoutSeconds: TimeInterval) async throws {
+        let cleanHost = try normalizedCleanHostname(from: url)
+
+        if isIPv4Literal(cleanHost) {
+            if isBlockedIPv4(cleanHost) {
+                throw CurioSecurityError.blockedPrivateAddress(cleanHost)
+            }
+            return
+        }
+
+        if cleanHost.contains(":") {
+            if isBlockedIPv6(cleanHost) {
+                throw CurioSecurityError.blockedPrivateAddress(cleanHost)
+            }
+            return
+        }
+
+        try await verifyResolvedAddressesArePublicAsync(
+            hostname: cleanHost,
+            timeoutSeconds: max(0.5, min(timeoutSeconds, 5.0))
+        )
+    }
+
     public static func isIPv4Literal(_ host: String) -> Bool {
         var addr = in_addr()
         return host.withCString { inet_pton(AF_INET, $0, &addr) == 1 }
@@ -1343,19 +1547,29 @@ public enum NetworkBoundaryGuard {
         let ip = UInt32(bigEndian: addr.s_addr)
         let a = (ip >> 24) & 0xFF
         let b = (ip >> 16) & 0xFF
+        let c = (ip >> 8) & 0xFF
 
-        if a == 0 { return true }                           // 0.0.0.0/8
-        if a == 10 { return true }                          // 10.0.0.0/8 RFC1918
-        if a == 127 { return true }                         // 127.0.0.0/8 Loopback
-        if a == 169 && b == 254 { return true }             // 169.254.0.0/16 Link-local / Cloud Metadata
-        if a == 172 && (16...31).contains(b) { return true }// 172.16.0.0/12 RFC1918
-        if a == 192 && b == 168 { return true }             // 192.168.0.0/16 RFC1918
-        if a == 100 && (64...127).contains(b) { return true }// 100.64.0.0/10 CGNAT
-        if a >= 224 { return true }                         // Multicast & Reserved
+        if a == 0 { return true }                             // 0.0.0.0/8 Unspecified / This network
+        if a == 10 { return true }                            // 10.0.0.0/8 RFC 1918
+        if a == 100 && (64...127).contains(b) { return true } // 100.64.0.0/10 RFC 6598 CGNAT
+        if a == 127 { return true }                           // 127.0.0.0/8 Loopback
+        if a == 169 && b == 254 { return true }               // 169.254.0.0/16 Link-local / Cloud Metadata
+        if a == 172 && (16...31).contains(b) { return true }  // 172.16.0.0/12 RFC 1918
+        if a == 192 && b == 0 && c == 0 { return true }       // 192.0.0.0/24 RFC 6890 IETF Protocol Assignments
+        if a == 192 && b == 0 && c == 2 { return true }       // 192.0.2.0/24 RFC 5737 TEST-NET-1
+        if a == 192 && b == 88 && c == 99 { return true }     // 192.88.99.0/24 RFC 7526 6to4 Relay Anycast
+        if a == 192 && b == 168 { return true }               // 192.168.0.0/16 RFC 1918
+        if a == 198 && (b == 18 || b == 19) { return true }   // 198.18.0.0/15 RFC 2544 Benchmarking / VM Bridge
+        if a == 198 && b == 51 && c == 100 { return true }    // 198.51.100.0/24 RFC 5737 TEST-NET-2
+        if a == 203 && b == 0 && c == 113 { return true }     // 203.0.113.0/24 RFC 5737 TEST-NET-3
+        if a >= 224 { return true }                           // 224.0.0.0/4 Multicast & 240.0.0.0/4 Reserved/Broadcast
         return false
     }
 
     public static func isBlockedIPv6(_ ipString: String) -> Bool {
+        if ipString.contains("%") {
+            return true
+        }
         var addr = in6_addr()
         guard ipString.withCString({ inet_pton(AF_INET6, $0, &addr) }) == 1 else {
             return true
@@ -1363,37 +1577,72 @@ public enum NetworkBoundaryGuard {
         let bytes = withUnsafeBytes(of: &addr) { Array($0) }
         guard bytes.count == 16 else { return true }
 
-        // Unspecified :: or Loopback ::1
-        let first15Zero = bytes.prefix(15).allSatisfy { $0 == 0 }
-        if first15Zero && (bytes[15] == 0 || bytes[15] == 1) {
+        // Unspecified ::, Loopback ::1, and RFC 4291 deprecated IPv4-compatible ::a.b.c.d (::/96)
+        if bytes[0..<12].allSatisfy({ $0 == 0 }) {
             return true
         }
-        // IPv4-mapped ::ffff:a.b.c.d
+        // IPv4-mapped ::ffff:a.b.c.d (::ffff:0:0/96)
         let isV4Mapped = bytes[0..<10].allSatisfy({ $0 == 0 }) && bytes[10] == 0xFF && bytes[11] == 0xFF
         if isV4Mapped {
             let v4 = "\(bytes[12]).\(bytes[13]).\(bytes[14]).\(bytes[15])"
             return isBlockedIPv4(v4)
         }
+        // IPv4-translated ::ffff:0:a.b.c.d (::ffff:0:0:0/96)
+        if bytes[0..<8].allSatisfy({ $0 == 0 }) && bytes[8] == 0xFF && bytes[9] == 0xFF && bytes[10] == 0 && bytes[11] == 0 {
+            let v4 = "\(bytes[12]).\(bytes[13]).\(bytes[14]).\(bytes[15])"
+            return isBlockedIPv4(v4)
+        }
+        // RFC 8215 Local-Use NAT64 64:ff9b:1::/48 (entire /48 is private/local-use)
+        if bytes[0] == 0x00 && bytes[1] == 0x64 && bytes[2] == 0xFF && bytes[3] == 0x9B && bytes[4] == 0x00 && bytes[5] == 0x01 {
+            return true
+        }
+        // RFC 6052 Well-Known NAT64 64:ff9b::/96
+        if bytes[0] == 0x00 && bytes[1] == 0x64 && bytes[2] == 0xFF && bytes[3] == 0x9B {
+            if bytes[4..<12].allSatisfy({ $0 == 0 }) {
+                let v4 = "\(bytes[12]).\(bytes[13]).\(bytes[14]).\(bytes[15])"
+                return isBlockedIPv4(v4)
+            }
+            return true
+        }
+        // Discard-Only 100::/64 (RFC 6666)
+        if bytes[0] == 0x01 && bytes[1] == 0x00 && bytes[2..<8].allSatisfy({ $0 == 0 }) {
+            return true
+        }
+        // Documentation 2001:db8::/32 (RFC 3849)
+        if bytes[0] == 0x20 && bytes[1] == 0x01 && bytes[2] == 0x0D && bytes[3] == 0xB8 {
+            return true
+        }
+        // Teredo 2001:0000::/32 (client IPv4 XORed with 0xFF in bytes[12..15])
+        if bytes[0] == 0x20 && bytes[1] == 0x01 && bytes[2] == 0x00 && bytes[3] == 0x00 {
+            let v4 = "\(bytes[12] ^ 0xFF).\(bytes[13] ^ 0xFF).\(bytes[14] ^ 0xFF).\(bytes[15] ^ 0xFF)"
+            return isBlockedIPv4(v4)
+        }
+        // 6to4 2002::/16 embedding IPv4 in bytes[2..5]
+        if bytes[0] == 0x20 && bytes[1] == 0x02 {
+            let v4 = "\(bytes[2]).\(bytes[3]).\(bytes[4]).\(bytes[5])"
+            return isBlockedIPv4(v4)
+        }
         // Unique local fc00::/7
         if (bytes[0] & 0xFE) == 0xFC { return true }
-        // Link-local fe80::/10
-        if bytes[0] == 0xFE && (bytes[1] & 0xC0) == 0x80 { return true }
+        // Link-local fe80::/10 & deprecated site-local fec0::/10
+        if bytes[0] == 0xFE && ((bytes[1] & 0xC0) == 0x80 || (bytes[1] & 0xC0) == 0xC0) { return true }
         // Multicast ff00::/8
         if bytes[0] == 0xFF { return true }
         return false
     }
 
-    private static func verifyResolvedAddressesArePublic(hostname: String) throws {
+    private static func performBlockingDNSVerification(hostname: String) throws {
         var hints = addrinfo()
         hints.ai_socktype = SOCK_STREAM
         hints.ai_family = AF_UNSPEC
         var res: UnsafeMutablePointer<addrinfo>?
         let status = hostname.withCString { getaddrinfo($0, nil, &hints, &res) }
         guard status == 0, let head = res else {
-            return // Allow URLSession to report standard offline/DNS failure cleanly
+            throw CurioSecurityError.unsafeURL("Unable to resolve hostname: \(hostname)")
         }
         defer { freeaddrinfo(head) }
 
+        var sawAddress = false
         var ptr: UnsafeMutablePointer<addrinfo>? = head
         while let info = ptr {
             if info.pointee.ai_family == AF_INET,
@@ -1403,6 +1652,7 @@ public enum NetworkBoundaryGuard {
                 inet_ntop(AF_INET, &addr, &buffer, socklen_t(INET_ADDRSTRLEN))
                 let bytes = buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
                 let str = String(decoding: bytes, as: UTF8.self)
+                sawAddress = true
                 if isBlockedIPv4(str) {
                     throw CurioSecurityError.blockedPrivateAddress("\(hostname) -> \(str)")
                 }
@@ -1413,11 +1663,96 @@ public enum NetworkBoundaryGuard {
                 inet_ntop(AF_INET6, &addr, &buffer, socklen_t(INET6_ADDRSTRLEN))
                 let bytes = buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
                 let str = String(decoding: bytes, as: UTF8.self)
+                sawAddress = true
                 if isBlockedIPv6(str) {
                     throw CurioSecurityError.blockedPrivateAddress("\(hostname) -> \(str)")
                 }
             }
             ptr = info.pointee.ai_next
+        }
+
+        guard sawAddress else {
+            throw CurioSecurityError.unsafeURL("No public addresses resolved for \(hostname)")
+        }
+    }
+
+    private static func verifyResolvedAddressesArePublic(
+        hostname: String,
+        timeoutSeconds: TimeInterval = 4.0
+    ) throws {
+        let sem = DispatchSemaphore(value: 0)
+        let box = SyncDNSOutcomeBox()
+        dnsResolutionQueue.async {
+            do {
+                try performBlockingDNSVerification(hostname: hostname)
+                box.store(.success(()))
+            } catch {
+                box.store(.failure(error))
+            }
+            sem.signal()
+        }
+        let waitOutcome = sem.wait(timeout: .now() + max(0.5, timeoutSeconds))
+        if waitOutcome == .timedOut {
+            throw CurioSecurityError.unsafeURL("DNS resolution timed out for \(hostname)")
+        }
+        if let res = box.take() {
+            try res.get()
+        }
+    }
+
+    private static func verifyResolvedAddressesArePublicAsync(
+        hostname: String,
+        timeoutSeconds: TimeInterval
+    ) async throws {
+        try Task.checkCancellation()
+        final class GateHolder: @unchecked Sendable {
+            private let lock = NSLock()
+            private var gate: AsyncDNSContinuationGate?
+            private var preCancelled = false
+
+            func install(_ newGate: AsyncDNSContinuationGate) {
+                lock.lock()
+                let cancelled = preCancelled
+                if !cancelled {
+                    gate = newGate
+                }
+                lock.unlock()
+                if cancelled {
+                    newGate.resume(with: .failure(CancellationError()))
+                }
+            }
+
+            func cancel() {
+                lock.lock()
+                preCancelled = true
+                let current = gate
+                gate = nil
+                lock.unlock()
+                current?.resume(with: .failure(CancellationError()))
+            }
+        }
+
+        let holder = GateHolder()
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
+                let gate = AsyncDNSContinuationGate(cont)
+                holder.install(gate)
+
+                dnsResolutionQueue.async {
+                    do {
+                        try performBlockingDNSVerification(hostname: hostname)
+                        gate.resume(with: .success(()))
+                    } catch {
+                        gate.resume(with: .failure(error))
+                    }
+                }
+
+                dnsResolutionQueue.asyncAfter(deadline: .now() + max(0.5, timeoutSeconds)) {
+                    gate.resume(with: .failure(CurioSecurityError.unsafeURL("DNS resolution timed out for \(hostname)")))
+                }
+            }
+        } onCancel: {
+            holder.cancel()
         }
     }
 
@@ -1426,6 +1761,7 @@ public enum NetworkBoundaryGuard {
         policy: CurioPrivacyPolicy = .shared,
         timeoutInterval: TimeInterval? = nil
     ) async throws -> (Data, HTTPURLResponse) {
+        try Task.checkCancellation()
         guard let url = request.url else {
             throw CurioSecurityError.unsafeURL("Missing request URL.")
         }
@@ -1443,18 +1779,6 @@ public enum NetworkBoundaryGuard {
             throw CurioSecurityError.offlineModeActive
         }
 
-        do {
-            try validateOutgoingHTTPSURL(url)
-        } catch {
-            policy.recordOutboundAttempt(
-                host: host,
-                method: method,
-                outcome: "Blocked (\(error.localizedDescription))",
-                wasBlocked: true
-            )
-            throw error
-        }
-
         let resolvedTimeout: TimeInterval = {
             if let timeoutInterval, timeoutInterval > 0 {
                 return timeoutInterval
@@ -1464,6 +1788,20 @@ public enum NetworkBoundaryGuard {
             }
             return 12
         }()
+
+        do {
+            try await validateOutgoingHTTPSURLAsync(url, timeoutSeconds: resolvedTimeout)
+        } catch let cancelErr as CancellationError {
+            throw cancelErr
+        } catch {
+            policy.recordOutboundAttempt(
+                host: host,
+                method: method,
+                outcome: "Blocked (\(error.localizedDescription))",
+                wasBlocked: true
+            )
+            throw error
+        }
 
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = resolvedTimeout
@@ -1476,30 +1814,129 @@ public enum NetworkBoundaryGuard {
         let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }
 
-        let (data, response) = try await session.data(for: request)
-        guard data.count <= maxPayloadBytes else {
-            policy.recordOutboundAttempt(host: host, method: method, outcome: "Blocked (Payload > 15MB)", wasBlocked: true)
-            throw CurioSecurityError.responseTooLarge(maxPayloadBytes)
+        do {
+            let (data, http) = try await session.bytes(for: request, streamingWith: delegate, maxPayloadBytes: maxPayloadBytes, fallbackHost: host, fallbackMethod: method)
+            if let blocked = delegate.blockedError {
+                throw blocked
+            }
+            if http.expectedContentLength > Int64(maxPayloadBytes) || data.count > maxPayloadBytes {
+                policy.recordOutboundAttempt(
+                    host: host,
+                    method: method,
+                    outcome: "Blocked (Payload > 15MB)",
+                    wasBlocked: true
+                )
+                throw CurioSecurityError.responseTooLarge(maxPayloadBytes)
+            }
+
+            let kb = max(1, data.count / 1024)
+            policy.recordOutboundAttempt(
+                host: host,
+                method: method,
+                outcome: "HTTP \(http.statusCode) (\(kb) KB)",
+                wasBlocked: false
+            )
+            return (data, http)
+        } catch {
+            if let blocked = delegate.blockedError {
+                if !delegate.didRecordBlockedAttempt {
+                    policy.recordOutboundAttempt(
+                        host: host,
+                        method: method,
+                        outcome: "Blocked (\(blocked.localizedDescription))",
+                        wasBlocked: true
+                    )
+                }
+                throw blocked
+            }
+            throw error
         }
-        guard let http = response as? HTTPURLResponse else {
-            throw CurioSecurityError.unsafeURL("Invalid HTTP response.")
-        }
-        let kb = max(1, data.count / 1024)
-        policy.recordOutboundAttempt(
-            host: host,
-            method: method,
-            outcome: "HTTP \(http.statusCode) (\(kb) KB)",
-            wasBlocked: false
-        )
-        return (data, http)
     }
 }
 
-private final class RedirectValidatingDelegate: NSObject, URLSessionTaskDelegate, Sendable {
+final class RedirectValidatingDelegate: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     private let policy: CurioPrivacyPolicy
+    private let lock = NSLock()
+    private var _blockedError: CurioSecurityError?
+    private var _didRecordBlockedAttempt = false
+    private var streamingActive = false
+    private var streamingCompleted = false
+    private var streamingPreCancelled = false
+    private var streamingMaxBytes = NetworkBoundaryGuard.maxPayloadBytes
+    private var streamingFallbackHost = "unknown"
+    private var streamingFallbackMethod = "GET"
+    private var streamingResponse: HTTPURLResponse?
+    private var streamingBuffer = Data()
+    private var streamingContinuation: CheckedContinuation<(Data, HTTPURLResponse), Error>?
+    private weak var streamingDataTask: URLSessionDataTask?
+
+    private static let sensitiveHeaderNames: [String] = [
+        "Authorization",
+        "X-Subscription-Token",
+        "Cookie",
+        "X-API-Key",
+        "Proxy-Authorization"
+    ]
+
+    private static let sensitiveQueryParamNames: Set<String> = [
+        "api_key",
+        "apikey",
+        "key",
+        "token",
+        "access_token",
+        "auth_token",
+        "refresh_token",
+        "secret",
+        "client_secret",
+        "client_id",
+        "password",
+        "passwd",
+        "bearer",
+        "sig",
+        "signature",
+        "c"
+    ]
+
+    var blockedError: CurioSecurityError? {
+        lock.lock()
+        defer { lock.unlock() }
+        return _blockedError
+    }
+
+    var didRecordBlockedAttempt: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return _didRecordBlockedAttempt
+    }
 
     init(policy: CurioPrivacyPolicy = .shared) {
         self.policy = policy
+    }
+
+    private func recordBlockedRedirectOrPeer(
+        error: CurioSecurityError,
+        host: String,
+        method: String,
+        outcome: String,
+        task: URLSessionTask
+    ) {
+        var shouldLog = false
+        lock.lock()
+        if _blockedError == nil {
+            _blockedError = error
+            _didRecordBlockedAttempt = true
+            shouldLog = true
+        }
+        lock.unlock()
+        if shouldLog {
+            policy.recordOutboundAttempt(
+                host: host,
+                method: method,
+                outcome: outcome,
+                wasBlocked: true
+            )
+        }
+        task.cancel()
     }
 
     func urlSession(
@@ -1509,390 +1946,345 @@ private final class RedirectValidatingDelegate: NSObject, URLSessionTaskDelegate
         newRequest request: URLRequest,
         completionHandler: @escaping (URLRequest?) -> Void
     ) {
-        guard !policy.isOfflineModeEnabled,
-              let newURL = request.url,
-              (try? NetworkBoundaryGuard.validateOutgoingHTTPSURL(newURL)) != nil else {
+        let method = request.httpMethod ?? "GET"
+        let targetHost = request.url?.host?.lowercased() ?? response.url?.host?.lowercased() ?? "redirect"
+
+        if policy.isOfflineModeEnabled {
+            recordBlockedRedirectOrPeer(
+                error: .offlineModeActive,
+                host: targetHost,
+                method: method,
+                outcome: "Blocked Redirect (Offline Mode)",
+                task: task
+            )
             completionHandler(nil)
             return
         }
-        completionHandler(request)
-    }
-}
 
-// MARK: - MediaVault (Content-Addressed Storage + EXIF/GPS Stripping + On-Disk AES-256-GCM Encryption)
-
-/// Content-addressed SHA-256 external media vault with decompression-bomb protection, EXIF/GPS stripping,
-/// transparent AES-256-GCM on-disk encryption for locked collections, and symlink-resolved allowlist checks.
-public final class MediaVault: Sendable {
-    public let rootDirectory: URL
-    public let originalsDirectory: URL
-    public let thumbnailsDirectory: URL
-    private let markerFilename = ".curio-media-vault"
-    public static let encryptedFileMagic = Data("CURIOENC".utf8)
-    public static let maxImageBytes = 25 * 1024 * 1024
-    public static let maxDimensionPixels = 12_000
-
-    public init(rootDirectory: URL) throws {
-        let fm = FileManager.default
-        try fm.createDirectory(at: rootDirectory, withIntermediateDirectories: true)
-        let canonicalRoot = rootDirectory.resolvingSymlinksInPath().standardizedFileURL
-        self.rootDirectory = canonicalRoot
-        self.originalsDirectory = canonicalRoot.appendingPathComponent("Originals", isDirectory: true)
-        self.thumbnailsDirectory = canonicalRoot.appendingPathComponent("Thumbnails", isDirectory: true)
-
-        try fm.createDirectory(at: originalsDirectory, withIntermediateDirectories: true)
-        try fm.createDirectory(at: thumbnailsDirectory, withIntermediateDirectories: true)
-
-        let markerURL = canonicalRoot.appendingPathComponent(markerFilename)
-        if !fm.fileExists(atPath: markerURL.path) {
-            try Data("curio-owned-media-vault-v1".utf8).write(to: markerURL, options: .atomic)
-        }
-    }
-
-    public func ingestImageData(
-        _ data: Data,
-        originalFilename: String,
-        stripMetadata: Bool? = nil,
-        encryptionKeyForLockedCollection: SymmetricKey? = nil
-    ) throws -> MediaReference {
-        guard !data.isEmpty, data.count <= Self.maxImageBytes else {
-            throw CurioSecurityError.responseTooLarge(Self.maxImageBytes)
-        }
-
-        let sourceOptions: [CFString: Any] = [kCGImageSourceShouldCache: false]
-        guard let initialSource = CGImageSourceCreateWithData(data as CFData, sourceOptions as CFDictionary),
-              CGImageSourceGetCount(initialSource) > 0,
-              let props = CGImageSourceCopyPropertiesAtIndex(initialSource, 0, nil) as? [CFString: Any] else {
-            throw CurioSecurityError.invalidImagePayload
-        }
-
-        let width = (props[kCGImagePropertyPixelWidth] as? Int) ?? 0
-        let height = (props[kCGImagePropertyPixelHeight] as? Int) ?? 0
-        guard width > 0, height > 0 else {
-            throw CurioSecurityError.invalidImagePayload
-        }
-        guard width <= Self.maxDimensionPixels,
-              height <= Self.maxDimensionPixels,
-              Int64(width) * Int64(height) <= 100_000_000 else {
-            throw CurioSecurityError.imageDimensionsExceeded(width, height)
-        }
-
-        let shouldStrip = stripMetadata ?? CurioPrivacyPolicy.shared.stripImageMetadataOnImport
-        let sanitizedImageBytes: Data
-        let finalSource: CGImageSource
-        if shouldStrip,
-           let stripped = Self.stripSensitiveMetadata(from: initialSource, fallbackData: data),
-           let reSource = CGImageSourceCreateWithData(stripped as CFData, sourceOptions as CFDictionary),
-           CGImageSourceGetCount(reSource) > 0 {
-            sanitizedImageBytes = stripped
-            finalSource = reSource
-        } else {
-            sanitizedImageBytes = data
-            finalSource = initialSource
-        }
-
-        let digest = SHA256.hash(data: sanitizedImageBytes)
-        let hex = digest.map { String(format: "%02x", $0) }.joined()
-        let ext = sanitizedExtension(from: finalSource, fallbackFilename: originalFilename)
-
-        let ref = MediaReference(
-            sha256: hex,
-            fileExtension: ext,
-            originalFilename: sanitizeFilename(originalFilename),
-            width: width,
-            height: height,
-            byteSize: sanitizedImageBytes.count
-        )
-
-        let originalTarget = try verifiedVaultChildURL(
-            parent: originalsDirectory,
-            filename: ref.relativeFileName
-        )
-        if !FileManager.default.fileExists(atPath: originalTarget.path) {
-            if let key = encryptionKeyForLockedCollection {
-                let sealed = try sealMediaBytes(sanitizedImageBytes, sha256: hex, using: key)
-                try sealed.write(to: originalTarget, options: .atomic)
-            } else {
-                try sanitizedImageBytes.write(to: originalTarget, options: .atomic)
-            }
-        } else if let key = encryptionKeyForLockedCollection {
-            try encryptMediaFileIfPlaintext(at: originalTarget, sha256: hex, using: key)
-        }
-
-        let thumbTarget = try verifiedVaultChildURL(
-            parent: thumbnailsDirectory,
-            filename: ref.relativeThumbnailName
-        )
-        if !FileManager.default.fileExists(atPath: thumbTarget.path) {
-            try writeDownsampledThumbnail(
-                from: finalSource,
-                to: thumbTarget,
-                maxPixelSize: 480,
-                sha256: hex,
-                encryptionKey: encryptionKeyForLockedCollection
+        guard let newURL = request.url else {
+            recordBlockedRedirectOrPeer(
+                error: .unsafeURL("Missing redirect URL."),
+                host: targetHost,
+                method: method,
+                outcome: "Blocked Redirect (Missing URL)",
+                task: task
             )
-        } else if let key = encryptionKeyForLockedCollection {
-            try encryptMediaFileIfPlaintext(at: thumbTarget, sha256: hex, using: key)
+            completionHandler(nil)
+            return
         }
 
-        return ref
-    }
+        let origHost = response.url?.host?.lowercased()
+        let nextHost = newURL.host?.lowercased()
+        let shouldResolveRedirectDNS = (origHost == nil) || (origHost != nextHost)
 
-    /// Strips GPS coordinates, camera serials, lens data, and EXIF/TIFF/IPTC/MakerApple dictionaries while preserving orientation & pixels.
-    public static func stripSensitiveMetadata(from source: CGImageSource, fallbackData: Data) -> Data? {
-        let count = CGImageSourceGetCount(source)
-        guard count > 0 else { return nil }
-
-        let sourceType = (CGImageSourceGetType(source) as String?) ?? UTType.jpeg.identifier
-        let supportedDestTypes = (CGImageDestinationCopyTypeIdentifiers() as? [String]) ?? []
-        let targetType = supportedDestTypes.contains(sourceType) ? sourceType : UTType.png.identifier
-
-        let outData = NSMutableData()
-        guard let dest = CGImageDestinationCreateWithData(outData, targetType as CFString, count, nil) else {
-            return nil
-        }
-
-        for index in 0..<count {
-            guard let cgImage = CGImageSourceCreateImageAtIndex(source, index, nil) else {
-                return nil
-            }
-            var cleanProps: [CFString: Any] = [:]
-            if let rawProps = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any],
-               let orientation = rawProps[kCGImagePropertyOrientation] {
-                cleanProps[kCGImagePropertyOrientation] = orientation
-            }
-            if targetType == UTType.jpeg.identifier || targetType == UTType.heic.identifier {
-                cleanProps[kCGImageDestinationLossyCompressionQuality] = 0.92
-            }
-            CGImageDestinationAddImage(dest, cgImage, cleanProps as CFDictionary)
-        }
-
-        guard CGImageDestinationFinalize(dest), outData.length > 0 else {
-            return nil
-        }
-        return outData as Data
-    }
-
-    /// Encrypts both Original and Thumbnail files on disk with `AES-256-GCM` (`CURIOENC` header) when a collection is locked.
-    public func encryptMediaOnDisk(_ ref: MediaReference, using key: SymmetricKey) throws {
-        let orig = try verifiedVaultChildURL(parent: originalsDirectory, filename: ref.relativeFileName)
-        try encryptMediaFileIfPlaintext(at: orig, sha256: ref.sha256, using: key)
-        let thumb = try verifiedVaultChildURL(parent: thumbnailsDirectory, filename: ref.relativeThumbnailName)
-        try encryptMediaFileIfPlaintext(at: thumb, sha256: ref.sha256, using: key)
-    }
-
-    /// Decrypts Original and Thumbnail files back to standard image files when a collection is permanently unlocked (and unshared with other locked collections).
-    public func decryptMediaOnDisk(_ ref: MediaReference, using key: SymmetricKey) throws {
-        let orig = try verifiedVaultChildURL(parent: originalsDirectory, filename: ref.relativeFileName)
-        try decryptMediaFileIfEncrypted(at: orig, sha256: ref.sha256, using: key)
-        let thumb = try verifiedVaultChildURL(parent: thumbnailsDirectory, filename: ref.relativeThumbnailName)
-        try decryptMediaFileIfEncrypted(at: thumb, sha256: ref.sha256, using: key)
-    }
-
-    public func isMediaEncryptedOnDisk(_ ref: MediaReference) -> Bool {
-        guard let orig = try? originalURL(for: ref),
-              let handle = try? FileHandle(forReadingFrom: orig) else { return false }
-        defer { try? handle.close() }
-        guard let header = try? handle.read(upToCount: Self.encryptedFileMagic.count) else { return false }
-        return header == Self.encryptedFileMagic
-    }
-
-    /// Loads image bytes from disk, transparently decrypting `CURIOENC` AES-256-GCM files strictly in memory when `decryptionKey` is supplied.
-    public func loadImageData(
-        for ref: MediaReference,
-        preferOriginal: Bool,
-        decryptionKey: SymmetricKey?
-    ) throws -> Data {
-        let targetURL = preferOriginal ? try originalURL(for: ref) : try thumbnailURL(for: ref)
-        let raw = try Data(contentsOf: targetURL)
-        if raw.starts(with: Self.encryptedFileMagic) {
-            guard let key = decryptionKey else {
-                throw CurioSecurityError.vaultLocked
-            }
-            return try openSealedMediaBytes(raw, sha256: ref.sha256, using: key)
-        }
-        return raw
-    }
-
-    public func originalURL(for ref: MediaReference) throws -> URL {
-        try verifiedVaultChildURL(parent: originalsDirectory, filename: ref.relativeFileName)
-    }
-
-    public func thumbnailURL(for ref: MediaReference) throws -> URL {
-        let thumb = try verifiedVaultChildURL(parent: thumbnailsDirectory, filename: ref.relativeThumbnailName)
-        if FileManager.default.fileExists(atPath: thumb.path) {
-            return thumb
-        }
-        return try originalURL(for: ref)
-    }
-
-    public func deleteUnreferencedMedia(_ ref: MediaReference) throws {
-        try verifyOwnershipMarker()
-        let orig = try verifiedVaultChildURL(parent: originalsDirectory, filename: ref.relativeFileName)
-        let thumb = try verifiedVaultChildURL(parent: thumbnailsDirectory, filename: ref.relativeThumbnailName)
-        try zeroAndRemoveFileIfExists(at: orig)
-        try zeroAndRemoveFileIfExists(at: thumb)
-    }
-
-    /// Enforces `/security-and-hardening` derived-path rules:
-    /// 1. Ownership marker present before write/delete
-    /// 2. Symlinks resolved on parent & target
-    /// 3. Strictly under `rootDirectory` at depth >= 2 (`Originals/<file>` or `Thumbnails/<file>`)
-    public func verifiedVaultChildURL(parent: URL, filename: String) throws -> URL {
-        try verifyOwnershipMarker()
-        let cleanLeaf = (filename as NSString).lastPathComponent
-        guard cleanLeaf == filename,
-              !cleanLeaf.isEmpty,
-              cleanLeaf != ".",
-              cleanLeaf != "..",
-              !cleanLeaf.contains("/") else {
-            throw CurioSecurityError.pathOutsideAllowlistedVault(filename)
-        }
-
-        let resolvedParent = parent.resolvingSymlinksInPath().standardizedFileURL
-        let candidate = resolvedParent.appendingPathComponent(cleanLeaf, isDirectory: false)
-        let resolvedCandidate: URL
-        if FileManager.default.fileExists(atPath: candidate.path) {
-            resolvedCandidate = candidate.resolvingSymlinksInPath().standardizedFileURL
-        } else {
-            resolvedCandidate = candidate.standardizedFileURL
-        }
-
-        let rootComponents = rootDirectory.pathComponents
-        let targetComponents = resolvedCandidate.pathComponents
-        guard targetComponents.count >= rootComponents.count + 2,
-              Array(targetComponents.prefix(rootComponents.count)) == rootComponents else {
-            throw CurioSecurityError.pathOutsideAllowlistedVault(resolvedCandidate.path)
-        }
-        return resolvedCandidate
-    }
-
-    private func verifyOwnershipMarker() throws {
-        let markerURL = rootDirectory.appendingPathComponent(markerFilename)
-        guard FileManager.default.fileExists(atPath: markerURL.path) else {
-            throw CurioSecurityError.missingVaultOwnershipMarker
-        }
-    }
-
-    private func sealMediaBytes(_ plainBytes: Data, sha256: String, using key: SymmetricKey) throws -> Data {
-        let aad = Data("curio.media.v1:\(sha256)".utf8)
-        let sealed = try AES.GCM.seal(plainBytes, using: key, authenticating: aad)
-        guard let combined = sealed.combined else {
-            throw CurioSecurityError.encryptionFailed
-        }
-        var out = Data()
-        out.reserveCapacity(Self.encryptedFileMagic.count + combined.count)
-        out.append(Self.encryptedFileMagic)
-        out.append(combined)
-        return out
-    }
-
-    private func openSealedMediaBytes(_ fileBytes: Data, sha256: String, using key: SymmetricKey) throws -> Data {
-        guard fileBytes.count > Self.encryptedFileMagic.count + 28,
-              fileBytes.starts(with: Self.encryptedFileMagic) else {
-            throw CurioSecurityError.decryptionFailed
-        }
-        let combined = fileBytes.dropFirst(Self.encryptedFileMagic.count)
-        let aad = Data("curio.media.v1:\(sha256)".utf8)
         do {
-            let box = try AES.GCM.SealedBox(combined: combined)
-            return try AES.GCM.open(box, using: key, authenticating: aad)
+            try NetworkBoundaryGuard.validateOutgoingHTTPSURL(newURL, resolveDNS: shouldResolveRedirectDNS)
+        } catch let secErr as CurioSecurityError {
+            recordBlockedRedirectOrPeer(
+                error: secErr,
+                host: nextHost ?? targetHost,
+                method: method,
+                outcome: "Blocked Redirect (\(secErr.localizedDescription))",
+                task: task
+            )
+            completionHandler(nil)
+            return
         } catch {
-            throw CurioSecurityError.decryptionFailed
-        }
-    }
-
-    private func encryptMediaFileIfPlaintext(at url: URL, sha256: String, using key: SymmetricKey) throws {
-        guard FileManager.default.fileExists(atPath: url.path) else { return }
-        let existing = try Data(contentsOf: url)
-        guard !existing.starts(with: Self.encryptedFileMagic) else { return }
-        let sealed = try sealMediaBytes(existing, sha256: sha256, using: key)
-        overwriteWithZeroesBestEffort(at: url, byteCount: existing.count)
-        try sealed.write(to: url, options: .atomic)
-    }
-
-    private func decryptMediaFileIfEncrypted(at url: URL, sha256: String, using key: SymmetricKey) throws {
-        guard FileManager.default.fileExists(atPath: url.path) else { return }
-        let existing = try Data(contentsOf: url)
-        guard existing.starts(with: Self.encryptedFileMagic) else { return }
-        let plain = try openSealedMediaBytes(existing, sha256: sha256, using: key)
-        try plain.write(to: url, options: .atomic)
-    }
-
-    private func zeroAndRemoveFileIfExists(at url: URL) throws {
-        let fm = FileManager.default
-        guard fm.fileExists(atPath: url.path) else { return }
-        if let size = (try? fm.attributesOfItem(atPath: url.path)[.size] as? Int), size > 0 {
-            overwriteWithZeroesBestEffort(at: url, byteCount: min(size, Self.maxImageBytes))
-        }
-        try fm.removeItem(at: url)
-    }
-
-    private func overwriteWithZeroesBestEffort(at url: URL, byteCount: Int) {
-        guard byteCount > 0, let handle = try? FileHandle(forWritingTo: url) else { return }
-        defer { try? handle.close() }
-        let chunk = Data(repeating: 0, count: min(byteCount, 65_536))
-        var remaining = byteCount
-        while remaining > 0 {
-            let step = min(remaining, chunk.count)
-            try? handle.write(contentsOf: step == chunk.count ? chunk : chunk.prefix(step))
-            remaining -= step
-        }
-        try? handle.synchronize()
-    }
-
-    private func writeDownsampledThumbnail(
-        from source: CGImageSource,
-        to destination: URL,
-        maxPixelSize: Int,
-        sha256: String,
-        encryptionKey: SymmetricKey?
-    ) throws {
-        let thumbOptions: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceShouldCacheImmediately: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize
-        ]
-        guard let cgThumb = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbOptions as CFDictionary) else {
+            let wrapped = CurioSecurityError.unsafeURL(error.localizedDescription)
+            recordBlockedRedirectOrPeer(
+                error: wrapped,
+                host: nextHost ?? targetHost,
+                method: method,
+                outcome: "Blocked Redirect (\(error.localizedDescription))",
+                task: task
+            )
+            completionHandler(nil)
             return
         }
-        let mutableData = NSMutableData()
-        guard let dest = CGImageDestinationCreateWithData(
-            mutableData,
-            UTType.jpeg.identifier as CFString,
-            1,
-            nil
-        ) else {
-            return
+
+        var sanitized = request
+        let origScheme = response.url?.scheme?.lowercased() ?? "https"
+        let nextScheme = newURL.scheme?.lowercased() ?? "https"
+        let origPort = response.url?.port ?? (origScheme == "http" ? 80 : 443)
+        let nextPort = newURL.port ?? (nextScheme == "http" ? 80 : 443)
+        let isSameOrigin = (origScheme == nextScheme) && (origHost == nextHost) && (origPort == nextPort)
+
+        if !isSameOrigin {
+            for headerName in Self.sensitiveHeaderNames {
+                sanitized.setValue(nil, forHTTPHeaderField: headerName)
+            }
+            if let allHeaders = sanitized.allHTTPHeaderFields {
+                let lowerSensitive = Set(Self.sensitiveHeaderNames.map { $0.lowercased() })
+                for key in allHeaders.keys where lowerSensitive.contains(key.lowercased()) {
+                    sanitized.setValue(nil, forHTTPHeaderField: key)
+                }
+            }
+            if var comps = URLComponents(url: newURL, resolvingAgainstBaseURL: false),
+               let items = comps.queryItems {
+                let filtered = items.filter { !Self.sensitiveQueryParamNames.contains($0.name.lowercased()) }
+                if filtered.count != items.count {
+                    comps.queryItems = filtered.isEmpty ? nil : filtered
+                    if let cleanedURL = comps.url {
+                        sanitized.url = cleanedURL
+                    }
+                }
+            }
         }
-        let encodeProps: [CFString: Any] = [kCGImageDestinationLossyCompressionQuality: 0.84]
-        CGImageDestinationAddImage(dest, cgThumb, encodeProps as CFDictionary)
-        if CGImageDestinationFinalize(dest) {
-            let thumbBytes = mutableData as Data
-            if let key = encryptionKey {
-                let sealed = try sealMediaBytes(thumbBytes, sha256: sha256, using: key)
-                try sealed.write(to: destination, options: .atomic)
-            } else {
-                try thumbBytes.write(to: destination, options: .atomic)
+        completionHandler(sanitized)
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        didFinishCollecting metrics: URLSessionTaskMetrics
+    ) {
+        for tx in metrics.transactionMetrics {
+            guard let rawRemote = tx.remoteAddress, !rawRemote.isEmpty else { continue }
+            let cleanIP = rawRemote.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+            if NetworkBoundaryGuard.isIPv4Literal(cleanIP) {
+                if NetworkBoundaryGuard.isBlockedIPv4(cleanIP) {
+                    recordBlockedRedirectOrPeer(
+                        error: .blockedPrivateAddress(cleanIP),
+                        host: tx.request.url?.host?.lowercased() ?? cleanIP,
+                        method: tx.request.httpMethod ?? "GET",
+                        outcome: "Blocked Peer IP (\(cleanIP))",
+                        task: task
+                    )
+                    return
+                }
+            } else if cleanIP.contains(":") {
+                if NetworkBoundaryGuard.isBlockedIPv6(cleanIP) {
+                    recordBlockedRedirectOrPeer(
+                        error: .blockedPrivateAddress(cleanIP),
+                        host: tx.request.url?.host?.lowercased() ?? cleanIP,
+                        method: tx.request.httpMethod ?? "GET",
+                        outcome: "Blocked Peer IP (\(cleanIP))",
+                        task: task
+                    )
+                    return
+                }
             }
         }
     }
 
-    private func sanitizedExtension(from source: CGImageSource, fallbackFilename: String) -> String {
-        if let uti = CGImageSourceGetType(source) as String?,
-           let utType = UTType(uti),
-           let preferred = utType.preferredFilenameExtension?.lowercased() {
-            return preferred
+    fileprivate func beginChunkStreaming(
+        task: URLSessionDataTask,
+        maxPayloadBytes: Int,
+        fallbackHost: String,
+        fallbackMethod: String,
+        continuation: CheckedContinuation<(Data, HTTPURLResponse), Error>
+    ) {
+        lock.lock()
+        if streamingPreCancelled {
+            lock.unlock()
+            task.cancel()
+            continuation.resume(with: .failure(CancellationError()))
+            return
         }
-        let ext = (fallbackFilename as NSString).pathExtension.lowercased()
-        let allowed: Set<String> = ["jpg", "jpeg", "png", "webp", "heic", "gif", "tiff"]
-        return allowed.contains(ext) ? ext : "jpg"
+        streamingActive = true
+        streamingCompleted = false
+        streamingMaxBytes = maxPayloadBytes
+        streamingFallbackHost = fallbackHost
+        streamingFallbackMethod = fallbackMethod
+        streamingResponse = nil
+        streamingBuffer.removeAll(keepingCapacity: false)
+        streamingDataTask = task
+        streamingContinuation = continuation
+        lock.unlock()
+        task.resume()
     }
 
-    private func sanitizeFilename(_ raw: String) -> String {
-        let leaf = (raw as NSString).lastPathComponent
-        let cleaned = leaf.replacingOccurrences(of: "[^A-Za-z0-9._ -]", with: "_", options: .regularExpression)
-        return cleaned.isEmpty ? "cover.jpg" : String(cleaned.prefix(120))
+    fileprivate func cancelStreamingFromTaskCancellation() {
+        lock.lock()
+        streamingPreCancelled = true
+        let taskToCancel = streamingDataTask
+        guard streamingActive, !streamingCompleted else {
+            lock.unlock()
+            taskToCancel?.cancel()
+            return
+        }
+        streamingCompleted = true
+        let cont = streamingContinuation
+        streamingContinuation = nil
+        streamingBuffer.removeAll(keepingCapacity: false)
+        lock.unlock()
+        taskToCancel?.cancel()
+        cont?.resume(with: .failure(CancellationError()))
+    }
+
+    private func finishStreamingOnce(with result: Result<(Data, HTTPURLResponse), Error>) {
+        lock.lock()
+        guard streamingActive, !streamingCompleted else {
+            lock.unlock()
+            return
+        }
+        streamingCompleted = true
+        let cont = streamingContinuation
+        streamingContinuation = nil
+        streamingBuffer.removeAll(keepingCapacity: false)
+        lock.unlock()
+        cont?.resume(with: result)
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        dataTask: URLSessionDataTask,
+        didReceive response: URLResponse,
+        completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
+    ) {
+        lock.lock()
+        let isStreaming = streamingActive
+        let isCompleted = streamingCompleted
+        let maxBytes = streamingMaxBytes
+        let host = dataTask.currentRequest?.url?.host?.lowercased() ?? streamingFallbackHost
+        let method = dataTask.currentRequest?.httpMethod ?? streamingFallbackMethod
+        let preBlocked = _blockedError
+        lock.unlock()
+
+        guard isStreaming else {
+            completionHandler(.allow)
+            return
+        }
+        if isCompleted {
+            completionHandler(.cancel)
+            return
+        }
+        if let preBlocked {
+            completionHandler(.cancel)
+            dataTask.cancel()
+            finishStreamingOnce(with: .failure(preBlocked))
+            return
+        }
+        guard let http = response as? HTTPURLResponse else {
+            let err = CurioSecurityError.unsafeURL("Invalid HTTP response.")
+            completionHandler(.cancel)
+            dataTask.cancel()
+            finishStreamingOnce(with: .failure(err))
+            return
+        }
+        if http.expectedContentLength > Int64(maxBytes) {
+            let err = CurioSecurityError.responseTooLarge(maxBytes)
+            recordBlockedRedirectOrPeer(
+                error: err,
+                host: host,
+                method: method,
+                outcome: "Blocked (Content-Length > 15MB)",
+                task: dataTask
+            )
+            completionHandler(.cancel)
+            finishStreamingOnce(with: .failure(err))
+            return
+        }
+
+        lock.lock()
+        streamingResponse = http
+        if http.expectedContentLength > 0 {
+            streamingBuffer.reserveCapacity(min(Int(http.expectedContentLength), maxBytes))
+        }
+        lock.unlock()
+        completionHandler(.allow)
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        dataTask: URLSessionDataTask,
+        didReceive data: Data
+    ) {
+        lock.lock()
+        guard streamingActive, !streamingCompleted else {
+            lock.unlock()
+            return
+        }
+        if let preBlocked = _blockedError {
+            lock.unlock()
+            dataTask.cancel()
+            finishStreamingOnce(with: .failure(preBlocked))
+            return
+        }
+        let maxBytes = streamingMaxBytes
+        let host = dataTask.currentRequest?.url?.host?.lowercased() ?? streamingFallbackHost
+        let method = dataTask.currentRequest?.httpMethod ?? streamingFallbackMethod
+        if streamingBuffer.count + data.count > maxBytes {
+            lock.unlock()
+            let err = CurioSecurityError.responseTooLarge(maxBytes)
+            recordBlockedRedirectOrPeer(
+                error: err,
+                host: host,
+                method: method,
+                outcome: "Blocked (Payload > 15MB)",
+                task: dataTask
+            )
+            finishStreamingOnce(with: .failure(err))
+            return
+        }
+        streamingBuffer.append(data)
+        lock.unlock()
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        didCompleteWithError error: Error?
+    ) {
+        lock.lock()
+        guard streamingActive, !streamingCompleted else {
+            lock.unlock()
+            return
+        }
+        streamingCompleted = true
+        let cont = streamingContinuation
+        streamingContinuation = nil
+        let blocked = _blockedError
+        let resp = streamingResponse
+        let maxBytes = streamingMaxBytes
+        let payload = streamingBuffer
+        streamingBuffer = Data()
+        lock.unlock()
+
+        if let blocked {
+            cont?.resume(with: .failure(blocked))
+            return
+        }
+        if let error {
+            cont?.resume(with: .failure(error))
+            return
+        }
+        guard let resp else {
+            cont?.resume(with: .failure(CurioSecurityError.unsafeURL("Invalid HTTP response.")))
+            return
+        }
+        if resp.expectedContentLength > Int64(maxBytes) || payload.count > maxBytes {
+            cont?.resume(with: .failure(CurioSecurityError.responseTooLarge(maxBytes)))
+            return
+        }
+        cont?.resume(with: .success((payload, resp)))
     }
 }
+
+private extension URLSession {
+    func bytes(
+        for request: URLRequest,
+        streamingWith delegate: RedirectValidatingDelegate,
+        maxPayloadBytes: Int,
+        fallbackHost: String,
+        fallbackMethod: String
+    ) async throws -> (Data, HTTPURLResponse) {
+        try Task.checkCancellation()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                let task = self.dataTask(with: request)
+                delegate.beginChunkStreaming(
+                    task: task,
+                    maxPayloadBytes: maxPayloadBytes,
+                    fallbackHost: fallbackHost,
+                    fallbackMethod: fallbackMethod,
+                    continuation: continuation
+                )
+            }
+        } onCancel: {
+            delegate.cancelStreamingFromTaskCancellation()
+        }
+    }
+}
+
+

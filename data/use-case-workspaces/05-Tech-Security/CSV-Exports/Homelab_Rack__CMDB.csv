@@ -1,0 +1,22 @@
+Hostname,Rack Slot & Role,Primary IPv4,Idle Watts,Monthly kWh Cost,Hosted Services,Bare-Metal Recovery Runbook,Attached ZFS Bays,Platform Logo
+pve-node-01.lan,U12 · Proxmox VE Cluster Primary & ZFS Host,10.10.20.11,94.00,$10.98,Nginx Ingress & mTLS Proxy; Grafana + Loki Rack Telemetry; GitLab CE Private Registry,"# Out-of-band IPMI serial console -> import encrypted ZFS pool & bring up WireGuard
+ipmitool -I lanplus -H 10.10.99.11 -U root sol activate
+zpool import -f -o readonly=off tank-nvme && zfs load-key -a
+wg-quick up wg0-mgmt && pvecm expected 1
+qm start 101 && pct start 204",Slot 01 · Samsung PM9A3 3.84TB U.2 NVMe; Slot 02 · Samsung PM9A3 3.84TB U.2 NVMe,s05_photo_server_rack.jpg
+synology-rs1221.lan,U08 · Synology RackStation 8-Bay Snapshot Vault,10.10.20.20,68.5,$8.00,,"ssh admin@10.10.20.20 ""sudo synospace --map -a && sudo btrfs scrub status /volume1""
+zfs send -R tank-nvme/vm-disks@nightly | ssh 10.10.20.20 ""zfs recv backup/pve01""",Bay 01 · Seagate Exos X20 20TB SAS; Bay 02 · Seagate Exos X20 20TB SAS,s05_logo_synology.jpg
+docker-gpu-01.lan,U10 · Docker Compose & OCI App Worker,10.10.20.14,112.00,$13.08,,"systemctl restart containerd docker
+docker compose -f /opt/stacks/core/compose.yaml up -d --remove-orphans",,s05_logo_docker.jpg
+pg-ha-primary.lan,U11 · PostgreSQL 17 Patroni NVMe Database Node,10.10.20.15,74.00,$8.64,PostgreSQL PgBouncer Pooler,"patronictl -c /etc/patroni/pg17.yml list
+pgbackrest --stanza=homelab_prod --delta restore",,s05_logo_postgresql.jpg
+edge-tunnel-gw.lan,U02 · Cloudflare Zero-Trust 10GbE Ingress Gateway,10.10.10.1,32.5,$3.80,Cloudflared Zero-Trust Connector,"cloudflared tunnel info homelab-edge-01
+systemctl restart cloudflared nftables",,s05_logo_cloudflare.jpg
+tailscale-router.lan,U03 · Tailscale WireGuard Subnet & Exit Appliance,10.10.10.4,14.00,$1.64,Tailscale Subnet Relay,"tailscale up --advertise-routes=10.10.10.0/24,10.10.20.0/24 --advertise-exit-node
+wg show tailscale0",,s05_logo_tailscale.jpg
+gh-ci-runner-01.lan,U05 · Ephemeral GitHub Actions Build & Signing Node,10.10.20.31,18.5,$2.16,,"sudo ./svc.sh status && sudo ./svc.sh restart
+xcrun simctl erase all",,s05_logo_github.jpg
+debian-pbs-offsite.lan,U09 · Debian 12 Proxmox Backup Deduplication Server,10.10.20.22,46.00,$5.37,,"proxmox-backup-manager datastore list
+zpool scrub pbs-cold-tank && proxmox-backup-manager garbage-collection start cold",,s05_photo_linux.jpg
+rpi5-qdevice-nut.lan,U01 · Raspberry Pi 5 PoE Corosync Quorum & UPS NUT,10.10.10.9,5.5,$0.64,,"upsc eaton-9px@localhost battery.charge battery.runtime
+systemctl status corosync-qnetd nut-server",,s05_photo_raspberry_pi.jpg

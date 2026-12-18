@@ -59,6 +59,89 @@ public struct CatalogService: Sendable {
         self.policy = policy
     }
 
+    /// Zero-network, sub-2ms SQLite3 FTS5 local catalog search (works 100% offline with air-gap mode enabled).
+    public func searchInstantLocal(
+        query: String,
+        category: CatalogCategory,
+        localIndex: LocalCatalogIndex? = nil,
+        limit: Int = 16
+    ) -> [CatalogSearchItem] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, limit > 0 else { return [] }
+        let idx = localIndex ?? LocalCatalogIndex.sharedSeededInMemory
+        let primaryHits = idx.search(query: trimmed, category: category, limit: limit)
+        if category == .customREST || primaryHits.count >= min(limit, 6) {
+            return primaryHits
+        }
+        let crossHits = idx.search(query: trimmed, category: nil, limit: limit)
+        return Self.mergeLocalAndLiveResults(primary: primaryHits, secondary: crossHits, limit: limit)
+    }
+
+    /// Hybrid local-FTS5 + live-online search with automatic read-through caching.
+    /// In Offline Mode, returns sub-2ms local catalog hits without creating any network sockets.
+    public func searchHybrid(
+        query: String,
+        category: CatalogCategory,
+        customConfig: CustomRESTCatalogConfig? = nil,
+        localIndex: LocalCatalogIndex? = nil
+    ) async throws -> [CatalogSearchItem] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return [] }
+        let idx = localIndex ?? LocalCatalogIndex.sharedSeededInMemory
+        let localHits = searchInstantLocal(query: trimmed, category: category, localIndex: idx, limit: 16)
+
+        if policy.isOfflineModeEnabled {
+            return localHits
+        }
+
+        do {
+            let liveHits = try await search(query: trimmed, category: category, customConfig: customConfig)
+            if !liveHits.isEmpty {
+                idx.cacheOnlineResults(liveHits, category: category)
+            }
+            return Self.mergeLocalAndLiveResults(primary: liveHits, secondary: localHits, limit: 20)
+        } catch {
+            if !localHits.isEmpty {
+                return localHits
+            }
+            throw error
+        }
+    }
+
+    /// Fetches and decodes an HTTPS `CurioCatalogManifest` via `NetworkBoundaryGuard` (respecting Offline Mode & SSRF protections).
+    public func fetchCatalogManifest(from manifestURL: URL) async throws -> CurioCatalogManifest {
+        guard manifestURL.scheme?.lowercased() == "https" else {
+            throw CurioCatalogPackError.invalidRemoteURL("Manifest URL must use https://")
+        }
+        var req = URLRequest(url: manifestURL)
+        req.timeoutInterval = 12
+        req.setValue("Curio/2.9 (https://curiodb.app; Catalog Pack Sync)", forHTTPHeaderField: "User-Agent")
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        let data = try await fetchValidatedCatalogData(request: req, providerName: "Catalog Manifest", timeoutInterval: 12)
+        let manifest: CurioCatalogManifest
+        do {
+            manifest = try JSONDecoder().decode(CurioCatalogManifest.self, from: data)
+        } catch {
+            throw CurioCatalogPackError.invalidJSON(error.localizedDescription)
+        }
+        guard manifest.manifestVersion == 1 else {
+            throw CurioCatalogPackError.unsupportedSchemaVersion(manifest.manifestVersion)
+        }
+        return manifest
+    }
+
+    /// Downloads raw `.curiocatalog.json` or `.curiocatalog.json.gz` shard bytes via `NetworkBoundaryGuard`.
+    public func downloadCatalogPackData(from packURL: URL) async throws -> Data {
+        guard packURL.scheme?.lowercased() == "https" else {
+            throw CurioCatalogPackError.invalidRemoteURL("Pack URL must use https://")
+        }
+        var req = URLRequest(url: packURL)
+        req.timeoutInterval = 25
+        req.setValue("Curio/2.9 (https://curiodb.app; Catalog Pack Sync)", forHTTPHeaderField: "User-Agent")
+        req.setValue("application/gzip,application/json,*/*;q=0.5", forHTTPHeaderField: "Accept")
+        return try await fetchValidatedCatalogData(request: req, providerName: "Catalog Pack", timeoutInterval: 25)
+    }
+
     public func search(
         query: String,
         category: CatalogCategory,
@@ -79,62 +162,173 @@ public struct CatalogService: Sendable {
 
         switch category {
         case .books:
+            var attemptedConfiguredProvider = false
+            var primaryProviderError: Error?
             if policy.isProviderEnabled(.googleBooks),
                let gKey = cipher.loadAPIKey(for: .googleBooks),
-               let items = try? await searchGoogleBooks(query: trimmed, apiKey: gKey),
-               !items.isEmpty {
-                return items
+               !gKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                attemptedConfiguredProvider = true
+                do {
+                    let items = try await searchGoogleBooks(query: trimmed, apiKey: gKey)
+                    if !items.isEmpty {
+                        return items
+                    }
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch {
+                    primaryProviderError = error
+                }
             }
             let allowOL = policy.isProviderEnabled(.openLibrary)
             let allowAppleBooks = policy.isProviderEnabled(.appleITunes)
             guard allowOL || allowAppleBooks else {
+                if let primaryProviderError {
+                    throw primaryProviderError
+                }
+                if attemptedConfiguredProvider {
+                    return []
+                }
                 throw CurioSecurityError.providerDisabled(CatalogProviderID.openLibrary.displayName)
             }
-            async let olTask: [CatalogSearchItem] = allowOL ? ((try? await searchOpenLibrary(query: trimmed)) ?? []) : []
-            async let abTask: [CatalogSearchItem] = allowAppleBooks ? ((try? await searchAppleBooks(query: trimmed)) ?? []) : []
-            let (olItems, abItems) = await (olTask, abTask)
+            async let olOutcome: Result<[CatalogSearchItem], Error>? = allowOL ? {
+                do { return .success(try await searchOpenLibrary(query: trimmed)) }
+                catch { return .failure(error) }
+            }() : nil
+            async let abOutcome: Result<[CatalogSearchItem], Error>? = allowAppleBooks ? {
+                do { return .success(try await searchAppleBooks(query: trimmed)) }
+                catch { return .failure(error) }
+            }() : nil
+            let (olRes, abRes) = await (olOutcome, abOutcome)
+            if case .failure(let e) = olRes, e is CancellationError { throw CancellationError() }
+            if case .failure(let e) = abRes, e is CancellationError { throw CancellationError() }
+            var olItems: [CatalogSearchItem] = []
+            var abItems: [CatalogSearchItem] = []
+            var anyFallbackSucceeded = false
+            var fallbackError: Error?
+            if let olRes {
+                switch olRes {
+                case .success(let list): olItems = list; anyFallbackSucceeded = true
+                case .failure(let err): fallbackError = err
+                }
+            }
+            if let abRes {
+                switch abRes {
+                case .success(let list): abItems = list; anyFallbackSucceeded = true
+                case .failure(let err): if fallbackError == nil { fallbackError = err }
+                }
+            }
+            if !anyFallbackSucceeded, let err = primaryProviderError ?? fallbackError {
+                throw err
+            }
             return Self.mergeBookResults(openLibrary: olItems, appleBooks: abItems)
 
         case .moviesAndTV:
+            var attemptedConfiguredProvider = false
+            var primaryProviderError: Error?
+            let tmdbKey = cipher.loadAPIKey(for: .tmdb)
             let workerProxy = WebImageDiscoveryService.normalizedWorkerProxyBaseURL(cipher.loadAPIKey(for: .catalogProxyBaseURL))
-            if policy.isProviderEnabled(.tmdb),
-               let items = try? await searchTMDB(
-                   query: trimmed,
-                   tokenOrKey: cipher.loadAPIKey(for: .tmdb),
-                   workerProxyBaseURL: workerProxy
-               ),
-               !items.isEmpty {
-                return items
+            let hasTMDBSource = (tmdbKey?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false) || (workerProxy != nil)
+            if policy.isProviderEnabled(.tmdb), hasTMDBSource {
+                attemptedConfiguredProvider = true
+                do {
+                    let items = try await searchTMDB(
+                        query: trimmed,
+                        tokenOrKey: tmdbKey,
+                        workerProxyBaseURL: workerProxy,
+                        workerBearerToken: cipher.loadWorkerAuthBearerToken()
+                    )
+                    if !items.isEmpty {
+                        return items
+                    }
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch {
+                    primaryProviderError = error
+                }
             }
             let allowIMDb = policy.isProviderEnabled(.imdb)
             let allowApple = policy.isProviderEnabled(.appleITunes)
             guard allowIMDb || allowApple else {
+                if let primaryProviderError {
+                    throw primaryProviderError
+                }
+                if attemptedConfiguredProvider {
+                    return []
+                }
                 throw CurioSecurityError.providerDisabled(CatalogProviderID.imdb.displayName)
             }
+            var fallbackError: Error?
+            var anyFallbackSucceeded = false
             if allowIMDb {
-                let imdbItems = try await searchIMDb(query: trimmed, gamesOnly: false)
-                if !imdbItems.isEmpty {
-                    return imdbItems
+                do {
+                    let imdbItems = try await searchIMDb(query: trimmed, gamesOnly: false)
+                    anyFallbackSucceeded = true
+                    if !imdbItems.isEmpty {
+                        return imdbItems
+                    }
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch {
+                    fallbackError = error
                 }
             }
             if allowApple {
-                return try await searchITunes(query: trimmed, media: "tvShow", entity: "tvSeason", providerLabel: "Apple TV")
+                do {
+                    return try await searchITunes(query: trimmed, media: "tvShow", entity: "tvSeason", providerLabel: "Apple TV")
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch {
+                    if !anyFallbackSucceeded {
+                        throw primaryProviderError ?? fallbackError ?? error
+                    }
+                }
+            }
+            if !anyFallbackSucceeded, let err = primaryProviderError ?? fallbackError {
+                throw err
             }
             return []
 
         case .musicAndVinyl:
+            var attemptedEnabledProvider = false
+            var lastProviderError: Error?
             if policy.isProviderEnabled(.discogs),
                let discogsToken = cipher.loadAPIKey(for: .discogs),
-               let items = try? await searchDiscogs(query: trimmed, token: discogsToken),
-               !items.isEmpty {
-                return items
+               !discogsToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                attemptedEnabledProvider = true
+                do {
+                    let items = try await searchDiscogs(query: trimmed, token: discogsToken)
+                    if !items.isEmpty {
+                        return items
+                    }
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch {
+                    lastProviderError = error
+                }
             }
-            if policy.isProviderEnabled(.appleITunes),
-               let items = try? await searchITunes(query: trimmed, media: "music", entity: "album", providerLabel: "Apple Music / iTunes"),
-               !items.isEmpty {
-                return items
+            if policy.isProviderEnabled(.appleITunes) {
+                attemptedEnabledProvider = true
+                do {
+                    let items = try await searchITunes(query: trimmed, media: "music", entity: "album", providerLabel: "Apple Music / iTunes")
+                    if !items.isEmpty {
+                        return items
+                    }
+                    lastProviderError = nil
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch {
+                    if lastProviderError == nil {
+                        lastProviderError = error
+                    }
+                }
             }
             guard policy.isProviderEnabled(.musicBrainz) else {
+                if let lastProviderError {
+                    throw lastProviderError
+                }
+                if attemptedEnabledProvider {
+                    return []
+                }
                 throw CurioSecurityError.providerDisabled(CatalogProviderID.musicBrainz.displayName)
             }
             return try await searchMusicBrainz(query: trimmed)
@@ -146,11 +340,36 @@ public struct CatalogService: Sendable {
             guard allowIMDb || allowWiki || allowApple else {
                 throw CurioSecurityError.providerDisabled(CatalogProviderID.imdb.displayName)
             }
-            async let imdbGames: [CatalogSearchItem] = allowIMDb ? ((try? await searchIMDb(query: trimmed, gamesOnly: true)) ?? []) : []
-            async let wikiGames: [CatalogSearchItem] = allowWiki ? ((try? await searchWikipedia(query: trimmed)) ?? []) : []
-            async let appGames: [CatalogSearchItem] = allowApple ? ((try? await searchITunes(query: trimmed, media: "software", entity: "software", providerLabel: "App Store")) ?? []) : []
-            let (g1, g2, g3) = await (imdbGames, wikiGames, appGames)
-            return Self.deduplicateCatalogItems(g1 + g2 + g3)
+            async let imdbRes: Result<[CatalogSearchItem], Error>? = allowIMDb ? {
+                do { return .success(try await searchIMDb(query: trimmed, gamesOnly: true)) }
+                catch { return .failure(error) }
+            }() : nil
+            async let wikiRes: Result<[CatalogSearchItem], Error>? = allowWiki ? {
+                do { return .success(try await searchWikipedia(query: trimmed)) }
+                catch { return .failure(error) }
+            }() : nil
+            async let appRes: Result<[CatalogSearchItem], Error>? = allowApple ? {
+                do { return .success(try await searchITunes(query: trimmed, media: "software", entity: "software", providerLabel: "App Store")) }
+                catch { return .failure(error) }
+            }() : nil
+            let (r1, r2, r3) = await (imdbRes, wikiRes, appRes)
+            var merged: [CatalogSearchItem] = []
+            var anySucceeded = false
+            var firstErr: Error?
+            for r in [r1, r2, r3].compactMap({ $0 }) {
+                switch r {
+                case .success(let items):
+                    anySucceeded = true
+                    merged.append(contentsOf: items)
+                case .failure(let err):
+                    if err is CancellationError { throw CancellationError() }
+                    if firstErr == nil { firstErr = err }
+                }
+            }
+            if !anySucceeded, let firstErr {
+                throw firstErr
+            }
+            return Self.deduplicateCatalogItems(merged)
 
         case .generalWiki:
             guard policy.isProviderEnabled(.wikipedia) else {
@@ -175,11 +394,12 @@ public struct CatalogService: Sendable {
         into vault: MediaVault,
         encryptionKey: SymmetricKey? = nil
     ) async throws -> MediaReference {
+        try Task.checkCancellation()
         var req = URLRequest(url: url)
-        req.timeoutInterval = 10
+        req.timeoutInterval = 8
         req.setValue("Curio/2.8 (https://curiodb.app; macOS/iOS Collection Database)", forHTTPHeaderField: "User-Agent")
         req.setValue("image/png,image/jpeg,image/webp,image/*;q=0.9,*/*;q=0.5", forHTTPHeaderField: "Accept")
-        let (data, http) = try await NetworkBoundaryGuard.secureFetch(request: req, policy: policy, timeoutInterval: 10)
+        let (data, http) = try await NetworkBoundaryGuard.secureFetch(request: req, policy: policy, timeoutInterval: 8)
         guard (200..<300).contains(http.statusCode) else {
             throw CurioSecurityError.unsafeURL("Artwork HTTP \(http.statusCode)")
         }
@@ -197,23 +417,36 @@ public struct CatalogService: Sendable {
     }
 
     /// Downloads `item.artworkURL` first, and if missing or unavailable (e.g. 404 archive shard),
-    /// automatically falls back to `WebImageDiscoveryService` so prefill reliably attaches cover/poster art.
+    /// automatically falls back to `WebImageDiscoveryService` within a strict 10s deadline while honoring Task cancellation.
     public func resolveAndIngestArtwork(
         for item: CatalogSearchItem,
         category: CatalogCategory,
         into vault: MediaVault,
         encryptionKey: SymmetricKey? = nil
     ) async -> MediaReference? {
-        if let artURL = item.artworkURL,
-           let directRef = try? await downloadAndIngestArtwork(
-               from: artURL,
-               into: vault,
-               encryptionKey: encryptionKey
-           ) {
-            return directRef
+        guard !Task.isCancelled else { return nil }
+        let deadline = Date().addingTimeInterval(10.0)
+
+        if let artURL = item.artworkURL {
+            do {
+                try Task.checkCancellation()
+                return try await downloadAndIngestArtwork(
+                    from: artURL,
+                    into: vault,
+                    encryptionKey: encryptionKey
+                )
+            } catch is CancellationError {
+                return nil
+            } catch {
+                if Task.isCancelled { return nil }
+            }
         }
 
-        guard !policy.isOfflineModeEnabled else { return nil }
+        guard !Task.isCancelled,
+              !policy.isOfflineModeEnabled,
+              Date() < deadline else {
+            return nil
+        }
         let fallbackScope: WebImageSearchScope = {
             switch category {
             case .books:
@@ -231,16 +464,27 @@ public struct CatalogService: Sendable {
         guard !fallbackQuery.isEmpty else { return nil }
 
         let discovery = WebImageDiscoveryService(cipher: cipher, policy: policy)
-        guard let candidates = try? await discovery.searchImages(query: fallbackQuery, scope: fallbackScope) else {
+        let candidates: [WebImageCandidate]
+        do {
+            try Task.checkCancellation()
+            candidates = try await discovery.searchImages(query: fallbackQuery, scope: fallbackScope)
+        } catch {
             return nil
         }
-        for candidate in candidates.prefix(3) {
-            if let ref = try? await discovery.downloadAndIngest(
-                candidate,
-                into: vault,
-                encryptionKey: encryptionKey
-            ) {
-                return ref
+
+        for candidate in candidates.prefix(2) {
+            guard !Task.isCancelled, Date() < deadline else { return nil }
+            do {
+                try Task.checkCancellation()
+                return try await discovery.downloadAndIngest(
+                    candidate,
+                    into: vault,
+                    encryptionKey: encryptionKey
+                )
+            } catch is CancellationError {
+                return nil
+            } catch {
+                if Task.isCancelled { return nil }
             }
         }
         return nil
@@ -353,7 +597,7 @@ public struct CatalogService: Sendable {
         req.timeoutInterval = 8
         req.setValue("Curio/2.8 (https://curiodb.app; macOS Collection Manager)", forHTTPHeaderField: "User-Agent")
 
-        let (data, _) = try await NetworkBoundaryGuard.secureFetch(request: req, policy: policy, timeoutInterval: 8)
+        let data = try await fetchValidatedCatalogData(request: req, providerName: "OpenLibrary", timeoutInterval: 8)
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let docs = root["docs"] as? [[String: Any]] else { return [] }
 
@@ -401,7 +645,7 @@ public struct CatalogService: Sendable {
         req.timeoutInterval = 7
         req.setValue("Curio/2.8 (https://curiodb.app; Native Collection Manager)", forHTTPHeaderField: "User-Agent")
 
-        let (data, _) = try await NetworkBoundaryGuard.secureFetch(request: req, policy: policy, timeoutInterval: 7)
+        let data = try await fetchValidatedCatalogData(request: req, providerName: "Apple Books", timeoutInterval: 7)
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let results = root["results"] as? [[String: Any]] else { return [] }
 
@@ -566,7 +810,7 @@ public struct CatalogService: Sendable {
             .joined(separator: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleaned.isEmpty,
-              let encoded = cleaned.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
+              let encoded = Self.encodeRFC3986QueryComponent(cleaned),
               let url = URL(string: "https://v3.sg.media-imdb.com/suggestion/x/\(encoded).json") else {
             return []
         }
@@ -575,7 +819,7 @@ public struct CatalogService: Sendable {
         req.timeoutInterval = 8
         req.setValue("Curio/2.8 (https://curiodb.app; Native Collection Database)", forHTTPHeaderField: "User-Agent")
 
-        let (data, _) = try await NetworkBoundaryGuard.secureFetch(request: req, policy: policy, timeoutInterval: 8)
+        let data = try await fetchValidatedCatalogData(request: req, providerName: "IMDb", timeoutInterval: 8)
         return try Self.parseIMDbSuggestionData(data, gamesOnly: gamesOnly)
     }
 
@@ -592,7 +836,7 @@ public struct CatalogService: Sendable {
         req.timeoutInterval = 8
         req.setValue("Curio/2.8 (https://curiodb.app; Native Collection Database)", forHTTPHeaderField: "User-Agent")
 
-        let (data, _) = try await NetworkBoundaryGuard.secureFetch(request: req, policy: policy, timeoutInterval: 8)
+        let data = try await fetchValidatedCatalogData(request: req, providerName: providerLabel, timeoutInterval: 8)
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let results = root["results"] as? [[String: Any]] else { return [] }
 
@@ -643,7 +887,7 @@ public struct CatalogService: Sendable {
         req.timeoutInterval = 8
         req.setValue("Curio/2.8 (https://curiodb.app)", forHTTPHeaderField: "User-Agent")
 
-        let (data, _) = try await NetworkBoundaryGuard.secureFetch(request: req, policy: policy, timeoutInterval: 8)
+        let data = try await fetchValidatedCatalogData(request: req, providerName: "MusicBrainz", timeoutInterval: 8)
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let releases = root["releases"] as? [[String: Any]] else { return [] }
 
@@ -690,7 +934,7 @@ public struct CatalogService: Sendable {
         req.timeoutInterval = 8
         req.setValue("Curio/2.8 (https://curiodb.app; macOS Collection Manager)", forHTTPHeaderField: "User-Agent")
 
-        let (data, _) = try await NetworkBoundaryGuard.secureFetch(request: req, policy: policy, timeoutInterval: 8)
+        let data = try await fetchValidatedCatalogData(request: req, providerName: "Wikipedia", timeoutInterval: 8)
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let qObj = root["query"] as? [String: Any],
               let pages = qObj["pages"] as? [String: [String: Any]] else { return [] }
@@ -720,14 +964,26 @@ public struct CatalogService: Sendable {
     private func searchTMDB(
         query: String,
         tokenOrKey: String?,
-        workerProxyBaseURL: URL? = nil
+        workerProxyBaseURL: URL? = nil,
+        workerBearerToken: String? = nil
     ) async throws -> [CatalogSearchItem] {
         let req: URLRequest = try {
             if let proxy = workerProxyBaseURL, (tokenOrKey == nil || tokenOrKey?.isEmpty == true) {
                 var comps = URLComponents(url: proxy.appendingPathComponent("tmdb/search"), resolvingAgainstBaseURL: false)!
                 comps.queryItems = [URLQueryItem(name: "query", value: query)]
                 guard let u = comps.url else { throw CurioSecurityError.unsafeURL("Invalid TMDB proxy URL.") }
-                return URLRequest(url: u)
+                var r = URLRequest(url: u)
+                r.setValue("application/json", forHTTPHeaderField: "Accept")
+                r.setValue("1", forHTTPHeaderField: "X-Curio-Client")
+                if let rawBearer = workerBearerToken?.trimmingCharacters(in: .whitespacesAndNewlines), !rawBearer.isEmpty {
+                    let clean = rawBearer.lowercased().hasPrefix("bearer ")
+                        ? String(rawBearer.dropFirst(7)).trimmingCharacters(in: .whitespacesAndNewlines)
+                        : rawBearer
+                    if !clean.isEmpty {
+                        r.setValue("Bearer \(clean)", forHTTPHeaderField: "Authorization")
+                    }
+                }
+                return r
             }
             guard let tokenOrKey, !tokenOrKey.isEmpty else {
                 throw CurioSecurityError.providerDisabled("TMDB")
@@ -747,7 +1003,7 @@ public struct CatalogService: Sendable {
             return r
         }()
 
-        let (data, _) = try await NetworkBoundaryGuard.secureFetch(request: req, policy: policy)
+        let data = try await fetchValidatedCatalogData(request: req, providerName: "TMDB", timeoutInterval: 10)
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let results = root["results"] as? [[String: Any]] else { return [] }
 
@@ -788,7 +1044,7 @@ public struct CatalogService: Sendable {
         req.setValue("Discogs token=\(token)", forHTTPHeaderField: "Authorization")
         req.setValue("Curio/2.8", forHTTPHeaderField: "User-Agent")
 
-        let (data, _) = try await NetworkBoundaryGuard.secureFetch(request: req, policy: policy)
+        let data = try await fetchValidatedCatalogData(request: req, providerName: "Discogs", timeoutInterval: 10)
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let results = root["results"] as? [[String: Any]] else { return [] }
 
@@ -825,7 +1081,7 @@ public struct CatalogService: Sendable {
             URLQueryItem(name: "key", value: apiKey)
         ]
         guard let url = comps.url else { return [] }
-        let (data, _) = try await NetworkBoundaryGuard.secureFetch(request: URLRequest(url: url), policy: policy)
+        let data = try await fetchValidatedCatalogData(request: URLRequest(url: url), providerName: "Google Books", timeoutInterval: 10)
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let items = root["items"] as? [[String: Any]] else { return [] }
 
@@ -860,18 +1116,28 @@ public struct CatalogService: Sendable {
 
     // MARK: - Declarative Custom HTTPS JSON Connector (Zero `eval()`)
 
+    public static let strictRFC3986UnreservedCharacters: CharacterSet = {
+        var cs = CharacterSet.alphanumerics
+        cs.insert(charactersIn: "-._~")
+        return cs
+    }()
+
+    public static func encodeRFC3986QueryComponent(_ raw: String) -> String? {
+        raw.addingPercentEncoding(withAllowedCharacters: strictRFC3986UnreservedCharacters)
+    }
+
     public func searchDeclarativeCustomREST(
         query: String,
         config: CustomRESTCatalogConfig
     ) async throws -> [CatalogSearchItem] {
-        guard let encodedQuery = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else {
+        guard let encodedQuery = Self.encodeRFC3986QueryComponent(query) else {
             return []
         }
         let expanded = config.endpointTemplate.replacingOccurrences(of: "{{query}}", with: encodedQuery)
         guard let url = URL(string: expanded) else {
             throw CurioSecurityError.unsafeURL("Malformed custom endpoint URL.")
         }
-        let (data, _) = try await NetworkBoundaryGuard.secureFetch(request: URLRequest(url: url), policy: policy)
+        let data = try await fetchValidatedCatalogData(request: URLRequest(url: url), providerName: config.name, timeoutInterval: 10)
         let json = try JSONSerialization.jsonObject(with: data)
 
         let rawItems: [Any]
@@ -943,6 +1209,119 @@ public struct CatalogService: Sendable {
         title
             .lowercased()
             .replacingOccurrences(of: "[^a-z0-9]", with: "", options: .regularExpression)
+    }
+
+    internal static func parseRetryAfterDelaySeconds(from response: HTTPURLResponse, defaultDelay: TimeInterval = 0.5) -> TimeInterval {
+        guard let raw = response.value(forHTTPHeaderField: "Retry-After")?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !raw.isEmpty else {
+            return defaultDelay
+        }
+        if let secs = Double(raw), secs.isFinite {
+            return min(max(secs, 0.2), 3.0)
+        }
+        let fmt = DateFormatter()
+        fmt.locale = Locale(identifier: "en_US_POSIX")
+        fmt.timeZone = TimeZone(secondsFromGMT: 0)
+        fmt.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"
+        if let retryDate = fmt.date(from: raw) {
+            return min(max(retryDate.timeIntervalSinceNow, 0.2), 3.0)
+        }
+        return defaultDelay
+    }
+
+    internal static func makeCatalogHTTPError(providerName: String, statusCode: Int) -> NSError {
+        let message: String
+        switch statusCode {
+        case 401, 403:
+            message = "\(providerName) rejected the configured API key or authorization (HTTP \(statusCode))."
+        case 429:
+            message = "\(providerName) rate limit reached (HTTP 429). Try again shortly."
+        default:
+            message = "\(providerName) returned HTTP \(statusCode)."
+        }
+        return NSError(
+            domain: "CurioCatalog",
+            code: statusCode,
+            userInfo: [NSLocalizedDescriptionKey: message]
+        )
+    }
+
+    private func fetchValidatedCatalogData(
+        request: URLRequest,
+        providerName: String = "Catalog endpoint",
+        timeoutInterval: TimeInterval = 8
+    ) async throws -> Data {
+        try Task.checkCancellation()
+        let (firstData, firstHTTP) = try await NetworkBoundaryGuard.secureFetch(
+            request: request,
+            policy: policy,
+            timeoutInterval: timeoutInterval
+        )
+        if (200..<300).contains(firstHTTP.statusCode) {
+            return firstData
+        }
+        if firstHTTP.statusCode == 429 || firstHTTP.statusCode == 503 {
+            try Task.checkCancellation()
+            let boundedSeconds = Self.parseRetryAfterDelaySeconds(from: firstHTTP, defaultDelay: 0.45)
+            try await Task.sleep(nanoseconds: UInt64(boundedSeconds * 1_000_000_000))
+            try Task.checkCancellation()
+            let (retryData, retryHTTP) = try await NetworkBoundaryGuard.secureFetch(
+                request: request,
+                policy: policy,
+                timeoutInterval: timeoutInterval
+            )
+            if (200..<300).contains(retryHTTP.statusCode) {
+                return retryData
+            }
+            throw Self.makeCatalogHTTPError(providerName: providerName, statusCode: retryHTTP.statusCode)
+        }
+        throw Self.makeCatalogHTTPError(providerName: providerName, statusCode: firstHTTP.statusCode)
+    }
+
+    private static func mergeLocalAndLiveResults(
+        primary: [CatalogSearchItem],
+        secondary: [CatalogSearchItem],
+        limit: Int
+    ) -> [CatalogSearchItem] {
+        if primary.isEmpty { return Array(secondary.prefix(limit)) }
+        if secondary.isEmpty { return Array(primary.prefix(limit)) }
+
+        var merged: [CatalogSearchItem] = []
+        var indexByKey: [String: Int] = [:]
+
+        for item in primary + secondary {
+            let idKey = item.identifierCode.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let titleKey = normalizeLookupKey(item.title)
+            let compositeKey = !idKey.isEmpty ? "id:\(idKey)" : "t:\(titleKey)"
+            guard !titleKey.isEmpty else { continue }
+
+            if let idx = indexByKey[compositeKey] ?? indexByKey["t:\(titleKey)"] {
+                if merged[idx].artworkURL == nil, let art = item.artworkURL {
+                    merged[idx].artworkURL = art
+                }
+                if merged[idx].creator.isEmpty && !item.creator.isEmpty {
+                    merged[idx].creator = item.creator
+                }
+                if merged[idx].summary.isEmpty && !item.summary.isEmpty {
+                    merged[idx].summary = item.summary
+                }
+                if merged[idx].year == nil, let yr = item.year {
+                    merged[idx].year = yr
+                }
+                if merged[idx].identifierCode.isEmpty && !item.identifierCode.isEmpty {
+                    merged[idx].identifierCode = item.identifierCode
+                }
+                if merged[idx].numericMetric == nil, let m = item.numericMetric {
+                    merged[idx].numericMetric = m
+                }
+            } else {
+                let newIdx = merged.count
+                merged.append(item)
+                indexByKey[compositeKey] = newIdx
+                indexByKey["t:\(titleKey)"] = newIdx
+            }
+        }
+        return Array(merged.prefix(limit))
     }
 
     private static func deduplicateCatalogItems(_ items: [CatalogSearchItem]) -> [CatalogSearchItem] {

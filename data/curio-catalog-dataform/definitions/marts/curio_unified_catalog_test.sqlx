@@ -1,0 +1,124 @@
+config {
+  type: "test",
+  dataset: "curio_unified_catalog"
+}
+
+input "stg_imdb_catalog" {
+  SELECT
+    'tt0133093' AS id,
+    'moviesAndTV' AS category,
+    'Curio Pack · IMDb Film' AS provider_name,
+    'The Matrix' AS title,
+    'Lana Wachowski' AS creator,
+    1999 AS year,
+    'Action' AS genre,
+    'IMDb 8.7/10 (2100K votes) · Action, Sci-Fi · 136 min' AS summary,
+    'tt0133093' AS identifier_code,
+    136 AS numeric_metric,
+    CAST(NULL AS FLOAT64) AS price,
+    'https://www.imdb.com/title/tt0133093/' AS external_url,
+    CAST(NULL AS STRING) AS artwork_url,
+    8.68 AS popularity_score
+  UNION ALL
+  SELECT
+    'tt0133093' AS id,
+    'moviesAndTV' AS category,
+    'Curio Pack · IMDb Film' AS provider_name,
+    'The Matrix' AS title,
+    'Lana Wachowski' AS creator,
+    1999 AS year,
+    'Action' AS genre,
+    'Duplicate lower-score row that must be deduplicated' AS summary,
+    'tt0133093' AS identifier_code,
+    136 AS numeric_metric,
+    CAST(NULL AS FLOAT64) AS price,
+    'https://www.imdb.com/title/tt0133093/' AS external_url,
+    CAST(NULL AS STRING) AS artwork_url,
+    7.10 AS popularity_score
+}
+
+input "stg_met_catalog" {
+  SELECT
+    'met-436535' AS id,
+    'generalWiki' AS category,
+    'Curio Pack · The Met' AS provider_name,
+    'Wheat Field with Cypresses' AS title,
+    'Vincent van Gogh' AS creator,
+    1889 AS year,
+    'Paintings' AS genre,
+    'Oil on canvas · European Paintings' AS summary,
+    '1993.132' AS identifier_code,
+    CAST(NULL AS INT64) AS numeric_metric,
+    CAST(NULL AS FLOAT64) AS price,
+    'https://www.metmuseum.org/art/collection/search/436535' AS external_url,
+    'https://images.metmuseum.org/CRDImages/ep/original/DT1567.jpg' AS artwork_url,
+    9.5 AS popularity_score
+}
+
+input "stg_security_advisories_catalog" {
+  SELECT
+    'adv-CVE-2021-44228' AS id,
+    'generalWiki' AS category,
+    'Curio Pack · OSV / CVE' AS provider_name,
+    'CVE-2021-44228 — Apache Log4j2 JNDI Remote Code Execution' AS title,
+    'MAVEN:org.apache.logging.log4j:log4j-core' AS creator,
+    2021 AS year,
+    'CRITICAL (CVSS 10.0)' AS genre,
+    'Remote code execution via JNDI lookup in log messages.' AS summary,
+    'CVE-2021-44228' AS identifier_code,
+    100 AS numeric_metric,
+    CAST(NULL AS FLOAT64) AS price,
+    'https://osv.dev/vulnerability/GHSA-jfh8-c2jp-5v3q' AS external_url,
+    CAST(NULL AS STRING) AS artwork_url,
+    10.0 AS popularity_score
+}
+
+SELECT * FROM (
+  SELECT
+    'adv-CVE-2021-44228' AS id,
+    'generalWiki' AS category,
+    'Curio Pack · OSV / CVE' AS provider_name,
+    'CVE-2021-44228 — Apache Log4j2 JNDI Remote Code Execution' AS title,
+    'MAVEN:org.apache.logging.log4j:log4j-core' AS creator,
+    2021 AS year,
+    'CRITICAL (CVSS 10.0)' AS genre,
+    'Remote code execution via JNDI lookup in log messages.' AS summary,
+    'CVE-2021-44228' AS identifier_code,
+    100 AS numeric_metric,
+    CAST(NULL AS FLOAT64) AS price,
+    'https://osv.dev/vulnerability/GHSA-jfh8-c2jp-5v3q' AS external_url,
+    CAST(NULL AS STRING) AS artwork_url,
+    10.0 AS popularity_score
+  UNION ALL
+  SELECT
+    'met-436535' AS id,
+    'generalWiki' AS category,
+    'Curio Pack · The Met' AS provider_name,
+    'Wheat Field with Cypresses' AS title,
+    'Vincent van Gogh' AS creator,
+    1889 AS year,
+    'Paintings' AS genre,
+    'Oil on canvas · European Paintings' AS summary,
+    '1993.132' AS identifier_code,
+    CAST(NULL AS INT64) AS numeric_metric,
+    CAST(NULL AS FLOAT64) AS price,
+    'https://www.metmuseum.org/art/collection/search/436535' AS external_url,
+    'https://images.metmuseum.org/CRDImages/ep/original/DT1567.jpg' AS artwork_url,
+    9.5 AS popularity_score
+  UNION ALL
+  SELECT
+    'tt0133093' AS id,
+    'moviesAndTV' AS category,
+    'Curio Pack · IMDb Film' AS provider_name,
+    'The Matrix' AS title,
+    'Lana Wachowski' AS creator,
+    1999 AS year,
+    'Action' AS genre,
+    'IMDb 8.7/10 (2100K votes) · Action, Sci-Fi · 136 min' AS summary,
+    'tt0133093' AS identifier_code,
+    136 AS numeric_metric,
+    CAST(NULL AS FLOAT64) AS price,
+    'https://www.imdb.com/title/tt0133093/' AS external_url,
+    CAST(NULL AS STRING) AS artwork_url,
+    8.68 AS popularity_score
+) ORDER BY id

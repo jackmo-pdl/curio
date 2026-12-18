@@ -1,0 +1,529 @@
+{
+  "collections" : [
+    {
+      "accentHex" : "#D97706",
+      "documentCount" : 10,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/7A974E91-FD25-4AFC-AF42-58881A991527\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/7A974E91-FD25-4AFC-AF42-58881A991527\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/7A974E91-FD25-4AFC-AF42-58881A991527\/tsv",
+        "upsert" : "\/api\/v1\/collections\/7A974E91-FD25-4AFC-AF42-58881A991527\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Item Name"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "image",
+          "name" : "Asset Photo"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "select",
+          "name" : "Category"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "documentReference",
+          "name" : "Room"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "text",
+          "name" : "Maker \/ Brand"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "text",
+          "name" : "Serial \/ Model Barcode"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "date",
+          "name" : "Purchase Date"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "integer",
+          "name" : "Warranty Months"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "Warranty Countdown"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "group",
+          "name" : "Dimensions (W×D×H in)"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "currency",
+          "name" : "Replacement Value"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "multilineText",
+          "name" : "Receipt & Care Notes"
+        }
+      ],
+      "icon" : "house.fill",
+      "id" : "7A974E91-FD25-4AFC-AF42-58881A991527",
+      "name" : "Home Assets & Warranties"
+    },
+    {
+      "accentHex" : "#0D9488",
+      "documentCount" : 5,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/64E10090-3CBA-4D47-AB03-A20A429BD596\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/64E10090-3CBA-4D47-AB03-A20A429BD596\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/64E10090-3CBA-4D47-AB03-A20A429BD596\/tsv",
+        "upsert" : "\/api\/v1\/collections\/64E10090-3CBA-4D47-AB03-A20A429BD596\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Room Name"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "image",
+          "name" : "Interior Photo"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "select",
+          "name" : "Floor Level"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "text",
+          "name" : "Wall Paint Name"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "color",
+          "name" : "Wall Swatch"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "select",
+          "name" : "Sheen"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "inverseRelationship",
+          "name" : "Room Assets"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "summary",
+          "name" : "Room Insured Total"
+        }
+      ],
+      "icon" : "paintbrush.pointed.fill",
+      "id" : "64E10090-3CBA-4D47-AB03-A20A429BD596",
+      "name" : "Rooms & Paint Swatches"
+    },
+    {
+      "accentHex" : "#DB2777",
+      "documentCount" : 8,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/FC4DAEA4-4E13-4372-AFBB-7E8D4A69BCC7\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/FC4DAEA4-4E13-4372-AFBB-7E8D4A69BCC7\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/FC4DAEA4-4E13-4372-AFBB-7E8D4A69BCC7\/tsv",
+        "upsert" : "\/api\/v1\/collections\/FC4DAEA4-4E13-4372-AFBB-7E8D4A69BCC7\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Friend \/ Household"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "image",
+          "name" : "Hospitality Photo"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "select",
+          "name" : "Circle"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "multiSelect",
+          "name" : "Dietary & Allergies"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "text",
+          "name" : "Signature Drink"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "group",
+          "name" : "Household & Kids"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "date",
+          "name" : "Birthday"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "Birthday Countdown"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "inverseRelationship",
+          "name" : "Past Dinners"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "Menus Already Served"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "multilineText",
+          "name" : "Hosting Notes"
+        }
+      ],
+      "icon" : "person.2.fill",
+      "id" : "FC4DAEA4-4E13-4372-AFBB-7E8D4A69BCC7",
+      "name" : "People & Hosting CRM"
+    },
+    {
+      "accentHex" : "#EA580C",
+      "documentCount" : 5,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/0009BA35-671D-4ED7-9729-CF907A660582\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/0009BA35-671D-4ED7-9729-CF907A660582\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/0009BA35-671D-4ED7-9729-CF907A660582\/tsv",
+        "upsert" : "\/api\/v1\/collections\/0009BA35-671D-4ED7-9729-CF907A660582\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Occasion"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "image",
+          "name" : "Menu Photo"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "date",
+          "name" : "Hosted Date"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "text",
+          "name" : "Hero Dish"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "text",
+          "name" : "Dessert & Wine Pairing"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "documents",
+          "name" : "Guests"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "Households Seated"
+        }
+      ],
+      "icon" : "fork.knife",
+      "id" : "0009BA35-671D-4ED7-9729-CF907A660582",
+      "name" : "Dinner Parties & Menus"
+    },
+    {
+      "accentHex" : "#2563EB",
+      "documentCount" : 10,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/479AC919-76E3-4745-A069-7D8BC7FD7C12\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/479AC919-76E3-4745-A069-7D8BC7FD7C12\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/479AC919-76E3-4745-A069-7D8BC7FD7C12\/tsv",
+        "upsert" : "\/api\/v1\/collections\/479AC919-76E3-4745-A069-7D8BC7FD7C12\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Service"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "image",
+          "name" : "Brand Logo"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "select",
+          "name" : "Category"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "currency",
+          "name" : "Amount"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "select",
+          "name" : "Cycle"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "date",
+          "name" : "Start Date"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "Monthly Equivalent"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "Annualized Spend"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "Next Renewal"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "text",
+          "name" : "Autopay Card"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "url",
+          "name" : "Manage URL"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "checkbox",
+          "name" : "Family Shared"
+        }
+      ],
+      "icon" : "creditcard.fill",
+      "id" : "479AC919-76E3-4745-A069-7D8BC7FD7C12",
+      "name" : "Household Subscriptions & Bills"
+    },
+    {
+      "accentHex" : "#9F1239",
+      "documentCount" : 8,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/089C6F13-04FC-4FB1-ABFC-81F591993E5D\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/089C6F13-04FC-4FB1-ABFC-81F591993E5D\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/089C6F13-04FC-4FB1-ABFC-81F591993E5D\/tsv",
+        "upsert" : "\/api\/v1\/collections\/089C6F13-04FC-4FB1-ABFC-81F591993E5D\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Wine & Vintage"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "image",
+          "name" : "Bottle Photo"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "select",
+          "name" : "Appellation"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "text",
+          "name" : "Bin Slot"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "integer",
+          "name" : "Bottles On Hand"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "integer",
+          "name" : "Drink From"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "integer",
+          "name" : "Drink By"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "Window Status"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "currency",
+          "name" : "Bottle Value"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "Cellar Position"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "rating",
+          "name" : "Tasting Rating"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "multilineText",
+          "name" : "Tasting & Decant Notes"
+        }
+      ],
+      "icon" : "wineglass.fill",
+      "id" : "089C6F13-04FC-4FB1-ABFC-81F591993E5D",
+      "name" : "Basement Wine Cellar"
+    },
+    {
+      "accentHex" : "#7C3AED",
+      "documentCount" : 6,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/7A99110E-7A20-43C2-A4BB-9A08DA917257\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/7A99110E-7A20-43C2-A4BB-9A08DA917257\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/7A99110E-7A20-43C2-A4BB-9A08DA917257\/tsv",
+        "upsert" : "\/api\/v1\/collections\/7A99110E-7A20-43C2-A4BB-9A08DA917257\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "NPC & Epithet"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "image",
+          "name" : "Emblem \/ Relic"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "select",
+          "name" : "Faction"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "select",
+          "name" : "Disposition"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "integer",
+          "name" : "Armor Class"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "integer",
+          "name" : "Hit Points"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "text",
+          "name" : "Voice & Mannerism"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "group",
+          "name" : "Quest Hooks"
+        }
+      ],
+      "icon" : "dice.fill",
+      "id" : "7A99110E-7A20-43C2-A4BB-9A08DA917257",
+      "name" : "TTRPG Campaign NPCs"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+config {
+  type: "declaration",
+  database: "bigquery-public-data",
+  schema: "the_met",
+  name: "objects",
+  description: "The Metropolitan Museum of Art public open-access collection object metadata."
+}

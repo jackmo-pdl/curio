@@ -62,7 +62,7 @@ public enum CurioExampleShowcase {
             bitsPerComponent: 8,
             bytesPerRow: width * 4,
             space: colorSpace,
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
         ) else {
             return nil
         }
@@ -92,16 +92,19 @@ public enum CurioExampleShowcase {
         ctx.fillEllipse(in: CGRect(x: w * 0.52, y: h * 0.34, width: w * 0.62, height: w * 0.62))
         ctx.restoreGState()
 
+        let safeInsetX: CGFloat = 48
+        let rightMotifInset: CGFloat = 44
+
         switch motif {
         case .vinyl:
-            let discSize = min(w, h) * 0.64
-            let discRect = CGRect(x: w - discSize - 26, y: (h - discRectOffset(h, discSize)), width: discSize, height: discSize)
+            let discSize = min(w, h) * 0.56
+            let discRect = CGRect(x: w - discSize - rightMotifInset, y: (h - discRectOffset(h, discSize)), width: discSize, height: discSize)
             ctx.setFillColor(CGColor(srgbRed: 0.08, green: 0.09, blue: 0.12, alpha: 0.82))
             ctx.fillEllipse(in: discRect)
             ctx.setStrokeColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.16))
             ctx.setLineWidth(1.5)
-            ctx.strokeEllipse(in: discRect.insetBy(dx: 14, dy: 14))
-            ctx.strokeEllipse(in: discRect.insetBy(dx: 28, dy: 28))
+            ctx.strokeEllipse(in: discRect.insetBy(dx: 12, dy: 12))
+            ctx.strokeEllipse(in: discRect.insetBy(dx: 24, dy: 24))
             let labelRect = discRect.insetBy(dx: discSize * 0.33, dy: discSize * 0.33)
             ctx.setFillColor(CGColor(srgbRed: r1, green: g1, blue: b1, alpha: 0.95))
             ctx.fillEllipse(in: labelRect)
@@ -110,8 +113,8 @@ public enum CurioExampleShowcase {
             ctx.fillEllipse(in: holeRect)
 
         case .plate:
-            let plateSize = min(w, h) * 0.60
-            let plateRect = CGRect(x: w - plateSize - 28, y: (h - plateSize) * 0.5, width: plateSize, height: plateSize)
+            let plateSize = min(w, h) * 0.52
+            let plateRect = CGRect(x: w - plateSize - rightMotifInset, y: (h - plateSize) * 0.5, width: plateSize, height: plateSize)
             ctx.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.22))
             ctx.fillEllipse(in: plateRect)
             ctx.setStrokeColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.48))
@@ -119,8 +122,8 @@ public enum CurioExampleShowcase {
             ctx.strokeEllipse(in: plateRect.insetBy(dx: 10, dy: 10))
 
         case .badge, .monogram:
-            let boxSize = min(w, h) * 0.42
-            let boxRect = CGRect(x: 26, y: h - boxSize - 26, width: boxSize, height: boxSize)
+            let boxSize = min(w, h) * 0.40
+            let boxRect = CGRect(x: safeInsetX, y: h - boxSize - 26, width: boxSize, height: boxSize)
             let path = CGPath(roundedRect: boxRect, cornerWidth: 24, cornerHeight: 24, transform: nil)
             ctx.addPath(path)
             ctx.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.20))
@@ -131,22 +134,22 @@ public enum CurioExampleShowcase {
             ctx.strokePath()
         }
 
-        // Draw crisp CoreText typography
+        // Draw crisp CoreText typography within square/portrait safe margins
         drawText(
             badgeText,
             in: ctx,
-            fontSize: motif == .badge || motif == .monogram ? 34 : 28,
+            fontSize: motif == .badge || motif == .monogram ? 32 : 26,
             bold: true,
             alpha: 0.98,
-            origin: CGPoint(x: 28, y: motif == .badge || motif == .monogram ? 64 : h - 68)
+            origin: CGPoint(x: safeInsetX, y: motif == .badge || motif == .monogram ? 64 : h - 68)
         )
         drawText(
             captionText.uppercased(),
             in: ctx,
-            fontSize: 13,
+            fontSize: 12.5,
             bold: true,
             alpha: 0.82,
-            origin: CGPoint(x: 28, y: 28)
+            origin: CGPoint(x: safeInsetX, y: 28)
         )
 
         guard let cgImage = ctx.makeImage() else { return nil }
@@ -846,7 +849,9 @@ public enum CurioExampleShowcase {
             groupingMode: .sections,
             sortOrder: startingSortOrder + 2,
             createdAt: baseDate,
-            updatedAt: baseDate
+            updatedAt: baseDate,
+            browsingMode: .gallery,
+            galleryCardStyle: .pillOverlay
         )
 
         let oTitle = FieldDefinition(
@@ -954,6 +959,20 @@ public enum CurioExampleShowcase {
                 multipleLinesInList: true
             )
         )
+        let oBarcode = FieldDefinition(
+            id: id("F2030000-0000-4000-8000-000000000010"),
+            collectionID: objectsColID,
+            name: "Catalog Barcode / Asset Tag",
+            kind: .barcode,
+            sortOrder: 9,
+            showInTable: false,
+            showInCard: false,
+            configuration: FieldConfiguration(
+                hideIfEmptyInList: true,
+                barcodeSymbology: .auto,
+                barcodeDisplaySize: .standard
+            )
+        )
 
         let mediaInRainbows = makeMedia(vault: mediaVault, filename: "obj-in-rainbows.png", primaryHex: "#E05A47", secondaryHex: "#1E1B4B", badgeText: "45 RPM", captionText: "In Rainbows Discbox", motif: .vinyl)
         let mediaBraun = makeMedia(vault: mediaVault, filename: "obj-braun-tp1.png", primaryHex: "#64748B", secondaryHex: "#1E293B", badgeText: "TP 1", captionText: "Braun Frankfurt 1959", motif: .vinyl)
@@ -975,7 +994,8 @@ public enum CurioExampleShowcase {
                 oDims.id: .group([.decimal(12.6), .decimal(12.6), .decimal(0.9)]),
                 oYear.id: .integer(2007),
                 oValue.id: .decimal(340.00),
-                oNotes.id: .text("Heavyweight 2×12\" 45 RPM pressing housed in clothbound lyric slipcase; acquired in London.")
+                oNotes.id: .text("Heavyweight 2×12\" 45 RPM pressing housed in clothbound lyric slipcase; acquired in London."),
+                oBarcode.id: .text("0634904032418")
             ]
         )
         let objDoc2 = DocumentRecord(
@@ -992,7 +1012,8 @@ public enum CurioExampleShowcase {
                 oDims.id: .group([.decimal(9.3), .decimal(6.1), .decimal(2.1)]),
                 oYear.id: .integer(1959),
                 oValue.id: .decimal(1850.00),
-                oNotes.id: .text("Anodized aluminum chassis with natural cowhide carry strap; serviced cartridge and capacitor recap in 2024.")
+                oNotes.id: .text("Anodized aluminum chassis with natural cowhide carry strap; serviced cartridge and capacitor recap in 2024."),
+                oBarcode.id: .text("BRAUN-TP1-1959")
             ]
         )
         let objDoc3 = DocumentRecord(
@@ -1171,15 +1192,15 @@ public enum CurioExampleShowcase {
             createdAt: baseDate.addingTimeInterval(-5000),
             updatedAt: baseDate.addingTimeInterval(-5000),
             values: [
-                vAccount.id: .text("Stripe Production Merchant"),
+                vAccount.id: .text("App Store Connect"),
                 vEmail.id: .text("finance@northstarstudio.example"),
-                vURL.id: .text("https://dashboard.stripe.com"),
-                vSecret.id: makeEncrypted("rk_example_demo_51P9mK8vQ2wXz", fieldID: vSecret.id),
+                vURL.id: .text("https://appstoreconnect.apple.com"),
+                vSecret.id: makeEncrypted("asc_example_demo_51P9mK8vQ2wXz", fieldID: vSecret.id),
                 vHardware2FA.id: .boolean(true),
                 vRecoveryGroup.id: .group([
-                    makeEncrypted("STRP-4012-7789", fieldID: vRecoveryGroup.id)
+                    makeEncrypted("APPL-4012-7789", fieldID: vRecoveryGroup.id)
                 ]),
-                vNotes.id: .text("Read-only restricted webhook verification secret; primary owner hardware passkey stored in studio safe.")
+                vNotes.id: .text("Read-only App Store Connect API token; primary owner hardware passkey stored in studio safe.")
             ]
         )
         let vaultDoc3 = DocumentRecord(
@@ -1355,15 +1376,28 @@ public enum CurioExampleShowcase {
             name: "Website",
             kind: .url,
             sortOrder: 6,
-            showInTable: false,
-            configuration: FieldConfiguration(addDividerAfter: true)
+            showInTable: false
+        )
+        let cHeadquarters = FieldDefinition(
+            id: id("F2050000-0000-4000-8000-000000000012"),
+            collectionID: clientsColID,
+            name: "Headquarters",
+            kind: .address,
+            sortOrder: 7,
+            showInTable: true,
+            configuration: FieldConfiguration(
+                addDividerAfter: true,
+                showCaptionInList: false,
+                documentMapDisplay: .small,
+                collectionMapDisplay: .small
+            )
         )
         let cEngagementsBacklink = FieldDefinition(
             id: id("F2050000-0000-4000-8000-000000000008"),
             collectionID: clientsColID,
             name: "Linked Engagements",
             kind: .inverseRelationship,
-            sortOrder: 7,
+            sortOrder: 8,
             showInTable: false,
             configuration: FieldConfiguration(
                 inverseSourceCollectionID: projectsColID,
@@ -1737,7 +1771,15 @@ public enum CurioExampleShowcase {
                 cBrandColor.id: .color("#4F46E5"),
                 cEmail.id: .text("studio@meridianarch.example"),
                 cPhone.id: .text("+1 (415) 890-2410"),
-                cWebsite.id: .text("https://meridianarch.example")
+                cWebsite.id: .text("https://meridianarch.example"),
+                cHeadquarters.id: .address(
+                    AddressFieldValue(
+                        address: "450 Sansome St, Suite 1100, San Francisco, CA 94111",
+                        label: "Meridian Embarcadero Studio",
+                        latitude: 37.7946,
+                        longitude: -122.4014
+                    )
+                )
             ]
         )
         let clientVespera = DocumentRecord(
@@ -1752,7 +1794,15 @@ public enum CurioExampleShowcase {
                 cBrandColor.id: .color("#0D9488"),
                 cEmail.id: .text("platform@vesperabio.example"),
                 cPhone.id: .text("+1 (617) 542-8830"),
-                cWebsite.id: .text("https://vesperabio.example")
+                cWebsite.id: .text("https://vesperabio.example"),
+                cHeadquarters.id: .address(
+                    AddressFieldValue(
+                        address: "300 Technology Square, Cambridge, MA 02139",
+                        label: "Kendall Square Campus",
+                        latitude: 42.3636,
+                        longitude: -71.0918
+                    )
+                )
             ]
         )
         let clientKanso = DocumentRecord(
@@ -1767,7 +1817,15 @@ public enum CurioExampleShowcase {
                 cBrandColor.id: .color("#D97706"),
                 cEmail.id: .text("hello@kansoliving.example"),
                 cPhone.id: .text("+1 (503) 718-3092"),
-                cWebsite.id: .text("https://kansoliving.example")
+                cWebsite.id: .text("https://kansoliving.example"),
+                cHeadquarters.id: .address(
+                    AddressFieldValue(
+                        address: "1120 NW Couch St, Portland, OR 97209",
+                        label: "Pearl District Showroom",
+                        latitude: 45.5236,
+                        longitude: -122.6824
+                    )
+                )
             ]
         )
         let clientSolstice = DocumentRecord(
@@ -1782,7 +1840,15 @@ public enum CurioExampleShowcase {
                 cBrandColor.id: .color("#0284C7"),
                 cEmail.id: .text("telemetry@solsticegrid.example"),
                 cPhone.id: .text("+1 (512) 604-9120"),
-                cWebsite.id: .text("https://solsticegrid.example")
+                cWebsite.id: .text("https://solsticegrid.example"),
+                cHeadquarters.id: .address(
+                    AddressFieldValue(
+                        address: "401 Congress Ave, Austin, TX 78701",
+                        label: "Solstice Grid Operations",
+                        latitude: 30.2666,
+                        longitude: -97.7429
+                    )
+                )
             ]
         )
 
@@ -2076,11 +2142,11 @@ public enum CurioExampleShowcase {
             // 2. Subscriptions & Bills
             sService, sIcon, sCategory, sAmount, sCycle, sAutoPay, sStartDate, sTrialEnds, sManageURL, sMonthlyCost, sAnnualSpend, sNextRenewal,
             // 3. Vinyl & Design Objects
-            oTitle, oArt, oMaker, oColor, oTags, oDims, oYear, oValue, oNotes,
+            oTitle, oArt, oMaker, oColor, oTags, oDims, oYear, oValue, oNotes, oBarcode,
             // 4. Logins & API Keys
             vAccount, vEmail, vURL, vSecret, vHardware2FA, vRecoveryGroup, vNotes, vCliSnippet,
             // 5. Client Accounts
-            cCompany, cLogo, cTier, cBrandColor, cEmail, cPhone, cWebsite, cEngagementsBacklink, cTotalContractRollup, cAvgHealthRollup, cStatusFormula,
+            cCompany, cLogo, cTier, cBrandColor, cEmail, cPhone, cWebsite, cHeadquarters, cEngagementsBacklink, cTotalContractRollup, cAvgHealthRollup, cStatusFormula,
             // 6. Projects & SOWs
             pName, pClientRef, pStage, pDeliverablesMulti, pCapabilities, pKickoff, pLaunch, pRate, pDiscount, pSignedSOW, pHealth, pReviewSignOff, pClientTierLookup, pHoursRollup, pCompletionRollup, pNetBudgetFormula, pDurationDaysFormula,
             // 7. Deliverables & Tasks

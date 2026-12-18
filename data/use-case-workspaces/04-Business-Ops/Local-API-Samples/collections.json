@@ -1,0 +1,481 @@
+{
+  "collections" : [
+    {
+      "accentHex" : "#4F46E5",
+      "documentCount" : 10,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/07A22206-FAC4-41E8-BA2C-AB31ABA34563\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/07A22206-FAC4-41E8-BA2C-AB31ABA34563\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/07A22206-FAC4-41E8-BA2C-AB31ABA34563\/tsv",
+        "upsert" : "\/api\/v1\/collections\/07A22206-FAC4-41E8-BA2C-AB31ABA34563\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Client Account"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "image",
+          "name" : "Brand Logo"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "select",
+          "name" : "Account Tier"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "email",
+          "name" : "Point of Contact"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "currency",
+          "name" : "Monthly Retainer"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "decimal",
+          "name" : "Included Hours Cap"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "inverseRelationship",
+          "name" : "Deliverables"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "summary",
+          "name" : "Logged Hours"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "Utilization %"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "Scope Guardrail"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "multilineText",
+          "name" : "Statement of Work Notes"
+        }
+      ],
+      "icon" : "briefcase.fill",
+      "id" : "07A22206-FAC4-41E8-BA2C-AB31ABA34563",
+      "name" : "Client Accounts & Retainers"
+    },
+    {
+      "accentHex" : "#0EA5E9",
+      "documentCount" : 16,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/6D770B86-EB91-44AD-856B-D51731EF83A2\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/6D770B86-EB91-44AD-856B-D51731EF83A2\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/6D770B86-EB91-44AD-856B-D51731EF83A2\/tsv",
+        "upsert" : "\/api\/v1\/collections\/6D770B86-EB91-44AD-856B-D51731EF83A2\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Deliverable"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "documentReference",
+          "name" : "Client Account"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "Sprint Summary"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "select",
+          "name" : "Stage"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "decimal",
+          "name" : "Hours Logged"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "timeInterval",
+          "name" : "Billable Timer"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "date",
+          "name" : "Target Ship Date"
+        }
+      ],
+      "icon" : "checklist",
+      "id" : "6D770B86-EB91-44AD-856B-D51731EF83A2",
+      "name" : "Deliverables & Sprints"
+    },
+    {
+      "accentHex" : "#DC2626",
+      "documentCount" : 9,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/0C67916A-D9A4-46C0-B27E-2F226349A2E1\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/0C67916A-D9A4-46C0-B27E-2F226349A2E1\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/0C67916A-D9A4-46C0-B27E-2F226349A2E1\/tsv",
+        "upsert" : "\/api\/v1\/collections\/0C67916A-D9A4-46C0-B27E-2F226349A2E1\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Equipment Item"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "image",
+          "name" : "Equipment Photo"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "text",
+          "name" : "Asset Serial"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "select",
+          "name" : "Country of Origin"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "decimal",
+          "name" : "Weight kg"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "currency",
+          "name" : "Carnet Value USD"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "checkbox",
+          "name" : "Wrapped & Latched"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "documentReference",
+          "name" : "Assigned Case"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "Case Airline Check"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "select",
+          "name" : "Ownership"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "text",
+          "name" : "Rental House & Return"
+        }
+      ],
+      "icon" : "video.fill",
+      "id" : "0C67916A-D9A4-46C0-B27E-2F226349A2E1",
+      "name" : "Cinema Camera & Carnet Kit"
+    },
+    {
+      "accentHex" : "#EA580C",
+      "documentCount" : 4,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/E498DAEB-8E96-476F-990B-FEE88009435D\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/E498DAEB-8E96-476F-990B-FEE88009435D\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/E498DAEB-8E96-476F-990B-FEE88009435D\/tsv",
+        "upsert" : "\/api\/v1\/collections\/E498DAEB-8E96-476F-990B-FEE88009435D\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Flight Case"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "image",
+          "name" : "Case Photo"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "decimal",
+          "name" : "Tare Weight kg"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "inverseRelationship",
+          "name" : "Packed Gear"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "summary",
+          "name" : "Payload Weight kg"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "Gross Airline Weight kg"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "Airline 50-lb Check"
+        }
+      ],
+      "icon" : "shippingbox.fill",
+      "id" : "E498DAEB-8E96-476F-990B-FEE88009435D",
+      "name" : "Pelican Flight Cases"
+    },
+    {
+      "accentHex" : "#B45309",
+      "documentCount" : 8,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/3B4149DE-26AE-40A0-9F55-01296C3B18E8\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/3B4149DE-26AE-40A0-9F55-01296C3B18E8\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/3B4149DE-26AE-40A0-9F55-01296C3B18E8\/tsv",
+        "upsert" : "\/api\/v1\/collections\/3B4149DE-26AE-40A0-9F55-01296C3B18E8\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Piece & SKU"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "image",
+          "name" : "Studio Photo"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "select",
+          "name" : "Metal Alloy"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "documents",
+          "name" : "Materials Bill"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "summary",
+          "name" : "Materials Cost"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "decimal",
+          "name" : "Bench Labor Hours"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "Total Unit COGS"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "currency",
+          "name" : "Retail Price"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "Gross Margin"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "group",
+          "name" : "Hallmark & GIA Lot Codes"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "currency",
+          "name" : "Wholesale Price"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "Lookbook Tagline"
+        }
+      ],
+      "icon" : "sparkles",
+      "id" : "3B4149DE-26AE-40A0-9F55-01296C3B18E8",
+      "name" : "Artisan Jewelry & COGS"
+    },
+    {
+      "accentHex" : "#0D9488",
+      "documentCount" : 8,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/91602EC7-3AC1-4EFF-9143-BFD88C681C2F\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/91602EC7-3AC1-4EFF-9143-BFD88C681C2F\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/91602EC7-3AC1-4EFF-9143-BFD88C681C2F\/tsv",
+        "upsert" : "\/api\/v1\/collections\/91602EC7-3AC1-4EFF-9143-BFD88C681C2F\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Material \/ Gem Lot"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "image",
+          "name" : "Lot Photo"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "text",
+          "name" : "Refinery \/ Lapidary"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "currency",
+          "name" : "Lot Unit Cost"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "inverseRelationship",
+          "name" : "Used in Pieces"
+        }
+      ],
+      "icon" : "cube.transparent.fill",
+      "id" : "91602EC7-3AC1-4EFF-9143-BFD88C681C2F",
+      "name" : "Raw Materials & Gem Lots"
+    },
+    {
+      "accentHex" : "#059669",
+      "documentCount" : 7,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/7B38F578-1CC8-48E8-B7B4-B91CAD73A955\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/7B38F578-1CC8-48E8-B7B4-B91CAD73A955\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/7B38F578-1CC8-48E8-B7B4-B91CAD73A955\/tsv",
+        "upsert" : "\/api\/v1\/collections\/7B38F578-1CC8-48E8-B7B4-B91CAD73A955\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Property"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "image",
+          "name" : "Exterior Photo"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "select",
+          "name" : "Unit Type"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "currency",
+          "name" : "Monthly Rent"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "date",
+          "name" : "Lease End"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "Renewal Window"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "currency",
+          "name" : "YTD Repairs & CapEx"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "Annualized NOI"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "multilineText",
+          "name" : "CapEx & Maintenance Log"
+        }
+      ],
+      "icon" : "building.2.fill",
+      "id" : "7B38F578-1CC8-48E8-B7B4-B91CAD73A955",
+      "name" : "Rental Properties & CapEx"
+    }
+  ]
+}

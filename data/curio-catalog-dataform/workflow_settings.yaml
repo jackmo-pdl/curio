@@ -1,0 +1,5 @@
+dataformCoreVersion: 3.2.1
+defaultProject: speedy-hold-516106-n4
+defaultLocation: US
+defaultDataset: curio_catalog
+defaultAssertionDataset: curio_catalog_assertions

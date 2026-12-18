@@ -1,0 +1,5 @@
+Component View,HIG Pattern Category,Consumed Tokens,Dynamic Type Audited
+CurioGlassPillButton,Toolbar & Sheet Primary Action Control,accent.interactive.primary; surface.glass.elevated; border.hairline.subtle,Yes
+EncryptedSecretFieldRow,Biometric Concealed Credential Card,accent.interactive.primary; accent.vault.encrypted; surface.card.grouped,Yes
+SyntaxHighlightedCodeCard,Monospaced Line-Numbered Inspector View,accent.interactive.primary; surface.card.grouped; border.hairline.subtle,Yes
+SummaryKPIHeaderRibbon,Collapsible Column-2 Metric Rollup Strip,surface.glass.elevated; status.semantic.success; status.semantic.warning,Yes

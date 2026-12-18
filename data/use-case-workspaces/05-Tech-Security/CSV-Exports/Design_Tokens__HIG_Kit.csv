@@ -1,0 +1,36 @@
+Token Identifier,Token Tier,Preview Swatch,Platform Parity,Light / Dark / Contrast Hexes,SwiftUI Token Definition,macOS Ready,iOS Ready,watchOS Ready,WCAG AA Verified,Consuming Components
+accent.interactive.primary,Interactive Accent,#007AFF,100%,#007AFF (Light) • #0A84FF (Dark) • #0040DD (High Contrast),"extension Color {
+    public static let accentInteractivePrimary = Color(
+        light: Color(hex: 0x007AFF),
+        dark: Color(hex: 0x0A84FF),
+        highContrast: Color(hex: 0x0040DD)
+    )
+}",Yes,Yes,Yes,Yes,CurioGlassPillButton; EncryptedSecretFieldRow; SyntaxHighlightedCodeCard
+surface.glass.elevated,Surface & Material,#0D9488,100%,#F8FAFC (Light) • #1C1C1E (Dark) • #000000 (High Contrast),"extension ShapeStyle where Self == AnyShapeStyle {
+    public static var surfaceGlassElevated: Self {
+        AnyShapeStyle(.ultraThinMaterial)
+    }
+}",Yes,Yes,Yes,Yes,SummaryKPIHeaderRibbon; CurioGlassPillButton
+accent.selection.focused,Interactive Accent,#4F46E5,67%,#4F46E5 (Light) • #6366F1 (Dark) • #312E81 (High Contrast),"public static let accentSelectionFocused = Color(
+    light: Color(hex: 0x4F46E5),
+    dark: Color(hex: 0x6366F1)
+)",Yes,Yes,No,Yes,
+status.semantic.success,Semantic Status,#16A34A,100%,#16A34A (Light) • #22C55E (Dark) • #14532D (High Contrast),"public static let statusSemanticSuccess = Color(
+    light: Color(hex: 0x16A34A),
+    dark: Color(hex: 0x22C55E)
+)",Yes,Yes,Yes,Yes,SummaryKPIHeaderRibbon
+status.semantic.warning,Semantic Status,#D97706,100%,#D97706 (Light) • #F59E0B (Dark) • #92400E (High Contrast),"public static let statusSemanticWarning = Color(
+    light: Color(hex: 0xD97706),
+    dark: Color(hex: 0xF59E0B)
+)",Yes,Yes,Yes,Yes,SummaryKPIHeaderRibbon
+status.semantic.critical,Semantic Status,#E11D48,100%,#E11D48 (Light) • #FB7185 (Dark) • #9F1239 (High Contrast),"public static let statusSemanticCritical = Color(
+    light: Color(hex: 0xE11D48),
+    dark: Color(hex: 0xFB7185)
+)",Yes,Yes,Yes,Yes,
+border.hairline.subtle,Stroke & Hairline,#64748B,67%,#E2E8F0 (Light) • #2C2C2E (Dark) • #94A3B8 (High Contrast),public static let borderHairlineSubtle = Color.primary.opacity(0.09),Yes,Yes,No,Yes,CurioGlassPillButton; SyntaxHighlightedCodeCard
+surface.card.grouped,Surface & Material,#0284C7,100%,#FFFFFF (Light) • #1C1C1E (Dark) • #000000 (High Contrast),public static let surfaceCardGrouped = Color(nsColor: .controlBackgroundColor),Yes,Yes,Yes,Yes,SyntaxHighlightedCodeCard; EncryptedSecretFieldRow
+accent.vault.encrypted,Interactive Accent,#7C3AED,100%,#7C3AED (Light) • #A78BFA (Dark) • #5B21B6 (High Contrast),"public static let accentVaultEncrypted = Color(
+    light: Color(hex: 0x7C3AED),
+    dark: Color(hex: 0xA78BFA)
+)",Yes,Yes,Yes,Yes,EncryptedSecretFieldRow
+border.focus.keyboard,Stroke & Hairline,#0EA5E9,33%,#0EA5E9 (Light) • #38BDF8 (Dark) • #0369A1 (High Contrast),public static let borderFocusKeyboard = Color(hex: 0x0EA5E9),Yes,No,No,Yes,

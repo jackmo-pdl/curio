@@ -4,6 +4,23 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleDisplayName</key>
+	<string>Curio</string>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Curio Encrypted Workspace Archive</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.curiodb.archive</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -26,7 +43,6 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>curio</string>
-				<string>curio-pair</string>
 			</array>
 		</dict>
 	</array>
@@ -40,9 +56,36 @@
 	<array>
 		<string>_curiosync._tcp</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Curio uses the camera only when you scan a 1D or 2D barcode in Barcode Studio.</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Curio uses Touch ID to unlock private collections and reveal encrypted secret fields.</string>
+	<string>Curio uses Touch ID to unlock the app, open private collections, and reveal encrypted secret fields.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Curio uses your local Wi-Fi or Personal Hotspot to sync end-to-end encrypted collections directly between your Mac, iPhone, and iPad without cloud servers.</string>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+				<string>public.content</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Curio Encrypted Workspace Archive</string>
+			<key>UTTypeIdentifier</key>
+			<string>com.curiodb.archive</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>curioarchive</string>
+				</array>
+				<key>public.mime-type</key>
+				<array>
+					<string>application/x-curio-archive</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
 </dict>
 </plist>

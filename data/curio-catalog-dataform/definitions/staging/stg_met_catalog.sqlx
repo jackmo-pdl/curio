@@ -1,0 +1,80 @@
+/**
+ * Autocleaned Metropolitan Museum of Art public-domain collection view.
+ * Joins verified HTTPS open-access artwork URLs and routes Musical Instruments to musicAndVinyl.
+ */
+config {
+  type: "view",
+  description: "Cleaned public-domain Metropolitan Museum of Art highlights and musical instruments with HTTPS cover image URLs.",
+  columns: {
+    id: "Deterministic Met catalog identifier (met-<object_id>).",
+    category: "Curio CatalogCategory raw value (musicAndVinyl or generalWiki).",
+    provider_name: "Human-readable Curio catalog pack provenance label.",
+    title: "Trimmed artwork or instrument title.",
+    creator: "Artist display name or cultural attribution.",
+    year: "Validated object begin year (-3000..2030).",
+    genre: "Classification or curatorial department.",
+    summary: "Medium, dimensions, and department/origin summary.",
+    identifier_code: "Museum accession number.",
+    numeric_metric: "Optional numeric metric (NULL for museum objects).",
+    price: "Optional valuation metric (NULL for museum objects).",
+    external_url: "HTTPS canonical Met Museum collection URL.",
+    artwork_url: "HTTPS public-domain primary image URL.",
+    popularity_score: "Curatorial highlight priority score."
+  }
+}
+
+WITH primary_images AS (
+  SELECT
+    object_id,
+    REPLACE(TRIM(original_image_url), 'http://', 'https://') AS image_url
+  FROM ${ref("images")}
+  WHERE original_image_url IS NOT NULL
+    AND TRIM(original_image_url) != ''
+  QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY object_id
+    ORDER BY is_oasc DESC, original_image_url ASC
+  ) = 1
+)
+SELECT
+  CONCAT('met-', CAST(o.object_id AS STRING)) AS id,
+  IF(TRIM(COALESCE(o.department, '')) = 'Musical Instruments', 'musicAndVinyl', 'generalWiki') AS category,
+  IF(TRIM(COALESCE(o.department, '')) = 'Musical Instruments', 'Curio Pack · Met Instruments', 'Curio Pack · The Met') AS provider_name,
+  TRIM(o.title) AS title,
+  COALESCE(NULLIF(TRIM(o.artist_display_name), ''), NULLIF(TRIM(o.culture), ''), 'Unknown Artist') AS creator,
+  CASE
+    WHEN o.object_begin_date BETWEEN -3000 AND 2030 THEN SAFE_CAST(o.object_begin_date AS INT64)
+    ELSE NULL
+  END AS year,
+  COALESCE(NULLIF(TRIM(o.classification), ''), NULLIF(TRIM(o.department), ''), 'Fine Art') AS genre,
+  ARRAY_TO_STRING(
+    ARRAY(
+      SELECT e
+      FROM UNNEST([
+        NULLIF(TRIM(o.medium), ''),
+        NULLIF(TRIM(o.dimensions), ''),
+        NULLIF(TRIM(o.department), '')
+      ]) AS e
+      WHERE e IS NOT NULL
+    ),
+    ' · '
+  ) AS summary,
+  COALESCE(NULLIF(TRIM(o.object_number), ''), CAST(o.object_id AS STRING)) AS identifier_code,
+  CAST(NULL AS INT64) AS numeric_metric,
+  CAST(NULL AS FLOAT64) AS price,
+  COALESCE(
+    REPLACE(NULLIF(TRIM(o.link_resource), ''), 'http://', 'https://'),
+    CONCAT('https://www.metmuseum.org/art/collection/search/', CAST(o.object_id AS STRING))
+  ) AS external_url,
+  img.image_url AS artwork_url,
+  IF(o.is_highlight, 9.5, 8.2) AS popularity_score
+FROM ${ref("objects")} AS o
+INNER JOIN primary_images AS img
+  ON o.object_id = img.object_id
+WHERE o.is_public_domain = TRUE
+  AND (o.is_highlight = TRUE OR TRIM(COALESCE(o.department, '')) = 'Musical Instruments')
+  AND o.title IS NOT NULL
+  AND LENGTH(TRIM(o.title)) BETWEEN 2 AND 140
+QUALIFY ROW_NUMBER() OVER (
+  PARTITION BY LOWER(TRIM(o.title)), LOWER(COALESCE(TRIM(o.artist_display_name), ''))
+  ORDER BY o.is_highlight DESC, o.object_id ASC
+) = 1

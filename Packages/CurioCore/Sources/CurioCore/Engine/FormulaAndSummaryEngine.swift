@@ -2,759 +2,7 @@ import Foundation
 
 /// Read-only context supplied to `FormulaAndSummaryEngine` so formulas can traverse cross-document references
 /// and inverse relationships without triggering `eval()` or N+1 SQLite locks.
-public struct FormulaEvaluationContext: Sendable {
-    public let fieldsByCollection: [UUID: [FieldDefinition]]
-    public let documentsByID: [UUID: DocumentRecord]
-    /// Keyed by `(targetDocID, sourceFieldID)` -> array of source `DocumentRecord.id`s referencing `targetDocID`.
-    public let inverseLinksIndex: [InverseLinkKey: [UUID]]
-
-    public struct InverseLinkKey: Hashable, Sendable {
-        public let targetDocID: UUID
-        public let sourceFieldID: UUID
-
-        public init(targetDocID: UUID, sourceFieldID: UUID) {
-            self.targetDocID = targetDocID
-            self.sourceFieldID = sourceFieldID
-        }
-    }
-
-    public init(
-        fieldsByCollection: [UUID: [FieldDefinition]],
-        documentsByID: [UUID: DocumentRecord],
-        inverseLinksIndex: [InverseLinkKey: [UUID]] = [:]
-    ) {
-        self.fieldsByCollection = fieldsByCollection
-        self.documentsByID = documentsByID
-        self.inverseLinksIndex = inverseLinksIndex
-    }
-}
-
-/// Interactive Formula Builder category groupings for Curio Formulas 2.0.
-public enum FormulaCategory: String, CaseIterable, Sendable, Identifiable {
-    case mathAndFinance = "Math & Finance"
-    case datesAndRenewals = "Dates & Renewals"
-    case textAndFormatting = "Text & Cleaning"
-    case logicAndConditions = "Logic & Conditions"
-    case linkedLookups = "Linked Lookups"
-
-    public var id: String { rawValue }
-
-    public var symbolName: String {
-        switch self {
-        case .mathAndFinance: return "dollarsign.circle"
-        case .datesAndRenewals: return "calendar.badge.clock"
-        case .textAndFormatting: return "textformat.abc"
-        case .logicAndConditions: return "arrow.triangle.branch"
-        case .linkedLookups: return "link"
-        }
-    }
-}
-
-/// Structured documentation & one-click insertion metadata for a built-in Curio formula function.
-public struct FormulaFunctionSpec: Identifiable, Hashable, Sendable {
-    public var id: String { name }
-    public let name: String
-    public let category: FormulaCategory
-    public let signature: String
-    public let insertSnippet: String
-    /// Exact UTF-16 / Character offset inside `insertSnippet` where the editor cursor should land after insertion.
-    public let cursorOffsetInSnippet: Int
-    public let summary: String
-    public let example: String
-    public let exampleOutput: String
-
-    public init(
-        name: String,
-        category: FormulaCategory,
-        signature: String,
-        insertSnippet: String,
-        cursorOffsetInSnippet: Int,
-        summary: String,
-        example: String,
-        exampleOutput: String
-    ) {
-        self.name = name
-        self.category = category
-        self.signature = signature
-        self.insertSnippet = insertSnippet
-        self.cursorOffsetInSnippet = cursorOffsetInSnippet
-        self.summary = summary
-        self.example = example
-        self.exampleOutput = exampleOutput
-    }
-}
-
-/// Safe AST Formula & Rollup Summary Evaluator (zero `JavaScriptCore` / `eval()`).
-///
-/// Supported Formula Syntax Examples:
-/// - `{Quantity} * {Unit Price}`
-/// - `MONTHLY_COST({Amount}, {Duration})`
-/// - `NEXT_RENEWAL({Start Date}, {Duration})`
-/// - `ROUND({Price} * 1.0825, 2)`
-/// - `IF({Rating} >= 4, "Essential", "Standard")`
-/// - `SWITCH({Tier}, "Pro", 29, "Team", 79, 0)`
-/// - `CONCAT({Title}, " (", {Year}, ")")`
-/// - `REF({Author}, "Nationality")`
-/// - `LINK_JOIN({Books}, "Title", ", ")`
 public enum FormulaAndSummaryEngine {
-    private static let maxRecursionDepth = 8
-
-    // MARK: - Interactive Function Reference Catalog (Formulas 2.0)
-
-    public static let functionCatalog: [FormulaFunctionSpec] = [
-        // 1. Math & Finance
-        FormulaFunctionSpec(
-            name: "MONTHLY_COST",
-            category: .mathAndFinance,
-            signature: "MONTHLY_COST(amount, cycle)",
-            insertSnippet: "MONTHLY_COST(, \"Monthly\")",
-            cursorOffsetInSnippet: 13,
-            summary: "Converts any recurring billing amount (Yearly, Quarterly, Weekly, Biweekly, or Monthly) into its equivalent monthly cost.",
-            example: "MONTHLY_COST({Amount}, {Duration})",
-            exampleOutput: "$9.99"
-        ),
-        FormulaFunctionSpec(
-            name: "ANNUAL_COST",
-            category: .mathAndFinance,
-            signature: "ANNUAL_COST(amount, cycle)",
-            insertSnippet: "ANNUAL_COST(, \"Monthly\")",
-            cursorOffsetInSnippet: 12,
-            summary: "Normalizes any recurring subscription or membership cost into a full 12-month annual total.",
-            example: "ANNUAL_COST({Amount}, {Duration})",
-            exampleOutput: "$119.88"
-        ),
-        FormulaFunctionSpec(
-            name: "PMT",
-            category: .mathAndFinance,
-            signature: "PMT(annualRatePct, months, principal)",
-            insertSnippet: "PMT(, 60, 25000)",
-            cursorOffsetInSnippet: 4,
-            summary: "Calculates the fixed monthly payment for a loan or financed purchase given APR %, term in months, and principal.",
-            example: "ROUND(PMT(5.9, 60, {Principal}), 2)",
-            exampleOutput: "$482.16"
-        ),
-        FormulaFunctionSpec(
-            name: "COMPOUND",
-            category: .mathAndFinance,
-            signature: "COMPOUND(principal, annualRatePct, years)",
-            insertSnippet: "COMPOUND(, 7, 10)",
-            cursorOffsetInSnippet: 9,
-            summary: "Projects future compounded value from a starting principal, annual growth rate %, and number of years.",
-            example: "ROUND(COMPOUND({Value}, 7, 10), 2)",
-            exampleOutput: "$1,967.15"
-        ),
-        FormulaFunctionSpec(
-            name: "SUM",
-            category: .mathAndFinance,
-            signature: "SUM(a, b, ...)",
-            insertSnippet: "SUM(, )",
-            cursorOffsetInSnippet: 4,
-            summary: "Adds two or more numbers or numeric fields together.",
-            example: "SUM({Subtotal}, {Shipping}, {Tax})",
-            exampleOutput: "148.50"
-        ),
-        FormulaFunctionSpec(
-            name: "AVG",
-            category: .mathAndFinance,
-            signature: "AVG(a, b, ...)",
-            insertSnippet: "AVG(, )",
-            cursorOffsetInSnippet: 4,
-            summary: "Computes the arithmetic average across multiple numbers or fields on a document.",
-            example: "AVG({Score 1}, {Score 2}, {Score 3})",
-            exampleOutput: "88.4"
-        ),
-        FormulaFunctionSpec(
-            name: "MEDIAN",
-            category: .mathAndFinance,
-            signature: "MEDIAN(a, b, ...)",
-            insertSnippet: "MEDIAN(, , )",
-            cursorOffsetInSnippet: 7,
-            summary: "Returns the middle value of a set of numbers so extreme outliers do not skew your estimate.",
-            example: "MEDIAN({Low Quote}, {Mid Quote}, {High Quote})",
-            exampleOutput: "450"
-        ),
-        FormulaFunctionSpec(
-            name: "ROUND",
-            category: .mathAndFinance,
-            signature: "ROUND(number, decimals)",
-            insertSnippet: "ROUND(, 2)",
-            cursorOffsetInSnippet: 6,
-            summary: "Rounds a number to the specified number of decimal places (0 for whole numbers, 2 for cents).",
-            example: "ROUND({Price} * 1.0825, 2)",
-            exampleOutput: "32.48"
-        ),
-        FormulaFunctionSpec(
-            name: "CEIL",
-            category: .mathAndFinance,
-            signature: "CEIL(number)",
-            insertSnippet: "CEIL()",
-            cursorOffsetInSnippet: 5,
-            summary: "Rounds a number upward to the next whole integer.",
-            example: "CEIL({Hours} / 8)",
-            exampleOutput: "3"
-        ),
-        FormulaFunctionSpec(
-            name: "FLOOR",
-            category: .mathAndFinance,
-            signature: "FLOOR(number)",
-            insertSnippet: "FLOOR()",
-            cursorOffsetInSnippet: 6,
-            summary: "Rounds a number downward to the nearest whole integer.",
-            example: "FLOOR({Minutes} / 60)",
-            exampleOutput: "2"
-        ),
-        FormulaFunctionSpec(
-            name: "CLAMP",
-            category: .mathAndFinance,
-            signature: "CLAMP(value, min, max)",
-            insertSnippet: "CLAMP(, 0, 100)",
-            cursorOffsetInSnippet: 6,
-            summary: "Restricts a number so it stays safely between a minimum and maximum bound.",
-            example: "CLAMP({Progress}, 0, 100)",
-            exampleOutput: "100"
-        ),
-        FormulaFunctionSpec(
-            name: "MIN",
-            category: .mathAndFinance,
-            signature: "MIN(a, b, ...)",
-            insertSnippet: "MIN(, )",
-            cursorOffsetInSnippet: 4,
-            summary: "Returns the smallest value among the provided numbers.",
-            example: "MIN({Retail Price}, {Sale Price})",
-            exampleOutput: "24.99"
-        ),
-        FormulaFunctionSpec(
-            name: "MAX",
-            category: .mathAndFinance,
-            signature: "MAX(a, b, ...)",
-            insertSnippet: "MAX(, )",
-            cursorOffsetInSnippet: 4,
-            summary: "Returns the largest value among the provided numbers.",
-            example: "MAX({Bid A}, {Bid B})",
-            exampleOutput: "120"
-        ),
-        FormulaFunctionSpec(
-            name: "ABS",
-            category: .mathAndFinance,
-            signature: "ABS(number)",
-            insertSnippet: "ABS()",
-            cursorOffsetInSnippet: 4,
-            summary: "Returns the non-negative magnitude of a number.",
-            example: "ABS({Budget} - {Actual})",
-            exampleOutput: "45.00"
-        ),
-        FormulaFunctionSpec(
-            name: "POW",
-            category: .mathAndFinance,
-            signature: "POW(base, exponent)",
-            insertSnippet: "POW(, 2)",
-            cursorOffsetInSnippet: 4,
-            summary: "Raises a base number to an exponent power.",
-            example: "POW({Side}, 2)",
-            exampleOutput: "64"
-        ),
-        FormulaFunctionSpec(
-            name: "SQRT",
-            category: .mathAndFinance,
-            signature: "SQRT(number)",
-            insertSnippet: "SQRT()",
-            cursorOffsetInSnippet: 5,
-            summary: "Computes the positive square root of a number.",
-            example: "ROUND(SQRT({Area}), 2)",
-            exampleOutput: "12.5"
-        ),
-        FormulaFunctionSpec(
-            name: "CURRENCY",
-            category: .mathAndFinance,
-            signature: "CURRENCY(amount, code)",
-            insertSnippet: "CURRENCY(, \"USD\")",
-            cursorOffsetInSnippet: 9,
-            summary: "Formats a number as a localized currency string (defaults to \"USD\", supports \"EUR\", \"GBP\", \"JPY\", etc.).",
-            example: "CURRENCY({Amount}, \"USD\")",
-            exampleOutput: "$15.49"
-        ),
-        FormulaFunctionSpec(
-            name: "PERCENT",
-            category: .mathAndFinance,
-            signature: "PERCENT(ratioOrPct, decimals)",
-            insertSnippet: "PERCENT(, 1)",
-            cursorOffsetInSnippet: 8,
-            summary: "Formats either a 0–1 ratio (e.g. 0.75) or percentage figure (e.g. 75) cleanly with a % sign.",
-            example: "PERCENT({Pages Read} / {Pages}, 0)",
-            exampleOutput: "75%"
-        ),
-
-        // 2. Dates & Renewals
-        FormulaFunctionSpec(
-            name: "NEXT_RENEWAL",
-            category: .datesAndRenewals,
-            signature: "NEXT_RENEWAL(startDate, cycle)",
-            insertSnippet: "NEXT_RENEWAL(, \"Monthly\")",
-            cursorOffsetInSnippet: 13,
-            summary: "Advances a start or billing date by its cycle (Monthly, Yearly, Quarterly, Weekly, Biweekly) to find the next renewal on or after today.",
-            example: "NEXT_RENEWAL({Start Date}, {Duration})",
-            exampleOutput: "Dec 15, 2026"
-        ),
-        FormulaFunctionSpec(
-            name: "TODAY",
-            category: .datesAndRenewals,
-            signature: "TODAY()",
-            insertSnippet: "TODAY()",
-            cursorOffsetInSnippet: 7,
-            summary: "Returns today's calendar date for live countdowns, age calculations, and status checks.",
-            example: "FORMAT_DATE(TODAY(), \"iso\")",
-            exampleOutput: "2026-11-19"
-        ),
-        FormulaFunctionSpec(
-            name: "DAYS_UNTIL",
-            category: .datesAndRenewals,
-            signature: "DAYS_UNTIL(date)",
-            insertSnippet: "DAYS_UNTIL()",
-            cursorOffsetInSnippet: 11,
-            summary: "Counts whole days remaining from today until a future deadline, warranty expiration, or renewal date.",
-            example: "DAYS_UNTIL(NEXT_RENEWAL({Start Date}, {Duration}))",
-            exampleOutput: "12"
-        ),
-        FormulaFunctionSpec(
-            name: "DAYS_SINCE",
-            category: .datesAndRenewals,
-            signature: "DAYS_SINCE(date)",
-            insertSnippet: "DAYS_SINCE()",
-            cursorOffsetInSnippet: 11,
-            summary: "Counts whole days elapsed since a past purchase, release, or acquisition date.",
-            example: "DAYS_SINCE({Purchased Date})",
-            exampleOutput: "184"
-        ),
-        FormulaFunctionSpec(
-            name: "DATE_DIFF",
-            category: .datesAndRenewals,
-            signature: "DATE_DIFF(startDate, endDate)",
-            insertSnippet: "DATE_DIFF(, )",
-            cursorOffsetInSnippet: 10,
-            summary: "Calculates the number of days between two dates (endDate minus startDate).",
-            example: "DATE_DIFF({Started}, {Finished})",
-            exampleOutput: "14"
-        ),
-        FormulaFunctionSpec(
-            name: "MONTHS_BETWEEN",
-            category: .datesAndRenewals,
-            signature: "MONTHS_BETWEEN(startDate, endDate)",
-            insertSnippet: "MONTHS_BETWEEN(, )",
-            cursorOffsetInSnippet: 15,
-            summary: "Computes the number of calendar months between two dates.",
-            example: "MONTHS_BETWEEN({Lease Start}, {Lease End})",
-            exampleOutput: "12"
-        ),
-        FormulaFunctionSpec(
-            name: "YEARS_SINCE",
-            category: .datesAndRenewals,
-            signature: "YEARS_SINCE(date)",
-            insertSnippet: "YEARS_SINCE()",
-            cursorOffsetInSnippet: 12,
-            summary: "Computes completed calendar years elapsed since a date (ideal for anniversaries, age, or equipment lifespan).",
-            example: "YEARS_SINCE({Acquired Date})",
-            exampleOutput: "3"
-        ),
-        FormulaFunctionSpec(
-            name: "ADD_DAYS",
-            category: .datesAndRenewals,
-            signature: "ADD_DAYS(date, days)",
-            insertSnippet: "ADD_DAYS(, 30)",
-            cursorOffsetInSnippet: 9,
-            summary: "Adds (or subtracts when negative) a number of days to a date.",
-            example: "ADD_DAYS({Trial Start}, 14)",
-            exampleOutput: "Dec 3, 2026"
-        ),
-        FormulaFunctionSpec(
-            name: "ADD_MONTHS",
-            category: .datesAndRenewals,
-            signature: "ADD_MONTHS(date, months)",
-            insertSnippet: "ADD_MONTHS(, 12)",
-            cursorOffsetInSnippet: 11,
-            summary: "Adds (or subtracts) calendar months to a date — great for 12-month or 24-month warranty expirations.",
-            example: "ADD_MONTHS({Purchase Date}, 24)",
-            exampleOutput: "Nov 19, 2028"
-        ),
-        FormulaFunctionSpec(
-            name: "FORMAT_DATE",
-            category: .datesAndRenewals,
-            signature: "FORMAT_DATE(date, style)",
-            insertSnippet: "FORMAT_DATE(, \"iso\")",
-            cursorOffsetInSnippet: 12,
-            summary: "Formats a date as text using \"iso\" (YYYY-MM-DD), \"short\", or \"medium\".",
-            example: "FORMAT_DATE({Release Date}, \"iso\")",
-            exampleOutput: "2026-11-19"
-        ),
-        FormulaFunctionSpec(
-            name: "YEAR",
-            category: .datesAndRenewals,
-            signature: "YEAR(date)",
-            insertSnippet: "YEAR()",
-            cursorOffsetInSnippet: 5,
-            summary: "Extracts the 4-digit calendar year from a date.",
-            example: "YEAR({Release Date})",
-            exampleOutput: "2026"
-        ),
-        FormulaFunctionSpec(
-            name: "MONTH",
-            category: .datesAndRenewals,
-            signature: "MONTH(date)",
-            insertSnippet: "MONTH()",
-            cursorOffsetInSnippet: 6,
-            summary: "Extracts the month number (1–12) from a date.",
-            example: "MONTH({Date})",
-            exampleOutput: "11"
-        ),
-        FormulaFunctionSpec(
-            name: "DAY",
-            category: .datesAndRenewals,
-            signature: "DAY(date)",
-            insertSnippet: "DAY()",
-            cursorOffsetInSnippet: 4,
-            summary: "Extracts the day of the month (1–31) from a date.",
-            example: "DAY({Date})",
-            exampleOutput: "19"
-        ),
-
-        // 3. Text & Cleaning
-        FormulaFunctionSpec(
-            name: "CONCAT",
-            category: .textAndFormatting,
-            signature: "CONCAT(a, b, ...)",
-            insertSnippet: "CONCAT(, \" — \", )",
-            cursorOffsetInSnippet: 7,
-            summary: "Joins multiple text strings, fields, or numbers into one combined label.",
-            example: "CONCAT({Title}, \" (\", {Year}, \")\")",
-            exampleOutput: "Dune (1965)"
-        ),
-        FormulaFunctionSpec(
-            name: "PROPER",
-            category: .textAndFormatting,
-            signature: "PROPER(text)",
-            insertSnippet: "PROPER()",
-            cursorOffsetInSnippet: 7,
-            summary: "Capitalizes the first letter of each word for clean Title Case formatting.",
-            example: "PROPER({Author})",
-            exampleOutput: "Ursula K. Le Guin"
-        ),
-        FormulaFunctionSpec(
-            name: "UPPER",
-            category: .textAndFormatting,
-            signature: "UPPER(text)",
-            insertSnippet: "UPPER()",
-            cursorOffsetInSnippet: 6,
-            summary: "Converts text to ALL UPPERCASE.",
-            example: "UPPER({SKU})",
-            exampleOutput: "CUR-4092"
-        ),
-        FormulaFunctionSpec(
-            name: "LOWER",
-            category: .textAndFormatting,
-            signature: "LOWER(text)",
-            insertSnippet: "LOWER()",
-            cursorOffsetInSnippet: 6,
-            summary: "Converts text to all lowercase (handy for slugs, tags, and email normalization).",
-            example: "LOWER({Email})",
-            exampleOutput: "hello@curiodb.app"
-        ),
-        FormulaFunctionSpec(
-            name: "TRIM",
-            category: .textAndFormatting,
-            signature: "TRIM(text)",
-            insertSnippet: "TRIM()",
-            cursorOffsetInSnippet: 5,
-            summary: "Strips accidental leading and trailing spaces or line breaks from imported text.",
-            example: "TRIM({Imported Name})",
-            exampleOutput: "Clean Title"
-        ),
-        FormulaFunctionSpec(
-            name: "LEFT",
-            category: .textAndFormatting,
-            signature: "LEFT(text, count)",
-            insertSnippet: "LEFT(, 4)",
-            cursorOffsetInSnippet: 5,
-            summary: "Extracts the first N characters from the start of a text value.",
-            example: "LEFT({Catalog Code}, 3)",
-            exampleOutput: "ECM"
-        ),
-        FormulaFunctionSpec(
-            name: "RIGHT",
-            category: .textAndFormatting,
-            signature: "RIGHT(text, count)",
-            insertSnippet: "RIGHT(, 4)",
-            cursorOffsetInSnippet: 6,
-            summary: "Extracts the last N characters from the end of a text value (such as last 4 digits).",
-            example: "RIGHT({Card}, 4)",
-            exampleOutput: "4821"
-        ),
-        FormulaFunctionSpec(
-            name: "SLICE",
-            category: .textAndFormatting,
-            signature: "SLICE(text, start, length)",
-            insertSnippet: "SLICE(, 0, 5)",
-            cursorOffsetInSnippet: 6,
-            summary: "Extracts a substring starting at 0-based index `start` for `length` characters.",
-            example: "SLICE({ISBN}, 4, 6)",
-            exampleOutput: "044117"
-        ),
-        FormulaFunctionSpec(
-            name: "REPLACE",
-            category: .textAndFormatting,
-            signature: "REPLACE(text, target, replacement)",
-            insertSnippet: "REPLACE(, \"\", \"\")",
-            cursorOffsetInSnippet: 8,
-            summary: "Replaces every occurrence of `target` inside `text` with `replacement`.",
-            example: "REPLACE({Website}, \"https://\", \"\")",
-            exampleOutput: "curiodb.app"
-        ),
-        FormulaFunctionSpec(
-            name: "LEN",
-            category: .textAndFormatting,
-            signature: "LEN(text)",
-            insertSnippet: "LEN()",
-            cursorOffsetInSnippet: 4,
-            summary: "Counts the number of characters in a text value.",
-            example: "LEN({Notes})",
-            exampleOutput: "142"
-        ),
-        FormulaFunctionSpec(
-            name: "REGEX_EXTRACT",
-            category: .textAndFormatting,
-            signature: "REGEX_EXTRACT(text, pattern)",
-            insertSnippet: "REGEX_EXTRACT(, \"([0-9]+)\")",
-            cursorOffsetInSnippet: 14,
-            summary: "Extracts the first regular-expression match (or first capture group) from text.",
-            example: "REGEX_EXTRACT({Website}, \"https?://([^/]+)\")",
-            exampleOutput: "netflix.com"
-        ),
-        FormulaFunctionSpec(
-            name: "REGEX_MATCH",
-            category: .textAndFormatting,
-            signature: "REGEX_MATCH(text, pattern)",
-            insertSnippet: "REGEX_MATCH(, \"^[0-9]{13}$\")",
-            cursorOffsetInSnippet: 12,
-            summary: "Returns true if the text matches the given regular expression pattern.",
-            example: "REGEX_MATCH({ISBN}, \"^97[89][0-9]{10}$\")",
-            exampleOutput: "Yes"
-        ),
-
-        // 4. Logic & Conditions
-        FormulaFunctionSpec(
-            name: "IF",
-            category: .logicAndConditions,
-            signature: "IF(condition, whenTrue, whenFalse)",
-            insertSnippet: "IF(, \"Yes\", \"No\")",
-            cursorOffsetInSnippet: 3,
-            summary: "Evaluates a condition and returns the first result when true, or the fallback result when false.",
-            example: "IF({Rating} >= 4, \"Essential\", \"Archive\")",
-            exampleOutput: "Essential"
-        ),
-        FormulaFunctionSpec(
-            name: "SWITCH",
-            category: .logicAndConditions,
-            signature: "SWITCH(expr, match1, val1, ..., fallback)",
-            insertSnippet: "SWITCH(, \"\", \"\", \"\")",
-            cursorOffsetInSnippet: 7,
-            summary: "Matches a field against clean value pairs without deeply nested IF statements.",
-            example: "SWITCH({Status}, \"Reading\", \"📖 Active\", \"Finished\", \"✅ Done\", \"📚 Queue\")",
-            exampleOutput: "📖 Active"
-        ),
-        FormulaFunctionSpec(
-            name: "COALESCE",
-            category: .logicAndConditions,
-            signature: "COALESCE(a, b, ...)",
-            insertSnippet: "COALESCE(, \"—\")",
-            cursorOffsetInSnippet: 9,
-            summary: "Returns the first non-empty value in the list — great for clean default fallbacks.",
-            example: "COALESCE({Nickname}, {Name}, \"Unnamed\")",
-            exampleOutput: "Ursula"
-        ),
-        FormulaFunctionSpec(
-            name: "CONTAINS",
-            category: .logicAndConditions,
-            signature: "CONTAINS(fieldOrText, search)",
-            insertSnippet: "CONTAINS(, \"\")",
-            cursorOffsetInSnippet: 9,
-            summary: "Checks whether a Set (multi-select) includes an option or whether text contains a phrase.",
-            example: "CONTAINS({Genres}, \"Sci-Fi\")",
-            exampleOutput: "Yes"
-        ),
-        FormulaFunctionSpec(
-            name: "COUNT_ITEMS",
-            category: .logicAndConditions,
-            signature: "COUNT_ITEMS(field)",
-            insertSnippet: "COUNT_ITEMS()",
-            cursorOffsetInSnippet: 12,
-            summary: "Counts filled items in a Group, selected tags in a Set, or linked documents on a relationship field.",
-            example: "COUNT_ITEMS({Phone Numbers})",
-            exampleOutput: "3"
-        ),
-        FormulaFunctionSpec(
-            name: "ITEM_AT",
-            category: .logicAndConditions,
-            signature: "ITEM_AT({Group}, index)",
-            insertSnippet: "ITEM_AT(, 1)",
-            cursorOffsetInSnippet: 8,
-            summary: "Returns the Nth item from a Group, Set, or Documents field (1 = first item #1, -1 = last item).",
-            example: "ITEM_AT({Phone Numbers}, 1)",
-            exampleOutput: "(555) 019-2834"
-        ),
-        FormulaFunctionSpec(
-            name: "JOIN_ITEMS",
-            category: .textAndFormatting,
-            signature: "JOIN_ITEMS({Group}, separator)",
-            insertSnippet: "JOIN_ITEMS(, \", \")",
-            cursorOffsetInSnippet: 11,
-            summary: "Joins all non-empty items in a Group or Set field into one clean text string using a custom separator.",
-            example: "JOIN_ITEMS({Ingredients}, \", \")",
-            exampleOutput: "Espresso, Oat Milk, Cinnamon"
-        ),
-        FormulaFunctionSpec(
-            name: "EMPTY",
-            category: .logicAndConditions,
-            signature: "EMPTY(field)",
-            insertSnippet: "EMPTY()",
-            cursorOffsetInSnippet: 6,
-            summary: "Returns true when a field has no value set.",
-            example: "IF(EMPTY({ISBN}), \"Missing ISBN\", \"Cataloged\")",
-            exampleOutput: "Cataloged"
-        ),
-        FormulaFunctionSpec(
-            name: "NOT_EMPTY",
-            category: .logicAndConditions,
-            signature: "NOT_EMPTY(field)",
-            insertSnippet: "NOT_EMPTY()",
-            cursorOffsetInSnippet: 10,
-            summary: "Returns true when a field is filled in.",
-            example: "NOT_EMPTY({Receipt})",
-            exampleOutput: "Yes"
-        ),
-        FormulaFunctionSpec(
-            name: "AND",
-            category: .logicAndConditions,
-            signature: "AND(cond1, cond2, ...)",
-            insertSnippet: "AND(, )",
-            cursorOffsetInSnippet: 4,
-            summary: "Returns true only when every condition inside is true.",
-            example: "AND({Insured}, {Total Value} >= 500)",
-            exampleOutput: "Yes"
-        ),
-        FormulaFunctionSpec(
-            name: "OR",
-            category: .logicAndConditions,
-            signature: "OR(cond1, cond2, ...)",
-            insertSnippet: "OR(, )",
-            cursorOffsetInSnippet: 3,
-            summary: "Returns true when at least one condition inside is true.",
-            example: "OR({Status} == \"Reading\", {Rating} == 5)",
-            exampleOutput: "Yes"
-        ),
-        FormulaFunctionSpec(
-            name: "NOT",
-            category: .logicAndConditions,
-            signature: "NOT(condition)",
-            insertSnippet: "NOT()",
-            cursorOffsetInSnippet: 4,
-            summary: "Flips true to false and false to true.",
-            example: "NOT({Archived})",
-            exampleOutput: "Yes"
-        ),
-
-        // 5. Linked Lookups
-        FormulaFunctionSpec(
-            name: "REF",
-            category: .linkedLookups,
-            signature: "REF({LinkField}, \"TargetField\")",
-            insertSnippet: "REF(, \"\")",
-            cursorOffsetInSnippet: 4,
-            summary: "Reads a field from a linked Document in another collection (also available via {Link.Field} shorthand).",
-            example: "REF({Author}, \"Country\")",
-            exampleOutput: "Italy"
-        ),
-        FormulaFunctionSpec(
-            name: "LINK_COUNT",
-            category: .linkedLookups,
-            signature: "LINK_COUNT({LinkField})",
-            insertSnippet: "LINK_COUNT()",
-            cursorOffsetInSnippet: 11,
-            summary: "Counts how many records are connected through a Document, Documents, or Inverse Relationship field.",
-            example: "LINK_COUNT({Books in Library})",
-            exampleOutput: "4"
-        ),
-        FormulaFunctionSpec(
-            name: "LINK_SUM",
-            category: .linkedLookups,
-            signature: "LINK_SUM({LinkField}, \"TargetField\")",
-            insertSnippet: "LINK_SUM(, \"\")",
-            cursorOffsetInSnippet: 9,
-            summary: "Totals a numeric or currency field across all linked or backlinked documents.",
-            example: "LINK_SUM({Books in Library}, \"Pages\")",
-            exampleOutput: "1,382"
-        ),
-        FormulaFunctionSpec(
-            name: "LINK_AVG",
-            category: .linkedLookups,
-            signature: "LINK_AVG({LinkField}, \"TargetField\")",
-            insertSnippet: "LINK_AVG(, \"\")",
-            cursorOffsetInSnippet: 9,
-            summary: "Computes the average of a numeric or rating field across all linked documents.",
-            example: "ROUND(LINK_AVG({Books in Library}, \"Rating\"), 1)",
-            exampleOutput: "4.5"
-        ),
-        FormulaFunctionSpec(
-            name: "LINK_MIN",
-            category: .linkedLookups,
-            signature: "LINK_MIN({LinkField}, \"TargetField\")",
-            insertSnippet: "LINK_MIN(, \"\")",
-            cursorOffsetInSnippet: 9,
-            summary: "Finds the minimum value of a numeric field across linked documents.",
-            example: "LINK_MIN({Books in Library}, \"Year\")",
-            exampleOutput: "1969"
-        ),
-        FormulaFunctionSpec(
-            name: "LINK_MAX",
-            category: .linkedLookups,
-            signature: "LINK_MAX({LinkField}, \"TargetField\")",
-            insertSnippet: "LINK_MAX(, \"\")",
-            cursorOffsetInSnippet: 9,
-            summary: "Finds the maximum value of a numeric field across linked documents.",
-            example: "LINK_MAX({Books in Library}, \"Pages\")",
-            exampleOutput: "487"
-        ),
-        FormulaFunctionSpec(
-            name: "LINK_JOIN",
-            category: .linkedLookups,
-            signature: "LINK_JOIN({LinkField}, \"TargetField\", \", \")",
-            insertSnippet: "LINK_JOIN(, \"Title\", \", \")",
-            cursorOffsetInSnippet: 10,
-            summary: "Joins a field from all linked documents into a single formatted string using a custom separator.",
-            example: "LINK_JOIN({Books in Library}, \"Title\", \" • \")",
-            exampleOutput: "The Dispossessed • The Left Hand of Darkness"
-        )
-    ]
-
-    public static func functions(in category: FormulaCategory) -> [FormulaFunctionSpec] {
-        functionCatalog.filter { $0.category == category }
-    }
-
-    public static func searchFunctions(_ query: String) -> [FormulaFunctionSpec] {
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return functionCatalog }
-        return functionCatalog.filter { spec in
-            spec.name.localizedCaseInsensitiveContains(trimmed)
-                || spec.summary.localizedCaseInsensitiveContains(trimmed)
-                || spec.category.rawValue.localizedCaseInsensitiveContains(trimmed)
-                || spec.example.localizedCaseInsensitiveContains(trimmed)
-        }
-    }
-
-    private static let supportedFunctionNames: Set<String> = {
-        var names = Set(functionCatalog.map(\.name))
-        // Include convenient aliases supported by the evaluator
-        names.formUnion(["AVERAGE", "CEILING", "POWER", "IS_EMPTY", "JOIN", "INCLUDES"])
-        return names
-    }()
-
     // MARK: - Public Entry Points
 
     public static func evaluateField(
@@ -866,22 +114,56 @@ public enum FormulaAndSummaryEngine {
 
         case .sum, .average, .minimum, .maximum:
             guard let field else { return .decimal(0) }
-            let nums = documents.compactMap {
-                evaluateField(field, for: $0, in: context, depth: depth).numericValue
+            let evaluatedValues = documents.map { evaluateField(field, for: $0, in: context, depth: depth) }
+            let isCurrencyMode: Bool = {
+                if field.kind == .currency { return true }
+                if let code = field.configuration.currencyCode, !code.isEmpty { return true }
+                return evaluatedValues.contains {
+                    if case .currency = $0 { return true }
+                    return false
+                }
+            }()
+
+            if isCurrencyMode {
+                let decs = evaluatedValues.compactMap(\.decimalValue)
+                guard !decs.isEmpty else { return .currency(.zero) }
+                let decResult: Decimal
+                switch function {
+                case .sum:
+                    decResult = decs.reduce(.zero, +)
+                case .average:
+                    decResult = decs.reduce(.zero, +) / Decimal(decs.count)
+                case .minimum:
+                    decResult = decs.min() ?? .zero
+                case .maximum:
+                    decResult = decs.max() ?? .zero
+                default:
+                    decResult = .zero
+                }
+                guard !decResult.isNaN else { return .empty }
+                return .currency(decResult)
+            }
+
+            let nums = evaluatedValues.compactMap { val -> Double? in
+                guard let n = val.numericValue, n.isFinite else { return nil }
+                return n
             }
             guard !nums.isEmpty else { return .decimal(0) }
+            let result: Double
             switch function {
             case .sum:
-                return .decimal(nums.reduce(0, +))
+                result = nums.reduce(0, +)
             case .average:
-                return .decimal(nums.reduce(0, +) / Double(nums.count))
+                result = nums.reduce(0, +) / Double(nums.count)
             case .minimum:
-                return .decimal(nums.min() ?? 0)
+                result = nums.min() ?? 0
             case .maximum:
-                return .decimal(nums.max() ?? 0)
+                result = nums.max() ?? 0
             default:
-                return .decimal(0)
+                result = 0
             }
+            guard result.isFinite else { return .empty }
+            return .decimal(result)
         }
     }
 
@@ -985,11 +267,15 @@ public enum FormulaAndSummaryEngine {
             return i != 0
         case .decimal(let d):
             return d != 0 && !d.isNaN
+        case .currency(let dec):
+            return dec != .zero && !dec.isNaN
         case .timeInterval(let sec):
             return sec != 0
         case .text(let s), .select(let s), .color(let s):
             let lower = s.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             return !lower.isEmpty && lower != "false" && lower != "no" && lower != "0" && lower != "#err" && lower != "#cycle"
+        case .address(let addr):
+            return !addr.isEmpty
         case .multiSelect(let arr):
             return !arr.isEmpty
         case .documentRefs(let ids):
@@ -1383,9 +669,7 @@ public enum FormulaAndSummaryEngine {
         depth: Int = 0
     ) -> FieldValue {
         do {
-            let tokens = try tokenize(expression)
-            var parser = Parser(tokens: tokens)
-            let ast = try parser.parseExpression()
+            let ast = try parsedAST(for: expression)
             let val = evalAST(ast, on: document, in: context, depth: depth)
             return val.toFieldValue()
         } catch {
@@ -1393,8 +677,42 @@ public enum FormulaAndSummaryEngine {
         }
     }
 
-    private enum Token: Equatable {
-        case number(Double)
+    private final class ParsedASTCache: @unchecked Sendable {
+        private let lock = NSLock()
+        private var entries: [String: Result<ASTNode, Error>] = [:]
+        private let maxEntries: Int
+
+        init(maxEntries: Int = 512) {
+            self.maxEntries = maxEntries
+        }
+
+        func resolve(_ expression: String, builder: () throws -> ASTNode) throws -> ASTNode {
+            if let cached = lock.withLock({ entries[expression] }) {
+                return try cached.get()
+            }
+            let built = Result { try builder() }
+            lock.withLock {
+                if entries.count >= maxEntries {
+                    entries.removeAll(keepingCapacity: true)
+                }
+                entries[expression] = built
+            }
+            return try built.get()
+        }
+    }
+
+    private static let astCache = ParsedASTCache(maxEntries: 512)
+
+    private static func parsedAST(for expression: String) throws -> ASTNode {
+        try astCache.resolve(expression) {
+            let tokens = try tokenize(expression)
+            var parser = Parser(tokens: tokens)
+            return try parser.parseExpression()
+        }
+    }
+
+    private enum Token: Equatable, Sendable {
+        case number(Double, Decimal?)
         case string(String)
         case fieldRef(String)
         case identifier(String)
@@ -1410,6 +728,7 @@ public enum FormulaAndSummaryEngine {
         case malformedNumber(String)
         case missingOperand
         case trailingInput
+        case expressionTooDeep
 
         var friendlyMessage: String {
             switch self {
@@ -1421,6 +740,8 @@ public enum FormulaAndSummaryEngine {
                 return "Incomplete expression — missing a field, number, or argument after an operator or comma."
             case .trailingInput:
                 return "Missing an operator (+, -, *, /, ==, AND, OR) between values."
+            case .expressionTooDeep:
+                return "Formula exceeds maximum nesting depth (\(FormulaAndSummaryEngine.maxASTDepth) levels)."
             }
         }
     }
@@ -1475,10 +796,36 @@ public enum FormulaAndSummaryEngine {
                     numStr.append(chars[i])
                     i += 1
                 }
+                if i < chars.count && (chars[i] == "e" || chars[i] == "E") {
+                    var expProbe = i + 1
+                    if expProbe < chars.count && (chars[expProbe] == "+" || chars[expProbe] == "-") {
+                        expProbe += 1
+                    }
+                    if expProbe < chars.count && chars[expProbe].isNumber {
+                        numStr.append(chars[i])
+                        i += 1
+                        if chars[i] == "+" || chars[i] == "-" {
+                            numStr.append(chars[i])
+                            i += 1
+                        }
+                        while i < chars.count && chars[i].isNumber {
+                            numStr.append(chars[i])
+                            i += 1
+                        }
+                    }
+                }
                 guard let val = Double(numStr) else {
                     throw FormulaParseError.malformedNumber(numStr)
                 }
-                tokens.append(.number(val))
+                let exactDec: Decimal? = {
+                    guard abs(val) < 1e35,
+                          let d = Decimal(string: numStr, locale: posixLocale),
+                          !d.isNaN else {
+                        return nil
+                    }
+                    return d
+                }()
+                tokens.append(.number(val, exactDec))
                 continue
             }
             if c.isLetter || c == "_" {
@@ -1538,8 +885,8 @@ public enum FormulaAndSummaryEngine {
         return tokens
     }
 
-    private indirect enum ASTNode {
-        case number(Double)
+    private indirect enum ASTNode: Sendable {
+        case number(Double, Decimal?)
         case string(String)
         case bool(Bool)
         case field(String)
@@ -1562,96 +909,55 @@ public enum FormulaAndSummaryEngine {
         }
 
         mutating func parseExpression() throws -> ASTNode {
-            let expr = try parseOr()
+            let expr = try parsePrecedence(minPrec: 1, depth: 0)
             guard current == .eof else {
                 throw FormulaParseError.trailingInput
             }
             return expr
         }
 
-        mutating func parseOr() throws -> ASTNode {
-            var left = try parseAnd()
-            while current == .or {
+        private static func binaryPrecedence(of token: Token) -> Int? {
+            switch token {
+            case .or: return 1
+            case .and: return 2
+            case .eq, .neq: return 3
+            case .gt, .gte, .lt, .lte: return 4
+            case .plus, .minus: return 5
+            case .star, .slash, .percent: return 6
+            default: return nil
+            }
+        }
+
+        mutating func parsePrecedence(minPrec: Int, depth: Int) throws -> ASTNode {
+            guard depth < FormulaAndSummaryEngine.maxASTDepth else {
+                throw FormulaParseError.expressionTooDeep
+            }
+            var left = try parseUnaryOrPrimary(depth: depth)
+            while let prec = Self.binaryPrecedence(of: current), prec >= minPrec {
                 let op = current
                 advance()
-                let right = try parseAnd()
+                let right = try parsePrecedence(minPrec: prec + 1, depth: depth + 1)
                 left = .binary(op, left, right)
             }
             return left
         }
 
-        mutating func parseAnd() throws -> ASTNode {
-            var left = try parseEquality()
-            while current == .and {
-                let op = current
-                advance()
-                let right = try parseEquality()
-                left = .binary(op, left, right)
+        mutating func parseUnaryOrPrimary(depth: Int) throws -> ASTNode {
+            guard depth < FormulaAndSummaryEngine.maxASTDepth else {
+                throw FormulaParseError.expressionTooDeep
             }
-            return left
-        }
-
-        mutating func parseEquality() throws -> ASTNode {
-            var left = try parseComparison()
-            while current == .eq || current == .neq {
-                let op = current
-                advance()
-                let right = try parseComparison()
-                left = .binary(op, left, right)
-            }
-            return left
-        }
-
-        mutating func parseComparison() throws -> ASTNode {
-            var left = try parseAdditive()
-            while current == .gt || current == .gte || current == .lt || current == .lte {
-                let op = current
-                advance()
-                let right = try parseAdditive()
-                left = .binary(op, left, right)
-            }
-            return left
-        }
-
-        mutating func parseAdditive() throws -> ASTNode {
-            var left = try parseMultiplicative()
-            while current == .plus || current == .minus {
-                let op = current
-                advance()
-                let right = try parseMultiplicative()
-                left = .binary(op, left, right)
-            }
-            return left
-        }
-
-        mutating func parseMultiplicative() throws -> ASTNode {
-            var left = try parseUnary()
-            while current == .star || current == .slash || current == .percent {
-                let op = current
-                advance()
-                let right = try parseUnary()
-                left = .binary(op, left, right)
-            }
-            return left
-        }
-
-        mutating func parseUnary() throws -> ASTNode {
             if current == .minus {
                 advance()
-                return .unaryMinus(try parseUnary())
+                return .unaryMinus(try parseUnaryOrPrimary(depth: depth + 1))
             }
             if current == .bang {
                 advance()
-                return .unaryNot(try parseUnary())
+                return .unaryNot(try parseUnaryOrPrimary(depth: depth + 1))
             }
-            return try parsePrimary()
-        }
-
-        mutating func parsePrimary() throws -> ASTNode {
             switch current {
-            case .number(let n):
+            case .number(let n, let dec):
                 advance()
-                return .number(n)
+                return .number(n, dec)
             case .string(let s):
                 advance()
                 return .string(s)
@@ -1668,7 +974,7 @@ public enum FormulaAndSummaryEngine {
                     var args: [ASTNode] = []
                     if current != .rparen {
                         while true {
-                            args.append(try parseOr())
+                            args.append(try parsePrecedence(minPrec: 1, depth: depth + 1))
                             if current == .comma {
                                 advance()
                             } else {
@@ -1685,7 +991,7 @@ public enum FormulaAndSummaryEngine {
                 return .field(ident)
             case .lparen:
                 advance()
-                let inner = try parseOr()
+                let inner = try parsePrecedence(minPrec: 1, depth: depth + 1)
                 guard current == .rparen else {
                     throw FormulaParseError.missingOperand
                 }
@@ -1699,12 +1005,20 @@ public enum FormulaAndSummaryEngine {
 
     private enum RuntimeVal {
         case empty
-        case num(Double)
+        case num(Double, Decimal?)
         case str(String)
         case bool(Bool)
         case date(Date)
-        case fieldRefResolved(FieldDefinition)
+        case error(String)
         indirect case list([RuntimeVal])
+
+        static func number(_ d: Double) -> RuntimeVal {
+            .num(d, FieldValue.exactDecimal(from: d))
+        }
+
+        static func decimal(_ dec: Decimal) -> RuntimeVal {
+            .num(NSDecimalNumber(decimal: dec).doubleValue, dec)
+        }
 
         var isEffectivelyEmpty: Bool {
             switch self {
@@ -1721,7 +1035,7 @@ public enum FormulaAndSummaryEngine {
 
         var flattenedNumericValues: [Double] {
             switch self {
-            case .empty:
+            case .empty, .error:
                 return []
             case .list(let items):
                 return items.flatMap(\.flattenedNumericValues)
@@ -1730,33 +1044,92 @@ public enum FormulaAndSummaryEngine {
             }
         }
 
+        var flattenedDecimalValues: [Decimal]? {
+            switch self {
+            case .empty:
+                return []
+            case .error:
+                return nil
+            case .num(_, let dec):
+                guard let dec, !dec.isNaN else { return nil }
+                return [dec]
+            case .bool(let b):
+                return [b ? Decimal(1) : .zero]
+            case .str(let s):
+                guard let norm = FieldValue.parseFlexibleNumberString(s),
+                      let dec = Decimal(string: norm, locale: FormulaAndSummaryEngine.posixLocale) else {
+                    return [.zero]
+                }
+                return [dec]
+            case .list(let items):
+                var out: [Decimal] = []
+                for item in items {
+                    guard let sub = item.flattenedDecimalValues else { return nil }
+                    out.append(contentsOf: sub)
+                }
+                return out
+            case .date:
+                return nil
+            }
+        }
+
+        var exactDecimal: Decimal? {
+            switch self {
+            case .num(_, let dec):
+                return dec
+            case .bool(let b):
+                return b ? Decimal(1) : .zero
+            case .empty:
+                return .zero
+            case .str(let s):
+                guard let norm = FieldValue.parseFlexibleNumberString(s) else { return nil }
+                return Decimal(string: norm, locale: FormulaAndSummaryEngine.posixLocale)
+            case .list:
+                guard let vals = flattenedDecimalValues else { return nil }
+                return vals.reduce(.zero, +)
+            default:
+                return nil
+            }
+        }
+
         var asDouble: Double {
             switch self {
-            case .num(let d): return d
+            case .num(let d, _): return d
             case .bool(let b): return b ? 1 : 0
             case .str(let s):
-                let cleaned = s.trimmingCharacters(in: .whitespacesAndNewlines)
-                    .replacingOccurrences(of: ",", with: "")
-                return Double(cleaned) ?? 0
+                if let norm = FieldValue.parseFlexibleNumberString(s), let d = Double(norm) {
+                    return d
+                }
+                return 0
             case .date(let d): return d.timeIntervalSince1970
             case .list(let items):
                 return items.flatMap(\.flattenedNumericValues).reduce(0, +)
-            default: return 0
+            case .empty, .error:
+                return 0
             }
         }
 
         var asString: String {
             switch self {
             case .empty: return ""
-            case .num(let d):
+            case .error(let code): return code
+            case .num(let d, let dec):
+                if let dec, !dec.isNaN {
+                    var roundedWhole = Decimal()
+                    var src = dec
+                    NSDecimalRound(&roundedWhole, &src, 0, .plain)
+                    if roundedWhole == dec, abs(d) < 1e12 {
+                        return String(FieldValue.clampedInt64(d))
+                    }
+                }
+                guard d.isFinite else { return "" }
                 if d.rounded() == d, abs(d) < 1e12 {
-                    return String(Int64(d))
+                    return String(FieldValue.clampedInt64(d))
                 }
                 return String(format: "%.2f", d)
             case .str(let s): return s
             case .bool(let b): return b ? "true" : "false"
             case .date(let d): return d.formatted(date: .abbreviated, time: .omitted)
-            case .fieldRefResolved(let f): return f.name
             case .list(let items):
                 return items
                     .filter { !$0.isEffectivelyEmpty }
@@ -1768,12 +1141,13 @@ public enum FormulaAndSummaryEngine {
 
         var asBool: Bool {
             switch self {
-            case .empty: return false
+            case .empty, .error: return false
             case .bool(let b): return b
-            case .num(let d): return d != 0
+            case .num(let d, let dec):
+                if let dec { return dec != .zero && !dec.isNaN }
+                return d != 0 && !d.isNaN
             case .str(let s): return !s.isEmpty && s.lowercased() != "false"
             case .date: return true
-            case .fieldRefResolved: return true
             case .list(let items): return !items.allSatisfy(\.isEffectivelyEmpty)
             }
         }
@@ -1781,13 +1155,16 @@ public enum FormulaAndSummaryEngine {
         func toFieldValue() -> FieldValue {
             switch self {
             case .empty: return .empty
-            case .num(let d):
-                if d.isNaN || d.isInfinite { return .decimal(0) }
+            case .error(let msg): return .text(msg)
+            case .num(let d, let dec):
+                if d.isNaN || d.isInfinite { return .empty }
+                if let dec, !dec.isNaN {
+                    return .currency(dec)
+                }
                 return .decimal(d)
             case .str(let s): return .text(s)
             case .bool(let b): return .boolean(b)
             case .date(let d): return .date(d)
-            case .fieldRefResolved(let f): return .text(f.name)
             case .list(let items):
                 let converted = items.map { $0.toFieldValue() }
                 return converted.allSatisfy(\.isEmpty) ? .empty : .group(converted)
@@ -1796,7 +1173,12 @@ public enum FormulaAndSummaryEngine {
     }
 
     private static func runtimeValuesEqual(_ lhs: RuntimeVal, _ rhs: RuntimeVal) -> Bool {
-        if case .num(let ln) = lhs, case .num(let rn) = rhs {
+        if case .error = lhs { return false }
+        if case .error = rhs { return false }
+        if case .num(let ln, let lDec) = lhs, case .num(let rn, let rDec) = rhs {
+            if let lDec, let rDec {
+                return lDec == rDec
+            }
             return abs(ln - rn) < 1e-9
         }
         return lhs.asString.caseInsensitiveCompare(rhs.asString) == .orderedSame
@@ -1853,7 +1235,7 @@ public enum FormulaAndSummaryEngine {
                 self = .weekly
             case "daily", "day":
                 self = .daily
-            case "one-time", "onetime", "once", "lifetime":
+            case "one-time", "onetime", "one time", "once", "single", "perpetual", "lifetime":
                 self = .oneTime
             default:
                 self = .monthly
@@ -1873,6 +1255,19 @@ public enum FormulaAndSummaryEngine {
             }
         }
 
+        func toMonthlyDecimal(amount: Decimal) -> Decimal {
+            switch self {
+            case .yearly: return amount / Decimal(12)
+            case .semiannual: return amount / Decimal(6)
+            case .quarterly: return amount / Decimal(3)
+            case .monthly: return amount
+            case .biweekly: return (amount * Decimal(26)) / Decimal(12)
+            case .weekly: return (amount * Decimal(52)) / Decimal(12)
+            case .daily: return (amount * Decimal(365)) / Decimal(12)
+            case .oneTime: return .zero
+            }
+        }
+
         func toAnnual(amount: Double) -> Double {
             switch self {
             case .yearly: return amount
@@ -1883,6 +1278,19 @@ public enum FormulaAndSummaryEngine {
             case .weekly: return amount * 52.0
             case .daily: return amount * 365.0
             case .oneTime: return 0.0
+            }
+        }
+
+        func toAnnualDecimal(amount: Decimal) -> Decimal {
+            switch self {
+            case .yearly: return amount
+            case .semiannual: return amount * Decimal(2)
+            case .quarterly: return amount * Decimal(4)
+            case .monthly: return amount * Decimal(12)
+            case .biweekly: return amount * Decimal(26)
+            case .weekly: return amount * Decimal(52)
+            case .daily: return amount * Decimal(365)
+            case .oneTime: return .zero
             }
         }
 
@@ -1945,17 +1353,24 @@ public enum FormulaAndSummaryEngine {
     private static func fieldValueToRuntime(_ fv: FieldValue) -> RuntimeVal {
         switch fv {
         case .empty: return .empty
-        case .integer(let i): return .num(Double(i))
-        case .decimal(let d): return .num(d)
-        case .timeInterval(let sec): return .num(sec)
+        case .integer(let i): return .num(Double(i), Decimal(i))
+        case .decimal(let d): return .num(d, FieldValue.exactDecimal(from: d))
+        case .currency(let dec): return .decimal(dec)
+        case .timeInterval(let sec): return .num(sec, FieldValue.exactDecimal(from: sec))
         case .boolean(let b): return .bool(b)
         case .date(let d): return .date(d)
-        case .text(let s), .select(let s), .color(let s): return .str(s)
+        case .text(let s):
+            if s == "#CYCLE" || s == "#ERR" {
+                return .error(s)
+            }
+            return .str(s)
+        case .select(let s), .color(let s): return .str(s)
+        case .address(let addr): return addr.isEmpty ? .empty : .str(addr.singleLineSummary)
         case .multiSelect(let arr): return .str(arr.joined(separator: ", "))
         case .media(let m): return .str(m.originalFilename)
         case .secret: return .empty // Never expose encrypted secret payloads to formulas!
         case .documentRef(let id): return .str(id.uuidString)
-        case .documentRefs(let ids): return .num(Double(ids.count))
+        case .documentRefs(let ids): return .num(Double(ids.count), Decimal(ids.count))
         case .group(let items): return .list(items.map(fieldValueToRuntime))
         }
     }
@@ -1964,104 +1379,191 @@ public enum FormulaAndSummaryEngine {
         _ node: ASTNode,
         on document: DocumentRecord,
         in context: FormulaEvaluationContext,
-        depth: Int
+        depth: Int,
+        astDepth: Int = 0
     ) -> RuntimeVal {
-        switch node {
-        case .number(let n):
-            return .num(n)
-        case .string(let s):
-            return .str(s)
-        case .bool(let b):
-            return .bool(b)
-        case .field(let name):
-            if let field = lookupField(named: name, on: document, in: context) {
-                if field.kind == .documentReference || field.kind == .documents || field.kind == .inverseRelationship {
-                    let targets = resolveLinkedDocuments(for: field, on: document, in: context)
-                    if targets.isEmpty { return .empty }
-                    let titles = targets.map { target in
-                        let tf = context.fieldsByCollection[target.collectionID] ?? []
-                        return target.primaryTitle(fields: tf)
-                    }
-                    return .str(titles.joined(separator: ", "))
-                }
-                let fv = evaluateField(field, for: document, in: context, depth: depth)
-                return fieldValueToRuntime(fv)
+        var currentNode = node
+        var currentASTDepth = astDepth
+
+        while true {
+            guard currentASTDepth < maxASTDepth else {
+                return .error("#ERR")
             }
-            // Dot-notation cross-reference shorthand: `{Author.Nationality}` or `{Books.Title}`
-            if let dotIndex = name.firstIndex(of: ".") {
-                let linkName = String(name[..<dotIndex]).trimmingCharacters(in: .whitespaces)
-                let targetFieldName = String(name[name.index(after: dotIndex)...]).trimmingCharacters(in: .whitespaces)
-                if let linkField = lookupField(named: linkName, on: document, in: context) {
-                    let targets = resolveLinkedDocuments(for: linkField, on: document, in: context)
-                    guard let firstTarget = targets.first,
-                          let targetField = lookupField(named: targetFieldName, on: firstTarget, in: context) else {
-                        return .empty
-                    }
-                    if targets.count == 1 {
-                        let resolved = evaluateField(targetField, for: firstTarget, in: context, depth: depth + 1)
-                        return fieldValueToRuntime(resolved)
-                    } else {
-                        let rendered = targets.compactMap { tDoc -> String? in
-                            let val = evaluateField(targetField, for: tDoc, in: context, depth: depth + 1)
-                            let s = val.formatted(for: targetField)
-                            return s.isEmpty ? nil : s
+            switch currentNode {
+            case .number(let n, let dec):
+                return .num(n, dec)
+            case .string(let s):
+                return .str(s)
+            case .bool(let b):
+                return .bool(b)
+            case .field(let name):
+                if let field = lookupField(named: name, on: document, in: context) {
+                    if field.kind == .documentReference || field.kind == .documents || field.kind == .inverseRelationship {
+                        let targets = resolveLinkedDocuments(for: field, on: document, in: context)
+                        if targets.isEmpty { return .empty }
+                        let titles = targets.map { target in
+                            let tf = context.fieldsByCollection[target.collectionID] ?? []
+                            return target.primaryTitle(fields: tf)
                         }
-                        return rendered.isEmpty ? .empty : .str(rendered.joined(separator: ", "))
+                        return .str(titles.joined(separator: ", "))
+                    }
+                    let fv = evaluateField(field, for: document, in: context, depth: depth)
+                    return fieldValueToRuntime(fv)
+                }
+                // Dot-notation cross-reference shorthand: `{Author.Nationality}` or `{Books.Title}`
+                if let dotIndex = name.firstIndex(of: ".") {
+                    let linkName = String(name[..<dotIndex]).trimmingCharacters(in: .whitespaces)
+                    let targetFieldName = String(name[name.index(after: dotIndex)...]).trimmingCharacters(in: .whitespaces)
+                    if let linkField = lookupField(named: linkName, on: document, in: context) {
+                        let targets = resolveLinkedDocuments(for: linkField, on: document, in: context)
+                        guard let firstTarget = targets.first,
+                              let targetField = lookupField(named: targetFieldName, on: firstTarget, in: context) else {
+                            return .empty
+                        }
+                        if targets.count == 1 {
+                            let resolved = evaluateField(targetField, for: firstTarget, in: context, depth: depth + 1)
+                            return fieldValueToRuntime(resolved)
+                        } else {
+                            let rendered = targets.compactMap { tDoc -> String? in
+                                let val = evaluateField(targetField, for: tDoc, in: context, depth: depth + 1)
+                                let s = val.formatted(for: targetField)
+                                return s.isEmpty ? nil : s
+                            }
+                            return rendered.isEmpty ? .empty : .str(rendered.joined(separator: ", "))
+                        }
                     }
                 }
-            }
-            return .empty
-
-        case .unaryMinus(let inner):
-            return .num(-evalAST(inner, on: document, in: context, depth: depth).asDouble)
-
-        case .unaryNot(let inner):
-            return .bool(!evalAST(inner, on: document, in: context, depth: depth).asBool)
-
-        case .binary(let op, let lhsNode, let rhsNode):
-            if op == .and {
-                let l = evalAST(lhsNode, on: document, in: context, depth: depth)
-                return l.asBool ? .bool(evalAST(rhsNode, on: document, in: context, depth: depth).asBool) : .bool(false)
-            }
-            if op == .or {
-                let l = evalAST(lhsNode, on: document, in: context, depth: depth)
-                return l.asBool ? .bool(true) : .bool(evalAST(rhsNode, on: document, in: context, depth: depth).asBool)
-            }
-            let l = evalAST(lhsNode, on: document, in: context, depth: depth)
-            let r = evalAST(rhsNode, on: document, in: context, depth: depth)
-            switch op {
-            case .plus:
-                if case .str = l { return .str(l.asString + r.asString) }
-                if case .str = r { return .str(l.asString + r.asString) }
-                return .num(l.asDouble + r.asDouble)
-            case .minus:
-                return .num(l.asDouble - r.asDouble)
-            case .star:
-                return .num(l.asDouble * r.asDouble)
-            case .slash:
-                let denom = r.asDouble
-                return denom == 0 ? .num(0) : .num(l.asDouble / denom)
-            case .percent:
-                let denom = r.asDouble
-                return denom == 0 ? .num(0) : .num(l.asDouble.truncatingRemainder(dividingBy: denom))
-            case .eq:
-                return .bool(runtimeValuesEqual(l, r))
-            case .neq:
-                return .bool(!runtimeValuesEqual(l, r))
-            case .gt:
-                return .bool(l.asDouble > r.asDouble)
-            case .gte:
-                return .bool(l.asDouble >= r.asDouble)
-            case .lt:
-                return .bool(l.asDouble < r.asDouble)
-            case .lte:
-                return .bool(l.asDouble <= r.asDouble)
-            default:
                 return .empty
-            }
 
-        case .call(let fn, let args):
-            return evalFunctionCall(fn, args: args, on: document, in: context, depth: depth)
+            case .unaryMinus(let inner):
+                let v = evalAST(inner, on: document, in: context, depth: depth, astDepth: currentASTDepth + 1)
+                if case .error = v { return v }
+                if let dec = v.exactDecimal {
+                    return .decimal(-dec)
+                }
+                return .num(-v.asDouble, nil)
+
+            case .unaryNot(let inner):
+                let v = evalAST(inner, on: document, in: context, depth: depth, astDepth: currentASTDepth + 1)
+                if case .error = v { return v }
+                return .bool(!v.asBool)
+
+            case .binary(let op, let lhsNode, let rhsNode):
+                if op == .and {
+                    let l = evalAST(lhsNode, on: document, in: context, depth: depth, astDepth: currentASTDepth + 1)
+                    if case .error = l { return l }
+                    if !l.asBool { return .bool(false) }
+                    let r = evalAST(rhsNode, on: document, in: context, depth: depth, astDepth: currentASTDepth + 1)
+                    if case .error = r { return r }
+                    return .bool(r.asBool)
+                }
+                if op == .or {
+                    let l = evalAST(lhsNode, on: document, in: context, depth: depth, astDepth: currentASTDepth + 1)
+                    if case .error = l { return l }
+                    if l.asBool { return .bool(true) }
+                    let r = evalAST(rhsNode, on: document, in: context, depth: depth, astDepth: currentASTDepth + 1)
+                    if case .error = r { return r }
+                    return .bool(r.asBool)
+                }
+                let l = evalAST(lhsNode, on: document, in: context, depth: depth, astDepth: currentASTDepth + 1)
+                if case .error = l { return l }
+                let r = evalAST(rhsNode, on: document, in: context, depth: depth, astDepth: currentASTDepth + 1)
+                if case .error = r { return r }
+                switch op {
+                case .plus:
+                    if case .str = l { return .str(l.asString + r.asString) }
+                    if case .str = r { return .str(l.asString + r.asString) }
+                    if let ld = l.exactDecimal, let rd = r.exactDecimal {
+                        return .decimal(ld + rd)
+                    }
+                    return .num(l.asDouble + r.asDouble, nil)
+                case .minus:
+                    if let ld = l.exactDecimal, let rd = r.exactDecimal {
+                        return .decimal(ld - rd)
+                    }
+                    return .num(l.asDouble - r.asDouble, nil)
+                case .star:
+                    if let ld = l.exactDecimal, let rd = r.exactDecimal {
+                        return .decimal(ld * rd)
+                    }
+                    return .num(l.asDouble * r.asDouble, nil)
+                case .slash:
+                    let denom = r.asDouble
+                    guard denom != 0, denom.isFinite else { return .empty }
+                    if let ld = l.exactDecimal, let rd = r.exactDecimal, rd != .zero {
+                        return .decimal(ld / rd)
+                    }
+                    return .num(l.asDouble / denom, nil)
+                case .percent:
+                    let denom = r.asDouble
+                    guard denom != 0, denom.isFinite else { return .empty }
+                    return .number(l.asDouble.truncatingRemainder(dividingBy: denom))
+                case .eq:
+                    return .bool(runtimeValuesEqual(l, r))
+                case .neq:
+                    return .bool(!runtimeValuesEqual(l, r))
+                case .gt:
+                    if let ld = l.exactDecimal, let rd = r.exactDecimal { return .bool(ld > rd) }
+                    return .bool(l.asDouble > r.asDouble)
+                case .gte:
+                    if let ld = l.exactDecimal, let rd = r.exactDecimal { return .bool(ld >= rd) }
+                    return .bool(l.asDouble >= r.asDouble)
+                case .lt:
+                    if let ld = l.exactDecimal, let rd = r.exactDecimal { return .bool(ld < rd) }
+                    return .bool(l.asDouble < r.asDouble)
+                case .lte:
+                    if let ld = l.exactDecimal, let rd = r.exactDecimal { return .bool(ld <= rd) }
+                    return .bool(l.asDouble <= r.asDouble)
+                default:
+                    return .empty
+                }
+
+            case .call(let fn, let args):
+                // Tail-evaluate control-flow functions (`IF`, `SWITCH`, `COALESCE`) in O(1) stack space so deep nesting never overflows 512 KB worker threads!
+                if fn == "IF" {
+                    guard args.count >= 2 else { return .empty }
+                    let condVal = evalAST(args[0], on: document, in: context, depth: depth, astDepth: currentASTDepth + 1)
+                    if case .error = condVal { return condVal }
+                    if condVal.asBool {
+                        currentNode = args[1]
+                        currentASTDepth += 1
+                        continue
+                    } else if args.count >= 3 {
+                        currentNode = args[2]
+                        currentASTDepth += 1
+                        continue
+                    }
+                    return .empty
+                }
+                if fn == "SWITCH" {
+                    guard !args.isEmpty else { return .empty }
+                    let exprVal = evalAST(args[0], on: document, in: context, depth: depth, astDepth: currentASTDepth + 1)
+                    if case .error = exprVal { return exprVal }
+                    let rest = Array(args.dropFirst())
+                    var idx = 0
+                    var matchedBranch: ASTNode?
+                    while idx + 1 < rest.count {
+                        let matchVal = evalAST(rest[idx], on: document, in: context, depth: depth, astDepth: currentASTDepth + 1)
+                        if runtimeValuesEqual(exprVal, matchVal) {
+                            matchedBranch = rest[idx + 1]
+                            break
+                        }
+                        idx += 2
+                    }
+                    if let matchedBranch {
+                        currentNode = matchedBranch
+                        currentASTDepth += 1
+                        continue
+                    }
+                    if rest.count % 2 == 1, let fallbackNode = rest.last {
+                        currentNode = fallbackNode
+                        currentASTDepth += 1
+                        continue
+                    }
+                    return .empty
+                }
+                return evalFunctionCall(fn, args: args, on: document, in: context, depth: depth, astDepth: currentASTDepth + 1)
+            }
         }
     }
 
@@ -2079,38 +1581,50 @@ public enum FormulaAndSummaryEngine {
         args: [ASTNode],
         on document: DocumentRecord,
         in context: FormulaEvaluationContext,
-        depth: Int
+        depth: Int,
+        astDepth: Int = 0
     ) -> RuntimeVal {
+        guard astDepth < maxASTDepth else {
+            return .error("#ERR")
+        }
+        @inline(__always)
+        func eval(_ node: ASTNode) -> RuntimeVal {
+            evalAST(node, on: document, in: context, depth: depth, astDepth: astDepth + 1)
+        }
+
         switch fn {
         // MARK: Logic & Conditions
         case "IF":
             guard args.count >= 2 else { return .empty }
-            let cond = evalAST(args[0], on: document, in: context, depth: depth).asBool
-            if cond {
-                return evalAST(args[1], on: document, in: context, depth: depth)
+            let condVal = eval(args[0])
+            if case .error = condVal { return condVal }
+            if condVal.asBool {
+                return eval(args[1])
             }
-            return args.count >= 3 ? evalAST(args[2], on: document, in: context, depth: depth) : .empty
+            return args.count >= 3 ? eval(args[2]) : .empty
 
         case "SWITCH":
             guard !args.isEmpty else { return .empty }
-            let exprVal = evalAST(args[0], on: document, in: context, depth: depth)
+            let exprVal = eval(args[0])
+            if case .error = exprVal { return exprVal }
             let rest = Array(args.dropFirst())
             var idx = 0
             while idx + 1 < rest.count {
-                let matchVal = evalAST(rest[idx], on: document, in: context, depth: depth)
+                let matchVal = eval(rest[idx])
                 if runtimeValuesEqual(exprVal, matchVal) {
-                    return evalAST(rest[idx + 1], on: document, in: context, depth: depth)
+                    return eval(rest[idx + 1])
                 }
                 idx += 2
             }
             if rest.count % 2 == 1, let fallbackNode = rest.last {
-                return evalAST(fallbackNode, on: document, in: context, depth: depth)
+                return eval(fallbackNode)
             }
             return .empty
 
         case "COALESCE":
             for arg in args {
-                let v = evalAST(arg, on: document, in: context, depth: depth)
+                let v = eval(arg)
+                if case .error = v { return v }
                 if case .empty = v { continue }
                 if v.asString.isEmpty { continue }
                 return v
@@ -2118,14 +1632,26 @@ public enum FormulaAndSummaryEngine {
             return .empty
 
         case "AND":
-            return .bool(args.allSatisfy { evalAST($0, on: document, in: context, depth: depth).asBool })
+            for arg in args {
+                let v = eval(arg)
+                if case .error = v { return v }
+                if !v.asBool { return .bool(false) }
+            }
+            return .bool(true)
 
         case "OR":
-            return .bool(args.contains { evalAST($0, on: document, in: context, depth: depth).asBool })
+            for arg in args {
+                let v = eval(arg)
+                if case .error = v { return v }
+                if v.asBool { return .bool(true) }
+            }
+            return .bool(false)
 
         case "NOT":
             guard let first = args.first else { return .bool(true) }
-            return .bool(!evalAST(first, on: document, in: context, depth: depth).asBool)
+            let v = eval(first)
+            if case .error = v { return v }
+            return .bool(!v.asBool)
 
         case "EMPTY", "IS_EMPTY":
             guard let first = args.first else { return .bool(true) }
@@ -2136,13 +1662,13 @@ public enum FormulaAndSummaryEngine {
                 }
                 return .bool(evaluateField(field, for: document, in: context, depth: depth).isEmpty)
             }
-            let v = evalAST(first, on: document, in: context, depth: depth)
+            let v = eval(first)
             if case .empty = v { return .bool(true) }
             return .bool(v.asString.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
 
         case "NOT_EMPTY":
             guard let first = args.first else { return .bool(false) }
-            if case .bool(let empty) = evalFunctionCall("EMPTY", args: [first], on: document, in: context, depth: depth) {
+            if case .bool(let empty) = evalFunctionCall("EMPTY", args: [first], on: document, in: context, depth: depth, astDepth: astDepth + 1) {
                 return .bool(!empty)
             }
             return .bool(false)
@@ -2189,38 +1715,49 @@ public enum FormulaAndSummaryEngine {
             return .bool(haystackVal.asString.localizedCaseInsensitiveContains(needle))
 
         case "COUNT_ITEMS":
-            guard let first = args.first else { return .num(0) }
+            guard let first = args.first else { return .number(0) }
             if let fName = extractFieldName(from: first),
                let field = lookupField(named: fName, on: document, in: context) {
                 switch field.kind {
                 case .multiSelect:
                     if case .multiSelect(let items) = document.values[field.id] {
-                        return .num(Double(items.count))
+                        return .number(Double(items.count))
                     }
-                    return .num(0)
+                    return .number(0)
                 case .group:
                     if case .group(let items) = document.values[field.id] {
-                        return .num(Double(items.filter { !$0.isEmpty }.count))
+                        return .number(Double(items.filter { !$0.isEmpty }.count))
                     }
-                    return .num(0)
+                    return .number(0)
                 case .documentReference, .documents, .inverseRelationship:
-                    return .num(Double(resolveLinkedDocuments(for: field, on: document, in: context).count))
+                    return .number(Double(resolveLinkedDocuments(for: field, on: document, in: context).count))
                 default:
                     let fv = evaluateField(field, for: document, in: context, depth: depth)
-                    return .num(fv.isEmpty ? 0 : 1)
+                    return .number(fv.isEmpty ? 0 : 1)
                 }
             }
-            let evaluated = evalAST(first, on: document, in: context, depth: depth)
+            let evaluated = evalAST(first, on: document, in: context, depth: depth, astDepth: astDepth + 1)
             if case .list(let items) = evaluated {
-                return .num(Double(items.filter { !$0.isEffectivelyEmpty }.count))
+                return .number(Double(items.filter { !$0.isEffectivelyEmpty }.count))
             }
             let s = evaluated.asString
-            return .num(s.isEmpty ? 0 : Double(s.split(separator: ",").count))
+            return .number(s.isEmpty ? 0 : Double(s.split(separator: ",").count))
 
         case "ITEM_AT":
             guard args.count >= 2 else { return .empty }
-            let rawIndex = Int(evalAST(args[1], on: document, in: context, depth: depth).asDouble.rounded())
+            let rawDouble = evalAST(args[1], on: document, in: context, depth: depth).asDouble
+            guard rawDouble.isFinite else { return .empty }
+            let rawIndex = FieldValue.clampedInt(rawDouble.rounded())
             guard rawIndex != 0 else { return .empty }
+            func resolveItemIndex(count: Int) -> Int? {
+                if rawIndex > 0 {
+                    let idx = rawIndex - 1
+                    return idx < count ? idx : nil
+                } else {
+                    let (idx, overflow) = count.addingReportingOverflow(rawIndex)
+                    return (!overflow && idx >= 0 && idx < count) ? idx : nil
+                }
+            }
 
             if let fName = extractFieldName(from: args[0]),
                let field = lookupField(named: fName, on: document, in: context) {
@@ -2228,29 +1765,25 @@ public enum FormulaAndSummaryEngine {
                 case .group:
                     if field.configuration.groupItemKind == .documentReference {
                         let linked = resolveLinkedDocuments(for: field, on: document, in: context)
-                        let idx = rawIndex > 0 ? (rawIndex - 1) : (linked.count + rawIndex)
-                        guard idx >= 0 && idx < linked.count else { return .empty }
+                        guard let idx = resolveItemIndex(count: linked.count) else { return .empty }
                         let target = linked[idx]
                         let tf = context.fieldsByCollection[target.collectionID] ?? []
                         return .str(target.primaryTitle(fields: tf))
                     }
                     if case .group(let items) = document.values[field.id] {
-                        let idx = rawIndex > 0 ? (rawIndex - 1) : (items.count + rawIndex)
-                        guard idx >= 0 && idx < items.count else { return .empty }
+                        guard let idx = resolveItemIndex(count: items.count) else { return .empty }
                         return fieldValueToRuntime(items[idx])
                     }
                     return .empty
                 case .multiSelect:
                     if case .multiSelect(let tags) = document.values[field.id] {
-                        let idx = rawIndex > 0 ? (rawIndex - 1) : (tags.count + rawIndex)
-                        guard idx >= 0 && idx < tags.count else { return .empty }
+                        guard let idx = resolveItemIndex(count: tags.count) else { return .empty }
                         return .str(tags[idx])
                     }
                     return .empty
                 case .documentReference, .documents, .inverseRelationship:
                     let linked = resolveLinkedDocuments(for: field, on: document, in: context)
-                    let idx = rawIndex > 0 ? (rawIndex - 1) : (linked.count + rawIndex)
-                    guard idx >= 0 && idx < linked.count else { return .empty }
+                    guard let idx = resolveItemIndex(count: linked.count) else { return .empty }
                     let target = linked[idx]
                     let tf = context.fieldsByCollection[target.collectionID] ?? []
                     return .str(target.primaryTitle(fields: tf))
@@ -2261,8 +1794,7 @@ public enum FormulaAndSummaryEngine {
 
             let val = evalAST(args[0], on: document, in: context, depth: depth)
             if case .list(let items) = val {
-                let idx = rawIndex > 0 ? (rawIndex - 1) : (items.count + rawIndex)
-                guard idx >= 0 && idx < items.count else { return .empty }
+                guard let idx = resolveItemIndex(count: items.count) else { return .empty }
                 return items[idx]
             }
             return rawIndex == 1 || rawIndex == -1 ? val : .empty
@@ -2319,127 +1851,172 @@ public enum FormulaAndSummaryEngine {
 
         // MARK: Finance & Subscriptions + Math
         case "MONTHLY_COST":
-            guard let first = args.first else { return .num(0) }
-            let amount = evalAST(first, on: document, in: context, depth: depth).asDouble
-            let cycleRaw = args.count >= 2 ? evalAST(args[1], on: document, in: context, depth: depth).asString : "Monthly"
-            return .num(BillingCycleNorm(cycleRaw).toMonthly(amount: amount))
+            guard let first = args.first else { return .decimal(.zero) }
+            let amountVal = eval(first)
+            if case .error = amountVal { return amountVal }
+            let cycleRaw = args.count >= 2 ? eval(args[1]).asString : "Monthly"
+            let norm = BillingCycleNorm(cycleRaw)
+            if let dec = amountVal.exactDecimal {
+                return .decimal(norm.toMonthlyDecimal(amount: dec))
+            }
+            return .number(norm.toMonthly(amount: amountVal.asDouble))
 
         case "ANNUAL_COST":
-            guard let first = args.first else { return .num(0) }
-            let amount = evalAST(first, on: document, in: context, depth: depth).asDouble
-            let cycleRaw = args.count >= 2 ? evalAST(args[1], on: document, in: context, depth: depth).asString : "Monthly"
-            return .num(BillingCycleNorm(cycleRaw).toAnnual(amount: amount))
+            guard let first = args.first else { return .decimal(.zero) }
+            let amountVal = eval(first)
+            if case .error = amountVal { return amountVal }
+            let cycleRaw = args.count >= 2 ? eval(args[1]).asString : "Monthly"
+            let norm = BillingCycleNorm(cycleRaw)
+            if let dec = amountVal.exactDecimal {
+                return .decimal(norm.toAnnualDecimal(amount: dec))
+            }
+            return .number(norm.toAnnual(amount: amountVal.asDouble))
 
         case "PMT":
-            guard args.count >= 3 else { return .num(0) }
-            let annualRatePct = evalAST(args[0], on: document, in: context, depth: depth).asDouble
-            let months = evalAST(args[1], on: document, in: context, depth: depth).asDouble
-            let principal = evalAST(args[2], on: document, in: context, depth: depth).asDouble
-            guard months > 0 else { return .num(0) }
+            guard args.count >= 3 else { return .number(0) }
+            let annualRatePct = eval(args[0]).asDouble
+            let months = eval(args[1]).asDouble
+            let principal = eval(args[2]).asDouble
+            guard months > 0 else { return .number(0) }
             let r = (annualRatePct / 100.0) / 12.0
             if abs(r) < 1e-12 {
-                return .num(principal / months)
+                return .number(principal / months)
             }
             let factor = pow(1.0 + r, months)
-            guard factor != 1.0 else { return .num(principal / months) }
-            return .num(principal * (r * factor) / (factor - 1.0))
+            guard factor != 1.0 else { return .number(principal / months) }
+            return .number(principal * (r * factor) / (factor - 1.0))
 
         case "COMPOUND":
-            guard args.count >= 3 else { return .num(0) }
-            let principal = evalAST(args[0], on: document, in: context, depth: depth).asDouble
-            let annualRatePct = evalAST(args[1], on: document, in: context, depth: depth).asDouble
-            let years = evalAST(args[2], on: document, in: context, depth: depth).asDouble
+            guard args.count >= 3 else { return .number(0) }
+            let principal = eval(args[0]).asDouble
+            let annualRatePct = eval(args[1]).asDouble
+            let years = eval(args[2]).asDouble
             let periodsPerYear = args.count >= 4
-                ? max(1.0, evalAST(args[3], on: document, in: context, depth: depth).asDouble)
+                ? max(1.0, eval(args[3]).asDouble)
                 : 1.0
             let rate = annualRatePct / 100.0
-            return .num(principal * pow(1.0 + (rate / periodsPerYear), periodsPerYear * years))
+            return .number(principal * pow(1.0 + (rate / periodsPerYear), periodsPerYear * years))
 
         case "SUM":
-            let total = args
-                .flatMap { evalAST($0, on: document, in: context, depth: depth).flattenedNumericValues }
-                .reduce(0, +)
-            return .num(total)
+            let evaluatedArgs = args.map { eval($0) }
+            if let firstErr = evaluatedArgs.first(where: { if case .error = $0 { return true }; return false }) {
+                return firstErr
+            }
+            var decAccum: Decimal? = .zero
+            for val in evaluatedArgs {
+                if let sub = val.flattenedDecimalValues, let current = decAccum {
+                    decAccum = sub.reduce(current, +)
+                } else {
+                    decAccum = nil
+                }
+            }
+            if let decAccum {
+                return .decimal(decAccum)
+            }
+            let total = evaluatedArgs.flatMap(\.flattenedNumericValues).reduce(0, +)
+            return .number(total)
 
         case "AVG", "AVERAGE":
-            let nums = args.flatMap { evalAST($0, on: document, in: context, depth: depth).flattenedNumericValues }
-            guard !nums.isEmpty else { return .num(0) }
-            return .num(nums.reduce(0, +) / Double(nums.count))
+            let evaluatedArgs = args.map { eval($0) }
+            if let firstErr = evaluatedArgs.first(where: { if case .error = $0 { return true }; return false }) {
+                return firstErr
+            }
+            let nums = evaluatedArgs.flatMap(\.flattenedNumericValues)
+            guard !nums.isEmpty else { return .number(0) }
+            return .number(nums.reduce(0, +) / Double(nums.count))
 
         case "MEDIAN":
             let nums = args
-                .flatMap { evalAST($0, on: document, in: context, depth: depth).flattenedNumericValues }
+                .flatMap { eval($0).flattenedNumericValues }
                 .sorted()
-            guard !nums.isEmpty else { return .num(0) }
+            guard !nums.isEmpty else { return .number(0) }
             let mid = nums.count / 2
             if nums.count % 2 == 1 {
-                return .num(nums[mid])
+                return .number(nums[mid])
             }
-            return .num((nums[mid - 1] + nums[mid]) / 2.0)
+            return .number((nums[mid - 1] + nums[mid]) / 2.0)
 
         case "CLAMP":
-            guard args.count >= 3 else { return .num(0) }
-            let val = evalAST(args[0], on: document, in: context, depth: depth).asDouble
-            let boundA = evalAST(args[1], on: document, in: context, depth: depth).asDouble
-            let boundB = evalAST(args[2], on: document, in: context, depth: depth).asDouble
+            guard args.count >= 3 else { return .number(0) }
+            let val = eval(args[0]).asDouble
+            let boundA = eval(args[1]).asDouble
+            let boundB = eval(args[2]).asDouble
             let lo = min(boundA, boundB)
             let hi = max(boundA, boundB)
-            return .num(min(max(val, lo), hi))
+            return .number(min(max(val, lo), hi))
 
         case "ROUND":
-            guard let first = args.first else { return .num(0) }
-            let val = evalAST(first, on: document, in: context, depth: depth).asDouble
-            let places = args.count >= 2 ? Int(evalAST(args[1], on: document, in: context, depth: depth).asDouble) : 0
-            let factor = pow(10.0, Double(max(0, min(8, places))))
-            return .num((val * factor).rounded() / factor)
+            guard let first = args.first else { return .number(0) }
+            let rawVal = eval(first)
+            if case .error = rawVal { return rawVal }
+            let places = args.count >= 2 ? max(0, min(8, FieldValue.clampedInt(eval(args[1]).asDouble.rounded()))) : 0
+            if var decSrc = rawVal.exactDecimal {
+                var roundedDec = Decimal()
+                NSDecimalRound(&roundedDec, &decSrc, places, .plain)
+                return .decimal(roundedDec)
+            }
+            let val = rawVal.asDouble
+            let factor = pow(10.0, Double(places))
+            return .number((val * factor).rounded() / factor)
 
         case "CEIL", "CEILING":
-            guard let first = args.first else { return .num(0) }
-            return .num(ceil(evalAST(first, on: document, in: context, depth: depth).asDouble))
+            guard let first = args.first else { return .number(0) }
+            return .number(ceil(eval(first).asDouble))
 
         case "FLOOR":
-            guard let first = args.first else { return .num(0) }
-            return .num(floor(evalAST(first, on: document, in: context, depth: depth).asDouble))
+            guard let first = args.first else { return .number(0) }
+            return .number(floor(eval(first).asDouble))
 
         case "SQRT":
-            guard let first = args.first else { return .num(0) }
-            let v = evalAST(first, on: document, in: context, depth: depth).asDouble
-            return .num(v >= 0 ? sqrt(v) : 0)
+            guard let first = args.first else { return .number(0) }
+            let v = eval(first).asDouble
+            return .number(v >= 0 ? sqrt(v) : 0)
 
         case "POW", "POWER":
-            guard args.count >= 2 else { return .num(0) }
-            let base = evalAST(args[0], on: document, in: context, depth: depth).asDouble
-            let exp = evalAST(args[1], on: document, in: context, depth: depth).asDouble
-            return .num(pow(base, exp))
+            guard args.count >= 2 else { return .number(0) }
+            let base = eval(args[0]).asDouble
+            let exp = eval(args[1]).asDouble
+            return .number(pow(base, exp))
 
         case "ABS":
-            guard let first = args.first else { return .num(0) }
-            return .num(abs(evalAST(first, on: document, in: context, depth: depth).asDouble))
+            guard let first = args.first else { return .number(0) }
+            let v = eval(first)
+            if let dec = v.exactDecimal {
+                return .decimal(dec < .zero ? -dec : dec)
+            }
+            return .number(abs(v.asDouble))
 
         case "MIN":
-            let vals = args.flatMap { evalAST($0, on: document, in: context, depth: depth).flattenedNumericValues }
-            return .num(vals.min() ?? 0)
+            let vals = args.flatMap { eval($0).flattenedNumericValues }
+            return .number(vals.min() ?? 0)
 
         case "MAX":
-            let vals = args.flatMap { evalAST($0, on: document, in: context, depth: depth).flattenedNumericValues }
-            return .num(vals.max() ?? 0)
+            let vals = args.flatMap { eval($0).flattenedNumericValues }
+            return .number(vals.max() ?? 0)
 
         case "CURRENCY":
             guard let first = args.first else { return .str("") }
-            let amount = evalAST(first, on: document, in: context, depth: depth).asDouble
+            let evaluated = eval(first)
             let rawCode = args.count >= 2
-                ? evalAST(args[1], on: document, in: context, depth: depth).asString.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+                ? eval(args[1]).asString.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
                 : "USD"
             let code = rawCode.isEmpty ? "USD" : rawCode
-            return .str(amount.formatted(.currency(code: code)))
+            if let dec = evaluated.exactDecimal {
+                return .str(dec.formatted(.currency(code: code)))
+            }
+            return .str(evaluated.asDouble.formatted(.currency(code: code)))
 
         case "PERCENT":
             guard let first = args.first else { return .str("0%") }
-            let raw = evalAST(first, on: document, in: context, depth: depth).asDouble
-            let decimals = args.count >= 2
-                ? max(0, min(6, Int(evalAST(args[1], on: document, in: context, depth: depth).asDouble)))
-                : 1
-            let pctValue = abs(raw) <= 1.0 ? (raw * 100.0) : raw
+            let raw = eval(first).asDouble
+            guard raw.isFinite else { return .str("0%") }
+            let pctValue = raw * 100.0
+            let decimals: Int
+            if args.count >= 2 {
+                decimals = max(0, min(6, FieldValue.clampedInt(eval(args[1]).asDouble.rounded())))
+            } else {
+                decimals = abs(pctValue - pctValue.rounded()) < 1e-9 ? 0 : 1
+            }
             return .str(String(format: "%.\(decimals)f%%", pctValue))
 
         // MARK: Text & Cleaning
@@ -2467,25 +2044,32 @@ public enum FormulaAndSummaryEngine {
         case "LEFT":
             guard let first = args.first else { return .str("") }
             let src = evalAST(first, on: document, in: context, depth: depth).asString
-            let count = args.count >= 2 ? max(0, Int(evalAST(args[1], on: document, in: context, depth: depth).asDouble)) : 1
+            let count = args.count >= 2 ? min(src.count, max(0, FieldValue.clampedInt(evalAST(args[1], on: document, in: context, depth: depth).asDouble.rounded()))) : 1
             return .str(String(src.prefix(count)))
 
         case "RIGHT":
             guard let first = args.first else { return .str("") }
             let src = evalAST(first, on: document, in: context, depth: depth).asString
-            let count = args.count >= 2 ? max(0, Int(evalAST(args[1], on: document, in: context, depth: depth).asDouble)) : 1
+            let count = args.count >= 2 ? min(src.count, max(0, FieldValue.clampedInt(evalAST(args[1], on: document, in: context, depth: depth).asDouble.rounded()))) : 1
             return .str(String(src.suffix(count)))
 
         case "SLICE":
             guard args.count >= 2 else { return .str("") }
             let chars = Array(evalAST(args[0], on: document, in: context, depth: depth).asString)
             guard !chars.isEmpty else { return .str("") }
-            let rawStart = Int(evalAST(args[1], on: document, in: context, depth: depth).asDouble)
-            let start = rawStart < 0 ? max(0, chars.count + rawStart) : min(chars.count, rawStart)
+            let rawStart = FieldValue.clampedInt(evalAST(args[1], on: document, in: context, depth: depth).asDouble.rounded())
+            let start: Int
+            if rawStart < 0 {
+                let (sum, overflow) = chars.count.addingReportingOverflow(rawStart)
+                start = overflow ? 0 : max(0, sum)
+            } else {
+                start = min(chars.count, rawStart)
+            }
+            let remaining = chars.count - start
             let length = args.count >= 3
-                ? max(0, Int(evalAST(args[2], on: document, in: context, depth: depth).asDouble))
-                : (chars.count - start)
-            let end = min(chars.count, start + length)
+                ? min(remaining, max(0, FieldValue.clampedInt(evalAST(args[2], on: document, in: context, depth: depth).asDouble.rounded())))
+                : remaining
+            let end = start + length
             guard start < end else { return .str("") }
             return .str(String(chars[start..<end]))
 
@@ -2498,8 +2082,8 @@ public enum FormulaAndSummaryEngine {
             return .str(src.replacingOccurrences(of: find, with: repl))
 
         case "LEN":
-            guard let first = args.first else { return .num(0) }
-            return .num(Double(evalAST(first, on: document, in: context, depth: depth).asString.count))
+            guard let first = args.first else { return .number(0) }
+            return .number(Double(eval(first).asString.count))
 
         case "REGEX_EXTRACT":
             guard args.count >= 2 else { return .str("") }
@@ -2554,82 +2138,88 @@ public enum FormulaAndSummaryEngine {
 
         case "YEAR":
             guard let first = args.first else { return .empty }
-            let v = evalAST(first, on: document, in: context, depth: depth)
+            let v = eval(first)
             if let d = resolveDate(v) {
-                return .num(Double(Calendar.current.component(.year, from: d)))
+                return .number(Double(Calendar.current.component(.year, from: d)))
             }
             if case .empty = v { return .empty }
-            return .num(v.asDouble)
+            return .number(v.asDouble)
 
         case "MONTH":
             guard let first = args.first else { return .empty }
-            let v = evalAST(first, on: document, in: context, depth: depth)
+            let v = eval(first)
             if let d = resolveDate(v) {
-                return .num(Double(Calendar.current.component(.month, from: d)))
+                return .number(Double(Calendar.current.component(.month, from: d)))
             }
             return .empty
 
         case "DAY":
             guard let first = args.first else { return .empty }
-            let v = evalAST(first, on: document, in: context, depth: depth)
+            let v = eval(first)
             if let d = resolveDate(v) {
-                return .num(Double(Calendar.current.component(.day, from: d)))
+                return .number(Double(Calendar.current.component(.day, from: d)))
             }
             return .empty
 
         case "DAYS_SINCE":
-            guard let first = args.first else { return .num(0) }
-            let v = evalAST(first, on: document, in: context, depth: depth)
+            guard let first = args.first else { return .number(0) }
+            let v = eval(first)
             if let d = resolveDate(v) {
-                let days = Date().timeIntervalSince(d) / 86_400.0
-                return .num(days.rounded(.down))
+                let cal = Calendar.current
+                let days = cal.dateComponents([.day], from: cal.startOfDay(for: d), to: cal.startOfDay(for: Date())).day ?? 0
+                return .number(Double(days))
             }
-            return .num(0)
+            return .number(0)
 
         case "DAYS_UNTIL":
-            guard let first = args.first else { return .num(0) }
-            let v = evalAST(first, on: document, in: context, depth: depth)
+            guard let first = args.first else { return .number(0) }
+            let v = eval(first)
             if let d = resolveDate(v) {
-                let days = d.timeIntervalSince(Date()) / 86_400.0
-                return .num(days.rounded(.up))
+                let cal = Calendar.current
+                let days = cal.dateComponents([.day], from: cal.startOfDay(for: Date()), to: cal.startOfDay(for: d)).day ?? 0
+                return .number(Double(days))
             }
-            return .num(0)
+            return .number(0)
 
         case "DATE_DIFF":
-            guard args.count >= 2 else { return .num(0) }
-            let v1 = evalAST(args[0], on: document, in: context, depth: depth)
-            let v2 = evalAST(args[1], on: document, in: context, depth: depth)
+            guard args.count >= 2 else { return .number(0) }
+            let v1 = eval(args[0])
+            let v2 = eval(args[1])
             if let d1 = resolveDate(v1), let d2 = resolveDate(v2) {
-                return .num(((d2.timeIntervalSince(d1)) / 86_400.0).rounded())
+                let cal = Calendar.current
+                let days = cal.dateComponents([.day], from: cal.startOfDay(for: d1), to: cal.startOfDay(for: d2)).day ?? 0
+                return .number(Double(days))
             }
-            return .num(0)
+            return .number(0)
 
         case "MONTHS_BETWEEN":
-            guard args.count >= 2 else { return .num(0) }
-            let v1 = evalAST(args[0], on: document, in: context, depth: depth)
-            let v2 = evalAST(args[1], on: document, in: context, depth: depth)
+            guard args.count >= 2 else { return .number(0) }
+            let v1 = eval(args[0])
+            let v2 = eval(args[1])
             if let d1 = resolveDate(v1), let d2 = resolveDate(v2) {
                 let cal = Calendar.current
                 let months = cal.dateComponents([.month], from: cal.startOfDay(for: d1), to: cal.startOfDay(for: d2)).month ?? 0
-                return .num(Double(months))
+                return .number(Double(months))
             }
-            return .num(0)
+            return .number(0)
 
         case "YEARS_SINCE":
-            guard let first = args.first else { return .num(0) }
-            let v = evalAST(first, on: document, in: context, depth: depth)
+            guard let first = args.first else { return .number(0) }
+            let v = eval(first)
             if let d = resolveDate(v) {
                 let cal = Calendar.current
                 let years = cal.dateComponents([.year], from: cal.startOfDay(for: d), to: cal.startOfDay(for: Date())).year ?? 0
-                return .num(Double(years))
+                return .number(Double(years))
             }
-            return .num(0)
+            return .number(0)
 
         case "ADD_DAYS":
             guard args.count >= 2 else { return .empty }
             let v = evalAST(args[0], on: document, in: context, depth: depth)
             guard let d = resolveDate(v) else { return .empty }
-            let days = Int(evalAST(args[1], on: document, in: context, depth: depth).asDouble.rounded())
+            let rawDays = evalAST(args[1], on: document, in: context, depth: depth).asDouble
+            guard rawDays.isFinite else { return .date(d) }
+            let days = max(-3_650_000, min(3_650_000, FieldValue.clampedInt(rawDays.rounded())))
             guard let shifted = Calendar.current.date(byAdding: .day, value: days, to: d) else { return .date(d) }
             return .date(shifted)
 
@@ -2637,7 +2227,9 @@ public enum FormulaAndSummaryEngine {
             guard args.count >= 2 else { return .empty }
             let v = evalAST(args[0], on: document, in: context, depth: depth)
             guard let d = resolveDate(v) else { return .empty }
-            let months = Int(evalAST(args[1], on: document, in: context, depth: depth).asDouble.rounded())
+            let rawMonths = evalAST(args[1], on: document, in: context, depth: depth).asDouble
+            guard rawMonths.isFinite else { return .date(d) }
+            let months = max(-120_000, min(120_000, FieldValue.clampedInt(rawMonths.rounded())))
             guard let shifted = Calendar.current.date(byAdding: .month, value: months, to: d) else { return .date(d) }
             return .date(shifted)
 
@@ -2683,22 +2275,22 @@ public enum FormulaAndSummaryEngine {
             guard let first = args.first,
                   let linkFieldName = extractFieldName(from: first),
                   let linkField = lookupField(named: linkFieldName, on: document, in: context) else {
-                return .num(0)
+                return .number(0)
             }
-            return .num(Double(resolveLinkedDocuments(for: linkField, on: document, in: context).count))
+            return .number(Double(resolveLinkedDocuments(for: linkField, on: document, in: context).count))
 
         case "LINK_SUM", "LINK_AVG", "LINK_MIN", "LINK_MAX":
             guard args.count >= 2,
                   let linkFieldName = extractFieldName(from: args[0]),
                   let linkField = lookupField(named: linkFieldName, on: document, in: context) else {
-                return .num(0)
+                return .number(0)
             }
-            let targetFieldName = evalAST(args[1], on: document, in: context, depth: depth).asString
+            let targetFieldName = eval(args[1]).asString
             let linkedDocs = resolveLinkedDocuments(for: linkField, on: document, in: context)
             let targetColID = resolvedTargetCollectionID(for: linkField) ?? linkedDocs.first?.collectionID
             let targetFields = targetColID.flatMap { context.fieldsByCollection[$0] } ?? []
             guard let targetField = targetFields.first(where: { $0.name.caseInsensitiveCompare(targetFieldName) == .orderedSame }) else {
-                return .num(0)
+                return .number(0)
             }
             let summaryFn: SummaryFunction = {
                 switch fn {

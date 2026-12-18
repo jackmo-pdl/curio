@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Support &amp; Help — Curio</title>
+  <meta name="description" content="Official Support Center for Curio on Mac, iPhone, and iPad: contact support, restore Curio Pro purchases, spreadsheet import/sync instructions, and FAQ.">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a class="brand-link" href="index.html">
+        <img src="assets/app-icon.png" alt="Curio app icon" width="32" height="32">
+        <span>Curio</span>
+      </a>
+      <nav class="nav-tabs" aria-label="Site Sections">
+        <a class="nav-tab" href="index.html">Overview</a>
+        <a class="nav-tab active" href="support.html" aria-current="page">Support</a>
+        <a class="nav-tab" href="privacy.html">Privacy Policy</a>
+        <a class="nav-tab" href="terms.html">Terms</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="theme-btn" type="button" data-theme-toggle aria-label="Toggle light and dark appearance">◐</button>
+      </div>
+    </div>
+  </header>
+
+  <main style="flex: 1;">
+    <div class="container prose-wrap">
+      <div class="prose-header">
+        <span class="badge-pill">Customer Support &amp; Documentation</span>
+        <h1 class="prose-title">Curio Support</h1>
+        <p class="section-lead">Need help with Curio on Mac, iPhone, or iPad, restoring Curio Pro, or syncing devices? Reach out directly anytime.</p>
+      </div>
+
+      <div class="grid-2" style="margin-bottom: 1.5rem;">
+        <div class="glass-card">
+          <h3>Direct Email Support</h3>
+          <p style="margin-bottom: 1rem;">We respond to support questions, bug reports, and feature requests within 1–2 business days.</p>
+          <a class="btn btn-primary btn-sm" href="mailto:ryanmmcmillen@icloud.com?subject=Curio%20Support">Email Support</a>
+          <p style="margin-top: 0.75rem; font-size: 0.84rem; color: var(--text-tertiary);">ryanmmcmillen@icloud.com</p>
+        </div>
+
+        <div class="glass-card">
+          <h3>System Requirements</h3>
+          <ul class="check-list" style="margin-top: 0.5rem;">
+            <li><strong>macOS 15.0 (Sequoia)</strong> or later</li>
+            <li><strong>iOS 18.0</strong> / <strong>iPadOS 18.0</strong> or later</li>
+            <li>Touch ID or Face ID optional (passphrase fallback included)</li>
+            <li>Zero internet connection required</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="glass-card prose-section">
+        <h2>Restoring Curio Pro ($12.99)</h2>
+        <p>If you purchased <strong>Curio Pro</strong> (<code>com.curiodb.app.pro.lifetime</code>, <em>Curio Pro - Lifetime</em> on the App Store)—or share purchases via Apple Family Sharing—you can unlock unlimited items on any Mac, iPhone, or iPad signed into your Apple Account:</p>
+        <ul>
+          <li>Open <strong>Curio</strong> and open <strong>Settings</strong> (<code>⌘,</code> on Mac, or the <strong>Settings</strong> tab on iPhone and iPad).</li>
+          <li>Select <strong>Curio Pro</strong>.</li>
+          <li>Choose <strong>Restore Purchase</strong>. StoreKit 2 verifies your Apple Account entitlement immediately.</li>
+        </ul>
+      </div>
+
+      <div class="glass-card prose-section">
+        <h2>Frequently Asked Questions</h2>
+
+        <details class="faq-item" open>
+          <summary>Where is my Curio database stored?</summary>
+          <p>Curio stores all collections, items, fields, and attached photos locally inside your app sandbox container on your Mac, iPhone, and iPad. You can create a portable encrypted <code>.curioarchive</code> backup or export CSV, TSV, Markdown, or JSON anytime from <strong>Settings</strong>.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>How do I import or sync spreadsheets from Numbers, Excel, or Google Sheets?</summary>
+          <p>Import any <code>.csv</code> or <code>.tsv</code> file to create a new collection, or use <strong>Copy Table</strong> (<code>⇧⌘C</code>) and <strong>Paste Rows</strong> (<code>⌥⌘V</code>) on Mac (or <strong>Sync Spreadsheet</strong> in Settings on iPhone and iPad) to update matching items in place by Short ID without duplicates.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>What happens if I lock a collection with Touch ID or Face ID?</summary>
+          <p>Locked collections encrypt every item value and attached image on disk using <strong>AES-256-GCM</strong> via Apple CryptoKit and remove them from search and widgets while locked. Keep your 28-character decryption key or memory-only passphrase safe, as Curio runs zero servers and never holds your keys.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Does Curio send any data over the internet?</summary>
+          <p>No—<strong>Offline Mode starts turned on</strong> (<code>0</code> outbound connections on launch), and Curio includes zero analytics, telemetry, or tracking SDKs. Offline Catalog Packs work completely offline; online catalog lookups and Encrypted iCloud Relay run only if you explicitly enable them.</p>
+        </details>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Copyright © 2026 Curio. All rights reserved.</span>
+      <div class="footer-links">
+        <a href="index.html">Overview</a>
+        <a href="support.html">Support</a>
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="terms.html">Terms of Use</a>
+        <a href="https://github.com/jackmo-pdl/curio" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </footer>
+  <script src="assets/site.js"></script>
+</body>
+</html>

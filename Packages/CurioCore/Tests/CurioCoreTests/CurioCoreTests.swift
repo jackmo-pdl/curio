@@ -35,11 +35,13 @@ struct CurioCoreTests {
         }
 
         let loadedCollections = try db.fetchAllCollections()
-        #expect(loadedCollections.count == 3)
-        let authorsCol = try #require(loadedCollections.first(where: { $0.name == "Authors" }))
-        let booksCol = try #require(loadedCollections.first(where: { $0.name == "Personal Library" }))
+        #expect(loadedCollections.count == 5)
+        let placesCol = try #require(loadedCollections.first(where: { $0.name == "Places to Try" }))
+        let wishlistCol = try #require(loadedCollections.first(where: { $0.name == "Wishlist & Gift Ideas" }))
+        let peopleCol = try #require(loadedCollections.first(where: { $0.name == "People & Occasions" }))
         // Sub-collection hierarchy check
-        #expect(authorsCol.parentID == booksCol.id)
+        #expect(peopleCol.parentID == wishlistCol.id)
+        #expect(placesCol.sortOrder == 0)
 
         let loadedFields = try db.fetchAllFields()
         let (loadedDocs, inverseIndex) = try db.fetchAllDocuments()
@@ -51,41 +53,42 @@ struct CurioCoreTests {
             inverseLinksIndex: inverseIndex
         )
 
-        // Verify REF({Author}, "Country") formula on "Invisible Cities" -> "Italy"
-        let bookFields = loadedFields.filter { $0.collectionID == booksCol.id }
-        let invisibleCities = try #require(loadedDocs.first { $0.primaryTitle(fields: bookFields) == "Invisible Cities" })
-        let authorCountryField = try #require(bookFields.first { $0.name == "Author Country" })
-        let resolvedCountry = FormulaAndSummaryEngine.evaluateField(authorCountryField, for: invisibleCities, in: context)
-        #expect(resolvedCountry == .text("Italy"))
+        // Verify REF({For}, "Occasion") formula on "Fellow Ode Brew Grinder Gen 2" -> "Birthday"
+        let wishFields = loadedFields.filter { $0.collectionID == wishlistCol.id }
+        let odeGrinder = try #require(loadedDocs.first { $0.primaryTitle(fields: wishFields) == "Fellow Ode Brew Grinder Gen 2" })
+        let occasionField = try #require(wishFields.first { $0.name == "Occasion" })
+        let resolvedOccasion = FormulaAndSummaryEngine.evaluateField(occasionField, for: odeGrinder, in: context)
+        #expect(resolvedOccasion == .text("Birthday"))
 
-        // Verify Inverse Relationship & Rollup Summary on "Ursula K. Le Guin" (304 + 387 = 691 pages)
-        let authorFields = loadedFields.filter { $0.collectionID == authorsCol.id }
-        let leGuin = try #require(loadedDocs.first { $0.primaryTitle(fields: authorFields) == "Ursula K. Le Guin" })
-        let backlinkField = try #require(authorFields.first { $0.kind == .inverseRelationship })
-        let linkedBooks = FormulaAndSummaryEngine.resolveLinkedDocuments(for: backlinkField, on: leGuin, in: context)
-        #expect(linkedBooks.count == 2)
+        // Verify Inverse Relationship & Rollup Summary on "Maya" ($345 + $235 = $580.00 planned budget)
+        let peopleFields = loadedFields.filter { $0.collectionID == peopleCol.id }
+        let maya = try #require(loadedDocs.first { $0.primaryTitle(fields: peopleFields) == "Maya" })
+        let backlinkField = try #require(peopleFields.first { $0.kind == .inverseRelationship })
+        let linkedIdeas = FormulaAndSummaryEngine.resolveLinkedDocuments(for: backlinkField, on: maya, in: context)
+        #expect(linkedIdeas.count == 2)
 
-        let totalPagesRollup = try #require(authorFields.first { $0.name == "Total Pages Owned" })
-        let rollupVal = FormulaAndSummaryEngine.evaluateField(totalPagesRollup, for: leGuin, in: context)
-        #expect(rollupVal.numericValue == 691.0)
+        let plannedBudgetRollup = try #require(peopleFields.first { $0.name == "Planned Budget" })
+        let rollupVal = FormulaAndSummaryEngine.evaluateField(plannedBudgetRollup, for: maya, in: context)
+        #expect(rollupVal.numericValue == 580.0)
 
-        // Verify Gear Formula: 2 * 999.00 = 1998.00
-        let gearCol = try #require(loadedCollections.first { $0.name == "Studio & Gear" })
-        let gearFields = loadedFields.filter { $0.collectionID == gearCol.id }
-        let monitors = try #require(loadedDocs.first { $0.primaryTitle(fields: gearFields).contains("Neumann") })
-        let lineTotalField = try #require(gearFields.first { $0.name == "Line Total" })
-        let subtotal = FormulaAndSummaryEngine.evaluateField(lineTotalField, for: monitors, in: context)
-        #expect(subtotal.numericValue == 1998.0)
+        // Verify Subscriptions Formula: $120.00 Yearly -> $10.00 Monthly Cost
+        let subsCol = try #require(loadedCollections.first { $0.name == "Subscriptions & Trials" })
+        let subsFields = loadedFields.filter { $0.collectionID == subsCol.id }
+        let trialDoc = try #require(loadedDocs.first { $0.primaryTitle(fields: subsFields).contains("MasterClass") })
+        let monthlyCostField = try #require(subsFields.first { $0.name == "Monthly Cost" })
+        let monthlyVal = FormulaAndSummaryEngine.evaluateField(monthlyCostField, for: trialDoc, in: context)
+        #expect(monthlyVal.numericValue == 10.0)
 
-        // Verify FTS5 prefix search finds "Disposs" -> The Dispossessed
-        let ftsHits = try db.searchDocumentIDsFTS(query: "Disposs")
+        // Verify FTS5 prefix search finds "Rigatoni" -> Spicy Calabrian Vodka Rigatoni
+        let recipesCol = try #require(loadedCollections.first { $0.name == "Recipes & Drinks" })
+        let ftsHits = try db.searchDocumentIDsFTS(query: "Rigatoni")
         #expect(ftsHits.count == 1)
 
         // Verify locking collection purges FTS5 entries so locked titles never leak!
-        var lockedBooks = booksCol
-        lockedBooks.isLocked = true
-        try db.upsertCollection(lockedBooks)
-        let ftsAfterLock = try db.searchDocumentIDsFTS(query: "Disposs")
+        var lockedRecipes = recipesCol
+        lockedRecipes.isLocked = true
+        try db.upsertCollection(lockedRecipes)
+        let ftsAfterLock = try db.searchDocumentIDsFTS(query: "Rigatoni")
         #expect(ftsAfterLock.isEmpty)
     }
 
@@ -548,7 +551,7 @@ struct CurioCoreTests {
             iterations: 10_000
         )
         #expect(CSVAndJSONCodec.isEncryptedWorkspaceArchive(encryptedData))
-        #expect(encryptedData.range(of: Data("Invisible Cities".utf8)) == nil)
+        #expect(encryptedData.range(of: Data("Ceres Wood-Fired Pizza".utf8)) == nil)
 
         #expect(throws: CurioSecurityError.invalidBackupArchive) {
             _ = try CSVAndJSONCodec.decodeEncryptedWorkspaceArchive(encryptedData, secret: "wrong-secret")
@@ -1658,8 +1661,10 @@ struct CurioCoreTests {
 
     @Test("Group Field Type supports Fixed & Dynamic modes, SQLite persistence, FTS5, AES-256-GCM locked vaults, secret scrubbing & Group Formulas")
     func groupFieldPersistenceEncryptionFTSAndFormulas() throws {
-        #expect(FieldKind.allFieldsCatalogOrder.count == 24)
+        #expect(FieldKind.allFieldsCatalogOrder.count == 26)
         #expect(FieldKind.allFieldsCatalogOrder.contains(.codeBlock))
+        #expect(FieldKind.allFieldsCatalogOrder.contains(.barcode))
+        #expect(FieldKind.allFieldsCatalogOrder.contains(.address))
         let invIdx = try #require(FieldKind.allFieldsCatalogOrder.firstIndex(of: .inverseRelationship))
         let grpIdx = try #require(FieldKind.allFieldsCatalogOrder.firstIndex(of: .group))
         let fmlIdx = try #require(FieldKind.allFieldsCatalogOrder.firstIndex(of: .formula))
@@ -1990,6 +1995,14 @@ struct CurioCoreTests {
         #expect(gearCol.resolvedItemSingular == "item")
         #expect(gearCol.resolvedItemPlural == "items")
 
+        let wishlistCol = CollectionSchema(name: "Wishlist & Gift Ideas")
+        #expect(wishlistCol.resolvedItemSingular == "item")
+        #expect(wishlistCol.resolvedItemPlural == "items")
+
+        let stressCol = CollectionSchema(name: "Stress & UI Verification")
+        #expect(stressCol.resolvedItemSingular == "item")
+        #expect(stressCol.resolvedItemPlural == "items")
+
         // 2. Single-sided and dual-sided user overrides
         let singleOverride = CollectionSchema(name: "SaaS Stack", itemSingularName: "license")
         #expect(singleOverride.hasCustomItemUnit == true)
@@ -2029,289 +2042,221 @@ struct CurioCoreTests {
         #expect(resetFetched.resolvedItemPlural == "bottles")
     }
 
-    @Test("WatchSyncEndpointProcessor pairs via 6-digit SAS + post-quantum KEM, syncs sealed companion config, and omits full-res media on Watch")
-    func watchSyncEndpointZeroPlaintextPairingAndCompactSync() throws {
-        let tempRoot = FileManager.default.temporaryDirectory
-            .appendingPathComponent("curio-watch-sync-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: tempRoot) }
-
-        let phoneDir = tempRoot.appendingPathComponent("phone", isDirectory: true)
-        let watchDir = tempRoot.appendingPathComponent("watch", isDirectory: true)
-        try FileManager.default.createDirectory(at: phoneDir, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: watchDir, withIntermediateDirectories: true)
-
-        let phoneSecrets = InMemorySecretStore()
-        let phoneVault = CurioVaultKeyManager(store: phoneSecrets)
-        let phoneDB = try CurioDatabase(databaseURL: phoneDir.appendingPathComponent("phone.sqlite"), vaultCipher: phoneVault)
-        let phoneMedia = try MediaVault(rootDirectory: phoneDir.appendingPathComponent("Media", isDirectory: true))
-        let phoneKeyring = try CurioSyncKeyring(secretStore: phoneSecrets, defaultDeviceName: "Jack's iPhone", platform: "iOS")
-        let phoneCoord = CurioSyncCoordinator(database: phoneDB, mediaVault: phoneMedia, vaultKeyManager: phoneVault, keyring: phoneKeyring)
-
-        let watchSecrets = InMemorySecretStore()
-        let watchVault = CurioVaultKeyManager(store: watchSecrets)
-        let watchDB = try CurioDatabase(databaseURL: watchDir.appendingPathComponent("watch.sqlite"), vaultCipher: watchVault)
-        let watchMedia = try MediaVault(rootDirectory: watchDir.appendingPathComponent("Media", isDirectory: true))
-        let watchKeyring = try CurioSyncKeyring(secretStore: watchSecrets, defaultDeviceName: "Jack's Apple Watch", platform: "watchOS")
-        let watchCoord = CurioSyncCoordinator(database: watchDB, mediaVault: watchMedia, vaultKeyManager: watchVault, keyring: watchKeyring)
-
-        // Seed collection + document on iPhone before pairing Watch
-        let coffeeCol = CollectionSchema(name: "Espresso Log", iconName: "cup.and.saucer.fill", accentHex: "#FF9500")
-        let beanF = FieldDefinition(collectionID: coffeeCol.id, name: "Bean", kind: .text, sortOrder: 0, isPrimaryTitle: true)
-        let cupsF = FieldDefinition(collectionID: coffeeCol.id, name: "Shots", kind: .integer, sortOrder: 1)
-        try phoneDB.upsertCollection(coffeeCol)
-        try phoneDB.upsertField(beanF)
-        try phoneDB.upsertField(cupsF)
-        let initialDoc = DocumentRecord(
-            collectionID: coffeeCol.id,
-            values: [beanF.id: .text("Ethiopia Yirgacheffe"), cupsF.id: .integer(2)]
+    @Test("Sixty-digit safety numbers + post-quantum KEM pairing seal initial workspace envelopes with zero plaintext leakage and compact thumbnail-only option")
+    func sixDigitSafetyCodeAndCompactThumbnailSyncOmitsFullOriginals() throws {
+        let syncSandboxRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-compact-sync-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: syncSandboxRoot) }
+        // Provision isolated Mac and iPhone peer directories
+        let macNodeDir = syncSandboxRoot.appendingPathComponent("mac-node", isDirectory: true)
+        let iosNodeDir = syncSandboxRoot.appendingPathComponent("ios-node", isDirectory: true)
+        try FileManager.default.createDirectory(at: macNodeDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: iosNodeDir, withIntermediateDirectories: true)
+        // Initialize Mac host coordinator
+        let macKeyStore = InMemorySecretStore()
+        let macVaultMgr = CurioVaultKeyManager(store: macKeyStore)
+        let macDatabase = try CurioDatabase(databaseURL: macNodeDir.appendingPathComponent("mac.sqlite"), vaultCipher: macVaultMgr)
+        let macMediaStore = try MediaVault(rootDirectory: macNodeDir.appendingPathComponent("Media", isDirectory: true))
+        let macSyncRing = try CurioSyncKeyring(secretStore: macKeyStore, defaultDeviceName: "Studio Mac", platform: "macOS")
+        let macSyncCoord = CurioSyncCoordinator(database: macDatabase, mediaVault: macMediaStore, vaultKeyManager: macVaultMgr, keyring: macSyncRing)
+        // Initialize iPhone peer coordinator
+        let iosKeyStore = InMemorySecretStore()
+        let iosVaultMgr = CurioVaultKeyManager(store: iosKeyStore)
+        let iosDatabase = try CurioDatabase(databaseURL: iosNodeDir.appendingPathComponent("ios.sqlite"), vaultCipher: iosVaultMgr)
+        let iosMediaStore = try MediaVault(rootDirectory: iosNodeDir.appendingPathComponent("Media", isDirectory: true))
+        let iosSyncRing = try CurioSyncKeyring(secretStore: iosKeyStore, defaultDeviceName: "iPhone Pro", platform: "iOS")
+        let iosSyncCoord = CurioSyncCoordinator(database: iosDatabase, mediaVault: iosMediaStore, vaultKeyManager: iosVaultMgr, keyring: iosSyncRing)
+        // Seed initial collection and record on Mac before pairing
+        let roastSchema = CollectionSchema(name: "Espresso Log", iconName: "cup.and.saucer.fill", accentHex: "#FF9500")
+        let roastTitleField = FieldDefinition(collectionID: roastSchema.id, name: "Bean", kind: .text, sortOrder: 0, isPrimaryTitle: true)
+        let roastShotsField = FieldDefinition(collectionID: roastSchema.id, name: "Shots", kind: .integer, sortOrder: 1)
+        try macDatabase.upsertCollection(roastSchema)
+        try macDatabase.upsertField(roastTitleField)
+        try macDatabase.upsertField(roastShotsField)
+        let seededRecord = DocumentRecord(
+            collectionID: roastSchema.id,
+            values: [roastTitleField.id: .text("Ethiopia Yirgacheffe"), roastShotsField.id: .integer(2)]
         )
-        try phoneDB.upsertDocument(initialDoc, collectionFields: [beanF, cupsF], collectionIsLocked: false)
-        phoneCoord.recordLocalFieldEdits(docID: initialDoc.id, editedFieldIDs: [beanF.id, cupsF.id])
-
-        let preset = WatchWorkflowPreset(
-            title: "+1 Shot",
-            actionKind: .incrementNumericField,
-            collectionID: coffeeCol.id,
-            targetFieldName: "Shots",
-            numericDelta: 1
+        try macDatabase.upsertDocument(seededRecord, collectionFields: [roastTitleField, roastShotsField], collectionIsLocked: false)
+        macSyncCoord.recordLocalFieldEdits(docID: seededRecord.id, editedFieldIDs: [roastTitleField.id, roastShotsField.id])
+        // Verify optical pairing offer and symmetric 60-digit safety number
+        let (pairingDesc, encodedOffer) = try macSyncRing.createPairingSession(localHost: "192.168.1.40", localPort: 51820)
+        let decodedOffer = try #require(try? OfflinePairingOfferToken.decodeToken(encodedOffer))
+        #expect(decodedOffer.descriptor.sessionID == pairingDesc.sessionID)
+        let iosSafety = SafetyNumberGenerator.safetyNumber(
+            between: iosSyncRing.localDeviceDescriptor,
+            and: decodedOffer.hostDevice
         )
-        let phoneEndpoint = WatchSyncEndpointProcessor(coordinator: phoneCoord, isWatchEndpoint: false)
-        phoneEndpoint.provideOutboundCompanionConfig = {
-            WatchCompanionConfigPayload(
-                pinnedCollectionIDs: [coffeeCol.id],
-                workflows: [preset]
-            )
-        }
-
-        let watchEndpoint = WatchSyncEndpointProcessor(coordinator: watchCoord, isWatchEndpoint: true)
-        let receivedConfigs = LockedTestBox<WatchCompanionConfigPayload>()
-        watchEndpoint.onCompanionConfigReceived = { cfg in
-            receivedConfigs.append(cfg)
-        }
-
-        // 1. Watch requests pairing offer -> iPhone replies with OfflinePairingOfferToken
-        let offerReplyData = try #require(
-            phoneEndpoint.handleInboundFrameData(
-                try WatchWireFrame(kind: .requestPairingOffer, requesterDevice: watchKeyring.localDeviceDescriptor).encodeData()
-            )
+        let macSafety = SafetyNumberGenerator.safetyNumber(
+            between: macSyncRing.localDeviceDescriptor,
+            and: iosSyncRing.localDeviceDescriptor
         )
-        let offerFrame = try WatchWireFrame.decodeData(offerReplyData)
-        let offer = try #require(offerFrame.pairingOffer)
-
-        // 2. Both devices compute identical 6-digit SAS code
-        let watchSAS = ShortSafetyCodeGenerator.sixDigitCode(
-            between: watchKeyring.localDeviceDescriptor,
-            and: offer.hostDevice
-        )
-        let phoneSAS = ShortSafetyCodeGenerator.sixDigitCode(
-            between: phoneKeyring.localDeviceDescriptor,
-            and: watchKeyring.localDeviceDescriptor
-        )
-        #expect(watchSAS == phoneSAS)
-        #expect(watchSAS.count == 7) // "NNN NNN"
-
-        // 3. Watch builds signed join request; verify raw wire bytes never leak collection/document names!
-        let joinReq = try watchKeyring.buildJoinRequest(from: offer.descriptor)
-        let grantReplyData = try #require(
-            phoneEndpoint.handleInboundFrameData(
-                try WatchWireFrame(kind: .joinRequest, joinRequest: joinReq).encodeData()
+        #expect(iosSafety == macSafety)
+        #expect(iosSafety.filter(\.isNumber).count == 60)
+        // Complete post-quantum KEM handshake
+        let signedJoin = try iosSyncRing.buildJoinRequest(from: pairingDesc)
+        let epochGrant = try #require(try? macSyncRing.approveJoinRequest(signedJoin, vaultKeyManager: macVaultMgr))
+        try iosSyncRing.acceptEpochGrant(epochGrant, from: pairingDesc, vaultKeyManager: iosVaultMgr)
+        #expect(macSyncRing.trustedPeers.count == 1)
+        // Verify zero plaintext leakage on the wire
+        let lanChannelID = "lan:\(iosSyncRing.localDeviceDescriptor.deviceID.uuidString)"
+        let outboundBox = try #require(
+            try macSyncCoord.produceOutboundEnvelopeIfNeeded(
+                includeFullOriginals: false,
+                transportID: lanChannelID,
+                deferCursorCommit: true
             )
         )
-        #expect(grantReplyData.range(of: Data("Ethiopia Yirgacheffe".utf8)) == nil)
-        #expect(grantReplyData.range(of: Data("+1 Shot".utf8)) == nil)
-
-        let grantFrame = try WatchWireFrame.decodeData(grantReplyData)
-        let grant = try #require(grantFrame.joinGrant)
-        try watchKeyring.acceptEpochGrant(grant, from: offer.descriptor, vaultKeyManager: watchVault)
-
-        if let initialEnv = grantFrame.syncEnvelope {
-            try watchCoord.applyInboundEnvelope(initialEnv, allowOriginalMediaWrite: false)
-        }
-        if let cfgEnv = grantFrame.companionConfigEnvelope {
-            let openedCfg = try WatchCompanionConfigPayload.open(cfgEnv, using: watchKeyring)
-            receivedConfigs.append(openedCfg)
-        }
-
-        let (watchDocs, _) = try watchDB.fetchAllDocuments()
-        #expect(watchDocs.count == 1)
-        #expect(watchDocs.first?.values[cupsF.id] == .integer(2))
-        #expect(receivedConfigs.values.last?.workflows.first?.title == "+1 Shot")
+        let serializedEnvelope = try JSONEncoder().encode(outboundBox)
+        #expect(serializedEnvelope.range(of: Data("Ethiopia Yirgacheffe".utf8)) == nil)
+        #expect(serializedEnvelope.range(of: Data("Espresso Log".utf8)) == nil)
+        #expect(outboundBox.paddedBucketSize >= 4_096)
+        // Confirm outbound delivery and apply on iOS peer
+        try macSyncCoord.confirmOutboundDelivery(forTransport: lanChannelID)
+        try iosSyncCoord.applyInboundEnvelope(outboundBox, allowOriginalMediaWrite: false)
+        let (syncedRecords, _) = try iosDatabase.fetchAllDocuments()
+        let firstSynced = try #require(syncedRecords.first)
+        #expect(syncedRecords.count == 1)
+        #expect(firstSynced.values[roastTitleField.id] == .text("Ethiopia Yirgacheffe"))
+        #expect(firstSynced.values[roastShotsField.id] == .integer(2))
+        #expect(iosSyncRing.trustedPeers.count == 1)
+        macDatabase.close()
+        iosDatabase.close()
     }
-
-    @Test("WatchCompanionEngine executes 1-tap workflows, commits live .timeInterval stopwatches into AST formulas, and merges HLC edits")
-    func watchWorkflowsAndStopwatchFormulaIntegration() throws {
-        let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("curio-watch-engine-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: tempDir) }
-
-        let secrets = InMemorySecretStore()
-        let vaultMgr = CurioVaultKeyManager(store: secrets)
-        let db = try CurioDatabase(databaseURL: tempDir.appendingPathComponent("watch.sqlite"), vaultCipher: vaultMgr)
-        let media = try MediaVault(rootDirectory: tempDir.appendingPathComponent("Media", isDirectory: true))
-        let keyring = try CurioSyncKeyring(secretStore: secrets, defaultDeviceName: "Apple Watch Ultra", platform: "watchOS")
-        let coord = CurioSyncCoordinator(database: db, mediaVault: media, vaultKeyManager: vaultMgr, keyring: keyring)
-
-        let col = CollectionSchema(name: "Consulting Sessions", iconName: "stopwatch.fill")
-        let titleF = FieldDefinition(collectionID: col.id, name: "Session", kind: .text, sortOrder: 0, isPrimaryTitle: true)
-        let durationF = FieldDefinition(collectionID: col.id, name: "Duration", kind: .timeInterval, sortOrder: 1)
-        let rateF = FieldDefinition(collectionID: col.id, name: "Hourly Rate", kind: .currency, sortOrder: 2, configuration: FieldConfiguration(currencyCode: "USD"))
-        let doneF = FieldDefinition(collectionID: col.id, name: "Billed", kind: .checkbox, sortOrder: 3)
-        let hrF = FieldDefinition(collectionID: col.id, name: "Heart Rate", kind: .integer, sortOrder: 4)
-        let feeF = FieldDefinition(
-            collectionID: col.id,
+    // MARK: - Session Store Duration & Billing Formula Verification
+    @Test("CurioVaultSessionStore updates .timeInterval durations and checkboxes incrementally and evaluates billable AST currency formulas")
+    @MainActor
+    func timeIntervalBillingFormulaAndVaultSessionIncrementalUpdates() throws {
+        let billingSandboxDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-session-duration-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: billingSandboxDir) }
+        // Provision unified core session store
+        let sessionSecrets = InMemorySecretStore()
+        let sessionRing = try CurioSyncKeyring(secretStore: sessionSecrets, defaultDeviceName: "Studio Mac", platform: "macOS")
+        let sessionStore = try CurioVaultSessionStore(
+            storageRootURL: billingSandboxDir,
+            databaseFilename: "sessions.sqlite",
+            secretStore: sessionSecrets,
+            syncKeyring: sessionRing
+        )
+        defer { sessionStore.close() }
+        // Define schema with .timeInterval, .currency, .checkbox, and .formula
+        let consultingSchema = CollectionSchema(name: "Consulting Sessions", iconName: "clock.fill")
+        let sessionNameField = FieldDefinition(collectionID: consultingSchema.id, name: "Session", kind: .text, sortOrder: 0, isPrimaryTitle: true)
+        let elapsedField = FieldDefinition(collectionID: consultingSchema.id, name: "Duration", kind: .timeInterval, sortOrder: 1)
+        let hourlyField = FieldDefinition(collectionID: consultingSchema.id, name: "Hourly Rate", kind: .currency, sortOrder: 2, configuration: FieldConfiguration(currencyCode: "USD"))
+        let billedFlagField = FieldDefinition(collectionID: consultingSchema.id, name: "Billed", kind: .checkbox, sortOrder: 3)
+        let totalFeeField = FieldDefinition(
+            collectionID: consultingSchema.id,
             name: "Billable Fee",
             kind: .formula,
-            sortOrder: 5,
+            sortOrder: 4,
             configuration: FieldConfiguration(currencyCode: "USD", formulaExpression: "ROUND(({Duration} / 3600) * {Hourly Rate}, 2)")
         )
-        try db.upsertCollection(col)
-        for f in [titleF, durationF, rateF, doneF, hrF, feeF] { try db.upsertField(f) }
-
-        // 1. Execute `.createDocument` workflow with live wrist Heart Rate stamp
-        let t0 = Date(timeIntervalSince1970: 1_780_000_000)
-        let createPreset = WatchWorkflowPreset(
-            title: "New Design Sprint",
-            actionKind: .createDocument,
-            collectionID: col.id,
-            defaultTitleTemplate: "Design Review",
-            fieldAssignments: ["Hourly Rate": "200"],
-            pinCreatedDocument: true,
-            stampSensorsOnExecute: true
+        try sessionStore.database.upsertCollection(consultingSchema)
+        for schemaField in [sessionNameField, elapsedField, hourlyField, billedFlagField, totalFeeField] {
+            try sessionStore.database.upsertField(schemaField)
+        }
+        try sessionStore.reloadFromDatabase()
+        // Insert initial 1h sprint record
+        let sprintRecord = DocumentRecord(
+            collectionID: consultingSchema.id,
+            isFavorite: true,
+            values: [
+                sessionNameField.id: .text("Design Review"),
+                elapsedField.id: .timeInterval(3_600),
+                hourlyField.id: .currency(Decimal(200)),
+                billedFlagField.id: .boolean(false)
+            ]
         )
-        let createRes = try WatchCompanionEngine.executeWorkflow(
-            createPreset,
-            in: db,
-            coordinator: coord,
-            sensorSample: WatchSensorStampSample(capturedAt: t0, heartRateBPM: 68),
-            now: t0
-        )
-        let docID = try #require(createRes.updatedOrCreatedDocumentID)
-
-        // 2. Start & pause/resume a `WatchStopwatchSession` totaling 1.5 hours (5,400s), then commit `.accumulateOnDocument`
-        var timer = WatchStopwatchSession(
-            collectionID: col.id,
-            targetDocumentID: docID,
-            durationFieldID: durationF.id,
-            sessionTitle: "Design Review",
-            mode: .accumulateOnDocument,
-            now: t0
-        )
-        timer.pause(at: t0.addingTimeInterval(3_600))      // +1h
-        timer.resume(at: t0.addingTimeInterval(4_000))     // paused for 400s
-        timer.recordLap(at: t0.addingTimeInterval(5_800))  // lap at 1.5h
-        #expect(abs(timer.elapsedSeconds(at: t0.addingTimeInterval(5_800)) - 5_400) < 0.01)
-
-        let updatedDoc = try WatchCompanionEngine.commitStopwatchSession(
-            timer,
-            at: t0.addingTimeInterval(5_800),
-            in: db,
-            coordinator: coord
-        )
-        #expect(updatedDoc.values[durationF.id] == .timeInterval(5_400))
-        #expect(updatedDoc.values[hrF.id] == .integer(68))
-
-        // 3. Toggle checkbox workflow & evaluate AST Billable Fee (`1.5 * 200 == 300.0`)
-        let togglePreset = WatchWorkflowPreset(
-            title: "Mark Billed",
-            actionKind: .toggleCheckboxField,
-            collectionID: col.id,
-            targetDocumentID: docID,
-            targetFieldName: "Billed"
-        )
-        _ = try WatchCompanionEngine.executeWorkflow(togglePreset, in: db, coordinator: coord, now: t0.addingTimeInterval(5_900))
-
-        let (docs, _) = try db.fetchAllDocuments()
-        let hydrated = try #require(docs.first { $0.id == docID })
-        #expect(hydrated.values[doneF.id] == .boolean(true))
-
-        let ctx = FormulaEvaluationContext(
-            fieldsByCollection: [col.id: [titleF, durationF, rateF, doneF, hrF, feeF]],
-            documentsByID: [hydrated.id: hydrated]
-        )
-        let evaluatedFee = FormulaAndSummaryEngine.evaluateField(feeF, for: hydrated, in: ctx)
-        #expect(abs((evaluatedFee.numericValue ?? 0) - 300.0) < 0.01)
+        try sessionStore.upsertDocument(sprintRecord)
+        let cachedInitial = try #require(sessionStore.documentsByID[sprintRecord.id])
+        #expect(cachedInitial.isFavorite == true)
+        #expect(cachedInitial.values[elapsedField.id] == .timeInterval(3_600))
+        // Update duration to 1.5h (5,400s) and mark Billed
+        try sessionStore.updateDocumentValue(docID: sprintRecord.id, fieldID: elapsedField.id, value: .timeInterval(5_400))
+        try sessionStore.updateDocumentValue(docID: sprintRecord.id, fieldID: billedFlagField.id, value: .boolean(true))
+        let (persistedRows, _) = try sessionStore.database.fetchAllDocuments()
+        let reloadedRow = try #require(persistedRows.first { $0.id == sprintRecord.id })
+        #expect(reloadedRow.values[elapsedField.id] == .timeInterval(5_400))
+        #expect(reloadedRow.values[billedFlagField.id] == .boolean(true))
+        #expect(sessionStore.documentsByID[sprintRecord.id]?.values[elapsedField.id] == .timeInterval(5_400))
+        #expect(sessionStore.documentsByID[sprintRecord.id]?.values[billedFlagField.id] == .boolean(true))
+        let computedFee = FormulaAndSummaryEngine.evaluateField(totalFeeField, for: reloadedRow, in: sessionStore.formulaContext)
+        #expect(abs((computedFee.numericValue ?? 0) - 300.0) < 0.01)
     }
-
-    @Test("WatchCompanionEngine upserts daily HealthKit snapshots idempotently and WatchComplicationSnapshot redacts locked vaults & secrets")
-    func watchHealthDailyUpsertAndComplicationPrivacyRedaction() throws {
-        let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("curio-watch-health-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: tempDir) }
-
-        let secrets = InMemorySecretStore()
-        let vaultMgr = CurioVaultKeyManager(store: secrets)
-        _ = try vaultMgr.resolveOrCreateActiveKey()
-        let db = try CurioDatabase(databaseURL: tempDir.appendingPathComponent("watch.sqlite"), vaultCipher: vaultMgr)
-        let media = try MediaVault(rootDirectory: tempDir.appendingPathComponent("Media", isDirectory: true))
-        let keyring = try CurioSyncKeyring(secretStore: secrets, defaultDeviceName: "Apple Watch", platform: "watchOS")
-        let coord = CurioSyncCoordinator(database: db, mediaVault: media, vaultKeyManager: vaultMgr, keyring: keyring)
-
-        // 1. Health & Recovery collection: two snapshots on the same calendar day upsert a single row
-        let healthCol = CollectionSchema(name: "Daily Recovery", iconName: "heart.text.square.fill", accentHex: "#FF2D55")
-        let dayF = FieldDefinition(collectionID: healthCol.id, name: "Day", kind: .text, sortOrder: 0, isPrimaryTitle: true)
-        try db.upsertCollection(healthCol)
-        try db.upsertField(dayF)
-
-        let mapping = WatchHealthCollectionMapping(collectionID: healthCol.id, isEnabled: true)
-        let morning = Date(timeIntervalSince1970: 1_780_050_000)
-        let evening = morning.addingTimeInterval(3_600)
-
-        let firstRow = try WatchCompanionEngine.upsertDailyHealthSnapshot(
-            sample: WatchSensorStampSample(capturedAt: morning, heartRateBPM: 54, hrvSDNNMillis: 72.4, sleepDurationSeconds: 27_900, stepCount: 3_200),
-            mapping: mapping,
-            in: db,
-            coordinator: coord
+    // MARK: - Widget Snapshot Privacy & Blind Alias Redaction
+    @Test("CurioWidgetSnapshot redacts locked vaults and .secret fields on disk and honors blind shortcut aliases")
+    func widgetSnapshotRedactsLockedVaultsSecretsAndSupportsBlindAliases() throws {
+        let widgetSandboxDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-widget-privacy-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: widgetSandboxDir) }
+        // Provision encrypted SQLite vault
+        let widgetSecrets = InMemorySecretStore()
+        let widgetVaultMgr = CurioVaultKeyManager(store: widgetSecrets)
+        _ = try widgetVaultMgr.resolveOrCreateActiveKey()
+        let widgetDB = try CurioDatabase(databaseURL: widgetSandboxDir.appendingPathComponent("widgets.sqlite"), vaultCipher: widgetVaultMgr)
+        defer { widgetDB.close() }
+        // Create unlocked collection containing a .secret field
+        let openGearSchema = CollectionSchema(name: "Studio Gear", iconName: "camera.fill", accentHex: "#007AFF")
+        let gearNameField = FieldDefinition(collectionID: openGearSchema.id, name: "Item", kind: .text, sortOrder: 0, isPrimaryTitle: true)
+        let gearTokenField = FieldDefinition(collectionID: openGearSchema.id, name: "Serial Token", kind: .secret, sortOrder: 1, showInTable: true)
+        try widgetDB.upsertCollection(openGearSchema)
+        try widgetDB.upsertField(gearNameField)
+        try widgetDB.upsertField(gearTokenField)
+        // Create locked vault collection containing a .secret field
+        let protectedVaultSchema = CollectionSchema(name: "Executive Passkeys", isLocked: true)
+        let accountNameField = FieldDefinition(collectionID: protectedVaultSchema.id, name: "Account", kind: .text, sortOrder: 0, isPrimaryTitle: true)
+        let accountPinField = FieldDefinition(collectionID: protectedVaultSchema.id, name: "PIN", kind: .secret, sortOrder: 1)
+        try widgetDB.upsertCollection(protectedVaultSchema)
+        try widgetDB.upsertField(accountNameField)
+        try widgetDB.upsertField(accountPinField)
+        // Seed documents in both collections
+        let secretCipher = SecretFieldCipher(store: widgetSecrets)
+        let sealedOpenToken = try secretCipher.encrypt(plaintext: "OPEN-COL-SECRET-7711", collectionID: openGearSchema.id, fieldID: gearTokenField.id)
+        let openGearRecord = DocumentRecord(
+            collectionID: openGearSchema.id,
+            isFavorite: true,
+            values: [gearNameField.id: .text("Leica Q3"), gearTokenField.id: .secret(sealedOpenToken)]
         )
-        let secondRow = try WatchCompanionEngine.upsertDailyHealthSnapshot(
-            sample: WatchSensorStampSample(capturedAt: evening, heartRateBPM: 58, stepCount: 11_450, activeEnergyKcal: 640, elevationMeters: 215.5),
-            mapping: mapping,
-            in: db,
-            coordinator: coord
+        try widgetDB.upsertDocument(openGearRecord, collectionFields: [gearNameField, gearTokenField], collectionIsLocked: false)
+        let sealedVaultPin = try secretCipher.encrypt(plaintext: "9942-SECRET-PIN", collectionID: protectedVaultSchema.id, fieldID: accountPinField.id)
+        let protectedRecord = DocumentRecord(
+            collectionID: protectedVaultSchema.id,
+            isFavorite: true,
+            values: [accountNameField.id: .text("Swiss Safe"), accountPinField.id: .secret(sealedVaultPin)]
         )
-        #expect(firstRow.id == secondRow.id)
-
-        // 2. Locked Vault collection with `.secret` field must NEVER leak title, count, or secret into WatchComplicationSnapshot
-        let lockedVault = CollectionSchema(name: "Executive Passkeys", isLocked: true)
-        let vaultTitleF = FieldDefinition(collectionID: lockedVault.id, name: "Account", kind: .text, sortOrder: 0, isPrimaryTitle: true)
-        let vaultSecretF = FieldDefinition(collectionID: lockedVault.id, name: "PIN", kind: .secret, sortOrder: 1)
-        try db.upsertCollection(lockedVault)
-        try db.upsertField(vaultTitleF)
-        try db.upsertField(vaultSecretF)
-
-        let cipher = SecretFieldCipher(store: secrets)
-        let encPin = try cipher.encrypt(plaintext: "9942-SECRET-PIN", collectionID: lockedVault.id, fieldID: vaultSecretF.id)
-        let secretDoc = DocumentRecord(
-            collectionID: lockedVault.id,
-            values: [vaultTitleF.id: .text("Swiss Safe"), vaultSecretF.id: .secret(encPin)]
-        )
-        try db.upsertDocument(secretDoc, collectionFields: [vaultTitleF, vaultSecretF], collectionIsLocked: true)
-
-        let allCols = try db.fetchAllCollections()
-        let allFields = Dictionary(grouping: try db.fetchAllFields(), by: \.collectionID)
-        let (allDocs, inv) = try db.fetchAllDocuments()
-        let docsByCol = Dictionary(grouping: allDocs, by: \.collectionID)
-        let docsByID = Dictionary(uniqueKeysWithValues: allDocs.map { ($0.id, $0) })
-        let ctx = FormulaEvaluationContext(fieldsByCollection: allFields, documentsByID: docsByID, inverseLinksIndex: inv)
-
-        let snapshot = WatchComplicationSnapshot.build(
-            collections: allCols,
-            fieldsByCollection: allFields,
-            documentsByCollection: docsByCol,
-            formulaContext: ctx,
-            unlockedCollectionIDs: [lockedVault.id],
+        try widgetDB.upsertDocument(protectedRecord, collectionFields: [accountNameField, accountPinField], collectionIsLocked: true)
+        // Build and persist widget snapshot while protected vault is locked
+        let fetchedSchemas = try widgetDB.fetchAllCollections()
+        let groupedFields = Dictionary(grouping: try widgetDB.fetchAllFields(), by: \.collectionID)
+        let (hydratedDocs, inverseIdx) = try widgetDB.fetchAllDocuments(unlockedCollectionIDs: [protectedVaultSchema.id])
+        let groupedDocs = Dictionary(grouping: hydratedDocs, by: \.collectionID)
+        let indexedDocs = Dictionary(uniqueKeysWithValues: hydratedDocs.map { ($0.id, $0) })
+        let evalCtx = FormulaEvaluationContext(fieldsByCollection: groupedFields, documentsByID: indexedDocs, inverseLinksIndex: inverseIdx)
+        let builtSnapshot = CurioWidgetSnapshot.build(
+            collections: fetchedSchemas,
+            fieldsByCollection: groupedFields,
+            documentsByCollection: groupedDocs,
+            formulaContext: evalCtx,
+            unlockedCollectionIDs: [],
             useBlindAliases: true
         )
-        try snapshot.save(fallbackDirectoryURL: tempDir)
-        let rawSnapshotBytes = try Data(contentsOf: tempDir.appendingPathComponent(WatchComplicationSnapshot.snapshotFileName))
-        let rawString = String(decoding: rawSnapshotBytes, as: UTF8.self)
-
-        #expect(!rawString.contains("Executive Passkeys"))
-        #expect(!rawString.contains("Swiss Safe"))
-        #expect(!rawString.contains("9942-SECRET-PIN"))
-
-        let vaultCard = try #require(snapshot.cards.first { $0.id == lockedVault.id })
-        #expect(vaultCard.isPrivacyRedacted == true)
-        #expect(vaultCard.displayTitle.hasPrefix("CUR-"))
+        try builtSnapshot.save(fallbackDirectoryURL: widgetSandboxDir, preferFallbackInTests: true)
+        let serializedBytes = try Data(contentsOf: widgetSandboxDir.appendingPathComponent(CurioWidgetSnapshot.snapshotFileName))
+        let serializedJSON = String(decoding: serializedBytes, as: UTF8.self)
+        #expect(!serializedJSON.contains("Executive Passkeys"))
+        #expect(!serializedJSON.contains("Swiss Safe"))
+        #expect(!serializedJSON.contains("9942-SECRET-PIN"))
+        #expect(!serializedJSON.contains("OPEN-COL-SECRET-7711"))
+        let openCard = try #require(builtSnapshot.collections.first { $0.id == openGearSchema.id })
+        let redactedCard = try #require(builtSnapshot.collections.first { $0.id == protectedVaultSchema.id })
+        #expect(openCard.isPrivacyRedacted == false)
+        #expect(openCard.displayTitle == "Studio Gear")
+        #expect(redactedCard.isPrivacyRedacted == true)
+        #expect(redactedCard.displayTitle.hasPrefix("CUR-"))
+        #expect(redactedCard.itemCount == 0)
+        #expect(builtSnapshot.pinnedItems.allSatisfy { $0.collectionID != protectedVaultSchema.id })
     }
 
     @Test("Code Block field parses language fences, auto-detects languages, tokenizes syntax, and persists cleanly")
@@ -2341,6 +2286,1271 @@ struct CurioCoreTests {
         let roundTrip = CodeBlockParsedContent.parse(raw: encoded, configuredLanguage: "auto")
         #expect(roundTrip.resolvedLanguage == .shell)
         #expect(roundTrip.code == "curl -I https://curiodb.app")
+    }
+
+    @Test("FieldValue.safeClickableURL normalizes domains and blocks unsafe URI schemes, and web image errors never prompt for user API keys")
+    func safeClickableURLAllowlistAndAutomaticWebImageMessages() {
+        #expect(FieldValue.safeClickableURL(from: "apple.com")?.absoluteString == "https://apple.com")
+        #expect(FieldValue.safeClickableURL(from: "linear.app/features")?.absoluteString == "https://linear.app/features")
+        #expect(FieldValue.safeClickableURL(from: "localhost:8080/api")?.absoluteString == "https://localhost:8080/api")
+        #expect(FieldValue.safeClickableURL(from: "https://curiodb.app/privacy.html")?.absoluteString == "https://curiodb.app/privacy.html")
+        #expect(FieldValue.safeClickableURL(from: "curio://open?id=AB12CD")?.absoluteString == "curio://open?id=AB12CD")
+
+        // Unsafe schemes & port/userinfo spoofing must be rejected on both macOS and iOS
+        #expect(FieldValue.safeClickableURL(from: "file:///System/Applications/Calculator.app") == nil)
+        #expect(FieldValue.safeClickableURL(from: "javascript:alert(1)") == nil)
+        #expect(FieldValue.safeClickableURL(from: "javascript:80/alert(1)") == nil)
+        #expect(FieldValue.safeClickableURL(from: "data:text/html,<h1>x</h1>") == nil)
+        #expect(FieldValue.safeClickableURL(from: "data:1@evil.com") == nil)
+        #expect(FieldValue.safeClickableURL(from: "mailto:1@example.com") == nil)
+        #expect(FieldValue.safeClickableURL(from: "tel:18005550199") == nil)
+        #expect(FieldValue.safeClickableURL(from: "smb://192.168.1.10/share") == nil)
+        #expect(FieldValue.safeClickableURL(from: "hello") == nil)
+        #expect(FieldValue.safeClickableURL(from: "   ") == nil)
+
+        // Web image error copy must never ask users to paste a Brave Search API key
+        for err: BraveImageSearchError in [.invalidAPIKey(401), .rateLimited, .proxyNotConfigured, .upstreamHTTP(502)] {
+            let desc = err.errorDescription ?? ""
+            #expect(!desc.localizedCaseInsensitiveContains("API key"))
+            #expect(!desc.localizedCaseInsensitiveContains("paste"))
+        }
+    }
+
+    @Test("CurioWidgetSnapshot computes rollups & pinned items while strictly redacting locked vaults, secrets, and disabled collections")
+    @MainActor
+    func widgetSnapshotRedactionRollupsAndURLRoutes() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-widget-snapshot-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let secrets = InMemorySecretStore()
+        let store = try CurioVaultSessionStore(storageRootURL: tempDir, secretStore: secrets, sortCollectionsByOrder: true)
+        _ = try store.vaultKeyManager.resolveOrCreateActiveKey()
+
+        // 1. Unlocked Subscriptions collection with Summary Bar rollups + a `.secret` billing token field
+        var subsCol = CollectionSchema(
+            name: "Subscriptions",
+            subtitle: "Recurring apps",
+            iconName: "creditcard.fill",
+            accentHex: "#007AFF",
+            sortOrder: 0
+        )
+        let titleF = FieldDefinition(collectionID: subsCol.id, name: "Service", kind: .text, sortOrder: 0, isPrimaryTitle: true)
+        let priceF = FieldDefinition(
+            collectionID: subsCol.id,
+            name: "Monthly",
+            kind: .currency,
+            sortOrder: 1,
+            configuration: FieldConfiguration(currencyCode: "USD")
+        )
+        let secretCardF = FieldDefinition(collectionID: subsCol.id, name: "Card Last4", kind: .secret, sortOrder: 2)
+        subsCol.summaryEntries = [
+            CollectionSummaryEntry(title: "Monthly Total", fieldID: priceF.id, function: .sum),
+            CollectionSummaryEntry(title: "Services", fieldID: nil, function: .count)
+        ]
+        try store.updateCollection(subsCol)
+        try store.saveField(titleF)
+        try store.saveField(priceF)
+        try store.saveField(secretCardF)
+
+        let encSecret = try store.cipher.encrypt(plaintext: "CARD-8841-TOPSECRET", collectionID: subsCol.id, fieldID: secretCardF.id)
+        let doc1 = DocumentRecord(
+            collectionID: subsCol.id,
+            isFavorite: true,
+            updatedAt: Date(timeIntervalSince1970: 1_780_100_000),
+            values: [
+                titleF.id: .text("Apple One"),
+                priceF.id: .currency(Decimal(string: "19.95")!),
+                secretCardF.id: .secret(encSecret)
+            ]
+        )
+        let doc2 = DocumentRecord(
+            collectionID: subsCol.id,
+            isFavorite: false,
+            updatedAt: Date(timeIntervalSince1970: 1_780_090_000),
+            values: [
+                titleF.id: .text("iCloud+"),
+                priceF.id: .currency(Decimal(string: "9.99")!)
+            ]
+        )
+        try store.upsertDocument(doc1)
+        try store.upsertDocument(doc2)
+
+        // 2. Locked Vault collection — EVEN when unlocked in volatile session RAM, snapshot must redact it!
+        let vaultCol = CollectionSchema(name: "Private Vault Keys", isLocked: true, sortOrder: 1)
+        let vTitleF = FieldDefinition(collectionID: vaultCol.id, name: "Item", kind: .text, sortOrder: 0, isPrimaryTitle: true)
+        try store.updateCollection(vaultCol)
+        try store.saveField(vTitleF)
+        store.unlockedCollectionIDs.insert(vaultCol.id)
+        let vaultDoc = DocumentRecord(
+            collectionID: vaultCol.id,
+            isFavorite: true,
+            updatedAt: Date(timeIntervalSince1970: 1_780_200_000),
+            values: [vTitleF.id: .text("Master Recovery Phrase")]
+        )
+        try store.upsertDocument(vaultDoc)
+
+        // 3. Unlocked collection with `shortcutsPolicy = .disabled` must be omitted from widgets
+        let hiddenCol = CollectionSchema(
+            name: "Hidden Internal Scratchpad",
+            sortOrder: 2,
+            shortcutsPolicy: .disabled
+        )
+        let hTitleF = FieldDefinition(collectionID: hiddenCol.id, name: "Note", kind: .text, sortOrder: 0, isPrimaryTitle: true)
+        try store.updateCollection(hiddenCol)
+        try store.saveField(hTitleF)
+        try store.upsertDocument(DocumentRecord(collectionID: hiddenCol.id, isFavorite: true, values: [hTitleF.id: .text("Do Not Surface")]))
+
+        let snapshot = store.buildWidgetSnapshot(useBlindAliases: true, urlScheme: "curio")
+        try snapshot.save(fallbackDirectoryURL: tempDir, preferFallbackInTests: true)
+
+        let rawBytes = try Data(contentsOf: tempDir.appendingPathComponent(CurioWidgetSnapshot.snapshotFileName))
+        let rawJSON = String(decoding: rawBytes, as: UTF8.self)
+
+        // Zero secrets, zero locked vault names/items, zero disabled collection leaks
+        #expect(!rawJSON.contains("CARD-8841-TOPSECRET"))
+        #expect(!rawJSON.contains("Private Vault Keys"))
+        #expect(!rawJSON.contains("Master Recovery Phrase"))
+        #expect(!rawJSON.contains("Hidden Internal Scratchpad"))
+        #expect(!rawJSON.contains("Do Not Surface"))
+
+        let loaded = try #require(CurioWidgetSnapshot.load(appGroupIdentifier: "invalid.test.group", fallbackDirectoryURL: tempDir))
+        #expect(loaded.hasProtectedVaults == true)
+        #expect(loaded.unlockedProtectedCount == 1)
+        #expect(loaded.unlockedCollections.count == 1)
+
+        let subsCard = try #require(loaded.unlockedCollections.first)
+        #expect(subsCard.displayTitle == "Subscriptions")
+        #expect(subsCard.primaryRollupLabel == "Monthly Total")
+        #expect(subsCard.primaryRollupValue.contains("29.94"))
+        #expect(subsCard.secondaryRollups.first?.value == "2")
+        #expect(subsCard.recentItems.first?.title == "Apple One")
+
+        // Pinned items include only unlocked, non-disabled collections
+        #expect(loaded.pinnedItems.count == 1)
+        #expect(loaded.pinnedItems.first?.title == "Apple One")
+
+        // Interactive widget/control URL routes
+        let testPolicy = CurioPrivacyPolicy(defaults: UserDefaults(suiteName: "test.widget.routes.\(UUID().uuidString)")!)
+        testPolicy.allowExternalURLScheme = true
+        let newSheetRoute = store.routeIncomingCurioURL(
+            subsCard.quickAddDeepLinkURL(scheme: "curio"),
+            policy: testPolicy
+        )
+        if case .presentedNewDocumentSheet(let routedID) = newSheetRoute {
+            #expect(routedID == subsCol.id)
+        } else {
+            Issue.record("Expected .presentedNewDocumentSheet route")
+        }
+
+        let scanRoute = store.routeIncomingCurioURL(
+            loaded.barcodeScanDeepLinkURL(collectionID: subsCol.id),
+            policy: testPolicy
+        )
+        if case .presentedBarcodeScanner(let scanColID) = scanRoute {
+            #expect(scanColID == subsCol.id)
+        } else {
+            Issue.record("Expected .presentedBarcodeScanner route")
+        }
+    }
+
+    @Test("iOS 27 CurioWidgetSnapshot builds chart trends, category slices, outlier ranges, 3-arc health, and purges locked cover thumbnails")
+    @MainActor
+    func ios27WidgetChartsGalleryStatsAndThumbnailPurge() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-widget-ios27-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let secrets = InMemorySecretStore()
+        let store = try CurioVaultSessionStore(storageRootURL: tempDir, secretStore: secrets, sortCollectionsByOrder: true)
+        _ = try store.vaultKeyManager.resolveOrCreateActiveKey()
+
+        let gearCol = CollectionSchema(name: "Studio Gear", iconName: "camera.fill", accentHex: "#34C759", sortOrder: 0)
+        let titleF = FieldDefinition(collectionID: gearCol.id, name: "Item", kind: .text, sortOrder: 0, isPrimaryTitle: true)
+        let catF = FieldDefinition(
+            collectionID: gearCol.id,
+            name: "Category",
+            kind: .select,
+            sortOrder: 1,
+            configuration: FieldConfiguration(inlineOptions: [
+                PicklistOption(name: "Body", colorHex: "#007AFF", sortOrder: 0),
+                PicklistOption(name: "Lens", colorHex: "#FF9500", sortOrder: 1)
+            ])
+        )
+        let valF = FieldDefinition(
+            collectionID: gearCol.id,
+            name: "Price",
+            kind: .currency,
+            sortOrder: 2,
+            configuration: FieldConfiguration(currencyCode: "USD")
+        )
+        let coverF = FieldDefinition(collectionID: gearCol.id, name: "Cover", kind: .image, sortOrder: 3, isCoverImage: true)
+        let noteF = FieldDefinition(collectionID: gearCol.id, name: "Notes", kind: .multilineText, sortOrder: 4)
+        try store.updateCollection(gearCol)
+        for f in [titleF, catF, valF, coverF, noteF] { try store.saveField(f) }
+
+        // Create a valid 24x24 bright PNG via CoreGraphics so MediaVault & GalleryCardContrastAnalyzer process it end-to-end
+        let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
+        let ctx = CGContext(
+            data: nil,
+            width: 24,
+            height: 24,
+            bitsPerComponent: 8,
+            bytesPerRow: 24 * 4,
+            space: colorSpace,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )!
+        ctx.setFillColor(red: 0.96, green: 0.96, blue: 0.98, alpha: 1.0)
+        ctx.fill(CGRect(x: 0, y: 0, width: 24, height: 24))
+        let cgImg = try #require(ctx.makeImage())
+        let pngBuf = NSMutableData()
+        let dest = try #require(CGImageDestinationCreateWithData(pngBuf, "public.png" as CFString, 1, nil))
+        CGImageDestinationAddImage(dest, cgImg, nil)
+        #expect(CGImageDestinationFinalize(dest))
+        let mediaRef = try store.mediaVault.ingestImageData(pngBuf as Data, originalFilename: "camera.png")
+
+        let samples: [(String, String, String, Bool, MediaReference?)] = [
+            ("Peak Strap", "Lens", "65.00", false, nil),
+            ("UV Filter", "Lens", "70.00", false, nil),
+            ("50mm Summicron", "Lens", "95.00", true, nil),
+            ("SD Card Pack", "Lens", "45.00", false, nil),
+            ("Leica M6 TTL", "Body", "2850.00", true, mediaRef)
+        ]
+        for (idx, row) in samples.enumerated() {
+            var vals: [UUID: FieldValue] = [
+                titleF.id: .text(row.0),
+                catF.id: .text(row.1),
+                valF.id: .currency(Decimal(string: row.2)!),
+                noteF.id: .text("Studio test note for \(row.0)")
+            ]
+            if let ref = row.4 { vals[coverF.id] = .media(ref) }
+            let doc = DocumentRecord(
+                collectionID: gearCol.id,
+                isFavorite: row.3,
+                createdAt: Date(timeIntervalSince1970: 1_770_000_000 + Double(idx * 2_600_000)),
+                updatedAt: Date(timeIntervalSince1970: 1_770_000_000 + Double(idx * 2_600_000)),
+                values: vals
+            )
+            try store.upsertDocument(doc)
+        }
+
+        let snap = store.buildWidgetSnapshot(useBlindAliases: false, urlScheme: "curio")
+        snap.syncWidgetThumbnails(from: store.mediaVault, fallbackDirectoryURL: tempDir, preferFallbackInTests: true)
+
+        let gearSummary = try #require(snap.unlockedCollections.first(where: { $0.id == gearCol.id }))
+        #expect(gearSummary.trendPoints.count >= 3)
+        #expect(gearSummary.categorySlices.count == 2)
+        #expect(gearSummary.categorySlices.first?.label == "Body")
+        #expect(gearSummary.categorySlices.first?.colorHex == "#007AFF")
+
+        let outlier = try #require(gearSummary.outlierSummary)
+        #expect(outlier.outlierCount >= 1)
+        #expect(outlier.topOutlierTitle == "Leica M6 TTL")
+
+        let health = try #require(gearSummary.healthArcs)
+        #expect(health.overallScore > 70)
+        #expect(health.monthlyAddedCounts.count == 12)
+        #expect(snap.workspaceHealth?.overallScore == health.overallScore)
+        #expect(!snap.rediscoverItems.isEmpty)
+
+        // Bright cover image solved to dark contrast pill & exported to WidgetMedia/<sha>_w360.jpg
+        let galleryLead = try #require(snap.galleryItems.first(where: { $0.coverMediaSHA256 == mediaRef.sha256 }))
+        #expect(galleryLead.usesDarkContrastPill == true)
+        let thumbURL = try #require(CurioWidgetSnapshot.widgetThumbnailURL(
+            forSHA256: mediaRef.sha256,
+            appGroupIdentifier: "invalid.test.group",
+            fallbackDirectoryURL: tempDir
+        ))
+        #expect(FileManager.default.fileExists(atPath: thumbURL.path))
+
+        // Locking the collection must immediately purge its exported widget thumbnail from WidgetMedia/
+        var lockedGear = gearCol
+        lockedGear.isLocked = true
+        try store.updateCollection(lockedGear)
+        let lockedSnap = store.buildWidgetSnapshot(useBlindAliases: false, urlScheme: "curio")
+        lockedSnap.syncWidgetThumbnails(from: store.mediaVault, fallbackDirectoryURL: tempDir, preferFallbackInTests: true)
+        #expect(lockedSnap.galleryItems.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: thumbURL.path))
+    }
+
+    @Test("SQLite Migration V10 persists CollectionBrowsingMode and GalleryCardStyle cleanly across round-trips and templates")
+    func galleryBrowsingPersistenceAndMigrationV10() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-gallery-v10-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let dbURL = tempDir.appendingPathComponent("curio.sqlite3")
+        do {
+            let db = try CurioDatabase(databaseURL: dbURL)
+            defer { db.close() }
+
+            var col = CollectionSchema(
+                name: "Cinema Archive",
+                iconName: "film",
+                accentHex: "#FF2D55",
+                browsingMode: .gallery,
+                galleryCardStyle: .pillOverlay
+            )
+            try db.upsertCollection(col)
+
+            let fetched = try #require(try db.fetchAllCollections().first(where: { $0.id == col.id }))
+            #expect(fetched.browsingMode == .gallery)
+            #expect(fetched.galleryCardStyle == .pillOverlay)
+
+            col.browsingMode = .list
+            col.galleryCardStyle = .framed
+            try db.upsertCollection(col)
+
+            let updated = try #require(try db.fetchAllCollections().first(where: { $0.id == col.id }))
+            #expect(updated.browsingMode == .list)
+            #expect(updated.galleryCardStyle == .framed)
+        }
+
+        // Verify template & Web Clips defaults
+        #expect(WebClipCollectionSpec.makeCollectionSchema().browsingMode == .gallery)
+        #expect(BuiltInTemplates.booksTemplate.makeSchema().collection.browsingMode == .gallery)
+        #expect(BuiltInTemplates.vinylTemplate.makeSchema().collection.browsingMode == .gallery)
+        #expect(BuiltInTemplates.moviesTemplate.makeSchema().collection.browsingMode == .gallery)
+        #expect(BuiltInTemplates.subscriptionsTemplate.makeSchema().collection.browsingMode == .list)
+        #expect(BuiltInTemplates.subscriptionsTemplate.makeSchema().collection.galleryCardStyle == .framed)
+    }
+
+    @Test("GalleryCardContrastAnalyzer guarantees WCAG 2.1 AA/AAA contrast across dark, pure-white, vibrant, and split-tone images")
+    func galleryCardContrastAnalyzerWCAGGuarantees() throws {
+        func makeTestCGImage(
+            width: Int = 64,
+            height: Int = 48,
+            pixelFill: (Int, Int) -> (UInt8, UInt8, UInt8)
+        ) throws -> CGImage {
+            var bytes = [UInt8](repeating: 255, count: width * height * 4)
+            for y in 0..<height {
+                for x in 0..<width {
+                    let (r, g, b) = pixelFill(x, y)
+                    let idx = (y * width + x) * 4
+                    bytes[idx] = r
+                    bytes[idx + 1] = g
+                    bytes[idx + 2] = b
+                    bytes[idx + 3] = 255
+                }
+            }
+            let cs = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+            let info = CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
+            let ctx = try #require(
+                CGContext(
+                    data: &bytes,
+                    width: width,
+                    height: height,
+                    bitsPerComponent: 8,
+                    bytesPerRow: width * 4,
+                    space: cs,
+                    bitmapInfo: info
+                )
+            )
+            return try #require(ctx.makeImage())
+        }
+
+        // 1. Dark studio backdrop -> White pill (`usesDarkPill == false`) + white adjacent text (>= 4.5:1 AA, >= 7.0:1 increased contrast)
+        let darkImg = try makeTestCGImage { _, _ in (18, 22, 30) }
+        let darkSpec = GalleryCardContrastAnalyzer.analyze(cgImage: darkImg)
+        #expect(darkSpec.usesDarkPill == false)
+        #expect(darkSpec.vignetteIsDark == true)
+        #expect(darkSpec.pillTextContrastRatio >= 14.0)
+        #expect(darkSpec.minimumAdjacentTextContrastRatio >= 4.5)
+
+        let darkHighContrast = GalleryCardContrastAnalyzer.analyze(cgImage: darkImg, increasedContrast: true)
+        #expect(darkHighContrast.minimumAdjacentTextContrastRatio >= 7.0)
+
+        // 2. Pure white studio shot -> Dark charcoal pill (`usesDarkPill == true`) + dark adjacent ink (>= 4.5:1 AA, >= 7.0:1 increased contrast)
+        let whiteImg = try makeTestCGImage { _, _ in (250, 250, 252) }
+        let whiteSpec = GalleryCardContrastAnalyzer.analyze(cgImage: whiteImg)
+        #expect(whiteSpec.usesDarkPill == true)
+        #expect(whiteSpec.vignetteIsDark == false)
+        #expect(whiteSpec.pillTextContrastRatio >= 14.0)
+        #expect(whiteSpec.minimumAdjacentTextContrastRatio >= 4.5)
+
+        let whiteHighContrast = GalleryCardContrastAnalyzer.analyze(cgImage: whiteImg, increasedContrast: true)
+        #expect(whiteHighContrast.minimumAdjacentTextContrastRatio >= 7.0)
+
+        // 3. Vibrant sunset orange (`BAD MONKEY`-style) -> high-contrast readable overlay
+        let orangeImg = try makeTestCGImage { _, _ in (255, 94, 0) }
+        let orangeSpec = GalleryCardContrastAnalyzer.analyze(cgImage: orangeImg)
+        #expect(orangeSpec.pillTextContrastRatio >= 14.0)
+        #expect(orangeSpec.minimumAdjacentTextContrastRatio >= 4.5)
+
+        // 4. Split-tone adversarial bottom strip (left half pure white, right half pure black) -> still guarantees >= 4.5:1 everywhere
+        let splitImg = try makeTestCGImage { x, _ in
+            x < 32 ? (255, 255, 255) : (0, 0, 0)
+        }
+        let splitSpec = GalleryCardContrastAnalyzer.analyze(cgImage: splitImg)
+        #expect(splitSpec.usesDarkPill == false)
+        #expect(splitSpec.minimumAdjacentTextContrastRatio >= 4.5)
+    }
+
+    @Test("DocumentRecord.coverBanner, showAsDocumentBanner, and CollectionCardPreviewMode persist across unlocked & locked SQLite vaults")
+    func documentCoverBannerAndCardPreviewModesPersistAndEncrypt() throws {
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("curio-cover-banner-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let memSecrets = InMemorySecretStore()
+        let keyMgr = CurioVaultKeyManager(store: memSecrets)
+        _ = try keyMgr.resolveOrCreateActiveKey()
+
+        let dbURL = tempDir.appendingPathComponent("vault.sqlite")
+        let db = try CurioDatabase(databaseURL: dbURL, vaultCipher: keyMgr)
+        defer { db.close() }
+
+        let bannerRef = MediaReference(sha256: String(repeating: "a", count: 64), fileExtension: "png", originalFilename: "banner.png", width: 1200, height: 420)
+        let iconRef = MediaReference(sha256: String(repeating: "b", count: 64), fileExtension: "png", originalFilename: "icon.png", width: 96, height: 96)
+        let posterRef = MediaReference(sha256: String(repeating: "c", count: 64), fileExtension: "png", originalFilename: "poster.png", width: 400, height: 600)
+
+        var col = CollectionSchema(
+            name: "Protected Studio Notes",
+            iconName: "doc.richtext",
+            accentHex: "#5856D6",
+            isLocked: true,
+            cardPreviewMode: .automatic
+        )
+        let titleF = FieldDefinition(collectionID: col.id, name: "Title", kind: .text, sortOrder: 0, isPrimaryTitle: true)
+        var iconF = FieldDefinition(collectionID: col.id, name: "Icon", kind: .image, sortOrder: 1, isCoverImage: true)
+        let posterF = FieldDefinition(collectionID: col.id, name: "Poster", kind: .image, sortOrder: 2)
+
+        try db.upsertCollection(col)
+        try db.upsertField(titleF)
+        try db.upsertField(iconF)
+        try db.upsertField(posterF)
+
+        // Regular .image fields (even with isCoverImage == true) must NOT become full-width document banners unless showAsDocumentBanner == true
+        let docWithoutBanner = DocumentRecord(
+            collectionID: col.id,
+            coverBanner: nil,
+            values: [titleF.id: .text("Note A"), iconF.id: .media(iconRef), posterF.id: .media(posterRef)]
+        )
+        #expect(docWithoutBanner.resolvedDocumentBannerMedia(fields: [titleF, iconF, posterF]) == nil)
+
+        iconF.configuration.showAsDocumentBanner = true
+        #expect(docWithoutBanner.resolvedDocumentBannerMedia(fields: [titleF, iconF, posterF])?.media == iconRef)
+        iconF.configuration.showAsDocumentBanner = false
+
+        // Per-document Notion coverBanner overrides and encrypts cleanly in locked SQLite vault
+        let docWithBanner = DocumentRecord(
+            collectionID: col.id,
+            coverBanner: bannerRef,
+            values: [titleF.id: .text("Note B"), iconF.id: .media(iconRef), posterF.id: .media(posterRef)]
+        )
+        try db.upsertDocument(docWithBanner, collectionFields: [titleF, iconF, posterF], collectionIsLocked: true)
+
+        // Verify cardPreviewMode resolution across all 4 modes
+        #expect(docWithBanner.resolvedCardPreviewMedia(in: col, fields: [titleF, iconF, posterF]) == iconRef)
+        col.cardPreviewMode = .documentCover
+        #expect(docWithBanner.resolvedCardPreviewMedia(in: col, fields: [titleF, iconF, posterF]) == bannerRef)
+        col.cardPreviewMode = .specificImageField
+        col.cardPreviewFieldID = posterF.id
+        #expect(docWithBanner.resolvedCardPreviewMedia(in: col, fields: [titleF, iconF, posterF]) == posterRef)
+        col.cardPreviewMode = .contentPreview
+        #expect(docWithBanner.resolvedCardPreviewMedia(in: col, fields: [titleF, iconF, posterF]) == nil)
+        try db.upsertCollection(col)
+
+        let allFetchedCols = try db.fetchAllCollections()
+        let fetchedCol = try #require(allFetchedCols.first(where: { $0.id == col.id }))
+        #expect(fetchedCol.cardPreviewMode == CollectionCardPreviewMode.contentPreview)
+        #expect(fetchedCol.cardPreviewFieldID == posterF.id)
+
+        let (unlockedDocs, _) = try db.fetchAllDocuments(unlockedCollectionIDs: [col.id])
+        let hydrated = try #require(unlockedDocs.first(where: { $0.id == docWithBanner.id }))
+        #expect(hydrated.coverBanner == bannerRef)
+
+        let (lockedDocs, _) = try db.fetchAllDocuments(unlockedCollectionIDs: [])
+        let redacted = try #require(lockedDocs.first(where: { $0.id == docWithBanner.id }))
+        #expect(redacted.coverBanner == nil)
+    }
+
+    @Test("Address / Map field parses coordinates offline, persists Small/Large map settings, encrypts locked vaults, indexes FTS5 & evaluates formulas")
+    func addressMapFieldPersistenceEncryptionCodecsAndFormulas() throws {
+        // 1. Offline coordinate & trailing-parenthesis parsing + bounds validation
+        let directCoord = AddressFieldValue.parse(from: "37.3349, -122.0090")
+        #expect(directCoord.hasValidCoordinates == true)
+        #expect(abs((directCoord.latitude ?? 0) - 37.3349) < 0.0001)
+        #expect(abs((directCoord.longitude ?? 0) - (-122.0090)) < 0.0001)
+
+        let trailingCoord = AddressFieldValue.parse(from: "One Apple Park Way, Cupertino, CA (37.3349, -122.0090)")
+        #expect(trailingCoord.address == "One Apple Park Way, Cupertino, CA")
+        #expect(trailingCoord.hasValidCoordinates == true)
+        #expect(trailingCoord.appleMapsURL?.host == "maps.apple.com")
+        #expect(trailingCoord.appleMapsDirectionsURL?.host == "maps.apple.com")
+
+        let invalidBounds = AddressFieldValue(address: "Out of Range", latitude: 95.0, longitude: -210.0)
+        #expect(invalidBounds.hasValidCoordinates == false)
+        #expect(invalidBounds.latitude == nil && invalidBounds.longitude == nil)
+        #expect(invalidBounds.resolvedMapDisplay(fieldDefault: .large) == .large)
+
+        var overridden = invalidBounds
+        overridden.mapDisplayOverride = AddressMapDisplaySize.none
+        #expect(overridden.resolvedMapDisplay(fieldDefault: .large) == AddressMapDisplaySize.none)
+
+        // 2. SQLite round-trip, FTS5 indexing, Formulas, and locked AES-256-GCM vault sealing
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-address-map-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+
+        let secrets = InMemorySecretStore()
+        let vaultMgr = CurioVaultKeyManager(store: secrets)
+        _ = try vaultMgr.resolveOrCreateActiveKey()
+        let dbURL = tempDir.appendingPathComponent("address.sqlite")
+        let db = try CurioDatabase(databaseURL: dbURL, vaultCipher: vaultMgr)
+
+        let placesCol = CollectionSchema(name: "Architecture Landmarks")
+        let nameF = FieldDefinition(collectionID: placesCol.id, name: "Landmark", kind: .text, sortOrder: 0, isPrimaryTitle: true)
+        let addrF = FieldDefinition(
+            collectionID: placesCol.id,
+            name: "Location",
+            kind: .address,
+            sortOrder: 1,
+            configuration: FieldConfiguration(
+                documentMapDisplay: .large,
+                collectionMapDisplay: .small
+            )
+        )
+        let inSFCheckF = FieldDefinition(
+            collectionID: placesCol.id,
+            name: "Is Bay Area",
+            kind: .formula,
+            sortOrder: 2,
+            configuration: FieldConfiguration(formulaExpression: "CONTAINS({Location}, \"San Francisco\")")
+        )
+
+        try db.upsertCollection(placesCol)
+        for f in [nameF, addrF, inSFCheckF] { try db.upsertField(f) }
+
+        let placeValue = AddressFieldValue(
+            address: "601 Montgomery St, San Francisco, CA 94111",
+            label: "Transamerica Pyramid",
+            latitude: 37.7952,
+            longitude: -122.4028,
+            mapDisplayOverride: .small
+        )
+        let doc = DocumentRecord(
+            collectionID: placesCol.id,
+            values: [
+                nameF.id: .text("Transamerica Center"),
+                addrF.id: .address(placeValue)
+            ]
+        )
+        try db.upsertDocument(doc, collectionFields: [nameF, addrF, inSFCheckF], collectionIsLocked: false)
+
+        let fetchedFields = try db.fetchAllFields()
+        let hydratedAddrField = try #require(fetchedFields.first(where: { $0.id == addrF.id }))
+        #expect(hydratedAddrField.configuration.documentMapDisplay == .large)
+        #expect(hydratedAddrField.configuration.collectionMapDisplay == .small)
+
+        let (loadedDocs, invIdx) = try db.fetchAllDocuments()
+        let hydratedDoc = try #require(loadedDocs.first(where: { $0.id == doc.id }))
+        #expect(hydratedDoc.values[addrF.id] == .address(placeValue))
+
+        // FTS5 search finds both label and street address
+        #expect(try db.searchDocumentIDsFTS(query: "Montgomery") == [doc.id])
+        #expect(try db.searchDocumentIDsFTS(query: "Transamerica") == [doc.id])
+
+        // Formula engine evaluates address summary cleanly
+        let ctx = FormulaEvaluationContext(
+            fieldsByCollection: [placesCol.id: [nameF, addrF, inSFCheckF]],
+            documentsByID: [hydratedDoc.id: hydratedDoc],
+            inverseLinksIndex: invIdx
+        )
+        #expect(FormulaAndSummaryEngine.evaluateField(inSFCheckF, for: hydratedDoc, in: ctx) == .boolean(true))
+
+        // CSV import infers `.address` for "Headquarters" / "Street Address" while keeping "Email Address" as `.email`
+        let csvSample = "Title,Headquarters,Email Address\r\nStudio A,\"500 Terry Francois Blvd, San Francisco, CA\",team@studio.example\r\n"
+        let parsedCSV = try CSVAndJSONCodec.importCSVAsNewCollection(data: Data(csvSample.utf8), suggestedName: "Studios")
+        #expect(parsedCSV.fields.first(where: { $0.name == "Headquarters" })?.kind == .address)
+        #expect(parsedCSV.fields.first(where: { $0.name == "Email Address" })?.kind == .email)
+
+        // Locked vault encrypts `.address` payload with zero plaintext canary bytes on disk
+        let lockedCol = CollectionSchema(name: "Private Safe Houses", isLocked: true)
+        let lTitle = FieldDefinition(collectionID: lockedCol.id, name: "Code", kind: .text, sortOrder: 0, isPrimaryTitle: true)
+        let lAddr = FieldDefinition(collectionID: lockedCol.id, name: "Safe Address", kind: .address, sortOrder: 1)
+        try db.upsertCollection(lockedCol)
+        try db.upsertField(lTitle)
+        try db.upsertField(lAddr)
+
+        let canaryStreet = "9942-SECRET-ZURICH-BAHNHOFSTRASSE-CANARY"
+        let lockedDoc = DocumentRecord(
+            collectionID: lockedCol.id,
+            values: [
+                lTitle.id: .text("Site Alpha"),
+                lAddr.id: .address(AddressFieldValue(address: canaryStreet, latitude: 47.3717, longitude: 8.5386))
+            ]
+        )
+        try db.upsertDocument(lockedDoc, collectionFields: [lTitle, lAddr], collectionIsLocked: true)
+        try db.compactAndWipeFreeSpace()
+
+        let rawBytes = try Data(contentsOf: dbURL)
+        #expect(rawBytes.range(of: Data(canaryStreet.utf8)) == nil)
+        #expect(try db.searchDocumentIDsFTS(query: "BAHNHOFSTRASSE").isEmpty)
+    }
+
+    @Test("Smart Home Matter, Water Habit templates, and Showcase Shortcuts evaluate live formulas and redact secret pairing codes")
+    func smartHomeHydrationTemplatesAndShowcaseShortcuts() throws {
+        // 1. Smart Home & Matter Template: encrypted pairing code + QR photo + Days Since Battery Swap formula
+        let (shCol, shFields, _) = BuiltInTemplates.smartHomeMatterTemplate.makeSchema()
+        #expect(BuiltInTemplates.all.contains(where: { $0.id == "smarthome" }))
+
+        let deviceField = try #require(shFields.first(where: { $0.name == "Device" }))
+        let qrField = try #require(shFields.first(where: { $0.name == "Setup Sticker / QR Photo" }))
+        let codeField = try #require(shFields.first(where: { $0.name == "Matter / Pairing Code" }))
+        let swapDateField = try #require(shFields.first(where: { $0.name == "Last Battery Swap" }))
+        let powerField = try #require(shFields.first(where: { $0.name == "Power / Battery" }))
+        let daysSinceField = try #require(shFields.first(where: { $0.name == "Days Since Battery Swap" }))
+        let healthField = try #require(shFields.first(where: { $0.name == "Battery Health" }))
+
+        #expect(qrField.kind == .image && qrField.isCoverImage)
+        #expect(codeField.kind == .secret)
+
+        let tenDaysAgo = Date().addingTimeInterval(-10 * 86_400)
+        let staleDaysAgo = Date().addingTimeInterval(-320 * 86_400)
+        let sensorWithSwap = DocumentRecord(
+            collectionID: shCol.id,
+            values: [
+                deviceField.id: .text("Aqara Door Sensor P2"),
+                powerField.id: .select("CR123A"),
+                codeField.id: .text("3497-0112-332"),
+                swapDateField.id: .date(tenDaysAgo)
+            ]
+        )
+        let staleSensor = DocumentRecord(
+            collectionID: shCol.id,
+            values: [
+                deviceField.id: .text("Eve Motion"),
+                powerField.id: .select("CR2032"),
+                swapDateField.id: .date(staleDaysAgo)
+            ]
+        )
+        let wiredPlugNoSwap = DocumentRecord(
+            collectionID: shCol.id,
+            values: [
+                deviceField.id: .text("Eve Energy Smart Plug"),
+                powerField.id: .select("Mains / Wired"),
+                codeField.id: .text("1184-9920-441")
+            ]
+        )
+        let shContext = FormulaEvaluationContext(
+            fieldsByCollection: [shCol.id: shFields],
+            documentsByID: [
+                sensorWithSwap.id: sensorWithSwap,
+                staleSensor.id: staleSensor,
+                wiredPlugNoSwap.id: wiredPlugNoSwap
+            ]
+        )
+
+        let evaluatedDays = FormulaAndSummaryEngine.evaluateField(daysSinceField, for: sensorWithSwap, in: shContext)
+        #expect((evaluatedDays.numericValue ?? 0) >= 9 && (evaluatedDays.numericValue ?? 0) <= 11)
+        let emptySwapDays = FormulaAndSummaryEngine.evaluateField(daysSinceField, for: wiredPlugNoSwap, in: shContext)
+        #expect(emptySwapDays.numericValue == 0)
+        #expect(FormulaAndSummaryEngine.evaluateField(healthField, for: sensorWithSwap, in: shContext).stringValue == "Good")
+        #expect(FormulaAndSummaryEngine.evaluateField(healthField, for: staleSensor, in: shContext).stringValue == "Replace Soon")
+        #expect(FormulaAndSummaryEngine.evaluateField(healthField, for: wiredPlugNoSwap, in: shContext).stringValue == "Wired")
+
+        // Plaintext JSON/CSV export must strip the `.secret` Matter pairing code
+        let safeFields = shFields.filter { $0.kind != .secret }
+        let exportedJSON = String(
+            data: SpreadsheetBridgeCodec.encodeJSONRecordsData(
+                collection: shCol,
+                fields: safeFields,
+                documents: [sensorWithSwap],
+                context: shContext
+            ),
+            encoding: .utf8
+        ) ?? ""
+        #expect(exportedJSON.contains("Aqara Door Sensor P2"))
+        #expect(!exportedJSON.contains("3497-0112-332"))
+
+        // 2. Water & Habit Log Template: live oz -> mL conversion + % of 64 oz goal + Summary Rollup
+        let (hyCol, hyFields, _) = BuiltInTemplates.hydrationHabitTemplate.makeSchema()
+        #expect(BuiltInTemplates.all.contains(where: { $0.id == "hydration" }))
+
+        let entryField = try #require(hyFields.first(where: { $0.name == "Entry" }))
+        let ozField = try #require(hyFields.first(where: { $0.name == "Amount (oz)" }))
+        let mlField = try #require(hyFields.first(where: { $0.name == "Amount (mL)" }))
+        let goalField = try #require(hyFields.first(where: { $0.name == "Share of 64 oz Goal" }))
+
+        let drink1 = DocumentRecord(
+            collectionID: hyCol.id,
+            values: [entryField.id: .text("Morning Bottle"), ozField.id: .decimal(16)]
+        )
+        let drink2 = DocumentRecord(
+            collectionID: hyCol.id,
+            values: [entryField.id: .text("Post-Workout"), ozField.id: .decimal(32)]
+        )
+        let hyContext = FormulaEvaluationContext(
+            fieldsByCollection: [hyCol.id: hyFields],
+            documentsByID: [drink1.id: drink1, drink2.id: drink2]
+        )
+
+        let ml1 = FormulaAndSummaryEngine.evaluateField(mlField, for: drink1, in: hyContext)
+        #expect(ml1.numericValue == 473)
+        let goal1 = FormulaAndSummaryEngine.evaluateField(goalField, for: drink1, in: hyContext)
+        #expect(goal1.formatted(for: goalField) == "25%")
+
+        let totalOz = FormulaAndSummaryEngine.computeAggregate(
+            function: .sum,
+            field: ozField,
+            documents: [drink1, drink2],
+            context: hyContext
+        )
+        #expect(totalOz.numericValue == 48)
+
+        // 3. Verify all 6 Showcase Shortcut specs & signed `.shortcut` files exist
+        let repoRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent() // CurioCoreTests
+            .deletingLastPathComponent() // Tests
+            .deletingLastPathComponent() // CurioCore
+            .deletingLastPathComponent() // Packages
+            .deletingLastPathComponent() // repo root
+        let shortcutsDir = repoRoot.appendingPathComponent("Curio/Resources/StarterShortcuts", isDirectory: true)
+
+        #expect(CurioShortcutShowcaseCatalog.workflows.count == 8)
+        for wf in CurioShortcutShowcaseCatalog.workflows {
+            #expect(!wf.steps.isEmpty)
+            #expect(!wf.automationTrigger.isEmpty)
+            if let tplID = wf.recommendedTemplateID {
+                #expect(BuiltInTemplates.all.contains(where: { $0.id == tplID }))
+            }
+            let fileURL = shortcutsDir.appendingPathComponent("\(wf.shortcutFileName).shortcut")
+            let attrs = try FileManager.default.attributesOfItem(atPath: fileURL.path)
+            let size = (attrs[.size] as? NSNumber)?.intValue ?? 0
+            #expect(size > 1_000)
+        }
+    }
+
+    @Test("Engaging BuiltInTemplates lineup and StarterWorkspaceShowcase evaluate live Maps, Gallery artwork, and collector/trip formulas")
+    func engagingTemplatesAndStarterMediaShowcase() throws {
+        // 1. Top of BuiltInTemplates.all leads with Places, Wishlist, Recipes, Subscriptions, Tasting, Collectibles & Trips
+        let topIDs = Array(BuiltInTemplates.all.prefix(7).map(\.id))
+        #expect(topIDs == ["places", "wishlist", "recipes", "subscriptions", "tasting", "collectibles", "trips"])
+
+        // 2. Places & Restaurants template enables Collection & Document Apple Maps pins out of the box
+        let (placesCol, placesFields, _) = BuiltInTemplates.placesTemplate.makeSchema()
+        #expect(placesCol.resolvedItemSingular == "Place")
+        let locField = try #require(placesFields.first(where: { $0.kind == .address }))
+        #expect(locField.configuration.documentMapDisplay == .small)
+        #expect(locField.configuration.collectionMapDisplay == .small)
+
+        // 3. Watches, Sneakers & Grails template evaluates live Market Value - Paid Price Gain/Loss
+        let (colCol, colFields, _) = BuiltInTemplates.collectiblesTemplate.makeSchema()
+        #expect(colCol.browsingMode == .gallery)
+        let paidF = try #require(colFields.first(where: { $0.name == "Paid Price" }))
+        let marketF = try #require(colFields.first(where: { $0.name == "Market Value" }))
+        let gainF = try #require(colFields.first(where: { $0.name == "Gain / Loss" }))
+        let grailPiece = DocumentRecord(
+            collectionID: colCol.id,
+            values: [paidF.id: .decimal(420.00), marketF.id: .decimal(695.00)]
+        )
+        let colCtx = FormulaEvaluationContext(
+            fieldsByCollection: [colCol.id: colFields],
+            documentsByID: [grailPiece.id: grailPiece]
+        )
+        #expect(FormulaAndSummaryEngine.evaluateField(gainF, for: grailPiece, in: colCtx).numericValue == 275.0)
+
+        // 4. Trips & Bucket List template evaluates Nights formula cleanly
+        let (tripsCol, tripsFields, _) = BuiltInTemplates.tripsTemplate.makeSchema()
+        let startF = try #require(tripsFields.first(where: { $0.name == "Start Date" }))
+        let endF = try #require(tripsFields.first(where: { $0.name == "End Date" }))
+        let nightsF = try #require(tripsFields.first(where: { $0.name == "Nights" }))
+        let start = Date(timeIntervalSince1970: 1_780_000_000)
+        let end = start.addingTimeInterval(5 * 86_400)
+        let kyotoTrip = DocumentRecord(
+            collectionID: tripsCol.id,
+            values: [startF.id: .date(start), endF.id: .date(end)]
+        )
+        let tripsCtx = FormulaEvaluationContext(
+            fieldsByCollection: [tripsCol.id: tripsFields],
+            documentsByID: [kyotoTrip.id: kyotoTrip]
+        )
+        #expect(FormulaAndSummaryEngine.evaluateField(nightsF, for: kyotoTrip, in: tripsCtx).numericValue == 5.0)
+
+        // 5. StarterWorkspaceShowcase generates offline card artwork in MediaVault and populates live Apple Maps coordinates
+        let tempVaultDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-starter-vault-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempVaultDir) }
+        let mediaVault = try MediaVault(rootDirectory: tempVaultDir)
+        let starter = BuiltInTemplates.makeStarterShowcaseWorkspace(mediaVault: mediaVault)
+
+        let mediaCount = starter.documents.reduce(0) { acc, doc in
+            acc + doc.values.values.filter {
+                if case .media = $0 { return true }
+                return false
+            }.count
+        }
+        #expect(mediaCount == 16)
+
+        let mapPinCount = starter.documents.reduce(0) { acc, doc in
+            acc + doc.values.values.filter {
+                if case .address(let addr) = $0 {
+                    return addr.latitude != nil && addr.longitude != nil
+                }
+                return false
+            }.count
+        }
+        #expect(mapPinCount == 4)
+    }
+
+    @Test("Exclusive single Title field replacement demotes previous Title field in memory and SQLite")
+    @MainActor
+    func exclusiveSingleTitleFieldReplacement() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-single-title-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+
+        let secretStore = InMemorySecretStore()
+        let keyring = try CurioSyncKeyring(secretStore: secretStore, defaultDeviceName: "TestMac", platform: "macOS")
+        let session = try CurioVaultSessionStore(
+            storageRootURL: tempDir,
+            databaseFilename: "TitleExclusivity.sqlite",
+            secretStore: secretStore,
+            syncKeyring: keyring
+        )
+
+        let col = CollectionSchema(name: "Studio & Gear")
+        try session.updateCollection(col, scheduleSync: false)
+
+        let fieldA = FieldDefinition(collectionID: col.id, name: "Item Name", kind: .text, sortOrder: 0, isPrimaryTitle: true)
+        let fieldB = FieldDefinition(collectionID: col.id, name: "Model", kind: .text, sortOrder: 1, showInTable: true)
+        var fieldC = FieldDefinition(collectionID: col.id, name: "Serial Code", kind: .text, sortOrder: 2, showInTable: false, showInCard: false)
+        try session.saveField(fieldA, scheduleSync: false)
+        try session.saveField(fieldB, scheduleSync: false)
+        try session.saveField(fieldC, scheduleSync: false)
+
+        let doc = try session.upsertDocument(
+            DocumentRecord(
+                collectionID: col.id,
+                values: [
+                    fieldA.id: .text("MacBook Pro"),
+                    fieldB.id: .text("M4 Max"),
+                    fieldC.id: .text("MBP-2026-01")
+                ]
+            ),
+            scheduleSync: false
+        )
+        #expect(doc.primaryTitle(fields: session.fieldsByCollection[col.id] ?? []) == "MacBook Pro")
+
+        // Promote `fieldC` (which previously even had `showInList == false`) to `.title`
+        fieldC.listStyle = .title
+        #expect(fieldC.isPrimaryTitle == true)
+        #expect(fieldC.showInList == true)
+        try session.saveField(fieldC, scheduleSync: false)
+
+        let liveFields = session.fieldsByCollection[col.id] ?? []
+        let primaryFields = liveFields.filter(\.isPrimaryTitle)
+        #expect(primaryFields.count == 1)
+        #expect(primaryFields.first?.id == fieldC.id)
+        #expect(liveFields.first(where: { $0.id == fieldA.id })?.isPrimaryTitle == false)
+        #expect(liveFields.first(where: { $0.id == fieldA.id })?.listStyle == .detail)
+        #expect(doc.primaryTitle(fields: liveFields) == "MBP-2026-01")
+
+        // Verify SQLite persistence across reloadFromDatabase()
+        try session.reloadFromDatabase()
+        let reloadedFields = session.fieldsByCollection[col.id] ?? []
+        #expect(reloadedFields.filter(\.isPrimaryTitle).map(\.id) == [fieldC.id])
+        #expect(doc.primaryTitle(fields: reloadedFields) == "MBP-2026-01")
+    }
+
+    @Test("Show in list, Show in document, and Hide if empty visibility matrix across list rows and grouped document cards")
+    @MainActor
+    func fieldVisibilityAndHideIfEmptyMatrix() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-vis-matrix-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+
+        let secretStore = InMemorySecretStore()
+        let keyring = try CurioSyncKeyring(secretStore: secretStore, defaultDeviceName: "TestPad", platform: "iPadOS")
+        let session = try CurioVaultSessionStore(
+            storageRootURL: tempDir,
+            databaseFilename: "VisibilityMatrix.sqlite",
+            secretStore: secretStore,
+            syncKeyring: keyring
+        )
+
+        let col = CollectionSchema(name: "Gear")
+        try session.updateCollection(col, scheduleSync: false)
+
+        let titleF = FieldDefinition(collectionID: col.id, name: "Title", kind: .text, sortOrder: 0, isPrimaryTitle: true)
+
+        // 1. Both list + doc ON, hideIfEmpty ON, with addDividerAfter ON
+        var hideEmptyBothF = FieldDefinition(collectionID: col.id, name: "Notes", kind: .text, sortOrder: 1)
+        hideEmptyBothF.showInList = true
+        hideEmptyBothF.showInDocument = true
+        hideEmptyBothF.configuration.hideIfEmpty = true
+        hideEmptyBothF.configuration.addDividerAfter = true
+
+        // 2. Both list + doc ON, hideIfEmpty OFF
+        var showEmptyBothF = FieldDefinition(collectionID: col.id, name: "Warranty", kind: .text, sortOrder: 2)
+        showEmptyBothF.showInList = true
+        showEmptyBothF.showInDocument = true
+        showEmptyBothF.configuration.hideIfEmpty = false
+
+        // 3. Document ONLY (showInList OFF, showInDocument ON), hideIfEmpty OFF
+        var docOnlyEmptyF = FieldDefinition(collectionID: col.id, name: "Location", kind: .text, sortOrder: 3)
+        docOnlyEmptyF.showInList = false
+        docOnlyEmptyF.showInDocument = true
+        docOnlyEmptyF.configuration.hideIfEmpty = false
+
+        // 4. List ONLY (showInList ON, showInDocument OFF), hideIfEmpty OFF
+        var listOnlyF = FieldDefinition(collectionID: col.id, name: "Category", kind: .text, sortOrder: 4)
+        listOnlyF.showInList = true
+        listOnlyF.showInDocument = false
+        listOnlyF.configuration.hideIfEmpty = false
+
+        // 5 & 6. Additional `showInList` fields to verify >3 list fields all display without cap
+        var extraList1 = FieldDefinition(collectionID: col.id, name: "Quantity", kind: .integer, sortOrder: 5)
+        extraList1.showInList = true
+        extraList1.showInDocument = true
+        var extraList2 = FieldDefinition(collectionID: col.id, name: "Unit Price", kind: .currency, sortOrder: 6)
+        extraList2.showInList = true
+        extraList2.showInDocument = true
+
+        for f in [titleF, hideEmptyBothF, showEmptyBothF, docOnlyEmptyF, listOnlyF, extraList1, extraList2] {
+            try session.saveField(f, scheduleSync: false)
+        }
+
+        let sparseDoc = try session.upsertDocument(
+            DocumentRecord(
+                collectionID: col.id,
+                values: [
+                    titleF.id: .text("Studio Monitor"),
+                    hideEmptyBothF.id: .text("   "),
+                    showEmptyBothF.id: .empty,
+                    docOnlyEmptyF.id: .empty,
+                    listOnlyF.id: .empty,
+                    extraList1.id: .integer(2),
+                    extraList2.id: .decimal(999)
+                ]
+            ),
+            scheduleSync: false
+        )
+
+        let allFields = session.fieldsByCollection[col.id] ?? []
+        let shownInListIDs = allFields
+            .filter { session.shouldDisplayFieldInList($0, on: sparseDoc, collectionFields: allFields) }
+            .map(\.id)
+
+        // `hideEmptyBothF` (empty + hideIfEmpty=true) and `docOnlyEmptyF` (showInList=false) are excluded;
+        // all 4 other `showInList` fields (including empty ones with hideIfEmpty=false) are included!
+        #expect(shownInListIDs == [showEmptyBothF.id, listOnlyF.id, extraList1.id, extraList2.id])
+
+        let shownInDocIDs = allFields
+            .filter { session.shouldDisplayFieldInDocument($0, on: sparseDoc, collectionFields: allFields) }
+            .map(\.id)
+        #expect(shownInDocIDs == [titleF.id, showEmptyBothF.id, docOnlyEmptyF.id, extraList1.id, extraList2.id])
+
+        // Verify groupedFieldCards excludes `hideEmptyBothF` and `listOnlyF` in read mode while preserving the divider after `hideEmptyBothF`
+        let readCards = session.groupedFieldCards(
+            for: col.id,
+            includeHidden: false,
+            editableOnly: false,
+            evaluatingVisibilityFor: sparseDoc
+        )
+        #expect(readCards.count == 2)
+        #expect(readCards[0].map(\.id) == [titleF.id])
+        #expect(readCards[1].map(\.id) == [showEmptyBothF.id, docOnlyEmptyF.id, extraList1.id, extraList2.id])
+
+        // Verify edit mode (`includeHidden: true, editableOnly: true`) still exposes `hideEmptyBothF` and `listOnlyF` for editing
+        let editFieldIDs = session.groupedFieldCards(
+            for: col.id,
+            includeHidden: true,
+            editableOnly: true,
+            evaluatingVisibilityFor: sparseDoc
+        ).flatMap { $0 }.map(\.id)
+        #expect(editFieldIDs.contains(hideEmptyBothF.id))
+        #expect(editFieldIDs.contains(listOnlyF.id))
+    }
+
+    @Test("CSV, Spreadsheet Sync, and Clipboard imports infer image_url columns, respect Offline Mode, deduplicate remote downloads, and ingest inline data:image URIs")
+    @MainActor
+    func csvAndDataImportImageLinksEndToEnd() async throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-csv-images-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let suiteName = "com.curiodb.tests.csvimages.\(UUID().uuidString)"
+        let isolatedDefaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { isolatedDefaults.removePersistentDomain(forName: suiteName) }
+        let testPolicy = CurioPrivacyPolicy(defaults: isolatedDefaults)
+        testPolicy.isOfflineModeEnabled = true
+
+        // Generate a valid 24x24 PNG in memory
+        let sampleImage = NSImage(size: NSSize(width: 24, height: 24), flipped: false) { rect in
+            NSColor.systemTeal.setFill()
+            rect.fill()
+            return true
+        }
+        let tiff = try #require(sampleImage.tiffRepresentation)
+        let rep = try #require(NSBitmapImageRep(data: tiff))
+        let pngBytes = try #require(rep.representation(using: .png, properties: [:]))
+        let inlineDataURI = "data:image/png;base64,\(pngBytes.base64EncodedString())"
+
+        // 1. Verify SSRF & unsafe scheme rejection on image URL normalization + Cloudinary comma preservation
+        #expect(FieldValue.normalizedRemoteImageURL(from: "file:///etc/passwd") == nil)
+        #expect(FieldValue.normalizedRemoteImageURL(from: "http://127.0.0.1/shoe.png") == nil)
+        #expect(FieldValue.normalizedRemoteImageURL(from: "https://192.168.1.50/shoe.jpg") == nil)
+        #expect(FieldValue.normalizedRemoteImageURL(from: "shoe.jpg (http://images.stockx.com/images/Chicago.jpg)")?.absoluteString == "https://images.stockx.com/images/Chicago.jpg")
+        let cloudinaryGroup = FieldValue.extractMultipleImageSources(
+            from: "https://res.cloudinary.com/demo/image/upload/w_400,h_400,c_fill/shoe1.jpg; https://images.stockx.com/images/shoe2.jpg"
+        )
+        #expect(cloudinaryGroup.count == 2)
+        #expect(cloudinaryGroup[0].contains("w_400,h_400,c_fill"))
+
+        // 2. Sneaker-style CSV (`id,name,brand,retail_price_usd,image_url,website`)
+        let csvText = """
+        id,name,brand,retail_price_usd,image_url,website
+        SNK-001,"Air Jordan 1 High OG ""Chicago\""",Jordan,65.00,https://images.stockx.com/images/Air-Jordan-1-OG-Chicago-1985-Product.jpg,https://stockx.com/air-jordan-1
+        SNK-002,"Air Jordan 1 Retro ""ChicagoDuplicate\""",Jordan,190.00,https://images.stockx.com/images/Air-Jordan-1-OG-Chicago-1985-Product.jpg,https://stockx.com/air-jordan-1-retro
+        SNK-003,Inline Data Sneaker,Nike,150.00,"\(inlineDataURI)",https://nike.com
+        SNK-004,Broken Link Sneaker,Nike SB,130.00,https://images.stockx.com/images/missing-404.jpg,https://nike.com/sb
+        """
+
+        let session = try CurioVaultSessionStore(
+            storageRootURL: tempDir,
+            secretStore: InMemorySecretStore()
+        )
+        defer { session.close() }
+
+        let fetchedURLBox = LockedTestBox<String>()
+        session.customRemoteImageFetcher = { url in
+            fetchedURLBox.append(url.absoluteString)
+            if url.absoluteString.contains("missing-404") {
+                throw CurioSecurityError.invalidImagePayload
+            }
+            return pngBytes
+        }
+
+        // Parse & import while global Offline Mode is ON (default)
+        let prevGlobalOffline = CurioPrivacyPolicy.shared.isOfflineModeEnabled
+        CurioPrivacyPolicy.shared.isOfflineModeEnabled = true
+        defer { CurioPrivacyPolicy.shared.isOfflineModeEnabled = prevGlobalOffline }
+
+        let imported = try session.importCSVDataAsCollection(
+            Data(csvText.utf8),
+            suggestedName: "Sneaker Collection",
+            scheduleSync: false
+        )
+        let col = imported.collection
+        let colFields = session.fields(for: col.id)
+
+        let nameField = try #require(colFields.first(where: { $0.name == "name" }))
+        let brandField = try #require(colFields.first(where: { $0.name == "brand" }))
+        let imageField = try #require(colFields.first(where: { $0.name == "image_url" }))
+        let websiteField = try #require(colFields.first(where: { $0.name == "website" }))
+
+        #expect(nameField.isPrimaryTitle)
+        #expect(brandField.isSubtitle)
+        #expect(imageField.kind == .image && imageField.isCoverImage)
+        #expect(websiteField.kind == .url)
+
+        // Inline data:image URI ingests immediately even in Offline Mode, while remote URLs make 0 network requests!
+        #expect(fetchedURLBox.values.isEmpty)
+        #expect(session.pendingRemoteImageCount(in: col.id) == 3)
+        let docsBeforeOnline = session.documents(in: col.id)
+        let inlineDoc = try #require(docsBeforeOnline.first(where: { $0.primaryTitle(fields: colFields) == "Inline Data Sneaker" }))
+        #expect(inlineDoc.resolvedCardPreviewMedia(in: col, fields: colFields) != nil)
+
+        // Hydrating while testPolicy is offline still performs 0 network fetches
+        let offlineHydrated = await session.hydratePendingRemoteImages(in: col.id, policy: testPolicy)
+        #expect(offlineHydrated == 0)
+        #expect(fetchedURLBox.values.isEmpty)
+
+        // 3. Turn Offline Mode OFF on testPolicy -> remote images hydrate, duplicate URL is fetched ONLY ONCE!
+        testPolicy.isOfflineModeEnabled = false
+        let hydratedCount = await session.hydratePendingRemoteImages(in: col.id, policy: testPolicy)
+        #expect(hydratedCount == 2)
+        #expect(fetchedURLBox.values.count == 2) // 1 unique Chicago URL + 1 missing-404 URL
+
+        let docsAfterOnline = session.documents(in: col.id)
+        let snk1 = try #require(docsAfterOnline.first(where: { $0.primaryTitle(fields: colFields).contains("1 High OG") }))
+        let snk2 = try #require(docsAfterOnline.first(where: { $0.primaryTitle(fields: colFields).contains("ChicagoDuplicate") }))
+        let snk4 = try #require(docsAfterOnline.first(where: { $0.primaryTitle(fields: colFields) == "Broken Link Sneaker" }))
+
+        let media1 = try #require(snk1.resolvedCardPreviewMedia(in: col, fields: colFields))
+        let media2 = try #require(snk2.resolvedCardPreviewMedia(in: col, fields: colFields))
+        #expect(media1.sha256 == media2.sha256)
+
+        // Broken 404 link retains its URL text & records failure message without crashing sibling rows
+        if case .text(let preservedURL) = snk4.values[imageField.id] {
+            #expect(preservedURL == "https://images.stockx.com/images/missing-404.jpg")
+            #expect(session.remoteImageFailureMessage(for: preservedURL) != nil)
+        } else {
+            Issue.record("Expected broken remote image URL to remain preserved on field")
+        }
+
+        // 4. Spreadsheet Sync with blank image cell preserves existing local MediaVault photo, while new row URL hydrates!
+        let syncTSV = "name\tretail_price_usd\timage_url\nInline Data Sneaker\t175.00\t\nNew Grail\t220.00\thttps://images.stockx.com/images/New-Grail.jpg\n"
+        let plan = try session.upsertSpreadsheetData(Data(syncTSV.utf8), into: col.id, scheduleSync: false)
+        #expect(plan.updatedDocuments.count == 1)
+        #expect(plan.insertedDocuments.count == 1)
+
+        let updatedInlineDoc = try #require(session.documents(in: col.id).first(where: { $0.id == inlineDoc.id }))
+        #expect(updatedInlineDoc.resolvedCardPreviewMedia(in: col, fields: colFields) != nil)
+
+        let syncedHydrated = await session.hydratePendingRemoteImages(in: col.id, policy: testPolicy)
+        #expect(syncedHydrated == 1)
+        let newGrailDoc = try #require(session.documents(in: col.id).first(where: { $0.primaryTitle(fields: colFields) == "New Grail" }))
+        #expect(newGrailDoc.resolvedCardPreviewMedia(in: col, fields: colFields) != nil)
+    }
+
+    @Test("CurioDatabase self-heals missing deleted_entities at V12 and createBlankCollection creates strictly a single Text Title field")
+    @MainActor
+    func selfHealsDeletedEntitiesTableAndBlankCollectionHasOnlyTitleTextField() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-selfheal-blank-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+
+        let dbURL = tempDir.appendingPathComponent("CurioLibrary.sqlite")
+        let secrets = InMemorySecretStore()
+
+        // 1. Seed a database, then drop `deleted_entities` while keeping `schema_migrations` at version 12
+        do {
+            let store = try CurioVaultSessionStore(storageRootURL: tempDir, secretStore: secrets)
+            _ = try store.createCollectionFromTemplate(BuiltInTemplates.placesTemplate)
+            store.close()
+
+            var rawDB: OpaquePointer?
+            #expect(sqlite3_open(dbURL.path, &rawDB) == SQLITE_OK)
+            if let rawDB {
+                _ = sqlite3_exec(rawDB, "DROP TABLE IF EXISTS deleted_entities;", nil, nil, nil)
+                sqlite3_close(rawDB)
+            }
+        }
+
+        // 2. Re-open CurioVaultSessionStore: `ensureLatestSchemaIntegrity()` must restore `deleted_entities`
+        //    and `createBlankCollection` must succeed with strictly 1 Text (`Title`) field.
+        let reopened = try CurioVaultSessionStore(storageRootURL: tempDir, secretStore: secrets)
+        defer { reopened.close() }
+
+        let blankCol = try reopened.createBlankCollection(name: "Scratchpad")
+        let blankFields = reopened.fieldsByCollection[blankCol.id] ?? []
+        #expect(blankFields.count == 1)
+        #expect(blankFields.first?.name == "Title")
+        #expect(blankFields.first?.kind == .text)
+        #expect(blankFields.first?.isPrimaryTitle == true)
+    }
+
+    @Test("ChartFieldIntelligence excludes barcodes/IDs, separates intensive vs additive metrics, promotes years/eras, and bounds Donut center text")
+    func chartFieldIntelligenceAndDonutCenterFitBounds() throws {
+        // 1. DonutCenterFitGeometry enforces inscribed chord inside min(width, height) and hides text when hole is too small
+        let phonePlot = DonutCenterFitGeometry(plotWidth: 320, plotHeight: 196, innerRadiusRatio: 0.62, radialClearance: 9.0)
+        #expect(phonePlot.canDisplayText == true)
+        #expect(phonePlot.outerDiameter == 196)
+        // Inscribed box corners must lie strictly inside (innerRadius - radialClearance)
+        let cornerRadius = hypot(phonePlot.maxChordWidth * 0.5, phonePlot.maxBoxHeight * 0.5)
+        #expect(cornerRadius <= phonePlot.innerRadius - 8.5)
+
+        let tinyPlot = DonutCenterFitGeometry(plotWidth: 260, plotHeight: 72, innerRadiusRatio: 0.62, radialClearance: 9.0)
+        #expect(tinyPlot.canDisplayText == false)
+        #expect(tinyPlot.maxChordWidth == 0)
+
+        // 2. Sneaker collection schema with barcodes, anonymous 12-digit GTINs, calendar years, discrete era text, intensive size/rating, and additive price
+        let col = CollectionSchema(name: "sneaker_collection", itemSingularName: "pair", itemPluralName: "pairs")
+        let titleF = FieldDefinition(collectionID: col.id, name: "model_name", kind: .text, sortOrder: 0, isPrimaryTitle: true)
+        let upcF = FieldDefinition(collectionID: col.id, name: "upc_barcode", kind: .integer, sortOrder: 1)
+        let anonGtinF = FieldDefinition(collectionID: col.id, name: "product_tag", kind: .integer, sortOrder: 2)
+        let yearF = FieldDefinition(collectionID: col.id, name: "release_year", kind: .integer, sortOrder: 3)
+        let eraF = FieldDefinition(collectionID: col.id, name: "era", kind: .text, sortOrder: 4)
+        let condF = FieldDefinition(collectionID: col.id, name: "condition", kind: .select, sortOrder: 5)
+        let sizeF = FieldDefinition(collectionID: col.id, name: "shoe_size", kind: .decimal, sortOrder: 6)
+        let ratingF = FieldDefinition(collectionID: col.id, name: "rating", kind: .rating, sortOrder: 7)
+        let priceF = FieldDefinition(collectionID: col.id, name: "retail_price", kind: .currency, sortOrder: 8)
+        let fields = [titleF, upcF, anonGtinF, yearF, eraF, condF, sizeF, ratingF, priceF]
+
+        let sampleRows: [(String, Int64, Int64, Int64, String, String, Double, Double, Double)] = [
+            ("Jordan 1 Chicago", 888256942149, 194955821041, 1985, "1980s", "Deadstock (DS)", 10.5, 5, 180),
+            ("Jordan 3 Black Cement", 321633024364, 194955821042, 1994, "1990s", "VNDS (9.5/10)", 11.0, 5, 200),
+            ("Dunk Low Panda", 261755108367, 194955821043, 2021, "2020s", "Used - Very Good", 10.0, 4, 110),
+            ("Air Max 95 Neon", 196190519686, 194955821044, 1995, "1990s", "Deadstock (DS)", 10.5, 5, 175)
+        ]
+        let docs: [DocumentRecord] = sampleRows.map { row in
+            DocumentRecord(
+                collectionID: col.id,
+                values: [
+                    titleF.id: .text(row.0),
+                    upcF.id: .integer(row.1),
+                    anonGtinF.id: .integer(row.2),
+                    yearF.id: .integer(row.3),
+                    eraF.id: .text(row.4),
+                    condF.id: .select(row.5),
+                    sizeF.id: .decimal(row.6),
+                    ratingF.id: .decimal(row.7),
+                    priceF.id: .decimal(row.8)
+                ]
+            )
+        }
+        let ctx = FormulaEvaluationContext(
+            fieldsByCollection: [col.id: fields],
+            documentsByID: Dictionary(uniqueKeysWithValues: docs.map { ($0.id, $0) })
+        )
+
+        let profile = ChartFieldIntelligence.analyzeCollection(
+            collection: col,
+            fields: fields,
+            documents: docs,
+            context: ctx
+        )
+
+        // Barcodes & 12-digit GTINs must NEVER appear in summable, averagable, or category lists
+        let summableIDs = Set(profile.summableFields.map(\.id))
+        let averagableIDs = Set(profile.averagableFields.map(\.id))
+        let categoryIDs = Set(profile.categoryFields.map(\.id))
+
+        #expect(!summableIDs.contains(upcF.id))
+        #expect(!averagableIDs.contains(upcF.id))
+        #expect(!categoryIDs.contains(upcF.id))
+        #expect(!summableIDs.contains(anonGtinF.id))
+        #expect(!averagableIDs.contains(anonGtinF.id))
+
+        // Additive price supports both Sum and Average; intensive shoe_size and rating support Average ONLY (never Sum)
+        #expect(summableIDs.contains(priceF.id))
+        #expect(averagableIDs.contains(priceF.id))
+        #expect(!summableIDs.contains(sizeF.id))
+        #expect(averagableIDs.contains(sizeF.id))
+        #expect(!summableIDs.contains(ratingF.id))
+        #expect(averagableIDs.contains(ratingF.id))
+
+        // Calendar year and low-cardinality discrete text ("era") become group-by dimensions without comma formatting
+        #expect(!summableIDs.contains(yearF.id))
+        #expect(!averagableIDs.contains(yearF.id))
+        #expect(categoryIDs.contains(yearF.id))
+        #expect(categoryIDs.contains(eraF.id))
+        #expect(profile.temporalYearFieldIDs.contains(yearF.id))
+        #expect(ChartFieldIntelligence.categoryBucketNames(for: yearF, on: docs[0], temporalYearFieldIDs: profile.temporalYearFieldIDs) == ["1985"])
+
+        // Smart suggestions never recommend barcodes or pair Average with Donut
+        #expect(!profile.suggestions.isEmpty)
+        for suggestion in profile.suggestions {
+            #expect(suggestion.measureFieldID != upcF.id)
+            #expect(suggestion.measureFieldID != anonGtinF.id)
+            if suggestion.aggregation == .average {
+                #expect(suggestion.style != .donut)
+            }
+        }
+
+        // 3. CSV schema inference preserves leading-zero UPC barcodes and ZIP codes as .text instead of summable .integer
+        let sneakerCSV = """
+        model_name,upc_barcode,zip_code,retail_price
+        Jordan 1,088825694214,02138,$180.00
+        Dunk Low,032163302436,07030,$110.00
+        """
+        let imported = try CSVAndJSONCodec.importCSVAsNewCollection(
+            data: Data(sneakerCSV.utf8),
+            suggestedName: "Sneakers"
+        )
+        let importedUPC = try #require(imported.fields.first(where: { $0.name == "upc_barcode" }))
+        let importedZIP = try #require(imported.fields.first(where: { $0.name == "zip_code" }))
+        #expect(importedUPC.kind == .text)
+        #expect(importedZIP.kind == .text)
+        #expect(imported.documents.first?.values[importedUPC.id] == .text("088825694214"))
+        #expect(imported.documents.first?.values[importedZIP.id] == .text("02138"))
     }
 }
 

@@ -1,6 +1,17 @@
+import CryptoKit
 import Foundation
 #if canImport(NaturalLanguage)
 import NaturalLanguage
+#endif
+#if canImport(UniformTypeIdentifiers)
+import UniformTypeIdentifiers
+
+public extension UTType {
+    /// Curio's portable encrypted/lossless workspace archive content type (`com.curiodb.archive`, `.curioarchive`).
+    static var curioArchive: UTType {
+        UTType("com.curiodb.archive") ?? UTType(filenameExtension: "curioarchive") ?? .data
+    }
+}
 #endif
 
 /// Summary/aggregation function usable in both Summary Rollup fields and Collection Summary cards.
@@ -217,7 +228,7 @@ public enum VisibilityConditionOperator: String, Codable, CaseIterable, Sendable
             return [.isTrue, .isFalse]
         case .integer, .decimal, .currency, .rating, .timeInterval, .date:
             return [.equals, .notEquals, .greaterThan, .greaterOrEqual, .lessThan, .lessOrEqual, .isEmpty, .isNotEmpty]
-        case .text, .multilineText, .codeBlock, .url, .email, .phone, .color:
+        case .text, .multilineText, .codeBlock, .barcode, .url, .email, .phone, .address, .color:
             return [.equals, .notEquals, .contains, .notContains, .startsWith, .isEmpty, .isNotEmpty]
         case .group, .documentReference, .documents, .inverseRelationship, .image, .secret:
             return [.isNotEmpty, .isEmpty, .contains]
@@ -315,14 +326,21 @@ public struct FieldConfiguration: Codable, Hashable, Sendable {
     public var sectionDescription: String?
     /// `VISIBILITY`: hides field from Column 3 Detail view when `true` (`Hidden` vs `Visible`).
     public var isHiddenInDetail: Bool
-    /// `LIST`: hides field row in Column 2 Document List when its value is empty.
+    /// `VISIBILITY`: hides field on both the Collection page (list/cards) and Document detail page when its value is empty.
     public var hideIfEmptyInList: Bool
+    /// Unified alias for `hideIfEmptyInList` — hides empty fields on both Collection and Document Detail views.
+    public var hideIfEmpty: Bool {
+        get { hideIfEmptyInList }
+        set { hideIfEmptyInList = newValue }
+    }
     /// `LIST`: shows field name caption alongside value in Column 2 Document List (e.g. `Amount $10.00`).
     public var showCaptionInList: Bool
     /// `LIST`: allows value to wrap across multiple lines in Column 2 Document List.
     public var multipleLinesInList: Bool
     /// Enables in-app Web Image, App Icon & Brand Logo Discovery for `.image` fields (`true` by default).
     public var allowWebImageSearch: Bool
+    /// When `true` on an `.image` field, renders this image as a Notion-style top document cover banner (`false` by default so regular images stay compact).
+    public var showAsDocumentBanner: Bool
 
     // MARK: - Group Field & Conditional Visibility Attributes (`Curio 2.9`)
     /// Underlying item `FieldKind` when `field.kind == .group` (defaults to `.text` when `nil`).
@@ -339,6 +357,14 @@ public struct FieldConfiguration: Codable, Hashable, Sendable {
     public var codeLanguage: String?
     /// Shows a left monospaced line-number gutter inside `.codeBlock` cards (`true` by default).
     public var showCodeLineNumbers: Bool
+    /// Map preview size (`Off`, `Small`, `Large`) displayed inside Document Detail for `.address` fields (`.small` by default).
+    public var documentMapDisplay: AddressMapDisplaySize
+    /// Optional multi-pin Collection Map display (`Off`, `Small`, `Large`) shown across the collection for `.address` fields (`.none` by default).
+    public var collectionMapDisplay: AddressMapDisplaySize
+    /// Default 1D/2D symbology for `.barcode` fields (`.auto` by default).
+    public var barcodeSymbology: BarcodeSymbologyKind
+    /// Visual card height preset for `.barcode` fields inside Document Detail (`.standard` by default).
+    public var barcodeDisplaySize: BarcodeDisplaySize
 
     public init(
         currencyCode: String? = nil,
@@ -360,13 +386,18 @@ public struct FieldConfiguration: Codable, Hashable, Sendable {
         showCaptionInList: Bool = true,
         multipleLinesInList: Bool = false,
         allowWebImageSearch: Bool = true,
+        showAsDocumentBanner: Bool = false,
         groupItemKind: FieldKind? = nil,
         groupRepeatMode: GroupRepeatMode = .dynamic,
         groupFixedCount: Int = 3,
         groupItemLabel: String? = nil,
         conditionalVisibility: ConditionalVisibilityRule? = nil,
         codeLanguage: String? = nil,
-        showCodeLineNumbers: Bool = true
+        showCodeLineNumbers: Bool = true,
+        documentMapDisplay: AddressMapDisplaySize = .small,
+        collectionMapDisplay: AddressMapDisplaySize = .none,
+        barcodeSymbology: BarcodeSymbologyKind = .auto,
+        barcodeDisplaySize: BarcodeDisplaySize = .standard
     ) {
         self.currencyCode = currencyCode
         self.inlineOptions = inlineOptions
@@ -387,6 +418,7 @@ public struct FieldConfiguration: Codable, Hashable, Sendable {
         self.showCaptionInList = showCaptionInList
         self.multipleLinesInList = multipleLinesInList
         self.allowWebImageSearch = allowWebImageSearch
+        self.showAsDocumentBanner = showAsDocumentBanner
         self.groupItemKind = groupItemKind
         self.groupRepeatMode = groupRepeatMode
         self.groupFixedCount = max(1, min(50, groupFixedCount))
@@ -394,6 +426,10 @@ public struct FieldConfiguration: Codable, Hashable, Sendable {
         self.conditionalVisibility = conditionalVisibility
         self.codeLanguage = codeLanguage
         self.showCodeLineNumbers = showCodeLineNumbers
+        self.documentMapDisplay = documentMapDisplay
+        self.collectionMapDisplay = collectionMapDisplay
+        self.barcodeSymbology = barcodeSymbology
+        self.barcodeDisplaySize = barcodeDisplaySize
     }
 
     enum CodingKeys: String, CodingKey {
@@ -402,9 +438,11 @@ public struct FieldConfiguration: Codable, Hashable, Sendable {
         case formulaExpression, formulaFormat, rollupLinkFieldID, rollupTargetFieldName, rollupFunction
         case addDividerAfter, sectionTitle, sectionDescription
         case isHiddenInDetail, hideIfEmptyInList, showCaptionInList, multipleLinesInList
-        case allowWebImageSearch
+        case allowWebImageSearch, showAsDocumentBanner
         case groupItemKind, groupRepeatMode, groupFixedCount, groupItemLabel, conditionalVisibility
         case codeLanguage, showCodeLineNumbers
+        case documentMapDisplay, collectionMapDisplay
+        case barcodeSymbology, barcodeDisplaySize
     }
 
     public init(from decoder: Decoder) throws {
@@ -428,6 +466,7 @@ public struct FieldConfiguration: Codable, Hashable, Sendable {
         self.showCaptionInList = try c.decodeIfPresent(Bool.self, forKey: .showCaptionInList) ?? true
         self.multipleLinesInList = try c.decodeIfPresent(Bool.self, forKey: .multipleLinesInList) ?? false
         self.allowWebImageSearch = try c.decodeIfPresent(Bool.self, forKey: .allowWebImageSearch) ?? true
+        self.showAsDocumentBanner = try c.decodeIfPresent(Bool.self, forKey: .showAsDocumentBanner) ?? false
         self.groupItemKind = try c.decodeIfPresent(FieldKind.self, forKey: .groupItemKind)
         self.groupRepeatMode = try c.decodeIfPresent(GroupRepeatMode.self, forKey: .groupRepeatMode) ?? .dynamic
         let rawFixed = try c.decodeIfPresent(Int.self, forKey: .groupFixedCount) ?? 3
@@ -436,6 +475,10 @@ public struct FieldConfiguration: Codable, Hashable, Sendable {
         self.conditionalVisibility = try c.decodeIfPresent(ConditionalVisibilityRule.self, forKey: .conditionalVisibility)
         self.codeLanguage = try c.decodeIfPresent(String.self, forKey: .codeLanguage)
         self.showCodeLineNumbers = try c.decodeIfPresent(Bool.self, forKey: .showCodeLineNumbers) ?? true
+        self.documentMapDisplay = try c.decodeIfPresent(AddressMapDisplaySize.self, forKey: .documentMapDisplay) ?? .small
+        self.collectionMapDisplay = try c.decodeIfPresent(AddressMapDisplaySize.self, forKey: .collectionMapDisplay) ?? .none
+        self.barcodeSymbology = try c.decodeIfPresent(BarcodeSymbologyKind.self, forKey: .barcodeSymbology) ?? .auto
+        self.barcodeDisplaySize = try c.decodeIfPresent(BarcodeDisplaySize.self, forKey: .barcodeDisplaySize) ?? .standard
     }
 }
 
@@ -535,7 +578,16 @@ public struct FieldDefinition: Codable, Hashable, Sendable, Identifiable {
         set {
             showInTable = newValue
             showInCard = newValue
+            if !newValue && isPrimaryTitle {
+                isPrimaryTitle = false
+            }
         }
+    }
+
+    /// Maps cleanly to `Show in document` (`!configuration.isHiddenInDetail`) for the Document Detail page.
+    public var showInDocument: Bool {
+        get { !configuration.isHiddenInDetail }
+        set { configuration.isHiddenInDetail = !newValue }
     }
 
     /// Maps cleanly to `STYLE: Title / Detail` in Collections Database's `Edit field` sheet.
@@ -546,6 +598,8 @@ public struct FieldDefinition: Codable, Hashable, Sendable, Identifiable {
             case .title:
                 isPrimaryTitle = true
                 isSubtitle = false
+                showInTable = true
+                showInCard = true
             case .detail:
                 isPrimaryTitle = false
             }
@@ -698,22 +752,28 @@ public enum CollectionShortcutsPolicy: String, Codable, CaseIterable, Sendable, 
     }
 }
 
-/// Distinguishes structured Collections from Craft-style Notebooks and the Quick Notes inbox.
+/// Distinguishes structured Collections from Craft-style Notebooks, Quick Notes, and system Web Clips.
 public enum CollectionContainerKind: String, Codable, CaseIterable, Sendable, Identifiable {
     case collection
     case notebook
     case quickNotesInbox
+    case webClips
 
     public var id: String { rawValue }
 
     public var isNoteContainer: Bool {
         self == .notebook || self == .quickNotesInbox
     }
+
+    public var isWebClips: Bool {
+        self == .webClips
+    }
 }
 
-/// Top-level sections displayed in the customizable left sidebar.
+/// Top-level customizable sections displayed in the left sidebar (`Web Clips` sits permanently between `Pinned` and `Notes`/`Collections`).
 public enum SidebarSectionKind: String, Codable, CaseIterable, Sendable, Identifiable {
     case pinned
+    case notes
     case collections
 
     public var id: String { rawValue }
@@ -721,6 +781,7 @@ public enum SidebarSectionKind: String, Codable, CaseIterable, Sendable, Identif
     public var displayName: String {
         switch self {
         case .pinned: return "Pinned"
+        case .notes: return "Notes"
         case .collections: return "Collections"
         }
     }
@@ -728,6 +789,7 @@ public enum SidebarSectionKind: String, Codable, CaseIterable, Sendable, Identif
     public var symbolName: String {
         switch self {
         case .pinned: return "pin.fill"
+        case .notes: return "note.text"
         case .collections: return "folder"
         }
     }
@@ -808,6 +870,7 @@ public struct SidebarCustomizationSettings: Codable, Hashable, Sendable {
         iconMode: SidebarIconMode = .containersOnly,
         sections: [SidebarSectionPreference] = [
             SidebarSectionPreference(kind: .pinned, isVisible: true),
+            SidebarSectionPreference(kind: .notes, isVisible: true),
             SidebarSectionPreference(kind: .collections, isVisible: true)
         ],
         pinnedPreviewLimit: Int = 5,
@@ -817,7 +880,11 @@ public struct SidebarCustomizationSettings: Codable, Hashable, Sendable {
         self.iconMode = iconMode
         var normalized = sections
         for required in SidebarSectionKind.allCases where !normalized.contains(where: { $0.kind == required }) {
-            normalized.append(SidebarSectionPreference(kind: required, isVisible: true))
+            if required == .notes, let colIdx = normalized.firstIndex(where: { $0.kind == .collections }) {
+                normalized.insert(SidebarSectionPreference(kind: .notes, isVisible: true), at: colIdx)
+            } else {
+                normalized.append(SidebarSectionPreference(kind: required, isVisible: true))
+            }
         }
         self.sections = normalized
         self.pinnedPreviewLimit = max(0, min(15, pinnedPreviewLimit))
@@ -889,6 +956,14 @@ public struct CollectionSchema: Codable, Hashable, Sendable, Identifiable {
     public var itemSingularName: String?
     /// Optional user-specified plural noun for items in this collection (e.g. `"subscriptions"`, `"books"`, `"bottles"`). When `nil`, inferred automatically on-device.
     public var itemPluralName: String?
+    /// Persistent primary browsing layout (`List` vs `Gallery`), separated from analytical `Explore` views (`Table`, `Board`, `Charts`).
+    public var browsingMode: CollectionBrowsingMode
+    /// Per-collection card presentation style when viewing in `Gallery` (`Framed` footer default vs `Pill Overlay`).
+    public var galleryCardStyle: GalleryCardStyle
+    /// Controls which image or text snippet source is displayed on cards in List, Gallery, and Board views.
+    public var cardPreviewMode: CollectionCardPreviewMode
+    /// Specific `.image` field ID used when `cardPreviewMode == .specificImageField`.
+    public var cardPreviewFieldID: UUID?
 
     public static func defaultShortcutsAliasCode(for id: UUID) -> String {
         "CUR-" + String(id.uuidString.prefix(4)).uppercased()
@@ -967,7 +1042,7 @@ public struct CollectionSchema: Codable, Hashable, Sendable, Identifiable {
 
     /// Returns the opaque `CUR-XXXX` alias when Blind Shortcut Aliases are enabled so iCloud-synced `.shortcut` plists never leak real collection names.
     public func shortcutsDisplayTitle(useBlindAlias: Bool = CurioPrivacyPolicy.shared.useBlindShortcutAliases) -> String {
-        if useBlindAlias {
+        if useBlindAlias || (isLocked && effectiveShortcutsPolicy == .requireBiometrics) {
             return shortcutsAliasCode.isEmpty ? Self.defaultShortcutsAliasCode(for: id) : shortcutsAliasCode
         }
         return name
@@ -999,7 +1074,11 @@ public struct CollectionSchema: Codable, Hashable, Sendable, Identifiable {
         shortcutsPolicy: CollectionShortcutsPolicy = .allowed,
         shortcutsAliasCode: String? = nil,
         itemSingularName: String? = nil,
-        itemPluralName: String? = nil
+        itemPluralName: String? = nil,
+        browsingMode: CollectionBrowsingMode? = nil,
+        galleryCardStyle: GalleryCardStyle = .framed,
+        cardPreviewMode: CollectionCardPreviewMode = .automatic,
+        cardPreviewFieldID: UUID? = nil
     ) {
         self.id = id
         self.parentID = parentID
@@ -1030,6 +1109,10 @@ public struct CollectionSchema: Codable, Hashable, Sendable, Identifiable {
         self.itemSingularName = cleanedSingular.isEmpty ? nil : cleanedSingular
         let cleanedPlural = itemPluralName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         self.itemPluralName = cleanedPlural.isEmpty ? nil : cleanedPlural
+        self.browsingMode = browsingMode ?? (containerKind == .webClips ? .gallery : .list)
+        self.galleryCardStyle = galleryCardStyle
+        self.cardPreviewMode = cardPreviewMode
+        self.cardPreviewFieldID = cardPreviewFieldID
     }
 
     enum CodingKeys: String, CodingKey {
@@ -1039,6 +1122,7 @@ public struct CollectionSchema: Codable, Hashable, Sendable, Identifiable {
         case sortOrder, createdAt, updatedAt
         case shortcutsPolicy, shortcutsAliasCode
         case itemSingularName, itemPluralName
+        case browsingMode, galleryCardStyle, cardPreviewMode, cardPreviewFieldID
     }
 
     public init(from decoder: Decoder) throws {
@@ -1046,7 +1130,8 @@ public struct CollectionSchema: Codable, Hashable, Sendable, Identifiable {
         let decodedID = try c.decode(UUID.self, forKey: .id)
         self.id = decodedID
         self.parentID = try c.decodeIfPresent(UUID.self, forKey: .parentID)
-        self.containerKind = try c.decodeIfPresent(CollectionContainerKind.self, forKey: .containerKind) ?? .collection
+        let decodedContainerKind = try c.decodeIfPresent(CollectionContainerKind.self, forKey: .containerKind) ?? .collection
+        self.containerKind = decodedContainerKind
         self.name = try c.decode(String.self, forKey: .name)
         self.subtitle = try c.decodeIfPresent(String.self, forKey: .subtitle) ?? ""
         self.iconName = try c.decodeIfPresent(String.self, forKey: .iconName) ?? "folder"
@@ -1076,6 +1161,11 @@ public struct CollectionSchema: Codable, Hashable, Sendable, Identifiable {
         let decodedPlural = try c.decodeIfPresent(String.self, forKey: .itemPluralName)?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         self.itemPluralName = decodedPlural.isEmpty ? nil : decodedPlural
+        self.browsingMode = try c.decodeIfPresent(CollectionBrowsingMode.self, forKey: .browsingMode)
+            ?? (decodedContainerKind == .webClips ? .gallery : .list)
+        self.galleryCardStyle = try c.decodeIfPresent(GalleryCardStyle.self, forKey: .galleryCardStyle) ?? .framed
+        self.cardPreviewMode = try c.decodeIfPresent(CollectionCardPreviewMode.self, forKey: .cardPreviewMode) ?? .automatic
+        self.cardPreviewFieldID = try c.decodeIfPresent(UUID.self, forKey: .cardPreviewFieldID)
     }
 }
 
@@ -1131,7 +1221,9 @@ public enum CollectionUnitInflector {
         "gear", "equipment", "inventory", "software", "hardware", "furniture",
         "jewelry", "luggage", "apparel", "clothing", "tech", "media", "music",
         "art", "data", "stuff", "research", "merch", "memorabilia", "stationery",
-        "produce", "cash", "money", "realestate", "information", "work"
+        "produce", "cash", "money", "realestate", "information", "work",
+        "stress", "verification", "audit", "overview", "dashboard", "inbox",
+        "backlog", "setup", "admin", "compliance", "security", "analytics", "telemetry"
     ]
 
     private static let leadingStopWords: Set<String> = [
@@ -1152,6 +1244,7 @@ public enum CollectionUnitInflector {
         "reading": ("book", "books"),
         "cellar": ("bottle", "bottles"),
         "watchlist": ("title", "titles"),
+        "wishlist": ("item", "items"),
         "cinema": ("movie", "movies"),
         "filmography": ("film", "films"),
         "discography": ("album", "albums"),
@@ -1196,7 +1289,7 @@ public enum CollectionUnitInflector {
 
         // Check domain-specific last word before stripping container suffixes (e.g. "Personal Library" -> book, "Wine Cellar" -> bottle).
         if let last = tokens.last, let mapped = domainContainerFallbacks[last] {
-            if tokens.count == 1 || leadingStopWords.contains(tokens[0]) || last == "library" || last == "bookshelf" || last == "cellar" || last == "vault" || last == "watchlist" || last == "vinyl" || last == "vinyls" {
+            if tokens.count == 1 || leadingStopWords.contains(tokens[0]) || last == "library" || last == "bookshelf" || last == "cellar" || last == "vault" || last == "watchlist" || last == "wishlist" || last == "vinyl" || last == "vinyls" {
                 return mapped
             }
         }
@@ -1404,6 +1497,119 @@ public enum CollectionUnitInflector {
     #endif
 }
 
+/// Primary collection browsing layout (`List` vs `Gallery`), separated from analytical Explore views.
+public enum CollectionBrowsingMode: String, Codable, CaseIterable, Sendable, Identifiable {
+    case list
+    case gallery
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .list: return "List"
+        case .gallery: return "Gallery"
+        }
+    }
+
+    public var symbolName: String {
+        switch self {
+        case .list: return "list.bullet"
+        case .gallery: return "square.grid.2x2"
+        }
+    }
+
+    public var opposite: CollectionBrowsingMode {
+        self == .list ? .gallery : .list
+    }
+}
+
+/// Controls what image, map, or text preview appears on collection cards across List, Gallery, and Board views.
+public enum CollectionCardPreviewMode: String, Codable, CaseIterable, Sendable, Identifiable {
+    case automatic
+    case documentCover
+    case specificImageField
+    case mapPreview
+    case contentPreview
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .automatic: return "Automatic"
+        case .documentCover: return "Document Cover"
+        case .specificImageField: return "Image Field"
+        case .mapPreview: return "Map"
+        case .contentPreview: return "Content / Text Preview"
+        }
+    }
+
+    public var symbolName: String {
+        switch self {
+        case .automatic: return "sparkles.rectangle.stack"
+        case .documentCover: return "rectangle.topthird.inset.filled"
+        case .specificImageField: return "photo"
+        case .mapPreview: return "map"
+        case .contentPreview: return "text.alignleft"
+        }
+    }
+}
+
+/// Visual card face style used when viewing a collection or Pinned items in `Gallery` mode.
+public enum GalleryCardStyle: String, Codable, CaseIterable, Sendable, Identifiable {
+    case framed
+    case pillOverlay
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .framed: return "Framed"
+        case .pillOverlay: return "Pill Overlay"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .framed:
+            return "Padded 4:3 image stage with a clean segregated footer below."
+        case .pillOverlay:
+            return "Full padded card image with a WCAG contrast-checked title pill."
+        }
+    }
+
+    public var symbolName: String {
+        switch self {
+        case .framed: return "rectangle.topthird.inset.filled"
+        case .pillOverlay: return "rectangle.bottomthird.inset.filled"
+        }
+    }
+}
+
+/// On-demand analytical and data-explorer views (`Table`, `Board`, `Charts`), distinct from primary browsing.
+public enum CollectionExploreMode: String, Codable, CaseIterable, Sendable, Identifiable {
+    case table
+    case kanban
+    case charts
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .table: return "Table"
+        case .kanban: return "Board"
+        case .charts: return "Charts"
+        }
+    }
+
+    public var symbolName: String {
+        switch self {
+        case .table: return "tablecells"
+        case .kanban: return "rectangle.split.3x1"
+        case .charts: return "chart.bar.xaxis"
+        }
+    }
+}
+
 /// Layout mode for the Pinned view.
 public enum PinnedLayoutMode: String, Codable, CaseIterable, Sendable, Identifiable {
     case masonry
@@ -1543,14 +1749,51 @@ public struct SavedViewDefinition: Codable, Hashable, Sendable, Identifiable {
     }
 }
 
+/// Controls whether a Note's optional cover banner renders as a tall hero stage (`large`) or a compact strip (`small`) inside the Note canvas.
+public enum NoteCoverDisplaySize: String, Codable, Hashable, Sendable, CaseIterable, Identifiable {
+    case large
+    case small
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .large: return "Large Cover"
+        case .small: return "Small Cover"
+        }
+    }
+
+    public var shortTitle: String {
+        switch self {
+        case .large: return "Large"
+        case .small: return "Small"
+        }
+    }
+
+    public var symbolName: String {
+        switch self {
+        case .large: return "rectangle.expand.vertical"
+        case .small: return "rectangle.compress.vertical"
+        }
+    }
+}
+
 /// Document record hydrated from normalized SQLite `documents`, `document_values`, and `document_links` tables.
 public struct DocumentRecord: Codable, Hashable, Sendable, Identifiable {
+    /// Deterministic AAD UUID used when sealing `coverBanner` inside locked collections.
+    public static let coverBannerEncryptionContextID = UUID(uuidString: "00000000-0000-4000-8000-00000000C07E")!
+
     public var id: UUID
     public var shortID: String
     public var collectionID: UUID
     public var isFavorite: Bool
     public var createdAt: Date
     public var updatedAt: Date
+    public var coverBanner: MediaReference?
+    public var coverDisplaySize: NoteCoverDisplaySize?
+    public var cardStyle: GalleryCardStyle?
+    public var cardPreviewMode: CollectionCardPreviewMode?
+    public var cardPreviewFieldID: UUID?
     public var values: [UUID: FieldValue]
 
     public init(
@@ -1560,6 +1803,11 @@ public struct DocumentRecord: Codable, Hashable, Sendable, Identifiable {
         isFavorite: Bool = false,
         createdAt: Date = Date(),
         updatedAt: Date = Date(),
+        coverBanner: MediaReference? = nil,
+        coverDisplaySize: NoteCoverDisplaySize? = nil,
+        cardStyle: GalleryCardStyle? = nil,
+        cardPreviewMode: CollectionCardPreviewMode? = nil,
+        cardPreviewFieldID: UUID? = nil,
         values: [UUID: FieldValue] = [:]
     ) {
         self.id = id
@@ -1568,19 +1816,47 @@ public struct DocumentRecord: Codable, Hashable, Sendable, Identifiable {
         self.isFavorite = isFavorite
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+        self.coverBanner = coverBanner
+        self.coverDisplaySize = coverDisplaySize
+        self.cardStyle = cardStyle
+        self.cardPreviewMode = cardPreviewMode
+        self.cardPreviewFieldID = cardPreviewFieldID
         self.values = values
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, shortID, collectionID, isFavorite, createdAt, updatedAt, coverBanner, coverDisplaySize
+        case cardStyle, cardPreviewMode, cardPreviewFieldID, values
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let decodedID = try c.decode(UUID.self, forKey: .id)
+        self.id = decodedID
+        self.shortID = try c.decodeIfPresent(String.self, forKey: .shortID) ?? Self.makeShortID(from: decodedID)
+        self.collectionID = try c.decode(UUID.self, forKey: .collectionID)
+        self.isFavorite = try c.decodeIfPresent(Bool.self, forKey: .isFavorite) ?? false
+        self.createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
+        self.updatedAt = try c.decodeIfPresent(Date.self, forKey: .updatedAt) ?? Date()
+        self.coverBanner = try c.decodeIfPresent(MediaReference.self, forKey: .coverBanner)
+        self.coverDisplaySize = try c.decodeIfPresent(NoteCoverDisplaySize.self, forKey: .coverDisplaySize)
+        self.cardStyle = try c.decodeIfPresent(GalleryCardStyle.self, forKey: .cardStyle)
+        self.cardPreviewMode = try c.decodeIfPresent(CollectionCardPreviewMode.self, forKey: .cardPreviewMode)
+        self.cardPreviewFieldID = try c.decodeIfPresent(UUID.self, forKey: .cardPreviewFieldID)
+        self.values = try c.decodeIfPresent([UUID: FieldValue].self, forKey: .values) ?? [:]
     }
 
     private static let shortIDAlphabet = Array("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
 
-    /// Deterministic 6-character alphanumeric Short ID (e.g. `UQO6FR`) derived from `UUID`.
+    /// Deterministic 6-character alphanumeric Short ID (e.g. `UQO6FR`) derived uniformly from `SHA-256(UUID)` (30 bits of entropy).
     public static func makeShortID(from uuid: UUID) -> String {
-        let bytes = withUnsafeBytes(of: uuid.uuid) { Array($0) }
+        let rawBytes = withUnsafeBytes(of: uuid.uuid) { Data($0) }
+        let digest = Array(SHA256.hash(data: rawBytes))
         var chars: [Character] = []
         chars.reserveCapacity(6)
         for i in 0..<6 {
-            let mixed = Int(bytes[i]) ^ Int(bytes[i + 6]) ^ Int(bytes[(i * 2) % 16])
-            chars.append(shortIDAlphabet[abs(mixed) % shortIDAlphabet.count])
+            let idx = Int(digest[i]) % shortIDAlphabet.count
+            chars.append(shortIDAlphabet[idx])
         }
         return String(chars)
     }
@@ -1618,11 +1894,139 @@ public struct DocumentRecord: Codable, Hashable, Sendable, Identifiable {
            case .media(let ref) = values[coverField.id] {
             return ref
         }
+        if let coverBanner {
+            return coverBanner
+        }
         return nil
+    }
+
+    /// Resolves the Notion-style top banner image for Document Detail.
+    /// Regular `.image` fields NEVER become full-width document banners unless `showAsDocumentBanner == true`.
+    public func resolvedDocumentBannerMedia(fields: [FieldDefinition]) -> (media: MediaReference, sourceField: FieldDefinition?)? {
+        if let coverBanner {
+            return (coverBanner, nil)
+        }
+        if let bannerField = fields.first(where: { $0.kind == .image && $0.configuration.showAsDocumentBanner }),
+           case .media(let ref) = values[bannerField.id] {
+            return (ref, bannerField)
+        }
+        return nil
+    }
+
+    /// Resolves the Gallery card face style for this document, preferring the document's own `cardStyle`.
+    public func resolvedGalleryCardStyle(in collection: CollectionSchema) -> GalleryCardStyle {
+        cardStyle ?? collection.galleryCardStyle
+    }
+
+    /// Resolves the card preview image for List, Gallery, and Board views honoring per-document `cardPreviewMode` (falling back to collection default).
+    public func resolvedCardPreviewMedia(in collection: CollectionSchema, fields: [FieldDefinition]) -> MediaReference? {
+        let effectiveMode = cardPreviewMode ?? collection.cardPreviewMode
+        if collection.containerKind.isNoteContainer {
+            return (effectiveMode == .contentPreview) ? nil : coverBanner
+        }
+        let effectiveFieldID: UUID? = (cardPreviewMode != nil) ? cardPreviewFieldID : (cardPreviewFieldID ?? collection.cardPreviewFieldID)
+
+        switch effectiveMode {
+        case .contentPreview, .mapPreview:
+            return nil
+        case .documentCover:
+            if let coverBanner { return coverBanner }
+            if let bannerField = fields.first(where: { $0.kind == .image && $0.configuration.showAsDocumentBanner }),
+               case .media(let ref) = values[bannerField.id] {
+                return ref
+            }
+            return nil
+        case .specificImageField:
+            if let targetID = effectiveFieldID,
+               let field = fields.first(where: { $0.id == targetID }),
+               case .media(let ref) = values[field.id] {
+                return ref
+            }
+            return nil
+        case .automatic:
+            if let targetID = effectiveFieldID,
+               let field = fields.first(where: { $0.id == targetID }),
+               case .media(let ref) = values[field.id] {
+                return ref
+            }
+            if let preferred = fields.first(where: \.isCoverImage),
+               case .media(let ref) = values[preferred.id] {
+                return ref
+            }
+            if let coverBanner {
+                return coverBanner
+            }
+            if let anyImg = fields.first(where: { $0.kind == .image }),
+               case .media(let ref) = values[anyImg.id] {
+                return ref
+            }
+            if let groupImg = fields.first(where: { $0.kind == .group && $0.configuration.groupItemKind == .image }) {
+                for item in groupImg.normalizedGroupItems(from: values[groupImg.id]) {
+                    if case .media(let ref) = item { return ref }
+                }
+            }
+            return nil
+        }
+    }
+
+    /// Resolves a map/address card preview value when `cardPreviewMode == .mapPreview`,
+    /// or automatically when `cardPreviewMode == .automatic` and the document has no image preview.
+    public func resolvedCardPreviewAddress(in collection: CollectionSchema, fields: [FieldDefinition]) -> AddressFieldValue? {
+        let effectiveMode = cardPreviewMode ?? collection.cardPreviewMode
+        let effectiveFieldID: UUID? = (cardPreviewMode != nil) ? cardPreviewFieldID : (cardPreviewFieldID ?? collection.cardPreviewFieldID)
+
+        func firstNonEmptyAddress(in candidateFields: [FieldDefinition]) -> AddressFieldValue? {
+            for field in candidateFields {
+                if field.kind == .address {
+                    let addr = AddressFieldValue.from(values[field.id])
+                    if !addr.isEmpty { return addr }
+                } else if field.kind == .group, field.configuration.groupItemKind == .address {
+                    for item in field.normalizedGroupItems(from: values[field.id]) {
+                        let addr = AddressFieldValue.from(item)
+                        if !addr.isEmpty { return addr }
+                    }
+                }
+            }
+            return nil
+        }
+
+        switch effectiveMode {
+        case .mapPreview:
+            if let targetID = effectiveFieldID,
+               let field = fields.first(where: { $0.id == targetID }),
+               let chosen = firstNonEmptyAddress(in: [field]) {
+                return chosen
+            }
+            return firstNonEmptyAddress(in: fields)
+        case .automatic:
+            guard resolvedCardPreviewMedia(in: collection, fields: fields) == nil else {
+                return nil
+            }
+            return firstNonEmptyAddress(in: fields)
+        case .documentCover, .specificImageField, .contentPreview:
+            return nil
+        }
     }
 }
 
-/// Portable lossless archive format (`.curiojson`) preserving collections, sub-collections, lists, fields, docs, and cross-links.
+/// Content-addressed media payload bundled inside `.curioarchive` backups so photos and cover art restore losslessly across devices.
+public struct BundledArchiveMediaAsset: Codable, Hashable, Sendable {
+    public var reference: MediaReference
+    public var originalBase64: String?
+    public var thumbnailBase64: String?
+
+    public init(
+        reference: MediaReference,
+        originalBase64: String? = nil,
+        thumbnailBase64: String? = nil
+    ) {
+        self.reference = reference
+        self.originalBase64 = originalBase64
+        self.thumbnailBase64 = thumbnailBase64
+    }
+}
+
+/// Portable lossless archive format (`.curiojson` / `.curioarchive`) preserving collections, sub-collections, lists, fields, docs, media, and cross-links.
 public struct CurioWorkspaceArchive: Codable, Sendable {
     public var formatVersion: Int
     public var exportedAt: Date
@@ -1631,15 +2035,21 @@ public struct CurioWorkspaceArchive: Codable, Sendable {
     public var fields: [FieldDefinition]
     public var savedViews: [SavedViewDefinition]
     public var documents: [DocumentRecord]
+    /// Present ONLY inside PBKDF2 + AES-256-GCM encrypted `.curioarchive` payloads so locked vaults and `"curio.vault.hkdf.v2"` secrets restore onto fresh devices.
+    public var vaultKeyMaterialBase64: String?
+    /// Content-addressed `MediaVault` images bundled inside `.curioarchive` encrypted backups.
+    public var mediaAssets: [BundledArchiveMediaAsset]?
 
     public init(
-        formatVersion: Int = 2,
+        formatVersion: Int = 3,
         exportedAt: Date = Date(),
         collections: [CollectionSchema],
         picklists: [PicklistDefinition],
         fields: [FieldDefinition],
         savedViews: [SavedViewDefinition],
-        documents: [DocumentRecord]
+        documents: [DocumentRecord],
+        vaultKeyMaterialBase64: String? = nil,
+        mediaAssets: [BundledArchiveMediaAsset]? = nil
     ) {
         self.formatVersion = formatVersion
         self.exportedAt = exportedAt
@@ -1648,5 +2058,7 @@ public struct CurioWorkspaceArchive: Codable, Sendable {
         self.fields = fields
         self.savedViews = savedViews
         self.documents = documents
+        self.vaultKeyMaterialBase64 = vaultKeyMaterialBase64
+        self.mediaAssets = mediaAssets
     }
 }

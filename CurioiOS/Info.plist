@@ -4,6 +4,23 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleDisplayName</key>
+	<string>Curio</string>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Curio Encrypted Workspace Archive</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.curiodb.archive</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -26,13 +43,18 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>curio</string>
-				<string>curio-pair</string>
 			</array>
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.productivity</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>26.5</string>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<false/>
 	<key>NSBonjourServices</key>
 	<array>
@@ -41,11 +63,15 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Curio uses the camera only when you scan a Mac QR pairing code or a book/media ISBN barcode.</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Curio uses Face ID to unlock encrypted collections and reveal secret fields.</string>
+	<string>Curio uses Face ID to unlock the app, open encrypted collections, and reveal secret fields.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Curio uses your local network to sync end-to-end encrypted collections directly with your linked Mac or iPad.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
+	<key>UIRequiredDeviceCapabilities</key>
+	<array>
+		<string>arm64</string>
+	</array>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
@@ -58,6 +84,31 @@
 		<string>UIInterfaceOrientationPortraitUpsideDown</string>
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+				<string>public.content</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Curio Encrypted Workspace Archive</string>
+			<key>UTTypeIdentifier</key>
+			<string>com.curiodb.archive</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>curioarchive</string>
+				</array>
+				<key>public.mime-type</key>
+				<array>
+					<string>application/x-curio-archive</string>
+				</array>
+			</dict>
+		</dict>
 	</array>
 </dict>
 </plist>

@@ -1,0 +1,315 @@
+[
+  {
+    "collection" : "Vinyl Pressings",
+    "fields" : {
+      "Album" : "Kind of Blue",
+      "Artist" : "Miles Davis",
+      "Clean Status" : "Ultrasonic Clean",
+      "Deadwax Matrix Runout" : "SIDE 1: CS 8163-1A \/\/ COLUMBIA 6-EYE RVG STEREO\nSIDE 2: CS 8163-1B \/\/ P STAMPED HOLLYWOOD 1959",
+      "Genre" : "Jazz",
+      "Goldmine Grade" : "Near Mint (NM)",
+      "Insured Value" : 680,
+      "Last Ultrasonic Clean" : "2026-09-14T12:00:00Z",
+      "Preferred Rig" : [
+        {
+          "shortID" : "K7F4KZ",
+          "title" : "Technics SL-1200G + Ortofon Cadenza Black"
+        }
+      ],
+      "Pressing Attributes" : [
+        "First Pressing",
+        "180g Audiophile"
+      ],
+      "Sleeve Art" : "s01_vinyl_kind_of_blue.jpg",
+      "Sonic Rating" : 5
+    },
+    "pinned" : true,
+    "shortID" : "KTF4M4",
+    "title" : "Kind of Blue",
+    "updatedAt" : "2026-12-03T18:00:00Z",
+    "url" : "curio:\/\/document?id=KTF4M4",
+    "uuid" : "F003D94A-4B3E-49AB-9759-F733555265C8"
+  },
+  {
+    "collection" : "Vinyl Pressings",
+    "fields" : {
+      "Album" : "Aja",
+      "Artist" : "Steely Dan",
+      "Clean Status" : "Ultrasonic Clean",
+      "Deadwax Matrix Runout" : "SIDE A: AB-1006-A \/\/ BERNIE GRUNDMAN SANTA MARIA\nSIDE B: AB-1006-B \/\/ ABC RECORDS FIRST PRESS",
+      "Genre" : "Fusion",
+      "Goldmine Grade" : "Mint (M)",
+      "Insured Value" : 420,
+      "Last Ultrasonic Clean" : "2026-10-22T12:00:00Z",
+      "Preferred Rig" : [
+        {
+          "shortID" : "BFNGFR",
+          "title" : "McIntosh MT5 + Sumiko Starling MC"
+        }
+      ],
+      "Pressing Attributes" : [
+        "Japanese Obi",
+        "Half-Speed Master",
+        "180g Audiophile"
+      ],
+      "Sleeve Art" : "s01_vinyl_steely_dan_aja.jpg",
+      "Sonic Rating" : 5
+    },
+    "pinned" : true,
+    "shortID" : "PJT65A",
+    "title" : "Aja",
+    "updatedAt" : "2026-12-03T17:00:00Z",
+    "url" : "curio:\/\/document?id=PJT65A",
+    "uuid" : "46BEA9DD-3EAA-4D5F-A68C-2389682F2C49"
+  },
+  {
+    "collection" : "Vinyl Pressings",
+    "fields" : {
+      "Album" : "A Love Supreme",
+      "Artist" : "John Coltrane",
+      "Clean Status" : "Ultrasonic Clean",
+      "Deadwax Matrix Runout" : "SIDE A: A-77-A \/\/ VAN GELDER STAMPED IMPULSE!\nSIDE B: A-77-B \/\/ LW BELL SOUND ORANGE\/BLACK",
+      "Genre" : "Jazz",
+      "Goldmine Grade" : "Near Mint (NM)",
+      "Insured Value" : 790,
+      "Last Ultrasonic Clean" : "2026-08-05T12:00:00Z",
+      "Preferred Rig" : [
+        {
+          "shortID" : "K7F4KZ",
+          "title" : "Technics SL-1200G + Ortofon Cadenza Black"
+        }
+      ],
+      "Pressing Attributes" : [
+        "First Pressing",
+        "45 RPM",
+        "180g Audiophile"
+      ],
+      "Sleeve Art" : "s01_vinyl_love_supreme.jpg",
+      "Sonic Rating" : 5
+    },
+    "pinned" : true,
+    "shortID" : "GTTFA8",
+    "title" : "A Love Supreme",
+    "updatedAt" : "2026-12-03T16:00:00Z",
+    "url" : "curio:\/\/document?id=GTTFA8",
+    "uuid" : "F45A4105-3EAE-468A-AE06-9060D5DA968A"
+  },
+  {
+    "collection" : "Vinyl Pressings",
+    "fields" : {
+      "Album" : "Random Access Memories",
+      "Artist" : "Daft Punk",
+      "Clean Status" : "Ultrasonic Clean",
+      "Deadwax Matrix Runout" : "SIDE A: 88883716861-A \/\/ NILESH PATEL @ THE EXCHANGE\nSIDE C: 88883716861-C \/\/ COLUMBIA EU 2XLP",
+      "Genre" : "Electronic",
+      "Goldmine Grade" : "Mint (M)",
+      "Insured Value" : 195,
+      "Last Ultrasonic Clean" : "2026-11-02T12:00:00Z",
+      "Preferred Rig" : [
+        {
+          "shortID" : "PM6JZG",
+          "title" : "Rega Planar 8 + Apheta 3 MC"
+        }
+      ],
+      "Pressing Attributes" : [
+        "180g Audiophile",
+        "Half-Speed Master"
+      ],
+      "Sleeve Art" : "s01_vinyl_daft_punk_ram.jpg",
+      "Sonic Rating" : 5
+    },
+    "pinned" : false,
+    "shortID" : "F3QKNA",
+    "title" : "Random Access Memories",
+    "updatedAt" : "2026-12-03T15:00:00Z",
+    "url" : "curio:\/\/document?id=F3QKNA",
+    "uuid" : "FA46D54D-DCB1-456A-8761-B7868D37A433"
+  },
+  {
+    "collection" : "Vinyl Pressings",
+    "fields" : {
+      "Album" : "In Rainbows",
+      "Artist" : "Radiohead",
+      "Clean Status" : "Ultrasonic Clean",
+      "Deadwax Matrix Runout" : "DISC 1A: XRB-2007-A \/\/ ABBEY ROAD 45RPM BOXSET\nDISC 2A: XRB-2007-C \/\/ MASTERED BY CHRIS BLAIR",
+      "Genre" : "Rock",
+      "Goldmine Grade" : "Mint (M)",
+      "Insured Value" : 360,
+      "Last Ultrasonic Clean" : "2026-07-19T12:00:00Z",
+      "Preferred Rig" : [
+        {
+          "shortID" : "PM6JZG",
+          "title" : "Rega Planar 8 + Apheta 3 MC"
+        }
+      ],
+      "Pressing Attributes" : [
+        "45 RPM",
+        "180g Audiophile",
+        "First Pressing"
+      ],
+      "Sleeve Art" : "s01_vinyl_in_rainbows.jpg",
+      "Sonic Rating" : 5
+    },
+    "pinned" : false,
+    "shortID" : "KQSFGY",
+    "title" : "In Rainbows",
+    "updatedAt" : "2026-12-03T14:00:00Z",
+    "url" : "curio:\/\/document?id=KQSFGY",
+    "uuid" : "DDD61F33-DB2F-4927-945F-89F002F43DFD"
+  },
+  {
+    "collection" : "Vinyl Pressings",
+    "fields" : {
+      "Album" : "Rumours",
+      "Artist" : "Fleetwood Mac",
+      "Clean Status" : "Re-Wash Due",
+      "Deadwax Matrix Runout" : "SIDE 1: BSK-3010-A \/\/ KPG&SH@ATM PALLAS GERMANY\nSIDE 2: BSK-3010-B \/\/ HOFFMAN & GRAY 45RPM",
+      "Genre" : "Rock",
+      "Goldmine Grade" : "Near Mint (NM)",
+      "Insured Value" : 240,
+      "Last Ultrasonic Clean" : "2025-05-10T12:00:00Z",
+      "Preferred Rig" : [
+        {
+          "shortID" : "BFNGFR",
+          "title" : "McIntosh MT5 + Sumiko Starling MC"
+        }
+      ],
+      "Pressing Attributes" : [
+        "45 RPM",
+        "180g Audiophile"
+      ],
+      "Sleeve Art" : "s01_vinyl_rumours.jpg",
+      "Sonic Rating" : 5
+    },
+    "pinned" : false,
+    "shortID" : "L8XFYD",
+    "title" : "Rumours",
+    "updatedAt" : "2026-12-03T13:00:00Z",
+    "url" : "curio:\/\/document?id=L8XFYD",
+    "uuid" : "00930BD5-1A53-4AE6-849A-48D8DED2B1B8"
+  },
+  {
+    "collection" : "Vinyl Pressings",
+    "fields" : {
+      "Album" : "Head Hunters",
+      "Artist" : "Herbie Hancock",
+      "Clean Status" : "Ultrasonic Clean",
+      "Deadwax Matrix Runout" : "SIDE 1: KC 32731-1A \/\/ MASTERDISK RL STERLING\nSIDE 2: SOPL-238-B \/\/ CBS SONY TOKYO OBI",
+      "Genre" : "Fusion",
+      "Goldmine Grade" : "Near Mint (NM)",
+      "Insured Value" : 310,
+      "Last Ultrasonic Clean" : "2026-06-28T12:00:00Z",
+      "Preferred Rig" : [
+        {
+          "shortID" : "K7F4KZ",
+          "title" : "Technics SL-1200G + Ortofon Cadenza Black"
+        }
+      ],
+      "Pressing Attributes" : [
+        "Japanese Obi",
+        "180g Audiophile"
+      ],
+      "Sleeve Art" : "s01_vinyl_head_hunters.jpg",
+      "Sonic Rating" : 5
+    },
+    "pinned" : false,
+    "shortID" : "BNQ99Y",
+    "title" : "Head Hunters",
+    "updatedAt" : "2026-12-03T12:00:00Z",
+    "url" : "curio:\/\/document?id=BNQ99Y",
+    "uuid" : "6BC4EE8F-7435-41C6-9471-3FBCBCD9D727"
+  },
+  {
+    "collection" : "Vinyl Pressings",
+    "fields" : {
+      "Album" : "Wish You Were Here",
+      "Artist" : "Pink Floyd",
+      "Clean Status" : "Re-Wash Due",
+      "Deadwax Matrix Runout" : "SIDE 1: SHVL 814 A-1 \/\/ HTM HARVEST UK 1975\nSIDE 2: SHVL 814 B-3 \/\/ NICK WEBB ABBEY ROAD",
+      "Genre" : "Rock",
+      "Goldmine Grade" : "Very Good Plus (VG+)",
+      "Insured Value" : 490,
+      "Last Ultrasonic Clean" : "2025-03-18T12:00:00Z",
+      "Preferred Rig" : [
+        {
+          "shortID" : "BFNGFR",
+          "title" : "McIntosh MT5 + Sumiko Starling MC"
+        }
+      ],
+      "Pressing Attributes" : [
+        "First Pressing",
+        "Japanese Obi"
+      ],
+      "Sleeve Art" : "s01_vinyl_wish_you_were_here.jpg",
+      "Sonic Rating" : 5
+    },
+    "pinned" : false,
+    "shortID" : "FMPH6D",
+    "title" : "Wish You Were Here",
+    "updatedAt" : "2026-12-03T11:00:00Z",
+    "url" : "curio:\/\/document?id=FMPH6D",
+    "uuid" : "803C77BF-AB0E-4540-911D-46EB20DC3025"
+  },
+  {
+    "collection" : "Vinyl Pressings",
+    "fields" : {
+      "Album" : "Moanin'",
+      "Artist" : "Art Blakey",
+      "Clean Status" : "Ultrasonic Clean",
+      "Deadwax Matrix Runout" : "SIDE 1: BN-LP-4003-A \/\/ RVG EAR PLASTYLITE 47W63\nSIDE 2: BN-LP-4003-B \/\/ DEEP GROOVE MONO",
+      "Genre" : "Jazz",
+      "Goldmine Grade" : "Near Mint (NM)",
+      "Insured Value" : 920,
+      "Last Ultrasonic Clean" : "2026-10-03T12:00:00Z",
+      "Preferred Rig" : [
+        {
+          "shortID" : "Q6AFXF",
+          "title" : "Garrard 301 + Denon DL-103 True Mono"
+        }
+      ],
+      "Pressing Attributes" : [
+        "Mono",
+        "First Pressing"
+      ],
+      "Sleeve Art" : "s01_vinyl_art_blakey_moanin.jpg",
+      "Sonic Rating" : 5
+    },
+    "pinned" : false,
+    "shortID" : "RFTJEY",
+    "title" : "Moanin'",
+    "updatedAt" : "2026-12-03T10:00:00Z",
+    "url" : "curio:\/\/document?id=RFTJEY",
+    "uuid" : "9C9AAD2E-FBD0-4FD2-A7C9-181E928FCB49"
+  },
+  {
+    "collection" : "Vinyl Pressings",
+    "fields" : {
+      "Album" : "What's Going On",
+      "Artist" : "Marvin Gaye",
+      "Clean Status" : "Ultrasonic Clean",
+      "Deadwax Matrix Runout" : "SIDE 1: TS-310-A \/\/ H6RS-2582-1-B TAMLA DETROIT\nSIDE 2: TS-310-B \/\/ GATEFOLD FIRST PRINT 1971",
+      "Genre" : "Soul",
+      "Goldmine Grade" : "Near Mint (NM)",
+      "Insured Value" : 340,
+      "Last Ultrasonic Clean" : "2026-09-29T12:00:00Z",
+      "Preferred Rig" : [
+        {
+          "shortID" : "M9NLUK",
+          "title" : "Sennheiser HD 800 S + McIntosh MHA200"
+        }
+      ],
+      "Pressing Attributes" : [
+        "First Pressing",
+        "180g Audiophile"
+      ],
+      "Sleeve Art" : "s01_vinyl_whats_going_on.jpg",
+      "Sonic Rating" : 4
+    },
+    "pinned" : false,
+    "shortID" : "KNMR8F",
+    "title" : "What's Going On",
+    "updatedAt" : "2026-12-03T09:00:00Z",
+    "url" : "curio:\/\/document?id=KNMR8F",
+    "uuid" : "C7289C39-D287-49F8-A59F-E98B691D4F73"
+  }
+]

@@ -12,17 +12,68 @@ import Security
 /// - **Dual Runtime Backing**:
 ///   - *Mode A (App Store / Entitled Builds)*: `CKContainer(identifier: "iCloud.com.curiodb.app").privateCloudDatabase` + silent push subscription (`curio-zk-sync-v1`).
 ///   - *Mode B (Direct `.dmg` / Simulator / Unprovisioned Builds)*: Automatic fallback to Ubiquity / iCloud Drive `CurioEncryptedRelay` directory without ever triggering an unentitled `CKContainer` Objective-C `CKException`.
+/// Transport-level abstraction over a custom CloudKit record zone (`CurioZeroKnowledgeZone`),
+/// enabling cursor-paginated `CKFetchRecordZoneChangesOperation` fetches in production and deterministic
+/// multi-page (>150 envelope) stress tests without live iCloud network dependencies.
+public struct CloudKitZoneStoredRecord: Sendable, Equatable {
+    public var recordName: String
+    public var recordType: String
+    public var payloadBytes: Data
+    public var epochNumber: UInt64?
+    public var paddedBucketSize: Int?
+
+    public init(
+        recordName: String,
+        recordType: String,
+        payloadBytes: Data,
+        epochNumber: UInt64? = nil,
+        paddedBucketSize: Int? = nil
+    ) {
+        self.recordName = recordName
+        self.recordType = recordType
+        self.payloadBytes = payloadBytes
+        self.epochNumber = epochNumber
+        self.paddedBucketSize = paddedBucketSize
+    }
+}
+
+public enum CloudKitZoneDriverError: Error, Sendable, Equatable {
+    case changeTokenExpired
+    case zoneNotFound
+}
+
+public protocol CloudKitZoneRelayBackend: Sendable {
+    func ensureCustomZoneAndSubscription(settings: CurioSyncSettings) async throws
+    func fetchZoneChangesPage(
+        since changeTokenData: Data?
+    ) async throws -> (
+        changedRecords: [CloudKitZoneStoredRecord],
+        deletedRecordNames: [String],
+        nextChangeTokenData: Data?,
+        moreComing: Bool
+    )
+    func fetchSingleRecord(recordName: String) async throws -> CloudKitZoneStoredRecord?
+    func modifyZoneRecords(
+        saving: [CloudKitZoneStoredRecord],
+        deletingRecordNames: [String]
+    ) async throws
+}
+
 public final class ZeroKnowledgeiCloudRelay: @unchecked Sendable {
     public static let shared = ZeroKnowledgeiCloudRelay()
 
     public static let containerIdentifier = "iCloud.com.curiodb.app"
+    public static let customZoneName = "CurioZeroKnowledgeZone"
     public static let relaySubfolderName = "CurioEncryptedRelay"
-    public static let subscriptionID = "curio-zk-sync-v1"
+    public static let subscriptionID = "curio-zk-zone-sync-v2"
 
-    private static let envelopeRecordType = "CurioSealedEnvelope"
-    private static let rotationRecordType = "CurioEpochRotation"
-    private static let pairingRecordType = "CurioPairingHandshake"
-    private static let subscriptionRegisteredKey = "curio.sync.ckSubscriptionRegistered.v1"
+    public static let envelopeRecordType = "CurioSealedEnvelope"
+    public static let rotationRecordType = "CurioEpochRotation"
+    public static let pairingRecordType = "CurioPairingHandshake"
+    private static let subscriptionRegisteredKey = "curio.sync.ckZoneSubscriptionRegistered.v2"
+    fileprivate static var customZoneID: CKRecordZone.ID {
+        CKRecordZone.ID(zoneName: customZoneName, ownerName: CKCurrentUserDefaultName)
+    }
 
     public enum TransportBacking: String, Sendable, Equatable {
         case cloudKitPrivateDatabase
@@ -44,16 +95,21 @@ public final class ZeroKnowledgeiCloudRelay: @unchecked Sendable {
     private let syncSettings: CurioSyncSettings
     private let privacyPolicy: CurioPrivacyPolicy
     private let customRelayDirectoryURL: URL?
+    private let customCloudKitBackend: CloudKitZoneRelayBackend?
     private let mailboxRelay = BlindMailboxSyncRelay()
+    private let activeEnvelopeCacheLock = NSLock()
+    private var cachedZoneEnvelopesByName: [String: PaddedSealedEnvelope] = [:]
 
     public init(
         syncSettings: CurioSyncSettings = .shared,
         privacyPolicy: CurioPrivacyPolicy = .shared,
-        customRelayDirectoryURL: URL? = nil
+        customRelayDirectoryURL: URL? = nil,
+        cloudKitBackend: CloudKitZoneRelayBackend? = nil
     ) {
         self.syncSettings = syncSettings
         self.privacyPolicy = privacyPolicy
         self.customRelayDirectoryURL = customRelayDirectoryURL
+        self.customCloudKitBackend = cloudKitBackend
     }
 
     // MARK: - 1. Crash-Safe Runtime Entitlement Inspection (Zero `CKException` Risk)
@@ -97,14 +153,21 @@ public final class ZeroKnowledgeiCloudRelay: @unchecked Sendable {
         #if targetEnvironment(simulator)
         return false
         #else
-        guard let provisionPath = Bundle.main.path(forResource: "embedded", ofType: "mobileprovision"),
-              let rawBytes = try? Data(contentsOf: URL(fileURLWithPath: provisionPath)),
-              let plistDict = extractEmbeddedProvisionPlist(from: rawBytes),
-              let entitlements = plistDict["Entitlements"] as? [String: Any],
-              let containers = entitlements[entitlementKey] as? [String] else {
-            return false
+        if let provisionPath = Bundle.main.path(forResource: "embedded", ofType: "mobileprovision"),
+           let rawBytes = try? Data(contentsOf: URL(fileURLWithPath: provisionPath)),
+           let plistDict = extractEmbeddedProvisionPlist(from: rawBytes),
+           let entitlements = plistDict["Entitlements"] as? [String: Any],
+           let containers = entitlements[entitlementKey] as? [String] {
+            return containers.contains(expectedContainer)
         }
-        return containers.contains(expectedContainer)
+        // App Store distribution builds strip `embedded.mobileprovision`; `CurioiOSAppStore.entitlements`
+        // declares `iCloud.com.curiodb.app` for `com.curiodb.app`.
+        if expectedContainer == containerIdentifier,
+           let bundleID = Bundle.main.bundleIdentifier,
+           bundleID == "com.curiodb.app" {
+            return true
+        }
+        return false
         #endif
         #endif
     }
@@ -135,6 +198,9 @@ public final class ZeroKnowledgeiCloudRelay: @unchecked Sendable {
     }
 
     public var activeTransportBacking: TransportBacking {
+        if customCloudKitBackend != nil {
+            return .cloudKitPrivateDatabase
+        }
         if customRelayDirectoryURL != nil {
             return .iCloudDriveDirectory
         }
@@ -269,11 +335,12 @@ public final class ZeroKnowledgeiCloudRelay: @unchecked Sendable {
             throw CurioSecurityError.offlineModeActive
         }
 
-        guard !coordinator.keyring.trustedPeers.isEmpty || !pendingRotations.isEmpty else {
+        let persistedRotations = coordinator.keyring.pendingEpochRotations
+        guard !coordinator.keyring.trustedPeers.isEmpty || !pendingRotations.isEmpty || !persistedRotations.isEmpty else {
             return (0, 0)
         }
 
-        if customRelayDirectoryURL == nil && Self.isCloudKitContainerEntitled {
+        if customCloudKitBackend != nil || (customRelayDirectoryURL == nil && Self.isCloudKitContainerEntitled) {
             return try await synchronizeViaCloudKit(
                 using: coordinator,
                 pendingRotations: pendingRotations
@@ -286,93 +353,122 @@ public final class ZeroKnowledgeiCloudRelay: @unchecked Sendable {
         }
     }
 
-    // MARK: Mode A — Entitled CloudKit Private Database (`iCloud.com.curiodb.app`)
+    // MARK: Mode A — Entitled CloudKit Private Database (`CurioZeroKnowledgeZone` + `CKServerChangeToken`)
+
+    private func resolvedCloudKitBackend() -> CloudKitZoneRelayBackend {
+        if let customCloudKitBackend {
+            return customCloudKitBackend
+        }
+        return LiveCloudKitZoneRelayBackend(containerIdentifier: Self.containerIdentifier)
+    }
 
     private func synchronizeViaCloudKit(
         using coordinator: CurioSyncCoordinator,
         pendingRotations: [EpochRotationEnvelope]
     ) async throws -> (pushed: Int, pulled: Int) {
-        let container = CKContainer(identifier: Self.containerIdentifier)
-        let privateDB = container.privateCloudDatabase
-
-        await ensureSilentPushSubscriptionIfNeeded(in: privateDB)
+        let backend = resolvedCloudKitBackend()
+        try await backend.ensureCustomZoneAndSubscription(settings: syncSettings)
 
         var pushed = 0
         var pulled = 0
         let localID = coordinator.keyring.localDeviceDescriptor.deviceID
 
-        // 1. Push any outbound EpochRotationEnvelope records
-        if !pendingRotations.isEmpty {
-            let rotRecords: [CKRecord] = try pendingRotations.map { rot in
-                let recID = CKRecord.ID(recordName: "rot_\(rot.newEpochNumber)_\(rot.recipientDeviceID.uuidString.prefix(8))")
-                let rec = CKRecord(recordType: Self.rotationRecordType, recordID: recID)
-                rec["epochNumber"] = Int64(rot.newEpochNumber) as CKRecordValue
-                rec["rotationBytes"] = try JSONEncoder().encode(rot) as CKRecordValue
-                return rec
+        // 1. Push any outbound EpochRotationEnvelope records into `CurioZeroKnowledgeZone`
+        let effectiveRotations = coordinator.keyring.pendingEpochRotations(
+            forTransport: "cloudkit",
+            merging: pendingRotations
+        )
+        if !effectiveRotations.isEmpty {
+            let rotRecords: [CloudKitZoneStoredRecord] = try effectiveRotations.map { rot in
+                CloudKitZoneStoredRecord(
+                    recordName: "rot_\(rot.newEpochNumber)_\(rot.recipientDeviceID.uuidString.prefix(8))",
+                    recordType: Self.rotationRecordType,
+                    payloadBytes: try JSONEncoder().encode(rot),
+                    epochNumber: rot.newEpochNumber
+                )
             }
-            _ = try await privateDB.modifyRecords(saving: rotRecords, deleting: [], savePolicy: .allKeys)
+            try await modifyZoneRecordsWithZoneRecovery(backend: backend, saving: rotRecords, deleting: [])
+            coordinator.keyring.confirmEpochRotationsDelivered(effectiveRotations, forTransport: "cloudkit")
         }
 
-        // 2. Pull & apply any EpochRotationEnvelope addressed to this device
-        do {
-            let rotQuery = CKQuery(recordType: Self.rotationRecordType, predicate: NSPredicate(value: true))
-            let (rotMatches, _) = try await privateDB.records(matching: rotQuery, desiredKeys: nil, resultsLimit: 50)
-            var consumedRotIDs: [CKRecord.ID] = []
-            for (recID, res) in rotMatches {
-                guard case .success(let rec) = res,
-                      let bytes = rec["rotationBytes"] as? Data,
-                      let rot = try? JSONDecoder().decode(EpochRotationEnvelope.self, from: bytes),
-                      rot.recipientDeviceID == localID else {
-                    continue
-                }
-                if (try? coordinator.keyring.applyEpochRotationNotice(rot)) != nil {
-                    consumedRotIDs.append(recID)
+        // 2. Paginate ALL changed records in `CurioZeroKnowledgeZone` using persisted `CKServerChangeToken`
+        //    (never truncating at 100 records, automatically recovering from `changeTokenExpired` or `zoneNotFound`).
+        let (fetchedRecords, deletedNames, candidateNextToken) = try await fetchAllZoneChangesPaginated(backend: backend)
+
+        if !deletedNames.isEmpty {
+            activeEnvelopeCacheLock.withLock {
+                for delName in deletedNames {
+                    cachedZoneEnvelopesByName.removeValue(forKey: delName)
                 }
             }
-            if !consumedRotIDs.isEmpty {
-                _ = try? await privateDB.modifyRecords(saving: [], deleting: consumedRotIDs, savePolicy: .ifServerRecordUnchanged)
-            }
-        } catch {
-            // Tolerate schema-not-yet-created on a brand-new empty CloudKit container before first push!
         }
 
-        // 3. Pull & apply unseen PaddedSealedEnvelope records sorted by `(epochNumber, ratchetStep)`
-        do {
-            let envQuery = CKQuery(recordType: Self.envelopeRecordType, predicate: NSPredicate(value: true))
-            let (envMatches, _) = try await privateDB.records(matching: envQuery, desiredKeys: nil, resultsLimit: 100)
-            var candidates: [(recID: CKRecord.ID, env: PaddedSealedEnvelope)] = []
-
-            for (recID, res) in envMatches {
-                guard case .success(let rec) = res,
-                      let rawBytes = extractEnvelopeData(from: rec),
-                      let env = try? JSONDecoder().decode(PaddedSealedEnvelope.self, from: rawBytes),
-                      env.senderDeviceID != localID else {
-                    continue
-                }
-                candidates.append((recID, env))
+        // 3. Apply any EpochRotationEnvelope addressed specifically to this device
+        var recordNamesToDelete: [String] = []
+        var failedRotationApply = false
+        for rec in fetchedRecords where rec.recordType == Self.rotationRecordType {
+            guard let rot = try? JSONDecoder().decode(EpochRotationEnvelope.self, from: rec.payloadBytes),
+                  rot.recipientDeviceID == localID else {
+                continue
             }
-            candidates.sort {
+            if (try? coordinator.keyring.applyEpochRotationNotice(rot)) != nil {
+                recordNamesToDelete.append(rec.recordName)
+            } else {
+                failedRotationApply = true
+            }
+        }
+
+        // 4. Merge newly fetched `CurioSealedEnvelope` records into our local zone view & apply in 2 passes
+        //    sorted by `(epochNumber, ratchetStep)` so hub `SignedClusterRoster` envelopes introduce sibling spokes!
+        var candidatesByName: [String: PaddedSealedEnvelope] = activeEnvelopeCacheLock.withLock {
+            cachedZoneEnvelopesByName
+        }
+
+        for rec in fetchedRecords where rec.recordType == Self.envelopeRecordType {
+            guard let env = try? JSONDecoder().decode(PaddedSealedEnvelope.self, from: rec.payloadBytes) else {
+                continue
+            }
+            candidatesByName[rec.recordName] = env
+        }
+
+        let sortedCandidates: [(recordName: String, env: PaddedSealedEnvelope)] = candidatesByName
+            .map { ($0.key, $0.value) }
+            .sorted {
                 if $0.env.epochNumber != $1.env.epochNumber {
                     return $0.env.epochNumber < $1.env.epochNumber
                 }
                 return $0.env.ratchetStep < $1.env.ratchetStep
             }
 
-            var consumedEnvelopeIDs: [CKRecord.ID] = []
-            let totalPeers = coordinator.keyring.trustedPeers.count
+        let activeEpoch = coordinator.keyring.currentEpochNumber
+        var processedNames = Set<String>()
+        var deferredOrFailedNames = Set<String>()
 
-            for candidate in candidates {
+        for pass in 0..<2 {
+            var learnedOrAppliedInPass = false
+            for candidate in sortedCandidates where candidate.env.senderDeviceID != localID && !processedNames.contains(candidate.recordName) {
+                if candidate.env.epochNumber < activeEpoch {
+                    recordNamesToDelete.append(candidate.recordName)
+                    processedNames.insert(candidate.recordName)
+                    deferredOrFailedNames.remove(candidate.recordName)
+                    continue
+                }
                 do {
-                    try coordinator.applyInboundEnvelope(candidate.env)
+                    try coordinator.applyInboundEnvelope(candidate.env, channel: .mesh)
                     pulled += 1
-                    if totalPeers <= 1 {
-                        consumedEnvelopeIDs.append(candidate.recID)
-                    }
+                    processedNames.insert(candidate.recordName)
+                    deferredOrFailedNames.remove(candidate.recordName)
+                    learnedOrAppliedInPass = true
                 } catch CurioSyncError.replayOrDuplicateStep {
-                    if totalPeers <= 1 {
-                        consumedEnvelopeIDs.append(candidate.recID)
+                    processedNames.insert(candidate.recordName)
+                    deferredOrFailedNames.remove(candidate.recordName)
+                } catch CurioSyncError.untrustedOrRevokedSender {
+                    deferredOrFailedNames.insert(candidate.recordName)
+                    if pass == 0 {
+                        continue
                     }
                 } catch {
+                    deferredOrFailedNames.insert(candidate.recordName)
                     ZeroTelemetryDiagnostics.shared.record(
                         severity: .warning,
                         subsystem: "iCloudRelay",
@@ -381,78 +477,224 @@ public final class ZeroKnowledgeiCloudRelay: @unchecked Sendable {
                     )
                 }
             }
-
-            if !consumedEnvelopeIDs.isEmpty {
-                _ = try? await privateDB.modifyRecords(saving: [], deleting: consumedEnvelopeIDs, savePolicy: .ifServerRecordUnchanged)
+            if !learnedOrAppliedInPass {
+                break
             }
-        } catch {
-            // Empty private DB before first `CurioSealedEnvelope` record type creation is benign.
         }
 
-        // 4. Seal & upload our outbound fixed-bucket `PaddedSealedEnvelope` if local changes exist
-        if let outbound = try coordinator.produceOutboundEnvelopeIfNeeded(
-            includeFullOriginals: syncSettings.downloadOriginalsAutomatically
-        ) {
-            let encodedBytes = try JSONEncoder().encode(outbound)
-            let recID = CKRecord.ID(recordName: outbound.blindedEnvelopeID)
-            let rec = CKRecord(recordType: Self.envelopeRecordType, recordID: recID)
-            rec["epochNumber"] = Int64(outbound.epochNumber) as CKRecordValue
-            rec["paddedBucketSize"] = Int64(outbound.paddedBucketSize) as CKRecordValue
+        // Safe multi-peer retention: NEVER delete active-epoch envelopes when `trustedPeers.count <= 1`,
+        // because spoke peers in a 3+ device hub-and-spoke mesh (or newly paired devices) still need them!
+        // Only prune obsolete epochs (`< activeEpoch`) or cap excess historical envelopes (`> 512` per sender).
+        let activeBySender = Dictionary(
+            grouping: sortedCandidates.filter { $0.env.epochNumber == activeEpoch },
+            by: { $0.env.senderDeviceID }
+        )
+        for (_, senderItems) in activeBySender where senderItems.count > 512 {
+            let ordered = senderItems.sorted { $0.env.ratchetStep < $1.env.ratchetStep }
+            for stale in ordered.prefix(senderItems.count - 512) {
+                recordNamesToDelete.append(stale.recordName)
+            }
+        }
 
-            var tempAssetFile: URL?
-            defer {
-                if let tempAssetFile {
-                    try? FileManager.default.removeItem(at: tempAssetFile)
+        let deletedSet = Set(recordNamesToDelete)
+        activeEnvelopeCacheLock.withLock {
+            if deferredOrFailedNames.isEmpty && !failedRotationApply {
+                cachedZoneEnvelopesByName.removeAll()
+                syncSettings.cloudKitZoneChangeTokenData = candidateNextToken
+            } else {
+                // Hold `cloudKitZoneChangeTokenData` back whenever any inbound envelope or rotation failed
+                // (e.g., locked RAM-only vault or missing hub `SignedClusterRoster`) so no inbound record is ever lost!
+                cachedZoneEnvelopesByName = candidatesByName.filter { key, env in
+                    !deletedSet.contains(key) && env.epochNumber >= activeEpoch && deferredOrFailedNames.contains(key)
                 }
             }
+        }
 
-            if encodedBytes.count > 262_144 {
-                let tmp = FileManager.default.temporaryDirectory
-                    .appendingPathComponent("\(outbound.blindedEnvelopeID).curioenv")
-                try encodedBytes.write(to: tmp, options: .atomic)
-                tempAssetFile = tmp
-                rec["envelopeAsset"] = CKAsset(fileURL: tmp)
-            } else {
-                rec["envelopeBytes"] = encodedBytes as CKRecordValue
+        if !recordNamesToDelete.isEmpty {
+            try? await Self.executeWithCloudKitRetry {
+                try await backend.modifyZoneRecords(saving: [], deletingRecordNames: Array(deletedSet))
             }
+        }
 
-            _ = try await privateDB.modifyRecords(saving: [rec], deleting: [], savePolicy: .allKeys)
+        // 5. Seal & upload our outbound fixed-bucket `PaddedSealedEnvelope`, confirming `"cloudkit"` cursor ONLY after upload succeeds!
+        if let outbound = try coordinator.produceOutboundEnvelopeIfNeeded(
+            includeFullOriginals: syncSettings.downloadOriginalsAutomatically,
+            transportID: "cloudkit",
+            channel: .mesh,
+            deferCursorCommit: true
+        ) {
+            let encodedBytes = try JSONEncoder().encode(outbound)
+            let outRecord = CloudKitZoneStoredRecord(
+                recordName: outbound.blindedEnvelopeID,
+                recordType: Self.envelopeRecordType,
+                payloadBytes: encodedBytes,
+                epochNumber: outbound.epochNumber,
+                paddedBucketSize: outbound.paddedBucketSize
+            )
+            try await modifyZoneRecordsWithZoneRecovery(backend: backend, saving: [outRecord], deleting: [])
+            try coordinator.confirmOutboundDelivery(forTransport: "cloudkit")
             pushed += 1
         }
 
         privacyPolicy.recordSyncRelayActivity(
             host: "icloud.apple.com",
             method: "CLOUDKIT",
-            statusSummary: "Zero-Knowledge Relay ↑\(pushed) ↓\(pulled)",
+            statusSummary: "Zero-Knowledge Zone Relay ↑\(pushed) ↓\(pulled)",
             wasBlocked: false
         )
         return (pushed, pulled)
     }
 
-    private func extractEnvelopeData(from record: CKRecord) -> Data? {
-        if let inline = record["envelopeBytes"] as? Data {
-            return inline
+    private func fetchAllZoneChangesPaginated(
+        backend: CloudKitZoneRelayBackend
+    ) async throws -> (records: [CloudKitZoneStoredRecord], deletedNames: [String], finalToken: Data?) {
+        var currentToken = syncSettings.cloudKitZoneChangeTokenData
+        var allRecordsByName: [String: CloudKitZoneStoredRecord] = [:]
+        var allDeletedNames: Set<String> = []
+        var didResetExpiredToken = false
+
+        while true {
+            do {
+                let page = try await Self.executeWithCloudKitRetry {
+                    try await backend.fetchZoneChangesPage(since: currentToken)
+                }
+                for rec in page.changedRecords {
+                    allRecordsByName[rec.recordName] = rec
+                    allDeletedNames.remove(rec.recordName)
+                }
+                for delName in page.deletedRecordNames {
+                    allRecordsByName.removeValue(forKey: delName)
+                    allDeletedNames.insert(delName)
+                }
+                currentToken = page.nextChangeTokenData
+                if !page.moreComing {
+                    break
+                }
+            } catch CloudKitZoneDriverError.changeTokenExpired {
+                guard !didResetExpiredToken else { throw CurioSyncError.transportError("CloudKit zone change token repeatedly expired.") }
+                didResetExpiredToken = true
+                currentToken = nil
+                syncSettings.cloudKitZoneChangeTokenData = nil
+                allRecordsByName.removeAll()
+                allDeletedNames.removeAll()
+            } catch CloudKitZoneDriverError.zoneNotFound {
+                guard !didResetExpiredToken else { break }
+                didResetExpiredToken = true
+                currentToken = nil
+                syncSettings.cloudKitZoneChangeTokenData = nil
+                syncSettings.isCloudKitZoneCreated = false
+                try await backend.ensureCustomZoneAndSubscription(settings: syncSettings)
+                allRecordsByName.removeAll()
+                allDeletedNames.removeAll()
+            }
         }
-        if let asset = record["envelopeAsset"] as? CKAsset,
-           let fileURL = asset.fileURL {
-            return try? Data(contentsOf: fileURL)
+
+        return (Array(allRecordsByName.values), Array(allDeletedNames), currentToken)
+    }
+
+    private func modifyZoneRecordsWithZoneRecovery(
+        backend: CloudKitZoneRelayBackend,
+        saving: [CloudKitZoneStoredRecord],
+        deleting: [String]
+    ) async throws {
+        do {
+            try await Self.executeWithCloudKitRetry {
+                try await backend.modifyZoneRecords(saving: saving, deletingRecordNames: deleting)
+            }
+        } catch CloudKitZoneDriverError.zoneNotFound {
+            syncSettings.isCloudKitZoneCreated = false
+            syncSettings.cloudKitZoneChangeTokenData = nil
+            try await backend.ensureCustomZoneAndSubscription(settings: syncSettings)
+            try await Self.executeWithCloudKitRetry {
+                try await backend.modifyZoneRecords(saving: saving, deletingRecordNames: deleting)
+            }
+        }
+    }
+
+    fileprivate static func normalizeCloudKitDriverError(_ error: Error) -> Error {
+        if let driverErr = error as? CloudKitZoneDriverError {
+            return driverErr
+        }
+        let nsErr = error as NSError
+        guard nsErr.domain == CKErrorDomain else { return error }
+        let ckErr = CKError(_nsError: nsErr)
+        switch ckErr.code {
+        case .changeTokenExpired:
+            return CloudKitZoneDriverError.changeTokenExpired
+        case .zoneNotFound, .userDeletedZone:
+            return CloudKitZoneDriverError.zoneNotFound
+        case .partialFailure:
+            if let partials = ckErr.partialErrorsByItemID?.values {
+                for sub in partials {
+                    let subNS = sub as NSError
+                    if subNS.domain == CKErrorDomain {
+                        let subCK = CKError(_nsError: subNS)
+                        if subCK.code == .zoneNotFound || subCK.code == .userDeletedZone {
+                            return CloudKitZoneDriverError.zoneNotFound
+                        }
+                        if subCK.code == .changeTokenExpired {
+                            return CloudKitZoneDriverError.changeTokenExpired
+                        }
+                    }
+                }
+            }
+            return ckErr
+        default:
+            return ckErr
+        }
+    }
+
+    fileprivate static func transientCloudKitRetryDelay(for error: Error, attempt: Int) -> TimeInterval? {
+        let nsErr = error as NSError
+        guard nsErr.domain == CKErrorDomain else { return nil }
+        let ckErr = CKError(_nsError: nsErr)
+        let retryable: Set<CKError.Code> = [
+            .requestRateLimited,
+            .serviceUnavailable,
+            .zoneBusy,
+            .networkUnavailable,
+            .networkFailure
+        ]
+        if retryable.contains(ckErr.code) {
+            if let explicit = ckErr.retryAfterSeconds, explicit > 0 {
+                return min(max(explicit, 0.01), 30.0)
+            }
+            return min(0.25 * Double(1 << attempt), 15.0)
+        }
+        if ckErr.code == .partialFailure, let partials = ckErr.partialErrorsByItemID?.values {
+            var maxDelay: TimeInterval?
+            for sub in partials {
+                guard let subDelay = transientCloudKitRetryDelay(for: sub, attempt: attempt) else {
+                    return nil
+                }
+                maxDelay = max(maxDelay ?? 0, subDelay)
+            }
+            return maxDelay
         }
         return nil
     }
 
-    private func ensureSilentPushSubscriptionIfNeeded(in database: CKDatabase) async {
-        if UserDefaults.standard.bool(forKey: Self.subscriptionRegisteredKey) {
-            return
-        }
-        let sub = CKDatabaseSubscription(subscriptionID: Self.subscriptionID)
-        let info = CKSubscription.NotificationInfo()
-        info.shouldSendContentAvailable = true
-        sub.notificationInfo = info
-        do {
-            _ = try await database.modifySubscriptions(saving: [sub], deleting: [])
-            UserDefaults.standard.set(true, forKey: Self.subscriptionRegisteredKey)
-        } catch {
-            // Subscription already exists or push environment unavailable; non-fatal.
+    fileprivate static func executeWithCloudKitRetry<T>(
+        maxAttempts: Int = 3,
+        _ operation: () async throws -> T
+    ) async throws -> T {
+        var attempt = 0
+        while true {
+            do {
+                return try await operation()
+            } catch {
+                let normalized = normalizeCloudKitDriverError(error)
+                if let driverErr = normalized as? CloudKitZoneDriverError {
+                    throw driverErr
+                }
+                attempt += 1
+                if attempt < maxAttempts,
+                   let delay = transientCloudKitRetryDelay(for: normalized, attempt: attempt) {
+                    try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+                    continue
+                }
+                throw normalized
+            }
         }
     }
 
@@ -539,11 +781,15 @@ public final class ZeroKnowledgeiCloudRelay: @unchecked Sendable {
         }
 
         let recordName = "pair_req_\(blindTag)"
-        if customRelayDirectoryURL == nil && Self.isCloudKitContainerEntitled {
-            let db = CKContainer(identifier: Self.containerIdentifier).privateCloudDatabase
-            let rec = CKRecord(recordType: Self.pairingRecordType, recordID: CKRecord.ID(recordName: recordName))
-            rec["payloadBytes"] = sealed as CKRecordValue
-            _ = try await db.modifyRecords(saving: [rec], deleting: [], savePolicy: .allKeys)
+        if customCloudKitBackend != nil || (customRelayDirectoryURL == nil && Self.isCloudKitContainerEntitled) {
+            let backend = resolvedCloudKitBackend()
+            try await backend.ensureCustomZoneAndSubscription(settings: syncSettings)
+            let rec = CloudKitZoneStoredRecord(
+                recordName: recordName,
+                recordType: Self.pairingRecordType,
+                payloadBytes: sealed
+            )
+            try await modifyZoneRecordsWithZoneRecovery(backend: backend, saving: [rec], deleting: [])
         } else if let scope = resolveFallbackRelayScope() {
             let accessed = scope.securityScopeURL.startAccessingSecurityScopedResource()
             defer { if accessed { scope.securityScopeURL.stopAccessingSecurityScopedResource() } }
@@ -578,13 +824,13 @@ public final class ZeroKnowledgeiCloudRelay: @unchecked Sendable {
         let reqAAD = Data("CURIO-ICLOUD-PAIR-REQ:\(blindTag)".utf8)
         let grantAAD = Data("CURIO-ICLOUD-PAIR-GRANT:\(blindTag)".utf8)
 
-        if customRelayDirectoryURL == nil && Self.isCloudKitContainerEntitled {
-            let db = CKContainer(identifier: Self.containerIdentifier).privateCloudDatabase
-            let reqID = CKRecord.ID(recordName: reqName)
-            guard let reqRecord = try? await db.record(for: reqID),
-                  let sealedReq = reqRecord["payloadBytes"] as? Data else {
+        if customCloudKitBackend != nil || (customRelayDirectoryURL == nil && Self.isCloudKitContainerEntitled) {
+            let backend = resolvedCloudKitBackend()
+            try await backend.ensureCustomZoneAndSubscription(settings: syncSettings)
+            guard let reqRecord = try? await backend.fetchSingleRecord(recordName: reqName) else {
                 return false
             }
+            let sealedReq = reqRecord.payloadBytes
             let openJSON = try AES.GCM.open(try AES.GCM.SealedBox(combined: sealedReq), using: transportKey, authenticating: reqAAD)
             let joinReq = try JSONDecoder().decode(DevicePairingJoinRequest.self, from: openJSON)
             let grant = try coordinator.keyring.approveJoinRequest(joinReq, vaultKeyManager: coordinator.vaultKeyManager)
@@ -592,9 +838,12 @@ public final class ZeroKnowledgeiCloudRelay: @unchecked Sendable {
             guard let sealedGrant = try AES.GCM.seal(grantBytes, using: transportKey, authenticating: grantAAD).combined else {
                 throw CurioSyncError.kemFailure
             }
-            let grantRec = CKRecord(recordType: Self.pairingRecordType, recordID: CKRecord.ID(recordName: grantName))
-            grantRec["payloadBytes"] = sealedGrant as CKRecordValue
-            _ = try await db.modifyRecords(saving: [grantRec], deleting: [reqID], savePolicy: .allKeys)
+            let grantRec = CloudKitZoneStoredRecord(
+                recordName: grantName,
+                recordType: Self.pairingRecordType,
+                payloadBytes: sealedGrant
+            )
+            try await modifyZoneRecordsWithZoneRecovery(backend: backend, saving: [grantRec], deleting: [reqName])
             _ = try? await synchronize(using: coordinator)
             return true
         } else if let scope = resolveFallbackRelayScope() {
@@ -635,17 +884,17 @@ public final class ZeroKnowledgeiCloudRelay: @unchecked Sendable {
         let grantName = "pair_grant_\(blindTag)"
         let grantAAD = Data("CURIO-ICLOUD-PAIR-GRANT:\(blindTag)".utf8)
 
-        if customRelayDirectoryURL == nil && Self.isCloudKitContainerEntitled {
-            let db = CKContainer(identifier: Self.containerIdentifier).privateCloudDatabase
-            let grantID = CKRecord.ID(recordName: grantName)
-            guard let grantRecord = try? await db.record(for: grantID),
-                  let sealedGrant = grantRecord["payloadBytes"] as? Data else {
+        if customCloudKitBackend != nil || (customRelayDirectoryURL == nil && Self.isCloudKitContainerEntitled) {
+            let backend = resolvedCloudKitBackend()
+            try await backend.ensureCustomZoneAndSubscription(settings: syncSettings)
+            guard let grantRecord = try? await backend.fetchSingleRecord(recordName: grantName) else {
                 return false
             }
+            let sealedGrant = grantRecord.payloadBytes
             let plainGrant = try AES.GCM.open(try AES.GCM.SealedBox(combined: sealedGrant), using: transportKey, authenticating: grantAAD)
             let grantEnv = try JSONDecoder().decode(SyncEpochGrantEnvelope.self, from: plainGrant)
             try coordinator.keyring.acceptEpochGrant(grantEnv, from: descriptor, vaultKeyManager: coordinator.vaultKeyManager)
-            _ = try? await db.modifyRecords(saving: [], deleting: [grantID], savePolicy: .ifServerRecordUnchanged)
+            try? await backend.modifyZoneRecords(saving: [], deletingRecordNames: [grantName])
             _ = try? await synchronize(using: coordinator)
             privacyPolicy.recordSyncRelayActivity(
                 host: "icloud.apple.com",
@@ -694,5 +943,213 @@ public final class ZeroKnowledgeiCloudRelay: @unchecked Sendable {
         let tag = HMAC<SHA256>.authenticationCode(for: sessionData, using: key)
         let hex = Data(tag).prefix(16).map { String(format: "%02x", $0) }.joined()
         return (key, hex)
+    }
+}
+
+// MARK: - 5. Production CloudKit Custom Zone Driver (`CurioZeroKnowledgeZone` + `CKServerChangeToken`)
+
+private final class LiveCloudKitZoneRelayBackend: CloudKitZoneRelayBackend {
+    private let containerIdentifier: String
+    private static let subscriptionRegisteredKey = "curio.sync.ckZoneSubscriptionRegistered.v2"
+
+    init(containerIdentifier: String) {
+        self.containerIdentifier = containerIdentifier
+    }
+
+    private var privateDB: CKDatabase {
+        CKContainer(identifier: containerIdentifier).privateCloudDatabase
+    }
+
+    private var zoneID: CKRecordZone.ID {
+        ZeroKnowledgeiCloudRelay.customZoneID
+    }
+
+    func ensureCustomZoneAndSubscription(settings: CurioSyncSettings) async throws {
+        let container = CKContainer(identifier: containerIdentifier)
+        if let status = try? await container.accountStatus() {
+            switch status {
+            case .noAccount:
+                throw CurioSyncError.transportError("Sign in to iCloud in System Settings to use Encrypted iCloud Relay.")
+            case .restricted:
+                throw CurioSyncError.transportError("iCloud access is restricted on this device.")
+            default:
+                break
+            }
+        }
+        let db = container.privateCloudDatabase
+        if !settings.isCloudKitZoneCreated {
+            let zone = CKRecordZone(zoneID: zoneID)
+            _ = try await db.modifyRecordZones(saving: [zone], deleting: [])
+            settings.isCloudKitZoneCreated = true
+        }
+        if !UserDefaults.standard.bool(forKey: Self.subscriptionRegisteredKey) {
+            let sub = CKRecordZoneSubscription(zoneID: zoneID, subscriptionID: ZeroKnowledgeiCloudRelay.subscriptionID)
+            let info = CKSubscription.NotificationInfo()
+            info.shouldSendContentAvailable = true
+            sub.notificationInfo = info
+            do {
+                _ = try await db.modifySubscriptions(saving: [sub], deleting: [])
+                UserDefaults.standard.set(true, forKey: Self.subscriptionRegisteredKey)
+            } catch {
+                // Subscription already exists or push environment unavailable; non-fatal.
+            }
+        }
+    }
+
+    func fetchZoneChangesPage(
+        since changeTokenData: Data?
+    ) async throws -> (
+        changedRecords: [CloudKitZoneStoredRecord],
+        deletedRecordNames: [String],
+        nextChangeTokenData: Data?,
+        moreComing: Bool
+    ) {
+        let prevToken: CKServerChangeToken?
+        if let changeTokenData {
+            prevToken = try? NSKeyedUnarchiver.unarchivedObject(ofClass: CKServerChangeToken.self, from: changeTokenData)
+        } else {
+            prevToken = nil
+        }
+
+        do {
+            let (modResults, deletions, newToken, moreComing) = try await ZeroKnowledgeiCloudRelay.executeWithCloudKitRetry {
+                try await privateDB.recordZoneChanges(
+                    inZoneWith: zoneID,
+                    since: prevToken
+                )
+            }
+
+            var changed: [CloudKitZoneStoredRecord] = []
+            for (_, modResult) in modResults {
+                switch modResult {
+                case .success(let mod):
+                    if let stored = Self.decodeStoredRecord(from: mod.record) {
+                        changed.append(stored)
+                    }
+                case .failure(let itemError):
+                    throw ZeroKnowledgeiCloudRelay.normalizeCloudKitDriverError(itemError)
+                }
+            }
+            let deletedNames = deletions.map(\.recordID.recordName)
+            let encodedToken = try? NSKeyedArchiver.archivedData(withRootObject: newToken, requiringSecureCoding: true)
+            return (changed, deletedNames, encodedToken, moreComing)
+        } catch {
+            throw ZeroKnowledgeiCloudRelay.normalizeCloudKitDriverError(error)
+        }
+    }
+
+    func fetchSingleRecord(recordName: String) async throws -> CloudKitZoneStoredRecord? {
+        let recID = CKRecord.ID(recordName: recordName, zoneID: zoneID)
+        do {
+            let rec = try await privateDB.record(for: recID)
+            return Self.decodeStoredRecord(from: rec)
+        } catch let ckError as CKError where ckError.code == .unknownItem {
+            return nil
+        } catch let ckError as CKError where ckError.code == .zoneNotFound || ckError.code == .userDeletedZone {
+            throw CloudKitZoneDriverError.zoneNotFound
+        }
+    }
+
+    func modifyZoneRecords(
+        saving: [CloudKitZoneStoredRecord],
+        deletingRecordNames: [String]
+    ) async throws {
+        var tempAssetFiles: [URL] = []
+        defer {
+            for tmp in tempAssetFiles {
+                try? FileManager.default.removeItem(at: tmp)
+            }
+        }
+
+        var ckSaves: [CKRecord] = []
+        for item in saving {
+            let recID = CKRecord.ID(recordName: item.recordName, zoneID: zoneID)
+            let rec = CKRecord(recordType: item.recordType, recordID: recID)
+            if let ep = item.epochNumber {
+                rec["epochNumber"] = Int64(bitPattern: ep) as CKRecordValue
+            }
+            if let bucket = item.paddedBucketSize {
+                rec["paddedBucketSize"] = Int64(bucket) as CKRecordValue
+            }
+            switch item.recordType {
+            case ZeroKnowledgeiCloudRelay.rotationRecordType:
+                rec["rotationBytes"] = item.payloadBytes as CKRecordValue
+            case ZeroKnowledgeiCloudRelay.pairingRecordType:
+                rec["payloadBytes"] = item.payloadBytes as CKRecordValue
+            default:
+                if item.payloadBytes.count > 262_144 {
+                    let tmp = FileManager.default.temporaryDirectory
+                        .appendingPathComponent("\(item.recordName)_\(UUID().uuidString.prefix(8)).curioenv")
+                    try item.payloadBytes.write(to: tmp, options: .atomic)
+                    tempAssetFiles.append(tmp)
+                    rec["envelopeAsset"] = CKAsset(fileURL: tmp)
+                } else {
+                    rec["envelopeBytes"] = item.payloadBytes as CKRecordValue
+                }
+            }
+            ckSaves.append(rec)
+        }
+
+        let ckDeletes = deletingRecordNames.map { CKRecord.ID(recordName: $0, zoneID: zoneID) }
+        guard !ckSaves.isEmpty || !ckDeletes.isEmpty else { return }
+
+        // Chunk CloudKit batch saves/deletes into <= 350 items per operation to stay safely below CloudKit's 400-item limit!
+        let maxOpsPerBatch = 350
+        var saveIdx = 0
+        var delIdx = 0
+        while saveIdx < ckSaves.count || delIdx < ckDeletes.count {
+            let saveBudget = min(maxOpsPerBatch, ckSaves.count - saveIdx)
+            let saveChunk = Array(ckSaves[saveIdx..<(saveIdx + saveBudget)])
+            saveIdx += saveBudget
+
+            let remainingBudget = maxOpsPerBatch - saveChunk.count
+            let delBudget = min(remainingBudget, ckDeletes.count - delIdx)
+            let delChunk = delBudget > 0 ? Array(ckDeletes[delIdx..<(delIdx + delBudget)]) : []
+            delIdx += delBudget
+
+            try await ZeroKnowledgeiCloudRelay.executeWithCloudKitRetry {
+                let (saveResults, deleteResults) = try await privateDB.modifyRecords(
+                    saving: saveChunk,
+                    deleting: delChunk,
+                    savePolicy: .allKeys
+                )
+                for (_, result) in saveResults {
+                    if case .failure(let itemErr) = result {
+                        throw ZeroKnowledgeiCloudRelay.normalizeCloudKitDriverError(itemErr)
+                    }
+                }
+                for (_, result) in deleteResults {
+                    if case .failure(let itemErr) = result {
+                        let ns = itemErr as NSError
+                        if ns.domain == CKErrorDomain && CKError(_nsError: ns).code == .unknownItem {
+                            continue
+                        }
+                        throw ZeroKnowledgeiCloudRelay.normalizeCloudKitDriverError(itemErr)
+                    }
+                }
+            }
+        }
+    }
+
+    private static func decodeStoredRecord(from record: CKRecord) -> CloudKitZoneStoredRecord? {
+        let payload: Data? = {
+            if let inline = record["envelopeBytes"] as? Data { return inline }
+            if let rot = record["rotationBytes"] as? Data { return rot }
+            if let pair = record["payloadBytes"] as? Data { return pair }
+            if let asset = record["envelopeAsset"] as? CKAsset, let url = asset.fileURL {
+                return try? Data(contentsOf: url)
+            }
+            return nil
+        }()
+        guard let payload else { return nil }
+        let epochNum = (record["epochNumber"] as? Int64).map { UInt64(bitPattern: $0) }
+        let bucket = (record["paddedBucketSize"] as? Int64).map { Int($0) }
+        return CloudKitZoneStoredRecord(
+            recordName: record.recordID.recordName,
+            recordType: record.recordType,
+            payloadBytes: payload,
+            epochNumber: epochNum,
+            paddedBucketSize: bucket
+        )
     }
 }

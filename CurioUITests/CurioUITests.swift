@@ -22,13 +22,16 @@ final class CurioUITests: XCTestCase {
 
         let app = XCUIApplication()
         setupSnapshot(app)
+        if !app.launchArguments.contains("-FASTLANE_SNAPSHOT") {
+            app.launchArguments += ["-FASTLANE_SNAPSHOT", "YES", "-ui_testing"]
+        }
         app.launch()
 
         ensureSidebarVisibleIfPad(in: app, isPad: isPad)
 
         // 1. Hero Workspace (4-tab Collections Home on iPhone / 3-column SplitView on iPad)
-        let libraryRow = collectionRowElement(named: "Personal Library", in: app)
-        XCTAssertTrue(libraryRow.waitForExistence(timeout: 15), "Expected showcase collections to load")
+        let placesRow = collectionRowElement(named: "Places to Try", in: app)
+        XCTAssertTrue(placesRow.waitForExistence(timeout: 15), "Expected showcase collections to load")
         snapshot("01_Collections_Workspace")
 
         // 2. Subscriptions & Bills — Summary Rollups & Live AST Formulas
@@ -49,18 +52,24 @@ final class CurioUITests: XCTestCase {
         snapshot("03_Explorer_Charts")
         doneButton.tap()
 
-        // 4. Optical ISBN & Barcode Auto-Fill Scanner
+        // 4. Optical Barcode Auto-Fill Scanner
         navigateBackToCollectionsRootIfNeeded(in: app, isPad: isPad)
-        openCollection(named: "Personal Library", in: app, isPad: isPad)
+        openCollection(named: "Wishlist & Gift Ideas", in: app, isPad: isPad)
+
+        let wishlistOptionsButton = app.buttons["Collection Options"].firstMatch
+        XCTAssertTrue(wishlistOptionsButton.waitForExistence(timeout: 5), "Expected Collection Options menu button")
+        wishlistOptionsButton.tap()
 
         let scanBarcodeButton = app.buttons["Scan Barcode"].firstMatch
-        XCTAssertTrue(scanBarcodeButton.waitForExistence(timeout: 5), "Expected Scan Barcode toolbar button")
+        XCTAssertTrue(scanBarcodeButton.waitForExistence(timeout: 5), "Expected Scan Barcode menu action")
         scanBarcodeButton.tap()
 
         let cancelScannerButton = app.buttons["Cancel"].firstMatch
         XCTAssertTrue(cancelScannerButton.waitForExistence(timeout: 5), "Expected Barcode Scanner sheet")
         snapshot("04_Barcode_Scanner")
         cancelScannerButton.tap()
+        _ = cancelScannerButton.waitForNonExistence(timeout: 4)
+        navigateBackToCollectionsRootIfNeeded(in: app, isPad: isPad)
 
         // 5. Post-Quantum QR Sync Hub (Paired with Studio MacBook Pro)
         selectTab(named: "Sync", in: app)
@@ -71,6 +80,9 @@ final class CurioUITests: XCTestCase {
         selectTab(named: "Settings", in: app)
         let privacyRow = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Privacy & Security'")).firstMatch
         if privacyRow.waitForExistence(timeout: 5) {
+            if !privacyRow.isHittable && app.collectionViews.firstMatch.exists {
+                app.collectionViews.firstMatch.swipeUp()
+            }
             privacyRow.tap()
         } else {
             let privacyText = app.staticTexts["Privacy & Security"].firstMatch
@@ -79,6 +91,50 @@ final class CurioUITests: XCTestCase {
         }
         XCTAssertTrue(app.switches["Offline Mode"].firstMatch.waitForExistence(timeout: 5))
         snapshot("06_Privacy_Security")
+    }
+
+    func testSeparatedSearchTabAndRecencyCards() throws {
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        guard !isPad else { return }
+
+        let app = XCUIApplication()
+        app.launchArguments += ["-FASTLANE_SNAPSHOT", "YES", "-ui_testing"]
+        app.launch()
+
+        let settingsTab = app.tabBars.buttons["Settings"].firstMatch
+        let searchTab = app.tabBars.buttons["Search"].firstMatch
+        XCTAssertTrue(settingsTab.waitForExistence(timeout: 15))
+        XCTAssertTrue(searchTab.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(
+            searchTab.frame.minX,
+            settingsTab.frame.maxX,
+            "Expected Search button to be visually separated to the right of the main 3-tab group"
+        )
+
+        searchTab.tap()
+
+        XCTAssertTrue(app.navigationBars["Search"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "Expected keyboard to remain closed on initial Search tab open")
+        let searchField = app.searchFields.firstMatch
+        XCTAssertTrue(searchField.waitForExistence(timeout: 5), "Expected Search field to be visible")
+
+        let colCards = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'searchCard.collection.'"))
+        let docCards = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'searchCard.document.'"))
+        XCTAssertTrue(colCards.firstMatch.waitForExistence(timeout: 5), "Expected collection cards in Search recency grid")
+        XCTAssertGreaterThan(docCards.count, 0, "Expected document cards in unified Search recency grid")
+
+        let card0 = colCards.element(boundBy: 0)
+        let card1 = colCards.element(boundBy: 1)
+        if card0.exists && card1.exists {
+            XCTAssertLessThan(abs(card0.frame.minY - card1.frame.minY), 4, "Expected 2-column side-by-side card row")
+            XCTAssertGreaterThan(card1.frame.minX, card0.frame.minX)
+        }
+
+        // Verify live search filtering works when tapping the search bar
+        searchField.tap()
+        searchField.typeText("Rigatoni")
+        let filteredDoc = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Rigatoni'")).firstMatch
+        XCTAssertTrue(filteredDoc.waitForExistence(timeout: 5), "Expected matching document card when filtering Search")
     }
 
     // MARK: - Adaptive iPhone / iPad Navigation Helpers
@@ -96,7 +152,7 @@ final class CurioUITests: XCTestCase {
 
     private func ensureSidebarVisibleIfPad(in app: XCUIApplication, isPad: Bool) {
         guard isPad else { return }
-        let row = collectionRowElement(named: "Personal Library", in: app)
+        let row = collectionRowElement(named: "Places to Try", in: app)
         if row.waitForExistence(timeout: 4) && row.isHittable {
             return
         }
@@ -131,7 +187,7 @@ final class CurioUITests: XCTestCase {
             ensureSidebarVisibleIfPad(in: app, isPad: true)
             return
         }
-        let row = collectionRowElement(named: "Personal Library", in: app)
+        let row = collectionRowElement(named: "Places to Try", in: app)
         if row.exists && row.isHittable {
             return
         }
@@ -142,12 +198,37 @@ final class CurioUITests: XCTestCase {
     }
 
     private func selectTab(named name: String, in app: XCUIApplication) {
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        if isPad {
+            ensureSidebarVisibleIfPad(in: app, isPad: true)
+        }
+
         let tabBarButton = app.tabBars.buttons[name].firstMatch
-        if tabBarButton.exists && tabBarButton.isHittable {
+        if tabBarButton.waitForExistence(timeout: 1.5) && tabBarButton.isHittable {
             tabBarButton.tap()
             return
         }
-        // iPadOS floating top tab bar exposes tab items as buttons outside classic UITabBar
+
+        // Expand iOS 26 minimized tab bar (.tabBarMinimizeBehavior(.onScrollDown)) if collapsed after scrolling
+        if !isPad && app.tabBars.firstMatch.exists {
+            if app.collectionViews.firstMatch.exists {
+                app.collectionViews.firstMatch.swipeDown()
+            }
+            if tabBarButton.waitForExistence(timeout: 1.5) && tabBarButton.isHittable {
+                tabBarButton.tap()
+                return
+            }
+            let collapsedActivePill = app.tabBars.buttons.element(boundBy: 0)
+            if collapsedActivePill.exists && collapsedActivePill.isHittable {
+                collapsedActivePill.tap()
+            }
+            if tabBarButton.waitForExistence(timeout: 2.5) && tabBarButton.isHittable {
+                tabBarButton.tap()
+                return
+            }
+        }
+
+        // iPadOS sidebar / floating top tab bar exposes tab items as buttons outside classic UITabBar
         let floatingTab = app.buttons[name].firstMatch
         if floatingTab.waitForExistence(timeout: 5) {
             floatingTab.tap()

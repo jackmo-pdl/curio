@@ -1,0 +1,7 @@
+Service Name,Stack Icon,Host Node,OCI Image Tag,Ingress Port,Health Check
+Nginx Ingress & mTLS Proxy,s05_logo_nginx.jpg,pve-node-01.lan,nginx:1.27.3-alpine-otel,443/tcp · HTTP/3,Healthy (200 OK)
+Grafana + Loki Rack Telemetry,s05_logo_prometheus.jpg,pve-node-01.lan,grafana/grafana-oss:11.4.0,3000/tcp,Healthy (200 OK)
+GitLab CE Private Registry,s05_logo_gitlab.jpg,pve-node-01.lan,gitlab/gitlab-ce:17.6.1,8443/tcp · 2222/ssh,Healthy (200 OK)
+Cloudflared Zero-Trust Connector,s05_logo_cloudflare.jpg,edge-tunnel-gw.lan,cloudflare/cloudflared:2026.11.0,7844/udp · QUIC,Healthy (200 OK)
+PostgreSQL PgBouncer Pooler,s05_logo_postgresql.jpg,pg-ha-primary.lan,edoburu/pgbouncer:1.23.1,6432/tcp,Healthy (200 OK)
+Tailscale Subnet Relay,s05_logo_tailscale.jpg,tailscale-router.lan,tailscale/tailscale:v1.78,41641/udp,Standby Replica

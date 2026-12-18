@@ -1,0 +1,7 @@
+config {
+  type: "declaration",
+  database: "bigquery-public-data",
+  schema: "imdb",
+  name: "title_ratings",
+  description: "IMDb weighted average user ratings and total vote counts per tconst."
+}

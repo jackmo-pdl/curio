@@ -1,0 +1,6439 @@
+{
+  "collections" : [
+    {
+      "accentHex" : "#DC2626",
+      "autoFillEnabled" : false,
+      "catalogCategory" : "generalWiki",
+      "chartConfiguration" : {
+        "dimension" : {
+          "fieldCategory" : {
+            "_0" : "1818604A-20B7-413E-BE65-35A7C3E3A04A"
+          }
+        },
+        "isCumulative" : false,
+        "itemLimit" : 25,
+        "measure" : {
+          "itemCount" : {
+
+          }
+        },
+        "showAverageRule" : false,
+        "showMedianRule" : false,
+        "sortOrder" : "natural",
+        "timeGranularity" : "month",
+        "visualStyle" : "donut"
+      },
+      "containerKind" : "collection",
+      "createdAt" : "2026-12-04T21:55:02Z",
+      "defaultLayout" : "table",
+      "groupingMode" : "sections",
+      "iconName" : "ladybug.fill",
+      "id" : "9F0A90FF-8B28-4A63-9080-BC3395A4DED0",
+      "isLocked" : false,
+      "itemPluralName" : "findings",
+      "itemSingularName" : "finding",
+      "localOnly" : true,
+      "name" : "Pentest & CVE Findings",
+      "shortcutsAliasCode" : "CUR-9F0A",
+      "shortcutsPolicy" : "disabled",
+      "showItemCountInSummary" : true,
+      "showSummaryRibbon" : true,
+      "showsIcon" : true,
+      "sortOrder" : 0,
+      "subtitle" : "Q4 red-team assessment, CVSS v3.1 scoring & reproducible HTTP PoCs",
+      "summaryEntries" : [
+        {
+          "fieldID" : "30188D02-7789-43EE-965E-D6AE6B168DA8",
+          "function" : "maximum",
+          "id" : "B16B7D96-5049-4209-BE71-90E9A5090896",
+          "title" : "Max CVSS Score"
+        },
+        {
+          "fieldID" : "30188D02-7789-43EE-965E-D6AE6B168DA8",
+          "function" : "average",
+          "id" : "99A8F71E-E443-4F13-BFCF-6E51ECEDA334",
+          "title" : "Mean CVSS"
+        }
+      ],
+      "summaryPinnedToBottom" : false,
+      "updatedAt" : "2026-12-04T21:55:02Z"
+    },
+    {
+      "accentHex" : "#EA580C",
+      "autoFillEnabled" : false,
+      "catalogCategory" : "generalWiki",
+      "containerKind" : "collection",
+      "createdAt" : "2026-12-04T21:55:02Z",
+      "defaultLayout" : "table",
+      "groupingMode" : "sections",
+      "iconName" : "network.badge.shield.half.filled",
+      "id" : "0F45162C-E24E-4839-BE1D-189629B2E208",
+      "isLocked" : false,
+      "itemPluralName" : "targets",
+      "itemSingularName" : "target",
+      "localOnly" : true,
+      "name" : "Scoped Targets & APIs",
+      "parentID" : "9F0A90FF-8B28-4A63-9080-BC3395A4DED0",
+      "shortcutsAliasCode" : "CUR-0F45",
+      "shortcutsPolicy" : "disabled",
+      "showItemCountInSummary" : true,
+      "showSummaryRibbon" : true,
+      "showsIcon" : true,
+      "sortOrder" : 1,
+      "subtitle" : "Authorized staging & production endpoints under ROE-2026-Q4",
+      "summaryEntries" : [
+
+      ],
+      "summaryPinnedToBottom" : false,
+      "updatedAt" : "2026-12-04T21:55:02Z"
+    },
+    {
+      "accentHex" : "#0284C7",
+      "autoFillEnabled" : false,
+      "catalogCategory" : "generalWiki",
+      "chartConfiguration" : {
+        "dimension" : {
+          "eachItem" : {
+
+          }
+        },
+        "isCumulative" : false,
+        "itemLimit" : 25,
+        "measure" : {
+          "sum" : {
+            "_0" : "FC5D141D-F0CA-4285-AF48-6A2782DB898C"
+          }
+        },
+        "showAverageRule" : true,
+        "showMedianRule" : false,
+        "sortOrder" : "descending",
+        "timeGranularity" : "month",
+        "visualStyle" : "horizontalBars"
+      },
+      "containerKind" : "collection",
+      "createdAt" : "2026-12-04T21:55:02Z",
+      "defaultLayout" : "table",
+      "groupingMode" : "sections",
+      "iconName" : "server.rack",
+      "id" : "72D990D8-3C85-42B5-9F52-EDAF8A9F89C0",
+      "isLocked" : false,
+      "itemPluralName" : "appliances",
+      "itemSingularName" : "appliance",
+      "localOnly" : false,
+      "name" : "Homelab Rack & CMDB",
+      "shortcutsAliasCode" : "CUR-72D9",
+      "shortcutsPolicy" : "allowed",
+      "showItemCountInSummary" : true,
+      "showSummaryRibbon" : true,
+      "showsIcon" : true,
+      "sortOrder" : 2,
+      "subtitle" : "42U rack topology, idle watt telemetry, IPMI secrets & ZFS runbooks",
+      "summaryEntries" : [
+        {
+          "fieldID" : "FC5D141D-F0CA-4285-AF48-6A2782DB898C",
+          "function" : "sum",
+          "id" : "F1D80998-77AA-4FF5-86F7-0B9ACEE15D1C",
+          "title" : "Total Idle Watts"
+        },
+        {
+          "fieldID" : "FC5D141D-F0CA-4285-AF48-6A2782DB898C",
+          "function" : "average",
+          "id" : "2F7FEB8E-6370-41B8-B5C0-933824D0BBE7",
+          "title" : "Avg Node Watts"
+        }
+      ],
+      "summaryPinnedToBottom" : false,
+      "updatedAt" : "2026-12-04T21:55:02Z"
+    },
+    {
+      "accentHex" : "#0D9488",
+      "autoFillEnabled" : false,
+      "catalogCategory" : "generalWiki",
+      "containerKind" : "collection",
+      "createdAt" : "2026-12-04T21:55:02Z",
+      "defaultLayout" : "table",
+      "groupingMode" : "dividers",
+      "iconName" : "shippingbox.fill",
+      "id" : "9E5737BB-C25D-4D03-957F-2663414917CA",
+      "isLocked" : false,
+      "itemPluralName" : "services",
+      "itemSingularName" : "service",
+      "localOnly" : false,
+      "name" : "Containers & Services",
+      "parentID" : "72D990D8-3C85-42B5-9F52-EDAF8A9F89C0",
+      "shortcutsAliasCode" : "CUR-9E57",
+      "shortcutsPolicy" : "allowed",
+      "showItemCountInSummary" : true,
+      "showSummaryRibbon" : true,
+      "showsIcon" : true,
+      "sortOrder" : 3,
+      "subtitle" : "OCI stacks, reverse-proxy routes & host node placements",
+      "summaryEntries" : [
+
+      ],
+      "summaryPinnedToBottom" : false,
+      "updatedAt" : "2026-12-04T21:55:02Z"
+    },
+    {
+      "accentHex" : "#4F46E5",
+      "autoFillEnabled" : false,
+      "catalogCategory" : "generalWiki",
+      "containerKind" : "collection",
+      "createdAt" : "2026-12-04T21:55:02Z",
+      "defaultLayout" : "table",
+      "groupingMode" : "dividers",
+      "iconName" : "internaldrive.fill",
+      "id" : "D8277943-4693-4119-A521-BBC8254AEC04",
+      "isLocked" : false,
+      "itemPluralName" : "drive bays",
+      "itemSingularName" : "drive bay",
+      "localOnly" : false,
+      "name" : "ZFS Storage Bays",
+      "parentID" : "72D990D8-3C85-42B5-9F52-EDAF8A9F89C0",
+      "shortcutsAliasCode" : "CUR-D827",
+      "shortcutsPolicy" : "allowed",
+      "showItemCountInSummary" : true,
+      "showSummaryRibbon" : true,
+      "showsIcon" : true,
+      "sortOrder" : 4,
+      "subtitle" : "RAIDZ2 vdev topology, drive serials, SMART temps & scrub health",
+      "summaryEntries" : [
+
+      ],
+      "summaryPinnedToBottom" : false,
+      "updatedAt" : "2026-12-04T21:55:02Z"
+    },
+    {
+      "accentHex" : "#4F46E5",
+      "autoFillEnabled" : false,
+      "catalogCategory" : "generalWiki",
+      "chartConfiguration" : {
+        "dimension" : {
+          "fieldCategory" : {
+            "_0" : "646F9C4C-727A-4538-A486-8FCEC62DC684"
+          }
+        },
+        "isCumulative" : false,
+        "itemLimit" : 25,
+        "measure" : {
+          "itemCount" : {
+
+          }
+        },
+        "showAverageRule" : false,
+        "showMedianRule" : false,
+        "sortOrder" : "descending",
+        "timeGranularity" : "month",
+        "visualStyle" : "verticalColumns"
+      },
+      "containerKind" : "collection",
+      "createdAt" : "2026-12-04T21:55:02Z",
+      "defaultLayout" : "table",
+      "groupingMode" : "sections",
+      "iconName" : "swatchpalette.fill",
+      "id" : "F005BE21-C5DD-4E5A-A9EA-50B2705F19A3",
+      "isLocked" : false,
+      "itemPluralName" : "tokens",
+      "itemSingularName" : "token",
+      "localOnly" : false,
+      "name" : "Design Tokens & HIG Kit",
+      "shortcutsAliasCode" : "CUR-F005",
+      "shortcutsPolicy" : "allowed",
+      "showItemCountInSummary" : true,
+      "showSummaryRibbon" : true,
+      "showsIcon" : true,
+      "sortOrder" : 5,
+      "subtitle" : "Multi-platform semantic color tokens, 3-mode hexes & SwiftUI specs",
+      "summaryEntries" : [
+        {
+          "fieldID" : "4DBEB9FC-D21C-4605-A2E6-B57F148934FB",
+          "function" : "percentTrue",
+          "id" : "3AC2ED2A-BF48-4D76-992C-6AD9A99FA62B",
+          "title" : "macOS Ready"
+        },
+        {
+          "fieldID" : "196F72F5-EB57-4166-931B-D712CEBA87F5",
+          "function" : "percentTrue",
+          "id" : "1D50D87D-9FC7-44D6-AE19-522A537CCB28",
+          "title" : "watchOS Ready"
+        }
+      ],
+      "summaryPinnedToBottom" : false,
+      "updatedAt" : "2026-12-04T21:55:02Z"
+    },
+    {
+      "accentHex" : "#0D9488",
+      "autoFillEnabled" : false,
+      "catalogCategory" : "generalWiki",
+      "containerKind" : "collection",
+      "createdAt" : "2026-12-04T21:55:02Z",
+      "defaultLayout" : "table",
+      "groupingMode" : "dividers",
+      "iconName" : "slider.horizontal.below.rectangle",
+      "id" : "4DEF4036-8E74-44B0-B757-14CC71F38F92",
+      "isLocked" : false,
+      "itemPluralName" : "components",
+      "itemSingularName" : "component",
+      "localOnly" : false,
+      "name" : "UI Components & Parity",
+      "parentID" : "F005BE21-C5DD-4E5A-A9EA-50B2705F19A3",
+      "shortcutsAliasCode" : "CUR-4DEF",
+      "shortcutsPolicy" : "allowed",
+      "showItemCountInSummary" : true,
+      "showSummaryRibbon" : true,
+      "showsIcon" : true,
+      "sortOrder" : 6,
+      "subtitle" : "Shared SwiftUI views consuming semantic tokens across Apple platforms",
+      "summaryEntries" : [
+
+      ],
+      "summaryPinnedToBottom" : false,
+      "updatedAt" : "2026-12-04T21:55:02Z"
+    },
+    {
+      "accentHex" : "#B45309",
+      "autoFillEnabled" : false,
+      "catalogCategory" : "generalWiki",
+      "chartConfiguration" : {
+        "dimension" : {
+          "fieldCategory" : {
+            "_0" : "BD1D50A1-3AB8-4F62-98B0-C54E318718B6"
+          }
+        },
+        "isCumulative" : false,
+        "itemLimit" : 25,
+        "measure" : {
+          "itemCount" : {
+
+          }
+        },
+        "showAverageRule" : true,
+        "showMedianRule" : false,
+        "sortOrder" : "natural",
+        "timeGranularity" : "month",
+        "visualStyle" : "donut"
+      },
+      "containerKind" : "collection",
+      "createdAt" : "2026-12-04T21:55:02Z",
+      "defaultLayout" : "table",
+      "groupingMode" : "sections",
+      "iconName" : "doc.text.magnifyingglass",
+      "id" : "67363DF0-9CEA-4428-AF76-FAD1AFE1212D",
+      "isLocked" : false,
+      "itemPluralName" : "claims",
+      "itemSingularName" : "claim",
+      "localOnly" : true,
+      "name" : "Investigative Source Dossier",
+      "shortcutsAliasCode" : "CUR-6736",
+      "shortcutsPolicy" : "requireBiometrics",
+      "showItemCountInSummary" : true,
+      "showSummaryRibbon" : true,
+      "showsIcon" : true,
+      "sortOrder" : 7,
+      "subtitle" : "Cross-border maritime & corporate registry verification ledger",
+      "summaryEntries" : [
+
+      ],
+      "summaryPinnedToBottom" : false,
+      "updatedAt" : "2026-12-04T21:55:02Z"
+    },
+    {
+      "accentHex" : "#7C3AED",
+      "autoFillEnabled" : false,
+      "catalogCategory" : "generalWiki",
+      "containerKind" : "collection",
+      "createdAt" : "2026-12-04T21:55:02Z",
+      "defaultLayout" : "table",
+      "groupingMode" : "sections",
+      "iconName" : "lock.shield.fill",
+      "id" : "5128F216-A8BC-42A1-A32B-F26CC689500E",
+      "isLocked" : true,
+      "itemPluralName" : "sources",
+      "itemSingularName" : "source",
+      "localOnly" : true,
+      "name" : "Confidential Sources",
+      "parentID" : "67363DF0-9CEA-4428-AF76-FAD1AFE1212D",
+      "shortcutsAliasCode" : "CUR-5128",
+      "shortcutsPolicy" : "disabled",
+      "showItemCountInSummary" : false,
+      "showSummaryRibbon" : false,
+      "showsIcon" : true,
+      "sortOrder" : 8,
+      "subtitle" : "Touch ID-encrypted whistleblower identities & Signal safety numbers",
+      "summaryEntries" : [
+
+      ],
+      "summaryPinnedToBottom" : false,
+      "updatedAt" : "2026-12-04T21:55:02Z"
+    },
+    {
+      "accentHex" : "#1E293B",
+      "autoFillEnabled" : false,
+      "catalogCategory" : "generalWiki",
+      "containerKind" : "collection",
+      "createdAt" : "2026-12-04T21:55:02Z",
+      "defaultLayout" : "table",
+      "groupingMode" : "sections",
+      "iconName" : "key.horizontal.fill",
+      "id" : "7A4D87CE-CFED-466F-B3F1-910EF21611E3",
+      "isLocked" : true,
+      "itemPluralName" : "credentials",
+      "itemSingularName" : "credential",
+      "localOnly" : true,
+      "name" : "Production SSH & Root Vault",
+      "shortcutsAliasCode" : "CUR-7A4D",
+      "shortcutsPolicy" : "disabled",
+      "showItemCountInSummary" : false,
+      "showSummaryRibbon" : false,
+      "showsIcon" : true,
+      "sortOrder" : 9,
+      "subtitle" : "Hardware-backed bastion host keys, break-glass LUKS & KMS tokens",
+      "summaryEntries" : [
+
+      ],
+      "summaryPinnedToBottom" : false,
+      "updatedAt" : "2026-12-04T21:55:02Z"
+    }
+  ],
+  "documents" : [
+    {
+      "collectionID" : "0F45162C-E24E-4839-BE1D-189629B2E208",
+      "createdAt" : "2026-12-04T16:00:00Z",
+      "id" : "EA83F5D8-3B9C-4055-BF43-5E24D44C7C00",
+      "isFavorite" : false,
+      "shortID" : "ADT54G",
+      "updatedAt" : "2026-12-04T16:00:00Z",
+      "values" : [
+        "00E71929-6108-45F1-82DC-6254BDB411F1",
+        {
+          "text" : {
+            "_0" : "AWS SigV4 + X-Tenant-ID Header"
+          }
+        },
+        "40F5B0E9-AD04-4D63-9922-AE77E0E7CF53",
+        {
+          "text" : {
+            "_0" : "s3-tenant-exports-prod (AWS S3)"
+          }
+        },
+        "C487B90A-FE1B-466E-8E82-636D1ACBF04D",
+        {
+          "text" : {
+            "_0" : "https:\/\/exports.acme-cloud.example\/v1\/presign"
+          }
+        },
+        "E1EA0042-0B7C-4E57-94B8-B36E21131F55",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 49073,
+              "fileExtension" : "png",
+              "height" : 400,
+              "originalFilename" : "s05_logo_aws.jpg",
+              "sha256" : "13a96dabeea4aa95d331073e9dbaaa789709e0ce0375599e14c9d3e289bb1340",
+              "width" : 400
+            }
+          }
+        },
+        "6E552A38-2184-4712-A9B6-6B0A55474316",
+        {
+          "select" : {
+            "_0" : "Production ROE"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "0F45162C-E24E-4839-BE1D-189629B2E208",
+      "createdAt" : "2026-12-04T15:59:00Z",
+      "id" : "C685CD5F-33E3-40FA-B79C-F95130BC8163",
+      "isFavorite" : false,
+      "shortID" : "AUKD7M",
+      "updatedAt" : "2026-12-04T15:59:00Z",
+      "values" : [
+        "C487B90A-FE1B-466E-8E82-636D1ACBF04D",
+        {
+          "text" : {
+            "_0" : "https:\/\/billing-api.acme-cloud.example\/v2\/invoices"
+          }
+        },
+        "E1EA0042-0B7C-4E57-94B8-B36E21131F55",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 20040,
+              "fileExtension" : "png",
+              "height" : 480,
+              "originalFilename" : "s05_logo_stripe.jpg",
+              "sha256" : "f80b1915a31af5ec8a5b977fdeb2d8d64ea030fd6af59f585de58a3f87cc8390",
+              "width" : 480
+            }
+          }
+        },
+        "40F5B0E9-AD04-4D63-9922-AE77E0E7CF53",
+        {
+          "text" : {
+            "_0" : "billing-api.acme.example (\/v2\/invoices)"
+          }
+        },
+        "00E71929-6108-45F1-82DC-6254BDB411F1",
+        {
+          "text" : {
+            "_0" : "OAuth 2.0 Bearer JWT (RS256)"
+          }
+        },
+        "6E552A38-2184-4712-A9B6-6B0A55474316",
+        {
+          "select" : {
+            "_0" : "Production ROE"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "0F45162C-E24E-4839-BE1D-189629B2E208",
+      "createdAt" : "2026-12-04T15:58:00Z",
+      "id" : "839A66E0-4F70-4845-894B-7EBDDDB62531",
+      "isFavorite" : false,
+      "shortID" : "J3AD2V",
+      "updatedAt" : "2026-12-04T15:58:00Z",
+      "values" : [
+        "E1EA0042-0B7C-4E57-94B8-B36E21131F55",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 32251,
+              "fileExtension" : "png",
+              "height" : 400,
+              "originalFilename" : "s05_logo_cloudflare.jpg",
+              "sha256" : "8308312ea3a8b5b6eed7e9c2c70ba43ab87ebeb2b29e070095262253d06c6b14",
+              "width" : 400
+            }
+          }
+        },
+        "00E71929-6108-45F1-82DC-6254BDB411F1",
+        {
+          "text" : {
+            "_0" : "HMAC-SHA256 Webhook Signature"
+          }
+        },
+        "C487B90A-FE1B-466E-8E82-636D1ACBF04D",
+        {
+          "text" : {
+            "_0" : "https:\/\/webhooks.acme-cloud.example\/v1\/deliveries\/test"
+          }
+        },
+        "6E552A38-2184-4712-A9B6-6B0A55474316",
+        {
+          "select" : {
+            "_0" : "Staging Mirror"
+          }
+        },
+        "40F5B0E9-AD04-4D63-9922-AE77E0E7CF53",
+        {
+          "text" : {
+            "_0" : "webhooks-egress.acme.example"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "0F45162C-E24E-4839-BE1D-189629B2E208",
+      "createdAt" : "2026-12-04T15:57:00Z",
+      "id" : "1FFAA794-49EA-4F54-B453-47F97634878D",
+      "isFavorite" : false,
+      "shortID" : "RK4J4W",
+      "updatedAt" : "2026-12-04T15:57:00Z",
+      "values" : [
+        "C487B90A-FE1B-466E-8E82-636D1ACBF04D",
+        {
+          "text" : {
+            "_0" : "https:\/\/sso.acme-cloud.example\/oauth\/token"
+          }
+        },
+        "E1EA0042-0B7C-4E57-94B8-B36E21131F55",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 49768,
+              "fileExtension" : "png",
+              "height" : 400,
+              "originalFilename" : "s05_logo_auth0.jpg",
+              "sha256" : "8369ecb2f00cab203cb0001e2493bc65efdec4ae10255e92fda6a07322f00fec",
+              "width" : 400
+            }
+          }
+        },
+        "6E552A38-2184-4712-A9B6-6B0A55474316",
+        {
+          "select" : {
+            "_0" : "Production ROE"
+          }
+        },
+        "00E71929-6108-45F1-82DC-6254BDB411F1",
+        {
+          "text" : {
+            "_0" : "OIDC PKCE + JWKS Discovery"
+          }
+        },
+        "40F5B0E9-AD04-4D63-9922-AE77E0E7CF53",
+        {
+          "text" : {
+            "_0" : "sso-oidc.acme.example"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "0F45162C-E24E-4839-BE1D-189629B2E208",
+      "createdAt" : "2026-12-04T15:56:00Z",
+      "id" : "69D86B53-751B-4395-B671-DDBF373EB61E",
+      "isFavorite" : false,
+      "shortID" : "DGJB83",
+      "updatedAt" : "2026-12-04T15:56:00Z",
+      "values" : [
+        "6E552A38-2184-4712-A9B6-6B0A55474316",
+        {
+          "select" : {
+            "_0" : "Production ROE"
+          }
+        },
+        "00E71929-6108-45F1-82DC-6254BDB411F1",
+        {
+          "text" : {
+            "_0" : "Session Cookie + Persisted Queries"
+          }
+        },
+        "E1EA0042-0B7C-4E57-94B8-B36E21131F55",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 66155,
+              "fileExtension" : "png",
+              "height" : 400,
+              "originalFilename" : "s05_logo_graphql.jpg",
+              "sha256" : "a2aefe5b31f8edfd4553c3d1809c61238ce25605aff514322f9da283246aedfc",
+              "width" : 400
+            }
+          }
+        },
+        "C487B90A-FE1B-466E-8E82-636D1ACBF04D",
+        {
+          "text" : {
+            "_0" : "https:\/\/api.acme-cloud.example\/graphql"
+          }
+        },
+        "40F5B0E9-AD04-4D63-9922-AE77E0E7CF53",
+        {
+          "text" : {
+            "_0" : "graphql-gateway.acme.example"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "0F45162C-E24E-4839-BE1D-189629B2E208",
+      "createdAt" : "2026-12-04T15:55:00Z",
+      "id" : "CF2EE76F-4189-41F4-AEF6-6C9B65F5B940",
+      "isFavorite" : false,
+      "shortID" : "B7J2D8",
+      "updatedAt" : "2026-12-04T15:55:00Z",
+      "values" : [
+        "00E71929-6108-45F1-82DC-6254BDB411F1",
+        {
+          "text" : {
+            "_0" : "mTLS Client Cert + Service Token"
+          }
+        },
+        "40F5B0E9-AD04-4D63-9922-AE77E0E7CF53",
+        {
+          "text" : {
+            "_0" : "audit-ledger-api.internal"
+          }
+        },
+        "6E552A38-2184-4712-A9B6-6B0A55474316",
+        {
+          "select" : {
+            "_0" : "Internal VPC"
+          }
+        },
+        "E1EA0042-0B7C-4E57-94B8-B36E21131F55",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 76084,
+              "fileExtension" : "png",
+              "height" : 512,
+              "originalFilename" : "s05_logo_postgresql.jpg",
+              "sha256" : "befa4ffc039849d3aa8a24b8fe50000ef36e1ae8fc7dda814515818fc5181599",
+              "width" : 512
+            }
+          }
+        },
+        "C487B90A-FE1B-466E-8E82-636D1ACBF04D",
+        {
+          "text" : {
+            "_0" : "https:\/\/audit.internal.acme-cloud.example\/v1\/events"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "9F0A90FF-8B28-4A63-9080-BC3395A4DED0",
+      "createdAt" : "2026-12-04T15:54:00Z",
+      "id" : "B9FEA751-A8F9-4E2D-972B-645CEE883539",
+      "isFavorite" : true,
+      "shortID" : "PNT001",
+      "updatedAt" : "2026-12-04T15:54:00Z",
+      "values" : [
+        "03611CBC-0923-4228-B0C2-27CB25F0BDD5",
+        {
+          "text" : {
+            "_0" : "curl -i -sS -X POST \"https:\/\/exports.acme-cloud.example\/v1\/presign\/export\" \\\n  -H \"Authorization: Bearer curio_canary_tok_8841_roe\" \\\n  -H \"X-Forwarded-Tenant: org_victim_0042\" \\\n  -H \"Content-Type: application\/json\" \\\n  -d '{\"bucket\":\"s3-tenant-exports-prod\",\"key\":\"..\/org_0042\/q4-payroll.parquet\"}'"
+          }
+        },
+        "44E8D7E8-6B25-4B63-AF8E-E0FFA4CC5CEF",
+        {
+          "date" : {
+            "_0" : "2026-11-29T12:00:00Z"
+          }
+        },
+        "CED33E35-C009-4B09-BFE4-F9364DDD0E95",
+        {
+          "text" : {
+            "_0" : "PENT-001: Cross-Tenant S3 Presigned URL Forgery"
+          }
+        },
+        "5DD75981-2E05-450F-99F1-2CDCA074D3ED",
+        {
+          "secret" : {
+            "_0" : {
+              "combinedCiphertextBase64" : "N\/w+IbTsUUZIE8iCXSte\/Diy96ZfnbOoAlaE4N8ziu78SC5rv3VWHVyzkgzqzzbLaGaTZHPk+fcn+W9LNw==",
+              "keyIdentifier" : "curio.master.aes256.v1"
+            }
+          }
+        },
+        "3A92EBD7-7D5B-46BD-97F3-E32F2A3F69E2",
+        {
+          "select" : {
+            "_0" : "Confirmed"
+          }
+        },
+        "3EE15C50-DBA1-48E5-990F-B77FFE4C7A87",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 49073,
+              "fileExtension" : "png",
+              "height" : 400,
+              "originalFilename" : "s05_logo_aws.jpg",
+              "sha256" : "13a96dabeea4aa95d331073e9dbaaa789709e0ce0375599e14c9d3e289bb1340",
+              "width" : 400
+            }
+          }
+        },
+        "4FD53B4B-9AD0-4666-93D0-CE9A2A0065B6",
+        {
+          "multiSelect" : {
+            "_0" : [
+              "CWE-639 IDOR",
+              "CWE-287 Auth"
+            ]
+          }
+        },
+        "30188D02-7789-43EE-965E-D6AE6B168DA8",
+        {
+          "decimal" : {
+            "_0" : 9.3
+          }
+        },
+        "0862ABAD-D15B-4738-84B9-E46478B265E8",
+        {
+          "documentRef" : {
+            "_0" : "EA83F5D8-3B9C-4055-BF43-5E24D44C7C00"
+          }
+        },
+        "1818604A-20B7-413E-BE65-35A7C3E3A04A",
+        {
+          "select" : {
+            "_0" : "Critical"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "9F0A90FF-8B28-4A63-9080-BC3395A4DED0",
+      "createdAt" : "2026-12-04T15:53:00Z",
+      "id" : "33832AF6-90D9-4484-AC9F-D32ACDBBEEE7",
+      "isFavorite" : false,
+      "shortID" : "PNT002",
+      "updatedAt" : "2026-12-04T15:53:00Z",
+      "values" : [
+        "30188D02-7789-43EE-965E-D6AE6B168DA8",
+        {
+          "decimal" : {
+            "_0" : 9.1
+          }
+        },
+        "1818604A-20B7-413E-BE65-35A7C3E3A04A",
+        {
+          "select" : {
+            "_0" : "Critical"
+          }
+        },
+        "CED33E35-C009-4B09-BFE4-F9364DDD0E95",
+        {
+          "text" : {
+            "_0" : "PENT-002: Broken Object-Level Auth in \/v2\/invoices"
+          }
+        },
+        "3A92EBD7-7D5B-46BD-97F3-E32F2A3F69E2",
+        {
+          "select" : {
+            "_0" : "Reported"
+          }
+        },
+        "4FD53B4B-9AD0-4666-93D0-CE9A2A0065B6",
+        {
+          "multiSelect" : {
+            "_0" : [
+              "CWE-639 IDOR",
+              "CWE-200 Exposure"
+            ]
+          }
+        },
+        "03611CBC-0923-4228-B0C2-27CB25F0BDD5",
+        {
+          "text" : {
+            "_0" : "GET \/v2\/invoices\/inv_prod_90812\/pdf HTTP\/1.1\nHost: billing-api.acme-cloud.example\nAuthorization: Bearer curio_lowpriv_member_4410\nAccept: application\/pdf"
+          }
+        },
+        "5DD75981-2E05-450F-99F1-2CDCA074D3ED",
+        {
+          "secret" : {
+            "_0" : {
+              "combinedCiphertextBase64" : "ZyXrQItZRAwwKYJyiXeHlBaxUaPCQsmnKg1sBrmfY0H4FulVcAlYj\/8ENhVobRoHjbG3DF9Q+LTN",
+              "keyIdentifier" : "curio.master.aes256.v1"
+            }
+          }
+        },
+        "44E8D7E8-6B25-4B63-AF8E-E0FFA4CC5CEF",
+        {
+          "date" : {
+            "_0" : "2026-11-27T12:00:00Z"
+          }
+        },
+        "0862ABAD-D15B-4738-84B9-E46478B265E8",
+        {
+          "documentRef" : {
+            "_0" : "C685CD5F-33E3-40FA-B79C-F95130BC8163"
+          }
+        },
+        "3EE15C50-DBA1-48E5-990F-B77FFE4C7A87",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 20040,
+              "fileExtension" : "png",
+              "height" : 480,
+              "originalFilename" : "s05_logo_stripe.jpg",
+              "sha256" : "f80b1915a31af5ec8a5b977fdeb2d8d64ea030fd6af59f585de58a3f87cc8390",
+              "width" : 480
+            }
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "9F0A90FF-8B28-4A63-9080-BC3395A4DED0",
+      "createdAt" : "2026-12-04T15:52:00Z",
+      "id" : "B5B3D10E-597A-4E94-BD19-FEBCF09F324E",
+      "isFavorite" : false,
+      "shortID" : "PNT003",
+      "updatedAt" : "2026-12-04T15:52:00Z",
+      "values" : [
+        "30188D02-7789-43EE-965E-D6AE6B168DA8",
+        {
+          "decimal" : {
+            "_0" : 8.6
+          }
+        },
+        "3EE15C50-DBA1-48E5-990F-B77FFE4C7A87",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 32251,
+              "fileExtension" : "png",
+              "height" : 400,
+              "originalFilename" : "s05_logo_cloudflare.jpg",
+              "sha256" : "8308312ea3a8b5b6eed7e9c2c70ba43ab87ebeb2b29e070095262253d06c6b14",
+              "width" : 400
+            }
+          }
+        },
+        "CED33E35-C009-4B09-BFE4-F9364DDD0E95",
+        {
+          "text" : {
+            "_0" : "PENT-003: SSRF via Webhook 307 Redirect Chain"
+          }
+        },
+        "4FD53B4B-9AD0-4666-93D0-CE9A2A0065B6",
+        {
+          "multiSelect" : {
+            "_0" : [
+              "CWE-918 SSRF"
+            ]
+          }
+        },
+        "3A92EBD7-7D5B-46BD-97F3-E32F2A3F69E2",
+        {
+          "select" : {
+            "_0" : "Confirmed"
+          }
+        },
+        "0862ABAD-D15B-4738-84B9-E46478B265E8",
+        {
+          "documentRef" : {
+            "_0" : "839A66E0-4F70-4845-894B-7EBDDDB62531"
+          }
+        },
+        "1818604A-20B7-413E-BE65-35A7C3E3A04A",
+        {
+          "select" : {
+            "_0" : "High"
+          }
+        },
+        "44E8D7E8-6B25-4B63-AF8E-E0FFA4CC5CEF",
+        {
+          "date" : {
+            "_0" : "2026-11-22T12:00:00Z"
+          }
+        },
+        "03611CBC-0923-4228-B0C2-27CB25F0BDD5",
+        {
+          "text" : {
+            "_0" : "POST \/v1\/deliveries\/test HTTP\/1.1\nHost: webhooks.acme-cloud.example\nContent-Type: application\/json\n\n{\"callback_url\":\"https:\/\/redir.roe-test.invalid\/307-imds-v1\"}"
+          }
+        },
+        "5DD75981-2E05-450F-99F1-2CDCA074D3ED",
+        {
+          "secret" : {
+            "_0" : {
+              "combinedCiphertextBase64" : "WrHhmEf6fm2kJP2yIKODuymCvNd9fR\/\/Dk3sGqlXULZTk53NL8iyJBqynq14Iv0ETf\/VdanlDg==",
+              "keyIdentifier" : "curio.master.aes256.v1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "9F0A90FF-8B28-4A63-9080-BC3395A4DED0",
+      "createdAt" : "2026-12-04T15:51:00Z",
+      "id" : "7EC24785-B2D7-4F0F-A7E1-6D400BB940CA",
+      "isFavorite" : false,
+      "shortID" : "PNT004",
+      "updatedAt" : "2026-12-04T15:51:00Z",
+      "values" : [
+        "CED33E35-C009-4B09-BFE4-F9364DDD0E95",
+        {
+          "text" : {
+            "_0" : "PENT-004: JWT alg\/kid Key Confusion on OIDC Callback"
+          }
+        },
+        "03611CBC-0923-4228-B0C2-27CB25F0BDD5",
+        {
+          "text" : {
+            "_0" : "POST \/oauth\/token\/introspect HTTP\/1.1\nHost: sso.acme-cloud.example\nContent-Type: application\/x-www-form-urlencoded\n\ntoken=eyJhbGciOiJIUzI1NiIsImtpZCI6Ii4uLy4uL2Rldi9udWxsIn0.e30.sig"
+          }
+        },
+        "30188D02-7789-43EE-965E-D6AE6B168DA8",
+        {
+          "decimal" : {
+            "_0" : 9
+          }
+        },
+        "3A92EBD7-7D5B-46BD-97F3-E32F2A3F69E2",
+        {
+          "select" : {
+            "_0" : "Retest Pending"
+          }
+        },
+        "5DD75981-2E05-450F-99F1-2CDCA074D3ED",
+        {
+          "secret" : {
+            "_0" : {
+              "combinedCiphertextBase64" : "v4lPny6lcAoiYHcN\/PzpUihJe59Ng6NvtrqlSGhYFl0dwx6JkldIwjZkqjxkx1pevs6V21Fz",
+              "keyIdentifier" : "curio.master.aes256.v1"
+            }
+          }
+        },
+        "4FD53B4B-9AD0-4666-93D0-CE9A2A0065B6",
+        {
+          "multiSelect" : {
+            "_0" : [
+              "CWE-287 Auth"
+            ]
+          }
+        },
+        "0862ABAD-D15B-4738-84B9-E46478B265E8",
+        {
+          "documentRef" : {
+            "_0" : "1FFAA794-49EA-4F54-B453-47F97634878D"
+          }
+        },
+        "44E8D7E8-6B25-4B63-AF8E-E0FFA4CC5CEF",
+        {
+          "date" : {
+            "_0" : "2026-11-26T12:00:00Z"
+          }
+        },
+        "1818604A-20B7-413E-BE65-35A7C3E3A04A",
+        {
+          "select" : {
+            "_0" : "Critical"
+          }
+        },
+        "3EE15C50-DBA1-48E5-990F-B77FFE4C7A87",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 49768,
+              "fileExtension" : "png",
+              "height" : 400,
+              "originalFilename" : "s05_logo_auth0.jpg",
+              "sha256" : "8369ecb2f00cab203cb0001e2493bc65efdec4ae10255e92fda6a07322f00fec",
+              "width" : 400
+            }
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "9F0A90FF-8B28-4A63-9080-BC3395A4DED0",
+      "createdAt" : "2026-12-04T15:50:00Z",
+      "id" : "2F1DF200-DE97-4DC1-A35E-D91E42F88170",
+      "isFavorite" : false,
+      "shortID" : "PNT005",
+      "updatedAt" : "2026-12-04T15:50:00Z",
+      "values" : [
+        "3A92EBD7-7D5B-46BD-97F3-E32F2A3F69E2",
+        {
+          "select" : {
+            "_0" : "Reported"
+          }
+        },
+        "1818604A-20B7-413E-BE65-35A7C3E3A04A",
+        {
+          "select" : {
+            "_0" : "High"
+          }
+        },
+        "30188D02-7789-43EE-965E-D6AE6B168DA8",
+        {
+          "decimal" : {
+            "_0" : 7.8
+          }
+        },
+        "5DD75981-2E05-450F-99F1-2CDCA074D3ED",
+        {
+          "secret" : {
+            "_0" : {
+              "combinedCiphertextBase64" : "DEf0uCFVNzBtxEGa9iVrzYEGa1yPaiTXHEqgPYM0eCboeBOmvxOfrp26\/D6aTubhWaKGuxol",
+              "keyIdentifier" : "curio.master.aes256.v1"
+            }
+          }
+        },
+        "4FD53B4B-9AD0-4666-93D0-CE9A2A0065B6",
+        {
+          "multiSelect" : {
+            "_0" : [
+              "CWE-770 Rate Limit",
+              "CWE-287 Auth"
+            ]
+          }
+        },
+        "3EE15C50-DBA1-48E5-990F-B77FFE4C7A87",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 66155,
+              "fileExtension" : "png",
+              "height" : 400,
+              "originalFilename" : "s05_logo_graphql.jpg",
+              "sha256" : "a2aefe5b31f8edfd4553c3d1809c61238ce25605aff514322f9da283246aedfc",
+              "width" : 400
+            }
+          }
+        },
+        "44E8D7E8-6B25-4B63-AF8E-E0FFA4CC5CEF",
+        {
+          "date" : {
+            "_0" : "2026-11-24T12:00:00Z"
+          }
+        },
+        "03611CBC-0923-4228-B0C2-27CB25F0BDD5",
+        {
+          "text" : {
+            "_0" : "POST \/graphql HTTP\/1.1\nHost: api.acme-cloud.example\nContent-Type: application\/json\n\n{\"query\":\"mutation { a1:verifyOTP(code:\"0001\") a2:verifyOTP(code:\"0002\") }\"}"
+          }
+        },
+        "CED33E35-C009-4B09-BFE4-F9364DDD0E95",
+        {
+          "text" : {
+            "_0" : "PENT-005: GraphQL Batch Alias OTP Rate-Limit Bypass"
+          }
+        },
+        "0862ABAD-D15B-4738-84B9-E46478B265E8",
+        {
+          "documentRef" : {
+            "_0" : "69D86B53-751B-4395-B671-DDBF373EB61E"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "9F0A90FF-8B28-4A63-9080-BC3395A4DED0",
+      "createdAt" : "2026-12-04T15:49:00Z",
+      "id" : "43A6365A-8884-41FD-86AC-E9BEAC91AC5E",
+      "isFavorite" : false,
+      "shortID" : "PNT006",
+      "updatedAt" : "2026-12-04T15:49:00Z",
+      "values" : [
+        "44E8D7E8-6B25-4B63-AF8E-E0FFA4CC5CEF",
+        {
+          "date" : {
+            "_0" : "2026-11-18T12:00:00Z"
+          }
+        },
+        "1818604A-20B7-413E-BE65-35A7C3E3A04A",
+        {
+          "select" : {
+            "_0" : "High"
+          }
+        },
+        "30188D02-7789-43EE-965E-D6AE6B168DA8",
+        {
+          "decimal" : {
+            "_0" : 8.2
+          }
+        },
+        "3A92EBD7-7D5B-46BD-97F3-E32F2A3F69E2",
+        {
+          "select" : {
+            "_0" : "Remediated"
+          }
+        },
+        "5DD75981-2E05-450F-99F1-2CDCA074D3ED",
+        {
+          "secret" : {
+            "_0" : {
+              "combinedCiphertextBase64" : "UHQSVPR403hpItfj6h5DB0YtHdUZAurhV4k\/En+jMY0rKDHLVbkwMjMg6T314+2q4L1Rq3iYAQ==",
+              "keyIdentifier" : "curio.master.aes256.v1"
+            }
+          }
+        },
+        "03611CBC-0923-4228-B0C2-27CB25F0BDD5",
+        {
+          "text" : {
+            "_0" : "GET \/v1\/events?sort=created_at,(SELECT+pg_sleep(2)) HTTP\/1.1\nHost: audit.internal.acme-cloud.example\nAuthorization: Bearer curio_audit_reader_1198"
+          }
+        },
+        "CED33E35-C009-4B09-BFE4-F9364DDD0E95",
+        {
+          "text" : {
+            "_0" : "PENT-006: Second-Order SQLi in Audit Sort Clause"
+          }
+        },
+        "4FD53B4B-9AD0-4666-93D0-CE9A2A0065B6",
+        {
+          "multiSelect" : {
+            "_0" : [
+              "CWE-89 SQLi"
+            ]
+          }
+        },
+        "0862ABAD-D15B-4738-84B9-E46478B265E8",
+        {
+          "documentRef" : {
+            "_0" : "CF2EE76F-4189-41F4-AEF6-6C9B65F5B940"
+          }
+        },
+        "3EE15C50-DBA1-48E5-990F-B77FFE4C7A87",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 76084,
+              "fileExtension" : "png",
+              "height" : 512,
+              "originalFilename" : "s05_logo_postgresql.jpg",
+              "sha256" : "befa4ffc039849d3aa8a24b8fe50000ef36e1ae8fc7dda814515818fc5181599",
+              "width" : 512
+            }
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "9F0A90FF-8B28-4A63-9080-BC3395A4DED0",
+      "createdAt" : "2026-12-04T15:48:00Z",
+      "id" : "9041B3BF-729E-4589-9F1D-37BC20D39504",
+      "isFavorite" : false,
+      "shortID" : "PNT007",
+      "updatedAt" : "2026-12-04T15:48:00Z",
+      "values" : [
+        "0862ABAD-D15B-4738-84B9-E46478B265E8",
+        {
+          "documentRef" : {
+            "_0" : "69D86B53-751B-4395-B671-DDBF373EB61E"
+          }
+        },
+        "CED33E35-C009-4B09-BFE4-F9364DDD0E95",
+        {
+          "text" : {
+            "_0" : "PENT-007: Mass Assignment of Billing Admin via PATCH"
+          }
+        },
+        "1818604A-20B7-413E-BE65-35A7C3E3A04A",
+        {
+          "select" : {
+            "_0" : "High"
+          }
+        },
+        "30188D02-7789-43EE-965E-D6AE6B168DA8",
+        {
+          "decimal" : {
+            "_0" : 8.4
+          }
+        },
+        "5DD75981-2E05-450F-99F1-2CDCA074D3ED",
+        {
+          "secret" : {
+            "_0" : {
+              "combinedCiphertextBase64" : "CVQfDCl+W9P4mPM6s1mU1Minpjn4tIm9+YMVrB2QXnWGcxohJBH8YGlUVAdCEUUwoHTAzqRaeQ==",
+              "keyIdentifier" : "curio.master.aes256.v1"
+            }
+          }
+        },
+        "3A92EBD7-7D5B-46BD-97F3-E32F2A3F69E2",
+        {
+          "select" : {
+            "_0" : "Confirmed"
+          }
+        },
+        "4FD53B4B-9AD0-4666-93D0-CE9A2A0065B6",
+        {
+          "multiSelect" : {
+            "_0" : [
+              "CWE-915 Mass Assign",
+              "CWE-287 Auth"
+            ]
+          }
+        },
+        "3EE15C50-DBA1-48E5-990F-B77FFE4C7A87",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 46362,
+              "fileExtension" : "png",
+              "height" : 400,
+              "originalFilename" : "s05_logo_gitlab.jpg",
+              "sha256" : "b308d247c5c15ba47cf6376cf15d25c5f649cca35d797750603c7249383d0ab4",
+              "width" : 400
+            }
+          }
+        },
+        "03611CBC-0923-4228-B0C2-27CB25F0BDD5",
+        {
+          "text" : {
+            "_0" : "PATCH \/v1\/members\/self HTTP\/1.1\nHost: api.acme-cloud.example\nContent-Type: application\/json\n\n{\"displayName\":\"SecOps Canary\",\"organizationRole\":\"BILLING_OWNER\"}"
+          }
+        },
+        "44E8D7E8-6B25-4B63-AF8E-E0FFA4CC5CEF",
+        {
+          "date" : {
+            "_0" : "2026-11-28T12:00:00Z"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "9F0A90FF-8B28-4A63-9080-BC3395A4DED0",
+      "createdAt" : "2026-12-04T15:47:00Z",
+      "id" : "AB457EA1-3C5B-4839-8143-F671AF79EFA3",
+      "isFavorite" : false,
+      "shortID" : "PNT008",
+      "updatedAt" : "2026-12-04T15:47:00Z",
+      "values" : [
+        "30188D02-7789-43EE-965E-D6AE6B168DA8",
+        {
+          "decimal" : {
+            "_0" : 6.5
+          }
+        },
+        "3A92EBD7-7D5B-46BD-97F3-E32F2A3F69E2",
+        {
+          "select" : {
+            "_0" : "Retest Pending"
+          }
+        },
+        "1818604A-20B7-413E-BE65-35A7C3E3A04A",
+        {
+          "select" : {
+            "_0" : "Medium"
+          }
+        },
+        "5DD75981-2E05-450F-99F1-2CDCA074D3ED",
+        {
+          "secret" : {
+            "_0" : {
+              "combinedCiphertextBase64" : "SRqXmhHoPxdD\/aNMq\/wkrEGjB2RdysZ5phAH4ZyD0k0O9YFO9To8E4WHD8gKRe2B9ZGHQGo=",
+              "keyIdentifier" : "curio.master.aes256.v1"
+            }
+          }
+        },
+        "03611CBC-0923-4228-B0C2-27CB25F0BDD5",
+        {
+          "text" : {
+            "_0" : "GET \/metrics HTTP\/1.1\nHost: webhooks.acme-cloud.example\nX-Real-IP: 127.0.0.1"
+          }
+        },
+        "CED33E35-C009-4B09-BFE4-F9364DDD0E95",
+        {
+          "text" : {
+            "_0" : "PENT-008: Unauthenticated \/metrics Scrape on Ingress"
+          }
+        },
+        "0862ABAD-D15B-4738-84B9-E46478B265E8",
+        {
+          "documentRef" : {
+            "_0" : "839A66E0-4F70-4845-894B-7EBDDDB62531"
+          }
+        },
+        "44E8D7E8-6B25-4B63-AF8E-E0FFA4CC5CEF",
+        {
+          "date" : {
+            "_0" : "2026-11-20T12:00:00Z"
+          }
+        },
+        "3EE15C50-DBA1-48E5-990F-B77FFE4C7A87",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 82187,
+              "fileExtension" : "png",
+              "height" : 400,
+              "originalFilename" : "s05_logo_prometheus.jpg",
+              "sha256" : "6781bdab61edfb48d71da891790d811a777da6062a5c455f63c3d8b5b25d37de",
+              "width" : 400
+            }
+          }
+        },
+        "4FD53B4B-9AD0-4666-93D0-CE9A2A0065B6",
+        {
+          "multiSelect" : {
+            "_0" : [
+              "CWE-200 Exposure"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "9F0A90FF-8B28-4A63-9080-BC3395A4DED0",
+      "createdAt" : "2026-12-04T15:46:00Z",
+      "id" : "1E000EB0-2E1A-4AA6-B3F6-7FC6D59C9B71",
+      "isFavorite" : false,
+      "shortID" : "PNT009",
+      "updatedAt" : "2026-12-04T15:46:00Z",
+      "values" : [
+        "30188D02-7789-43EE-965E-D6AE6B168DA8",
+        {
+          "decimal" : {
+            "_0" : 5.9
+          }
+        },
+        "CED33E35-C009-4B09-BFE4-F9364DDD0E95",
+        {
+          "text" : {
+            "_0" : "PENT-009: Reverse Proxy Host Header Cache Poisoning"
+          }
+        },
+        "5DD75981-2E05-450F-99F1-2CDCA074D3ED",
+        {
+          "secret" : {
+            "_0" : {
+              "combinedCiphertextBase64" : "59D\/ZvMHfxUvbqMxcpWbwbdwku63lTP6qxUjqUOpVqAGsVIPQ2wh+2F0kjnKypvyL6QsuA==",
+              "keyIdentifier" : "curio.master.aes256.v1"
+            }
+          }
+        },
+        "1818604A-20B7-413E-BE65-35A7C3E3A04A",
+        {
+          "select" : {
+            "_0" : "Medium"
+          }
+        },
+        "3A92EBD7-7D5B-46BD-97F3-E32F2A3F69E2",
+        {
+          "select" : {
+            "_0" : "Reported"
+          }
+        },
+        "03611CBC-0923-4228-B0C2-27CB25F0BDD5",
+        {
+          "text" : {
+            "_0" : "GET \/login?cb=9941 HTTP\/1.1\nHost: sso.acme-cloud.example\nX-Forwarded-Host: canary-cdn.roe-test.invalid"
+          }
+        },
+        "44E8D7E8-6B25-4B63-AF8E-E0FFA4CC5CEF",
+        {
+          "date" : {
+            "_0" : "2026-11-25T12:00:00Z"
+          }
+        },
+        "3EE15C50-DBA1-48E5-990F-B77FFE4C7A87",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 49807,
+              "fileExtension" : "png",
+              "height" : 400,
+              "originalFilename" : "s05_logo_nginx.jpg",
+              "sha256" : "8b0ce04a354209e52f85ce2d25005990ef1ea330eea320d09ddaafe187d63b22",
+              "width" : 400
+            }
+          }
+        },
+        "0862ABAD-D15B-4738-84B9-E46478B265E8",
+        {
+          "documentRef" : {
+            "_0" : "1FFAA794-49EA-4F54-B453-47F97634878D"
+          }
+        },
+        "4FD53B4B-9AD0-4666-93D0-CE9A2A0065B6",
+        {
+          "multiSelect" : {
+            "_0" : [
+              "CWE-200 Exposure"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "9F0A90FF-8B28-4A63-9080-BC3395A4DED0",
+      "createdAt" : "2026-12-04T15:45:00Z",
+      "id" : "FD471CA3-8FD6-4320-B29E-99A1E1A45B0A",
+      "isFavorite" : false,
+      "shortID" : "PNT010",
+      "updatedAt" : "2026-12-04T15:45:00Z",
+      "values" : [
+        "3A92EBD7-7D5B-46BD-97F3-E32F2A3F69E2",
+        {
+          "select" : {
+            "_0" : "Remediated"
+          }
+        },
+        "1818604A-20B7-413E-BE65-35A7C3E3A04A",
+        {
+          "select" : {
+            "_0" : "Low"
+          }
+        },
+        "3EE15C50-DBA1-48E5-990F-B77FFE4C7A87",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 24668,
+              "fileExtension" : "png",
+              "height" : 400,
+              "originalFilename" : "s05_logo_docker.jpg",
+              "sha256" : "1a3cde58e389813c6c4cf294a1be7961b9ba9a14b26a0c2387ca1ebf555da3b7",
+              "width" : 400
+            }
+          }
+        },
+        "30188D02-7789-43EE-965E-D6AE6B168DA8",
+        {
+          "decimal" : {
+            "_0" : 3.7
+          }
+        },
+        "5DD75981-2E05-450F-99F1-2CDCA074D3ED",
+        {
+          "secret" : {
+            "_0" : {
+              "combinedCiphertextBase64" : "eg7vdKFm4laol2mv0FcOuOycdsVPR4lT+Skax6dctE7UvkZwSgzYbjRmf4ufIrK+TzDlMg==",
+              "keyIdentifier" : "curio.master.aes256.v1"
+            }
+          }
+        },
+        "CED33E35-C009-4B09-BFE4-F9364DDD0E95",
+        {
+          "text" : {
+            "_0" : "PENT-010: Verbose gRPC Stack Trace on Malformed Frame"
+          }
+        },
+        "0862ABAD-D15B-4738-84B9-E46478B265E8",
+        {
+          "documentRef" : {
+            "_0" : "CF2EE76F-4189-41F4-AEF6-6C9B65F5B940"
+          }
+        },
+        "4FD53B4B-9AD0-4666-93D0-CE9A2A0065B6",
+        {
+          "multiSelect" : {
+            "_0" : [
+              "CWE-200 Exposure"
+            ]
+          }
+        },
+        "03611CBC-0923-4228-B0C2-27CB25F0BDD5",
+        {
+          "text" : {
+            "_0" : "POST \/acme.audit.v1.Ledger\/Append HTTP\/2\nHost: audit.internal.acme-cloud.example\nContent-Type: application\/grpc+proto"
+          }
+        },
+        "44E8D7E8-6B25-4B63-AF8E-E0FFA4CC5CEF",
+        {
+          "date" : {
+            "_0" : "2026-11-19T12:00:00Z"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "72D990D8-3C85-42B5-9F52-EDAF8A9F89C0",
+      "createdAt" : "2026-12-04T15:44:00Z",
+      "id" : "B54EECD9-96A9-4FA9-942C-B2B21BEF9D3C",
+      "isFavorite" : true,
+      "shortID" : "RACK01",
+      "updatedAt" : "2026-12-04T15:44:00Z",
+      "values" : [
+        "3F3E870B-EB59-4F6F-9379-D448827A4B83",
+        {
+          "text" : {
+            "_0" : "# Out-of-band IPMI serial console -> import encrypted ZFS pool & bring up WireGuard\nipmitool -I lanplus -H 10.10.99.11 -U root sol activate\nzpool import -f -o readonly=off tank-nvme && zfs load-key -a\nwg-quick up wg0-mgmt && pvecm expected 1\nqm start 101 && pct start 204"
+          }
+        },
+        "C253F76B-BDB2-4C9F-9AD0-9DA2C2FA2184",
+        {
+          "secret" : {
+            "_0" : {
+              "combinedCiphertextBase64" : "TWG6CylppFiZdXuOL0jdcgirjbflh6bN\/ABe7Uwox7sgFUxgO664XtD7k2mxRvFGcXg3n+RUyI1n",
+              "keyIdentifier" : "curio.master.aes256.v1"
+            }
+          }
+        },
+        "FC5D141D-F0CA-4285-AF48-6A2782DB898C",
+        {
+          "decimal" : {
+            "_0" : 94
+          }
+        },
+        "20C82771-1354-4ABD-B126-DAA419FDFA3E",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 52321,
+              "fileExtension" : "jpeg",
+              "height" : 576,
+              "originalFilename" : "s05_photo_server_rack.jpg",
+              "sha256" : "057ba08d9bd94ab1a671820ab236894db427a9959a8e17a9233d717728b9206e",
+              "width" : 576
+            }
+          }
+        },
+        "8468DC43-BC80-4C08-89C7-B63E0EE0AE3D",
+        {
+          "text" : {
+            "_0" : "U12 · Proxmox VE Cluster Primary & ZFS Host"
+          }
+        },
+        "E878D927-B0C2-4FD9-996A-C5240267D2F5",
+        {
+          "text" : {
+            "_0" : "pve-node-01.lan"
+          }
+        },
+        "9C303013-801A-46D6-9744-4A3A23987D5E",
+        {
+          "text" : {
+            "_0" : "10.10.20.11"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "72D990D8-3C85-42B5-9F52-EDAF8A9F89C0",
+      "createdAt" : "2026-12-04T15:43:00Z",
+      "id" : "F42C2C92-B603-4438-9BBD-57C915A0C9EF",
+      "isFavorite" : false,
+      "shortID" : "RACK02",
+      "updatedAt" : "2026-12-04T15:43:00Z",
+      "values" : [
+        "FC5D141D-F0CA-4285-AF48-6A2782DB898C",
+        {
+          "decimal" : {
+            "_0" : 68.5
+          }
+        },
+        "9C303013-801A-46D6-9744-4A3A23987D5E",
+        {
+          "text" : {
+            "_0" : "10.10.20.20"
+          }
+        },
+        "8468DC43-BC80-4C08-89C7-B63E0EE0AE3D",
+        {
+          "text" : {
+            "_0" : "U08 · Synology RackStation 8-Bay Snapshot Vault"
+          }
+        },
+        "20C82771-1354-4ABD-B126-DAA419FDFA3E",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 30473,
+              "fileExtension" : "png",
+              "height" : 400,
+              "originalFilename" : "s05_logo_synology.jpg",
+              "sha256" : "d1e7a12d99883e9839985c2c69521f948c0e8d50cfc33cc1a5ffc9b317710577",
+              "width" : 400
+            }
+          }
+        },
+        "E878D927-B0C2-4FD9-996A-C5240267D2F5",
+        {
+          "text" : {
+            "_0" : "synology-rs1221.lan"
+          }
+        },
+        "C253F76B-BDB2-4C9F-9AD0-9DA2C2FA2184",
+        {
+          "secret" : {
+            "_0" : {
+              "combinedCiphertextBase64" : "pvgenSKgLlNGjSD2v\/3QXgbzUmxgKbADcTwU4v1MJn7Cu9MchL2uKUbtd+e4VnwlMcdbgLpyHw==",
+              "keyIdentifier" : "curio.master.aes256.v1"
+            }
+          }
+        },
+        "3F3E870B-EB59-4F6F-9379-D448827A4B83",
+        {
+          "text" : {
+            "_0" : "ssh admin@10.10.20.20 \"sudo synospace --map -a && sudo btrfs scrub status \/volume1\"\nzfs send -R tank-nvme\/vm-disks@nightly | ssh 10.10.20.20 \"zfs recv backup\/pve01\""
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "72D990D8-3C85-42B5-9F52-EDAF8A9F89C0",
+      "createdAt" : "2026-12-04T15:42:00Z",
+      "id" : "9B7F525F-73CA-4A16-9D4A-5625CD2FA5C4",
+      "isFavorite" : false,
+      "shortID" : "RACK03",
+      "updatedAt" : "2026-12-04T15:42:00Z",
+      "values" : [
+        "9C303013-801A-46D6-9744-4A3A23987D5E",
+        {
+          "text" : {
+            "_0" : "10.10.20.14"
+          }
+        },
+        "C253F76B-BDB2-4C9F-9AD0-9DA2C2FA2184",
+        {
+          "secret" : {
+            "_0" : {
+              "combinedCiphertextBase64" : "C3gclBP6ZWLe2T8ynO\/J0cQOT9kyCSqf+xg7ZlXkSwd51z3Hq2nzrK3HUqJt6Phw2fCbNR+GnQ==",
+              "keyIdentifier" : "curio.master.aes256.v1"
+            }
+          }
+        },
+        "8468DC43-BC80-4C08-89C7-B63E0EE0AE3D",
+        {
+          "text" : {
+            "_0" : "U10 · Docker Compose & OCI App Worker"
+          }
+        },
+        "20C82771-1354-4ABD-B126-DAA419FDFA3E",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 24668,
+              "fileExtension" : "png",
+              "height" : 400,
+              "originalFilename" : "s05_logo_docker.jpg",
+              "sha256" : "1a3cde58e389813c6c4cf294a1be7961b9ba9a14b26a0c2387ca1ebf555da3b7",
+              "width" : 400
+            }
+          }
+        },
+        "FC5D141D-F0CA-4285-AF48-6A2782DB898C",
+        {
+          "decimal" : {
+            "_0" : 112
+          }
+        },
+        "E878D927-B0C2-4FD9-996A-C5240267D2F5",
+        {
+          "text" : {
+            "_0" : "docker-gpu-01.lan"
+          }
+        },
+        "3F3E870B-EB59-4F6F-9379-D448827A4B83",
+        {
+          "text" : {
+            "_0" : "systemctl restart containerd docker\ndocker compose -f \/opt\/stacks\/core\/compose.yaml up -d --remove-orphans"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "72D990D8-3C85-42B5-9F52-EDAF8A9F89C0",
+      "createdAt" : "2026-12-04T15:41:00Z",
+      "id" : "AA641D4D-5A7A-45C1-B941-CFFBC12E7C69",
+      "isFavorite" : false,
+      "shortID" : "RACK04",
+      "updatedAt" : "2026-12-04T15:41:00Z",
+      "values" : [
+        "8468DC43-BC80-4C08-89C7-B63E0EE0AE3D",
+        {
+          "text" : {
+            "_0" : "U11 · PostgreSQL 17 Patroni NVMe Database Node"
+          }
+        },
+        "C253F76B-BDB2-4C9F-9AD0-9DA2C2FA2184",
+        {
+          "secret" : {
+            "_0" : {
+              "combinedCiphertextBase64" : "UUZ\/HYu+NSol7RG9K2V4KLsS1IclRV+tOCXQT7pXUxvj8kMD0M0ez+FO49fRavy\/lFi01ytKF2c=",
+              "keyIdentifier" : "curio.master.aes256.v1"
+            }
+          }
+        },
+        "E878D927-B0C2-4FD9-996A-C5240267D2F5",
+        {
+          "text" : {
+            "_0" : "pg-ha-primary.lan"
+          }
+        },
+        "FC5D141D-F0CA-4285-AF48-6A2782DB898C",
+        {
+          "decimal" : {
+            "_0" : 74
+          }
+        },
+        "20C82771-1354-4ABD-B126-DAA419FDFA3E",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 76084,
+              "fileExtension" : "png",
+              "height" : 512,
+              "originalFilename" : "s05_logo_postgresql.jpg",
+              "sha256" : "befa4ffc039849d3aa8a24b8fe50000ef36e1ae8fc7dda814515818fc5181599",
+              "width" : 512
+            }
+          }
+        },
+        "3F3E870B-EB59-4F6F-9379-D448827A4B83",
+        {
+          "text" : {
+            "_0" : "patronictl -c \/etc\/patroni\/pg17.yml list\npgbackrest --stanza=homelab_prod --delta restore"
+          }
+        },
+        "9C303013-801A-46D6-9744-4A3A23987D5E",
+        {
+          "text" : {
+            "_0" : "10.10.20.15"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "72D990D8-3C85-42B5-9F52-EDAF8A9F89C0",
+      "createdAt" : "2026-12-04T15:40:00Z",
+      "id" : "1C0468B3-8A82-4111-BB78-876E2A8BA23E",
+      "isFavorite" : false,
+      "shortID" : "RACK05",
+      "updatedAt" : "2026-12-04T15:40:00Z",
+      "values" : [
+        "C253F76B-BDB2-4C9F-9AD0-9DA2C2FA2184",
+        {
+          "secret" : {
+            "_0" : {
+              "combinedCiphertextBase64" : "Sp20odLlVg4KCsq2BiGGJdm4ljp+bLbakx83B\/EF6lWbPmPOxj9SMGVl8FMeMgyp+Ffp2oTr60Ug",
+              "keyIdentifier" : "curio.master.aes256.v1"
+            }
+          }
+        },
+        "20C82771-1354-4ABD-B126-DAA419FDFA3E",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 32251,
+              "fileExtension" : "png",
+              "height" : 400,
+              "originalFilename" : "s05_logo_cloudflare.jpg",
+              "sha256" : "8308312ea3a8b5b6eed7e9c2c70ba43ab87ebeb2b29e070095262253d06c6b14",
+              "width" : 400
+            }
+          }
+        },
+        "E878D927-B0C2-4FD9-996A-C5240267D2F5",
+        {
+          "text" : {
+            "_0" : "edge-tunnel-gw.lan"
+          }
+        },
+        "8468DC43-BC80-4C08-89C7-B63E0EE0AE3D",
+        {
+          "text" : {
+            "_0" : "U02 · Cloudflare Zero-Trust 10GbE Ingress Gateway"
+          }
+        },
+        "FC5D141D-F0CA-4285-AF48-6A2782DB898C",
+        {
+          "decimal" : {
+            "_0" : 32.5
+          }
+        },
+        "9C303013-801A-46D6-9744-4A3A23987D5E",
+        {
+          "text" : {
+            "_0" : "10.10.10.1"
+          }
+        },
+        "3F3E870B-EB59-4F6F-9379-D448827A4B83",
+        {
+          "text" : {
+            "_0" : "cloudflared tunnel info homelab-edge-01\nsystemctl restart cloudflared nftables"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "72D990D8-3C85-42B5-9F52-EDAF8A9F89C0",
+      "createdAt" : "2026-12-04T15:39:00Z",
+      "id" : "1535F5C9-20E7-4957-A1EF-7618DC324CAA",
+      "isFavorite" : false,
+      "shortID" : "RACK06",
+      "updatedAt" : "2026-12-04T15:39:00Z",
+      "values" : [
+        "20C82771-1354-4ABD-B126-DAA419FDFA3E",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 27058,
+              "fileExtension" : "png",
+              "height" : 400,
+              "originalFilename" : "s05_logo_tailscale.jpg",
+              "sha256" : "b22ee8b76bfffd43d53465a48765c68e367bfcd3dcc7b1a051ed65bbe8672f4f",
+              "width" : 400
+            }
+          }
+        },
+        "C253F76B-BDB2-4C9F-9AD0-9DA2C2FA2184",
+        {
+          "secret" : {
+            "_0" : {
+              "combinedCiphertextBase64" : "iCavP44AQEwXVHOSgJN7A3mFEVe0kyfQiBqG5SoB8ajCfA66sqfRTUKd98tzrr0povSyNRSApw==",
+              "keyIdentifier" : "curio.master.aes256.v1"
+            }
+          }
+        },
+        "FC5D141D-F0CA-4285-AF48-6A2782DB898C",
+        {
+          "decimal" : {
+            "_0" : 14
+          }
+        },
+        "3F3E870B-EB59-4F6F-9379-D448827A4B83",
+        {
+          "text" : {
+            "_0" : "tailscale up --advertise-routes=10.10.10.0\/24,10.10.20.0\/24 --advertise-exit-node\nwg show tailscale0"
+          }
+        },
+        "8468DC43-BC80-4C08-89C7-B63E0EE0AE3D",
+        {
+          "text" : {
+            "_0" : "U03 · Tailscale WireGuard Subnet & Exit Appliance"
+          }
+        },
+        "E878D927-B0C2-4FD9-996A-C5240267D2F5",
+        {
+          "text" : {
+            "_0" : "tailscale-router.lan"
+          }
+        },
+        "9C303013-801A-46D6-9744-4A3A23987D5E",
+        {
+          "text" : {
+            "_0" : "10.10.10.4"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "72D990D8-3C85-42B5-9F52-EDAF8A9F89C0",
+      "createdAt" : "2026-12-04T15:38:00Z",
+      "id" : "3966C1E1-58BB-4048-B900-A20C5B3928C9",
+      "isFavorite" : false,
+      "shortID" : "RACK07",
+      "updatedAt" : "2026-12-04T15:38:00Z",
+      "values" : [
+        "FC5D141D-F0CA-4285-AF48-6A2782DB898C",
+        {
+          "decimal" : {
+            "_0" : 18.5
+          }
+        },
+        "9C303013-801A-46D6-9744-4A3A23987D5E",
+        {
+          "text" : {
+            "_0" : "10.10.20.31"
+          }
+        },
+        "3F3E870B-EB59-4F6F-9379-D448827A4B83",
+        {
+          "text" : {
+            "_0" : "sudo .\/svc.sh status && sudo .\/svc.sh restart\nxcrun simctl erase all"
+          }
+        },
+        "E878D927-B0C2-4FD9-996A-C5240267D2F5",
+        {
+          "text" : {
+            "_0" : "gh-ci-runner-01.lan"
+          }
+        },
+        "C253F76B-BDB2-4C9F-9AD0-9DA2C2FA2184",
+        {
+          "secret" : {
+            "_0" : {
+              "combinedCiphertextBase64" : "RKHG90vWnhxfdyS4UbhE1CsUHDakccxnN26HUyu8Ugo5kE\/7BA1dEnd\/legaKkB8+1FWAEakSEU=",
+              "keyIdentifier" : "curio.master.aes256.v1"
+            }
+          }
+        },
+        "8468DC43-BC80-4C08-89C7-B63E0EE0AE3D",
+        {
+          "text" : {
+            "_0" : "U05 · Ephemeral GitHub Actions Build & Signing Node"
+          }
+        },
+        "20C82771-1354-4ABD-B126-DAA419FDFA3E",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 30727,
+              "fileExtension" : "png",
+              "height" : 400,
+              "originalFilename" : "s05_logo_github.jpg",
+              "sha256" : "bb9873109137a59ea58e347569e12856b6b720317b4256fca932f24614b4374d",
+              "width" : 400
+            }
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "72D990D8-3C85-42B5-9F52-EDAF8A9F89C0",
+      "createdAt" : "2026-12-04T15:37:00Z",
+      "id" : "5EA36F42-C121-4533-9296-56A6FF5BB690",
+      "isFavorite" : false,
+      "shortID" : "RACK08",
+      "updatedAt" : "2026-12-04T15:37:00Z",
+      "values" : [
+        "FC5D141D-F0CA-4285-AF48-6A2782DB898C",
+        {
+          "decimal" : {
+            "_0" : 46
+          }
+        },
+        "3F3E870B-EB59-4F6F-9379-D448827A4B83",
+        {
+          "text" : {
+            "_0" : "proxmox-backup-manager datastore list\nzpool scrub pbs-cold-tank && proxmox-backup-manager garbage-collection start cold"
+          }
+        },
+        "E878D927-B0C2-4FD9-996A-C5240267D2F5",
+        {
+          "text" : {
+            "_0" : "debian-pbs-offsite.lan"
+          }
+        },
+        "C253F76B-BDB2-4C9F-9AD0-9DA2C2FA2184",
+        {
+          "secret" : {
+            "_0" : {
+              "combinedCiphertextBase64" : "fM+qJ\/b8+0M44EgwJLw9tuD1x9upxT\/zZigjQwgfzX7QfIAMp7jJElGOGhH3nxyVuoFd2VrW7G7Vcw==",
+              "keyIdentifier" : "curio.master.aes256.v1"
+            }
+          }
+        },
+        "9C303013-801A-46D6-9744-4A3A23987D5E",
+        {
+          "text" : {
+            "_0" : "10.10.20.22"
+          }
+        },
+        "8468DC43-BC80-4C08-89C7-B63E0EE0AE3D",
+        {
+          "text" : {
+            "_0" : "U09 · Debian 12 Proxmox Backup Deduplication Server"
+          }
+        },
+        "20C82771-1354-4ABD-B126-DAA419FDFA3E",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 39986,
+              "fileExtension" : "png",
+              "height" : 297,
+              "originalFilename" : "s05_photo_linux.jpg",
+              "sha256" : "f326b539f5dfea95a1a5ed81b777e25ea11158571cdd48ef1c048347a69ec0bb",
+              "width" : 250
+            }
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "72D990D8-3C85-42B5-9F52-EDAF8A9F89C0",
+      "createdAt" : "2026-12-04T15:36:00Z",
+      "id" : "F6270CDD-22FE-4DC2-9684-96D204C41931",
+      "isFavorite" : false,
+      "shortID" : "RACK09",
+      "updatedAt" : "2026-12-04T15:36:00Z",
+      "values" : [
+        "E878D927-B0C2-4FD9-996A-C5240267D2F5",
+        {
+          "text" : {
+            "_0" : "rpi5-qdevice-nut.lan"
+          }
+        },
+        "C253F76B-BDB2-4C9F-9AD0-9DA2C2FA2184",
+        {
+          "secret" : {
+            "_0" : {
+              "combinedCiphertextBase64" : "J0QSsFMhQhIadDMNIQaQ21xdPKy+zig3oUROQkkZzNS0pG0vM0+1Lw+7eus50zyyo6fvVBM=",
+              "keyIdentifier" : "curio.master.aes256.v1"
+            }
+          }
+        },
+        "9C303013-801A-46D6-9744-4A3A23987D5E",
+        {
+          "text" : {
+            "_0" : "10.10.10.9"
+          }
+        },
+        "8468DC43-BC80-4C08-89C7-B63E0EE0AE3D",
+        {
+          "text" : {
+            "_0" : "U01 · Raspberry Pi 5 PoE Corosync Quorum & UPS NUT"
+          }
+        },
+        "FC5D141D-F0CA-4285-AF48-6A2782DB898C",
+        {
+          "decimal" : {
+            "_0" : 5.5
+          }
+        },
+        "3F3E870B-EB59-4F6F-9379-D448827A4B83",
+        {
+          "text" : {
+            "_0" : "upsc eaton-9px@localhost battery.charge battery.runtime\nsystemctl status corosync-qnetd nut-server"
+          }
+        },
+        "20C82771-1354-4ABD-B126-DAA419FDFA3E",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 546576,
+              "fileExtension" : "jpeg",
+              "height" : 2048,
+              "originalFilename" : "s05_photo_raspberry_pi.jpg",
+              "sha256" : "a51539b68cee3e58993e0cb1421e6577fe3f07bac893c612177017323d31e7df",
+              "width" : 2048
+            }
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "9E5737BB-C25D-4D03-957F-2663414917CA",
+      "createdAt" : "2026-12-04T15:35:00Z",
+      "id" : "861B7287-94C8-459D-A400-DB3E8332ED9A",
+      "isFavorite" : false,
+      "shortID" : "FWCCMP",
+      "updatedAt" : "2026-12-04T15:35:00Z",
+      "values" : [
+        "2E81A11B-09A7-4BE5-8D85-DEA600554CFD",
+        {
+          "text" : {
+            "_0" : "443\/tcp · HTTP\/3"
+          }
+        },
+        "92D67772-0EB4-4023-8577-E443591FA65E",
+        {
+          "documentRef" : {
+            "_0" : "B54EECD9-96A9-4FA9-942C-B2B21BEF9D3C"
+          }
+        },
+        "28E5F728-875C-4C7F-8270-2B02B09E20EB",
+        {
+          "text" : {
+            "_0" : "Nginx Ingress & mTLS Proxy"
+          }
+        },
+        "3A3ABED3-13C5-40AE-9558-7E7D2BA70BB5",
+        {
+          "text" : {
+            "_0" : "nginx:1.27.3-alpine-otel"
+          }
+        },
+        "26A8146E-817C-4E09-8F65-00472AE84BCE",
+        {
+          "select" : {
+            "_0" : "Healthy (200 OK)"
+          }
+        },
+        "6C338A69-ECEC-4884-9421-8CF07A5ED140",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 49807,
+              "fileExtension" : "png",
+              "height" : 400,
+              "originalFilename" : "s05_logo_nginx.jpg",
+              "sha256" : "8b0ce04a354209e52f85ce2d25005990ef1ea330eea320d09ddaafe187d63b22",
+              "width" : 400
+            }
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "9E5737BB-C25D-4D03-957F-2663414917CA",
+      "createdAt" : "2026-12-04T15:34:00Z",
+      "id" : "C0479EE7-CCDB-4F26-8095-40F0C500AF5D",
+      "isFavorite" : false,
+      "shortID" : "R9U7NM",
+      "updatedAt" : "2026-12-04T15:34:00Z",
+      "values" : [
+        "2E81A11B-09A7-4BE5-8D85-DEA600554CFD",
+        {
+          "text" : {
+            "_0" : "3000\/tcp"
+          }
+        },
+        "26A8146E-817C-4E09-8F65-00472AE84BCE",
+        {
+          "select" : {
+            "_0" : "Healthy (200 OK)"
+          }
+        },
+        "92D67772-0EB4-4023-8577-E443591FA65E",
+        {
+          "documentRef" : {
+            "_0" : "B54EECD9-96A9-4FA9-942C-B2B21BEF9D3C"
+          }
+        },
+        "28E5F728-875C-4C7F-8270-2B02B09E20EB",
+        {
+          "text" : {
+            "_0" : "Grafana + Loki Rack Telemetry"
+          }
+        },
+        "6C338A69-ECEC-4884-9421-8CF07A5ED140",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 82187,
+              "fileExtension" : "png",
+              "height" : 400,
+              "originalFilename" : "s05_logo_prometheus.jpg",
+              "sha256" : "6781bdab61edfb48d71da891790d811a777da6062a5c455f63c3d8b5b25d37de",
+              "width" : 400
+            }
+          }
+        },
+        "3A3ABED3-13C5-40AE-9558-7E7D2BA70BB5",
+        {
+          "text" : {
+            "_0" : "grafana\/grafana-oss:11.4.0"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "9E5737BB-C25D-4D03-957F-2663414917CA",
+      "createdAt" : "2026-12-04T15:33:00Z",
+      "id" : "E0C82801-C8DD-4F80-9C17-21E897449D65",
+      "isFavorite" : false,
+      "shortID" : "RA63XW",
+      "updatedAt" : "2026-12-04T15:33:00Z",
+      "values" : [
+        "6C338A69-ECEC-4884-9421-8CF07A5ED140",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 46362,
+              "fileExtension" : "png",
+              "height" : 400,
+              "originalFilename" : "s05_logo_gitlab.jpg",
+              "sha256" : "b308d247c5c15ba47cf6376cf15d25c5f649cca35d797750603c7249383d0ab4",
+              "width" : 400
+            }
+          }
+        },
+        "2E81A11B-09A7-4BE5-8D85-DEA600554CFD",
+        {
+          "text" : {
+            "_0" : "8443\/tcp · 2222\/ssh"
+          }
+        },
+        "28E5F728-875C-4C7F-8270-2B02B09E20EB",
+        {
+          "text" : {
+            "_0" : "GitLab CE Private Registry"
+          }
+        },
+        "92D67772-0EB4-4023-8577-E443591FA65E",
+        {
+          "documentRef" : {
+            "_0" : "B54EECD9-96A9-4FA9-942C-B2B21BEF9D3C"
+          }
+        },
+        "3A3ABED3-13C5-40AE-9558-7E7D2BA70BB5",
+        {
+          "text" : {
+            "_0" : "gitlab\/gitlab-ce:17.6.1"
+          }
+        },
+        "26A8146E-817C-4E09-8F65-00472AE84BCE",
+        {
+          "select" : {
+            "_0" : "Healthy (200 OK)"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "9E5737BB-C25D-4D03-957F-2663414917CA",
+      "createdAt" : "2026-12-04T15:32:00Z",
+      "id" : "1161E013-70A4-49CA-B21B-00C24AF3CCE8",
+      "isFavorite" : false,
+      "shortID" : "KMCBCG",
+      "updatedAt" : "2026-12-04T15:32:00Z",
+      "values" : [
+        "28E5F728-875C-4C7F-8270-2B02B09E20EB",
+        {
+          "text" : {
+            "_0" : "Cloudflared Zero-Trust Connector"
+          }
+        },
+        "2E81A11B-09A7-4BE5-8D85-DEA600554CFD",
+        {
+          "text" : {
+            "_0" : "7844\/udp · QUIC"
+          }
+        },
+        "6C338A69-ECEC-4884-9421-8CF07A5ED140",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 32251,
+              "fileExtension" : "png",
+              "height" : 400,
+              "originalFilename" : "s05_logo_cloudflare.jpg",
+              "sha256" : "8308312ea3a8b5b6eed7e9c2c70ba43ab87ebeb2b29e070095262253d06c6b14",
+              "width" : 400
+            }
+          }
+        },
+        "92D67772-0EB4-4023-8577-E443591FA65E",
+        {
+          "documentRef" : {
+            "_0" : "1C0468B3-8A82-4111-BB78-876E2A8BA23E"
+          }
+        },
+        "3A3ABED3-13C5-40AE-9558-7E7D2BA70BB5",
+        {
+          "text" : {
+            "_0" : "cloudflare\/cloudflared:2026.11.0"
+          }
+        },
+        "26A8146E-817C-4E09-8F65-00472AE84BCE",
+        {
+          "select" : {
+            "_0" : "Healthy (200 OK)"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "9E5737BB-C25D-4D03-957F-2663414917CA",
+      "createdAt" : "2026-12-04T15:31:00Z",
+      "id" : "8BCD3B35-0011-4C2D-9BC5-8E0E3C11FA7B",
+      "isFavorite" : false,
+      "shortID" : "N5A6XT",
+      "updatedAt" : "2026-12-04T15:31:00Z",
+      "values" : [
+        "3A3ABED3-13C5-40AE-9558-7E7D2BA70BB5",
+        {
+          "text" : {
+            "_0" : "edoburu\/pgbouncer:1.23.1"
+          }
+        },
+        "28E5F728-875C-4C7F-8270-2B02B09E20EB",
+        {
+          "text" : {
+            "_0" : "PostgreSQL PgBouncer Pooler"
+          }
+        },
+        "6C338A69-ECEC-4884-9421-8CF07A5ED140",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 76084,
+              "fileExtension" : "png",
+              "height" : 512,
+              "originalFilename" : "s05_logo_postgresql.jpg",
+              "sha256" : "befa4ffc039849d3aa8a24b8fe50000ef36e1ae8fc7dda814515818fc5181599",
+              "width" : 512
+            }
+          }
+        },
+        "26A8146E-817C-4E09-8F65-00472AE84BCE",
+        {
+          "select" : {
+            "_0" : "Healthy (200 OK)"
+          }
+        },
+        "92D67772-0EB4-4023-8577-E443591FA65E",
+        {
+          "documentRef" : {
+            "_0" : "AA641D4D-5A7A-45C1-B941-CFFBC12E7C69"
+          }
+        },
+        "2E81A11B-09A7-4BE5-8D85-DEA600554CFD",
+        {
+          "text" : {
+            "_0" : "6432\/tcp"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "9E5737BB-C25D-4D03-957F-2663414917CA",
+      "createdAt" : "2026-12-04T15:30:00Z",
+      "id" : "AD8939F1-FA50-4E62-B4C3-657BE1F529F1",
+      "isFavorite" : false,
+      "shortID" : "QUZ6MQ",
+      "updatedAt" : "2026-12-04T15:30:00Z",
+      "values" : [
+        "3A3ABED3-13C5-40AE-9558-7E7D2BA70BB5",
+        {
+          "text" : {
+            "_0" : "tailscale\/tailscale:v1.78"
+          }
+        },
+        "2E81A11B-09A7-4BE5-8D85-DEA600554CFD",
+        {
+          "text" : {
+            "_0" : "41641\/udp"
+          }
+        },
+        "26A8146E-817C-4E09-8F65-00472AE84BCE",
+        {
+          "select" : {
+            "_0" : "Standby Replica"
+          }
+        },
+        "6C338A69-ECEC-4884-9421-8CF07A5ED140",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 27058,
+              "fileExtension" : "png",
+              "height" : 400,
+              "originalFilename" : "s05_logo_tailscale.jpg",
+              "sha256" : "b22ee8b76bfffd43d53465a48765c68e367bfcd3dcc7b1a051ed65bbe8672f4f",
+              "width" : 400
+            }
+          }
+        },
+        "92D67772-0EB4-4023-8577-E443591FA65E",
+        {
+          "documentRef" : {
+            "_0" : "1535F5C9-20E7-4957-A1EF-7618DC324CAA"
+          }
+        },
+        "28E5F728-875C-4C7F-8270-2B02B09E20EB",
+        {
+          "text" : {
+            "_0" : "Tailscale Subnet Relay"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "D8277943-4693-4119-A521-BBC8254AEC04",
+      "createdAt" : "2026-12-04T15:29:00Z",
+      "id" : "DC16F384-22C7-4A03-B8D3-8B4B46889C80",
+      "isFavorite" : false,
+      "shortID" : "LGK7TH",
+      "updatedAt" : "2026-12-04T15:29:00Z",
+      "values" : [
+        "8625899B-671B-4224-9485-B91535E4FF52",
+        {
+          "integer" : {
+            "_0" : 34
+          }
+        },
+        "0FA0A215-5B07-4E9B-894E-138B76F35DCB",
+        {
+          "text" : {
+            "_0" : "Slot 01 · Samsung PM9A3 3.84TB U.2 NVMe"
+          }
+        },
+        "BA113309-3042-4C7C-98DB-C9CC7A577488",
+        {
+          "select" : {
+            "_0" : "ONLINE · 0 Errors"
+          }
+        },
+        "83BF853E-9BE9-4142-8696-E0A198F1007D",
+        {
+          "documentRef" : {
+            "_0" : "B54EECD9-96A9-4FA9-942C-B2B21BEF9D3C"
+          }
+        },
+        "3F61C4F5-8C1F-4A3B-BBC7-BCC9328C4EC9",
+        {
+          "text" : {
+            "_0" : "tank-nvme · mirror-0"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "D8277943-4693-4119-A521-BBC8254AEC04",
+      "createdAt" : "2026-12-04T15:28:00Z",
+      "id" : "F2ED6B00-4912-40C4-8D29-1BF0A58FA21E",
+      "isFavorite" : false,
+      "shortID" : "ACRK93",
+      "updatedAt" : "2026-12-04T15:28:00Z",
+      "values" : [
+        "8625899B-671B-4224-9485-B91535E4FF52",
+        {
+          "integer" : {
+            "_0" : 35
+          }
+        },
+        "BA113309-3042-4C7C-98DB-C9CC7A577488",
+        {
+          "select" : {
+            "_0" : "ONLINE · 0 Errors"
+          }
+        },
+        "83BF853E-9BE9-4142-8696-E0A198F1007D",
+        {
+          "documentRef" : {
+            "_0" : "B54EECD9-96A9-4FA9-942C-B2B21BEF9D3C"
+          }
+        },
+        "3F61C4F5-8C1F-4A3B-BBC7-BCC9328C4EC9",
+        {
+          "text" : {
+            "_0" : "tank-nvme · mirror-0"
+          }
+        },
+        "0FA0A215-5B07-4E9B-894E-138B76F35DCB",
+        {
+          "text" : {
+            "_0" : "Slot 02 · Samsung PM9A3 3.84TB U.2 NVMe"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "D8277943-4693-4119-A521-BBC8254AEC04",
+      "createdAt" : "2026-12-04T15:27:00Z",
+      "id" : "A38AB4ED-F26F-4244-8C17-45BFA1968B6A",
+      "isFavorite" : false,
+      "shortID" : "C4L25X",
+      "updatedAt" : "2026-12-04T15:27:00Z",
+      "values" : [
+        "83BF853E-9BE9-4142-8696-E0A198F1007D",
+        {
+          "documentRef" : {
+            "_0" : "F42C2C92-B603-4438-9BBD-57C915A0C9EF"
+          }
+        },
+        "8625899B-671B-4224-9485-B91535E4FF52",
+        {
+          "integer" : {
+            "_0" : 31
+          }
+        },
+        "BA113309-3042-4C7C-98DB-C9CC7A577488",
+        {
+          "select" : {
+            "_0" : "ONLINE · 0 Errors"
+          }
+        },
+        "3F61C4F5-8C1F-4A3B-BBC7-BCC9328C4EC9",
+        {
+          "text" : {
+            "_0" : "vault-raidz2 · raidz2-0"
+          }
+        },
+        "0FA0A215-5B07-4E9B-894E-138B76F35DCB",
+        {
+          "text" : {
+            "_0" : "Bay 01 · Seagate Exos X20 20TB SAS"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "D8277943-4693-4119-A521-BBC8254AEC04",
+      "createdAt" : "2026-12-04T15:26:00Z",
+      "id" : "D0441BEF-779E-490D-A0F0-612E4B99CA50",
+      "isFavorite" : false,
+      "shortID" : "KUNYYT",
+      "updatedAt" : "2026-12-04T15:26:00Z",
+      "values" : [
+        "83BF853E-9BE9-4142-8696-E0A198F1007D",
+        {
+          "documentRef" : {
+            "_0" : "F42C2C92-B603-4438-9BBD-57C915A0C9EF"
+          }
+        },
+        "0FA0A215-5B07-4E9B-894E-138B76F35DCB",
+        {
+          "text" : {
+            "_0" : "Bay 02 · Seagate Exos X20 20TB SAS"
+          }
+        },
+        "BA113309-3042-4C7C-98DB-C9CC7A577488",
+        {
+          "select" : {
+            "_0" : "ONLINE · 0 Errors"
+          }
+        },
+        "3F61C4F5-8C1F-4A3B-BBC7-BCC9328C4EC9",
+        {
+          "text" : {
+            "_0" : "vault-raidz2 · raidz2-0"
+          }
+        },
+        "8625899B-671B-4224-9485-B91535E4FF52",
+        {
+          "integer" : {
+            "_0" : 32
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "F005BE21-C5DD-4E5A-A9EA-50B2705F19A3",
+      "createdAt" : "2026-12-04T15:25:00Z",
+      "id" : "7D951E00-B918-4BC9-98B4-B1C364A7CCF2",
+      "isFavorite" : true,
+      "shortID" : "TKN001",
+      "updatedAt" : "2026-12-04T15:25:00Z",
+      "values" : [
+        "5F41CBE2-BFF5-43E2-B6E2-194FE00E13E1",
+        {
+          "text" : {
+            "_0" : "extension Color {\n    public static let accentInteractivePrimary = Color(\n        light: Color(hex: 0x007AFF),\n        dark: Color(hex: 0x0A84FF),\n        highContrast: Color(hex: 0x0040DD)\n    )\n}"
+          }
+        },
+        "646F9C4C-727A-4538-A486-8FCEC62DC684",
+        {
+          "select" : {
+            "_0" : "Interactive Accent"
+          }
+        },
+        "D0D88AF8-A24F-450D-A812-10911ED72B1F",
+        {
+          "group" : {
+            "_0" : [
+              {
+                "text" : {
+                  "_0" : "#007AFF (Light)"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "#0A84FF (Dark)"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "#0040DD (High Contrast)"
+                }
+              }
+            ]
+          }
+        },
+        "4DBEB9FC-D21C-4605-A2E6-B57F148934FB",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "196F72F5-EB57-4166-931B-D712CEBA87F5",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "C77203A9-2318-486D-9E46-7AFF73A2A579",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "F4FDF1F0-A124-4E0A-9470-E79973C5079B",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "8AAEF0D2-4442-467A-A5E7-B18EC81D029A",
+        {
+          "color" : {
+            "_0" : "#007AFF"
+          }
+        },
+        "D52722E9-D290-46E0-B280-07FAB723D3BC",
+        {
+          "text" : {
+            "_0" : "accent.interactive.primary"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "F005BE21-C5DD-4E5A-A9EA-50B2705F19A3",
+      "createdAt" : "2026-12-04T15:24:00Z",
+      "id" : "4D76E1C4-08F7-462F-B648-ADC2ADB50507",
+      "isFavorite" : false,
+      "shortID" : "TKN002",
+      "updatedAt" : "2026-12-04T15:24:00Z",
+      "values" : [
+        "D0D88AF8-A24F-450D-A812-10911ED72B1F",
+        {
+          "group" : {
+            "_0" : [
+              {
+                "text" : {
+                  "_0" : "#F8FAFC (Light)"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "#1C1C1E (Dark)"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "#000000 (High Contrast)"
+                }
+              }
+            ]
+          }
+        },
+        "5F41CBE2-BFF5-43E2-B6E2-194FE00E13E1",
+        {
+          "text" : {
+            "_0" : "extension ShapeStyle where Self == AnyShapeStyle {\n    public static var surfaceGlassElevated: Self {\n        AnyShapeStyle(.ultraThinMaterial)\n    }\n}"
+          }
+        },
+        "196F72F5-EB57-4166-931B-D712CEBA87F5",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "4DBEB9FC-D21C-4605-A2E6-B57F148934FB",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "C77203A9-2318-486D-9E46-7AFF73A2A579",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "D52722E9-D290-46E0-B280-07FAB723D3BC",
+        {
+          "text" : {
+            "_0" : "surface.glass.elevated"
+          }
+        },
+        "8AAEF0D2-4442-467A-A5E7-B18EC81D029A",
+        {
+          "color" : {
+            "_0" : "#0D9488"
+          }
+        },
+        "646F9C4C-727A-4538-A486-8FCEC62DC684",
+        {
+          "select" : {
+            "_0" : "Surface & Material"
+          }
+        },
+        "F4FDF1F0-A124-4E0A-9470-E79973C5079B",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "F005BE21-C5DD-4E5A-A9EA-50B2705F19A3",
+      "createdAt" : "2026-12-04T15:23:00Z",
+      "id" : "F59EC68A-790C-42A7-BA45-C76C1F7A147C",
+      "isFavorite" : false,
+      "shortID" : "TKN003",
+      "updatedAt" : "2026-12-04T15:23:00Z",
+      "values" : [
+        "D52722E9-D290-46E0-B280-07FAB723D3BC",
+        {
+          "text" : {
+            "_0" : "accent.selection.focused"
+          }
+        },
+        "8AAEF0D2-4442-467A-A5E7-B18EC81D029A",
+        {
+          "color" : {
+            "_0" : "#4F46E5"
+          }
+        },
+        "C77203A9-2318-486D-9E46-7AFF73A2A579",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "4DBEB9FC-D21C-4605-A2E6-B57F148934FB",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "646F9C4C-727A-4538-A486-8FCEC62DC684",
+        {
+          "select" : {
+            "_0" : "Interactive Accent"
+          }
+        },
+        "196F72F5-EB57-4166-931B-D712CEBA87F5",
+        {
+          "boolean" : {
+            "_0" : false
+          }
+        },
+        "5F41CBE2-BFF5-43E2-B6E2-194FE00E13E1",
+        {
+          "text" : {
+            "_0" : "public static let accentSelectionFocused = Color(\n    light: Color(hex: 0x4F46E5),\n    dark: Color(hex: 0x6366F1)\n)"
+          }
+        },
+        "F4FDF1F0-A124-4E0A-9470-E79973C5079B",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "D0D88AF8-A24F-450D-A812-10911ED72B1F",
+        {
+          "group" : {
+            "_0" : [
+              {
+                "text" : {
+                  "_0" : "#4F46E5 (Light)"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "#6366F1 (Dark)"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "#312E81 (High Contrast)"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "F005BE21-C5DD-4E5A-A9EA-50B2705F19A3",
+      "createdAt" : "2026-12-04T15:22:00Z",
+      "id" : "370048D7-8DD0-4DEC-9776-5D1532C32165",
+      "isFavorite" : false,
+      "shortID" : "TKN004",
+      "updatedAt" : "2026-12-04T15:22:00Z",
+      "values" : [
+        "D0D88AF8-A24F-450D-A812-10911ED72B1F",
+        {
+          "group" : {
+            "_0" : [
+              {
+                "text" : {
+                  "_0" : "#16A34A (Light)"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "#22C55E (Dark)"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "#14532D (High Contrast)"
+                }
+              }
+            ]
+          }
+        },
+        "4DBEB9FC-D21C-4605-A2E6-B57F148934FB",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "8AAEF0D2-4442-467A-A5E7-B18EC81D029A",
+        {
+          "color" : {
+            "_0" : "#16A34A"
+          }
+        },
+        "C77203A9-2318-486D-9E46-7AFF73A2A579",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "D52722E9-D290-46E0-B280-07FAB723D3BC",
+        {
+          "text" : {
+            "_0" : "status.semantic.success"
+          }
+        },
+        "5F41CBE2-BFF5-43E2-B6E2-194FE00E13E1",
+        {
+          "text" : {
+            "_0" : "public static let statusSemanticSuccess = Color(\n    light: Color(hex: 0x16A34A),\n    dark: Color(hex: 0x22C55E)\n)"
+          }
+        },
+        "196F72F5-EB57-4166-931B-D712CEBA87F5",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "F4FDF1F0-A124-4E0A-9470-E79973C5079B",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "646F9C4C-727A-4538-A486-8FCEC62DC684",
+        {
+          "select" : {
+            "_0" : "Semantic Status"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "F005BE21-C5DD-4E5A-A9EA-50B2705F19A3",
+      "createdAt" : "2026-12-04T15:21:00Z",
+      "id" : "39D88AF3-A8F7-4EC6-92FA-5F273096D21B",
+      "isFavorite" : false,
+      "shortID" : "TKN005",
+      "updatedAt" : "2026-12-04T15:21:00Z",
+      "values" : [
+        "F4FDF1F0-A124-4E0A-9470-E79973C5079B",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "D0D88AF8-A24F-450D-A812-10911ED72B1F",
+        {
+          "group" : {
+            "_0" : [
+              {
+                "text" : {
+                  "_0" : "#D97706 (Light)"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "#F59E0B (Dark)"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "#92400E (High Contrast)"
+                }
+              }
+            ]
+          }
+        },
+        "D52722E9-D290-46E0-B280-07FAB723D3BC",
+        {
+          "text" : {
+            "_0" : "status.semantic.warning"
+          }
+        },
+        "8AAEF0D2-4442-467A-A5E7-B18EC81D029A",
+        {
+          "color" : {
+            "_0" : "#D97706"
+          }
+        },
+        "646F9C4C-727A-4538-A486-8FCEC62DC684",
+        {
+          "select" : {
+            "_0" : "Semantic Status"
+          }
+        },
+        "5F41CBE2-BFF5-43E2-B6E2-194FE00E13E1",
+        {
+          "text" : {
+            "_0" : "public static let statusSemanticWarning = Color(\n    light: Color(hex: 0xD97706),\n    dark: Color(hex: 0xF59E0B)\n)"
+          }
+        },
+        "C77203A9-2318-486D-9E46-7AFF73A2A579",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "4DBEB9FC-D21C-4605-A2E6-B57F148934FB",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "196F72F5-EB57-4166-931B-D712CEBA87F5",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "F005BE21-C5DD-4E5A-A9EA-50B2705F19A3",
+      "createdAt" : "2026-12-04T15:20:00Z",
+      "id" : "C462B8B6-DC41-4D98-BE06-70D9A062253E",
+      "isFavorite" : false,
+      "shortID" : "TKN006",
+      "updatedAt" : "2026-12-04T15:20:00Z",
+      "values" : [
+        "4DBEB9FC-D21C-4605-A2E6-B57F148934FB",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "F4FDF1F0-A124-4E0A-9470-E79973C5079B",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "D52722E9-D290-46E0-B280-07FAB723D3BC",
+        {
+          "text" : {
+            "_0" : "status.semantic.critical"
+          }
+        },
+        "8AAEF0D2-4442-467A-A5E7-B18EC81D029A",
+        {
+          "color" : {
+            "_0" : "#E11D48"
+          }
+        },
+        "646F9C4C-727A-4538-A486-8FCEC62DC684",
+        {
+          "select" : {
+            "_0" : "Semantic Status"
+          }
+        },
+        "C77203A9-2318-486D-9E46-7AFF73A2A579",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "5F41CBE2-BFF5-43E2-B6E2-194FE00E13E1",
+        {
+          "text" : {
+            "_0" : "public static let statusSemanticCritical = Color(\n    light: Color(hex: 0xE11D48),\n    dark: Color(hex: 0xFB7185)\n)"
+          }
+        },
+        "D0D88AF8-A24F-450D-A812-10911ED72B1F",
+        {
+          "group" : {
+            "_0" : [
+              {
+                "text" : {
+                  "_0" : "#E11D48 (Light)"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "#FB7185 (Dark)"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "#9F1239 (High Contrast)"
+                }
+              }
+            ]
+          }
+        },
+        "196F72F5-EB57-4166-931B-D712CEBA87F5",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "F005BE21-C5DD-4E5A-A9EA-50B2705F19A3",
+      "createdAt" : "2026-12-04T15:19:00Z",
+      "id" : "ECCA4295-FC9D-49B5-B0E4-D3F7F45C6EC4",
+      "isFavorite" : false,
+      "shortID" : "TKN007",
+      "updatedAt" : "2026-12-04T15:19:00Z",
+      "values" : [
+        "8AAEF0D2-4442-467A-A5E7-B18EC81D029A",
+        {
+          "color" : {
+            "_0" : "#64748B"
+          }
+        },
+        "C77203A9-2318-486D-9E46-7AFF73A2A579",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "D52722E9-D290-46E0-B280-07FAB723D3BC",
+        {
+          "text" : {
+            "_0" : "border.hairline.subtle"
+          }
+        },
+        "646F9C4C-727A-4538-A486-8FCEC62DC684",
+        {
+          "select" : {
+            "_0" : "Stroke & Hairline"
+          }
+        },
+        "196F72F5-EB57-4166-931B-D712CEBA87F5",
+        {
+          "boolean" : {
+            "_0" : false
+          }
+        },
+        "5F41CBE2-BFF5-43E2-B6E2-194FE00E13E1",
+        {
+          "text" : {
+            "_0" : "public static let borderHairlineSubtle = Color.primary.opacity(0.09)"
+          }
+        },
+        "D0D88AF8-A24F-450D-A812-10911ED72B1F",
+        {
+          "group" : {
+            "_0" : [
+              {
+                "text" : {
+                  "_0" : "#E2E8F0 (Light)"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "#2C2C2E (Dark)"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "#94A3B8 (High Contrast)"
+                }
+              }
+            ]
+          }
+        },
+        "4DBEB9FC-D21C-4605-A2E6-B57F148934FB",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "F4FDF1F0-A124-4E0A-9470-E79973C5079B",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "F005BE21-C5DD-4E5A-A9EA-50B2705F19A3",
+      "createdAt" : "2026-12-04T15:18:00Z",
+      "id" : "BFFFDBB4-BCD6-4E1B-ADB0-A09D4C256666",
+      "isFavorite" : false,
+      "shortID" : "TKN008",
+      "updatedAt" : "2026-12-04T15:18:00Z",
+      "values" : [
+        "C77203A9-2318-486D-9E46-7AFF73A2A579",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "F4FDF1F0-A124-4E0A-9470-E79973C5079B",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "D0D88AF8-A24F-450D-A812-10911ED72B1F",
+        {
+          "group" : {
+            "_0" : [
+              {
+                "text" : {
+                  "_0" : "#FFFFFF (Light)"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "#1C1C1E (Dark)"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "#000000 (High Contrast)"
+                }
+              }
+            ]
+          }
+        },
+        "4DBEB9FC-D21C-4605-A2E6-B57F148934FB",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "8AAEF0D2-4442-467A-A5E7-B18EC81D029A",
+        {
+          "color" : {
+            "_0" : "#0284C7"
+          }
+        },
+        "5F41CBE2-BFF5-43E2-B6E2-194FE00E13E1",
+        {
+          "text" : {
+            "_0" : "public static let surfaceCardGrouped = Color(nsColor: .controlBackgroundColor)"
+          }
+        },
+        "D52722E9-D290-46E0-B280-07FAB723D3BC",
+        {
+          "text" : {
+            "_0" : "surface.card.grouped"
+          }
+        },
+        "196F72F5-EB57-4166-931B-D712CEBA87F5",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "646F9C4C-727A-4538-A486-8FCEC62DC684",
+        {
+          "select" : {
+            "_0" : "Surface & Material"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "F005BE21-C5DD-4E5A-A9EA-50B2705F19A3",
+      "createdAt" : "2026-12-04T15:17:00Z",
+      "id" : "5497A79F-6F47-4F35-80C4-2ECBB3122E3B",
+      "isFavorite" : false,
+      "shortID" : "TKN009",
+      "updatedAt" : "2026-12-04T15:17:00Z",
+      "values" : [
+        "4DBEB9FC-D21C-4605-A2E6-B57F148934FB",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "C77203A9-2318-486D-9E46-7AFF73A2A579",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "D0D88AF8-A24F-450D-A812-10911ED72B1F",
+        {
+          "group" : {
+            "_0" : [
+              {
+                "text" : {
+                  "_0" : "#7C3AED (Light)"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "#A78BFA (Dark)"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "#5B21B6 (High Contrast)"
+                }
+              }
+            ]
+          }
+        },
+        "8AAEF0D2-4442-467A-A5E7-B18EC81D029A",
+        {
+          "color" : {
+            "_0" : "#7C3AED"
+          }
+        },
+        "196F72F5-EB57-4166-931B-D712CEBA87F5",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "F4FDF1F0-A124-4E0A-9470-E79973C5079B",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "D52722E9-D290-46E0-B280-07FAB723D3BC",
+        {
+          "text" : {
+            "_0" : "accent.vault.encrypted"
+          }
+        },
+        "646F9C4C-727A-4538-A486-8FCEC62DC684",
+        {
+          "select" : {
+            "_0" : "Interactive Accent"
+          }
+        },
+        "5F41CBE2-BFF5-43E2-B6E2-194FE00E13E1",
+        {
+          "text" : {
+            "_0" : "public static let accentVaultEncrypted = Color(\n    light: Color(hex: 0x7C3AED),\n    dark: Color(hex: 0xA78BFA)\n)"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "F005BE21-C5DD-4E5A-A9EA-50B2705F19A3",
+      "createdAt" : "2026-12-04T15:16:00Z",
+      "id" : "5B6FAF43-9F56-4E30-97E9-83CF7A92C67D",
+      "isFavorite" : false,
+      "shortID" : "TKN010",
+      "updatedAt" : "2026-12-04T15:16:00Z",
+      "values" : [
+        "C77203A9-2318-486D-9E46-7AFF73A2A579",
+        {
+          "boolean" : {
+            "_0" : false
+          }
+        },
+        "4DBEB9FC-D21C-4605-A2E6-B57F148934FB",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "5F41CBE2-BFF5-43E2-B6E2-194FE00E13E1",
+        {
+          "text" : {
+            "_0" : "public static let borderFocusKeyboard = Color(hex: 0x0EA5E9)"
+          }
+        },
+        "F4FDF1F0-A124-4E0A-9470-E79973C5079B",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "D52722E9-D290-46E0-B280-07FAB723D3BC",
+        {
+          "text" : {
+            "_0" : "border.focus.keyboard"
+          }
+        },
+        "196F72F5-EB57-4166-931B-D712CEBA87F5",
+        {
+          "boolean" : {
+            "_0" : false
+          }
+        },
+        "D0D88AF8-A24F-450D-A812-10911ED72B1F",
+        {
+          "group" : {
+            "_0" : [
+              {
+                "text" : {
+                  "_0" : "#0EA5E9 (Light)"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "#38BDF8 (Dark)"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "#0369A1 (High Contrast)"
+                }
+              }
+            ]
+          }
+        },
+        "8AAEF0D2-4442-467A-A5E7-B18EC81D029A",
+        {
+          "color" : {
+            "_0" : "#0EA5E9"
+          }
+        },
+        "646F9C4C-727A-4538-A486-8FCEC62DC684",
+        {
+          "select" : {
+            "_0" : "Stroke & Hairline"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "4DEF4036-8E74-44B0-B757-14CC71F38F92",
+      "createdAt" : "2026-12-04T15:15:00Z",
+      "id" : "A8B9615F-A251-4C77-AD1E-26159F3E1BA9",
+      "isFavorite" : false,
+      "shortID" : "NRQPKC",
+      "updatedAt" : "2026-12-04T15:15:00Z",
+      "values" : [
+        "725A7DAB-070B-4C57-B600-76C07CB2D692",
+        {
+          "documentRefs" : {
+            "_0" : [
+              "7D951E00-B918-4BC9-98B4-B1C364A7CCF2",
+              "4D76E1C4-08F7-462F-B648-ADC2ADB50507",
+              "ECCA4295-FC9D-49B5-B0E4-D3F7F45C6EC4"
+            ]
+          }
+        },
+        "2DCCBAE7-3C76-41B9-9EB1-8EBD3E86AE43",
+        {
+          "text" : {
+            "_0" : "CurioGlassPillButton"
+          }
+        },
+        "EFA9BABC-79A2-4530-A395-AA7F7DA8FF37",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "842142E2-6A39-49F2-9093-9281FC7793E3",
+        {
+          "text" : {
+            "_0" : "Toolbar & Sheet Primary Action Control"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "4DEF4036-8E74-44B0-B757-14CC71F38F92",
+      "createdAt" : "2026-12-04T15:14:00Z",
+      "id" : "CFC3D58A-D573-470F-9893-B92113B34EBC",
+      "isFavorite" : false,
+      "shortID" : "H328WM",
+      "updatedAt" : "2026-12-04T15:14:00Z",
+      "values" : [
+        "2DCCBAE7-3C76-41B9-9EB1-8EBD3E86AE43",
+        {
+          "text" : {
+            "_0" : "EncryptedSecretFieldRow"
+          }
+        },
+        "725A7DAB-070B-4C57-B600-76C07CB2D692",
+        {
+          "documentRefs" : {
+            "_0" : [
+              "7D951E00-B918-4BC9-98B4-B1C364A7CCF2",
+              "5497A79F-6F47-4F35-80C4-2ECBB3122E3B",
+              "BFFFDBB4-BCD6-4E1B-ADB0-A09D4C256666"
+            ]
+          }
+        },
+        "842142E2-6A39-49F2-9093-9281FC7793E3",
+        {
+          "text" : {
+            "_0" : "Biometric Concealed Credential Card"
+          }
+        },
+        "EFA9BABC-79A2-4530-A395-AA7F7DA8FF37",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "4DEF4036-8E74-44B0-B757-14CC71F38F92",
+      "createdAt" : "2026-12-04T15:13:00Z",
+      "id" : "8DDD13B0-888D-4778-BE09-BD8D46874D34",
+      "isFavorite" : false,
+      "shortID" : "HYF8M7",
+      "updatedAt" : "2026-12-04T15:13:00Z",
+      "values" : [
+        "EFA9BABC-79A2-4530-A395-AA7F7DA8FF37",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "725A7DAB-070B-4C57-B600-76C07CB2D692",
+        {
+          "documentRefs" : {
+            "_0" : [
+              "7D951E00-B918-4BC9-98B4-B1C364A7CCF2",
+              "BFFFDBB4-BCD6-4E1B-ADB0-A09D4C256666",
+              "ECCA4295-FC9D-49B5-B0E4-D3F7F45C6EC4"
+            ]
+          }
+        },
+        "842142E2-6A39-49F2-9093-9281FC7793E3",
+        {
+          "text" : {
+            "_0" : "Monospaced Line-Numbered Inspector View"
+          }
+        },
+        "2DCCBAE7-3C76-41B9-9EB1-8EBD3E86AE43",
+        {
+          "text" : {
+            "_0" : "SyntaxHighlightedCodeCard"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "4DEF4036-8E74-44B0-B757-14CC71F38F92",
+      "createdAt" : "2026-12-04T15:12:00Z",
+      "id" : "DC5034B0-7F51-408D-8A2F-6F10F3EB3875",
+      "isFavorite" : false,
+      "shortID" : "AKB94Q",
+      "updatedAt" : "2026-12-04T15:12:00Z",
+      "values" : [
+        "EFA9BABC-79A2-4530-A395-AA7F7DA8FF37",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "2DCCBAE7-3C76-41B9-9EB1-8EBD3E86AE43",
+        {
+          "text" : {
+            "_0" : "SummaryKPIHeaderRibbon"
+          }
+        },
+        "725A7DAB-070B-4C57-B600-76C07CB2D692",
+        {
+          "documentRefs" : {
+            "_0" : [
+              "4D76E1C4-08F7-462F-B648-ADC2ADB50507",
+              "370048D7-8DD0-4DEC-9776-5D1532C32165",
+              "39D88AF3-A8F7-4EC6-92FA-5F273096D21B"
+            ]
+          }
+        },
+        "842142E2-6A39-49F2-9093-9281FC7793E3",
+        {
+          "text" : {
+            "_0" : "Collapsible Column-2 Metric Rollup Strip"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "67363DF0-9CEA-4428-AF76-FAD1AFE1212D",
+      "createdAt" : "2026-12-04T15:11:00Z",
+      "id" : "8AEF8A32-B472-4F9C-AF61-CD52107DF798",
+      "isFavorite" : true,
+      "shortID" : "INV001",
+      "updatedAt" : "2026-12-04T15:11:00Z",
+      "values" : [
+        "F31E7E82-596D-4A50-90C9-1A4F164DBB52",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 130617,
+              "fileExtension" : "jpeg",
+              "height" : 360,
+              "originalFilename" : "s05_arch_freight_ship.jpg",
+              "sha256" : "933ccce4f6ddabd647d4b34d0b8f64cec2e2884328b44a4db07c0e5eae7018a7",
+              "width" : 540
+            }
+          }
+        },
+        "BD1D50A1-3AB8-4F62-98B0-C54E318718B6",
+        {
+          "select" : {
+            "_0" : "Dual-Source Cleared"
+          }
+        },
+        "37746784-6378-426D-94A8-ACE67B256269",
+        {
+          "text" : {
+            "_0" : "Exhibit A-14 · Lloyds & Port State Control Log #8841"
+          }
+        },
+        "026325DA-CCBE-46E4-894E-B70299B42BB9",
+        {
+          "integer" : {
+            "_0" : 3
+          }
+        },
+        "0C46ACAF-0279-435B-B2EC-7E7AADD3EC9D",
+        {
+          "integer" : {
+            "_0" : 4
+          }
+        },
+        "D8054B3A-D787-4717-ACF2-E0D99284F0EA",
+        {
+          "date" : {
+            "_0" : "2026-11-18T12:00:00Z"
+          }
+        },
+        "12B51760-016F-4CBF-8A3F-0F3960790A6F",
+        {
+          "text" : {
+            "_0" : "MV Baltic Meridian AIS Dark-Voyage Transshipment"
+          }
+        },
+        "2160D123-5028-4325-B1AA-6A8F0B1D186C",
+        {
+          "text" : {
+            "_0" : "Synthetic aperture radar pass at 03:42 UTC corroborated by two independent harbor pilotage logs and stamped bunker delivery note BDN-2026-419."
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "67363DF0-9CEA-4428-AF76-FAD1AFE1212D",
+      "createdAt" : "2026-12-04T15:10:00Z",
+      "id" : "D3A567A2-8CA5-4E1C-ABFE-D546F6D9560C",
+      "isFavorite" : false,
+      "shortID" : "INV002",
+      "updatedAt" : "2026-12-04T15:10:00Z",
+      "values" : [
+        "37746784-6378-426D-94A8-ACE67B256269",
+        {
+          "text" : {
+            "_0" : "Exhibit B-03 · Canton Commercial Gazette 1999–2025"
+          }
+        },
+        "D8054B3A-D787-4717-ACF2-E0D99284F0EA",
+        {
+          "date" : {
+            "_0" : "2026-11-12T12:00:00Z"
+          }
+        },
+        "BD1D50A1-3AB8-4F62-98B0-C54E318718B6",
+        {
+          "select" : {
+            "_0" : "Dual-Source Cleared"
+          }
+        },
+        "0C46ACAF-0279-435B-B2EC-7E7AADD3EC9D",
+        {
+          "integer" : {
+            "_0" : 3
+          }
+        },
+        "12B51760-016F-4CBF-8A3F-0F3960790A6F",
+        {
+          "text" : {
+            "_0" : "Zug Bearer-Share Nominee Director Cross-Directorship"
+          }
+        },
+        "F31E7E82-596D-4A50-90C9-1A4F164DBB52",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 167247,
+              "fileExtension" : "jpeg",
+              "height" : 360,
+              "originalFilename" : "s05_arch_newspaper.jpg",
+              "sha256" : "d53552a59731b5bd0b6b1c2c1dd3800eca55e19ad6c8583cc13f0a8cb115e3a1",
+              "width" : 540
+            }
+          }
+        },
+        "026325DA-CCBE-46E4-894E-B70299B42BB9",
+        {
+          "integer" : {
+            "_0" : 2
+          }
+        },
+        "2160D123-5028-4325-B1AA-6A8F0B1D186C",
+        {
+          "text" : {
+            "_0" : "Certified commercial gazette notices cross-matched against notarized power-of-attorney filings in Luxembourg RCS."
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "67363DF0-9CEA-4428-AF76-FAD1AFE1212D",
+      "createdAt" : "2026-12-04T15:09:00Z",
+      "id" : "F90B76B2-BAC0-4D10-A6AC-7E09D77C61AE",
+      "isFavorite" : false,
+      "shortID" : "INV003",
+      "updatedAt" : "2026-12-04T15:09:00Z",
+      "values" : [
+        "12B51760-016F-4CBF-8A3F-0F3960790A6F",
+        {
+          "text" : {
+            "_0" : "Unsealed Delaware Chancery Discovery Annex VII"
+          }
+        },
+        "F31E7E82-596D-4A50-90C9-1A4F164DBB52",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 112481,
+              "fileExtension" : "jpeg",
+              "height" : 475,
+              "originalFilename" : "s05_arch_courtroom.jpg",
+              "sha256" : "7773cf42ea77e49b6416340504b5f853684e149c59043f4d22560fbbdc5c0e38",
+              "width" : 700
+            }
+          }
+        },
+        "BD1D50A1-3AB8-4F62-98B0-C54E318718B6",
+        {
+          "select" : {
+            "_0" : "Legal Counsel Review"
+          }
+        },
+        "37746784-6378-426D-94A8-ACE67B256269",
+        {
+          "text" : {
+            "_0" : "Exhibit C-09 · Civil Action No. 2026-0412-JTL"
+          }
+        },
+        "026325DA-CCBE-46E4-894E-B70299B42BB9",
+        {
+          "integer" : {
+            "_0" : 2
+          }
+        },
+        "0C46ACAF-0279-435B-B2EC-7E7AADD3EC9D",
+        {
+          "integer" : {
+            "_0" : 2
+          }
+        },
+        "2160D123-5028-4325-B1AA-6A8F0B1D186C",
+        {
+          "text" : {
+            "_0" : "Clerk-certified unsealed transcript pages 114–168 confirming escrow disbursement instructions across correspondent accounts."
+          }
+        },
+        "D8054B3A-D787-4717-ACF2-E0D99284F0EA",
+        {
+          "date" : {
+            "_0" : "2026-11-21T12:00:00Z"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "67363DF0-9CEA-4428-AF76-FAD1AFE1212D",
+      "createdAt" : "2026-12-04T15:08:00Z",
+      "id" : "1BE98642-EADD-413B-B4E9-1E77A11C2881",
+      "isFavorite" : false,
+      "shortID" : "INV004",
+      "updatedAt" : "2026-12-04T15:08:00Z",
+      "values" : [
+        "D8054B3A-D787-4717-ACF2-E0D99284F0EA",
+        {
+          "date" : {
+            "_0" : "2026-11-08T12:00:00Z"
+          }
+        },
+        "37746784-6378-426D-94A8-ACE67B256269",
+        {
+          "text" : {
+            "_0" : "Exhibit D-02 · EPO Patent Filing & Harmonized Tariff Bill"
+          }
+        },
+        "BD1D50A1-3AB8-4F62-98B0-C54E318718B6",
+        {
+          "select" : {
+            "_0" : "Dual-Source Cleared"
+          }
+        },
+        "0C46ACAF-0279-435B-B2EC-7E7AADD3EC9D",
+        {
+          "integer" : {
+            "_0" : 2
+          }
+        },
+        "026325DA-CCBE-46E4-894E-B70299B42BB9",
+        {
+          "integer" : {
+            "_0" : 3
+          }
+        },
+        "F31E7E82-596D-4A50-90C9-1A4F164DBB52",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 77480,
+              "fileExtension" : "png",
+              "height" : 1200,
+              "originalFilename" : "s05_arch_patent.jpg",
+              "sha256" : "be2b47bb00002dd78fc61ee7f96ab62fd344f79faa3195e89cf9fe1121a7662d",
+              "width" : 1200
+            }
+          }
+        },
+        "2160D123-5028-4325-B1AA-6A8F0B1D186C",
+        {
+          "text" : {
+            "_0" : "Part tolerances in customs packing list match controlled inertial navigation assembly drawings rather than declared marine stabilizer."
+          }
+        },
+        "12B51760-016F-4CBF-8A3F-0F3960790A6F",
+        {
+          "text" : {
+            "_0" : "Dual-Use Ring-Laser Gyroscope Export Re-Labeling"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "67363DF0-9CEA-4428-AF76-FAD1AFE1212D",
+      "createdAt" : "2026-12-04T15:07:00Z",
+      "id" : "C99643A4-28B1-4DB1-8F3F-96956E9CDBDB",
+      "isFavorite" : false,
+      "shortID" : "INV005",
+      "updatedAt" : "2026-12-04T15:07:00Z",
+      "values" : [
+        "37746784-6378-426D-94A8-ACE67B256269",
+        {
+          "text" : {
+            "_0" : "Exhibit E-11 · 1998 Land Registry Microfilm Reel #44"
+          }
+        },
+        "D8054B3A-D787-4717-ACF2-E0D99284F0EA",
+        {
+          "date" : {
+            "_0" : "2026-11-15T12:00:00Z"
+          }
+        },
+        "12B51760-016F-4CBF-8A3F-0F3960790A6F",
+        {
+          "text" : {
+            "_0" : "Municipal Coastal Concession Backdated Cadastre Entry"
+          }
+        },
+        "BD1D50A1-3AB8-4F62-98B0-C54E318718B6",
+        {
+          "select" : {
+            "_0" : "Primary Exhibit Only"
+          }
+        },
+        "0C46ACAF-0279-435B-B2EC-7E7AADD3EC9D",
+        {
+          "integer" : {
+            "_0" : 2
+          }
+        },
+        "2160D123-5028-4325-B1AA-6A8F0B1D186C",
+        {
+          "text" : {
+            "_0" : "Archival microfilm reel shows parcel boundary amended after statutory freeze; awaiting second on-the-record registrar affidavit."
+          }
+        },
+        "026325DA-CCBE-46E4-894E-B70299B42BB9",
+        {
+          "integer" : {
+            "_0" : 1
+          }
+        },
+        "F31E7E82-596D-4A50-90C9-1A4F164DBB52",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 376115,
+              "fileExtension" : "jpeg",
+              "height" : 1110,
+              "originalFilename" : "s05_arch_microfilm.jpg",
+              "sha256" : "6ac98495b72cb323e93eb3d915be1ae64c82f9d8b4b0b5d763b41a8bd5a666e9",
+              "width" : 1500
+            }
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "67363DF0-9CEA-4428-AF76-FAD1AFE1212D",
+      "createdAt" : "2026-12-04T15:06:00Z",
+      "id" : "48AB4390-32BB-40D0-ADF8-B6217A234118",
+      "isFavorite" : false,
+      "shortID" : "INV006",
+      "updatedAt" : "2026-12-04T15:06:00Z",
+      "values" : [
+        "F31E7E82-596D-4A50-90C9-1A4F164DBB52",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 152305,
+              "fileExtension" : "jpeg",
+              "height" : 459,
+              "originalFilename" : "s05_arch_port_rotterdam.jpg",
+              "sha256" : "b09421242819066157c6eec2e11f36546bc39aab337ba1e1abe6ef543999cf0b",
+              "width" : 612
+            }
+          }
+        },
+        "BD1D50A1-3AB8-4F62-98B0-C54E318718B6",
+        {
+          "select" : {
+            "_0" : "Dual-Source Cleared"
+          }
+        },
+        "2160D123-5028-4325-B1AA-6A8F0B1D186C",
+        {
+          "text" : {
+            "_0" : "Automated gate optical seal log shows bolt-seal prefix change during 46-minute unscheduled yard hold with 4.2-ton tare delta."
+          }
+        },
+        "12B51760-016F-4CBF-8A3F-0F3960790A6F",
+        {
+          "text" : {
+            "_0" : "Bonded Terminal Container Seal Swap at Berth 7"
+          }
+        },
+        "37746784-6378-426D-94A8-ACE67B256269",
+        {
+          "text" : {
+            "_0" : "Exhibit F-06 · Maasvlakte Gate OCR & Weighbridge CSV"
+          }
+        },
+        "026325DA-CCBE-46E4-894E-B70299B42BB9",
+        {
+          "integer" : {
+            "_0" : 2
+          }
+        },
+        "0C46ACAF-0279-435B-B2EC-7E7AADD3EC9D",
+        {
+          "integer" : {
+            "_0" : 1
+          }
+        },
+        "D8054B3A-D787-4717-ACF2-E0D99284F0EA",
+        {
+          "date" : {
+            "_0" : "2026-11-24T12:00:00Z"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "67363DF0-9CEA-4428-AF76-FAD1AFE1212D",
+      "createdAt" : "2026-12-04T15:05:00Z",
+      "id" : "3A6EAE51-5490-4205-A18D-1075A0E490B0",
+      "isFavorite" : false,
+      "shortID" : "INV007",
+      "updatedAt" : "2026-12-04T15:05:00Z",
+      "values" : [
+        "F31E7E82-596D-4A50-90C9-1A4F164DBB52",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 360185,
+              "fileExtension" : "jpeg",
+              "height" : 576,
+              "originalFilename" : "s05_arch_national_archives.jpg",
+              "sha256" : "d6970f128eb2f911bf780d1d44c783a9f2eab3ae861ee0504b65ff164e736099",
+              "width" : 1024
+            }
+          }
+        },
+        "2160D123-5028-4325-B1AA-6A8F0B1D186C",
+        {
+          "text" : {
+            "_0" : "Bates-stamped PDF release #00412–#00489 verified against Inspector General semiannual audit appendix."
+          }
+        },
+        "37746784-6378-426D-94A8-ACE67B256269",
+        {
+          "text" : {
+            "_0" : "Exhibit G-04 · Agency FOIA Reading Room Production"
+          }
+        },
+        "D8054B3A-D787-4717-ACF2-E0D99284F0EA",
+        {
+          "date" : {
+            "_0" : "2026-11-27T12:00:00Z"
+          }
+        },
+        "0C46ACAF-0279-435B-B2EC-7E7AADD3EC9D",
+        {
+          "integer" : {
+            "_0" : 3
+          }
+        },
+        "12B51760-016F-4CBF-8A3F-0F3960790A6F",
+        {
+          "text" : {
+            "_0" : "FOIA Batch #2026-0918 Sole-Source Waiver Emails"
+          }
+        },
+        "BD1D50A1-3AB8-4F62-98B0-C54E318718B6",
+        {
+          "select" : {
+            "_0" : "Dual-Source Cleared"
+          }
+        },
+        "026325DA-CCBE-46E4-894E-B70299B42BB9",
+        {
+          "integer" : {
+            "_0" : 2
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "67363DF0-9CEA-4428-AF76-FAD1AFE1212D",
+      "createdAt" : "2026-12-04T15:04:00Z",
+      "id" : "ABF4CD26-C8F8-431B-8CB3-E78DF655D5F4",
+      "isFavorite" : false,
+      "shortID" : "INV008",
+      "updatedAt" : "2026-12-04T15:04:00Z",
+      "values" : [
+        "0C46ACAF-0279-435B-B2EC-7E7AADD3EC9D",
+        {
+          "integer" : {
+            "_0" : 1
+          }
+        },
+        "F31E7E82-596D-4A50-90C9-1A4F164DBB52",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 86245,
+              "fileExtension" : "jpeg",
+              "height" : 360,
+              "originalFilename" : "s05_arch_air_traffic.jpg",
+              "sha256" : "d3db8e2ed44341ec389ccb716d45b81abc5f6de7e7d0b159ae1673baea3a2cb2",
+              "width" : 645
+            }
+          }
+        },
+        "2160D123-5028-4325-B1AA-6A8F0B1D186C",
+        {
+          "text" : {
+            "_0" : "Mode-S receiver network logged descent below 4,200 ft; editorial desk holding publication pending independent ground handler confirmation."
+          }
+        },
+        "026325DA-CCBE-46E4-894E-B70299B42BB9",
+        {
+          "integer" : {
+            "_0" : 1
+          }
+        },
+        "12B51760-016F-4CBF-8A3F-0F3960790A6F",
+        {
+          "text" : {
+            "_0" : "Charter Flight Tail N410CM Unlogged Tech-Stop"
+          }
+        },
+        "D8054B3A-D787-4717-ACF2-E0D99284F0EA",
+        {
+          "date" : {
+            "_0" : "2026-11-30T12:00:00Z"
+          }
+        },
+        "37746784-6378-426D-94A8-ACE67B256269",
+        {
+          "text" : {
+            "_0" : "Exhibit H-01 · Eurocontrol ADS-B & FBO Fuel Receipt"
+          }
+        },
+        "BD1D50A1-3AB8-4F62-98B0-C54E318718B6",
+        {
+          "select" : {
+            "_0" : "Corroboration Needed"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "5128F216-A8BC-42A1-A32B-F26CC689500E",
+      "createdAt" : "2026-12-04T15:03:00Z",
+      "id" : "07529A95-2A56-4A7F-A43D-E125B5F1CACF",
+      "isFavorite" : false,
+      "shortID" : "LZWCRU",
+      "updatedAt" : "2026-12-04T15:03:00Z",
+      "values" : [
+        "56FF8AFE-7922-4224-9447-6B56A265E997",
+        {
+          "text" : {
+            "_0" : "Maritime Port State Inspector · Northern Europe"
+          }
+        },
+        "DFA26C3D-7E7D-4CA2-923F-B6EF4ED79A54",
+        {
+          "secret" : {
+            "_0" : {
+              "combinedCiphertextBase64" : "CL5UCW2IaP2N23s\/Fx3Q1u7pQ65XuZVCALcozpd4UTv6Tbja6pg5+\/IrlZub9AvkgGb82FXefcejsEmsLorrYbfrpwg=",
+              "keyIdentifier" : "curio.master.aes256.v1"
+            }
+          }
+        },
+        "F784FC11-08DD-41F7-BF67-4035C29E5D43",
+        {
+          "text" : {
+            "_0" : "CARDINAL-NORTH"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "5128F216-A8BC-42A1-A32B-F26CC689500E",
+      "createdAt" : "2026-12-04T15:02:00Z",
+      "id" : "604B4350-6033-4A23-BA94-6116FEA8CED9",
+      "isFavorite" : false,
+      "shortID" : "LM3Q5E",
+      "updatedAt" : "2026-12-04T15:02:00Z",
+      "values" : [
+        "F784FC11-08DD-41F7-BF67-4035C29E5D43",
+        {
+          "text" : {
+            "_0" : "LEDGER-GLASS"
+          }
+        },
+        "56FF8AFE-7922-4224-9447-6B56A265E997",
+        {
+          "text" : {
+            "_0" : "Former Fiduciary Compliance Officer · Zug"
+          }
+        },
+        "DFA26C3D-7E7D-4CA2-923F-B6EF4ED79A54",
+        {
+          "secret" : {
+            "_0" : {
+              "combinedCiphertextBase64" : "0T9AZdffkMhhMXgWhsKaVQyFjeRID\/\/FiZNsxuDLaDHAgkbUxknOjFEwj+JxTWDLD7nY7KMGuOW5PJFV+v14SHAZ",
+              "keyIdentifier" : "curio.master.aes256.v1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "7A4D87CE-CFED-466F-B3F1-910EF21611E3",
+      "createdAt" : "2026-12-04T15:01:00Z",
+      "id" : "BD4511DE-1D82-47B0-BEBA-362284D9F4D0",
+      "isFavorite" : false,
+      "shortID" : "HEUDXY",
+      "updatedAt" : "2026-12-04T15:01:00Z",
+      "values" : [
+        "95C02BE8-C921-49CE-BF66-74F93FC5F1CD",
+        {
+          "text" : {
+            "_0" : "bastion-01.prod · Ed25519 Hardware CA Principal"
+          }
+        },
+        "B5B91631-1E2A-430E-B13D-17A97F1B17A4",
+        {
+          "text" : {
+            "_0" : "YubiKey 5C PIV Slot 9a + Emergency Break-Glass Passphrase"
+          }
+        },
+        "8A2DA6AD-8E8A-43D2-AE84-6E21F13D9BAB",
+        {
+          "secret" : {
+            "_0" : {
+              "combinedCiphertextBase64" : "\/xssha2MYZ8AgQTS96UZMchvpP79Hpj4C61DSoF\/iWnHsEKsDAKy1zYZBfn9kussg8PxZK3Z3h9e1bbNIviVYA==",
+              "keyIdentifier" : "curio.master.aes256.v1"
+            }
+          }
+        },
+        "F897B146-234E-4E94-B399-EDF78E3F8B4A",
+        {
+          "date" : {
+            "_0" : "2026-11-15T12:00:00Z"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "7A4D87CE-CFED-466F-B3F1-910EF21611E3",
+      "createdAt" : "2026-12-04T15:00:00Z",
+      "id" : "012927BB-BB67-4F9D-AC8F-CD933F2DD355",
+      "isFavorite" : false,
+      "shortID" : "RVS543",
+      "updatedAt" : "2026-12-04T15:00:00Z",
+      "values" : [
+        "F897B146-234E-4E94-B399-EDF78E3F8B4A",
+        {
+          "date" : {
+            "_0" : "2026-11-01T12:00:00Z"
+          }
+        },
+        "8A2DA6AD-8E8A-43D2-AE84-6E21F13D9BAB",
+        {
+          "secret" : {
+            "_0" : {
+              "combinedCiphertextBase64" : "gCE9ZPuPWDoa19s0OHIMHtdWf8i0R04wj8k5fqZQcPcOSfLYynfYg4iJPjwlATCVc1\/rcUsFh5pLI+0TWCsadA==",
+              "keyIdentifier" : "curio.master.aes256.v1"
+            }
+          }
+        },
+        "B5B91631-1E2A-430E-B13D-17A97F1B17A4",
+        {
+          "text" : {
+            "_0" : "Proxmox Cluster Primary LUKS2 + ZFS Native Encryption"
+          }
+        },
+        "95C02BE8-C921-49CE-BF66-74F93FC5F1CD",
+        {
+          "text" : {
+            "_0" : "tank-nvme · ZFS Raw Dataset Recovery Passphrase"
+          }
+        }
+      ]
+    }
+  ],
+  "exportedAt" : "2026-12-04T21:55:19Z",
+  "fields" : [
+    {
+      "collectionID" : "9E5737BB-C25D-4D03-957F-2663414917CA",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "28E5F728-875C-4C7F-8270-2B02B09E20EB",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : true,
+      "isRequired" : true,
+      "isSubtitle" : false,
+      "kind" : "text",
+      "name" : "Service Name",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 0
+    },
+    {
+      "collectionID" : "9E5737BB-C25D-4D03-957F-2663414917CA",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "6C338A69-ECEC-4884-9421-8CF07A5ED140",
+      "isCoverImage" : true,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "image",
+      "name" : "Stack Icon",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 1
+    },
+    {
+      "collectionID" : "9E5737BB-C25D-4D03-957F-2663414917CA",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : false,
+        "showCodeLineNumbers" : true,
+        "targetCollectionID" : "72D990D8-3C85-42B5-9F52-EDAF8A9F89C0"
+      },
+      "id" : "92D67772-0EB4-4023-8577-E443591FA65E",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : true,
+      "kind" : "documentReference",
+      "name" : "Host Node",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 2
+    },
+    {
+      "collectionID" : "9E5737BB-C25D-4D03-957F-2663414917CA",
+      "configuration" : {
+        "addDividerAfter" : true,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "3A3ABED3-13C5-40AE-9558-7E7D2BA70BB5",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "text",
+      "name" : "OCI Image Tag",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 3
+    },
+    {
+      "collectionID" : "9E5737BB-C25D-4D03-957F-2663414917CA",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "2E81A11B-09A7-4BE5-8D85-DEA600554CFD",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "text",
+      "name" : "Ingress Port",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 4
+    },
+    {
+      "collectionID" : "9E5737BB-C25D-4D03-957F-2663414917CA",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+          {
+            "colorHex" : "#16A34A",
+            "id" : "D3DD5FAD-1AC2-432E-BBDE-FA441C6F3DD0",
+            "name" : "Healthy (200 OK)",
+            "sortOrder" : 0
+          },
+          {
+            "colorHex" : "#0284C7",
+            "id" : "A8E5E472-2A85-4446-8375-127244D9DEEB",
+            "name" : "Standby Replica",
+            "sortOrder" : 1
+          },
+          {
+            "colorHex" : "#D97706",
+            "id" : "7ED9523C-017E-4D49-A0C5-1048CB977427",
+            "name" : "Maintenance",
+            "sortOrder" : 2
+          }
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "26A8146E-817C-4E09-8F65-00472AE84BCE",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "select",
+      "name" : "Health Check",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 5
+    },
+    {
+      "collectionID" : "7A4D87CE-CFED-466F-B3F1-910EF21611E3",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sectionDescription" : "Hardware-protected SSH principals, LUKS recovery slots, and rotation dates.",
+        "sectionTitle" : "Break-Glass Infrastructure Credentials",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "95C02BE8-C921-49CE-BF66-74F93FC5F1CD",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : true,
+      "isRequired" : true,
+      "isSubtitle" : false,
+      "kind" : "text",
+      "name" : "Vault Credential Name",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 0
+    },
+    {
+      "collectionID" : "7A4D87CE-CFED-466F-B3F1-910EF21611E3",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "B5B91631-1E2A-430E-B13D-17A97F1B17A4",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : true,
+      "kind" : "text",
+      "name" : "Cluster Scope",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 1
+    },
+    {
+      "collectionID" : "7A4D87CE-CFED-466F-B3F1-910EF21611E3",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "8A2DA6AD-8E8A-43D2-AE84-6E21F13D9BAB",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "secret",
+      "name" : "Encrypted Root Token \/ Passphrase",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 2
+    },
+    {
+      "collectionID" : "7A4D87CE-CFED-466F-B3F1-910EF21611E3",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "F897B146-234E-4E94-B399-EDF78E3F8B4A",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "date",
+      "name" : "Last Rotated",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 3
+    },
+    {
+      "collectionID" : "5128F216-A8BC-42A1-A32B-F26CC689500E",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sectionDescription" : "Biometric-gated source handle and encrypted Signal safety number.",
+        "sectionTitle" : "Compartmented Whistleblower Identity",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "F784FC11-08DD-41F7-BF67-4035C29E5D43",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : true,
+      "isRequired" : true,
+      "isSubtitle" : false,
+      "kind" : "text",
+      "name" : "Source Codename",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 0
+    },
+    {
+      "collectionID" : "5128F216-A8BC-42A1-A32B-F26CC689500E",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "56FF8AFE-7922-4224-9447-6B56A265E997",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : true,
+      "kind" : "text",
+      "name" : "Jurisdiction & Role",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 1
+    },
+    {
+      "collectionID" : "5128F216-A8BC-42A1-A32B-F26CC689500E",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "DFA26C3D-7E7D-4CA2-923F-B6EF4ED79A54",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "secret",
+      "name" : "Signal Safety Number & Dead-Drop Passphrase",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 2
+    },
+    {
+      "collectionID" : "9F0A90FF-8B28-4A63-9080-BC3395A4DED0",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sectionDescription" : "CVSS v3.1 severity vector, target asset linkage, and contractual remediation countdown.",
+        "sectionTitle" : "Vulnerability Triage & SLA",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "CED33E35-C009-4B09-BFE4-F9364DDD0E95",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : true,
+      "isRequired" : true,
+      "isSubtitle" : false,
+      "kind" : "text",
+      "name" : "Finding Title",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 0
+    },
+    {
+      "collectionID" : "9F0A90FF-8B28-4A63-9080-BC3395A4DED0",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sharedPicklistID" : "C346CA1D-CDF5-4265-81A2-F02EC3005F55",
+        "showCaptionInList" : false,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "1818604A-20B7-413E-BE65-35A7C3E3A04A",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "select",
+      "name" : "Severity",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 1
+    },
+    {
+      "collectionID" : "9F0A90FF-8B28-4A63-9080-BC3395A4DED0",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "footerSummary" : "maximum",
+      "id" : "30188D02-7789-43EE-965E-D6AE6B168DA8",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "decimal",
+      "name" : "CVSS Score",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 2
+    },
+    {
+      "collectionID" : "9F0A90FF-8B28-4A63-9080-BC3395A4DED0",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "formulaExpression" : "CONCAT(DAYS_UNTIL(ADD_DAYS({Reported Date}, IF({Severity} == \"Critical\", 14, 30))), \"d to SLA\")",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "C7ABC6BD-A0C9-46C1-AA2A-9E3888BA856D",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "formula",
+      "name" : "SLA Countdown",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 3
+    },
+    {
+      "collectionID" : "9F0A90FF-8B28-4A63-9080-BC3395A4DED0",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sharedPicklistID" : "1B9B7C4B-7083-43CF-853D-D3419E27C1CF",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "3A92EBD7-7D5B-46BD-97F3-E32F2A3F69E2",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "select",
+      "name" : "Remediation Status",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 4
+    },
+    {
+      "collectionID" : "9F0A90FF-8B28-4A63-9080-BC3395A4DED0",
+      "configuration" : {
+        "addDividerAfter" : true,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true,
+        "targetCollectionID" : "0F45162C-E24E-4839-BE1D-189629B2E208"
+      },
+      "id" : "0862ABAD-D15B-4738-84B9-E46478B265E8",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : true,
+      "kind" : "documentReference",
+      "name" : "Scoped Target",
+      "showInCard" : false,
+      "showInTable" : true,
+      "sortOrder" : 5
+    },
+    {
+      "collectionID" : "9F0A90FF-8B28-4A63-9080-BC3395A4DED0",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "codeLanguage" : "shell",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sectionDescription" : "Sanitized HTTP reproduction request and AES-256-GCM encrypted canary credential.",
+        "sectionTitle" : "Exploit PoC & Ephemeral Credentials",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "03611CBC-0923-4228-B0C2-27CB25F0BDD5",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "codeBlock",
+      "name" : "PoC Reproduction Payload",
+      "showInCard" : false,
+      "showInTable" : false,
+      "sortOrder" : 6
+    },
+    {
+      "collectionID" : "9F0A90FF-8B28-4A63-9080-BC3395A4DED0",
+      "configuration" : {
+        "addDividerAfter" : true,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "5DD75981-2E05-450F-99F1-2CDCA074D3ED",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "secret",
+      "name" : "Ephemeral Test Secret",
+      "showInCard" : false,
+      "showInTable" : false,
+      "sortOrder" : 7
+    },
+    {
+      "collectionID" : "9F0A90FF-8B28-4A63-9080-BC3395A4DED0",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sectionDescription" : "MITRE CWE weakness identifiers, disclosure timestamp, and vendor icon.",
+        "sectionTitle" : "Classification & Timeline",
+        "sharedPicklistID" : "8F6CFE07-5093-4190-8CCE-4DD186505CBE",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "4FD53B4B-9AD0-4666-93D0-CE9A2A0065B6",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "multiSelect",
+      "name" : "CWE Tags",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 8
+    },
+    {
+      "collectionID" : "9F0A90FF-8B28-4A63-9080-BC3395A4DED0",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "44E8D7E8-6B25-4B63-AF8E-E0FFA4CC5CEF",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "date",
+      "name" : "Reported Date",
+      "showInCard" : false,
+      "showInTable" : true,
+      "sortOrder" : 9
+    },
+    {
+      "collectionID" : "9F0A90FF-8B28-4A63-9080-BC3395A4DED0",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "3EE15C50-DBA1-48E5-990F-B77FFE4C7A87",
+      "isCoverImage" : true,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "image",
+      "name" : "Service Icon",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 10
+    },
+    {
+      "collectionID" : "D8277943-4693-4119-A521-BBC8254AEC04",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "0FA0A215-5B07-4E9B-894E-138B76F35DCB",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : true,
+      "isRequired" : true,
+      "isSubtitle" : false,
+      "kind" : "text",
+      "name" : "Bay & Drive Model",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 0
+    },
+    {
+      "collectionID" : "D8277943-4693-4119-A521-BBC8254AEC04",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : false,
+        "showCodeLineNumbers" : true,
+        "targetCollectionID" : "72D990D8-3C85-42B5-9F52-EDAF8A9F89C0"
+      },
+      "id" : "83BF853E-9BE9-4142-8696-E0A198F1007D",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : true,
+      "kind" : "documentReference",
+      "name" : "Host Node",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 1
+    },
+    {
+      "collectionID" : "D8277943-4693-4119-A521-BBC8254AEC04",
+      "configuration" : {
+        "addDividerAfter" : true,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "3F61C4F5-8C1F-4A3B-BBC7-BCC9328C4EC9",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "text",
+      "name" : "ZFS Pool & VDEV",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 2
+    },
+    {
+      "collectionID" : "D8277943-4693-4119-A521-BBC8254AEC04",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "footerSummary" : "average",
+      "id" : "8625899B-671B-4224-9485-B91535E4FF52",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "integer",
+      "name" : "SMART Temp (°C)",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 3
+    },
+    {
+      "collectionID" : "D8277943-4693-4119-A521-BBC8254AEC04",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+          {
+            "colorHex" : "#16A34A",
+            "id" : "EF1F6429-4E65-4FD9-BAD9-15383BC943F0",
+            "name" : "ONLINE · 0 Errors",
+            "sortOrder" : 0
+          },
+          {
+            "colorHex" : "#D97706",
+            "id" : "4F2DC626-39A5-4DB8-B024-CF8A40197917",
+            "name" : "RESILVERING",
+            "sortOrder" : 1
+          }
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "BA113309-3042-4C7C-98DB-C9CC7A577488",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "select",
+      "name" : "Scrub Status",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 4
+    },
+    {
+      "collectionID" : "F005BE21-C5DD-4E5A-A9EA-50B2705F19A3",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sectionDescription" : "Canonical token key, swatch preview, and Light \/ Dark \/ High-Contrast hex triad.",
+        "sectionTitle" : "Semantic Token & Color Modes",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "D52722E9-D290-46E0-B280-07FAB723D3BC",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : true,
+      "isRequired" : true,
+      "isSubtitle" : false,
+      "kind" : "text",
+      "name" : "Token Identifier",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 0
+    },
+    {
+      "collectionID" : "F005BE21-C5DD-4E5A-A9EA-50B2705F19A3",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+          {
+            "colorHex" : "#0D9488",
+            "id" : "9AE47913-DF54-454D-AD1B-25D835916C84",
+            "name" : "Surface & Material",
+            "sortOrder" : 0
+          },
+          {
+            "colorHex" : "#007AFF",
+            "id" : "97273D74-160A-4B37-9366-CAE98BAABDEF",
+            "name" : "Interactive Accent",
+            "sortOrder" : 1
+          },
+          {
+            "colorHex" : "#16A34A",
+            "id" : "F478E11B-EFA8-4338-87AA-802951E38F48",
+            "name" : "Semantic Status",
+            "sortOrder" : 2
+          },
+          {
+            "colorHex" : "#64748B",
+            "id" : "A4BA271F-6492-4298-B7BC-DA35C6FAB87C",
+            "name" : "Stroke & Hairline",
+            "sortOrder" : 3
+          }
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : false,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "646F9C4C-727A-4538-A486-8FCEC62DC684",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : true,
+      "kind" : "select",
+      "name" : "Token Tier",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 1
+    },
+    {
+      "collectionID" : "F005BE21-C5DD-4E5A-A9EA-50B2705F19A3",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "8AAEF0D2-4442-467A-A5E7-B18EC81D029A",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "color",
+      "name" : "Preview Swatch",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 2
+    },
+    {
+      "collectionID" : "F005BE21-C5DD-4E5A-A9EA-50B2705F19A3",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "formulaExpression" : "PERCENT((IF({macOS Ready}, 1, 0) + IF({iOS Ready}, 1, 0) + IF({watchOS Ready}, 1, 0)) \/ 3, 0)",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "274D7F1A-7CCB-4B38-9252-D1D02B06D06D",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "formula",
+      "name" : "Platform Parity",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 3
+    },
+    {
+      "collectionID" : "F005BE21-C5DD-4E5A-A9EA-50B2705F19A3",
+      "configuration" : {
+        "addDividerAfter" : true,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupItemKind" : "text",
+        "groupItemLabel" : "Mode Hex",
+        "groupRepeatMode" : "fixedCount",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "D0D88AF8-A24F-450D-A812-10911ED72B1F",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "group",
+      "name" : "Light \/ Dark \/ Contrast Hexes",
+      "showInCard" : false,
+      "showInTable" : false,
+      "sortOrder" : 4
+    },
+    {
+      "collectionID" : "F005BE21-C5DD-4E5A-A9EA-50B2705F19A3",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "codeLanguage" : "swift",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sectionDescription" : "Adaptive Color extension and HIG readiness across macOS, iOS, watchOS, and WCAG AA.",
+        "sectionTitle" : "SwiftUI Implementation & Multi-Platform Parity",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "5F41CBE2-BFF5-43E2-B6E2-194FE00E13E1",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "codeBlock",
+      "name" : "SwiftUI Token Definition",
+      "showInCard" : false,
+      "showInTable" : false,
+      "sortOrder" : 5
+    },
+    {
+      "collectionID" : "F005BE21-C5DD-4E5A-A9EA-50B2705F19A3",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "footerSummary" : "percentTrue",
+      "id" : "4DBEB9FC-D21C-4605-A2E6-B57F148934FB",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "checkbox",
+      "name" : "macOS Ready",
+      "showInCard" : false,
+      "showInTable" : true,
+      "sortOrder" : 6
+    },
+    {
+      "collectionID" : "F005BE21-C5DD-4E5A-A9EA-50B2705F19A3",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "footerSummary" : "percentTrue",
+      "id" : "C77203A9-2318-486D-9E46-7AFF73A2A579",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "checkbox",
+      "name" : "iOS Ready",
+      "showInCard" : false,
+      "showInTable" : true,
+      "sortOrder" : 7
+    },
+    {
+      "collectionID" : "F005BE21-C5DD-4E5A-A9EA-50B2705F19A3",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "footerSummary" : "percentTrue",
+      "id" : "196F72F5-EB57-4166-931B-D712CEBA87F5",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "checkbox",
+      "name" : "watchOS Ready",
+      "showInCard" : false,
+      "showInTable" : true,
+      "sortOrder" : 8
+    },
+    {
+      "collectionID" : "F005BE21-C5DD-4E5A-A9EA-50B2705F19A3",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "F4FDF1F0-A124-4E0A-9470-E79973C5079B",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "checkbox",
+      "name" : "WCAG AA Verified",
+      "showInCard" : false,
+      "showInTable" : true,
+      "sortOrder" : 9
+    },
+    {
+      "collectionID" : "F005BE21-C5DD-4E5A-A9EA-50B2705F19A3",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "inverseSourceCollectionID" : "4DEF4036-8E74-44B0-B757-14CC71F38F92",
+        "inverseSourceFieldID" : "725A7DAB-070B-4C57-B600-76C07CB2D692",
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "E4F640C1-DEFD-4436-A88A-C9C89DA9E8B4",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "inverseRelationship",
+      "name" : "Consuming Components",
+      "showInCard" : false,
+      "showInTable" : false,
+      "sortOrder" : 10
+    },
+    {
+      "collectionID" : "0F45162C-E24E-4839-BE1D-189629B2E208",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sectionDescription" : "Authorized target URI, environment boundary, and inverse vulnerability rollup.",
+        "sectionTitle" : "Endpoint Scope & Auth",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "40F5B0E9-AD04-4D63-9922-AE77E0E7CF53",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : true,
+      "isRequired" : true,
+      "isSubtitle" : false,
+      "kind" : "text",
+      "name" : "Target Service",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 0
+    },
+    {
+      "collectionID" : "0F45162C-E24E-4839-BE1D-189629B2E208",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "E1EA0042-0B7C-4E57-94B8-B36E21131F55",
+      "isCoverImage" : true,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "image",
+      "name" : "Vendor Icon",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 1
+    },
+    {
+      "collectionID" : "0F45162C-E24E-4839-BE1D-189629B2E208",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : false,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "C487B90A-FE1B-466E-8E82-636D1ACBF04D",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : true,
+      "kind" : "url",
+      "name" : "Base Endpoint",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 2
+    },
+    {
+      "collectionID" : "0F45162C-E24E-4839-BE1D-189629B2E208",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+          {
+            "colorHex" : "#DC2626",
+            "id" : "B06336F8-2A6A-41D6-BD15-FBB710BF2A2A",
+            "name" : "Production ROE",
+            "sortOrder" : 0
+          },
+          {
+            "colorHex" : "#0284C7",
+            "id" : "D92D6F08-E186-454D-8946-8F6ECF8BCC02",
+            "name" : "Staging Mirror",
+            "sortOrder" : 1
+          },
+          {
+            "colorHex" : "#7C3AED",
+            "id" : "52A8B7A2-FB46-4143-A7BC-5BFC8A241B45",
+            "name" : "Internal VPC",
+            "sortOrder" : 2
+          }
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "6E552A38-2184-4712-A9B6-6B0A55474316",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "select",
+      "name" : "Environment",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 3
+    },
+    {
+      "collectionID" : "0F45162C-E24E-4839-BE1D-189629B2E208",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "00E71929-6108-45F1-82DC-6254BDB411F1",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "text",
+      "name" : "Auth Mechanism",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 4
+    },
+    {
+      "collectionID" : "0F45162C-E24E-4839-BE1D-189629B2E208",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "inverseSourceCollectionID" : "9F0A90FF-8B28-4A63-9080-BC3395A4DED0",
+        "inverseSourceFieldID" : "0862ABAD-D15B-4738-84B9-E46478B265E8",
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "47E3A203-1820-494D-ADB5-4D451CBCB691",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "inverseRelationship",
+      "name" : "Reported Findings",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 5
+    },
+    {
+      "collectionID" : "72D990D8-3C85-42B5-9F52-EDAF8A9F89C0",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sectionDescription" : "Physical rack elevation, management IPv4, continuous draw, and monthly utility cost.",
+        "sectionTitle" : "Rack Identity & Power Telemetry",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "E878D927-B0C2-4FD9-996A-C5240267D2F5",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : true,
+      "isRequired" : true,
+      "isSubtitle" : false,
+      "kind" : "text",
+      "name" : "Hostname",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 0
+    },
+    {
+      "collectionID" : "72D990D8-3C85-42B5-9F52-EDAF8A9F89C0",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : false,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "8468DC43-BC80-4C08-89C7-B63E0EE0AE3D",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : true,
+      "kind" : "text",
+      "name" : "Rack Slot & Role",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 1
+    },
+    {
+      "collectionID" : "72D990D8-3C85-42B5-9F52-EDAF8A9F89C0",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "9C303013-801A-46D6-9744-4A3A23987D5E",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "text",
+      "name" : "Primary IPv4",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 2
+    },
+    {
+      "collectionID" : "72D990D8-3C85-42B5-9F52-EDAF8A9F89C0",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "footerSummary" : "sum",
+      "id" : "FC5D141D-F0CA-4285-AF48-6A2782DB898C",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "decimal",
+      "name" : "Idle Watts",
+      "showInCard" : true,
+      "showInTable" : false,
+      "sortOrder" : 3
+    },
+    {
+      "collectionID" : "72D990D8-3C85-42B5-9F52-EDAF8A9F89C0",
+      "configuration" : {
+        "addDividerAfter" : true,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "currencyCode" : "USD",
+        "formulaExpression" : "ROUND(({Idle Watts} * 730 \/ 1000) * 0.16, 2)",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "CBE385A9-ED59-409E-B00C-0327168B0449",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "formula",
+      "name" : "Monthly kWh Cost",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 4
+    },
+    {
+      "collectionID" : "72D990D8-3C85-42B5-9F52-EDAF8A9F89C0",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "inverseSourceCollectionID" : "9E5737BB-C25D-4D03-957F-2663414917CA",
+        "inverseSourceFieldID" : "92D67772-0EB4-4023-8577-E443591FA65E",
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sectionDescription" : "Live hosted container workloads, AES-256-GCM IPMI root credential, and bare-metal ZFS\/WireGuard recovery.",
+        "sectionTitle" : "Out-of-Band BMC & Recovery Runbook",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "B3CAA0DC-F5DE-43EB-8FA5-03D87BCAA1D4",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "inverseRelationship",
+      "name" : "Hosted Services",
+      "showInCard" : false,
+      "showInTable" : false,
+      "sortOrder" : 5
+    },
+    {
+      "collectionID" : "72D990D8-3C85-42B5-9F52-EDAF8A9F89C0",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "C253F76B-BDB2-4C9F-9AD0-9DA2C2FA2184",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "secret",
+      "name" : "IPMI \/ BMC Root Secret",
+      "showInCard" : false,
+      "showInTable" : false,
+      "sortOrder" : 6
+    },
+    {
+      "collectionID" : "72D990D8-3C85-42B5-9F52-EDAF8A9F89C0",
+      "configuration" : {
+        "addDividerAfter" : true,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "codeLanguage" : "shell",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "3F3E870B-EB59-4F6F-9379-D448827A4B83",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "codeBlock",
+      "name" : "Bare-Metal Recovery Runbook",
+      "showInCard" : false,
+      "showInTable" : false,
+      "sortOrder" : 7
+    },
+    {
+      "collectionID" : "72D990D8-3C85-42B5-9F52-EDAF8A9F89C0",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "inverseSourceCollectionID" : "D8277943-4693-4119-A521-BBC8254AEC04",
+        "inverseSourceFieldID" : "83BF853E-9BE9-4142-8696-E0A198F1007D",
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sectionDescription" : "Populated SAS\/NVMe drive bays and platform hardware emblem.",
+        "sectionTitle" : "Storage Topology & Hardware Badge",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "FF9D9A3E-E51E-468C-9903-E579BCD27E65",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "inverseRelationship",
+      "name" : "Attached ZFS Bays",
+      "showInCard" : false,
+      "showInTable" : false,
+      "sortOrder" : 8
+    },
+    {
+      "collectionID" : "72D990D8-3C85-42B5-9F52-EDAF8A9F89C0",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "20C82771-1354-4ABD-B126-DAA419FDFA3E",
+      "isCoverImage" : true,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "image",
+      "name" : "Platform Logo",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 9
+    },
+    {
+      "collectionID" : "67363DF0-9CEA-4428-AF76-FAD1AFE1212D",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sectionDescription" : "Requires ≥ 2 independent corroborating sources and ≥ 1 authenticated documentary exhibit before publication.",
+        "sectionTitle" : "Editorial Dual-Source Gate",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "12B51760-016F-4CBF-8A3F-0F3960790A6F",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : true,
+      "isRequired" : true,
+      "isSubtitle" : false,
+      "kind" : "text",
+      "name" : "Investigative Claim",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 0
+    },
+    {
+      "collectionID" : "67363DF0-9CEA-4428-AF76-FAD1AFE1212D",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : false,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "37746784-6378-426D-94A8-ACE67B256269",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : true,
+      "kind" : "text",
+      "name" : "Docket \/ Registry Ref",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 1
+    },
+    {
+      "collectionID" : "67363DF0-9CEA-4428-AF76-FAD1AFE1212D",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "formulaExpression" : "IF(AND({Corroborating Sources Count} >= 2, {Documentary Exhibits Count} >= 1), \"Publish-Ready (Dual-Source)\", \"Hold — Awaiting Second Source\")",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : false,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "8106F5A7-AB88-40B1-AE05-F0C6C1703C57",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "formula",
+      "name" : "Editorial Verification Gate",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 2
+    },
+    {
+      "collectionID" : "67363DF0-9CEA-4428-AF76-FAD1AFE1212D",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sharedPicklistID" : "0D6A1A96-2484-4518-8BBA-CF49CF8174E0",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "BD1D50A1-3AB8-4F62-98B0-C54E318718B6",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "select",
+      "name" : "Verification Stage",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 3
+    },
+    {
+      "collectionID" : "67363DF0-9CEA-4428-AF76-FAD1AFE1212D",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "footerSummary" : "sum",
+      "id" : "026325DA-CCBE-46E4-894E-B70299B42BB9",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "integer",
+      "name" : "Corroborating Sources Count",
+      "showInCard" : true,
+      "showInTable" : false,
+      "sortOrder" : 4
+    },
+    {
+      "collectionID" : "67363DF0-9CEA-4428-AF76-FAD1AFE1212D",
+      "configuration" : {
+        "addDividerAfter" : true,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "footerSummary" : "sum",
+      "id" : "0C46ACAF-0279-435B-B2EC-7E7AADD3EC9D",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "integer",
+      "name" : "Documentary Exhibits Count",
+      "showInCard" : true,
+      "showInTable" : false,
+      "sortOrder" : 5
+    },
+    {
+      "collectionID" : "67363DF0-9CEA-4428-AF76-FAD1AFE1212D",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sectionDescription" : "Metadata-stripped exhibit scan, primary record summary, and pre-publication counsel sign-off.",
+        "sectionTitle" : "Authenticated Archival Evidence & Legal Clearance",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "F31E7E82-596D-4A50-90C9-1A4F164DBB52",
+      "isCoverImage" : true,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "image",
+      "name" : "Primary Archival Exhibit",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 6
+    },
+    {
+      "collectionID" : "67363DF0-9CEA-4428-AF76-FAD1AFE1212D",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "2160D123-5028-4325-B1AA-6A8F0B1D186C",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "multilineText",
+      "name" : "Exhibit Chain-of-Custody Summary",
+      "showInCard" : false,
+      "showInTable" : false,
+      "sortOrder" : 7
+    },
+    {
+      "collectionID" : "67363DF0-9CEA-4428-AF76-FAD1AFE1212D",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "D8054B3A-D787-4717-ACF2-E0D99284F0EA",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "date",
+      "name" : "Exhibit Date",
+      "showInCard" : false,
+      "showInTable" : true,
+      "sortOrder" : 8
+    },
+    {
+      "collectionID" : "4DEF4036-8E74-44B0-B757-14CC71F38F92",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "2DCCBAE7-3C76-41B9-9EB1-8EBD3E86AE43",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : true,
+      "isRequired" : true,
+      "isSubtitle" : false,
+      "kind" : "text",
+      "name" : "Component View",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 0
+    },
+    {
+      "collectionID" : "4DEF4036-8E74-44B0-B757-14CC71F38F92",
+      "configuration" : {
+        "addDividerAfter" : true,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : false,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "842142E2-6A39-49F2-9093-9281FC7793E3",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : true,
+      "kind" : "text",
+      "name" : "HIG Pattern Category",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 1
+    },
+    {
+      "collectionID" : "4DEF4036-8E74-44B0-B757-14CC71F38F92",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true,
+        "targetCollectionID" : "F005BE21-C5DD-4E5A-A9EA-50B2705F19A3"
+      },
+      "id" : "725A7DAB-070B-4C57-B600-76C07CB2D692",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "documents",
+      "name" : "Consumed Tokens",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 2
+    },
+    {
+      "collectionID" : "4DEF4036-8E74-44B0-B757-14CC71F38F92",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "footerSummary" : "percentTrue",
+      "id" : "EFA9BABC-79A2-4530-A395-AA7F7DA8FF37",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "checkbox",
+      "name" : "Dynamic Type Audited",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 3
+    }
+  ],
+  "formatVersion" : 2,
+  "picklists" : [
+    {
+      "id" : "C346CA1D-CDF5-4265-81A2-F02EC3005F55",
+      "name" : "CVSS Severity Tier",
+      "options" : [
+        {
+          "colorHex" : "#DC2626",
+          "id" : "7DBBC1AA-6C06-49F6-A5A4-EA30920535DC",
+          "name" : "Critical",
+          "sortOrder" : 0
+        },
+        {
+          "colorHex" : "#EA580C",
+          "id" : "6502F354-1B92-4FFE-A650-6A573003D0AE",
+          "name" : "High",
+          "sortOrder" : 1
+        },
+        {
+          "colorHex" : "#D97706",
+          "id" : "5EB03D56-0999-4901-81AF-2FDC28B39A51",
+          "name" : "Medium",
+          "sortOrder" : 2
+        },
+        {
+          "colorHex" : "#0284C7",
+          "id" : "CF6C182B-FE14-415B-AF67-DBCC7C411798",
+          "name" : "Low",
+          "sortOrder" : 3
+        }
+      ]
+    },
+    {
+      "id" : "0D6A1A96-2484-4518-8BBA-CF49CF8174E0",
+      "name" : "Editorial Verification Stage",
+      "options" : [
+        {
+          "colorHex" : "#16A34A",
+          "id" : "0C3BD94B-CD87-4D8E-8868-A3A4357B740A",
+          "name" : "Dual-Source Cleared",
+          "sortOrder" : 0
+        },
+        {
+          "colorHex" : "#0D9488",
+          "id" : "B776C4B1-BA2C-40C1-BC56-35411D797A70",
+          "name" : "Legal Counsel Review",
+          "sortOrder" : 1
+        },
+        {
+          "colorHex" : "#D97706",
+          "id" : "530FA199-F98C-4A5D-B83B-ADBDB681765B",
+          "name" : "Primary Exhibit Only",
+          "sortOrder" : 2
+        },
+        {
+          "colorHex" : "#DC2626",
+          "id" : "C201BB00-C033-4538-971B-74DF0CE62CAE",
+          "name" : "Corroboration Needed",
+          "sortOrder" : 3
+        }
+      ]
+    },
+    {
+      "id" : "8F6CFE07-5093-4190-8CCE-4DD186505CBE",
+      "name" : "MITRE CWE Taxonomy",
+      "options" : [
+        {
+          "colorHex" : "#DC2626",
+          "id" : "B6724398-F251-4E19-B108-CA5EDD0ABEAB",
+          "name" : "CWE-639 IDOR",
+          "sortOrder" : 0
+        },
+        {
+          "colorHex" : "#EA580C",
+          "id" : "A2D8F373-0465-404F-88BF-D2F4905118F5",
+          "name" : "CWE-918 SSRF",
+          "sortOrder" : 1
+        },
+        {
+          "colorHex" : "#7C3AED",
+          "id" : "83B6C333-820A-47D0-ABE7-1D0AA5E9FA60",
+          "name" : "CWE-287 Auth",
+          "sortOrder" : 2
+        },
+        {
+          "colorHex" : "#B91C1C",
+          "id" : "2663B893-25BA-44D6-AFCB-F76B4B866159",
+          "name" : "CWE-89 SQLi",
+          "sortOrder" : 3
+        },
+        {
+          "colorHex" : "#D97706",
+          "id" : "9E191489-11B2-4839-8E2B-DA657978A6A5",
+          "name" : "CWE-770 Rate Limit",
+          "sortOrder" : 4
+        },
+        {
+          "colorHex" : "#0284C7",
+          "id" : "0D45A6F9-7FC2-4A64-8C6D-CA853FFB5D41",
+          "name" : "CWE-200 Exposure",
+          "sortOrder" : 5
+        },
+        {
+          "colorHex" : "#4F46E5",
+          "id" : "8B428E11-2BB2-4E6B-BED2-DECACD952FDA",
+          "name" : "CWE-915 Mass Assign",
+          "sortOrder" : 6
+        }
+      ]
+    },
+    {
+      "id" : "1B9B7C4B-7083-43CF-853D-D3419E27C1CF",
+      "name" : "Remediation Lifecycle",
+      "options" : [
+        {
+          "colorHex" : "#DC2626",
+          "id" : "00C68211-194E-48AA-8EA4-3BCCD1079168",
+          "name" : "Confirmed",
+          "sortOrder" : 0
+        },
+        {
+          "colorHex" : "#D97706",
+          "id" : "41FC57AA-1B84-474E-9F95-39E3C58DA8BB",
+          "name" : "Reported",
+          "sortOrder" : 1
+        },
+        {
+          "colorHex" : "#4F46E5",
+          "id" : "30208430-8823-43DA-AC64-4A04F519D5F1",
+          "name" : "Retest Pending",
+          "sortOrder" : 2
+        },
+        {
+          "colorHex" : "#16A34A",
+          "id" : "9DFC2A69-E521-44F2-AA0B-C3BFB0EFF9D4",
+          "name" : "Remediated",
+          "sortOrder" : 3
+        }
+      ]
+    }
+  ],
+  "savedViews" : [
+    {
+      "collectionID" : "9F0A90FF-8B28-4A63-9080-BC3395A4DED0",
+      "filters" : [
+        {
+          "fieldID" : "3A92EBD7-7D5B-46BD-97F3-E32F2A3F69E2",
+          "id" : "EF2996BB-19E0-4F10-BD0A-96983494757E",
+          "op" : "notEquals",
+          "operand" : "Remediated"
+        }
+      ],
+      "iconName" : "exclamationmark.shield.fill",
+      "id" : "32F15893-C962-4972-89E6-82D883A412AE",
+      "layout" : "table",
+      "matchAllFilters" : true,
+      "name" : "Critical & High Open",
+      "sortAscending" : false,
+      "sortFieldID" : "30188D02-7789-43EE-965E-D6AE6B168DA8"
+    },
+    {
+      "collectionID" : "9F0A90FF-8B28-4A63-9080-BC3395A4DED0",
+      "filters" : [
+
+      ],
+      "iconName" : "chart.pie.fill",
+      "id" : "91EFD2A5-AF2C-4EAF-8943-F5F9E884AD1A",
+      "layout" : "charts",
+      "matchAllFilters" : true,
+      "name" : "Severity Donut",
+      "sortAscending" : true
+    },
+    {
+      "collectionID" : "72D990D8-3C85-42B5-9F52-EDAF8A9F89C0",
+      "filters" : [
+        {
+          "fieldID" : "FC5D141D-F0CA-4285-AF48-6A2782DB898C",
+          "id" : "EC23B064-9DA1-4CF3-B441-B5BEEACDBD09",
+          "op" : "greaterThan",
+          "operand" : "50"
+        }
+      ],
+      "iconName" : "bolt.fill",
+      "id" : "C2DCD90C-8B00-4D20-9B78-7DB18A98CFE5",
+      "layout" : "table",
+      "matchAllFilters" : true,
+      "name" : "High-Draw Nodes (>50W)",
+      "sortAscending" : false,
+      "sortFieldID" : "FC5D141D-F0CA-4285-AF48-6A2782DB898C"
+    },
+    {
+      "collectionID" : "F005BE21-C5DD-4E5A-A9EA-50B2705F19A3",
+      "filters" : [
+        {
+          "fieldID" : "196F72F5-EB57-4166-931B-D712CEBA87F5",
+          "id" : "25E96249-2BFE-4044-8BB5-0FA1483F19A4",
+          "op" : "isTrue",
+          "operand" : ""
+        }
+      ],
+      "iconName" : "checkmark.seal.fill",
+      "id" : "F32D7DCC-EAC9-43B6-9E2B-AC3800C2C6DF",
+      "layout" : "table",
+      "matchAllFilters" : true,
+      "name" : "100% Multi-Platform",
+      "sortAscending" : true
+    },
+    {
+      "collectionID" : "67363DF0-9CEA-4428-AF76-FAD1AFE1212D",
+      "filters" : [
+        {
+          "fieldID" : "8106F5A7-AB88-40B1-AE05-F0C6C1703C57",
+          "id" : "B6302BD7-1196-4CD5-81BC-F40F6B52C914",
+          "op" : "contains",
+          "operand" : "Publish-Ready"
+        }
+      ],
+      "iconName" : "checkmark.shield.fill",
+      "id" : "2DD01FA5-22EE-4E75-A1B5-2DB3C4A36AF7",
+      "layout" : "table",
+      "matchAllFilters" : true,
+      "name" : "Publish-Ready Claims",
+      "sortAscending" : true
+    }
+  ]
+}

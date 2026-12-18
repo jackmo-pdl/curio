@@ -1,0 +1,296 @@
+[
+  {
+    "collection" : "Client Accounts & Retainers",
+    "fields" : {
+      "Account Tier" : "Enterprise Retainer",
+      "Brand Logo" : "s04_logo_stripe.jpg",
+      "Client Account" : "Stripe",
+      "Deliverables" : [
+        {
+          "shortID" : "CXCXW7",
+          "title" : "Elements SDK Interactive Docs"
+        },
+        {
+          "shortID" : "GT8RS8",
+          "title" : "Checkout 3.0 Motion System"
+        },
+        {
+          "shortID" : "QBSQ3R",
+          "title" : "Radar Fraud Flow Redesign"
+        }
+      ],
+      "Included Hours Cap" : 60,
+      "Logged Hours" : 66.5,
+      "Monthly Retainer" : 18500,
+      "Point of Contact" : "design-ops@stripe.com",
+      "Scope Guardrail" : "Overage +6.50h",
+      "Statement of Work Notes" : "Checkout 3.0 motion system, Elements SDK interactive docs, and quarterly executive keynote polish. Overage billed at $275\/hr.",
+      "Utilization %" : 111
+    },
+    "pinned" : true,
+    "shortID" : "FBF5WC",
+    "title" : "Stripe",
+    "updatedAt" : "2026-12-01T12:00:00Z",
+    "url" : "curio:\/\/document?id=FBF5WC",
+    "uuid" : "3D819876-6121-4598-BC28-69AAD3ACBF3F"
+  },
+  {
+    "collection" : "Client Accounts & Retainers",
+    "fields" : {
+      "Account Tier" : "Enterprise Retainer",
+      "Brand Logo" : "s04_logo_figma.jpg",
+      "Client Account" : "Figma",
+      "Deliverables" : [
+        {
+          "shortID" : "BFGG52",
+          "title" : "Config Keynote Prototypes"
+        },
+        {
+          "shortID" : "D5C37A",
+          "title" : "Dev Mode Token Playground"
+        }
+      ],
+      "Included Hours Cap" : 55,
+      "Logged Hours" : 59.5,
+      "Monthly Retainer" : 16500,
+      "Point of Contact" : "brand-studio@figma.com",
+      "Scope Guardrail" : "Overage +4.50h",
+      "Statement of Work Notes" : "Config keynote interactive prototypes, Dev Mode component playground, and variable token taxonomy.",
+      "Utilization %" : 108
+    },
+    "pinned" : false,
+    "shortID" : "G4GYSF",
+    "title" : "Figma",
+    "updatedAt" : "2026-12-01T12:00:00Z",
+    "url" : "curio:\/\/document?id=G4GYSF",
+    "uuid" : "576A0359-98A2-4633-BD29-7512D1FF5B65"
+  },
+  {
+    "collection" : "Client Accounts & Retainers",
+    "fields" : {
+      "Account Tier" : "Growth Partner",
+      "Brand Logo" : "s04_logo_linear.jpg",
+      "Client Account" : "Linear",
+      "Deliverables" : [
+        {
+          "shortID" : "N8YP6N",
+          "title" : "iOS Live Activity Triage"
+        },
+        {
+          "shortID" : "KSSAZN",
+          "title" : "Customer Requests Microsite"
+        }
+      ],
+      "Included Hours Cap" : 48,
+      "Logged Hours" : 42,
+      "Monthly Retainer" : 14000,
+      "Point of Contact" : "product@linear.app",
+      "Scope Guardrail" : "Within Retainer Cap",
+      "Statement of Work Notes" : "iOS Live Activity triage interactions, Customer Requests launch microsite, and changelog motion graphics.",
+      "Utilization %" : 88
+    },
+    "pinned" : false,
+    "shortID" : "GYYHR8",
+    "title" : "Linear",
+    "updatedAt" : "2026-12-01T12:00:00Z",
+    "url" : "curio:\/\/document?id=GYYHR8",
+    "uuid" : "00215E31-F2D0-4669-BAB0-A7A937CA0FDF"
+  },
+  {
+    "collection" : "Client Accounts & Retainers",
+    "fields" : {
+      "Account Tier" : "Enterprise Retainer",
+      "Brand Logo" : "s04_logo_shopify.jpg",
+      "Client Account" : "Shopify",
+      "Deliverables" : [
+        {
+          "shortID" : "EVH7BY",
+          "title" : "Winter Editions Story Modules"
+        },
+        {
+          "shortID" : "QXZZK9",
+          "title" : "Shop Pay One-Tap Checkout Audit"
+        }
+      ],
+      "Included Hours Cap" : 58,
+      "Logged Hours" : 51.5,
+      "Monthly Retainer" : 17500,
+      "Point of Contact" : "editions@shopify.com",
+      "Scope Guardrail" : "Within Retainer Cap",
+      "Statement of Work Notes" : "Winter Editions interactive story modules, Shop Pay one-tap merchant checkout audit, and Polaris icon pass.",
+      "Utilization %" : 89
+    },
+    "pinned" : false,
+    "shortID" : "QPWVL6",
+    "title" : "Shopify",
+    "updatedAt" : "2026-12-01T12:00:00Z",
+    "url" : "curio:\/\/document?id=QPWVL6",
+    "uuid" : "293EC416-D938-4EF7-894B-BABE36062E81"
+  },
+  {
+    "collection" : "Client Accounts & Retainers",
+    "fields" : {
+      "Account Tier" : "Enterprise Retainer",
+      "Brand Logo" : "s04_logo_airbnb.jpg",
+      "Client Account" : "Airbnb",
+      "Deliverables" : [
+        {
+          "shortID" : "N8E5MA",
+          "title" : "Host Earnings Interactive Charts"
+        },
+        {
+          "shortID" : "Q3C66A",
+          "title" : "Icons Spatial Pass Cards"
+        }
+      ],
+      "Included Hours Cap" : 64,
+      "Logged Hours" : 55,
+      "Monthly Retainer" : 19000,
+      "Point of Contact" : "industrial-web@airbnb.com",
+      "Scope Guardrail" : "Within Retainer Cap",
+      "Statement of Work Notes" : "Icons release spatial pass cards, Host Earnings interactive chart prototypes, and localization QA.",
+      "Utilization %" : 86
+    },
+    "pinned" : false,
+    "shortID" : "GX7PRM",
+    "title" : "Airbnb",
+    "updatedAt" : "2026-12-01T12:00:00Z",
+    "url" : "curio:\/\/document?id=GX7PRM",
+    "uuid" : "A383AEE9-E1C5-4698-B2A2-3C12D6111B14"
+  },
+  {
+    "collection" : "Client Accounts & Retainers",
+    "fields" : {
+      "Account Tier" : "Growth Partner",
+      "Brand Logo" : "s04_logo_vercel.jpg",
+      "Client Account" : "Vercel",
+      "Deliverables" : [
+        {
+          "shortID" : "MMJNDU",
+          "title" : "Firewall Telemetry Visuals"
+        }
+      ],
+      "Included Hours Cap" : 44,
+      "Logged Hours" : 36.5,
+      "Monthly Retainer" : 12500,
+      "Point of Contact" : "ship-team@vercel.com",
+      "Scope Guardrail" : "Within Retainer Cap",
+      "Statement of Work Notes" : "v0 & Next.js Conf landing experience, Firewall real-time telemetry visuals, and developer docs typography.",
+      "Utilization %" : 83
+    },
+    "pinned" : false,
+    "shortID" : "KGNLPS",
+    "title" : "Vercel",
+    "updatedAt" : "2026-12-01T12:00:00Z",
+    "url" : "curio:\/\/document?id=KGNLPS",
+    "uuid" : "05650A41-E288-49E9-A482-6BB3B394ABBA"
+  },
+  {
+    "collection" : "Client Accounts & Retainers",
+    "fields" : {
+      "Account Tier" : "Product Sprint",
+      "Brand Logo" : "s04_logo_raycast.jpg",
+      "Client Account" : "Raycast",
+      "Deliverables" : [
+        {
+          "shortID" : "MDMDLC",
+          "title" : "macOS Quicklinks Visual Refresh"
+        }
+      ],
+      "Included Hours Cap" : 34,
+      "Logged Hours" : 37.5,
+      "Monthly Retainer" : 9500,
+      "Point of Contact" : "design@raycast.com",
+      "Scope Guardrail" : "Overage +3.50h",
+      "Statement of Work Notes" : "macOS Focus & Quicklinks visual refresh, Store extension badges, and iOS companion launch trailer.",
+      "Utilization %" : 110
+    },
+    "pinned" : false,
+    "shortID" : "LUFZFT",
+    "title" : "Raycast",
+    "updatedAt" : "2026-12-01T12:00:00Z",
+    "url" : "curio:\/\/document?id=LUFZFT",
+    "uuid" : "19F8BB24-BA0A-4AB1-A499-1B80984541E6"
+  },
+  {
+    "collection" : "Client Accounts & Retainers",
+    "fields" : {
+      "Account Tier" : "Growth Partner",
+      "Brand Logo" : "s04_logo_notion.jpg",
+      "Client Account" : "Notion",
+      "Deliverables" : [
+        {
+          "shortID" : "JQ86LB",
+          "title" : "Notion Mail Workflow Templates"
+        }
+      ],
+      "Included Hours Cap" : 45,
+      "Logged Hours" : 38,
+      "Monthly Retainer" : 13000,
+      "Point of Contact" : "creative@makenotion.com",
+      "Scope Guardrail" : "Within Retainer Cap",
+      "Statement of Work Notes" : "Notion Mail & Calendar workflow templates, Marketplace creator showcase, and illustration system.",
+      "Utilization %" : 84
+    },
+    "pinned" : false,
+    "shortID" : "HSXKT4",
+    "title" : "Notion",
+    "updatedAt" : "2026-12-01T12:00:00Z",
+    "url" : "curio:\/\/document?id=HSXKT4",
+    "uuid" : "F5118F42-D42A-472E-8E2C-2BBB1AC58FDA"
+  },
+  {
+    "collection" : "Client Accounts & Retainers",
+    "fields" : {
+      "Account Tier" : "Product Sprint",
+      "Brand Logo" : "s04_logo_slack.jpg",
+      "Client Account" : "Slack",
+      "Deliverables" : [
+        {
+          "shortID" : "LNMNFZ",
+          "title" : "Huddles Micro-Interaction Spec"
+        }
+      ],
+      "Included Hours Cap" : 38,
+      "Logged Hours" : 31.5,
+      "Monthly Retainer" : 10500,
+      "Point of Contact" : "canvas-pm@slack.com",
+      "Scope Guardrail" : "Within Retainer Cap",
+      "Statement of Work Notes" : "Slack Lists & Canvas enterprise onboarding kits, Huddles spatial audio micro-interactions.",
+      "Utilization %" : 83
+    },
+    "pinned" : false,
+    "shortID" : "HG2EJF",
+    "title" : "Slack",
+    "updatedAt" : "2026-12-01T12:00:00Z",
+    "url" : "curio:\/\/document?id=HG2EJF",
+    "uuid" : "78F07458-EB21-4702-875B-84A0B282980B"
+  },
+  {
+    "collection" : "Client Accounts & Retainers",
+    "fields" : {
+      "Account Tier" : "Advisory",
+      "Brand Logo" : "logo-hubspot.png",
+      "Client Account" : "HubSpot",
+      "Deliverables" : [
+        {
+          "shortID" : "E49YYF",
+          "title" : "Breeze Assistant UI Audit"
+        }
+      ],
+      "Included Hours Cap" : 24,
+      "Logged Hours" : 19.5,
+      "Monthly Retainer" : 7500,
+      "Point of Contact" : "breeze-ux@hubspot.com",
+      "Scope Guardrail" : "Within Retainer Cap",
+      "Statement of Work Notes" : "Monthly design systems architecture review, Breeze assistant UI critique, and accessibility audit.",
+      "Utilization %" : 81
+    },
+    "pinned" : false,
+    "shortID" : "E7JZU6",
+    "title" : "HubSpot",
+    "updatedAt" : "2026-12-01T12:00:00Z",
+    "url" : "curio:\/\/document?id=E7JZU6",
+    "uuid" : "E14B4B27-5C1F-447D-9FB4-91125E0BA0D5"
+  }
+]

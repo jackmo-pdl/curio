@@ -5,8 +5,7 @@ let package = Package(
     name: "CurioCore",
     platforms: [
         .macOS(.v15),
-        .iOS(.v18),
-        .watchOS(.v11)
+        .iOS(.v18)
     ],
     products: [
         .library(
@@ -17,8 +16,13 @@ let package = Package(
     targets: [
         .target(
             name: "CurioCore",
+            resources: [
+                .process("PrivacyInfo.xcprivacy"),
+                .process("Resources/CurioSeedCatalogPack.json")
+            ],
             linkerSettings: [
-                .linkedLibrary("sqlite3")
+                .linkedLibrary("sqlite3"),
+                .linkedLibrary("z")
             ]
         ),
         .testTarget(

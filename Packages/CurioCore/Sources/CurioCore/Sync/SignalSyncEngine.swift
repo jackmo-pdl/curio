@@ -42,7 +42,7 @@ public enum CurioSyncError: LocalizedError, Sendable, Equatable {
         case .envelopeTamperedOrCorrupted:
             return "Sealed sync envelope failed authentication or integrity verification."
         case .vaultLockedCannotExportSecrets:
-            return "Unlock your Curio vault first before linking a new device."
+            return "Unlock a protected collection first before linking a new device."
         case .transportError(let msg):
             return "Sync transport error: \(msg)"
         }
@@ -64,10 +64,18 @@ public final class CurioSyncSettings: @unchecked Sendable {
         static let downloadOriginalsAuto = "curio.sync.downloadOriginalsAutomatically"
         static let blindMailboxPath = "curio.sync.blindMailboxDirectoryPath"
         static let blindMailboxBookmark = "curio.sync.blindMailboxBookmarkData"
+        static let cloudKitZoneChangeToken = "curio.sync.ckZoneChangeToken.v2"
+        static let cloudKitZoneCreated = "curio.sync.ckZoneCreated.v2"
     }
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+    }
+
+    public var hasExplicitLocalPeerSyncPreference: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return defaults.object(forKey: Keys.localP2PEnabled) != nil
     }
 
     public var isLocalPeerSyncEnabled: Bool {
@@ -75,11 +83,7 @@ public final class CurioSyncSettings: @unchecked Sendable {
             lock.lock()
             defer { lock.unlock() }
             if defaults.object(forKey: Keys.localP2PEnabled) == nil {
-                #if os(watchOS)
                 return false
-                #else
-                return true
-                #endif
             }
             return defaults.bool(forKey: Keys.localP2PEnabled)
         }
@@ -135,11 +139,7 @@ public final class CurioSyncSettings: @unchecked Sendable {
             lock.lock()
             defer { lock.unlock() }
             if defaults.object(forKey: Keys.downloadOriginalsAuto) == nil {
-                #if os(watchOS)
-                return false
-                #else
                 return true
-                #endif
             }
             return defaults.bool(forKey: Keys.downloadOriginalsAuto)
         }
@@ -175,6 +175,32 @@ public final class CurioSyncSettings: @unchecked Sendable {
             lock.unlock()
         }
     }
+
+    public var cloudKitZoneChangeTokenData: Data? {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return defaults.data(forKey: Keys.cloudKitZoneChangeToken)
+        }
+        set {
+            lock.lock()
+            defaults.set(newValue, forKey: Keys.cloudKitZoneChangeToken)
+            lock.unlock()
+        }
+    }
+
+    public var isCloudKitZoneCreated: Bool {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return defaults.bool(forKey: Keys.cloudKitZoneCreated)
+        }
+        set {
+            lock.lock()
+            defaults.set(newValue, forKey: Keys.cloudKitZoneCreated)
+            lock.unlock()
+        }
+    }
 }
 
 // MARK: - 1. Hybrid Post-Quantum KEM (`XWingMLKEM768X25519` + `X25519` Fallback)
@@ -185,18 +211,21 @@ public enum SyncKEMAlgorithm: String, Codable, Sendable {
 }
 
 public enum HybridPostQuantumKEM {
-    public static var preferredAlgorithm: SyncKEMAlgorithm {
-        if #available(macOS 26.0, iOS 26.0, watchOS 26.0, *) {
-            return .xwingMLKEM768X25519
-        } else {
-            return .x25519HKDF
+    public static var canUseXWingRuntime: Bool {
+        if #available(macOS 26.0, iOS 26.0, *) {
+            return true
         }
+        return false
+    }
+
+    public static var preferredAlgorithm: SyncKEMAlgorithm {
+        canUseXWingRuntime ? .xwingMLKEM768X25519 : .x25519HKDF
     }
 
     public static func generateKeyPair(algorithm: SyncKEMAlgorithm = preferredAlgorithm) throws -> (privateKeyRep: Data, publicKeyRaw: Data, algorithm: SyncKEMAlgorithm) {
         switch algorithm {
         case .xwingMLKEM768X25519:
-            if #available(macOS 26.0, iOS 26.0, watchOS 26.0, *) {
+            if #available(macOS 26.0, iOS 26.0, *) {
                 let priv = try XWingMLKEM768X25519.PrivateKey.generate()
                 return (priv.integrityCheckedRepresentation, priv.publicKey.rawRepresentation, .xwingMLKEM768X25519)
             }
@@ -213,7 +242,7 @@ public enum HybridPostQuantumKEM {
     ) throws -> (sharedSecret: SymmetricKey, encapsulated: Data) {
         switch algorithm {
         case .xwingMLKEM768X25519:
-            if #available(macOS 26.0, iOS 26.0, watchOS 26.0, *) {
+            if #available(macOS 26.0, iOS 26.0, *) {
                 let pub = try XWingMLKEM768X25519.PublicKey(rawRepresentation: peerPublicKeyRaw)
                 let res = try pub.encapsulate()
                 return (res.sharedSecret, res.encapsulated)
@@ -241,7 +270,7 @@ public enum HybridPostQuantumKEM {
     ) throws -> SymmetricKey {
         switch algorithm {
         case .xwingMLKEM768X25519:
-            if #available(macOS 26.0, iOS 26.0, watchOS 26.0, *) {
+            if #available(macOS 26.0, iOS 26.0, *) {
                 let priv = try XWingMLKEM768X25519.PrivateKey(integrityCheckedRepresentation: privateKeyRep)
                 return try priv.decapsulate(encapsulated)
             }
@@ -270,6 +299,8 @@ public struct TrustedPeerDevice: Codable, Hashable, Sendable, Identifiable {
     public var ed25519PublicKey: Data
     public var kemAlgorithm: SyncKEMAlgorithm
     public var kemPublicKey: Data
+    /// Classical X25519 public key advertised alongside `XWingMLKEM768X25519` so macOS 15 / iOS 18 peers can pair & rotate epochs seamlessly.
+    public var fallbackX25519PublicKey: Data?
     public var linkedAt: Date
     public var lastSyncedAt: Date?
 
@@ -280,6 +311,7 @@ public struct TrustedPeerDevice: Codable, Hashable, Sendable, Identifiable {
         ed25519PublicKey: Data,
         kemAlgorithm: SyncKEMAlgorithm,
         kemPublicKey: Data,
+        fallbackX25519PublicKey: Data? = nil,
         linkedAt: Date = Date(),
         lastSyncedAt: Date? = nil
     ) {
@@ -289,6 +321,7 @@ public struct TrustedPeerDevice: Codable, Hashable, Sendable, Identifiable {
         self.ed25519PublicKey = ed25519PublicKey
         self.kemAlgorithm = kemAlgorithm
         self.kemPublicKey = kemPublicKey
+        self.fallbackX25519PublicKey = fallbackX25519PublicKey
         self.linkedAt = linkedAt
         self.lastSyncedAt = lastSyncedAt
     }
@@ -379,12 +412,10 @@ public struct QRPairingSessionDescriptor: Codable, Sendable, Equatable {
             URLQueryItem(name: "fp", value: hostFingerprintBase64URL),
             URLQueryItem(name: "sec", value: opticalSecretBase64URL),
             URLQueryItem(name: "name", value: hostName),
-            URLQueryItem(name: "exp", value: String(Int64(expiresAt.timeIntervalSince1970)))
+            URLQueryItem(name: "exp", value: String(FieldValue.clampedInt64(expiresAt.timeIntervalSince1970)))
         ]
-        if let localHost, !localHost.isEmpty {
+        if let localHost, !localHost.isEmpty, let localPort, localPort > 0 {
             items.append(URLQueryItem(name: "h", value: localHost))
-        }
-        if let localPort, localPort > 0 {
             items.append(URLQueryItem(name: "p", value: String(localPort)))
         }
         comps.queryItems = items
@@ -423,7 +454,7 @@ public struct QRPairingSessionDescriptor: Codable, Sendable, Equatable {
 }
 
 /// Self-contained offline pairing offer (for Simulator / Mac-to-Mac / air-gapped copy-paste pairing when not using LAN socket).
-public struct OfflinePairingOfferToken: Codable, Sendable {
+public struct OfflinePairingOfferToken: Codable, Sendable, Equatable {
     public var descriptor: QRPairingSessionDescriptor
     public var hostDevice: TrustedPeerDevice
 
@@ -514,7 +545,65 @@ public struct EpochRotationEnvelope: Codable, Sendable {
     public var senderEd25519Signature: Data
 }
 
-private struct PersistedSyncKeyringState: Codable, Sendable {
+public enum SyncRatchetChannel: String, Codable, Sendable {
+    case mesh = "mesh"
+}
+
+/// Host/peer-signed cluster membership roster gossiped inside E2EE sync batches so spoke peers verify sibling spokes.
+public struct SignedClusterRoster: Codable, Hashable, Sendable {
+    public var epochNumber: UInt64
+    public var signerDeviceID: UUID
+    public var issuedAt: Date
+    public var peers: [TrustedPeerDevice]
+    public var ed25519Signature: Data
+
+    public init(
+        epochNumber: UInt64,
+        signerDeviceID: UUID,
+        issuedAt: Date = Date(),
+        peers: [TrustedPeerDevice],
+        ed25519Signature: Data
+    ) {
+        self.epochNumber = epochNumber
+        self.signerDeviceID = signerDeviceID
+        self.issuedAt = issuedAt
+        self.peers = peers
+        self.ed25519Signature = ed25519Signature
+    }
+
+    public static func transcript(
+        epochNumber: UInt64,
+        signerDeviceID: UUID,
+        issuedAt: Date,
+        peers: [TrustedPeerDevice]
+    ) -> Data {
+        let ts = FieldValue.clampedInt64(issuedAt.timeIntervalSince1970)
+        var out = Data("CURIO-ROSTER-V2:\(epochNumber):\(signerDeviceID.uuidString.uppercased()):\(ts):".utf8)
+        let sorted = peers.sorted { $0.deviceID.uuidString.uppercased() < $1.deviceID.uuidString.uppercased() }
+        for peer in sorted {
+            out.append(Data(peer.deviceID.uuidString.uppercased().utf8))
+            out.append(peer.publicKeyFingerprint)
+            if let fb = peer.fallbackX25519PublicKey {
+                out.append(fb)
+            }
+        }
+        return out
+    }
+}
+
+public struct InboundRatchetCommitToken: Sendable {
+    fileprivate let channel: SyncRatchetChannel
+    fileprivate let epoch: UInt64
+    fileprivate let senderID: UUID
+    fileprivate let step: UInt64
+    fileprivate let peerKey: String
+    fileprivate let consumedSkippedId: String?
+    fileprivate let updatedNextStep: UInt64?
+    fileprivate let updatedChainKey: Data?
+    fileprivate let newlySkippedKeys: [String: Data]
+}
+
+struct PersistedSyncKeyringState: Codable, Sendable {
     var localDeviceID: UUID
     var localDeviceName: String
     var localPlatform: String
@@ -523,18 +612,112 @@ private struct PersistedSyncKeyringState: Codable, Sendable {
     var kemAlgorithm: SyncKEMAlgorithm
     var kemPrivateKeyRep: Data
     var kemPublicKeyRaw: Data
+    var fallbackX25519PrivateKeyRaw: Data?
+    var fallbackX25519PublicKeyRaw: Data?
 
     var epochNumber: UInt64
     var syncRootKeyData: Data
     var trustedPeers: [TrustedPeerDevice]
 
-    // Per-sender forward-secret ratchet chain state: key = "\(epochNumber):\(senderDeviceID.uuidString)"
+    // Mesh forward-secret ratchet chain state: key = "\(epochNumber):\(senderDeviceID.uuidString)"
     var senderNextStep: UInt64
     var senderChainKeyData: Data?
     var receiverNextStepByPeer: [String: UInt64]
     var receiverChainKeyByPeer: [String: Data]
     var skippedMessageKeys: [String: Data] // "\(epoch):\(senderUUID):\(step)" -> 32-byte one-time message key
     var lastExportedChangeSeq: Int64
+
+    // Per-transport confirmed change-log cursors (`"mailbox:..."`, `"cloudkit"`, `"lan:<peerID>"`)
+    var lastExportedSeqByTransport: [String: Int64] = [:]
+    var pendingEpochRotations: [EpochRotationEnvelope] = []
+    var deliveredRotationTransports: [String: [String]] = [:]
+
+    enum CodingKeys: String, CodingKey {
+        case localDeviceID, localDeviceName, localPlatform
+        case ed25519PrivateKeyRaw, ed25519PublicKeyRaw
+        case kemAlgorithm, kemPrivateKeyRep, kemPublicKeyRaw
+        case fallbackX25519PrivateKeyRaw, fallbackX25519PublicKeyRaw
+        case epochNumber, syncRootKeyData, trustedPeers
+        case senderNextStep, senderChainKeyData
+        case receiverNextStepByPeer, receiverChainKeyByPeer, skippedMessageKeys
+        case lastExportedChangeSeq
+        case lastExportedSeqByTransport
+        case pendingEpochRotations, deliveredRotationTransports
+    }
+
+    init(
+        localDeviceID: UUID,
+        localDeviceName: String,
+        localPlatform: String,
+        ed25519PrivateKeyRaw: Data,
+        ed25519PublicKeyRaw: Data,
+        kemAlgorithm: SyncKEMAlgorithm,
+        kemPrivateKeyRep: Data,
+        kemPublicKeyRaw: Data,
+        epochNumber: UInt64,
+        syncRootKeyData: Data,
+        trustedPeers: [TrustedPeerDevice],
+        senderNextStep: UInt64,
+        senderChainKeyData: Data?,
+        receiverNextStepByPeer: [String: UInt64],
+        receiverChainKeyByPeer: [String: Data],
+        skippedMessageKeys: [String: Data],
+        lastExportedChangeSeq: Int64,
+        lastExportedSeqByTransport: [String: Int64] = [:],
+        pendingEpochRotations: [EpochRotationEnvelope] = [],
+        deliveredRotationTransports: [String: [String]] = [:],
+        fallbackX25519PrivateKeyRaw: Data? = nil,
+        fallbackX25519PublicKeyRaw: Data? = nil
+    ) {
+        self.localDeviceID = localDeviceID
+        self.localDeviceName = localDeviceName
+        self.localPlatform = localPlatform
+        self.ed25519PrivateKeyRaw = ed25519PrivateKeyRaw
+        self.ed25519PublicKeyRaw = ed25519PublicKeyRaw
+        self.kemAlgorithm = kemAlgorithm
+        self.kemPrivateKeyRep = kemPrivateKeyRep
+        self.kemPublicKeyRaw = kemPublicKeyRaw
+        self.fallbackX25519PrivateKeyRaw = fallbackX25519PrivateKeyRaw
+        self.fallbackX25519PublicKeyRaw = fallbackX25519PublicKeyRaw
+        self.epochNumber = epochNumber
+        self.syncRootKeyData = syncRootKeyData
+        self.trustedPeers = trustedPeers
+        self.senderNextStep = senderNextStep
+        self.senderChainKeyData = senderChainKeyData
+        self.receiverNextStepByPeer = receiverNextStepByPeer
+        self.receiverChainKeyByPeer = receiverChainKeyByPeer
+        self.skippedMessageKeys = skippedMessageKeys
+        self.lastExportedChangeSeq = lastExportedChangeSeq
+        self.lastExportedSeqByTransport = lastExportedSeqByTransport
+        self.pendingEpochRotations = pendingEpochRotations
+        self.deliveredRotationTransports = deliveredRotationTransports
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        localDeviceID = try c.decode(UUID.self, forKey: .localDeviceID)
+        localDeviceName = try c.decode(String.self, forKey: .localDeviceName)
+        localPlatform = try c.decode(String.self, forKey: .localPlatform)
+        ed25519PrivateKeyRaw = try c.decode(Data.self, forKey: .ed25519PrivateKeyRaw)
+        ed25519PublicKeyRaw = try c.decode(Data.self, forKey: .ed25519PublicKeyRaw)
+        kemAlgorithm = try c.decode(SyncKEMAlgorithm.self, forKey: .kemAlgorithm)
+        kemPrivateKeyRep = try c.decode(Data.self, forKey: .kemPrivateKeyRep)
+        kemPublicKeyRaw = try c.decode(Data.self, forKey: .kemPublicKeyRaw)
+        fallbackX25519PrivateKeyRaw = try c.decodeIfPresent(Data.self, forKey: .fallbackX25519PrivateKeyRaw)
+        fallbackX25519PublicKeyRaw = try c.decodeIfPresent(Data.self, forKey: .fallbackX25519PublicKeyRaw)
+        epochNumber = try c.decode(UInt64.self, forKey: .epochNumber)
+        syncRootKeyData = try c.decode(Data.self, forKey: .syncRootKeyData)
+        trustedPeers = try c.decode([TrustedPeerDevice].self, forKey: .trustedPeers)
+        senderNextStep = try c.decode(UInt64.self, forKey: .senderNextStep)
+        senderChainKeyData = try c.decodeIfPresent(Data.self, forKey: .senderChainKeyData)
+        receiverNextStepByPeer = try c.decode([String: UInt64].self, forKey: .receiverNextStepByPeer)
+        receiverChainKeyByPeer = try c.decode([String: Data].self, forKey: .receiverChainKeyByPeer)
+        skippedMessageKeys = try c.decode([String: Data].self, forKey: .skippedMessageKeys)
+        lastExportedChangeSeq = try c.decode(Int64.self, forKey: .lastExportedChangeSeq)
+        lastExportedSeqByTransport = try c.decodeIfPresent([String: Int64].self, forKey: .lastExportedSeqByTransport) ?? [:]
+        pendingEpochRotations = try c.decodeIfPresent([EpochRotationEnvelope].self, forKey: .pendingEpochRotations) ?? []
+        deliveredRotationTransports = try c.decodeIfPresent([String: [String]].self, forKey: .deliveredRotationTransports) ?? [:]
+    }
 }
 
 /// Manages this device's hardware-bound `Ed25519` + `XWingMLKEM768X25519` keys, QR pairing sessions,
@@ -546,25 +729,18 @@ public final class CurioSyncKeyring: @unchecked Sendable {
     private let defaultPlatform: String?
     private let lock = NSLock()
     private var _state: PersistedSyncKeyringState?
+    private var transientReadOnlyDescriptor: TrustedPeerDevice?
     private var activePairingSecrets: [UUID: (opticalSecret: Data, expiresAt: Date)] = [:]
 
     /// Lazily resolves or provisions the local sync keyring only when Sync or Pairing is actually invoked,
-    /// ensuring cold app startup never touches the macOS Keychain when Sync is off.
-    private var state: PersistedSyncKeyringState {
-        get {
-            if let existing = _state {
-                return existing
-            }
-            let resolved = (try? loadOrCreateInitialStateLocked()) ?? Self.makeFallbackEphemeralState(
-                defaultDeviceName: defaultDeviceName,
-                platform: defaultPlatform
-            )
-            _state = resolved
-            return resolved
+    /// throwing on transient Keychain errors instead of ever falling back to a zero encryption key or `try!`.
+    private func resolvedStateLocked() throws -> PersistedSyncKeyringState {
+        if let existing = _state {
+            return existing
         }
-        set {
-            _state = newValue
-        }
+        let loaded = try loadOrCreateInitialStateLocked()
+        _state = loaded
+        return loaded
     }
 
     public init(
@@ -584,7 +760,13 @@ public final class CurioSyncKeyring: @unchecked Sendable {
     private func loadOrCreateInitialStateLocked() throws -> PersistedSyncKeyringState {
         if secretStore.hasAccount(accountKey),
            let saved = try secretStore.readData(account: accountKey),
-           let decoded = try? JSONDecoder().decode(PersistedSyncKeyringState.self, from: saved) {
+           var decoded = try? JSONDecoder().decode(PersistedSyncKeyringState.self, from: saved) {
+            if decoded.fallbackX25519PrivateKeyRaw == nil || decoded.fallbackX25519PublicKeyRaw == nil {
+                let fbPriv = Curve25519.KeyAgreement.PrivateKey()
+                decoded.fallbackX25519PrivateKeyRaw = fbPriv.rawRepresentation
+                decoded.fallbackX25519PublicKeyRaw = fbPriv.publicKey.rawRepresentation
+                try? secretStore.writeData(try JSONEncoder().encode(decoded), account: accountKey)
+            }
             return decoded
         }
         let initial = try Self.makeFreshPersistedState(
@@ -602,12 +784,11 @@ public final class CurioSyncKeyring: @unchecked Sendable {
         let devID = UUID()
         let signingPriv = Curve25519.Signing.PrivateKey()
         let kem = try HybridPostQuantumKEM.generateKeyPair()
+        let fbX25519 = Curve25519.KeyAgreement.PrivateKey()
         let rootBytes = try PBKDF2KeyDerivator.randomSalt(byteCount: 32)
         let resolvedPlatform: String = platform ?? {
             #if os(macOS)
             return "macOS"
-            #elseif os(watchOS)
-            return "watchOS"
             #elseif os(iOS)
             return "iOS"
             #else
@@ -640,41 +821,42 @@ public final class CurioSyncKeyring: @unchecked Sendable {
             receiverNextStepByPeer: [:],
             receiverChainKeyByPeer: [:],
             skippedMessageKeys: [:],
-            lastExportedChangeSeq: 0
+            lastExportedChangeSeq: 0,
+            fallbackX25519PrivateKeyRaw: fbX25519.rawRepresentation,
+            fallbackX25519PublicKeyRaw: fbX25519.publicKey.rawRepresentation
         )
     }
 
-    private static func makeFallbackEphemeralState(
-        defaultDeviceName: String?,
-        platform: String?
-    ) -> PersistedSyncKeyringState {
-        let signingPriv = Curve25519.Signing.PrivateKey()
-        let fallbackKem = try! HybridPostQuantumKEM.generateKeyPair()
-        return PersistedSyncKeyringState(
-            localDeviceID: UUID(),
-            localDeviceName: defaultDeviceName ?? "Mac",
-            localPlatform: platform ?? "macOS",
-            ed25519PrivateKeyRaw: signingPriv.rawRepresentation,
-            ed25519PublicKeyRaw: signingPriv.publicKey.rawRepresentation,
-            kemAlgorithm: fallbackKem.algorithm,
-            kemPrivateKeyRep: fallbackKem.privateKeyRep,
-            kemPublicKeyRaw: fallbackKem.publicKeyRaw,
-            epochNumber: 1,
-            syncRootKeyData: Data(repeating: 0, count: 32),
-            trustedPeers: [],
-            senderNextStep: 0,
-            senderChainKeyData: nil,
-            receiverNextStepByPeer: [:],
-            receiverChainKeyByPeer: [:],
-            skippedMessageKeys: [:],
-            lastExportedChangeSeq: 0
-        )
+    public var hasPersistedIdentityOrPeers: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        if let s = _state {
+            return !s.trustedPeers.isEmpty
+        }
+        return secretStore.hasAccount(accountKey)
     }
 
     public var localDeviceDescriptor: TrustedPeerDevice {
         lock.lock()
         defer { lock.unlock() }
-        return makeLocalDescriptorLocked()
+        if let s = try? resolvedStateLocked() {
+            return Self.makeDescriptor(from: s)
+        }
+        if let cached = transientReadOnlyDescriptor {
+            return cached
+        }
+        let signingPriv = Curve25519.Signing.PrivateKey()
+        let x25519Priv = Curve25519.KeyAgreement.PrivateKey()
+        let fallback = TrustedPeerDevice(
+            deviceID: UUID(),
+            deviceName: defaultDeviceName ?? "Curio Device",
+            platform: defaultPlatform ?? "Apple",
+            ed25519PublicKey: signingPriv.publicKey.rawRepresentation,
+            kemAlgorithm: .x25519HKDF,
+            kemPublicKey: x25519Priv.publicKey.rawRepresentation
+        )
+        transientReadOnlyDescriptor = fallback
+        return fallback
     }
 
     public var trustedPeers: [TrustedPeerDevice] {
@@ -683,7 +865,7 @@ public final class CurioSyncKeyring: @unchecked Sendable {
         if _state == nil && !secretStore.hasAccount(accountKey) {
             return []
         }
-        return state.trustedPeers
+        return (try? resolvedStateLocked().trustedPeers) ?? []
     }
 
     public var currentEpochNumber: UInt64 {
@@ -692,7 +874,7 @@ public final class CurioSyncKeyring: @unchecked Sendable {
         if _state == nil && !secretStore.hasAccount(accountKey) {
             return 1
         }
-        return state.epochNumber
+        return (try? resolvedStateLocked().epochNumber) ?? 1
     }
 
     public var lastExportedChangeSeq: Int64 {
@@ -702,18 +884,201 @@ public final class CurioSyncKeyring: @unchecked Sendable {
             if _state == nil && !secretStore.hasAccount(accountKey) {
                 return 0
             }
-            return state.lastExportedChangeSeq
+            return (try? resolvedStateLocked().lastExportedChangeSeq) ?? 0
         }
         set {
             lock.lock()
-            state.lastExportedChangeSeq = newValue
-            try? persistLocked()
-            lock.unlock()
+            defer { lock.unlock() }
+            guard var s = try? resolvedStateLocked() else { return }
+            s.lastExportedChangeSeq = newValue
+            _state = s
+            try? persistLocked(s)
+        }
+    }
+
+    public func exportedChangeSeq(forTransport transportID: String?) -> Int64 {
+        lock.lock()
+        defer { lock.unlock() }
+        if _state == nil && !secretStore.hasAccount(accountKey) {
+            return 0
+        }
+        guard let s = try? resolvedStateLocked() else { return 0 }
+        guard let transportID, !transportID.isEmpty else {
+            return s.lastExportedChangeSeq
+        }
+        if transportID == "lan" || transportID.hasPrefix("lan:") {
+            return s.lastExportedSeqByTransport[transportID] ?? 0
+        }
+        if s.lastExportedSeqByTransport.isEmpty {
+            return s.lastExportedChangeSeq
+        }
+        return s.lastExportedSeqByTransport[transportID] ?? 0
+    }
+
+    public func commitExportedChangeSeq(_ seq: Int64, forTransport transportID: String?) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        var s = try resolvedStateLocked()
+        if let transportID, !transportID.isEmpty {
+            s.lastExportedSeqByTransport[transportID] = seq
+            let isPointToPoint = (transportID == "lan" || transportID.hasPrefix("lan:"))
+            if !isPointToPoint && seq > s.lastExportedChangeSeq {
+                s.lastExportedChangeSeq = seq
+            }
+        } else {
+            s.lastExportedChangeSeq = seq
+        }
+        _state = s
+        try persistLocked(s)
+    }
+
+    private static func rotationQueueKey(for rot: EpochRotationEnvelope) -> String {
+        "\(rot.newEpochNumber):\(rot.recipientDeviceID.uuidString.uppercased())"
+    }
+
+    public var pendingEpochRotations: [EpochRotationEnvelope] {
+        lock.lock()
+        defer { lock.unlock() }
+        if _state == nil && !secretStore.hasAccount(accountKey) {
+            return []
+        }
+        return (try? resolvedStateLocked().pendingEpochRotations) ?? []
+    }
+
+    public func pendingEpochRotations(
+        forTransport transportID: String,
+        merging explicit: [EpochRotationEnvelope] = []
+    ) -> [EpochRotationEnvelope] {
+        lock.lock()
+        defer { lock.unlock() }
+        let persisted: [EpochRotationEnvelope]
+        let deliveredMap: [String: [String]]
+        if _state == nil && !secretStore.hasAccount(accountKey) {
+            persisted = []
+            deliveredMap = [:]
+        } else if let s = try? resolvedStateLocked() {
+            persisted = s.pendingEpochRotations
+            deliveredMap = s.deliveredRotationTransports
+        } else {
+            persisted = []
+            deliveredMap = [:]
+        }
+
+        var byKey: [String: EpochRotationEnvelope] = [:]
+        var orderedKeys: [String] = []
+        for rot in persisted {
+            let key = Self.rotationQueueKey(for: rot)
+            if deliveredMap[key]?.contains(transportID) == true {
+                continue
+            }
+            if byKey[key] == nil {
+                orderedKeys.append(key)
+            }
+            byKey[key] = rot
+        }
+        for rot in explicit {
+            let key = Self.rotationQueueKey(for: rot)
+            if deliveredMap[key]?.contains(transportID) == true {
+                continue
+            }
+            if byKey[key] == nil {
+                orderedKeys.append(key)
+            }
+            byKey[key] = rot
+        }
+        return orderedKeys.compactMap { byKey[$0] }
+            .sorted { $0.newEpochNumber < $1.newEpochNumber }
+    }
+
+    public func confirmEpochRotationsDelivered(
+        _ rotations: [EpochRotationEnvelope],
+        forTransport transportID: String
+    ) {
+        guard !rotations.isEmpty, !transportID.isEmpty else { return }
+        lock.lock()
+        defer { lock.unlock() }
+        guard var s = try? resolvedStateLocked() else { return }
+        var didChange = false
+        for rot in rotations {
+            let key = Self.rotationQueueKey(for: rot)
+            var list = s.deliveredRotationTransports[key] ?? []
+            if !list.contains(transportID) {
+                list.append(transportID)
+                s.deliveredRotationTransports[key] = list
+                didChange = true
+            }
+        }
+        if didChange {
+            _state = s
+            try? persistLocked(s)
         }
     }
 
     public func safetyNumber(with peer: TrustedPeerDevice) -> String {
         SafetyNumberGenerator.safetyNumber(between: localDeviceDescriptor, and: peer)
+    }
+
+    public func makeSignedClusterRoster() throws -> SignedClusterRoster? {
+        lock.lock()
+        defer { lock.unlock() }
+        let s = try resolvedStateLocked()
+        guard !s.trustedPeers.isEmpty else { return nil }
+        let localDesc = Self.makeDescriptor(from: s)
+        var allPeers = s.trustedPeers.filter { $0.deviceID != s.localDeviceID }
+        allPeers.append(localDesc)
+        let issuedAt = Date(timeIntervalSince1970: Double(FieldValue.clampedInt64(Date().timeIntervalSince1970)))
+        let transcript = SignedClusterRoster.transcript(
+            epochNumber: s.epochNumber,
+            signerDeviceID: s.localDeviceID,
+            issuedAt: issuedAt,
+            peers: allPeers
+        )
+        let signingKey = try Curve25519.Signing.PrivateKey(rawRepresentation: s.ed25519PrivateKeyRaw)
+        let sig = try signingKey.signature(for: transcript)
+        return SignedClusterRoster(
+            epochNumber: s.epochNumber,
+            signerDeviceID: s.localDeviceID,
+            issuedAt: issuedAt,
+            peers: allPeers,
+            ed25519Signature: sig
+        )
+    }
+
+    public func ingestSignedClusterRoster(_ roster: SignedClusterRoster) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        var s = try resolvedStateLocked()
+        guard roster.epochNumber == s.epochNumber else { return }
+        if roster.signerDeviceID == s.localDeviceID { return }
+        guard let trustedSigner = s.trustedPeers.first(where: { $0.deviceID == roster.signerDeviceID }) else {
+            return
+        }
+        let signerPub = try Curve25519.Signing.PublicKey(rawRepresentation: trustedSigner.ed25519PublicKey)
+        let transcript = SignedClusterRoster.transcript(
+            epochNumber: roster.epochNumber,
+            signerDeviceID: roster.signerDeviceID,
+            issuedAt: roster.issuedAt,
+            peers: roster.peers
+        )
+        guard signerPub.isValidSignature(roster.ed25519Signature, for: transcript) else {
+            throw CurioSyncError.invalidSignature
+        }
+
+        var didChange = false
+        for candidate in roster.peers where candidate.deviceID != s.localDeviceID {
+            if let existingIdx = s.trustedPeers.firstIndex(where: { $0.deviceID == candidate.deviceID }) {
+                if s.trustedPeers[existingIdx].publicKeyFingerprint != candidate.publicKeyFingerprint {
+                    throw CurioSyncError.fingerprintMismatch
+                }
+            } else {
+                s.trustedPeers.append(candidate)
+                didChange = true
+            }
+        }
+        if didChange {
+            _state = s
+            try persistLocked(s)
+        }
     }
 
     // MARK: Step 1 (Host Mac) — Create QR Pairing Session
@@ -726,20 +1091,23 @@ public final class CurioSyncKeyring: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
 
+        let s = try resolvedStateLocked()
         let sessionID = UUID()
         let opticalSecret = try PBKDF2KeyDerivator.randomSalt(byteCount: 32)
-        let localDesc = makeLocalDescriptorLocked()
+        let localDesc = Self.makeDescriptor(from: s)
         let expires = Date().addingTimeInterval(ttlSeconds)
         activePairingSecrets[sessionID] = (opticalSecret, expires)
 
+        let trimmedHost = localHost?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let hasValidEndpoint = (trimmedHost?.isEmpty == false) && ((localPort ?? 0) > 0)
         let descriptor = QRPairingSessionDescriptor(
             sessionID: sessionID,
             hostDeviceID: localDesc.deviceID,
             hostName: localDesc.deviceName,
             hostFingerprintBase64URL: SyncBase64URL.encode(localDesc.publicKeyFingerprint),
             opticalSecretBase64URL: SyncBase64URL.encode(opticalSecret),
-            localHost: localHost,
-            localPort: localPort,
+            localHost: hasValidEndpoint ? trimmedHost : nil,
+            localPort: hasValidEndpoint ? localPort : nil,
             expiresAt: expires
         )
         let offer = try OfflinePairingOfferToken(descriptor: descriptor, hostDevice: localDesc).encodeToken()
@@ -761,14 +1129,15 @@ public final class CurioSyncKeyring: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
 
-        let joinerDesc = makeLocalDescriptorLocked()
+        let s = try resolvedStateLocked()
+        let joinerDesc = Self.makeDescriptor(from: s)
         let transcript = Self.joinTranscript(
             sessionID: descriptor.sessionID,
             hostFingerprint: hostFP,
             joiner: joinerDesc
         )
         let mac = HMAC<SHA256>.authenticationCode(for: transcript, using: SymmetricKey(data: opticalSecret))
-        let signingKey = try Curve25519.Signing.PrivateKey(rawRepresentation: state.ed25519PrivateKeyRaw)
+        let signingKey = try Curve25519.Signing.PrivateKey(rawRepresentation: s.ed25519PrivateKeyRaw)
         let sig = try signingKey.signature(for: transcript)
 
         return DevicePairingJoinRequest(
@@ -789,6 +1158,7 @@ public final class CurioSyncKeyring: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
 
+        var s = try resolvedStateLocked()
         let now = Date()
         activePairingSecrets = activePairingSecrets.filter { $0.value.expiresAt > now }
 
@@ -796,7 +1166,7 @@ public final class CurioSyncKeyring: @unchecked Sendable {
             throw CurioSyncError.pairingExpiredOrUnknown
         }
 
-        let localDesc = makeLocalDescriptorLocked()
+        let localDesc = Self.makeDescriptor(from: s)
         guard request.expectedHostFingerprint == localDesc.publicKeyFingerprint else {
             throw CurioSyncError.fingerprintMismatch
         }
@@ -828,30 +1198,46 @@ public final class CurioSyncKeyring: @unchecked Sendable {
         let rawDEK: Data? = vaultKeyManager.unlockedSymmetricKey?.withUnsafeBytes { Data($0) }
 
         // Register joiner as a trusted peer
-        var updatedPeers = state.trustedPeers.filter { $0.deviceID != request.joinerDevice.deviceID }
+        var updatedPeers = s.trustedPeers.filter { $0.deviceID != request.joinerDevice.deviceID }
         updatedPeers.append(request.joinerDevice)
-        state.trustedPeers = updatedPeers
-        // Reset our export cursor to 0 so the newly paired device receives initial snapshot sync!
-        state.lastExportedChangeSeq = 0
-        try persistLocked()
+        s.trustedPeers = updatedPeers
+        // Reset mesh export cursors and the newly paired device's LAN cursor to 0 so the newly paired device
+        // receives an initial snapshot + cluster roster while preserving existing peers' confirmed LAN cursors!
+        s.lastExportedChangeSeq = 0
+        let joinerLanKey = "lan:\(request.joinerDevice.deviceID.uuidString)"
+        s.lastExportedSeqByTransport = s.lastExportedSeqByTransport.filter { key, _ in
+            key.hasPrefix("lan:") && key != joinerLanKey
+        }
+        _state = s
+        try persistLocked(s)
 
         var allClusterPeers = updatedPeers
         allClusterPeers.append(localDesc)
 
         let grantPayload = SyncEpochGrantPayload(
-            epochNumber: state.epochNumber,
-            syncRootKeyData: state.syncRootKeyData,
+            epochNumber: s.epochNumber,
+            syncRootKeyData: s.syncRootKeyData,
             vaultRecoveryKey: recoveryKey,
             vaultRawDEK: rawDEK,
             trustedPeers: allClusterPeers
         )
         let payloadJSON = try JSONEncoder().encode(grantPayload)
 
-        // Post-Quantum Hybrid Key Encapsulation (`XWingMLKEM768X25519`) to Joiner's Public Key!
-        let kemResult = try HybridPostQuantumKEM.encapsulate(
-            to: request.joinerDevice.kemPublicKey,
-            algorithm: request.joinerDevice.kemAlgorithm
-        )
+        // Post-Quantum Hybrid Key Encapsulation (`XWingMLKEM768X25519`, with classical X25519 fallback for macOS 15 / iOS 18 interoperability)
+        let (kemResult, effectiveKEMAlgorithm): ((sharedSecret: SymmetricKey, encapsulated: Data), SyncKEMAlgorithm) = try {
+            if request.joinerDevice.kemAlgorithm == .xwingMLKEM768X25519 && !HybridPostQuantumKEM.canUseXWingRuntime {
+                guard let fbPub = request.joinerDevice.fallbackX25519PublicKey else {
+                    throw CurioSyncError.kemFailure
+                }
+                let res = try HybridPostQuantumKEM.encapsulate(to: fbPub, algorithm: .x25519HKDF)
+                return (res, .x25519HKDF)
+            }
+            let res = try HybridPostQuantumKEM.encapsulate(
+                to: request.joinerDevice.kemPublicKey,
+                algorithm: request.joinerDevice.kemAlgorithm
+            )
+            return (res, request.joinerDevice.kemAlgorithm)
+        }()
         let wrapKey = HKDF<SHA256>.deriveKey(
             inputKeyMaterial: kemResult.sharedSecret,
             salt: session.opticalSecret,
@@ -869,14 +1255,14 @@ public final class CurioSyncKeyring: @unchecked Sendable {
             throw CurioSyncError.kemFailure
         }
 
-        let hostSigning = try Curve25519.Signing.PrivateKey(rawRepresentation: state.ed25519PrivateKeyRaw)
+        let hostSigning = try Curve25519.Signing.PrivateKey(rawRepresentation: s.ed25519PrivateKeyRaw)
         let hostSig = try hostSigning.signature(for: aad + combined)
 
         return SyncEpochGrantEnvelope(
             sessionID: request.sessionID,
             recipientDeviceID: request.joinerDevice.deviceID,
             hostDevice: localDesc,
-            kemAlgorithm: request.joinerDevice.kemAlgorithm,
+            kemAlgorithm: effectiveKEMAlgorithm,
             kemEncapsulatedKey: kemResult.encapsulated,
             sealedPayload: combined,
             hostEd25519Signature: hostSig
@@ -902,14 +1288,19 @@ public final class CurioSyncKeyring: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
 
-        guard envelope.recipientDeviceID == state.localDeviceID else {
+        var s = try resolvedStateLocked()
+        guard envelope.recipientDeviceID == s.localDeviceID else {
             throw CurioSyncError.invalidSignature
+        }
+        let canUseFallbackX25519 = (envelope.kemAlgorithm == .x25519HKDF && s.fallbackX25519PrivateKeyRaw != nil && s.fallbackX25519PublicKeyRaw != nil)
+        guard envelope.kemAlgorithm == s.kemAlgorithm || canUseFallbackX25519 else {
+            throw CurioSyncError.kemFailure
         }
 
         let aad = Self.grantAAD(
             sessionID: envelope.sessionID,
             host: envelope.hostDevice,
-            recipientID: state.localDeviceID,
+            recipientID: s.localDeviceID,
             encapsulated: envelope.kemEncapsulatedKey
         )
         let hostPub = try Curve25519.Signing.PublicKey(rawRepresentation: envelope.hostDevice.ed25519PublicKey)
@@ -917,13 +1308,26 @@ public final class CurioSyncKeyring: @unchecked Sendable {
             throw CurioSyncError.invalidSignature
         }
 
-        // Decapsulate post-quantum `XWingMLKEM768X25519` shared secret using our device-local private key
-        let sharedSecret = try HybridPostQuantumKEM.decapsulate(
-            encapsulated: envelope.kemEncapsulatedKey,
-            privateKeyRep: state.kemPrivateKeyRep,
-            publicKeyRaw: state.kemPublicKeyRaw,
-            algorithm: state.kemAlgorithm
-        )
+        // Decapsulate shared secret using device-local KEM private key (or classical X25519 fallback key when paired with an OS 15/18 peer)
+        let sharedSecret: SymmetricKey
+        if envelope.kemAlgorithm != s.kemAlgorithm,
+           envelope.kemAlgorithm == .x25519HKDF,
+           let fbPriv = s.fallbackX25519PrivateKeyRaw,
+           let fbPub = s.fallbackX25519PublicKeyRaw {
+            sharedSecret = try HybridPostQuantumKEM.decapsulate(
+                encapsulated: envelope.kemEncapsulatedKey,
+                privateKeyRep: fbPriv,
+                publicKeyRaw: fbPub,
+                algorithm: .x25519HKDF
+            )
+        } else {
+            sharedSecret = try HybridPostQuantumKEM.decapsulate(
+                encapsulated: envelope.kemEncapsulatedKey,
+                privateKeyRep: s.kemPrivateKeyRep,
+                publicKeyRaw: s.kemPublicKeyRaw,
+                algorithm: s.kemAlgorithm
+            )
+        }
         let wrapKey = HKDF<SHA256>.deriveKey(
             inputKeyMaterial: sharedSecret,
             salt: opticalSecret,
@@ -935,23 +1339,28 @@ public final class CurioSyncKeyring: @unchecked Sendable {
         let clearJSON = try AES.GCM.open(box, using: wrapKey, authenticating: aad)
         let payload = try JSONDecoder().decode(SyncEpochGrantPayload.self, from: clearJSON)
 
-        // Provision vault key locally on this device (stays ThisDeviceOnly Keychain / Face ID gated)
-        if let rk = payload.vaultRecoveryKey {
-            _ = try? vaultKeyManager.importRecoveryKey(rk)
+        // Provision vault key locally only when no conflicting local Vault verifier exists (never silently overwrite an existing local Vault key)
+        if let rk = payload.vaultRecoveryKey, !vaultKeyManager.isRAMOnlyPassphraseMode {
+            try? vaultKeyManager.restoreKeychainMode(withRecoveryKey: rk)
+        } else if let rawDEK = payload.vaultRawDEK, rawDEK.count == 32 {
+            try? vaultKeyManager.acceptEphemeralPeerDEK(rawDEK)
         }
 
-        state.epochNumber = payload.epochNumber
-        state.syncRootKeyData = payload.syncRootKeyData
-        state.senderNextStep = 0
-        state.senderChainKeyData = nil
-        state.receiverNextStepByPeer = [:]
-        state.receiverChainKeyByPeer = [:]
-        state.skippedMessageKeys = [:]
-        state.lastExportedChangeSeq = 0
+        s.epochNumber = payload.epochNumber
+        s.syncRootKeyData = payload.syncRootKeyData
+        s.senderNextStep = 0
+        s.senderChainKeyData = nil
+        s.receiverNextStepByPeer = [:]
+        s.receiverChainKeyByPeer = [:]
+        s.skippedMessageKeys = [:]
+        s.lastExportedChangeSeq = 0
+        s.lastExportedSeqByTransport = [:]
+        s.pendingEpochRotations.removeAll { $0.newEpochNumber <= payload.epochNumber }
 
-        let otherPeers = payload.trustedPeers.filter { $0.deviceID != state.localDeviceID }
-        state.trustedPeers = otherPeers
-        try persistLocked()
+        let otherPeers = payload.trustedPeers.filter { $0.deviceID != s.localDeviceID }
+        s.trustedPeers = otherPeers
+        _state = s
+        try persistLocked(s)
     }
 
     // MARK: Device Revocation & Post-Quantum Epoch Rotation
@@ -962,44 +1371,65 @@ public final class CurioSyncKeyring: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
 
-        state.trustedPeers.removeAll { $0.deviceID == revokedDeviceID }
-        state.epochNumber &+= 1
-        state.syncRootKeyData = try PBKDF2KeyDerivator.randomSalt(byteCount: 32)
-        state.senderNextStep = 0
-        state.senderChainKeyData = nil
-        state.receiverNextStepByPeer = [:]
-        state.receiverChainKeyByPeer = [:]
-        state.skippedMessageKeys = [:]
-        try persistLocked()
+        var s = try resolvedStateLocked()
+        s.trustedPeers.removeAll { $0.deviceID == revokedDeviceID }
+        s.lastExportedSeqByTransport.removeValue(forKey: "lan:\(revokedDeviceID.uuidString)")
+        s.epochNumber &+= 1
+        s.syncRootKeyData = try PBKDF2KeyDerivator.randomSalt(byteCount: 32)
+        s.senderNextStep = 0
+        s.senderChainKeyData = nil
+        s.receiverNextStepByPeer = [:]
+        s.receiverChainKeyByPeer = [:]
+        s.skippedMessageKeys = [:]
 
-        let signingPriv = try Curve25519.Signing.PrivateKey(rawRepresentation: state.ed25519PrivateKeyRaw)
+        let signingPriv = try Curve25519.Signing.PrivateKey(rawRepresentation: s.ed25519PrivateKeyRaw)
         var notices: [EpochRotationEnvelope] = []
 
-        for peer in state.trustedPeers {
-            let kemRes = try HybridPostQuantumKEM.encapsulate(to: peer.kemPublicKey, algorithm: peer.kemAlgorithm)
+        for peer in s.trustedPeers {
+            let (kemRes, effectiveAlg): ((sharedSecret: SymmetricKey, encapsulated: Data), SyncKEMAlgorithm) = try {
+                if peer.kemAlgorithm == .xwingMLKEM768X25519 && !HybridPostQuantumKEM.canUseXWingRuntime {
+                    guard let fbPub = peer.fallbackX25519PublicKey else {
+                        throw CurioSyncError.kemFailure
+                    }
+                    return (try HybridPostQuantumKEM.encapsulate(to: fbPub, algorithm: .x25519HKDF), .x25519HKDF)
+                }
+                return (try HybridPostQuantumKEM.encapsulate(to: peer.kemPublicKey, algorithm: peer.kemAlgorithm), peer.kemAlgorithm)
+            }()
             let wrapKey = HKDF<SHA256>.deriveKey(
                 inputKeyMaterial: kemRes.sharedSecret,
                 salt: Data("curio.epoch.rotate.salt.v1".utf8),
-                info: Data("curio.epoch.rotate.v1:\(state.epochNumber):\(peer.deviceID.uuidString)".utf8),
+                info: Data("curio.epoch.rotate.v1:\(s.epochNumber):\(peer.deviceID.uuidString)".utf8),
                 outputByteCount: 32
             )
-            let aad = Data("curio.rot:\(state.epochNumber):\(state.localDeviceID.uuidString):\(peer.deviceID.uuidString):\(revokedDeviceID.uuidString)".utf8)
-            let sealed = try AES.GCM.seal(state.syncRootKeyData, using: wrapKey, authenticating: aad)
+            let aad = Data("curio.rot:\(s.epochNumber):\(s.localDeviceID.uuidString):\(peer.deviceID.uuidString):\(revokedDeviceID.uuidString)".utf8)
+            let sealed = try AES.GCM.seal(s.syncRootKeyData, using: wrapKey, authenticating: aad)
             guard let combined = sealed.combined else { continue }
             let sig = try signingPriv.signature(for: aad + kemRes.encapsulated + combined)
             notices.append(
                 EpochRotationEnvelope(
-                    newEpochNumber: state.epochNumber,
-                    senderDeviceID: state.localDeviceID,
+                    newEpochNumber: s.epochNumber,
+                    senderDeviceID: s.localDeviceID,
                     recipientDeviceID: peer.deviceID,
                     revokedDeviceID: revokedDeviceID,
-                    kemAlgorithm: peer.kemAlgorithm,
+                    kemAlgorithm: effectiveAlg,
                     kemEncapsulatedKey: kemRes.encapsulated,
                     sealedNewRootKey: combined,
                     senderEd25519Signature: sig
                 )
             )
         }
+
+        let activeTrustedIDs = Set(s.trustedPeers.map(\.deviceID))
+        s.pendingEpochRotations.removeAll { !activeTrustedIDs.contains($0.recipientDeviceID) }
+        s.pendingEpochRotations.append(contentsOf: notices)
+        if s.pendingEpochRotations.count > 64 {
+            s.pendingEpochRotations = Array(s.pendingEpochRotations.suffix(64))
+        }
+        let retainedKeys = Set(s.pendingEpochRotations.map { Self.rotationQueueKey(for: $0) })
+        s.deliveredRotationTransports = s.deliveredRotationTransports.filter { retainedKeys.contains($0.key) }
+
+        _state = s
+        try persistLocked(s)
         return notices
     }
 
@@ -1007,9 +1437,14 @@ public final class CurioSyncKeyring: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
 
-        guard notice.recipientDeviceID == state.localDeviceID else { return }
-        guard notice.newEpochNumber > state.epochNumber else { return }
-        guard let senderPeer = state.trustedPeers.first(where: { $0.deviceID == notice.senderDeviceID }) else {
+        var s = try resolvedStateLocked()
+        guard notice.recipientDeviceID == s.localDeviceID else { return }
+        guard notice.newEpochNumber > s.epochNumber else { return }
+        let canUseFallback = (notice.kemAlgorithm == .x25519HKDF && s.fallbackX25519PrivateKeyRaw != nil && s.fallbackX25519PublicKeyRaw != nil)
+        guard notice.kemAlgorithm == s.kemAlgorithm || canUseFallback else {
+            throw CurioSyncError.kemFailure
+        }
+        guard let senderPeer = s.trustedPeers.first(where: { $0.deviceID == notice.senderDeviceID }) else {
             throw CurioSyncError.untrustedOrRevokedSender(notice.senderDeviceID)
         }
 
@@ -1022,36 +1457,54 @@ public final class CurioSyncKeyring: @unchecked Sendable {
             throw CurioSyncError.invalidSignature
         }
 
-        let ss = try HybridPostQuantumKEM.decapsulate(
-            encapsulated: notice.kemEncapsulatedKey,
-            privateKeyRep: state.kemPrivateKeyRep,
-            publicKeyRaw: state.kemPublicKeyRaw,
-            algorithm: state.kemAlgorithm
-        )
+        let ss: SymmetricKey
+        if notice.kemAlgorithm != s.kemAlgorithm,
+           notice.kemAlgorithm == .x25519HKDF,
+           let fbPriv = s.fallbackX25519PrivateKeyRaw,
+           let fbPub = s.fallbackX25519PublicKeyRaw {
+            ss = try HybridPostQuantumKEM.decapsulate(
+                encapsulated: notice.kemEncapsulatedKey,
+                privateKeyRep: fbPriv,
+                publicKeyRaw: fbPub,
+                algorithm: .x25519HKDF
+            )
+        } else {
+            ss = try HybridPostQuantumKEM.decapsulate(
+                encapsulated: notice.kemEncapsulatedKey,
+                privateKeyRep: s.kemPrivateKeyRep,
+                publicKeyRaw: s.kemPublicKeyRaw,
+                algorithm: s.kemAlgorithm
+            )
+        }
         let wrapKey = HKDF<SHA256>.deriveKey(
             inputKeyMaterial: ss,
             salt: Data("curio.epoch.rotate.salt.v1".utf8),
-            info: Data("curio.epoch.rotate.v1:\(notice.newEpochNumber):\(state.localDeviceID.uuidString)".utf8),
+            info: Data("curio.epoch.rotate.v1:\(notice.newEpochNumber):\(s.localDeviceID.uuidString)".utf8),
             outputByteCount: 32
         )
         let box = try AES.GCM.SealedBox(combined: notice.sealedNewRootKey)
         let newRoot = try AES.GCM.open(box, using: wrapKey, authenticating: aad)
         guard newRoot.count == 32 else { throw CurioSyncError.kemFailure }
 
-        state.trustedPeers.removeAll { $0.deviceID == notice.revokedDeviceID }
-        state.epochNumber = notice.newEpochNumber
-        state.syncRootKeyData = newRoot
-        state.senderNextStep = 0
-        state.senderChainKeyData = nil
-        state.receiverNextStepByPeer = [:]
-        state.receiverChainKeyByPeer = [:]
-        state.skippedMessageKeys = [:]
-        try persistLocked()
+        s.trustedPeers.removeAll { $0.deviceID == notice.revokedDeviceID }
+        s.lastExportedSeqByTransport.removeValue(forKey: "lan:\(notice.revokedDeviceID.uuidString)")
+        s.epochNumber = notice.newEpochNumber
+        s.syncRootKeyData = newRoot
+        s.senderNextStep = 0
+        s.senderChainKeyData = nil
+        s.receiverNextStepByPeer = [:]
+        s.receiverChainKeyByPeer = [:]
+        s.skippedMessageKeys = [:]
+        s.pendingEpochRotations.removeAll { $0.newEpochNumber <= notice.newEpochNumber }
+        let retainedKeys = Set(s.pendingEpochRotations.map { Self.rotationQueueKey(for: $0) })
+        s.deliveredRotationTransports = s.deliveredRotationTransports.filter { retainedKeys.contains($0.key) }
+        _state = s
+        try persistLocked(s)
     }
 
     // MARK: Forward-Secret Symmetric Hash Ratchet (`HKDF-SHA256`)
 
-    fileprivate func nextOutboundMessageKeyAndSign() throws -> (
+    fileprivate func nextOutboundMessageKeyAndSign(channel: SyncRatchetChannel = .mesh) throws -> (
         epoch: UInt64,
         senderID: UUID,
         step: UInt64,
@@ -1062,91 +1515,136 @@ public final class CurioSyncKeyring: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
 
-        let currentChain: Data
-        if let existing = state.senderChainKeyData {
-            currentChain = existing
-        } else {
-            currentChain = deriveInitialChainKey(epoch: state.epochNumber, senderID: state.localDeviceID)
-        }
-
-        let step = state.senderNextStep
+        var s = try resolvedStateLocked()
+        let currentChain = s.senderChainKeyData
+            ?? Self.deriveInitialChainKey(rootKeyData: s.syncRootKeyData, epoch: s.epochNumber, senderID: s.localDeviceID, channel: channel)
+        let step = s.senderNextStep
         let (msgKeyData, nextChainData) = Self.ratchetStep(chainKey: currentChain, step: step)
-
-        // Immediately overwrite spent chain key in keyring state for forward secrecy!
-        state.senderChainKeyData = nextChainData
-        state.senderNextStep = step &+ 1
-        try persistLocked()
-
+        s.senderChainKeyData = nextChainData
+        s.senderNextStep = step &+ 1
+        _state = s
+        try persistLocked(s)
         let blindKey = HKDF<SHA256>.deriveKey(
-            inputKeyMaterial: SymmetricKey(data: state.syncRootKeyData),
+            inputKeyMaterial: SymmetricKey(data: s.syncRootKeyData),
             salt: Data("curio.blind.id.v1".utf8),
-            info: Data("epoch:\(state.epochNumber)".utf8),
+            info: Data("epoch:\(s.epochNumber)".utf8),
             outputByteCount: 32
         )
-        let sigKey = try Curve25519.Signing.PrivateKey(rawRepresentation: state.ed25519PrivateKeyRaw)
-        return (state.epochNumber, state.localDeviceID, step, SymmetricKey(data: msgKeyData), blindKey, sigKey)
+        let sigKey = try Curve25519.Signing.PrivateKey(rawRepresentation: s.ed25519PrivateKeyRaw)
+        return (s.epochNumber, s.localDeviceID, step, SymmetricKey(data: msgKeyData), blindKey, sigKey)
     }
 
-    fileprivate func consumeInboundMessageKey(
+    /// Derives the inbound message key and sender signing key WITHOUT mutating persisted ratchet state,
+    /// so signature verification, AES-GCM decryption, and SQLite transaction commit must succeed before advancing!
+    fileprivate func peekInboundMessageKey(
         epoch: UInt64,
         senderID: UUID,
-        step: UInt64
-    ) throws -> (messageKey: SymmetricKey, senderSigningPub: Curve25519.Signing.PublicKey) {
+        step: UInt64,
+        channel: SyncRatchetChannel = .mesh
+    ) throws -> (messageKey: SymmetricKey, senderSigningPub: Curve25519.Signing.PublicKey, commitToken: InboundRatchetCommitToken) {
         lock.lock()
         defer { lock.unlock() }
 
-        guard epoch == state.epochNumber else {
+        let s = try resolvedStateLocked()
+        guard epoch == s.epochNumber else {
             throw CurioSyncError.staleOrUnknownEpoch(epoch)
         }
-        guard let peerIndex = state.trustedPeers.firstIndex(where: { $0.deviceID == senderID }) else {
+        guard let peerIndex = s.trustedPeers.firstIndex(where: { $0.deviceID == senderID }) else {
             throw CurioSyncError.untrustedOrRevokedSender(senderID)
         }
-        let senderPub = try Curve25519.Signing.PublicKey(rawRepresentation: state.trustedPeers[peerIndex].ed25519PublicKey)
+        let senderPub = try Curve25519.Signing.PublicKey(rawRepresentation: s.trustedPeers[peerIndex].ed25519PublicKey)
 
         let peerKey = "\(epoch):\(senderID.uuidString)"
         let skippedId = "\(epoch):\(senderID.uuidString):\(step)"
 
-        if let skippedData = state.skippedMessageKeys.removeValue(forKey: skippedId) {
-            state.trustedPeers[peerIndex].lastSyncedAt = Date()
-            try persistLocked()
-            return (SymmetricKey(data: skippedData), senderPub)
+        if let skippedData = s.skippedMessageKeys[skippedId] {
+            let token = InboundRatchetCommitToken(
+                channel: channel,
+                epoch: epoch,
+                senderID: senderID,
+                step: step,
+                peerKey: peerKey,
+                consumedSkippedId: skippedId,
+                updatedNextStep: nil,
+                updatedChainKey: nil,
+                newlySkippedKeys: [:]
+            )
+            return (SymmetricKey(data: skippedData), senderPub, token)
         }
 
-        var expectedStep = state.receiverNextStepByPeer[peerKey] ?? 0
+        var expectedStep = s.receiverNextStepByPeer[peerKey] ?? 0
         guard step >= expectedStep else {
             throw CurioSyncError.replayOrDuplicateStep(step)
         }
-        // Bound max skipped steps to prevent DoS
-        guard step - expectedStep <= 64 else {
+        guard step - expectedStep <= 1024 else {
             throw CurioSyncError.envelopeTamperedOrCorrupted
         }
 
-        var chain = state.receiverChainKeyByPeer[peerKey]
-            ?? deriveInitialChainKey(epoch: epoch, senderID: senderID)
+        var chain = s.receiverChainKeyByPeer[peerKey]
+            ?? Self.deriveInitialChainKey(rootKeyData: s.syncRootKeyData, epoch: epoch, senderID: senderID, channel: channel)
 
+        var stagedSkipped: [String: Data] = [:]
         while expectedStep < step {
             let (skippedMsg, nextChain) = Self.ratchetStep(chainKey: chain, step: expectedStep)
-            state.skippedMessageKeys["\(epoch):\(senderID.uuidString):\(expectedStep)"] = skippedMsg
+            stagedSkipped["\(epoch):\(senderID.uuidString):\(expectedStep)"] = skippedMsg
             chain = nextChain
             expectedStep &+= 1
         }
 
         let (targetMsgKey, finalNextChain) = Self.ratchetStep(chainKey: chain, step: step)
-        state.receiverChainKeyByPeer[peerKey] = finalNextChain
-        state.receiverNextStepByPeer[peerKey] = step &+ 1
-        state.trustedPeers[peerIndex].lastSyncedAt = Date()
-
-        // Trim skipped-key cache if needed
-        if state.skippedMessageKeys.count > 128, let firstKey = state.skippedMessageKeys.keys.first {
-            state.skippedMessageKeys.removeValue(forKey: firstKey)
-        }
-        try persistLocked()
-        return (SymmetricKey(data: targetMsgKey), senderPub)
+        let token = InboundRatchetCommitToken(
+            channel: channel,
+            epoch: epoch,
+            senderID: senderID,
+            step: step,
+            peerKey: peerKey,
+            consumedSkippedId: nil,
+            updatedNextStep: step &+ 1,
+            updatedChainKey: finalNextChain,
+            newlySkippedKeys: stagedSkipped
+        )
+        return (SymmetricKey(data: targetMsgKey), senderPub, token)
     }
 
-    private func deriveInitialChainKey(epoch: UInt64, senderID: UUID) -> Data {
+    func commitInboundMessageKey(_ token: InboundRatchetCommitToken) throws {
+        lock.lock()
+        defer { lock.unlock() }
+
+        var s = try resolvedStateLocked()
+        guard token.epoch == s.epochNumber else { return }
+        if let peerIndex = s.trustedPeers.firstIndex(where: { $0.deviceID == token.senderID }) {
+            s.trustedPeers[peerIndex].lastSyncedAt = Date()
+        }
+
+        if let skippedId = token.consumedSkippedId {
+            s.skippedMessageKeys.removeValue(forKey: skippedId)
+        } else if let nextStep = token.updatedNextStep, let nextChain = token.updatedChainKey {
+            let currentNext = s.receiverNextStepByPeer[token.peerKey] ?? 0
+            if nextStep > currentNext {
+                for (k, v) in token.newlySkippedKeys {
+                    s.skippedMessageKeys[k] = v
+                }
+                s.receiverNextStepByPeer[token.peerKey] = nextStep
+                s.receiverChainKeyByPeer[token.peerKey] = nextChain
+            }
+        }
+        while s.skippedMessageKeys.count > 128, let firstKey = s.skippedMessageKeys.keys.first {
+            s.skippedMessageKeys.removeValue(forKey: firstKey)
+        }
+
+        _state = s
+        try persistLocked(s)
+    }
+
+    private static func deriveInitialChainKey(
+        rootKeyData: Data,
+        epoch: UInt64,
+        senderID: UUID,
+        channel: SyncRatchetChannel
+    ) -> Data {
+        _ = channel
         let derived = HKDF<SHA256>.deriveKey(
-            inputKeyMaterial: SymmetricKey(data: state.syncRootKeyData),
+            inputKeyMaterial: SymmetricKey(data: rootKeyData),
             salt: Data("curio.ratchet.root.v1:\(epoch)".utf8),
             info: Data("sender:\(senderID.uuidString.uppercased())".utf8),
             outputByteCount: 32
@@ -1171,19 +1669,20 @@ public final class CurioSyncKeyring: @unchecked Sendable {
         return (msg.withUnsafeBytes { Data($0) }, next.withUnsafeBytes { Data($0) })
     }
 
-    private func makeLocalDescriptorLocked() -> TrustedPeerDevice {
+    private static func makeDescriptor(from s: PersistedSyncKeyringState) -> TrustedPeerDevice {
         TrustedPeerDevice(
-            deviceID: state.localDeviceID,
-            deviceName: state.localDeviceName,
-            platform: state.localPlatform,
-            ed25519PublicKey: state.ed25519PublicKeyRaw,
-            kemAlgorithm: state.kemAlgorithm,
-            kemPublicKey: state.kemPublicKeyRaw
+            deviceID: s.localDeviceID,
+            deviceName: s.localDeviceName,
+            platform: s.localPlatform,
+            ed25519PublicKey: s.ed25519PublicKeyRaw,
+            kemAlgorithm: s.kemAlgorithm,
+            kemPublicKey: s.kemPublicKeyRaw,
+            fallbackX25519PublicKey: s.fallbackX25519PublicKeyRaw
         )
     }
 
-    private func persistLocked() throws {
-        let data = try JSONEncoder().encode(state)
+    private func persistLocked(_ s: PersistedSyncKeyringState) throws {
+        let data = try JSONEncoder().encode(s)
         try secretStore.writeData(data, account: accountKey)
     }
 
@@ -1194,6 +1693,9 @@ public final class CurioSyncKeyring: @unchecked Sendable {
         d.append(Data(joiner.deviceID.uuidString.uppercased().utf8))
         d.append(joiner.ed25519PublicKey)
         d.append(joiner.kemPublicKey)
+        if let fb = joiner.fallbackX25519PublicKey {
+            d.append(fb)
+        }
         return d
     }
 
@@ -1219,34 +1721,82 @@ public struct PaddedSealedEnvelope: Codable, Sendable, Equatable {
     public var paddedBucketSize: Int
     public var sealedCiphertext: Data
     public var senderSignature: Data
+    public var channel: SyncRatchetChannel
+
+    private enum CodingKeys: String, CodingKey {
+        case blindedEnvelopeID
+        case epochNumber
+        case senderDeviceID
+        case ratchetStep
+        case paddedBucketSize
+        case sealedCiphertext
+        case senderSignature
+        case channel
+    }
+
+    public init(
+        blindedEnvelopeID: String,
+        epochNumber: UInt64,
+        senderDeviceID: UUID,
+        ratchetStep: UInt64,
+        paddedBucketSize: Int,
+        sealedCiphertext: Data,
+        senderSignature: Data,
+        channel: SyncRatchetChannel = .mesh
+    ) {
+        self.blindedEnvelopeID = blindedEnvelopeID
+        self.epochNumber = epochNumber
+        self.senderDeviceID = senderDeviceID
+        self.ratchetStep = ratchetStep
+        self.paddedBucketSize = paddedBucketSize
+        self.sealedCiphertext = sealedCiphertext
+        self.senderSignature = senderSignature
+        self.channel = channel
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        blindedEnvelopeID = try c.decode(String.self, forKey: .blindedEnvelopeID)
+        epochNumber = try c.decode(UInt64.self, forKey: .epochNumber)
+        senderDeviceID = try c.decode(UUID.self, forKey: .senderDeviceID)
+        ratchetStep = try c.decode(UInt64.self, forKey: .ratchetStep)
+        paddedBucketSize = try c.decode(Int.self, forKey: .paddedBucketSize)
+        sealedCiphertext = try c.decode(Data.self, forKey: .sealedCiphertext)
+        senderSignature = try c.decode(Data.self, forKey: .senderSignature)
+        channel = try c.decodeIfPresent(SyncRatchetChannel.self, forKey: .channel) ?? .mesh
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(blindedEnvelopeID, forKey: .blindedEnvelopeID)
+        try c.encode(epochNumber, forKey: .epochNumber)
+        try c.encode(senderDeviceID, forKey: .senderDeviceID)
+        try c.encode(ratchetStep, forKey: .ratchetStep)
+        try c.encode(paddedBucketSize, forKey: .paddedBucketSize)
+        try c.encode(sealedCiphertext, forKey: .sealedCiphertext)
+        try c.encode(senderSignature, forKey: .senderSignature)
+        if channel != .mesh {
+            try c.encode(channel, forKey: .channel)
+        }
+    }
 
     /// Compresses, prefixes exact length, pads with CSPRNG bytes to a uniform bucket (`4 KB` / `64 KB` / `1 MB`),
     /// encrypts with the one-time ratcheted `AES-256-GCM` key, and assigns a blinded `HMAC` filename ID.
-    public static func seal(plaintextJSON: Data, using keyring: CurioSyncKeyring) throws -> PaddedSealedEnvelope {
-        let compressed = Self.compressLZFSE(plaintextJSON) ?? plaintextJSON
-        let framedLength = 5 + compressed.count // 1 compression flag byte + 4-byte big-endian length + payload
-        let targetBucket = selectBucketSize(for: framedLength)
+    public static func seal(
+        plaintextJSON: Data,
+        using keyring: CurioSyncKeyring,
+        channel: SyncRatchetChannel = .mesh
+    ) throws -> PaddedSealedEnvelope {
+        let paddedPlaintext = try buildPaddedPlaintext(plaintextJSON)
+        let targetBucket = paddedPlaintext.count
 
-        var paddedPlaintext = Data(capacity: targetBucket)
-        let isCompressed: UInt8 = (compressed.count < plaintextJSON.count) ? 1 : 0
-        let bodyBytes = isCompressed == 1 ? compressed : plaintextJSON
-        let countU32 = UInt32(bodyBytes.count).bigEndian
-        paddedPlaintext.append(isCompressed)
-        withUnsafeBytes(of: countU32) { paddedPlaintext.append(contentsOf: $0) }
-        paddedPlaintext.append(bodyBytes)
-
-        let padCount = targetBucket - paddedPlaintext.count
-        if padCount > 0 {
-            let randomPad = try PBKDF2KeyDerivator.randomSalt(byteCount: padCount)
-            paddedPlaintext.append(randomPad)
-        }
-
-        let material = try keyring.nextOutboundMessageKeyAndSign()
+        let material = try keyring.nextOutboundMessageKeyAndSign(channel: channel)
         let aad = Self.envelopeAAD(
             epoch: material.epoch,
             senderID: material.senderID,
             step: material.step,
-            bucketSize: targetBucket
+            bucketSize: targetBucket,
+            channel: channel
         )
         let sealedBox = try AES.GCM.seal(paddedPlaintext, using: material.messageKey, authenticating: aad)
         guard let combined = sealedBox.combined else {
@@ -1264,21 +1814,38 @@ public struct PaddedSealedEnvelope: Codable, Sendable, Equatable {
             ratchetStep: material.step,
             paddedBucketSize: targetBucket,
             sealedCiphertext: combined,
-            senderSignature: sig
+            senderSignature: sig,
+            channel: channel
         )
     }
 
-    public func open(using keyring: CurioSyncKeyring) throws -> Data {
+    public func open(using keyring: CurioSyncKeyring, channel expectedChannel: SyncRatchetChannel? = nil) throws -> Data {
+        let (plaintext, commitToken) = try openAndStageCommit(using: keyring, channel: expectedChannel)
+        try keyring.commitInboundMessageKey(commitToken)
+        return plaintext
+    }
+
+    /// Verifies Ed25519 signature, decrypts AES-256-GCM, and validates framing BEFORE committing the ratchet step.
+    public func openAndStageCommit(
+        using keyring: CurioSyncKeyring,
+        channel expectedChannel: SyncRatchetChannel? = nil
+    ) throws -> (plaintext: Data, commitToken: InboundRatchetCommitToken) {
+        if let expectedChannel, expectedChannel != self.channel {
+            throw CurioSyncError.invalidSignature
+        }
+        let resolvedChannel = expectedChannel ?? self.channel
         let aad = Self.envelopeAAD(
             epoch: epochNumber,
             senderID: senderDeviceID,
             step: ratchetStep,
-            bucketSize: paddedBucketSize
+            bucketSize: paddedBucketSize,
+            channel: resolvedChannel
         )
-        let (msgKey, senderPub) = try keyring.consumeInboundMessageKey(
+        let (msgKey, senderPub, commitToken) = try keyring.peekInboundMessageKey(
             epoch: epochNumber,
             senderID: senderDeviceID,
-            step: ratchetStep
+            step: ratchetStep,
+            channel: resolvedChannel
         )
         guard senderPub.isValidSignature(senderSignature, for: aad + sealedCiphertext) else {
             throw CurioSyncError.invalidSignature
@@ -1292,7 +1859,33 @@ public struct PaddedSealedEnvelope: Codable, Sendable, Equatable {
             throw CurioSyncError.envelopeTamperedOrCorrupted
         }
 
-        guard paddedPlaintext.count == paddedBucketSize, paddedPlaintext.count >= 5 else {
+        let unpadded = try Self.unpadAndDecompressPlaintext(paddedPlaintext, expectedBucketSize: paddedBucketSize)
+        return (unpadded, commitToken)
+    }
+
+    private static func buildPaddedPlaintext(_ plaintextJSON: Data) throws -> Data {
+        let compressed = Self.compressLZFSE(plaintextJSON) ?? plaintextJSON
+        let isCompressed: UInt8 = (compressed.count < plaintextJSON.count) ? 1 : 0
+        let bodyBytes = isCompressed == 1 ? compressed : plaintextJSON
+        let framedLength = 5 + bodyBytes.count
+        let targetBucket = selectBucketSize(for: framedLength)
+
+        var paddedPlaintext = Data(capacity: targetBucket)
+        let countU32 = UInt32(bodyBytes.count).bigEndian
+        paddedPlaintext.append(isCompressed)
+        withUnsafeBytes(of: countU32) { paddedPlaintext.append(contentsOf: $0) }
+        paddedPlaintext.append(bodyBytes)
+
+        let padCount = targetBucket - paddedPlaintext.count
+        if padCount > 0 {
+            let randomPad = try PBKDF2KeyDerivator.randomSalt(byteCount: padCount)
+            paddedPlaintext.append(randomPad)
+        }
+        return paddedPlaintext
+    }
+
+    private static func unpadAndDecompressPlaintext(_ paddedPlaintext: Data, expectedBucketSize: Int) throws -> Data {
+        guard paddedPlaintext.count == expectedBucketSize, paddedPlaintext.count >= 5 else {
             throw CurioSyncError.envelopeTamperedOrCorrupted
         }
         let isCompressed = paddedPlaintext[paddedPlaintext.startIndex] == 1
@@ -1319,8 +1912,15 @@ public struct PaddedSealedEnvelope: Codable, Sendable, Equatable {
         return ((requiredBytes + oneMB - 1) / oneMB) * oneMB
     }
 
-    private static func envelopeAAD(epoch: UInt64, senderID: UUID, step: UInt64, bucketSize: Int) -> Data {
-        Data("CURIO-ENV-V1:\(epoch):\(senderID.uuidString.uppercased()):\(step):\(bucketSize)".utf8)
+    private static func envelopeAAD(
+        epoch: UInt64,
+        senderID: UUID,
+        step: UInt64,
+        bucketSize: Int,
+        channel: SyncRatchetChannel
+    ) -> Data {
+        _ = channel
+        return Data("CURIO-ENV-V1:\(epoch):\(senderID.uuidString.uppercased()):\(step):\(bucketSize)".utf8)
     }
 
     private static func compressLZFSE(_ data: Data) -> Data? {
@@ -1336,9 +1936,11 @@ public struct PaddedSealedEnvelope: Codable, Sendable, Equatable {
         return Data(bytes: dst, count: written)
     }
 
+    private static let maxDecompressedEnvelopeBytes = 32 * 1024 * 1024
+
     private static func decompressLZFSE(_ data: Data) -> Data? {
         guard !data.isEmpty else { return Data() }
-        var dstCap = max(data.count * 6, 8_192)
+        var dstCap = min(max(data.count * 6, 8_192), maxDecompressedEnvelopeBytes)
         for _ in 0..<5 {
             let dst = UnsafeMutablePointer<UInt8>.allocate(capacity: dstCap)
             let decoded: Int = data.withUnsafeBytes { srcRaw in
@@ -1351,1044 +1953,12 @@ public struct PaddedSealedEnvelope: Codable, Sendable, Equatable {
                 return out
             }
             dst.deallocate()
-            dstCap *= 4
+            if dstCap >= maxDecompressedEnvelopeBytes {
+                break
+            }
+            dstCap = min(dstCap * 4, maxDecompressedEnvelopeBytes)
         }
         return nil
     }
 }
 
-// MARK: - 5. Delta Sync Batch, HLC Smart Merge & Tiered Encrypted MediaVault
-
-public struct SyncedMediaAssetPayload: Codable, Sendable {
-    public var reference: MediaReference
-    public var collectionIsLocked: Bool
-    public var thumbnailPlaintextBytes: Data?
-    public var originalPlaintextBytes: Data?
-}
-
-public struct SyncedDocumentPayload: Codable, Sendable {
-    public var record: DocumentRecord
-    public var fieldHLCs: [UUID: FieldHLCStamp]
-}
-
-public struct SyncDeltaBatch: Codable, Sendable {
-    public var senderDeviceName: String
-    public var generatedAt: Date
-    public var upsertedCollections: [CollectionSchema]
-    public var deletedCollectionIDs: [UUID]
-    public var upsertedPicklists: [PicklistDefinition]
-    public var deletedPicklistIDs: [UUID]
-    public var upsertedFields: [FieldDefinition]
-    public var deletedFieldIDs: [UUID]
-    public var upsertedSavedViews: [SavedViewDefinition]
-    public var deletedSavedViewIDs: [UUID]
-    public var upsertedDocuments: [SyncedDocumentPayload]
-    public var deletedDocumentIDs: [UUID]
-    public var mediaAssets: [SyncedMediaAssetPayload]
-
-    public var isEmpty: Bool {
-        upsertedCollections.isEmpty &&
-        deletedCollectionIDs.isEmpty &&
-        upsertedPicklists.isEmpty &&
-        deletedPicklistIDs.isEmpty &&
-        upsertedFields.isEmpty &&
-        deletedFieldIDs.isEmpty &&
-        upsertedSavedViews.isEmpty &&
-        deletedSavedViewIDs.isEmpty &&
-        upsertedDocuments.isEmpty &&
-        deletedDocumentIDs.isEmpty &&
-        mediaAssets.isEmpty
-    }
-}
-
-/// Monotonic Hybrid Logical Clock generator (`physicalMillis`, `counter`, `deviceID`).
-public final class HybridLogicalClock: @unchecked Sendable {
-    private let lock = NSLock()
-    private var lastPhysicalMs: Int64 = 0
-    private var counter: Int32 = 0
-    public let deviceID: String
-
-    public init(deviceID: UUID) {
-        self.deviceID = deviceID.uuidString.uppercased()
-    }
-
-    public func tick(now: Date = Date()) -> FieldHLCStamp {
-        lock.lock()
-        defer { lock.unlock() }
-        let wallMs = Int64(now.timeIntervalSince1970 * 1000.0)
-        if wallMs > lastPhysicalMs {
-            lastPhysicalMs = wallMs
-            counter = 0
-        } else {
-            counter &+= 1
-        }
-        return FieldHLCStamp(physicalMillis: lastPhysicalMs, counter: counter, deviceID: deviceID)
-    }
-
-    public func observe(_ remote: FieldHLCStamp, now: Date = Date()) {
-        lock.lock()
-        defer { lock.unlock() }
-        let wallMs = Int64(now.timeIntervalSince1970 * 1000.0)
-        let maxPhys = max(wallMs, max(lastPhysicalMs, remote.physicalMillis))
-        if maxPhys == lastPhysicalMs && maxPhys == remote.physicalMillis {
-            counter = max(counter, remote.counter) &+ 1
-        } else if maxPhys == lastPhysicalMs {
-            counter &+= 1
-        } else if maxPhys == remote.physicalMillis {
-            lastPhysicalMs = maxPhys
-            counter = remote.counter &+ 1
-        } else {
-            lastPhysicalMs = maxPhys
-            counter = 0
-        }
-    }
-}
-
-/// Coordinates building padded sealed sync envelopes from SQLite `sync_change_log`
-/// and applying incoming envelopes with per-field HLC Smart Merge + `"Keep on This Device Only"` isolation.
-public final class CurioSyncCoordinator: @unchecked Sendable {
-    public let database: CurioDatabase
-    public let mediaVault: MediaVault
-    public let vaultKeyManager: CurioVaultKeyManager
-    public let keyring: CurioSyncKeyring
-    public let hlc: HybridLogicalClock
-
-    public init(
-        database: CurioDatabase,
-        mediaVault: MediaVault,
-        vaultKeyManager: CurioVaultKeyManager,
-        keyring: CurioSyncKeyring
-    ) {
-        self.database = database
-        self.mediaVault = mediaVault
-        self.vaultKeyManager = vaultKeyManager
-        self.keyring = keyring
-        self.hlc = HybridLogicalClock(deviceID: keyring.localDeviceDescriptor.deviceID)
-    }
-
-    /// Stamps HLC metadata for locally modified fields on a document.
-    public func recordLocalFieldEdits(docID: UUID, editedFieldIDs: Set<UUID>) {
-        guard !editedFieldIDs.isEmpty else { return }
-        var map = (try? database.fetchFieldHLCMap(for: docID)) ?? [:]
-        let stamp = hlc.tick()
-        for fid in editedFieldIDs {
-            map[fid] = stamp
-        }
-        try? database.upsertFieldHLCMap(map, for: docID)
-    }
-
-    /// Collects all unsynced mutations since `keyring.lastExportedChangeSeq` (excluding `localOnly` collections)
-    /// and seals them into a padded, ratcheted `PaddedSealedEnvelope`. Returns `nil` if no syncable changes exist.
-    public func produceOutboundEnvelopeIfNeeded(includeFullOriginals: Bool = true) throws -> PaddedSealedEnvelope? {
-        guard !keyring.trustedPeers.isEmpty else { return nil }
-
-        let allCols = try database.fetchAllCollections()
-        let hasLockedSyncable = allCols.contains { $0.isLocked && !$0.localOnly }
-        if hasLockedSyncable && !vaultKeyManager.isVaultKeyAvailable {
-            throw CurioSyncError.vaultLockedCannotExportSecrets
-        }
-
-        let startSeq = keyring.lastExportedChangeSeq
-        let maxSeq = try database.maxChangeLogSequence()
-        let changes = try database.fetchChangeLogEntries(afterSeq: startSeq)
-        guard startSeq == 0 || !changes.isEmpty else { return nil }
-
-        let syncableCols = allCols.filter { !$0.localOnly }
-        let syncableColIDs = Set(syncableCols.map(\.id))
-        let lockedColIDs = Set(syncableCols.filter(\.isLocked).map(\.id))
-
-        let allPicklists = try database.fetchAllPicklists()
-        let allFields = try database.fetchAllFields().filter { syncableColIDs.contains($0.collectionID) }
-        let allViews = try database.fetchAllSavedViews().filter { syncableColIDs.contains($0.collectionID) }
-        let (fetchedDocs, _) = try database.fetchAllDocuments()
-        let allDocs = fetchedDocs.filter { syncableColIDs.contains($0.collectionID) }
-
-        let batch: SyncDeltaBatch
-        if startSeq == 0 {
-            // Initial full snapshot for newly linked peer (excluding `localOnly` collections!)
-            var docPayloads: [SyncedDocumentPayload] = []
-            var mediaPayloads: [SyncedMediaAssetPayload] = []
-            var seenHashes: Set<String> = []
-
-            for doc in allDocs {
-                var hlcs = try database.fetchFieldHLCMap(for: doc.id)
-                let fallbackStamp = FieldHLCStamp(
-                    physicalMillis: Int64(doc.updatedAt.timeIntervalSince1970 * 1000.0),
-                    counter: 0,
-                    deviceID: hlc.deviceID
-                )
-                for fid in doc.values.keys where hlcs[fid] == nil {
-                    hlcs[fid] = fallbackStamp
-                }
-                docPayloads.append(SyncedDocumentPayload(record: doc, fieldHLCs: hlcs))
-                collectMediaPayloads(
-                    from: doc,
-                    isLocked: lockedColIDs.contains(doc.collectionID),
-                    includeOriginals: includeFullOriginals,
-                    seenHashes: &seenHashes,
-                    into: &mediaPayloads
-                )
-            }
-
-            batch = SyncDeltaBatch(
-                senderDeviceName: keyring.localDeviceDescriptor.deviceName,
-                generatedAt: Date(),
-                upsertedCollections: syncableCols,
-                deletedCollectionIDs: [],
-                upsertedPicklists: allPicklists,
-                deletedPicklistIDs: [],
-                upsertedFields: allFields,
-                deletedFieldIDs: [],
-                upsertedSavedViews: allViews,
-                deletedSavedViewIDs: [],
-                upsertedDocuments: docPayloads,
-                deletedDocumentIDs: [],
-                mediaAssets: mediaPayloads
-            )
-        } else {
-            // Incremental delta from `sync_change_log`
-            let colsByID = Dictionary(uniqueKeysWithValues: syncableCols.map { ($0.id, $0) })
-            let localOnlyColIDs = Set(allCols.filter(\.localOnly).map(\.id))
-            let listsByID = Dictionary(uniqueKeysWithValues: allPicklists.map { ($0.id, $0) })
-            let fieldsByID = Dictionary(uniqueKeysWithValues: allFields.map { ($0.id, $0) })
-            let viewsByID = Dictionary(uniqueKeysWithValues: allViews.map { ($0.id, $0) })
-            let docsByID = Dictionary(uniqueKeysWithValues: allDocs.map { ($0.id, $0) })
-
-            var upCols: [UUID: CollectionSchema] = [:]
-            var delCols: Set<UUID> = []
-            var upLists: [UUID: PicklistDefinition] = [:]
-            var delLists: Set<UUID> = []
-            var upFields: [UUID: FieldDefinition] = [:]
-            var delFields: Set<UUID> = []
-            var upViews: [UUID: SavedViewDefinition] = [:]
-            var delViews: Set<UUID> = []
-            var upDocs: [UUID: DocumentRecord] = [:]
-            var delDocs: Set<UUID> = []
-
-            for c in changes {
-                switch c.entityType {
-                case "collection":
-                    if localOnlyColIDs.contains(c.entityID) { continue }
-                    if c.operation == "delete" {
-                        upCols.removeValue(forKey: c.entityID)
-                        delCols.insert(c.entityID)
-                    } else if let col = colsByID[c.entityID] {
-                        delCols.remove(c.entityID)
-                        upCols[c.entityID] = col
-                    }
-                case "picklist":
-                    if c.operation == "delete" {
-                        upLists.removeValue(forKey: c.entityID)
-                        delLists.insert(c.entityID)
-                    } else if let list = listsByID[c.entityID] {
-                        delLists.remove(c.entityID)
-                        upLists[c.entityID] = list
-                    }
-                case "field":
-                    if c.operation == "delete" {
-                        upFields.removeValue(forKey: c.entityID)
-                        delFields.insert(c.entityID)
-                    } else if let f = fieldsByID[c.entityID] {
-                        delFields.remove(c.entityID)
-                        upFields[c.entityID] = f
-                    }
-                case "saved_view":
-                    if c.operation == "delete" {
-                        upViews.removeValue(forKey: c.entityID)
-                        delViews.insert(c.entityID)
-                    } else if let v = viewsByID[c.entityID] {
-                        delViews.remove(c.entityID)
-                        upViews[c.entityID] = v
-                    }
-                case "document":
-                    if c.operation == "delete" {
-                        upDocs.removeValue(forKey: c.entityID)
-                        delDocs.insert(c.entityID)
-                    } else if let d = docsByID[c.entityID] {
-                        delDocs.remove(c.entityID)
-                        upDocs[c.entityID] = d
-                    }
-                default:
-                    break
-                }
-            }
-
-            var docPayloads: [SyncedDocumentPayload] = []
-            var mediaPayloads: [SyncedMediaAssetPayload] = []
-            var seenHashes: Set<String> = []
-
-            for doc in upDocs.values {
-                var hlcs = try database.fetchFieldHLCMap(for: doc.id)
-                let fallback = FieldHLCStamp(
-                    physicalMillis: Int64(doc.updatedAt.timeIntervalSince1970 * 1000.0),
-                    counter: 0,
-                    deviceID: hlc.deviceID
-                )
-                for fid in doc.values.keys where hlcs[fid] == nil {
-                    hlcs[fid] = fallback
-                }
-                docPayloads.append(SyncedDocumentPayload(record: doc, fieldHLCs: hlcs))
-                collectMediaPayloads(
-                    from: doc,
-                    isLocked: lockedColIDs.contains(doc.collectionID),
-                    includeOriginals: includeFullOriginals,
-                    seenHashes: &seenHashes,
-                    into: &mediaPayloads
-                )
-            }
-
-            batch = SyncDeltaBatch(
-                senderDeviceName: keyring.localDeviceDescriptor.deviceName,
-                generatedAt: Date(),
-                upsertedCollections: Array(upCols.values),
-                deletedCollectionIDs: Array(delCols),
-                upsertedPicklists: Array(upLists.values),
-                deletedPicklistIDs: Array(delLists),
-                upsertedFields: Array(upFields.values),
-                deletedFieldIDs: Array(delFields),
-                upsertedSavedViews: Array(upViews.values),
-                deletedSavedViewIDs: Array(delViews),
-                upsertedDocuments: docPayloads,
-                deletedDocumentIDs: Array(delDocs),
-                mediaAssets: mediaPayloads
-            )
-        }
-
-        keyring.lastExportedChangeSeq = maxSeq
-        if batch.isEmpty {
-            return nil
-        }
-        let plaintextJSON = try JSONEncoder().encode(batch)
-        return try PaddedSealedEnvelope.seal(plaintextJSON: plaintextJSON, using: keyring)
-    }
-
-    /// Opens, verifies, and merges a `PaddedSealedEnvelope` into `CurioDatabase` + `MediaVault`,
-    /// preserving at-rest encryption for locked collections and performing per-field HLC Smart Merge.
-    public func applyInboundEnvelope(
-        _ envelope: PaddedSealedEnvelope,
-        allowOriginalMediaWrite: Bool? = nil
-    ) throws {
-        let clearJSON = try envelope.open(using: keyring)
-        let batch = try JSONDecoder().decode(SyncDeltaBatch.self, from: clearJSON)
-
-        let existingCols = try database.fetchAllCollections()
-        var colsByID = Dictionary(uniqueKeysWithValues: existingCols.map { ($0.id, $0) })
-
-        try database.performRemoteSyncApply {
-            // 1. Apply schema deletions & upserts (never overwriting a local `localOnly` collection)
-            for delColID in batch.deletedCollectionIDs where colsByID[delColID]?.localOnly != true {
-                try database.deleteCollection(id: delColID)
-                colsByID.removeValue(forKey: delColID)
-            }
-            for col in batch.upsertedCollections where !col.localOnly {
-                if let localCol = colsByID[col.id], localCol.localOnly {
-                    continue
-                }
-                if let localCol = colsByID[col.id], localCol.updatedAt > col.updatedAt {
-                    continue
-                }
-                try database.upsertCollection(col)
-                colsByID[col.id] = col
-            }
-
-            for delListID in batch.deletedPicklistIDs {
-                try database.deletePicklist(id: delListID)
-            }
-            for list in batch.upsertedPicklists {
-                try database.upsertPicklist(list)
-            }
-
-            for delFieldID in batch.deletedFieldIDs {
-                try database.deleteField(id: delFieldID)
-            }
-            for field in batch.upsertedFields where colsByID[field.collectionID]?.localOnly != true {
-                try database.upsertField(field)
-            }
-
-            for delViewID in batch.deletedSavedViewIDs {
-                try database.deleteSavedView(id: delViewID)
-            }
-            for view in batch.upsertedSavedViews where colsByID[view.collectionID]?.localOnly != true {
-                try database.upsertSavedView(view)
-            }
-
-            // 2. Write tiered MediaVault assets (re-encrypting on disk if the collection is locked!)
-            let activeVaultKey = vaultKeyManager.unlockedSymmetricKey
-            let allowAutoOriginals = allowOriginalMediaWrite ?? CurioSyncSettings.shared.downloadOriginalsAutomatically
-            for asset in batch.mediaAssets {
-                try writeIncomingMediaAsset(
-                    asset,
-                    encryptionKey: asset.collectionIsLocked ? activeVaultKey : nil,
-                    writeOriginals: allowAutoOriginals
-                )
-            }
-
-            // 3. Per-Field HLC Smart Merge on Documents
-            let allFields = try database.fetchAllFields()
-            let fieldsByCol = Dictionary(grouping: allFields, by: \.collectionID)
-            let fieldsByID = Dictionary(uniqueKeysWithValues: allFields.map { ($0.id, $0) })
-
-            let (currentDocs, _) = try database.fetchAllDocuments()
-            var docsByID = Dictionary(uniqueKeysWithValues: currentDocs.map { ($0.id, $0) })
-
-            for delDocID in batch.deletedDocumentIDs {
-                if let existing = docsByID[delDocID], colsByID[existing.collectionID]?.localOnly == true {
-                    continue
-                }
-                try database.deleteDocuments(ids: [delDocID])
-                docsByID.removeValue(forKey: delDocID)
-            }
-
-            // First pass without cross-document links (so forward references succeed), then second pass with links
-            var mergedToPersist: [(DocumentRecord, [UUID: FieldHLCStamp])] = []
-
-            for incomingPayload in batch.upsertedDocuments {
-                let incoming = incomingPayload.record
-                guard let targetCol = colsByID[incoming.collectionID], !targetCol.localOnly else { continue }
-
-                for stamp in incomingPayload.fieldHLCs.values {
-                    hlc.observe(stamp)
-                }
-
-                if var localDoc = docsByID[incoming.id] {
-                    var localHLCs = try database.fetchFieldHLCMap(for: localDoc.id)
-                    let localFallback = FieldHLCStamp(
-                        physicalMillis: Int64(localDoc.updatedAt.timeIntervalSince1970 * 1000.0),
-                        counter: 0,
-                        deviceID: ""
-                    )
-
-                    let unionFieldIDs = Set(localDoc.values.keys).union(incoming.values.keys)
-                    for fid in unionFieldIDs {
-                        let remoteVal = incoming.values[fid]
-                        let remoteStamp = incomingPayload.fieldHLCs[fid] ?? FieldHLCStamp(
-                            physicalMillis: Int64(incoming.updatedAt.timeIntervalSince1970 * 1000.0),
-                            counter: 0,
-                            deviceID: ""
-                        )
-                        let localVal = localDoc.values[fid]
-                        let localStamp = localHLCs[fid] ?? localFallback
-
-                        if localVal == nil {
-                            if let rv = remoteVal {
-                                localDoc.values[fid] = rv
-                                localHLCs[fid] = remoteStamp
-                            }
-                            continue
-                        }
-                        guard let rv = remoteVal, let lv = localVal else { continue }
-                        if lv == rv {
-                            localHLCs[fid] = max(localStamp, remoteStamp)
-                            continue
-                        }
-
-                        // Rich Text / Code Block conflict preservation: if two different devices edited prose/code concurrently, keep both!
-                        if (fieldsByID[fid]?.kind == .multilineText || fieldsByID[fid]?.kind == .codeBlock),
-                           !localStamp.deviceID.isEmpty,
-                           !remoteStamp.deviceID.isEmpty,
-                           localStamp.deviceID != remoteStamp.deviceID,
-                           case .text(let lText) = lv,
-                           case .text(let rText) = rv,
-                           !lText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                           !rText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                           !lText.contains(rText) && !rText.contains(lText) {
-                            let primary = remoteStamp >= localStamp ? rText : lText
-                            let secondary = remoteStamp >= localStamp ? lText : rText
-                            let combinedNote = "\(primary)\n\n---\n[Synced Conflict Copy • \(batch.senderDeviceName)]\n\(secondary)"
-                            localDoc.values[fid] = .text(combinedNote)
-                            localHLCs[fid] = max(localStamp, remoteStamp)
-                        } else if remoteStamp >= localStamp {
-                            localDoc.values[fid] = rv
-                            localHLCs[fid] = remoteStamp
-                        }
-                    }
-
-                    if incoming.updatedAt > localDoc.updatedAt {
-                        localDoc.isFavorite = incoming.isFavorite
-                        localDoc.shortID = incoming.shortID
-                        localDoc.updatedAt = incoming.updatedAt
-                    }
-                    mergedToPersist.append((localDoc, localHLCs))
-                } else {
-                    mergedToPersist.append((incoming, incomingPayload.fieldHLCs))
-                }
-            }
-
-            // Persist pass 1 (scalars) + pass 2 (cross-doc links)
-            for (doc, hlcs) in mergedToPersist {
-                var scalarOnly = doc
-                scalarOnly.values = doc.values.filter { _, v in
-                    if case .documentRef = v { return false }
-                    if case .documentRefs = v { return false }
-                    return true
-                }
-                let isLocked = colsByID[doc.collectionID]?.isLocked ?? false
-                try database.upsertDocument(
-                    scalarOnly,
-                    collectionFields: fieldsByCol[doc.collectionID] ?? [],
-                    collectionIsLocked: isLocked
-                )
-                try database.upsertFieldHLCMap(hlcs, for: doc.id)
-            }
-            for (doc, _) in mergedToPersist {
-                let hasLinks = doc.values.values.contains {
-                    if case .documentRef = $0 { return true }
-                    if case .documentRefs = $0 { return true }
-                    if case .group(let items) = $0 {
-                        return items.contains {
-                            if case .documentRef = $0 { return true }
-                            return false
-                        }
-                    }
-                    return false
-                }
-                if hasLinks {
-                    let isLocked = colsByID[doc.collectionID]?.isLocked ?? false
-                    try database.upsertDocument(
-                        doc,
-                        collectionFields: fieldsByCol[doc.collectionID] ?? [],
-                        collectionIsLocked: isLocked
-                    )
-                }
-            }
-        }
-    }
-
-    private func collectMediaPayloads(
-        from doc: DocumentRecord,
-        isLocked: Bool,
-        includeOriginals: Bool,
-        seenHashes: inout Set<String>,
-        into list: inout [SyncedMediaAssetPayload]
-    ) {
-        let decKey = isLocked ? vaultKeyManager.unlockedSymmetricKey : nil
-
-        func appendMediaRef(_ ref: MediaReference) {
-            guard !seenHashes.contains(ref.sha256) else { return }
-            seenHashes.insert(ref.sha256)
-            let thumbBytes = try? mediaVault.loadImageData(for: ref, preferOriginal: false, decryptionKey: decKey)
-            let origBytes = includeOriginals
-                ? (try? mediaVault.loadImageData(for: ref, preferOriginal: true, decryptionKey: decKey))
-                : nil
-            list.append(
-                SyncedMediaAssetPayload(
-                    reference: ref,
-                    collectionIsLocked: isLocked,
-                    thumbnailPlaintextBytes: thumbBytes,
-                    originalPlaintextBytes: origBytes
-                )
-            )
-        }
-
-        for val in doc.values.values {
-            switch val {
-            case .media(let ref):
-                appendMediaRef(ref)
-            case .group(let items):
-                for item in items {
-                    if case .media(let ref) = item {
-                        appendMediaRef(ref)
-                    }
-                }
-            default:
-                break
-            }
-        }
-    }
-
-    private func writeIncomingMediaAsset(
-        _ asset: SyncedMediaAssetPayload,
-        encryptionKey: SymmetricKey?,
-        writeOriginals: Bool
-    ) throws {
-        let thumbURL = try mediaVault.verifiedVaultChildURL(
-            parent: mediaVault.thumbnailsDirectory,
-            filename: asset.reference.relativeThumbnailName
-        )
-        if let thumbBytes = asset.thumbnailPlaintextBytes, !FileManager.default.fileExists(atPath: thumbURL.path) {
-            try thumbBytes.write(to: thumbURL, options: .atomic)
-        }
-
-        if writeOriginals, let origBytes = asset.originalPlaintextBytes {
-            let origURL = try mediaVault.verifiedVaultChildURL(
-                parent: mediaVault.originalsDirectory,
-                filename: asset.reference.relativeFileName
-            )
-            if !FileManager.default.fileExists(atPath: origURL.path) {
-                try origBytes.write(to: origURL, options: .atomic)
-            }
-        }
-
-        if asset.collectionIsLocked, let key = encryptionKey {
-            try? mediaVault.encryptMediaOnDisk(asset.reference, using: key)
-        }
-    }
-}
-
-// MARK: - 6. Transport A: Blind Mailbox Folder Relay (iCloud Drive / Proton Drive / Syncthing / NAS)
-
-public final class BlindMailboxSyncRelay: @unchecked Sendable {
-    public init() {}
-
-    /// Writes any pending outbound sealed envelope + rotation notices and ingests any unseen envelopes from linked peers.
-    @discardableResult
-    public func synchronize(
-        using coordinator: CurioSyncCoordinator,
-        directoryURL: URL,
-        pendingRotations: [EpochRotationEnvelope] = []
-    ) throws -> (pushed: Int, pulled: Int) {
-        let fm = FileManager.default
-        try fm.createDirectory(at: directoryURL, withIntermediateDirectories: true)
-
-        var pushed = 0
-        var pulled = 0
-
-        // 1. Write any pending epoch rotation notices
-        for rot in pendingRotations {
-            let data = try JSONEncoder().encode(rot)
-            let fileURL = directoryURL.appendingPathComponent("rot_\(rot.newEpochNumber)_\(rot.recipientDeviceID.uuidString.prefix(8)).curiorot")
-            try data.write(to: fileURL, options: .atomic)
-        }
-
-        // 2. First apply any incoming epoch rotation notices addressed to us
-        let files = (try? fm.contentsOfDirectory(at: directoryURL, includingPropertiesForKeys: [.creationDateKey])) ?? []
-        let localID = coordinator.keyring.localDeviceDescriptor.deviceID
-
-        for url in files where url.pathExtension == "curiorot" {
-            if let data = try? Data(contentsOf: url),
-               let rot = try? JSONDecoder().decode(EpochRotationEnvelope.self, from: data),
-               rot.recipientDeviceID == localID {
-                try? coordinator.keyring.applyEpochRotationNotice(rot)
-                try? fm.removeItem(at: url)
-            }
-        }
-
-        // 3. Read & apply unseen `.curioenv` sealed envelopes sorted by ratchet step
-        var candidateEnvelopes: [(url: URL, env: PaddedSealedEnvelope)] = []
-        for url in files where url.pathExtension == "curioenv" {
-            guard let data = try? Data(contentsOf: url),
-                  let env = try? JSONDecoder().decode(PaddedSealedEnvelope.self, from: data),
-                  env.senderDeviceID != localID else { continue }
-            candidateEnvelopes.append((url, env))
-        }
-        candidateEnvelopes.sort { $0.env.ratchetStep < $1.env.ratchetStep }
-
-        let totalTrustedPeers = coordinator.keyring.trustedPeers.count
-        for item in candidateEnvelopes {
-            do {
-                try coordinator.applyInboundEnvelope(item.env)
-                pulled += 1
-                // In a 2-device cluster (Mac + iPhone), once the sole peer consumes the envelope, delete it immediately!
-                if totalTrustedPeers <= 1 {
-                    try? fm.removeItem(at: item.url)
-                }
-            } catch CurioSyncError.replayOrDuplicateStep {
-                continue
-            } catch {
-                ZeroTelemetryDiagnostics.shared.record(
-                    severity: .warning,
-                    subsystem: "BlindMailboxSync",
-                    code: "ENV_OPEN_SKIP",
-                    summary: error.localizedDescription
-                )
-            }
-        }
-
-        // 4. Push our own outbound sealed envelope if we have unsynced changes
-        if let outbound = try coordinator.produceOutboundEnvelopeIfNeeded(
-            includeFullOriginals: CurioSyncSettings.shared.downloadOriginalsAutomatically
-        ) {
-            let encoded = try JSONEncoder().encode(outbound)
-            let outURL = directoryURL.appendingPathComponent("\(outbound.blindedEnvelopeID).curioenv")
-            try encoded.write(to: outURL, options: .atomic)
-            pushed += 1
-        }
-
-        return (pushed, pulled)
-    }
-}
-
-// MARK: - 7. Transport B: Direct Local Wi-Fi / Hotspot Peer-to-Peer (`_curiosync._tcp` via `Network.framework`)
-
-public struct LocalPeerWireFrame: Codable, Sendable {
-    public enum Kind: String, Codable, Sendable {
-        case joinRequest
-        case joinGrant
-        case syncEnvelope
-        case syncAck
-        case errorText
-    }
-    public var kind: Kind
-    public var joinRequest: DevicePairingJoinRequest?
-    public var joinGrant: SyncEpochGrantEnvelope?
-    public var syncEnvelope: PaddedSealedEnvelope?
-    public var message: String?
-}
-
-/// Zero-cloud local network listener & client (`_curiosync._tcp`).
-/// Operates strictly over LAN / Personal Hotspot / USB without DNS or public internet traffic,
-/// so it remains permitted even while Internet Offline Mode is enabled.
-public final class LocalPeerSyncService: @unchecked Sendable {
-    public static let bonjourServiceType = "_curiosync._tcp"
-
-    private let queue = DispatchQueue(label: "com.curiodb.sync.localp2p", qos: .userInitiated)
-    private var listener: NWListener?
-    public private(set) var listeningPort: UInt16?
-    public var onSyncApplied: (@Sendable () -> Void)?
-
-    private let coordinator: CurioSyncCoordinator
-
-    public init(coordinator: CurioSyncCoordinator) {
-        self.coordinator = coordinator
-    }
-
-    public func startListening() {
-        guard CurioSyncSettings.shared.isLocalPeerSyncEnabled else { return }
-        if listener != nil { return }
-
-        do {
-            let params = NWParameters.tcp
-            params.includePeerToPeer = true
-            let nwListener = try NWListener(using: params)
-            nwListener.service = NWListener.Service(
-                name: coordinator.keyring.localDeviceDescriptor.deviceID.uuidString.prefix(12).description,
-                type: Self.bonjourServiceType
-            )
-            nwListener.stateUpdateHandler = { [weak self] state in
-                if case .ready = state, let port = nwListener.port?.rawValue {
-                    self?.listeningPort = port
-                }
-            }
-            nwListener.newConnectionHandler = { [weak self] conn in
-                self?.handleInboundConnection(conn)
-            }
-            nwListener.start(queue: queue)
-            self.listener = nwListener
-        } catch {
-            ZeroTelemetryDiagnostics.shared.record(
-                severity: .warning,
-                subsystem: "LocalPeerSync",
-                code: "LISTEN_FAIL",
-                summary: error.localizedDescription
-            )
-        }
-    }
-
-    public func stopListening() {
-        listener?.cancel()
-        listener = nil
-        listeningPort = nil
-    }
-
-    /// Completes QR device pairing directly over Local Wi-Fi / Hotspot (`host:port` from QR URI).
-    public func pairOverLocalNetwork(qrURI: String) async throws {
-        let descriptor = try QRPairingSessionDescriptor.parse(qrURI: qrURI)
-        guard let host = descriptor.localHost, let port = descriptor.localPort,
-              let nwPort = NWEndpoint.Port(rawValue: port) else {
-            throw CurioSyncError.invalidPairingURI
-        }
-        let joinReq = try coordinator.keyring.buildJoinRequest(from: descriptor)
-        let reqFrame = LocalPeerWireFrame(kind: .joinRequest, joinRequest: joinReq)
-
-        let reply = try await sendSingleRequest(reqFrame, host: host, port: nwPort)
-        guard reply.kind == .joinGrant, let grant = reply.joinGrant else {
-            throw CurioSyncError.transportError(reply.message ?? "Peer rejected pairing request.")
-        }
-        try coordinator.keyring.acceptEpochGrant(
-            grant,
-            from: descriptor,
-            vaultKeyManager: coordinator.vaultKeyManager
-        )
-        // If initial sync envelope came right behind or pull immediately:
-        if let initialEnv = reply.syncEnvelope {
-            try? coordinator.applyInboundEnvelope(initialEnv)
-            onSyncApplied?()
-        }
-    }
-
-    /// Discovers linked Curio peers via Bonjour (`_curiosync._tcp`) over Local Wi-Fi / Hotspot
-    /// and exchanges forward-secret ratcheted sync envelopes directly peer-to-peer.
-    @discardableResult
-    public func syncWithDiscoveredBonjourPeers() async throws -> Int {
-        guard CurioSyncSettings.shared.isLocalPeerSyncEnabled,
-              !coordinator.keyring.trustedPeers.isEmpty else { return 0 }
-
-        let trustedPrefixes = Set(coordinator.keyring.trustedPeers.map { String($0.deviceID.uuidString.prefix(12)) })
-        let localPrefix = String(coordinator.keyring.localDeviceDescriptor.deviceID.uuidString.prefix(12))
-
-        let endpoints: [NWEndpoint] = await withCheckedContinuation { continuation in
-            let params = NWParameters.tcp
-            params.includePeerToPeer = true
-            let browser = NWBrowser(for: .bonjour(type: Self.bonjourServiceType, domain: nil), using: params)
-            let finished = LockedFlag()
-            let foundBox = LockedBox<[NWEndpoint]>([])
-
-            browser.browseResultsChangedHandler = { results, _ in
-                let matched = results.compactMap { res -> NWEndpoint? in
-                    if case let .service(name, _, _, _) = res.endpoint,
-                       name != localPrefix,
-                       trustedPrefixes.contains(name) {
-                        return res.endpoint
-                    }
-                    return nil
-                }
-                foundBox.set(matched)
-            }
-            browser.start(queue: queue)
-            queue.asyncAfter(deadline: .now() + 0.9) {
-                browser.cancel()
-                if finished.trySet() {
-                    continuation.resume(returning: foundBox.get())
-                }
-            }
-        }
-
-        guard !endpoints.isEmpty else { return 0 }
-        let outEnv = try coordinator.produceOutboundEnvelopeIfNeeded(
-            includeFullOriginals: CurioSyncSettings.shared.downloadOriginalsAutomatically
-        )
-        var syncedPeers = 0
-        for endpoint in endpoints {
-            let req = LocalPeerWireFrame(kind: outEnv != nil ? .syncEnvelope : .syncAck, syncEnvelope: outEnv)
-            if let reply = try? await sendSingleEndpointRequest(req, endpoint: endpoint) {
-                if let inEnv = reply.syncEnvelope {
-                    try? coordinator.applyInboundEnvelope(inEnv)
-                }
-                syncedPeers += 1
-            }
-        }
-        if syncedPeers > 0 {
-            onSyncApplied?()
-        }
-        return syncedPeers
-    }
-
-    /// Discovers local LAN IPv4 address for embedding in the QR pairing URI (`192.168.x.x` / `172.20.10.x`).
-    public static func primaryLocalIPv4Address() -> String? {
-        var address: String?
-        var ifaddr: UnsafeMutablePointer<ifaddrs>?
-        guard getifaddrs(&ifaddr) == 0, let firstAddr = ifaddr else { return nil }
-        defer { freeifaddrs(ifaddr) }
-
-        var ptr: UnsafeMutablePointer<ifaddrs>? = firstAddr
-        while let current = ptr {
-            let interface = current.pointee
-            if let sa = interface.ifa_addr, sa.pointee.sa_family == UInt8(AF_INET) {
-                let name = String(cString: interface.ifa_name)
-                if name.hasPrefix("en") || name.hasPrefix("bridge") {
-                    var hostname = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-                    if getnameinfo(
-                        sa,
-                        socklen_t(sa.pointee.sa_len),
-                        &hostname,
-                        socklen_t(hostname.count),
-                        nil,
-                        0,
-                        NI_NUMERICHOST
-                    ) == 0 {
-                        let bytes = hostname.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
-                        let ip = String(decoding: bytes, as: UTF8.self)
-                        if !ip.hasPrefix("127.") && !ip.hasPrefix("169.254.") {
-                            address = ip
-                            if name == "en0" { break }
-                        }
-                    }
-                }
-            }
-            ptr = interface.ifa_next
-        }
-        return address
-    }
-
-    private func handleInboundConnection(_ conn: NWConnection) {
-        conn.start(queue: queue)
-        receiveFramedMessage(on: conn) { [weak self] result in
-            guard let self else {
-                conn.cancel()
-                return
-            }
-            switch result {
-            case .failure:
-                conn.cancel()
-            case .success(let frame):
-                let response = self.processInboundFrame(frame)
-                self.sendFramedMessage(response, on: conn) {
-                    conn.cancel()
-                }
-            }
-        }
-    }
-
-    private func processInboundFrame(_ frame: LocalPeerWireFrame) -> LocalPeerWireFrame {
-        do {
-            switch frame.kind {
-            case .joinRequest:
-                guard let req = frame.joinRequest else {
-                    return LocalPeerWireFrame(kind: .errorText, message: "Missing join request.")
-                }
-                let grant = try coordinator.keyring.approveJoinRequest(
-                    req,
-                    vaultKeyManager: coordinator.vaultKeyManager
-                )
-                let initialEnv = try? coordinator.produceOutboundEnvelopeIfNeeded(includeFullOriginals: true)
-                onSyncApplied?()
-                return LocalPeerWireFrame(kind: .joinGrant, joinGrant: grant, syncEnvelope: initialEnv)
-
-            case .syncEnvelope:
-                guard let env = frame.syncEnvelope else {
-                    return LocalPeerWireFrame(kind: .errorText, message: "Missing sync envelope.")
-                }
-                try coordinator.applyInboundEnvelope(env)
-                let replyEnv = try? coordinator.produceOutboundEnvelopeIfNeeded(includeFullOriginals: true)
-                onSyncApplied?()
-                return LocalPeerWireFrame(kind: .syncAck, syncEnvelope: replyEnv)
-
-            case .syncAck:
-                let replyEnv = try? coordinator.produceOutboundEnvelopeIfNeeded(
-                    includeFullOriginals: CurioSyncSettings.shared.downloadOriginalsAutomatically
-                )
-                return LocalPeerWireFrame(kind: .syncAck, syncEnvelope: replyEnv)
-
-            default:
-                return LocalPeerWireFrame(kind: .syncAck)
-            }
-        } catch {
-            ZeroTelemetryDiagnostics.shared.record(
-                severity: .warning,
-                subsystem: "LocalPeerSync",
-                code: "FRAME_ERR",
-                summary: error.localizedDescription
-            )
-            return LocalPeerWireFrame(kind: .errorText, message: error.localizedDescription)
-        }
-    }
-
-    private func sendSingleRequest(_ frame: LocalPeerWireFrame, host: String, port: NWEndpoint.Port) async throws -> LocalPeerWireFrame {
-        try await sendSingleEndpointRequest(frame, endpoint: .hostPort(host: NWEndpoint.Host(host), port: port))
-    }
-
-    private func sendSingleEndpointRequest(_ frame: LocalPeerWireFrame, endpoint: NWEndpoint) async throws -> LocalPeerWireFrame {
-        try await withCheckedThrowingContinuation { continuation in
-            let params = NWParameters.tcp
-            params.includePeerToPeer = true
-            let conn = NWConnection(to: endpoint, using: params)
-            let resumed = LockedFlag()
-
-            conn.stateUpdateHandler = { [weak self] state in
-                switch state {
-                case .ready:
-                    guard let strongSelf = self else { return }
-                    strongSelf.sendFramedMessage(frame, on: conn) {
-                        strongSelf.receiveFramedMessage(on: conn) { res in
-                            conn.cancel()
-                            guard resumed.trySet() else { return }
-                            continuation.resume(with: res)
-                        }
-                    }
-                case .failed(let err):
-                    conn.cancel()
-                    if resumed.trySet() {
-                        continuation.resume(throwing: CurioSyncError.transportError(err.localizedDescription))
-                    }
-                default:
-                    break
-                }
-            }
-            conn.start(queue: queue)
-        }
-    }
-
-    private func sendFramedMessage(_ frame: LocalPeerWireFrame, on conn: NWConnection, completion: @escaping @Sendable () -> Void) {
-        guard let body = try? JSONEncoder().encode(frame) else {
-            completion()
-            return
-        }
-        var header = Data(capacity: 4 + body.count)
-        let lenBE = UInt32(body.count).bigEndian
-        withUnsafeBytes(of: lenBE) { header.append(contentsOf: $0) }
-        header.append(body)
-        conn.send(content: header, completion: .contentProcessed { _ in
-            completion()
-        })
-    }
-
-    private func receiveFramedMessage(on conn: NWConnection, completion: @escaping @Sendable (Result<LocalPeerWireFrame, Error>) -> Void) {
-        conn.receive(minimumIncompleteLength: 4, maximumLength: 4) { data, _, _, err in
-            if let err {
-                completion(.failure(err))
-                return
-            }
-            guard let data, data.count == 4 else {
-                completion(.failure(CurioSyncError.envelopeTamperedOrCorrupted))
-                return
-            }
-            let length = Int(data.withUnsafeBytes { $0.load(as: UInt32.self).bigEndian })
-            guard length > 0, length <= 64 * 1024 * 1024 else {
-                completion(.failure(CurioSyncError.envelopeTamperedOrCorrupted))
-                return
-            }
-            conn.receive(minimumIncompleteLength: length, maximumLength: length) { body, _, _, bodyErr in
-                if let bodyErr {
-                    completion(.failure(bodyErr))
-                    return
-                }
-                guard let body, body.count == length,
-                      let decoded = try? JSONDecoder().decode(LocalPeerWireFrame.self, from: body) else {
-                    completion(.failure(CurioSyncError.envelopeTamperedOrCorrupted))
-                    return
-                }
-                completion(.success(decoded))
-            }
-        }
-    }
-}
-
-private final class LockedFlag: @unchecked Sendable {
-    private let lock = NSLock()
-    private var flag = false
-    func trySet() -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        if flag { return false }
-        flag = true
-        return true
-    }
-}
-
-private final class LockedBox<T: Sendable>: @unchecked Sendable {
-    private let lock = NSLock()
-    private var value: T
-    init(_ initial: T) { self.value = initial }
-    func set(_ newValue: T) {
-        lock.lock()
-        value = newValue
-        lock.unlock()
-    }
-    func get() -> T {
-        lock.lock()
-        defer { lock.unlock() }
-        return value
-    }
-}
-
-// MARK: - URL-Safe Base64 Helper
-
-public enum SyncBase64URL {
-    public static func encode(_ data: Data) -> String {
-        data.base64EncodedString()
-            .replacingOccurrences(of: "+", with: "-")
-            .replacingOccurrences(of: "/", with: "_")
-            .replacingOccurrences(of: "=", with: "")
-    }
-
-    public static func decode(_ raw: String) -> Data? {
-        var b64 = raw
-            .replacingOccurrences(of: "-", with: "+")
-            .replacingOccurrences(of: "_", with: "/")
-        let rem = b64.count % 4
-        if rem > 0 {
-            b64 += String(repeating: "=", count: 4 - rem)
-        }
-        return Data(base64Encoded: b64)
-    }
-}

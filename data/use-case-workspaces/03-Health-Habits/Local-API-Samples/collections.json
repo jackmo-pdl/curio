@@ -1,0 +1,418 @@
+{
+  "collections" : [
+    {
+      "accentHex" : "#059669",
+      "documentCount" : 12,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/8A410001-1111-4444-8888-000000000001\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/8A410001-1111-4444-8888-000000000001\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/8A410001-1111-4444-8888-000000000001\/tsv",
+        "upsert" : "\/api\/v1\/collections\/8A410001-1111-4444-8888-000000000001\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Log Label"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "date",
+          "name" : "Date"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "select",
+          "name" : "Autonomic Zone"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "decimal",
+          "name" : "HRV (SDNN ms)"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "integer",
+          "name" : "Resting HR (bpm)"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "timeInterval",
+          "name" : "Prior Sleep"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "Training Prescription"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "integer",
+          "name" : "Cumulative Steps"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "decimal",
+          "name" : "Active Energy (kcal)"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "multilineText",
+          "name" : "Sensor & Recovery Notes"
+        }
+      ],
+      "icon" : "waveform.path.ecg",
+      "id" : "8A410001-1111-4444-8888-000000000001",
+      "name" : "Daily Biometric Readiness"
+    },
+    {
+      "accentHex" : "#0284C7",
+      "documentCount" : 10,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/3F920002-1111-4444-8888-000000000002\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/3F920002-1111-4444-8888-000000000002\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/3F920002-1111-4444-8888-000000000002\/tsv",
+        "upsert" : "\/api\/v1\/collections\/3F920002-1111-4444-8888-000000000002\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Session Title"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "image",
+          "name" : "Movement Reference"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "documentReference",
+          "name" : "Readiness Day"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "documentReference",
+          "name" : "Primary Movement"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "Morning Readiness Gate"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "group",
+          "name" : "Working Sets"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "decimal",
+          "name" : "Top Set Weight"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "timeInterval",
+          "name" : "Session Duration"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "integer",
+          "name" : "Joint Pain (0–10)"
+        }
+      ],
+      "icon" : "figure.strengthtraining.traditional",
+      "id" : "3F920002-1111-4444-8888-000000000002",
+      "name" : "Strength & Rehab Sessions"
+    },
+    {
+      "accentHex" : "#7C3AED",
+      "documentCount" : 10,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/9D040004-1111-4444-8888-000000000004\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/9D040004-1111-4444-8888-000000000004\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/9D040004-1111-4444-8888-000000000004\/tsv",
+        "upsert" : "\/api\/v1\/collections\/9D040004-1111-4444-8888-000000000004\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Episode Timestamp"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "integer",
+          "name" : "Peak Severity (1–10)"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "select",
+          "name" : "Primary Phenotype"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "multiSelect",
+          "name" : "Symptoms"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "decimal",
+          "name" : "Stamped HRV (ms)"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "decimal",
+          "name" : "Barometric Elevation (m)"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "documents",
+          "name" : "Linked Triggers"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "checkbox",
+          "name" : "Took Rescue Med"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "timeInterval",
+          "name" : "Relief Latency"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "Relief Outcome"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "multilineText",
+          "name" : "Prodrome & Recovery Notes"
+        }
+      ],
+      "icon" : "bolt.heart.fill",
+      "id" : "9D040004-1111-4444-8888-000000000004",
+      "name" : "Migraine & Flare Vault"
+    },
+    {
+      "accentHex" : "#F59E0B",
+      "documentCount" : 10,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/7C290007-1111-4444-8888-000000000007\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/7C290007-1111-4444-8888-000000000007\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/7C290007-1111-4444-8888-000000000007\/tsv",
+        "upsert" : "\/api\/v1\/collections\/7C290007-1111-4444-8888-000000000007\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Routine Day"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "image",
+          "name" : "Focus Companion"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "date",
+          "name" : "Date"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "checkbox",
+          "name" : "Morning Protein"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "checkbox",
+          "name" : "15m Outdoor Sunlight"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "integer",
+          "name" : "Hydration (Cups)"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "timeInterval",
+          "name" : "Deep Focus Duration"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "integer",
+          "name" : "Afternoon Rebound (1–5)"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "rating",
+          "name" : "Focus Rating"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "Anchor Completion"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "multilineText",
+          "name" : "Keystone Win & Evening Shutdown"
+        }
+      ],
+      "icon" : "sun.max.fill",
+      "id" : "7C290007-1111-4444-8888-000000000007",
+      "name" : "Daily Anchor Routines"
+    },
+    {
+      "accentHex" : "#2563EB",
+      "documentCount" : 8,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/5C180003-1111-4444-8888-000000000003\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/5C180003-1111-4444-8888-000000000003\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/5C180003-1111-4444-8888-000000000003\/tsv",
+        "upsert" : "\/api\/v1\/collections\/5C180003-1111-4444-8888-000000000003\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Movement Name"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "image",
+          "name" : "Equipment Photo"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "select",
+          "name" : "Muscle \/ Joint Focus"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "text",
+          "name" : "Target Hold \/ Tempo"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "inverseRelationship",
+          "name" : "Logged Sessions"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "summary",
+          "name" : "All-Time Top Weight (lb)"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "Logged Session Count"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "multilineText",
+          "name" : "Physio & Bracing Cues"
+        }
+      ],
+      "icon" : "dumbbell.fill",
+      "id" : "5C180003-1111-4444-8888-000000000003",
+      "name" : "Exercises & PR Library"
+    },
+    {
+      "accentHex" : "#D97706",
+      "documentCount" : 6,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/4B770005-1111-4444-8888-000000000005\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/4B770005-1111-4444-8888-000000000005\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/4B770005-1111-4444-8888-000000000005\/tsv",
+        "upsert" : "\/api\/v1\/collections\/4B770005-1111-4444-8888-000000000005\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Trigger Name"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "select",
+          "name" : "Exposure Category"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "text",
+          "name" : "Observed Threshold"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "inverseRelationship",
+          "name" : "Linked Episodes"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "Episode Count"
+        }
+      ],
+      "icon" : "exclamationmark.triangle.fill",
+      "id" : "4B770005-1111-4444-8888-000000000005",
+      "name" : "Suspected Triggers"
+    }
+  ]
+}
