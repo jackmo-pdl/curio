@@ -3,851 +3,9 @@ import CurioCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-// MARK: - Shared Document Native Sharing Helper (`NSSharingServicePicker`)
-
-@MainActor
-public enum CurioDocumentShareHelper {
-    public static func normalizedPixelSizeImage(from data: Data) -> NSImage? {
-        guard let img = NSImage(data: data), img.isValid else { return nil }
-        if let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil),
-           cg.width > 0,
-           cg.height > 0 {
-            img.size = NSSize(width: cg.width, height: cg.height)
-        } else if let rep = img.representations.first,
-                  rep.pixelsWide > 0,
-                  rep.pixelsHigh > 0 {
-            img.size = NSSize(width: rep.pixelsWide, height: rep.pixelsHigh)
-        }
-        return img
-    }
-
-    public static func loadNSImage(for mediaRef: MediaReference, vault: MediaVault) -> NSImage? {
-        let decKey = vault.isMediaEncryptedOnDisk(mediaRef)
-            ? CurioAppEnvironment.shared.activeStore.vaultKeyManager.unlockedSymmetricKey
-            : nil
-        if let origData = try? vault.loadImageData(for: mediaRef, preferOriginal: true, decryptionKey: decKey),
-           let img = normalizedPixelSizeImage(from: origData) {
-            return img
-        }
-        if let thumbData = try? vault.loadImageData(for: mediaRef, preferOriginal: false, decryptionKey: decKey),
-           let img = normalizedPixelSizeImage(from: thumbData) {
-            return img
-        }
-        return nil
-    }
-
-    public static func shareItems(for doc: DocumentRecord, in store: WorkspaceStore) -> [Any] {
-        var items: [Any] = [store.formattedDocumentSummaryText(for: doc)]
-        let fields = store.fieldsByCollection[doc.collectionID] ?? []
-        if let cover = doc.coverMedia(fields: fields),
-           let nsImg = loadNSImage(for: cover, vault: store.mediaVault) {
-            items.append(nsImg)
-        }
-        return items
-    }
-
-    public static func presentShare(
-        for doc: DocumentRecord,
-        in store: WorkspaceStore,
-        relativeTo anchorView: NSView? = nil
-    ) {
-        let items = shareItems(for: doc, in: store)
-        CurioSharingPresenter.present(items: items, relativeTo: anchorView)
-    }
-
-    public static func exportSingleDocument(_ doc: DocumentRecord, in store: WorkspaceStore, asJSON: Bool) {
-        guard let col = store.collections.first(where: { $0.id == doc.collectionID }) else { return }
-        let fields = store.fieldsByCollection[col.id] ?? []
-        let rawTitle = doc.primaryTitle(fields: fields)
-        let safeTitle = rawTitle.replacingOccurrences(of: "[^A-Za-z0-9_-]", with: "_", options: .regularExpression)
-        let panel = NSSavePanel()
-        if asJSON {
-            panel.nameFieldStringValue = "\(safeTitle.isEmpty ? doc.shortID : safeTitle).json"
-            panel.allowedContentTypes = [.json]
-            if panel.runModal() == .OK, let url = panel.url {
-                let data = SpreadsheetBridgeCodec.encodeJSONRecordsData(
-                    collection: col,
-                    fields: fields,
-                    documents: [doc],
-                    context: store.formulaContext
-                )
-                try? data.write(to: url, options: .atomic)
-                store.alertBannerMessage = "Exported document JSON."
-            }
-        } else {
-            panel.nameFieldStringValue = "\(safeTitle.isEmpty ? doc.shortID : safeTitle).md"
-            panel.allowedContentTypes = [.plainText]
-            if panel.runModal() == .OK, let url = panel.url {
-                let text = store.formattedDocumentSummaryText(for: doc)
-                try? Data(text.utf8).write(to: url, options: .atomic)
-                store.alertBannerMessage = "Exported document summary."
-            }
-        }
-    }
-}
-
-// MARK: - Unified Apple Notes–Style Top-Right Scoped Search Bar (`🔍▾ Search`, `36pt` Liquid Glass Capsule)
-
-public struct CurioGlobalSearchPill: View {
-    @Bindable var store: WorkspaceStore
-    public var externalFocusBinding: Binding<Bool>?
-    public var availableContainerWidth: CGFloat?
-    public var smoothedContainerWidth: CGFloat?
-    public var glassNamespace: Namespace.ID?
-    public var glassMorphID: String
-    public var liquidMotion: CGFloat
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var internalFocused: Bool = false
-    @State private var latchedCollapsedState: Bool?
-
-    public init(
-        store: WorkspaceStore,
-        isSearchFieldFocused: Binding<Bool>? = nil,
-        availableContainerWidth: CGFloat? = nil,
-        smoothedContainerWidth: CGFloat? = nil,
-        glassNamespace: Namespace.ID? = nil,
-        glassMorphID: String = "curio.toolbar.search",
-        liquidMotion: CGFloat = 0
-    ) {
-        self.store = store
-        self.externalFocusBinding = isSearchFieldFocused
-        self.availableContainerWidth = availableContainerWidth
-        self.smoothedContainerWidth = smoothedContainerWidth
-        self.glassNamespace = glassNamespace
-        self.glassMorphID = glassMorphID
-        self.liquidMotion = liquidMotion
-    }
-
-    private var isFocused: Bool {
-        externalFocusBinding?.wrappedValue ?? internalFocused
-    }
-
-    private func setFocused(_ val: Bool) {
-        CurioMotion.performLiquidToolbar(reduceMotion: reduceMotion) {
-            internalFocused = val
-            externalFocusBinding?.wrappedValue = val
-        }
-    }
-
-    private var hasActiveQueryOrToken: Bool {
-        !store.searchQuery.isEmpty || store.activeQuickSearchToken != nil
-    }
-
-    /// Continuous, step-free width curve (`C¹` smooth blend) so `[Edit]`, `[Share ⋯]`, and `[Search]`
-    /// never jump backwards across discrete breakpoints during live window or split-column resizing.
-    public static func continuousWidthSpec(
-        for containerWidth: CGFloat?,
-        liveCeilingWidth: CGFloat? = nil,
-        isFocused: Bool = false
-    ) -> (min: CGFloat, ideal: CGFloat, max: CGFloat) {
-        guard let rawW = containerWidth else {
-            return (156, 228, 268)
-        }
-        let t = max(0.0, min(1.0, (rawW - 360.0) / (780.0 - 360.0)))
-        let smoothstep = t * t * (3.0 - 2.0 * t)
-        let blended = 0.72 * t + 0.28 * smoothstep
-        let baseTarget = 128.0 + (288.0 - 128.0) * blended
-
-        let ceilingW = liveCeilingWidth ?? rawW
-        let ceilingT = max(0.0, min(1.0, (ceilingW - 360.0) / (780.0 - 360.0)))
-        let minWidth = max(92.0, 96.0 + 44.0 * ceilingT)
-
-        let targetWidth: CGFloat
-        if isFocused {
-            let focusTarget = max(baseTarget, min(236.0, max(148.0, ceilingW * 0.44)))
-            targetWidth = focusTarget
-        } else {
-            targetWidth = baseTarget
-        }
-        let resolvedMin = min(targetWidth, minWidth)
-        return (min: resolvedMin, ideal: targetWidth, max: targetWidth)
-    }
-
-    private var shouldCollapseToIconButton: Bool {
-        if isFocused || hasActiveQueryOrToken {
-            return false
-        }
-        guard let w = availableContainerWidth else { return false }
-        if let latched = latchedCollapsedState {
-            return latched ? (w < 444) : (w < 430)
-        }
-        return w < 436
-    }
-
-    private var widthSpec: (min: CGFloat, ideal: CGFloat, max: CGFloat) {
-        Self.continuousWidthSpec(
-            for: availableContainerWidth ?? smoothedContainerWidth,
-            liveCeilingWidth: availableContainerWidth,
-            isFocused: isFocused
-        )
-    }
-
-    private var placeholderText: String {
-        if let token = store.activeQuickSearchToken {
-            return token.rawValue
-        }
-        if store.showingFavoritesOnly {
-            return "Search Pinned"
-        }
-        if store.searchScope == .currentCollection, let col = store.activeCollection {
-            return "Search \(col.name)"
-        }
-        return "Search"
-    }
-
-    private var quantizedLiveWidthBucket: Int {
-        guard let w = availableContainerWidth else { return -1 }
-        return Int((w / 2.0).rounded())
-    }
-
-    public var body: some View {
-        Group {
-            if shouldCollapseToIconButton {
-                CurioToolbarCircleButton(
-                    systemImage: "magnifyingglass",
-                    helpText: "Search (⌘F)",
-                    accessibilityTitle: "Search Workspace"
-                ) {
-                    setFocused(true)
-                    DispatchQueue.main.async {
-                        store.focusCollectionSearchTrigger += 1
-                    }
-                }
-                .curioGlassMorphID(glassMorphID, in: glassNamespace, transition: .matchedGeometry)
-            } else {
-                expandedSearchCapsule
-                    .curioGlassMorphID(glassMorphID, in: glassNamespace, transition: .matchedGeometry)
-            }
-        }
-        .onChange(of: quantizedLiveWidthBucket) { _, _ in
-            guard let w = availableContainerWidth else { return }
-            let current = latchedCollapsedState ?? (w < 436)
-            let next: Bool
-            if current {
-                next = w < 444
-            } else {
-                next = w < 430
-            }
-            if latchedCollapsedState != next {
-                var tx = Transaction()
-                tx.disablesAnimations = true
-                withTransaction(tx) {
-                    latchedCollapsedState = next
-                }
-            }
-        }
-    }
-
-    private var expandedSearchCapsule: some View {
-        let spec = widthSpec
-
-        return HStack(spacing: 6) {
-            // `🔍▾` Scope & Quick Filter Menu (All Collections vs Current Collection + Suggested Tokens)
-            ZStack {
-                HStack(spacing: 2.5) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 13.5, weight: .medium))
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 8, weight: .bold))
-                }
-                .foregroundStyle(store.activeQuickSearchToken != nil ? Color.accentColor : Color.secondary)
-                .allowsHitTesting(false)
-
-                Menu {
-                    Button {
-                        store.searchScope = .allCollections
-                    } label: {
-                        HStack {
-                            Text("All Collections")
-                            if store.searchScope == .allCollections {
-                                Image(systemName: "checkmark")
-                            }
-                        }
-                    }
-
-                    Button {
-                        store.searchScope = .currentCollection
-                    } label: {
-                        HStack {
-                            if let col = store.activeCollection, !store.showingFavoritesOnly {
-                                Text("Current Collection (\(col.name))")
-                            } else {
-                                Text("Current Collection")
-                            }
-                            if store.searchScope == .currentCollection {
-                                Image(systemName: "checkmark")
-                            }
-                        }
-                    }
-
-                    Divider()
-
-                    ForEach(WorkspaceQuickSearchToken.allCases) { token in
-                        Button {
-                            if store.activeQuickSearchToken == token {
-                                store.activeQuickSearchToken = nil
-                            } else {
-                                store.activeQuickSearchToken = token
-                            }
-                        } label: {
-                            Label(
-                                token.rawValue,
-                                systemImage: store.activeQuickSearchToken == token ? "checkmark" : token.symbolName
-                            )
-                        }
-                    }
-
-                    if store.activeQuickSearchToken != nil {
-                        Button("Clear Quick Filter") {
-                            store.activeQuickSearchToken = nil
-                        }
-                    }
-
-                    Divider()
-
-                    Button {
-                        CurioFocusHelper.resignActiveTextInput()
-                        store.commandPaletteInitialTab = 1
-                        store.showCommandPaletteSheet = true
-                    } label: {
-                        Label("Online Catalog Auto-Fill…", systemImage: "sparkles")
-                    }
-                } label: {
-                    Image(nsImage: CurioHitTargetImage.transparent(width: 28, height: 28))
-                        .frame(width: 28, height: 28)
-                        .contentShape(Rectangle())
-                }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .focusEffectDisabled()
-                .frame(width: 28, height: 28)
-                .accessibilityLabel("Search Scope")
-            }
-            .frame(width: 28, height: 28)
-            .help("Search Scope: \(store.searchScope.rawValue)")
-
-            if let activeToken = store.activeQuickSearchToken {
-                Button {
-                    store.activeQuickSearchToken = nil
-                } label: {
-                    Image(systemName: activeToken.symbolName)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 20, height: 20)
-                        .background(Color.accentColor, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .focusEffectDisabled()
-                .help("Active filter: \(activeToken.rawValue) (click to clear)")
-            }
-
-            ClickToFocusSearchField(
-                placeholder: placeholderText,
-                text: $store.searchQuery,
-                focusTrigger: store.focusCollectionSearchTrigger,
-                onFocusChange: { focused in
-                    setFocused(focused)
-                }
-            )
-            .frame(height: 20)
-            .accessibilityLabel("Search Workspace")
-
-            if hasActiveQueryOrToken {
-                Button {
-                    store.searchQuery = ""
-                    store.activeQuickSearchToken = nil
-                    CurioFocusHelper.resignActiveTextInput()
-                    setFocused(false)
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 13.5))
-                        .foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
-                .focusEffectDisabled()
-                .accessibilityLabel("Clear Search")
-            }
-        }
-        .padding(.horizontal, 12)
-        .frame(minWidth: spec.min, idealWidth: spec.ideal, maxWidth: spec.max)
-        .frame(height: CurioTopBarMetrics.controlHeight)
-        .layoutPriority(1)
-        .curioLiquidGlassCapsule(interactive: true)
-        .overlay {
-            if isFocused {
-                Capsule()
-                    .strokeBorder(Color.accentColor.opacity(0.72), lineWidth: 1.75)
-                    .allowsHitTesting(false)
-            }
-        }
-    }
-}
-
-// MARK: - MediaVault In-Memory Decoded Image Cache & Thumbnail Loader
-
-@MainActor
-public enum CurioImageMemoryCache {
-    public static let shared: NSCache<NSString, NSImage> = {
-        let cache = NSCache<NSString, NSImage>()
-        cache.countLimit = 256
-        return cache
-    }()
-
-    public static func evictAll() {
-        shared.removeAllObjects()
-    }
-}
-
-/// Lightweight wrapping flow layout (`macOS 15+`) so `Set` tags and chips wrap cleanly during narrow column resizing.
-public struct CurioWrappingFlowLayout: Layout {
-    public var horizontalSpacing: CGFloat
-    public var verticalSpacing: CGFloat
-
-    public init(horizontalSpacing: CGFloat = 6, verticalSpacing: CGFloat = 6) {
-        self.horizontalSpacing = horizontalSpacing
-        self.verticalSpacing = verticalSpacing
-    }
-
-    public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let maxWidth = proposal.width ?? .infinity
-        var currentX: CGFloat = 0
-        var currentY: CGFloat = 0
-        var rowHeight: CGFloat = 0
-        var usedWidth: CGFloat = 0
-
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
-            if currentX > 0 && currentX + size.width > maxWidth {
-                currentX = 0
-                currentY += rowHeight + verticalSpacing
-                rowHeight = 0
-            }
-            usedWidth = max(usedWidth, currentX + size.width)
-            rowHeight = max(rowHeight, size.height)
-            currentX += size.width + horizontalSpacing
-        }
-
-        return CGSize(width: proposal.width ?? usedWidth, height: currentY + rowHeight)
-    }
-
-    public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var currentX = bounds.minX
-        var currentY = bounds.minY
-        var rowHeight: CGFloat = 0
-
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
-            if currentX > bounds.minX && currentX + size.width > bounds.maxX {
-                currentX = bounds.minX
-                currentY += rowHeight + verticalSpacing
-                rowHeight = 0
-            }
-            subview.place(
-                at: CGPoint(x: currentX, y: currentY),
-                anchor: .topLeading,
-                proposal: ProposedViewSize(size)
-            )
-            rowHeight = max(rowHeight, size.height)
-            currentX += size.width + horizontalSpacing
-        }
-    }
-}
-
-public struct VaultThumbnailImage: View {
-    public let mediaRef: MediaReference
-    public let vault: MediaVault
-    public var preferOriginal: Bool = false
-    public var contentMode: ContentMode = .fill
-
-    public init(
-        mediaRef: MediaReference,
-        vault: MediaVault,
-        preferOriginal: Bool = false,
-        contentMode: ContentMode = .fill
-    ) {
-        self.mediaRef = mediaRef
-        self.vault = vault
-        self.preferOriginal = preferOriginal
-        self.contentMode = contentMode
-    }
-
-    public var body: some View {
-        if let nsImage = Self.cachedOrLoadedNSImage(mediaRef: mediaRef, vault: vault, preferOriginal: preferOriginal) {
-            Image(nsImage: nsImage)
-                .resizable()
-                .interpolation(.high)
-                .aspectRatio(contentMode: contentMode)
-        } else {
-            ZStack {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Color.primary.opacity(0.05))
-                Image(systemName: "photo")
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    public static func fittedDimensions(
-        for imageSize: NSSize,
-        maxWidth: CGFloat,
-        maxHeight: CGFloat,
-        minSide: CGFloat = 18
-    ) -> CGSize {
-        let rawW = max(1, imageSize.width)
-        let rawH = max(1, imageSize.height)
-        let scale = min(maxWidth / rawW, maxHeight / rawH)
-        let fittedW = max(minSide, min(maxWidth, (rawW * scale * 2).rounded() / 2))
-        let fittedH = max(minSide, min(maxHeight, (rawH * scale * 2).rounded() / 2))
-        return CGSize(width: fittedW, height: fittedH)
-    }
-
-    public static func cachedOrLoadedNSImage(
-        mediaRef: MediaReference,
-        vault: MediaVault,
-        preferOriginal: Bool
-    ) -> NSImage? {
-        let key = "\(mediaRef.sha256)-\(preferOriginal ? "orig" : "thumb")" as NSString
-        if let cached = CurioImageMemoryCache.shared.object(forKey: key) {
-            return cached
-        }
-
-        let decKey = vault.isMediaEncryptedOnDisk(mediaRef)
-            ? CurioAppEnvironment.shared.activeStore.vaultKeyManager.unlockedSymmetricKey
-            : nil
-
-        if preferOriginal,
-           let origData = try? vault.loadImageData(for: mediaRef, preferOriginal: true, decryptionKey: decKey),
-           let img = CurioDocumentShareHelper.normalizedPixelSizeImage(from: origData) {
-            CurioImageMemoryCache.shared.setObject(img, forKey: key)
-            return img
-        }
-        if let thumbData = try? vault.loadImageData(for: mediaRef, preferOriginal: false, decryptionKey: decKey),
-           let img = CurioDocumentShareHelper.normalizedPixelSizeImage(from: thumbData) {
-            CurioImageMemoryCache.shared.setObject(img, forKey: key)
-            return img
-        }
-        if let origData = try? vault.loadImageData(for: mediaRef, preferOriginal: true, decryptionKey: decKey),
-           let img = CurioDocumentShareHelper.normalizedPixelSizeImage(from: origData) {
-            CurioImageMemoryCache.shared.setObject(img, forKey: key)
-            return img
-        }
-        return nil
-    }
-}
-
-/// Aspect-preserving cover/photo view that computes exact pixel-true dimensions so portrait book covers,
-/// square icons, and landscape cards never get cropped or cut off on the right, left, top, or bottom.
-public struct VaultFittedImagePreview: View {
-    public let mediaRef: MediaReference
-    public let vault: MediaVault
-    public var preferOriginal: Bool = false
-    public var maxWidth: CGFloat
-    public var maxHeight: CGFloat
-    public var cornerRadius: CGFloat = 8
-    public var showsSubtleBorder: Bool = true
-    public var uniformContainer: Bool = false
-    public var contentPadding: CGFloat = 0
-    @Environment(\.colorScheme) private var colorScheme
-
-    public init(
-        mediaRef: MediaReference,
-        vault: MediaVault,
-        preferOriginal: Bool = false,
-        maxWidth: CGFloat,
-        maxHeight: CGFloat,
-        cornerRadius: CGFloat = 8,
-        showsSubtleBorder: Bool = true,
-        uniformContainer: Bool = false,
-        contentPadding: CGFloat = 0
-    ) {
-        self.mediaRef = mediaRef
-        self.vault = vault
-        self.preferOriginal = preferOriginal
-        self.maxWidth = maxWidth
-        self.maxHeight = maxHeight
-        self.cornerRadius = cornerRadius
-        self.showsSubtleBorder = showsSubtleBorder
-        self.uniformContainer = uniformContainer
-        self.contentPadding = contentPadding
-    }
-
-    public var body: some View {
-        if let nsImage = VaultThumbnailImage.cachedOrLoadedNSImage(
-            mediaRef: mediaRef,
-            vault: vault,
-            preferOriginal: preferOriginal
-        ) {
-            if uniformContainer {
-                let innerMaxW = max(16, maxWidth - contentPadding * 2)
-                let innerMaxH = max(16, maxHeight - contentPadding * 2)
-                let size = VaultThumbnailImage.fittedDimensions(
-                    for: nsImage.size,
-                    maxWidth: innerMaxW,
-                    maxHeight: innerMaxH,
-                    minSide: min(16, min(innerMaxW, innerMaxH))
-                )
-                let innerRadius = max(4, cornerRadius - max(2, contentPadding * 0.5))
-                ZStack {
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .fill(Color.primary.opacity(colorScheme == .dark ? 0.065 : 0.04))
-
-                    Image(nsImage: nsImage)
-                        .resizable()
-                        .interpolation(.high)
-                        .frame(width: size.width, height: size.height)
-                        .clipShape(RoundedRectangle(cornerRadius: innerRadius, style: .continuous))
-                }
-                .frame(width: maxWidth, height: maxHeight)
-                .overlay {
-                    if showsSubtleBorder {
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75)
-                    }
-                }
-                .fixedSize()
-            } else {
-                let size = VaultThumbnailImage.fittedDimensions(
-                    for: nsImage.size,
-                    maxWidth: maxWidth,
-                    maxHeight: maxHeight,
-                    minSide: min(22, min(maxWidth, maxHeight))
-                )
-                Image(nsImage: nsImage)
-                    .resizable()
-                    .interpolation(.high)
-                    .frame(width: size.width, height: size.height)
-                    .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-                    .overlay {
-                        if showsSubtleBorder {
-                            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                                .strokeBorder(Color.primary.opacity(0.09), lineWidth: 0.75)
-                        }
-                    }
-                    .fixedSize()
-            }
-        } else {
-            ZStack {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(Color.primary.opacity(0.05))
-                Image(systemName: "photo")
-                    .foregroundStyle(.secondary)
-            }
-            .frame(
-                width: uniformContainer ? maxWidth : min(maxWidth, 44),
-                height: uniformContainer ? maxHeight : min(maxHeight, 44)
-            )
-        }
-    }
-}
-
-/// Strictly width-bounded Gallery card cover that never overflows its grid cell horizontally
-/// and displays portrait book covers uncropped over a soft ambient cover backdrop.
-public struct VaultGalleryCoverHeader: View {
-    public let mediaRef: MediaReference
-    public let vault: MediaVault
-    public var height: CGFloat = 144
-    public var cornerRadius: CGFloat = 10
-    @Environment(\.colorScheme) private var colorScheme
-
-    public init(
-        mediaRef: MediaReference,
-        vault: MediaVault,
-        height: CGFloat = 144,
-        cornerRadius: CGFloat = 10
-    ) {
-        self.mediaRef = mediaRef
-        self.vault = vault
-        self.height = height
-        self.cornerRadius = cornerRadius
-    }
-
-    public var body: some View {
-        Color.clear
-            .frame(height: height)
-            .frame(maxWidth: .infinity)
-            .overlay {
-                GeometryReader { proxy in
-                    let w = max(1, proxy.size.width)
-                    let h = max(1, proxy.size.height)
-                    if let nsImage = VaultThumbnailImage.cachedOrLoadedNSImage(
-                        mediaRef: mediaRef,
-                        vault: vault,
-                        preferOriginal: false
-                    ) {
-                        let imgW = max(1, nsImage.size.width)
-                        let imgH = max(1, nsImage.size.height)
-                        let imgAspect = imgW / imgH
-                        let slotAspect = w / h
-                        let aspectDelta = abs(imgAspect - slotAspect) / max(slotAspect, 0.01)
-
-                        if aspectDelta <= 0.12 {
-                            Image(nsImage: nsImage)
-                                .resizable()
-                                .interpolation(.high)
-                                .scaledToFill()
-                                .frame(width: w, height: h)
-                        } else {
-                            ZStack {
-                                Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.045)
-
-                                Image(nsImage: nsImage)
-                                    .resizable()
-                                    .scaledToFill()
-                                    .frame(width: w, height: h)
-                                    .blur(radius: 22)
-                                    .opacity(colorScheme == .dark ? 0.34 : 0.26)
-                                    .clipped()
-
-                                let fitted = VaultThumbnailImage.fittedDimensions(
-                                    for: nsImage.size,
-                                    maxWidth: max(24, w - 16),
-                                    maxHeight: max(24, h - 12),
-                                    minSide: 20
-                                )
-                                Image(nsImage: nsImage)
-                                    .resizable()
-                                    .interpolation(.high)
-                                    .frame(width: fitted.width, height: fitted.height)
-                                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                            .strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.65)
-                                    )
-                                    .shadow(color: Color.black.opacity(0.16), radius: 5, x: 0, y: 2)
-                            }
-                            .frame(width: w, height: h)
-                        }
-                    } else {
-                        ZStack {
-                            Color.primary.opacity(0.05)
-                            Image(systemName: "photo")
-                                .foregroundStyle(.secondary)
-                        }
-                        .frame(width: w, height: h)
-                    }
-                }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.65)
-            )
-    }
-}
-
-struct CurioToolbarIdentifierProbe: NSViewRepresentable {
-    let id: String
-
-    final class ProbeView: NSView {
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
-    }
-
-    func makeNSView(context: Context) -> ProbeView {
-        let v = ProbeView(frame: .zero)
-        v.identifier = NSUserInterfaceItemIdentifier(id)
-        return v
-    }
-
-    func updateNSView(_ nsView: ProbeView, context: Context) {
-        nsView.identifier = NSUserInterfaceItemIdentifier(id)
-    }
-}
-
-// MARK: - Full-Resolution Image Quick Look Preview Sheet
-
-private struct QuickLookMediaItem: Identifiable, Equatable {
-    let id = UUID()
-    let title: String
-    let mediaRef: MediaReference
-}
-
-private struct CurioImageQuickLookSheet: View {
-    let item: QuickLookMediaItem
-    let vault: MediaVault
-    @Environment(\.dismiss) private var dismiss
-    @State private var shareAnchorBox = CurioShareAnchorBox()
-
-    var body: some View {
-        let nsImage = CurioDocumentShareHelper.loadNSImage(for: item.mediaRef, vault: vault)
-
-        VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .frame(width: 22, height: 22)
-                }
-                .curioGlassButton(shape: .circle)
-                .accessibilityLabel("Close Preview")
-
-                Text(item.title)
-                    .font(.system(size: 13.5, weight: .semibold))
-                    .lineLimit(1)
-
-                Spacer()
-
-                if let nsImage {
-                    CurioGlassCluster(spacing: 6) {
-                        Button {
-                            CurioSharingPresenter.present(items: [nsImage], relativeTo: shareAnchorBox.view)
-                        } label: {
-                            Image(systemName: "square.and.arrow.up")
-                                .font(.system(size: 13, weight: .medium))
-                                .frame(width: 22, height: 22)
-                        }
-                        .curioGlassButton(shape: .circle)
-                        .background(CurioShareAnchorView(box: shareAnchorBox))
-                        .help("Share Image")
-
-                        Button("Save…") {
-                            saveImageToDisk(nsImage, defaultName: item.mediaRef.originalFilename)
-                        }
-                        .curioPillButton(compact: true)
-                    }
-                }
-            }
-            .padding(.horizontal, 18)
-            .frame(height: 50)
-
-            Divider()
-
-            ZStack {
-                Color.black.opacity(0.04)
-                if let nsImage {
-                    Image(nsImage: nsImage)
-                        .resizable()
-                        .scaledToFit()
-                        .padding(20)
-                } else {
-                    Text("Unable to load image preview.")
-                        .font(.system(size: 13))
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .frame(minWidth: 560, minHeight: 440)
-    }
-
-    private func saveImageToDisk(_ image: NSImage, defaultName: String) {
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = defaultName.isEmpty ? "Image.png" : defaultName
-        panel.allowedContentTypes = [.png, .jpeg]
-        if panel.runModal() == .OK, let dest = panel.url,
-           let tiff = image.tiffRepresentation,
-           let rep = NSBitmapImageRep(data: tiff),
-           let pngData = rep.representation(using: .png, properties: [:]) {
-            try? pngData.write(to: dest, options: .atomic)
-        }
-    }
-}
-
 // MARK: - Column 3 / Right Panel: Apple Notes Unified Document Detail View & Toolbar Segment
 
-/// Reusable Apple Notes–style `52pt` Document Detail toolbar segment (`[Compose]` | Breadcrumb / Title | `[Edit]` | `[Share  ⋯]` | `🔍▾ Search`).
+/// Reusable `52pt` Document Detail toolbar segment (`Title` | `[Edit]` · `[Share | ⋯]` | `🔍▾ Search`).
 /// Shared between `MainWorkspaceView`'s split-tracking unified toolbar and standalone / Gallery-opened detail views.
 public struct DocumentDetailToolbarSegment: View {
     @Bindable var store: WorkspaceStore
@@ -860,10 +18,9 @@ public struct DocumentDetailToolbarSegment: View {
     public var isSearchFieldFocused: Binding<Bool>?
     public var externalGlassNamespace: Namespace.ID?
 
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var internalGlassNamespace
-    @State private var toolbarShareAnchorBox = CurioShareAnchorBox()
-    @State private var latchedShowCrossPill: Bool?
-    @State private var latchedShowBackLabels: Bool?
 
     public init(
         store: WorkspaceStore,
@@ -900,40 +57,6 @@ public struct DocumentDetailToolbarSegment: View {
         return (doc, col)
     }
 
-    private var canAddDoc: Bool {
-        if let pair = activeUnlockedDocAndCol {
-            return store.isCollectionUnlocked(pair.col)
-        }
-        guard let col = store.activeCollection else { return false }
-        return store.isCollectionUnlocked(col)
-    }
-
-    private var targetNewDocCollectionID: UUID? {
-        activeUnlockedDocAndCol?.col.id ?? store.selectedCollectionID
-    }
-
-    private var shouldShowInlineTitle: Bool {
-        galleryBackInfo == nil
-    }
-
-    private var shouldShowCrossCollectionWidth: Bool {
-        if let latched = latchedShowCrossPill {
-            return latched ? (availableWidth >= 512) : (availableWidth >= 528)
-        }
-        return availableWidth >= 520
-    }
-
-    private var shouldShowBackTitleLabels: Bool {
-        if let latched = latchedShowBackLabels {
-            return latched ? (availableWidth >= 472) : (availableWidth >= 488)
-        }
-        return availableWidth >= 480
-    }
-
-    private var quantizedWidthBucket: Int {
-        Int((availableWidth / 2.0).rounded())
-    }
-
     public var body: some View {
         let itemSpacing = CurioTopBarMetrics.interGroupSpacing
 
@@ -943,117 +66,107 @@ public struct DocumentDetailToolbarSegment: View {
             }
 
             if let galleryBackInfo {
-                galleryBackHeaderButton(galleryBackInfo, showLabels: shouldShowBackTitleLabels)
+                galleryBackHeaderButton(galleryBackInfo)
             }
-
-            // Leading `36x36pt` Compose / New Document circle locked 1:1 with the split divider
-            CurioToolbarCircleButton(
-                systemImage: "square.and.pencil",
-                isEnabled: canAddDoc,
-                helpText: "New Document (⌘N)",
-                accessibilityTitle: "New Document"
-            ) {
-                CurioFocusHelper.resignActiveTextInput()
-                store.beginNewDocumentSheet(in: targetNewDocCollectionID)
-            }
-            .background(CurioToolbarIdentifierProbe(id: "curio.toolbar.composeButton"))
-            .fixedSize(horizontal: true, vertical: false)
-            .layoutPriority(2)
 
             if let pair = activeUnlockedDocAndCol {
-                let doc = pair.doc
-                let collection = pair.col
-                let fields = store.fieldsByCollection[collection.id] ?? []
-                let title = doc.primaryTitle(fields: fields)
-                let showCrossCollectionPill = (store.showingFavoritesOnly || store.selectedCollectionID != collection.id)
-                    && shouldShowCrossCollectionWidth
+                let fields = store.fieldsByCollection[pair.col.id] ?? []
+                let title = pair.doc.primaryTitle(fields: fields)
 
-                if showCrossCollectionPill {
-                    Button {
-                        CurioFocusHelper.resignActiveTextInput()
-                        store.selectCollection(collection.id, selectingDocumentID: doc.id)
-                    } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: collection.iconName)
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(Color(hex: collection.accentHex))
-                            Text(collection.name)
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                                .truncationMode(.tail)
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 9, weight: .semibold))
-                                .foregroundStyle(.tertiary)
-                        }
-                        .padding(.horizontal, 11)
-                        .frame(maxWidth: 168)
-                        .frame(height: 30)
-                        .curioLiquidGlassCapsule()
-                    }
-                    .buttonStyle(.plain)
-                    .focusEffectDisabled()
-                    .help("Show in \(collection.name)")
-                    .accessibilityLabel("Show in \(collection.name)")
-                    .layoutPriority(0.5)
+                CurioToolbarCircleButton(
+                    systemImage: "square.and.pencil",
+                    helpText: "New Document (⌘N)",
+                    accessibilityTitle: "New Document"
+                ) {
+                    CurioFocusHelper.resignActiveTextInput()
+                    store.beginNewDocumentSheet(in: pair.doc.collectionID)
                 }
+                .background(CurioToolbarIdentifierProbe(id: "curio.toolbar.composeButton"))
+                .fixedSize(horizontal: true, vertical: false)
+                .layoutPriority(2)
 
-                if shouldShowInlineTitle {
-                    Text(title)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .frame(minWidth: 0)
-                        .layoutPriority(0)
-                        .background(CurioToolbarIdentifierProbe(id: "curio.toolbar.documentTitle"))
-                }
+                Text(title)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .curioSmoothFadeTruncation(fadeLength: 28)
+                    .layoutPriority(0)
+                    .background(CurioToolbarIdentifierProbe(id: "curio.toolbar.documentTitle"))
 
                 Spacer(minLength: 8)
             } else {
                 Spacer(minLength: 8)
             }
 
-            // Unified Liquid Glass trailing cluster (`[Edit]` + `[Share]` + `[⋯]` + `[🔍▾ Search]`) with constant spacing
+            // Trailing cluster: `[Edit]` (`CurioToolbarTextCapsuleButton`, `>= 54x36pt`) + `[Share | ⋯]` (grouped) + `[Search]` at far right
             CurioLiquidGlassToolbarCluster(spacing: itemSpacing) {
                 if let pair = activeUnlockedDocAndCol {
-                    CurioToolbarTextCapsuleButton(
-                        "Edit",
-                        helpText: "Edit Document (⌘E)"
-                    ) {
-                        CurioFocusHelper.resignActiveTextInput()
-                        store.beginEditDocumentSheet(for: pair.doc.id)
-                    }
-                    .background(CurioToolbarIdentifierProbe(id: "curio.toolbar.editButton"))
-                    .keyboardShortcut("e", modifiers: [.command])
-                    .fixedSize(horizontal: true, vertical: false)
-                    .layoutPriority(2)
+                    let isEditingInline = store.inlineDocumentEditSession?.existingDocumentID == pair.doc.id
+                    if isEditingInline {
+                        HStack(spacing: itemSpacing) {
+                            CurioToolbarCircleButton(
+                                systemImage: "xmark",
+                                helpText: "Cancel Editing (Esc)",
+                                accessibilityTitle: "Cancel Editing"
+                            ) {
+                                CurioFocusHelper.resignActiveTextInput()
+                                CurioMotion.performStateChange(reduceMotion: reduceMotion) {
+                                    store.cancelInlineDocumentEdit()
+                                }
+                            }
+                            .keyboardShortcut(.cancelAction)
+                            .fixedSize(horizontal: true, vertical: false)
+                            .layoutPriority(2)
 
-                    CurioToolbarCircleButton(
-                        systemImage: "square.and.arrow.up",
-                        helpText: "Share Document",
-                        accessibilityTitle: "Share Document"
-                    ) {
-                        CurioFocusHelper.resignActiveTextInput()
-                        CurioDocumentShareHelper.presentShare(
-                            for: pair.doc,
-                            in: store,
-                            relativeTo: toolbarShareAnchorBox.view
-                        )
-                    }
-                    .background(CurioShareAnchorView(box: toolbarShareAnchorBox))
-                    .fixedSize(horizontal: true, vertical: false)
-                    .layoutPriority(2)
+                            CurioToolbarTextCapsuleButton(
+                                "Done",
+                                helpText: "Save Changes (⌘E)"
+                            ) {
+                                CurioFocusHelper.resignActiveTextInput()
+                                CurioMotion.performStateChange(reduceMotion: reduceMotion) {
+                                    store.requestCommitInlineDocumentEdit()
+                                }
+                            }
+                            .background(CurioToolbarIdentifierProbe(id: "curio.toolbar.editButton"))
+                            .keyboardShortcut("e", modifiers: [.command])
+                            .fixedSize(horizontal: true, vertical: false)
+                            .layoutPriority(2)
+                        }
+                        .transition(.scale(scale: 0.92).combined(with: .opacity))
+                    } else {
+                        HStack(spacing: itemSpacing) {
+                            CurioToolbarTextCapsuleButton(
+                                "Edit",
+                                helpText: "Edit Document (⌘E)"
+                            ) {
+                                CurioFocusHelper.resignActiveTextInput()
+                                CurioMotion.performStateChange(reduceMotion: reduceMotion) {
+                                    store.beginInlineDocumentEditing(for: pair.doc.id)
+                                }
+                            }
+                            .background(CurioToolbarIdentifierProbe(id: "curio.toolbar.editButton"))
+                            .keyboardShortcut("e", modifiers: [.command])
+                            .fixedSize(horizontal: true, vertical: false)
+                            .layoutPriority(2)
 
-                    CurioToolbarCircleMenu(
-                        systemImage: "ellipsis",
-                        helpText: "Document Actions",
-                        accessibilityTitle: "Document Actions"
-                    ) {
-                        documentActionsMenuItems(doc: pair.doc, collection: pair.col)
+                            CurioToolbarShareAndEllipsisCapsule(
+                                shareHelpText: "Share Document",
+                                menuHelpText: "Document Actions",
+                                onShare: { anchor in
+                                    CurioFocusHelper.resignActiveTextInput()
+                                    CurioDocumentShareHelper.presentShare(
+                                        for: pair.doc,
+                                        in: store,
+                                        relativeTo: anchor
+                                    )
+                                }
+                            ) {
+                                documentActionsMenuItems(doc: pair.doc, collection: pair.col)
+                            }
+                            .fixedSize(horizontal: true, vertical: false)
+                            .layoutPriority(2)
+                        }
+                        .transition(.scale(scale: 0.94).combined(with: .opacity))
                     }
-                    .fixedSize(horizontal: true, vertical: false)
-                    .layoutPriority(2)
                 }
 
                 CurioGlobalSearchPill(
@@ -1070,64 +183,21 @@ public struct DocumentDetailToolbarSegment: View {
         .padding(.trailing, trailingPadding)
         .frame(maxWidth: .infinity)
         .frame(height: CurioTopBarMetrics.height)
-        .onChange(of: quantizedWidthBucket) { _, _ in
-            let curCross = latchedShowCrossPill ?? (availableWidth >= 520)
-            let nextCross = curCross ? (availableWidth >= 512) : (availableWidth >= 528)
-
-            let curBack = latchedShowBackLabels ?? (availableWidth >= 480)
-            let nextBack = curBack ? (availableWidth >= 472) : (availableWidth >= 488)
-
-            if nextCross != latchedShowCrossPill || nextBack != latchedShowBackLabels {
-                var tx = Transaction()
-                tx.disablesAnimations = true
-                withTransaction(tx) {
-                    latchedShowCrossPill = nextCross
-                    latchedShowBackLabels = nextBack
-                }
-            }
-        }
     }
 
     private func galleryBackHeaderButton(
-        _ back: (title: String, countText: String, onBack: () -> Void),
-        showLabels: Bool
+        _ back: (title: String, countText: String, onBack: () -> Void)
     ) -> some View {
-        Button {
+        CurioToolbarCircleButton(
+            systemImage: "chevron.backward",
+            helpText: "Back to \(back.title) (⌘[)",
+            accessibilityTitle: "Back to \(back.title)"
+        ) {
             CurioFocusHelper.resignActiveTextInput()
             back.onBack()
-        } label: {
-            HStack(spacing: 10) {
-                ZStack {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 14.5, weight: .semibold))
-                        .foregroundStyle(Color.primary.opacity(0.86))
-                }
-                .frame(width: CurioTopBarMetrics.controlHeight, height: CurioTopBarMetrics.controlHeight)
-                .fixedSize()
-                .curioLiquidGlassCircle(interactive: true)
-
-                if showLabels {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(back.title)
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
-                        Text(back.countText)
-                            .font(.system(size: 11, weight: .regular))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                    .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .leading)))
-                }
-            }
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .focusEffectDisabled()
         .fixedSize(horizontal: true, vertical: false)
-        .layoutPriority(1.5)
-        .help("Back to \(back.title) Gallery (⌘[)")
-        .accessibilityLabel("Back to \(back.title)")
+        .layoutPriority(2)
     }
 
     @ViewBuilder
@@ -1137,7 +207,9 @@ public struct DocumentDetailToolbarSegment: View {
         }
 
         Button {
-            store.toggleFavorite(docID: doc.id)
+            CurioMotion.performStateChange(reduceMotion: reduceMotion) {
+                store.toggleFavorite(docID: doc.id)
+            }
         } label: {
             Label(
                 doc.isFavorite ? "Unpin Document" : "Pin Document",
@@ -1146,15 +218,60 @@ public struct DocumentDetailToolbarSegment: View {
         }
 
         Button {
-            store.beginEditDocumentSheet(for: doc.id)
+            CurioMotion.performStateChange(reduceMotion: reduceMotion) {
+                store.beginInlineDocumentEditing(for: doc.id)
+            }
         } label: {
-            Label("Edit Document…", systemImage: "square.and.pencil")
+            Label("Edit Document", systemImage: "slider.horizontal.3")
+        }
+
+        Button {
+            store.beginNewDocumentSheet(in: doc.collectionID)
+        } label: {
+            Label("New Document…", systemImage: "square.and.pencil")
+        }
+
+        Button {
+            store.selectCollection(doc.collectionID)
+            store.openFieldsInEditMode = false
+            store.showSchemaDesignerSheet = true
+        } label: {
+            Label("Fields…", systemImage: "list.bullet")
         }
 
         Button {
             _ = store.duplicateDocument(docID: doc.id)
         } label: {
             Label("Duplicate Document", systemImage: "plus.square.on.square")
+        }
+
+        Divider()
+
+        CurioDocumentCardOptionsMenu(store: store, document: doc, collection: collection)
+
+        Divider()
+
+        Button {
+            Self.promptChooseCoverImage(for: doc, in: store)
+        } label: {
+            Label("Upload Cover…", systemImage: "arrow.up.to.line")
+        }
+
+        Button {
+            store.webImageSearchRequest = WebImageFieldSearchRequest(
+                docID: doc.id,
+                fieldID: DocumentRecord.coverBannerEncryptionContextID
+            )
+        } label: {
+            Label("Search Cover…", systemImage: "magnifyingglass")
+        }
+
+        if doc.coverBanner != nil {
+            Button(role: .destructive) {
+                store.setDocumentCoverBanner(nil, for: doc.id)
+            } label: {
+                Label("Remove Cover", systemImage: "trash")
+            }
         }
 
         Divider()
@@ -1171,39 +288,9 @@ public struct DocumentDetailToolbarSegment: View {
             } label: {
                 Label("Move to", systemImage: "folder")
             }
-        }
-
-        Menu {
-            Button {
-                _ = store.applyCleanTemplateCloneRecipe(from: doc.id)
-            } label: {
-                Label("Duplicate as Clean Template", systemImage: "doc.on.doc")
-            }
 
             Divider()
-
-            Button {
-                store.openQuickRecipesSheet(kind: .subscriptionQuickAdd, sourceDocumentID: doc.id)
-            } label: {
-                Label("Quick-Add Subscription…", systemImage: "creditcard.and.123")
-            }
-
-            Button {
-                store.openQuickRecipesSheet(kind: .urlBookmark, sourceDocumentID: doc.id)
-            } label: {
-                Label("Save URL Bookmark…", systemImage: "safari")
-            }
-
-            Button {
-                store.openQuickRecipesSheet(kind: .structuredClipboard, sourceDocumentID: doc.id)
-            } label: {
-                Label("Paste Key-Value / Spreadsheet Rows…", systemImage: "doc.on.clipboard")
-            }
-        } label: {
-            Label("Quick Recipes", systemImage: "wand.and.stars")
         }
-
-        Divider()
 
         Menu {
             Button {
@@ -1272,7 +359,9 @@ public struct DocumentDetailToolbarSegment: View {
         }
 
         Button {
-            store.closeActiveDocument()
+            CurioMotion.performPageTransition(reduceMotion: reduceMotion) {
+                store.closeActiveDocument()
+            }
         } label: {
             Label("Close Document", systemImage: "xmark.circle")
         }
@@ -1283,6 +372,23 @@ public struct DocumentDetailToolbarSegment: View {
             store.deleteDocuments(ids: [doc.id])
         } label: {
             Label("Delete Document", systemImage: "trash")
+        }
+    }
+
+    @MainActor
+    static func promptChooseCoverImage(for doc: DocumentRecord, in store: WorkspaceStore) {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.prompt = "Upload"
+        if panel.runModal() == .OK, let url = panel.url, let data = try? Data(contentsOf: url) {
+            store.attachImageData(
+                data,
+                filename: url.lastPathComponent,
+                to: doc.id,
+                fieldID: DocumentRecord.coverBannerEncryptionContextID
+            )
         }
     }
 
@@ -1307,7 +413,7 @@ public struct DocumentDetailToolbarSegment: View {
 
 /// Applies a smooth continuous `14...20pt` horizontal inset directly inside SwiftUI's `Layout` pass
 /// so resizing the right pane never triggers `@State` invalidations or formula/field-row re-evaluations.
-private struct CurioResponsiveDetailInsetLayout: Layout {
+struct CurioResponsiveDetailInsetLayout: Layout {
     private static func resolvedInset(for width: CGFloat) -> CGFloat {
         let t = max(0.0, min(1.0, (width - 380.0) / (500.0 - 380.0)))
         return 14.0 + 6.0 * t
@@ -1347,13 +453,18 @@ public struct DocumentDetailColumnView: View {
     public var isSearchFieldFocused: Binding<Bool>?
     public var externalGlassNamespace: Namespace.ID?
 
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var fallbackMeasuredWidth: CGFloat = 640
     @State private var revealedSecrets: [UUID: String] = [:]
     @State private var revealedGroupItemSecrets: [String: String] = [:]
     @State private var copiedShortIDFeedback: Bool = false
+    @State private var isShortIDHovered: Bool = false
     @State private var quickLookItem: QuickLookMediaItem?
     @State private var activeImageDropOrPasteFieldID: UUID?
     @State private var showDetailImageImporter: Bool = false
+    @State private var isHoveringCoverBanner: Bool = false
+    @State private var isHoveringAddCoverStrip: Bool = false
 
     public init(
         store: WorkspaceStore,
@@ -1380,13 +491,53 @@ public struct DocumentDetailColumnView: View {
     }
 
     public var body: some View {
-        Group {
+        ZStack {
             if let doc = store.primarySelectedDocument,
                let docCol = store.collections.first(where: { $0.id == doc.collectionID }),
                store.isCollectionUnlocked(docCol) {
-                populatedDetailView(doc: doc, collection: docCol)
+                if let inlineSession = store.inlineDocumentEditSession,
+                   inlineSession.existingDocumentID == doc.id {
+                    EditDocumentSheet(
+                        store: store,
+                        initialSession: inlineSession,
+                        embeddedInDetailPane: true
+                    ) {
+                        if embedsHeaderBar {
+                            AnyView(
+                                ZStack {
+                                    CurioToolbarWindowDragArea()
+                                    DocumentDetailToolbarSegment(
+                                        store: store,
+                                        availableWidth: effectiveHeaderWidth,
+                                        showLeadingWindowControls: showLeadingWindowControls,
+                                        leadingWindowControls: leadingWindowControls,
+                                        galleryBackInfo: galleryBackInfo,
+                                        leadingPadding: 14,
+                                        trailingPadding: 14,
+                                        isSearchFieldFocused: isSearchFieldFocused,
+                                        externalGlassNamespace: externalGlassNamespace
+                                    )
+                                }
+                                .frame(height: CurioTopBarMetrics.height)
+                            )
+                        } else {
+                            AnyView(
+                                Color.clear
+                                    .frame(height: CurioTopBarMetrics.height)
+                                    .allowsHitTesting(false)
+                            )
+                        }
+                    }
+                    .id("edit-\(doc.id.uuidString)")
+                    .transition(.curioPageDissolve(reduceMotion: reduceMotion))
+                } else {
+                    populatedDetailView(doc: doc, collection: docCol)
+                        .id("read-\(doc.id.uuidString)")
+                        .transition(.curioPageDissolve(reduceMotion: reduceMotion))
+                }
             } else {
                 emptyPlaceholderDetailView
+                    .transition(.opacity)
             }
         }
         .onGeometryChange(for: CGFloat.self) { proxy in
@@ -1394,6 +545,32 @@ public struct DocumentDetailColumnView: View {
         } action: { newW in
             if embedsHeaderBar, containerWidth == nil, newW > 1, abs(fallbackMeasuredWidth - newW) > 0.5 {
                 fallbackMeasuredWidth = newW
+            }
+        }
+        .onChange(of: store.primarySelectedDocument?.id) { _, nextDocID in
+            revealedSecrets.removeAll()
+            revealedGroupItemSecrets.removeAll()
+            if let editingID = store.inlineDocumentEditSession?.existingDocumentID, editingID != nextDocID {
+                store.cancelInlineDocumentEdit()
+            }
+        }
+        .onChange(of: store.unlockedCollectionIDs) { _, _ in
+            if let doc = store.primarySelectedDocument,
+               let col = store.collections.first(where: { $0.id == doc.collectionID }),
+               !store.isCollectionUnlocked(col) {
+                revealedSecrets.removeAll()
+                revealedGroupItemSecrets.removeAll()
+            } else if !store.vaultKeyManager.isVaultKeyAvailable {
+                revealedSecrets.removeAll()
+                revealedGroupItemSecrets.removeAll()
+            }
+        }
+        .onChange(of: store.privacyRefreshRevision) { _, _ in
+            if let doc = store.primarySelectedDocument,
+               let col = store.collections.first(where: { $0.id == doc.collectionID }),
+               !store.isCollectionUnlocked(col) {
+                revealedSecrets.removeAll()
+                revealedGroupItemSecrets.removeAll()
             }
         }
         .sheet(item: $quickLookItem) { item in
@@ -1476,6 +653,11 @@ public struct DocumentDetailColumnView: View {
     // MARK: - Populated Read-Mode Grouped Cards View (Full-Height Scroll Beneath Unified 52pt Top Bar)
 
     private func populatedDetailView(doc: DocumentRecord, collection: CollectionSchema) -> some View {
+        let allFields = store.fieldsByCollection[collection.id] ?? []
+        let docVisibleFields = allFields.filter {
+            store.coreStore.shouldDisplayFieldInDocument($0, on: doc, collectionFields: allFields)
+        }
+        let bannerMedia = doc.resolvedDocumentBannerMedia(fields: docVisibleFields)?.media
         let cardGroups = store.groupedFieldCards(
             for: collection.id,
             includeHidden: false,
@@ -1486,6 +668,8 @@ public struct DocumentDetailColumnView: View {
         return ScrollView {
             CurioResponsiveDetailInsetLayout {
                 VStack(alignment: .leading, spacing: 14) {
+                    documentCoverBannerSection(doc: doc, collection: collection, bannerMedia: bannerMedia)
+
                     ForEach(Array(cardGroups.enumerated()), id: \.offset) { _, group in
                         VStack(alignment: .leading, spacing: 6) {
                             if collection.groupingMode == .sections,
@@ -1526,24 +710,38 @@ public struct DocumentDetailColumnView: View {
                         Button {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(doc.shortID, forType: .string)
-                            copiedShortIDFeedback = true
+                            CurioMotion.performStateChange(reduceMotion: reduceMotion) {
+                                copiedShortIDFeedback = true
+                            }
                             Task {
                                 try? await Task.sleep(for: .seconds(1.5))
-                                copiedShortIDFeedback = false
+                                CurioMotion.performStateChange(reduceMotion: reduceMotion) {
+                                    copiedShortIDFeedback = false
+                                }
                             }
                         } label: {
                             HStack(spacing: 5) {
                                 Text(copiedShortIDFeedback ? "Copied" : doc.shortID)
                                     .font(.system(size: 13.5, weight: .regular, design: .monospaced))
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(copiedShortIDFeedback ? Color(hex: "#10B981") : (isShortIDHovered ? .primary : .secondary))
                                 Image(systemName: copiedShortIDFeedback ? "checkmark" : "doc.on.doc")
                                     .font(.system(size: 11, weight: .medium))
-                                    .foregroundStyle(.tertiary)
+                                    .foregroundStyle(copiedShortIDFeedback ? Color(hex: "#10B981") : (isShortIDHovered ? Color.secondary : Color.secondary.opacity(0.65)))
+                                    .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                             }
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2.5)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(Color.primary.opacity(isShortIDHovered ? 0.06 : 0))
+                            )
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
-                        .focusEffectDisabled()
+                        .buttonStyle(CurioToolbarPressButtonStyle(reduceMotion: reduceMotion))
+                        .animation(CurioMotion.hoverAnimation, value: isShortIDHovered)
+                        .onHover { hovering in
+                            isShortIDHovered = hovering
+                        }
                         .help("Click to copy Short ID")
                         .accessibilityLabel("Short ID \(doc.shortID). Click to copy.")
                     }
@@ -1605,6 +803,131 @@ public struct DocumentDetailColumnView: View {
         .onChange(of: doc.id) { _, _ in
             revealedSecrets.removeAll()
             revealedGroupItemSecrets.removeAll()
+            isHoveringCoverBanner = false
+            isHoveringAddCoverStrip = false
+        }
+    }
+
+    // MARK: - Notion-Style Optional Document Cover Banner (Opt-In Only; Regular Image Fields Stay Compact)
+
+    @ViewBuilder
+    private func documentCoverBannerSection(
+        doc: DocumentRecord,
+        collection: CollectionSchema,
+        bannerMedia: MediaReference?
+    ) -> some View {
+        let colFields = store.fieldsByCollection[doc.collectionID] ?? []
+        let docTitle = doc.primaryTitle(fields: colFields)
+
+        if let bannerMedia {
+            ZStack(alignment: .bottomTrailing) {
+                GeometryReader { bannerGeo in
+                    VaultThumbnailImage(
+                        mediaRef: bannerMedia,
+                        vault: store.mediaVault,
+                        preferOriginal: true,
+                        contentMode: .fill
+                    )
+                    .frame(width: bannerGeo.size.width, height: 168)
+                    .clipped()
+                }
+                .frame(height: 168)
+                .clipShape(RoundedRectangle(cornerRadius: CurioConcentricMetrics.cardRadius, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: CurioConcentricMetrics.cardRadius, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.08), lineWidth: 1)
+                )
+                .contentShape(RoundedRectangle(cornerRadius: CurioConcentricMetrics.cardRadius, style: .continuous))
+                .onTapGesture(count: 2) {
+                    quickLookItem = QuickLookMediaItem(title: "\(docTitle) — Cover", mediaRef: bannerMedia)
+                }
+
+                if isHoveringCoverBanner {
+                    HStack(spacing: 6) {
+                        Button {
+                            activeImageDropOrPasteFieldID = DocumentRecord.coverBannerEncryptionContextID
+                            showDetailImageImporter = true
+                        } label: {
+                            Image(systemName: "arrow.up.to.line")
+                                .font(.system(size: 11.5, weight: .semibold))
+                        }
+                        .curioPillButton(compact: true)
+                        .help("Upload")
+                        .accessibilityLabel("Upload Cover")
+
+                        Button {
+                            store.webImageSearchRequest = WebImageFieldSearchRequest(
+                                docID: doc.id,
+                                fieldID: DocumentRecord.coverBannerEncryptionContextID
+                            )
+                        } label: {
+                            Image(systemName: "magnifyingglass")
+                                .font(.system(size: 11.5, weight: .semibold))
+                        }
+                        .curioPillButton(compact: true)
+                        .help("Search")
+                        .accessibilityLabel("Search Cover")
+
+                        if doc.coverBanner != nil {
+                            Button {
+                                store.setDocumentCoverBanner(nil, for: doc.id)
+                            } label: {
+                                Image(systemName: "trash")
+                                    .font(.system(size: 11.5, weight: .semibold))
+                            }
+                            .curioPillButton(compact: true)
+                            .help("Remove")
+                            .accessibilityLabel("Remove Cover")
+                        }
+                    }
+                    .padding(10)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottomTrailing)))
+                }
+            }
+            .animation(CurioMotion.hoverAnimation, value: isHoveringCoverBanner)
+            .onHover { hovering in
+                isHoveringCoverBanner = hovering
+            }
+            .contextMenu {
+                Button {
+                    activeImageDropOrPasteFieldID = DocumentRecord.coverBannerEncryptionContextID
+                    showDetailImageImporter = true
+                } label: {
+                    Label("Upload…", systemImage: "arrow.up.to.line")
+                }
+
+                Button {
+                    pasteImageFromClipboard(into: doc.id, fieldID: DocumentRecord.coverBannerEncryptionContextID)
+                } label: {
+                    Label("Paste Cover Image", systemImage: "doc.on.clipboard")
+                }
+
+                Button {
+                    store.webImageSearchRequest = WebImageFieldSearchRequest(
+                        docID: doc.id,
+                        fieldID: DocumentRecord.coverBannerEncryptionContextID
+                    )
+                } label: {
+                    Label("Search…", systemImage: "magnifyingglass")
+                }
+
+                Divider()
+
+                Button {
+                    quickLookItem = QuickLookMediaItem(title: "\(docTitle) — Cover", mediaRef: bannerMedia)
+                } label: {
+                    Label("Quick Look Cover", systemImage: "eye")
+                }
+
+                if doc.coverBanner != nil {
+                    Divider()
+                    Button(role: .destructive) {
+                        store.setDocumentCoverBanner(nil, for: doc.id)
+                    } label: {
+                        Label("Remove Cover", systemImage: "trash")
+                    }
+                }
+            }
         }
     }
 
@@ -1659,6 +982,8 @@ public struct DocumentDetailColumnView: View {
                     Label("Copy Value", systemImage: "doc.on.doc")
                 }
             }
+        } else if field.kind == .group && field.configuration.groupItemKind == .secret {
+            EmptyView()
         } else if !formattedValue.isEmpty {
             Button {
                 NSPasteboard.general.clearContents()
@@ -1680,11 +1005,29 @@ public struct DocumentDetailColumnView: View {
 
         if field.kind == .url {
             let raw = (doc.values[field.id]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            if !raw.isEmpty, let url = URL(string: raw.contains("://") ? raw : "https://\(raw)") {
+            if let url = FieldValue.safeClickableURL(from: raw) {
                 Button {
                     NSWorkspace.shared.open(url)
                 } label: {
                     Label("Open URL", systemImage: "safari")
+                }
+            }
+        }
+
+        if field.kind == .address {
+            let addr = AddressFieldValue.from(doc.values[field.id])
+            if let mapsURL = addr.appleMapsURL {
+                Button {
+                    NSWorkspace.shared.open(mapsURL)
+                } label: {
+                    Label("Open in Apple Maps", systemImage: "map")
+                }
+            }
+            if let dirURL = addr.appleMapsDirectionsURL {
+                Button {
+                    NSWorkspace.shared.open(dirURL)
+                } label: {
+                    Label("Get Directions", systemImage: "arrow.triangle.turn.up.right.diamond")
                 }
             }
         }
@@ -1713,9 +1056,9 @@ public struct DocumentDetailColumnView: View {
         Divider()
 
         Button {
-            store.beginEditDocumentSheet(for: doc.id)
+            store.beginInlineDocumentEditing(for: doc.id)
         } label: {
-            Label("Edit Document…", systemImage: "square.and.pencil")
+            Label("Edit Document", systemImage: "slider.horizontal.3")
         }
     }
 
@@ -1730,6 +1073,10 @@ public struct DocumentDetailColumnView: View {
             if case .media(let ref) = rawVal { return ref }
             return nil
         }()
+        let pendingRemoteURL: URL? = {
+            if case .text(let s) = rawVal { return FieldValue.normalizedRemoteImageURL(from: s) }
+            return nil
+        }()
 
         if let mediaRef {
             Button {
@@ -1740,6 +1087,26 @@ public struct DocumentDetailColumnView: View {
                 }
             } label: {
                 Label("Copy Image", systemImage: "doc.on.doc")
+            }
+        } else if let pendingRemoteURL {
+            Button {
+                store.requestLoadSingleRemoteImage(docID: doc.id, fieldID: field.id)
+            } label: {
+                Label("Load Image", systemImage: "arrow.down.circle")
+            }
+
+            Button {
+                NSWorkspace.shared.open(pendingRemoteURL)
+            } label: {
+                Label("Open Image Link", systemImage: "safari")
+            }
+
+            Button {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(pendingRemoteURL.absoluteString, forType: .string)
+                store.alertBannerMessage = "Copied image link."
+            } label: {
+                Label("Copy Image Link", systemImage: "link")
             }
         }
 
@@ -1754,7 +1121,7 @@ public struct DocumentDetailColumnView: View {
                 activeImageDropOrPasteFieldID = field.id
                 showDetailImageImporter = true
             } label: {
-                Label("Choose Image File…", systemImage: "photo.badge.plus")
+                Label("Upload…", systemImage: "arrow.up.to.line")
             }
         }
 
@@ -1774,11 +1141,11 @@ public struct DocumentDetailColumnView: View {
                     Button {
                         triggerWebImageDiscovery(for: field, on: doc, scope: scope)
                     } label: {
-                        Label(scope.displayName, systemImage: scope.symbolName)
+                        Label(scope.pickerLabel, systemImage: scope.symbolName)
                     }
                 }
             } label: {
-                Label("Search Web Images…", systemImage: "sparkle.magnifyingglass")
+                Label("Search…", systemImage: "magnifyingglass")
             }
         }
 
@@ -1804,6 +1171,14 @@ public struct DocumentDetailColumnView: View {
             } label: {
                 Label("Remove Image", systemImage: "trash")
             }
+        } else if pendingRemoteURL != nil {
+            Divider()
+
+            Button(role: .destructive) {
+                store.updateDocumentValue(docID: doc.id, fieldID: field.id, value: .empty)
+            } label: {
+                Label("Remove Image Link", systemImage: "trash")
+            }
         }
     }
 
@@ -1812,18 +1187,10 @@ public struct DocumentDetailColumnView: View {
         on doc: DocumentRecord,
         scope: WebImageSearchScope? = nil
     ) {
-        let colFields = store.fieldsByCollection[doc.collectionID] ?? []
-        let rawTitle = doc.primaryTitle(fields: colFields)
-        let seedQuery: String = {
-            if rawTitle.hasPrefix("Untitled (") || rawTitle == "New Document" {
-                return ""
-            }
-            return rawTitle
-        }()
         store.webImageSearchRequest = WebImageFieldSearchRequest(
             docID: doc.id,
             fieldID: field.id,
-            initialQuery: seedQuery,
+            initialQuery: "",
             initialScope: scope
         )
     }
@@ -1851,20 +1218,71 @@ public struct DocumentDetailColumnView: View {
             store.alertBannerMessage = "Pasted image from clipboard."
             return
         }
-        store.alertBannerMessage = "Clipboard does not contain an image."
+        if let pastedString = pb.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines),
+           FieldValue.hasPendingImageSource(pastedString) {
+            if FieldValue.decodeInlineDataImageURI(pastedString) == nil,
+               CurioPrivacyPolicy.shared.isOfflineModeEnabled,
+               let remoteURL = FieldValue.normalizedRemoteImageURL(from: pastedString),
+               fieldID != DocumentRecord.coverBannerEncryptionContextID {
+                store.updateDocumentValue(docID: docID, fieldID: fieldID, value: .text(remoteURL.absoluteString))
+                if let colID = store.documentsByID[docID]?.collectionID {
+                    store.promptOrHydrateImportedImagesIfNeeded(in: colID)
+                }
+                return
+            }
+            Task { @MainActor in
+                do {
+                    _ = try await store.coreStore.attachImageFromURLOrDataURI(pastedString, to: docID, fieldID: fieldID)
+                    store.alertBannerMessage = "Downloaded and attached image from link."
+                } catch {
+                    store.alertBannerMessage = error.localizedDescription
+                }
+            }
+            return
+        }
+        store.alertBannerMessage = "Clipboard does not contain an image or HTTPS image URL."
     }
 
     private func saveMediaReferenceToDisk(_ mediaRef: MediaReference) {
-        guard let nsImage = CurioDocumentShareHelper.loadNSImage(for: mediaRef, vault: store.mediaVault) else { return }
+        let isLockedDomain: Bool = {
+            guard let doc = store.primarySelectedDocument,
+                  let col = store.collections.first(where: { $0.id == doc.collectionID }) else {
+                return false
+            }
+            return col.isLocked
+        }()
+        let decKey = isLockedDomain ? store.vaultKeyManager.unlockedSymmetricKey : nil
+        guard let rawBytes = try? store.mediaVault.loadImageData(
+            for: mediaRef,
+            preferOriginal: true,
+            isLockedDomain: isLockedDomain,
+            decryptionKey: decKey
+        ), !rawBytes.isEmpty else {
+            return
+        }
+
+        let ext = mediaRef.fileExtension.trimmingCharacters(in: CharacterSet(charactersIn: ". ")).lowercased()
+        let resolvedExt = ext.isEmpty ? "png" : ext
+        let defaultName: String = {
+            let base = mediaRef.originalFilename.trimmingCharacters(in: .whitespacesAndNewlines)
+            if base.isEmpty { return "Image.\(resolvedExt)" }
+            if (base as NSString).pathExtension.isEmpty { return "\(base).\(resolvedExt)" }
+            return base
+        }()
+        let matchedType = UTType(filenameExtension: resolvedExt) ?? .image
+
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = mediaRef.originalFilename.isEmpty ? "Image.png" : mediaRef.originalFilename
-        panel.allowedContentTypes = [.png, .jpeg]
-        if panel.runModal() == .OK, let dest = panel.url,
-           let tiff = nsImage.tiffRepresentation,
-           let rep = NSBitmapImageRep(data: tiff),
-           let pngData = rep.representation(using: .png, properties: [:]) {
-            try? pngData.write(to: dest, options: .atomic)
-            store.alertBannerMessage = "Saved image to \(dest.lastPathComponent)."
+        panel.nameFieldStringValue = defaultName
+        panel.allowedContentTypes = [matchedType]
+        if panel.runModal() == .OK, let dest = panel.url {
+            do {
+                try rawBytes.write(to: dest, options: .atomic)
+                store.showUndoDeleteBanner = false
+                store.alertBannerMessage = "Saved image to \(dest.lastPathComponent)."
+            } catch {
+                store.showUndoDeleteBanner = false
+                store.alertBannerMessage = error.localizedDescription
+            }
         }
     }
 
@@ -1926,6 +1344,7 @@ public struct DocumentDetailColumnView: View {
 
         switch field.kind {
         case .image:
+            let _ = store.privacyRefreshRevision
             VStack(alignment: .leading, spacing: 8) {
                 if case .media(let mediaRef) = rawVal {
                     VaultFittedImagePreview(
@@ -1941,6 +1360,22 @@ public struct DocumentDetailColumnView: View {
                         .onTapGesture(count: 2) {
                             quickLookItem = QuickLookMediaItem(title: field.name, mediaRef: mediaRef)
                         }
+                } else if case .text(let rawSource) = rawVal,
+                          let remoteURL = FieldValue.normalizedRemoteImageURL(from: rawSource) {
+                    CurioPendingRemoteImageStatusCard(
+                        remoteURL: remoteURL,
+                        isHydrating: store.coreStore.isHydratingRemoteImages(in: doc.collectionID),
+                        isOfflineMode: CurioPrivacyPolicy.shared.isOfflineModeEnabled,
+                        failureMessage: store.coreStore.remoteImageFailureMessage(for: rawSource),
+                        accentHex: collection.accentHex,
+                        onLoadOrRetry: {
+                            store.requestLoadSingleRemoteImage(docID: doc.id, fieldID: field.id)
+                        },
+                        onSearchReplacement: field.configuration.allowWebImageSearch ? {
+                            triggerWebImageDiscovery(for: field, on: doc)
+                        } : nil
+                    )
+                    .padding(.top, 2)
                 } else {
                     HStack(spacing: 10) {
                         Text("—")
@@ -1952,13 +1387,14 @@ public struct DocumentDetailColumnView: View {
                                 triggerWebImageDiscovery(for: field, on: doc)
                             } label: {
                                 HStack(spacing: 4) {
-                                    Image(systemName: "sparkle.magnifyingglass")
+                                    Image(systemName: "magnifyingglass")
                                         .font(.system(size: 11, weight: .semibold))
-                                    Text("Find Image…")
+                                    Text("Search")
                                         .font(.system(size: 12, weight: .medium))
                                 }
                             }
                             .curioPillButton(compact: true)
+                            .help("Search")
                         }
                     }
                 }
@@ -1981,7 +1417,6 @@ public struct DocumentDetailColumnView: View {
                 }
             }
             .buttonStyle(.plain)
-            .focusEffectDisabled()
             .accessibilityLabel("\(field.name): \(checked ? "Yes" : "No")")
 
         case .rating:
@@ -2001,8 +1436,21 @@ public struct DocumentDetailColumnView: View {
                             .foregroundStyle(index <= stars ? Color.orange : Color.secondary.opacity(0.35))
                     }
                     .buttonStyle(.plain)
-                    .focusEffectDisabled()
-                    .accessibilityLabel("Set \(field.name) to \(index) star\(index == 1 ? "" : "s")")
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(field.name)
+            .accessibilityValue("\(stars) of 5 stars")
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment:
+                    let next = min(5, stars + 1)
+                    store.updateDocumentValue(docID: doc.id, fieldID: field.id, value: .integer(Int64(next)))
+                case .decrement:
+                    let next = max(0, stars - 1)
+                    store.updateDocumentValue(docID: doc.id, fieldID: field.id, value: next == 0 ? .empty : .integer(Int64(next)))
+                @unknown default:
+                    break
                 }
             }
 
@@ -2046,7 +1494,9 @@ public struct DocumentDetailColumnView: View {
                                 .frame(width: 6, height: 6)
                             Text(tag)
                                 .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(Color(hex: hex))
+                                .foregroundStyle(Color.curioAccessibleForeground(hex: hex, colorScheme: colorScheme))
+                                .lineLimit(2)
+                                .truncationMode(.tail)
                         }
                         .padding(.horizontal, 9)
                         .padding(.vertical, 3.5)
@@ -2074,17 +1524,27 @@ public struct DocumentDetailColumnView: View {
 
         case .url:
             let s = rawVal.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            if let url = URL(string: s.contains("://") ? s : "https://\(s)"), !s.isEmpty {
+            if let url = FieldValue.safeClickableURL(from: s) {
                 Link(destination: url) {
-                    HStack(spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text(s)
                             .font(.system(size: 14.5, weight: .semibold))
-                            .lineLimit(1)
+                            .lineLimit(2)
+                            .truncationMode(.middle)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
                         Image(systemName: "arrow.up.right")
                             .font(.system(size: 11, weight: .bold))
                     }
                     .foregroundStyle(Color.accentColor)
                 }
+            } else if !s.isEmpty {
+                Text(s)
+                    .font(.system(size: 14.5, weight: .semibold))
+                    .lineLimit(2)
+                    .truncationMode(.middle)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
             } else {
                 Text("—").font(.system(size: 14.5, weight: .medium)).foregroundStyle(.tertiary)
             }
@@ -2092,9 +1552,15 @@ public struct DocumentDetailColumnView: View {
         case .email:
             let s = rawVal.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
             if let url = URL(string: "mailto:\(s)"), !s.isEmpty {
-                Link(s, destination: url)
-                    .font(.system(size: 14.5, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
+                Link(destination: url) {
+                    Text(s)
+                        .font(.system(size: 14.5, weight: .semibold))
+                        .lineLimit(2)
+                        .truncationMode(.middle)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .foregroundStyle(Color.accentColor)
+                }
             } else {
                 Text("—").font(.system(size: 14.5, weight: .medium)).foregroundStyle(.tertiary)
             }
@@ -2112,17 +1578,28 @@ public struct DocumentDetailColumnView: View {
                             .foregroundStyle(.primary)
                     }
                     Spacer()
-                    Button(revealedSecrets[field.id] == nil ? "Reveal" : "Hide") {
+                    let isSecretRevealed = (revealedSecrets[field.id] != nil)
+                    Button {
                         toggleRevealSecret(field: field, doc: doc, envelope: env)
+                    } label: {
+                        Image(systemName: isSecretRevealed ? "eye.slash" : "eye")
+                            .font(.system(size: 12.5, weight: .semibold))
                     }
                     .curioPillButton(compact: true)
+                    .help(isSecretRevealed ? "Hide" : "Reveal")
+                    .accessibilityLabel(isSecretRevealed ? "Hide \(field.name)" : "Reveal \(field.name)")
 
                     if let clear = revealedSecrets[field.id] {
-                        Button("Copy") {
+                        Button {
                             ConcealedClipboard.copySecret(clear)
                             store.alertBannerMessage = "Copied password (concealed & clears in 30s)."
+                        } label: {
+                            Image(systemName: "doc.on.doc")
+                                .font(.system(size: 12, weight: .semibold))
                         }
                         .curioPillButton(compact: true)
+                        .help("Copy")
+                        .accessibilityLabel("Copy \(field.name)")
                     }
                 }
             } else {
@@ -2167,7 +1644,7 @@ public struct DocumentDetailColumnView: View {
                                         .background(Color.primary.opacity(0.055), in: Capsule())
                                         .fixedSize(horizontal: true, vertical: false)
                                 }
-                                Image(systemName: "chevron.right")
+                                Image(systemName: "chevron.forward")
                                     .font(.system(size: 10.5, weight: .semibold))
                                     .foregroundStyle(Color.accentColor.opacity(0.75))
                                     .fixedSize()
@@ -2176,7 +1653,6 @@ public struct DocumentDetailColumnView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .focusEffectDisabled()
                         .help("Open \(targetDoc.primaryTitle(fields: targetFields))")
                     }
                 }
@@ -2196,6 +1672,28 @@ public struct DocumentDetailColumnView: View {
                     rawValue: rawCode,
                     configuredLanguage: field.configuration.codeLanguage,
                     showLineNumbers: field.configuration.showCodeLineNumbers
+                )
+                .padding(.top, 2)
+            }
+
+        case .address:
+            let addr = AddressFieldValue.from(rawVal)
+            if addr.isEmpty {
+                Text("—")
+                    .font(.system(size: 14.5, weight: .medium))
+                    .foregroundStyle(.tertiary)
+            } else {
+                CurioDocumentAddressMapCardView(
+                    addressValue: addr,
+                    fieldDefaultMapDisplay: field.configuration.documentMapDisplay,
+                    accentHex: collection.accentHex,
+                    onUpdateAddressValue: { updatedAddr in
+                        store.updateDocumentValue(
+                            docID: doc.id,
+                            fieldID: field.id,
+                            value: updatedAddr.isEmpty ? .empty : .address(updatedAddr)
+                        )
+                    }
                 )
                 .padding(.top, 2)
             }
@@ -2227,7 +1725,8 @@ public struct DocumentDetailColumnView: View {
             if let plaintext = try? store.cipher.decrypt(
                 envelope: envelope,
                 collectionID: doc.collectionID,
-                fieldID: field.id
+                fieldID: field.id,
+                docID: doc.id
             ) {
                 revealedSecrets[field.id] = plaintext
             }
@@ -2303,6 +1802,7 @@ public struct DocumentDetailColumnView: View {
         } else {
             switch itemField.kind {
             case .image:
+                let _ = store.privacyRefreshRevision
                 if case .media(let mediaRef) = value {
                     VaultFittedImagePreview(
                         mediaRef: mediaRef,
@@ -2315,13 +1815,26 @@ public struct DocumentDetailColumnView: View {
                         .onTapGesture(count: 2) {
                             quickLookItem = QuickLookMediaItem(title: "\(field.name) #\(slotIndex + 1)", mediaRef: mediaRef)
                         }
+                } else if case .text(let rawSource) = value,
+                          let remoteURL = FieldValue.normalizedRemoteImageURL(from: rawSource) {
+                    CurioPendingRemoteImageStatusCard(
+                        remoteURL: remoteURL,
+                        isHydrating: store.coreStore.isHydratingRemoteImages(in: doc.collectionID),
+                        isOfflineMode: CurioPrivacyPolicy.shared.isOfflineModeEnabled,
+                        failureMessage: store.coreStore.remoteImageFailureMessage(for: rawSource),
+                        accentHex: collection.accentHex,
+                        compact: true,
+                        onLoadOrRetry: {
+                            store.requestLoadSingleRemoteImage(docID: doc.id, fieldID: field.id, groupSlotIndex: slotIndex)
+                        }
+                    )
                 } else {
                     Text("—").font(.system(size: 13.5)).foregroundStyle(.tertiary)
                 }
 
             case .url:
                 let s = value.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-                if let url = URL(string: s.contains("://") ? s : "https://\(s)"), !s.isEmpty {
+                if let url = FieldValue.safeClickableURL(from: s) {
                     Link(destination: url) {
                         HStack(spacing: 4) {
                             Text(s)
@@ -2379,14 +1892,13 @@ public struct DocumentDetailColumnView: View {
                                     .padding(.vertical, 1.5)
                                     .background(Color.primary.opacity(0.055), in: Capsule())
                             }
-                            Image(systemName: "chevron.right")
+                            Image(systemName: "chevron.forward")
                                 .font(.system(size: 10, weight: .semibold))
                                 .foregroundStyle(Color.accentColor.opacity(0.75))
                         }
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .focusEffectDisabled()
                 } else {
                     Text("—").font(.system(size: 13.5)).foregroundStyle(.tertiary)
                 }
@@ -2404,17 +1916,28 @@ public struct DocumentDetailColumnView: View {
                                 .font(.system(size: 13.5, weight: .semibold))
                         }
                         Spacer()
-                        Button(revealedGroupItemSecrets[secretKey] == nil ? "Reveal" : "Hide") {
+                        let isGroupSecretRevealed = (revealedGroupItemSecrets[secretKey] != nil)
+                        Button {
                             toggleRevealGroupSecret(key: secretKey, field: field, doc: doc, envelope: env)
+                        } label: {
+                            Image(systemName: isGroupSecretRevealed ? "eye.slash" : "eye")
+                                .font(.system(size: 12, weight: .semibold))
                         }
                         .curioPillButton(compact: true)
+                        .help(isGroupSecretRevealed ? "Hide" : "Reveal")
+                        .accessibilityLabel(isGroupSecretRevealed ? "Hide" : "Reveal")
 
                         if let clear = revealedGroupItemSecrets[secretKey] {
-                            Button("Copy") {
+                            Button {
                                 ConcealedClipboard.copySecret(clear)
                                 store.alertBannerMessage = "Copied password (concealed & clears in 30s)."
+                            } label: {
+                                Image(systemName: "doc.on.doc")
+                                    .font(.system(size: 11.5, weight: .semibold))
                             }
                             .curioPillButton(compact: true)
+                            .help("Copy")
+                            .accessibilityLabel("Copy")
                         }
                     }
                 } else {
@@ -2445,7 +1968,9 @@ public struct DocumentDetailColumnView: View {
                         let hex = opts.first(where: { $0.name == tag })?.colorHex ?? "#007AFF"
                         Text(tag)
                             .font(.system(size: 11.5, weight: .semibold))
-                            .foregroundStyle(Color(hex: hex))
+                            .foregroundStyle(Color.curioAccessibleForeground(hex: hex, colorScheme: colorScheme))
+                            .lineLimit(2)
+                            .truncationMode(.tail)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 2.5)
                             .background(Color(hex: hex).opacity(0.12), in: Capsule())
@@ -2461,6 +1986,9 @@ public struct DocumentDetailColumnView: View {
                             .foregroundStyle(i <= stars ? Color.orange : Color.secondary.opacity(0.35))
                     }
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(field.name)
+                .accessibilityValue("\(stars) of 5 stars")
 
             case .checkbox:
                 let checked: Bool = {
@@ -2499,6 +2027,20 @@ public struct DocumentDetailColumnView: View {
                     )
                 }
 
+            case .address:
+                let addr = AddressFieldValue.from(value)
+                if addr.isEmpty {
+                    Text("—")
+                        .font(.system(size: 13.5, weight: .medium))
+                        .foregroundStyle(.tertiary)
+                } else {
+                    CurioDocumentAddressMapCardView(
+                        addressValue: addr,
+                        fieldDefaultMapDisplay: field.configuration.documentMapDisplay,
+                        accentHex: collection.accentHex
+                    )
+                }
+
             default:
                 let formatted = value.formatted(for: itemField)
                 Text(formatted.isEmpty ? "—" : formatted)
@@ -2526,7 +2068,8 @@ public struct DocumentDetailColumnView: View {
             if let plaintext = try? store.cipher.decrypt(
                 envelope: envelope,
                 collectionID: doc.collectionID,
-                fieldID: field.id
+                fieldID: field.id,
+                docID: doc.id
             ) {
                 revealedGroupItemSecrets[key] = plaintext
             }
@@ -2540,165 +2083,5 @@ public struct DocumentDetailColumnView: View {
         textView.font = NSFont.systemFont(ofSize: 12)
         let printOp = NSPrintOperation(view: textView)
         printOp.run()
-    }
-}
-
-// MARK: - Craft-Style Syntax-Highlighted Code Block Card (macOS)
-
-public struct CurioCodeBlockCardView: View {
-    public let rawValue: String
-    public let configuredLanguage: String?
-    public let showLineNumbers: Bool
-
-    @Environment(\.colorScheme) private var colorScheme
-    @State private var didCopy: Bool = false
-
-    public init(rawValue: String, configuredLanguage: String? = nil, showLineNumbers: Bool = true) {
-        self.rawValue = rawValue
-        self.configuredLanguage = configuredLanguage
-        self.showLineNumbers = showLineNumbers
-    }
-
-    public var body: some View {
-        let parsed = CodeBlockParsedContent.parse(raw: rawValue, configuredLanguage: configuredLanguage)
-        let lines = parsed.lines
-        let lang = parsed.resolvedLanguage
-        let langColor = Color(hex: lang.accentHex)
-        let cardSurface = colorScheme == .dark
-            ? Color(red: 0.11, green: 0.12, blue: 0.145)
-            : Color(red: 0.962, green: 0.967, blue: 0.978)
-        let headerSurface = colorScheme == .dark
-            ? Color.white.opacity(0.035)
-            : Color.black.opacity(0.028)
-
-        VStack(alignment: .leading, spacing: 0) {
-            // Craft-style Top Chrome Bar (Language Pill + Line Count + Copy Button)
-            HStack(spacing: 8) {
-                HStack(spacing: 5) {
-                    Image(systemName: "curlybraces")
-                        .font(.system(size: 10.5, weight: .bold, design: .monospaced))
-                        .foregroundStyle(langColor)
-                    Text(lang.badgeLabel)
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .foregroundStyle(.primary.opacity(0.88))
-                }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(langColor.opacity(colorScheme == .dark ? 0.18 : 0.11), in: Capsule())
-
-                Text("\(lines.count) \(lines.count == 1 ? "line" : "lines")")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-
-                Spacer(minLength: 8)
-
-                Button {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(parsed.code, forType: .string)
-                    didCopy = true
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
-                        didCopy = false
-                    }
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: didCopy ? "checkmark" : "doc.on.doc")
-                            .font(.system(size: 10.5, weight: .semibold))
-                        Text(didCopy ? "Copied" : "Copy")
-                            .font(.system(size: 11, weight: .semibold))
-                    }
-                    .foregroundStyle(didCopy ? Color(hex: "#10B981") : .secondary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3.5)
-                    .background(Color.primary.opacity(0.055), in: Capsule())
-                }
-                .buttonStyle(.plain)
-                .help("Copy code block")
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
-            .background(headerSurface)
-
-            Divider().opacity(0.55)
-
-            // Monospaced Line Gutter + Non-Wrapping Highlighted Code Surface
-            HStack(alignment: .top, spacing: 0) {
-                if showLineNumbers {
-                    VStack(alignment: .trailing, spacing: 3) {
-                        ForEach(Array(lines.indices), id: \.self) { idx in
-                            Text("\(idx + 1)")
-                                .font(.system(size: 12, weight: .regular, design: .monospaced))
-                                .foregroundStyle(.tertiary)
-                                .frame(height: 17, alignment: .trailing)
-                        }
-                    }
-                    .padding(.leading, 11)
-                    .padding(.trailing, 9)
-                    .padding(.vertical, 10)
-                    .background(Color.primary.opacity(colorScheme == .dark ? 0.025 : 0.018))
-
-                    Rectangle()
-                        .fill(Color.primary.opacity(0.06))
-                        .frame(width: 1)
-                }
-
-                ScrollView(.horizontal, showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                            Text(highlightedAttributedLine(line, language: lang))
-                                .font(.system(size: 12.5, weight: .regular, design: .monospaced))
-                                .textSelection(.enabled)
-                                .frame(height: 17, alignment: .leading)
-                        }
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            }
-        }
-        .background(cardSurface, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.085), lineWidth: 1)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-    }
-
-    private func highlightedAttributedLine(_ line: String, language: CodeBlockLanguage) -> AttributedString {
-        guard !line.isEmpty else { return AttributedString(" ") }
-        let spans = CodeBlockSyntaxTokenizer.tokenizeLine(line, language: language)
-        var result = AttributedString()
-        for span in spans {
-            var part = AttributedString(span.text)
-            switch span.kind {
-            case .plain:
-                part.foregroundColor = colorScheme == .dark
-                    ? Color(red: 0.90, green: 0.92, blue: 0.96)
-                    : Color(red: 0.13, green: 0.16, blue: 0.22)
-            case .keyword:
-                part.foregroundColor = colorScheme == .dark
-                    ? Color(red: 0.96, green: 0.45, blue: 0.71)
-                    : Color(red: 0.69, green: 0.14, blue: 0.52)
-            case .string:
-                part.foregroundColor = colorScheme == .dark
-                    ? Color(red: 0.43, green: 0.88, blue: 0.62)
-                    : Color(red: 0.07, green: 0.48, blue: 0.31)
-            case .comment:
-                part.foregroundColor = colorScheme == .dark
-                    ? Color(red: 0.52, green: 0.57, blue: 0.65)
-                    : Color(red: 0.42, green: 0.47, blue: 0.55)
-            case .number:
-                part.foregroundColor = colorScheme == .dark
-                    ? Color(red: 0.45, green: 0.75, blue: 0.99)
-                    : Color(red: 0.02, green: 0.39, blue: 0.78)
-            case .typeOrDecorator:
-                part.foregroundColor = colorScheme == .dark
-                    ? Color(red: 0.55, green: 0.85, blue: 0.95)
-                    : Color(red: 0.27, green: 0.22, blue: 0.76)
-            }
-            result.append(part)
-        }
-        return result
     }
 }

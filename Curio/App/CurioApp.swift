@@ -31,6 +31,7 @@ struct CurioApp: App {
         let env = CurioAppEnvironment.shared
         _store = State(initialValue: env.store)
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+            CurioPrivacyPolicy.shared.useBlindShortcutAliases = false
             env.store.proStore.startLifecycleListeners()
             CurioShortcutsProvider.updateAppShortcutParameters()
         }
@@ -71,7 +72,7 @@ struct CurioApp: App {
                 }
                 .fileImporter(
                     isPresented: $store.requestWorkspaceImportDialog,
-                    allowedContentTypes: [.json, .data],
+                    allowedContentTypes: [UTType("com.curiodb.archive"), .json, .data].compactMap { $0 },
                     allowsMultipleSelection: false
                 ) { result in
                     if case .success(let urls) = result, let url = urls.first {
@@ -137,6 +138,11 @@ struct CurioApp: App {
 
                 Menu("Workspace Backups") {
                     Button("Back Up Workspace…") {
+                        store.requestBackupPromptFromMenu = true
+                        presentAppWindowAndOpenSettings(subpage: "spreadsheetsAndExport")
+                    }
+
+                    Button("Export Plaintext JSON Archive…") {
                         exportFullWorkspaceJSON()
                     }
 
@@ -146,20 +152,26 @@ struct CurioApp: App {
 
                     Divider()
 
-                    Button("Add Example Collections") {
-                        do {
-                            let count = try store.installExampleCollections(overwriteExisting: true)
-                            UserDefaults.standard.set(true, forKey: CurioExampleShowcase.seedDefaultsKey)
-                            store.alertBannerMessage = "Loaded \(count) example collections and sample documents."
-                        } catch {
-                            store.alertBannerMessage = error.localizedDescription
-                        }
+                    Button("Add Example Collections…") {
+                        store.requestInstallExampleCollectionsConfirmation()
                     }
                 }
             }
 
-            // MARK: Edit Menu (Restore, Table Copy/Paste & Find)
+            // MARK: Edit Menu (Undo Delete, Table Copy/Paste & Find)
             CommandGroup(after: .undoRedo) {
+                Button("Undo Delete Document") {
+                    store.undoLastDelete()
+                }
+                .keyboardShortcut("z", modifiers: [.command])
+                .disabled(
+                    store.undoDeletedStack.isEmpty
+                        || store.inlineDocumentEditSession != nil
+                        || store.documentEditorSession != nil
+                        || store.hasActiveModalSheet
+                        || (NSApp.keyWindow?.firstResponder is NSText)
+                )
+
                 Button("Restore Deleted Item") {
                     store.undoLastDelete()
                 }
@@ -200,14 +212,56 @@ struct CurioApp: App {
 
             // MARK: View Menu (Layout Modes, Inspector, Sidebar & Data Views)
             CommandGroup(after: .sidebar) {
-                Button(store.isActiveCollectionInlineGallery ? "View as List" : "View as Gallery") {
-                    store.toggleInlineGalleryMode()
+                Button("as List") {
+                    store.setInlineWorkspaceMode(.list)
+                }
+                .keyboardShortcut("1", modifiers: [.command, .shift])
+                .disabled(store.showingFavoritesOnly || store.activeCollection == nil)
+
+                Button("as Gallery") {
+                    if store.activeInlineMode == .gallery {
+                        store.setInlineWorkspaceMode(.list)
+                    } else {
+                        store.setInlineWorkspaceMode(.gallery)
+                    }
                 }
                 .keyboardShortcut("g", modifiers: [.command, .shift])
                 .disabled(store.showingFavoritesOnly || store.activeCollection == nil)
 
+                Button("as Table") {
+                    store.setInlineWorkspaceMode(.table)
+                }
+                .keyboardShortcut("2", modifiers: [.command, .shift])
+                .disabled(store.showingFavoritesOnly || store.activeCollection == nil || store.activeCollection?.containerKind == .webClips)
+
+                Button("as Board") {
+                    store.setInlineWorkspaceMode(.kanban)
+                }
+                .keyboardShortcut("3", modifiers: [.command, .shift])
+                .disabled(store.showingFavoritesOnly || store.activeCollection == nil || store.activeCollection?.containerKind == .webClips)
+
+                Divider()
+
+                Button("Show Charts…") {
+                    store.showChartsSheet = true
+                }
+                .keyboardShortcut("4", modifiers: [.command, .shift])
+                .disabled(store.showingFavoritesOnly || store.activeCollection == nil || store.activeCollection?.containerKind == .webClips)
+
+                Button("Show Collection Map…") {
+                    store.showCollectionMapSheet = true
+                }
+                .keyboardShortcut("m", modifiers: [.command, .shift])
+                .disabled(
+                    store.showingFavoritesOnly
+                        || store.activeCollection == nil
+                        || CurioCollectionMapResolver.anyAddressFields(in: store.activeFields).isEmpty
+                )
+
+                Divider()
+
                 Button(store.isInspectorVisible ? "Hide Inspector" : "Show Inspector") {
-                    if store.isActiveCollectionInlineGallery {
+                    if store.isActiveCollectionWideInlineMode {
                         if store.isInspectorVisible {
                             store.returnToInlineGalleryGrid()
                         } else if let doc = store.primarySelectedDocument ?? store.visibleDocuments.first {
@@ -222,23 +276,6 @@ struct CurioApp: App {
                 Button("Customize Sidebar…") {
                     store.showSidebarCustomizeSheet = true
                 }
-
-                Divider()
-
-                Button("Explorer…") {
-                    if store.activeLayout == .charts {
-                        store.activeLayout = .table
-                    }
-                    store.showExplorerSheet = true
-                }
-                .keyboardShortcut("1", modifiers: [.command, .shift])
-                .disabled(store.activeCollection == nil)
-
-                Button("Charts…") {
-                    store.activeLayout = .charts
-                    store.showExplorerSheet = true
-                }
-                .disabled(store.activeCollection == nil)
             }
 
             // MARK: Go Menu (Back, Pinned & Quick Collection Jump)
@@ -306,9 +343,11 @@ struct CurioApp: App {
 
             // MARK: Document Menu (Selected Record Actions, Auto-Fill & Quick Recipes)
             CommandMenu("Document") {
-                Button("Edit Document…") {
-                    if let doc = store.primarySelectedDocument {
-                        store.beginEditDocumentSheet(for: doc.id)
+                Button(store.inlineDocumentEditSession != nil ? "Done Editing Document" : "Edit Document") {
+                    if store.inlineDocumentEditSession != nil {
+                        store.requestCommitInlineDocumentEdit()
+                    } else if let doc = store.primarySelectedDocument {
+                        store.beginInlineDocumentEditing(for: doc.id)
                     }
                 }
                 .keyboardShortcut("e", modifiers: [.command])
@@ -376,9 +415,19 @@ struct CurioApp: App {
                     presentAppWindowAndOpenSettings(subpage: "spreadsheetsAndExport")
                 }
 
-                #if !CURIO_APP_STORE
-                Button("Local API…") {
-                    presentAppWindowAndOpenSettings(subpage: "dataBridge")
+                #if DEBUG
+                Divider()
+                Menu("UI Dataset Fixture (Debug)") {
+                    ForEach(CurioDebugDatasetMode.allCases) { mode in
+                        Button(mode.rawValue) {
+                            do {
+                                try CurioDebugDatasetSeeder.apply(mode, to: store)
+                                store.alertBannerMessage = "Applied debug fixture: \(mode.rawValue)"
+                            } catch {
+                                store.alertBannerMessage = error.localizedDescription
+                            }
+                        }
+                    }
                 }
                 #endif
             }
@@ -408,17 +457,42 @@ struct CurioApp: App {
         panel.nameFieldStringValue = payload.filename
         panel.allowedContentTypes = [.commaSeparatedText]
         if panel.runModal() == .OK, let dest = panel.url {
-            try? payload.data.write(to: dest, options: .atomic)
+            do {
+                try payload.data.write(to: dest, options: .atomic)
+                store.showUndoDeleteBanner = false
+                store.alertBannerMessage = "Exported \(payload.filename)."
+            } catch {
+                store.showUndoDeleteBanner = false
+                store.alertBannerMessage = error.localizedDescription
+            }
         }
     }
 
     private func exportFullWorkspaceJSON() {
-        guard let data = try? store.exportFullWorkspaceArchiveData() else { return }
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = "Curio-Workspace-Backup.json"
-        panel.allowedContentTypes = [.json]
-        if panel.runModal() == .OK, let dest = panel.url {
-            try? data.write(to: dest, options: .atomic)
+        Task { @MainActor in
+            let hasLockedCols = store.collections.contains(where: \.isLocked)
+            if hasLockedCols {
+                let authed = (try? await BiometricGate.authenticate(reason: "Export unencrypted Plaintext JSON workspace archive")) ?? false
+                guard authed else {
+                    store.alertBannerMessage = CurioSecurityError.authenticationCancelled.localizedDescription
+                    return
+                }
+            }
+            do {
+                let data = try store.exportFullWorkspaceArchiveData()
+                let panel = NSSavePanel()
+                panel.nameFieldStringValue = "Curio-Workspace-Backup.json"
+                panel.allowedContentTypes = [.json]
+                panel.message = hasLockedCols
+                    ? "Warning: Plaintext JSON archives do not encrypt non-secret fields. Use Encrypted Archive (.curioarchive) for protected collection backups."
+                    : nil
+                if panel.runModal() == .OK, let dest = panel.url {
+                    try data.write(to: dest, options: .atomic)
+                    store.alertBannerMessage = "Saved plaintext JSON workspace export."
+                }
+            } catch {
+                store.alertBannerMessage = error.localizedDescription
+            }
         }
     }
 }

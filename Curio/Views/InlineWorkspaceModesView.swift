@@ -1,0 +1,1050 @@
+import AppKit
+import CurioCore
+import SwiftUI
+
+public enum WorkspaceInlineMode: String, CaseIterable, Sendable, Identifiable {
+    case list
+    case gallery
+    case table
+    case kanban
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .list: return "List"
+        case .gallery: return "Gallery"
+        case .table: return "Table"
+        case .kanban: return "Board"
+        }
+    }
+
+    public var symbolName: String {
+        switch self {
+        case .list: return "list.bullet"
+        case .gallery: return "square.grid.2x2"
+        case .table: return "tablecells"
+        case .kanban: return "rectangle.split.3x1"
+        }
+    }
+}
+
+// MARK: - WorkspaceStore View Mode Coordination (`List` • `Gallery` • `Table` • `Board`)
+
+extension WorkspaceStore {
+    public var activeGalleryCardStyle: GalleryCardStyle {
+        if showingFavoritesOnly {
+            return pinnedCardStyle
+        }
+        if let colID = selectedCollectionID, let col = collections.first(where: { $0.id == colID }) {
+            return col.galleryCardStyle
+        }
+        return .framed
+    }
+
+    public var activeInlineMode: WorkspaceInlineMode {
+        if showingFavoritesOnly {
+            return pinnedLayoutMode == .masonry ? .gallery : .list
+        }
+        guard let colID = selectedCollectionID else { return .list }
+        let isWebClips = collections.first(where: { $0.id == colID })?.containerKind == .webClips
+        if let explicit = inlineModeByCollectionID[colID] {
+            if isWebClips && explicit != .list && explicit != .gallery {
+                return .list
+            }
+            return explicit
+        }
+        return inlineGalleryCollectionIDs.contains(colID) ? .gallery : .list
+    }
+
+    public var isActiveCollectionWideInlineMode: Bool {
+        !showingFavoritesOnly && activeInlineMode != .list
+    }
+
+    public var isActiveCollectionInlineGallery: Bool {
+        !showingFavoritesOnly && activeInlineMode == .gallery
+    }
+
+    public var hasActiveModalSheetOrAlert: Bool {
+        pendingConfirmationPrompt != nil
+            || showNewCollectionSheet
+            || editingCollection != nil
+            || showSidebarCustomizeSheet
+            || showSchemaDesignerSheet
+            || showListsManagerSheet
+            || showSummaryConfigSheet
+            || showChartsSheet
+            || showCollectionMapSheet
+            || showNewViewSheet
+            || documentEditorSession != nil
+            || showCommandPaletteSheet
+            || showAppSettingsSheet
+            || showQuickRecipesSheet
+            || webImageSearchRequest != nil
+            || showProPaywallSheet
+            || showOfflineAutoFillConsentSheet
+            || showVaultPassphraseUnlockSheet
+            || showEncryptedRestorePromptSheet
+    }
+
+    /// True strictly when the active workspace pane is in List view (never Table, Gallery, Board, Locked, Multi-Select, or Modal Sheet).
+    public var isTrackpadListSwipeAllowed: Bool {
+        if isMultiSelectMode || hasActiveModalSheetOrAlert {
+            return false
+        }
+        if showingFavoritesOnly {
+            return pinnedLayoutMode == .list
+        }
+        guard let col = activeCollection, isCollectionUnlocked(col) else {
+            return false
+        }
+        return activeInlineMode == .list
+    }
+
+    public func setGalleryCardStyle(_ style: GalleryCardStyle, for collectionID: UUID? = nil) {
+        if showingFavoritesOnly && collectionID == nil {
+            pinnedCardStyle = style
+            return
+        }
+        guard let targetID = collectionID ?? selectedCollectionID,
+              var col = collections.first(where: { $0.id == targetID }) else { return }
+        guard col.galleryCardStyle != style else { return }
+        col.galleryCardStyle = style
+        updateCollection(col)
+    }
+
+    public func setInlineWorkspaceMode(_ mode: WorkspaceInlineMode, for collectionID: UUID? = nil) {
+        if showingFavoritesOnly && collectionID == nil {
+            pinnedLayoutMode = (mode == .gallery ? .masonry : .list)
+            isViewingDocumentFromGallery = (pinnedLayoutMode == .masonry && !selectedDocumentIDs.isEmpty && isInspectorVisible)
+            if !isTrackpadListSwipeAllowed {
+                CurioTrackpadSwipeManager.shared.cancelAndCloseAllRows()
+            }
+            return
+        }
+        guard let targetID = collectionID ?? selectedCollectionID else { return }
+        let isWebClips = collections.first(where: { $0.id == targetID })?.containerKind == .webClips
+        let resolvedMode: WorkspaceInlineMode = (isWebClips && mode != .list && mode != .gallery) ? .list : mode
+        isSyncingInlineModes = true
+        inlineModeByCollectionID[targetID] = resolvedMode
+        if resolvedMode == .gallery {
+            inlineGalleryCollectionIDs.insert(targetID)
+        } else {
+            inlineGalleryCollectionIDs.remove(targetID)
+        }
+        isSyncingInlineModes = false
+
+        switch resolvedMode {
+        case .list, .table:
+            _activeLayout = .table
+        case .gallery:
+            _activeLayout = .grid
+        case .kanban:
+            _activeLayout = .kanban
+        }
+
+        if resolvedMode == .gallery {
+            isViewingDocumentFromGallery = (!selectedDocumentIDs.isEmpty && isInspectorVisible)
+        } else {
+            isViewingDocumentFromGallery = false
+        }
+
+        if resolvedMode != .list || !isTrackpadListSwipeAllowed {
+            CurioTrackpadSwipeManager.shared.cancelAndCloseAllRows()
+        }
+    }
+
+    public func setInlineGalleryMode(_ enabled: Bool, for collectionID: UUID) {
+        setInlineWorkspaceMode(enabled ? .gallery : .list, for: collectionID)
+    }
+
+    public func toggleInlineGalleryMode(for collectionID: UUID? = nil) {
+        if showingFavoritesOnly && collectionID == nil {
+            pinnedLayoutMode = (pinnedLayoutMode == .masonry ? .list : .masonry)
+            isViewingDocumentFromGallery = (pinnedLayoutMode == .masonry && !selectedDocumentIDs.isEmpty && isInspectorVisible)
+            if !isTrackpadListSwipeAllowed {
+                CurioTrackpadSwipeManager.shared.cancelAndCloseAllRows()
+            }
+            return
+        }
+        guard let targetID = collectionID ?? selectedCollectionID else { return }
+        let current = inlineModeByCollectionID[targetID] ?? (inlineGalleryCollectionIDs.contains(targetID) ? .gallery : .list)
+        setInlineWorkspaceMode(current == .gallery ? .list : .gallery, for: targetID)
+    }
+
+    public func openDocumentFromInlineGallery(_ docID: UUID) {
+        selectedDocumentIDs = [docID]
+        isInspectorVisible = true
+        isViewingDocumentFromGallery = true
+    }
+
+    public func returnToInlineGalleryGrid() {
+        isViewingDocumentFromGallery = false
+        selectedDocumentIDs = []
+        isInspectorVisible = false
+    }
+}
+
+// MARK: - Native Apple-Style Multi-Column Table View (Pinned Header + Clamped Orthogonal Scroll)
+
+struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
+    @Bindable var store: WorkspaceStore
+    let collection: CollectionSchema
+    let isSplitMode: Bool
+    var onSelectDocument: (UUID) -> Void
+    var onEditDocument: (UUID) -> Void
+    @ViewBuilder var documentContextMenu: (DocumentRecord) -> ContextMenuContent
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var customColumnWidths: [UUID: CGFloat] = [:]
+    @State private var columnElasticOffsets: [UUID: CGFloat] = [:]
+    @State private var columnBoundaryTensions: [UUID: CGFloat] = [:]
+    @State private var resizeDragStartWidth: CGFloat?
+    @State private var activeDraggingFieldID: UUID?
+    @State private var hoveringDividerFieldID: UUID?
+    @State private var hoveredRowID: UUID?
+    @State private var tableResizeCursor = CurioResizeCursorController(cursor: { .resizeLeftRight })
+
+    private func defaultColumnWidth(for field: FieldDefinition) -> CGFloat {
+        if field.isPrimaryTitle { return 236 }
+        switch field.kind {
+        case .image:
+            return 96
+        case .checkbox, .rating:
+            return 112
+        case .integer, .decimal, .currency, .date:
+            return 136
+        case .select:
+            return 148
+        case .url, .email, .multilineText, .codeBlock, .address:
+            return 210
+        default:
+            return 164
+        }
+    }
+
+    private func baseColumnWidth(for field: FieldDefinition) -> CGFloat {
+        customColumnWidths[field.id] ?? defaultColumnWidth(for: field)
+    }
+
+    private func resolvedColumnWidth(for field: FieldDefinition) -> CGFloat {
+        let base = baseColumnWidth(for: field)
+        let elastic = reduceMotion ? 0 : (columnElasticOffsets[field.id] ?? 0)
+        return max(92, base + elastic)
+    }
+
+    var body: some View {
+        let allFields = store.activeFields
+        let tableFields = allFields.filter {
+            guard $0.kind != .secret else { return false }
+            if $0.kind == .image {
+                return $0.showInTable
+            }
+            return $0.isPrimaryTitle || $0.showInList || $0.showInDocument
+        }
+        let docs = store.visibleDocuments
+
+        VStack(spacing: 0) {
+            Color.clear
+                .frame(height: CurioTopBarMetrics.height)
+                .allowsHitTesting(false)
+
+            if docs.isEmpty {
+                VStack(spacing: 12) {
+                    Spacer()
+                    Image(systemName: "tablecells")
+                        .font(.system(size: 30, weight: .regular))
+                        .foregroundStyle(.tertiary)
+                    Text("No documents in \(collection.name)")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    Button("New Document") {
+                        store.beginNewDocumentSheet(in: collection.id)
+                    }
+                    .curioGlassButton(prominent: true)
+                    .controlSize(.small)
+                    Spacer()
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                GeometryReader { geo in
+                    let viewportW = max(240, geo.size.width)
+                    let viewportH = max(120, geo.size.height)
+                    let naturalTotalW = tableFields.reduce(CGFloat(0)) { $0 + resolvedColumnWidth(for: $1) }
+                    let canvasWidth = max(viewportW, naturalTotalW)
+                    let trailingFillWidth = max(0, viewportW - naturalTotalW)
+                    let ctx = store.formulaContext
+
+                    ScrollView(.horizontal) {
+                        ScrollView(.vertical) {
+                            LazyVStack(alignment: .leading, spacing: 0) {
+                                ForEach(Array(docs.enumerated()), id: \.element.id) { rowIndex, doc in
+                                    tableDataRow(
+                                        rowIndex: rowIndex,
+                                        doc: doc,
+                                        tableFields: tableFields,
+                                        allFields: allFields,
+                                        context: ctx,
+                                        canvasWidth: canvasWidth,
+                                        trailingFillWidth: trailingFillWidth
+                                    )
+                                }
+                            }
+                            .frame(width: canvasWidth, alignment: .topLeading)
+                        }
+                        .frame(width: canvasWidth, height: viewportH)
+                        .curioFluidScroll(
+                            axes: .vertical,
+                            edges: [.top, .bottom],
+                            edgeBlurLength: 34,
+                            initialHeaderHeight: 36
+                        ) {
+                            VStack(spacing: 0) {
+                                HStack(spacing: 0) {
+                                    ForEach(Array(tableFields.enumerated()), id: \.element.id) { idx, f in
+                                        let isLast = (idx == tableFields.count - 1)
+                                        let width = resolvedColumnWidth(for: f) + (isLast ? trailingFillWidth : 0)
+                                        tableColumnHeaderCell(field: f, displayWidth: width)
+                                    }
+                                }
+                                .frame(width: canvasWidth, height: 35, alignment: .leading)
+
+                                Rectangle()
+                                    .fill(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.06))
+                                    .frame(width: canvasWidth, height: 1)
+                            }
+                            .frame(width: canvasWidth, height: 36, alignment: .leading)
+                        }
+                    }
+                    .curioFluidScroll(
+                        axes: .horizontal,
+                        edges: [.leading, .trailing],
+                        edgeBlurLength: 34
+                    )
+                }
+            }
+        }
+        .ignoresSafeArea(.container, edges: .top)
+    }
+
+    @ViewBuilder
+    private func tableDataRow(
+        rowIndex: Int,
+        doc: DocumentRecord,
+        tableFields: [FieldDefinition],
+        allFields: [FieldDefinition],
+        context ctx: FormulaEvaluationContext,
+        canvasWidth: CGFloat,
+        trailingFillWidth: CGFloat
+    ) -> some View {
+        let selected = store.selectedDocumentIDs.contains(doc.id)
+        let isHovered = hoveredRowID == doc.id
+        let rowFill: Color = {
+            if selected {
+                return Color.accentColor.opacity(colorScheme == .dark ? 0.22 : 0.14)
+            }
+            if isHovered {
+                return Color.primary.opacity(colorScheme == .dark ? 0.055 : 0.035)
+            }
+            return rowIndex.isMultiple(of: 2)
+                ? Color.clear
+                : Color.primary.opacity(colorScheme == .dark ? 0.026 : 0.018)
+        }()
+
+        HStack(spacing: 0) {
+            ForEach(Array(tableFields.enumerated()), id: \.element.id) { idx, f in
+                let isLast = (idx == tableFields.count - 1)
+                let colW = resolvedColumnWidth(for: f) + (isLast ? trailingFillWidth : 0)
+                tableBodyCell(
+                    field: f,
+                    document: doc,
+                    allFields: allFields,
+                    context: ctx,
+                    width: colW
+                )
+            }
+        }
+        .frame(minHeight: 38)
+        .frame(width: canvasWidth, alignment: .leading)
+        .background(rowFill)
+        .animation(CurioMotion.hoverAnimation, value: isHovered)
+        .animation(CurioMotion.hoverAnimation, value: selected)
+        .contentShape(Rectangle())
+        .onHover { hovering in
+            if hovering {
+                hoveredRowID = doc.id
+            } else if hoveredRowID == doc.id {
+                hoveredRowID = nil
+            }
+        }
+        .onTapGesture {
+            if (NSApp.currentEvent?.clickCount ?? 1) >= 2 {
+                onEditDocument(doc.id)
+            } else {
+                onSelectDocument(doc.id)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction {
+            onSelectDocument(doc.id)
+        }
+        .contextMenu {
+            documentContextMenu(doc)
+        }
+
+        Divider()
+            .opacity(0.32)
+            .frame(width: canvasWidth)
+    }
+
+    @ViewBuilder
+    private func tableColumnHeaderCell(field f: FieldDefinition, displayWidth: CGFloat) -> some View {
+        let isSorted = (store.activeSortFieldID == f.id)
+        let isNumericAligned = (f.kind == .integer || f.kind == .decimal || f.kind == .currency)
+
+        HStack(spacing: 0) {
+            Button {
+                CurioMotion.performStateChange(reduceMotion: reduceMotion) {
+                    if store.activeSortFieldID == f.id {
+                        store.sortAscending.toggle()
+                    } else {
+                        store.activeSortFieldID = f.id
+                        store.sortAscending = true
+                    }
+                }
+            } label: {
+                HStack(spacing: 5) {
+                    if isNumericAligned {
+                        Spacer(minLength: 4)
+                    }
+                    Text(f.name)
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(isSorted ? .primary : .secondary)
+                        .lineLimit(1)
+                    if isSorted {
+                        Image(systemName: "chevron.up")
+                            .font(.system(size: 9.5, weight: .bold))
+                            .rotationEffect(.degrees(store.sortAscending ? 0 : 180))
+                            .foregroundStyle(Color.accentColor)
+                            .transition(.scale(scale: 0.75).combined(with: .opacity))
+                    }
+                    if !isNumericAligned {
+                        Spacer(minLength: 4)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .frame(width: max(44, displayWidth - 8), height: 34)
+                .contentShape(Rectangle())
+            }
+            .curioInteractiveRowStyle(cornerRadius: 6, horizontalInset: 2, verticalInset: 2)
+            .accessibilityLabel("Sort by \(f.name)")
+
+            let isDividerActive = hoveringDividerFieldID == f.id || activeDraggingFieldID == f.id
+            let colTension = columnBoundaryTensions[f.id] ?? 0
+            ZStack {
+                CurioSeparatorBoundaryFadeOverlay(tension: colTension)
+                    .frame(height: 34)
+                Rectangle()
+                    .fill(isDividerActive ? Color.accentColor.opacity(0.55) : Color.primary.opacity(0.08))
+                    .frame(width: isDividerActive ? 2 : 1, height: 18)
+                    .animation(CurioMotion.hoverAnimation, value: isDividerActive)
+                Color.clear
+                    .frame(width: 8, height: 34)
+                    .contentShape(Rectangle())
+            }
+            .frame(width: 8, height: 34)
+            .onHover { hovering in
+                if hovering {
+                    hoveringDividerFieldID = f.id
+                    tableResizeCursor.setHovering(true)
+                } else if hoveringDividerFieldID == f.id {
+                    hoveringDividerFieldID = nil
+                    tableResizeCursor.setHovering(false)
+                }
+            }
+            .onDisappear {
+                if hoveringDividerFieldID == f.id || activeDraggingFieldID == f.id {
+                    hoveringDividerFieldID = nil
+                    activeDraggingFieldID = nil
+                    tableResizeCursor.tearDown()
+                }
+            }
+            .gesture(
+                DragGesture(minimumDistance: 0.5, coordinateSpace: .global)
+                    .onChanged { val in
+                        tableResizeCursor.updateDrag()
+                        let curBase = baseColumnWidth(for: f)
+                        let start = resizeDragStartWidth ?? curBase
+                        let rubber = CurioSplitRubberBand.resolve(
+                            proposed: start + val.translation.width,
+                            minBound: 96,
+                            maxBound: 460,
+                            maxOvershoot: 8.0,
+                            resistanceScale: 50.0
+                        )
+                        var tx = Transaction()
+                        tx.disablesAnimations = true
+                        withTransaction(tx) {
+                            if resizeDragStartWidth == nil {
+                                resizeDragStartWidth = start
+                                activeDraggingFieldID = f.id
+                            }
+                            customColumnWidths[f.id] = rubber.clampedBase
+                            columnElasticOffsets[f.id] = rubber.elasticOffset
+                            columnBoundaryTensions[f.id] = rubber.normalizedTension
+                        }
+                    }
+                    .onEnded { _ in
+                        tableResizeCursor.endDrag()
+                        let settled = (baseColumnWidth(for: f) * 2.0).rounded() / 2.0
+                        var tx = Transaction()
+                        tx.disablesAnimations = true
+                        withTransaction(tx) {
+                            resizeDragStartWidth = nil
+                            activeDraggingFieldID = nil
+                            customColumnWidths[f.id] = settled
+                        }
+                        if abs(columnElasticOffsets[f.id] ?? 0) > 0.05 || abs(columnBoundaryTensions[f.id] ?? 0) > 0.01 {
+                            CurioMotion.performSeparatorBounce(reduceMotion: reduceMotion) {
+                                columnElasticOffsets[f.id] = 0
+                                columnBoundaryTensions[f.id] = 0
+                            }
+                        } else {
+                            columnElasticOffsets[f.id] = 0
+                            columnBoundaryTensions[f.id] = 0
+                        }
+                    }
+            )
+        }
+        .frame(width: displayWidth, height: 34)
+    }
+
+    @ViewBuilder
+    private func tableBodyCell(
+        field f: FieldDefinition,
+        document doc: DocumentRecord,
+        allFields: [FieldDefinition],
+        context ctx: FormulaEvaluationContext,
+        width: CGFloat
+    ) -> some View {
+        let isVis = FormulaAndSummaryEngine.isFieldConditionallyVisible(
+            f,
+            on: doc,
+            collectionFields: allFields,
+            context: ctx
+        )
+        let isEmpty = !isVis || store.coreStore.isFieldValueEmpty(f, on: doc, context: ctx)
+        let hideEmptyCell = !f.isPrimaryTitle && f.configuration.hideIfEmpty && isEmpty
+        let isNumericAligned = (f.kind == .integer || f.kind == .decimal || f.kind == .currency)
+
+        HStack(spacing: 5) {
+            if !isVis || hideEmptyCell {
+                EmptyView()
+            } else if !isEmpty,
+                      let linkedItems = store.resolvedLinkedDocumentItems(for: f, on: doc, context: ctx),
+                      !linkedItems.isEmpty {
+                CurioRelatedDocumentLinksInlineView(
+                    items: linkedItems,
+                    fontSize: 12.5,
+                    fontWeight: .regular,
+                    allowMultipleLines: false,
+                    maxVisibleItems: 3
+                ) { targetID in
+                    store.navigateToDocument(id: targetID)
+                }
+            } else if f.kind == .checkbox {
+                let checked: Bool = {
+                    if case .boolean(let b) = doc.values[f.id] { return b }
+                    return false
+                }()
+                Image(systemName: checked ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 13.5, weight: .medium))
+                    .foregroundStyle(checked ? Color.accentColor : Color.secondary.opacity(0.45))
+            } else if f.kind == .select {
+                let text = store.displayString(for: f, on: doc, context: ctx)
+                if !text.isEmpty {
+                    let matchedHex = store.resolvedOptions(for: f)
+                        .first(where: { $0.name == text })?.colorHex ?? collection.accentHex
+                    Text(text)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(Color.curioAccessibleForeground(hex: matchedHex, colorScheme: colorScheme))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 2.5)
+                        .background(
+                            Color(hex: matchedHex).opacity(colorScheme == .dark ? 0.22 : 0.13),
+                            in: Capsule()
+                        )
+                        .lineLimit(1)
+                }
+            } else if f.kind == .image {
+                if case .media(let mediaRef) = doc.values[f.id] {
+                    VaultThumbnailImage(
+                        mediaRef: mediaRef,
+                        vault: store.mediaVault,
+                        preferOriginal: false,
+                        contentMode: .fill
+                    )
+                    .frame(width: 26, height: 26)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.65)
+                    )
+                } else if case .text(let rawSource) = doc.values[f.id],
+                          FieldValue.normalizedRemoteImageURL(from: rawSource) != nil {
+                    if store.coreStore.isHydratingRemoteImages(in: doc.collectionID) {
+                        ProgressView()
+                            .controlSize(.mini)
+                    } else {
+                        Image(systemName: CurioPrivacyPolicy.shared.isOfflineModeEnabled ? "wifi.slash" : "photo.badge.arrow.down")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.secondary)
+                    }
+                } else {
+                    Text("—")
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(Color.secondary.opacity(0.45))
+                }
+            } else if f.kind == .rating {
+                let stars: Int = {
+                    if case .integer(let r) = doc.values[f.id] { return max(0, min(5, Int(r))) }
+                    return 0
+                }()
+                if stars > 0 {
+                    HStack(spacing: 1.5) {
+                        ForEach(0..<stars, id: \.self) { _ in
+                            Image(systemName: "star.fill")
+                                .font(.system(size: 10.5))
+                                .foregroundStyle(Color(hex: "#FF9F0A"))
+                        }
+                    }
+                }
+            } else {
+                let rawDisplay = isEmpty ? "" : store.displayString(for: f, on: doc, context: ctx)
+                let display = rawDisplay.isEmpty ? "—" : rawDisplay
+                let isPlaceholder = rawDisplay.isEmpty
+                if isNumericAligned {
+                    Spacer(minLength: 4)
+                    Text(display)
+                        .font(.system(size: 12.5, weight: .regular).monospacedDigit())
+                        .foregroundStyle(isPlaceholder ? Color.secondary.opacity(0.45) : Color.primary.opacity(0.9))
+                        .lineLimit(1)
+                } else {
+                    if f.isPrimaryTitle,
+                       !allFields.contains(where: { $0.kind == .image && $0.showInTable }),
+                       let previewMedia = doc.resolvedCardPreviewMedia(in: collection, fields: allFields) {
+                        VaultThumbnailImage(
+                            mediaRef: previewMedia,
+                            vault: store.mediaVault,
+                            preferOriginal: false,
+                            contentMode: .fill
+                        )
+                        .frame(width: 22, height: 22)
+                        .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+                        )
+                    }
+                    Text(display)
+                        .font(.system(size: 13, weight: f.isPrimaryTitle ? .semibold : .regular))
+                        .foregroundStyle(isPlaceholder ? Color.secondary.opacity(0.45) : (f.isPrimaryTitle ? Color.primary : Color.primary.opacity(0.86)))
+                        .curioSmoothFadeTruncation(fadeLength: 20)
+                    if f.isPrimaryTitle && doc.isFavorite {
+                        Image(systemName: "pin.fill")
+                            .font(.system(size: 9.5))
+                            .foregroundStyle(Color(hex: "#FF9500"))
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .frame(minHeight: 38)
+        .frame(width: width, alignment: isNumericAligned ? .trailing : .leading)
+        .overlay(alignment: .trailing) {
+            Rectangle()
+                .fill(Color.primary.opacity(colorScheme == .dark ? 0.05 : 0.035))
+                .frame(width: 1)
+        }
+    }
+}
+
+// MARK: - Native Apple Reminders-Style Column Board View (Pinned Lane Headers + Clamped Scroll)
+
+struct InlineWorkspaceKanbanPane<ContextMenuContent: View>: View {
+    @Bindable var store: WorkspaceStore
+    let collection: CollectionSchema
+    let isSplitMode: Bool
+    var onSelectDocument: (UUID) -> Void
+    var onEditDocument: (UUID) -> Void
+    @ViewBuilder var documentContextMenu: (DocumentRecord) -> ContextMenuContent
+
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var hoveredCardID: UUID?
+
+    var body: some View {
+        let allFields = store.activeFields
+        let visibleFields = allFields.filter { $0.kind != .secret }
+        let docs = store.visibleDocuments
+        let boardCandidates = allFields.filter { $0.kind == .select || $0.kind == .checkbox }
+        let boardField = boardCandidates.first(where: { $0.id == store.activeKanbanFieldID }) ?? boardCandidates.first
+
+        VStack(spacing: 0) {
+            Color.clear
+                .frame(height: CurioTopBarMetrics.height)
+                .allowsHitTesting(false)
+
+            Divider().opacity(0.5)
+
+            if let boardField {
+                if boardCandidates.count > 1 {
+                    HStack(spacing: 8) {
+                        Text("Group By")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.secondary)
+
+                        Menu {
+                            ForEach(boardCandidates) { candidate in
+                                Button {
+                                    store.activeKanbanFieldID = candidate.id
+                                } label: {
+                                    HStack {
+                                        Text(candidate.name)
+                                        if candidate.id == boardField.id {
+                                            Image(systemName: "checkmark")
+                                        }
+                                    }
+                                }
+                            }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Text(boardField.name)
+                                    .font(.system(size: 12, weight: .semibold))
+                                Image(systemName: "chevron.down")
+                                    .font(.system(size: 9, weight: .bold))
+                            }
+                            .foregroundStyle(Color.accentColor)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(Color.accentColor.opacity(0.11), in: Capsule())
+                        }
+                        .menuStyle(.borderlessButton)
+                        .menuIndicator(.hidden)
+                        .fixedSize()
+
+                        Spacer()
+                    }
+                    .padding(.horizontal, isSplitMode ? 14 : 18)
+                    .padding(.vertical, 8)
+
+                    Divider().opacity(0.35)
+                }
+
+                let lanes: [(title: String, colorHex: String?)] = {
+                    if boardField.kind == .checkbox {
+                        return [("Checked", "#34C759"), ("Unchecked", "#8E8E93")]
+                    }
+                    let opts = store.resolvedOptions(for: boardField).map { ($0.name, Optional($0.colorHex)) }
+                    return opts + [("Uncategorized", nil)]
+                }()
+
+                GeometryReader { geo in
+                    let laneMaxHeight = max(160, geo.size.height - 24)
+
+                    ScrollView(.horizontal) {
+                        HStack(alignment: .top, spacing: 14) {
+                            ForEach(lanes, id: \.title) { lane in
+                                let colDocs = docs.filter { doc in
+                                    if boardField.kind == .checkbox {
+                                        let checked: Bool = {
+                                            if case .boolean(let b) = doc.values[boardField.id] { return b }
+                                            return false
+                                        }()
+                                        return lane.title == "Checked" ? checked : !checked
+                                    }
+                                    let raw = doc.values[boardField.id]?.stringValue ?? ""
+                                    if lane.title == "Uncategorized" {
+                                        return raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                    }
+                                    return raw == lane.title
+                                }
+
+                                if lane.title != "Uncategorized" || !colDocs.isEmpty {
+                                    kanbanColumnView(
+                                        lane: lane,
+                                        documents: colDocs,
+                                        visibleFields: visibleFields,
+                                        boardField: boardField,
+                                        maxColumnHeight: laneMaxHeight
+                                    )
+                                }
+                            }
+                        }
+                        .padding(.horizontal, isSplitMode ? 14 : 18)
+                        .padding(.vertical, 12)
+                    }
+                    .curioClampedScroll(axes: .horizontal)
+                }
+            } else {
+                VStack(spacing: 10) {
+                    Spacer()
+                    Image(systemName: "rectangle.split.3x1")
+                        .font(.system(size: 28))
+                        .foregroundStyle(.tertiary)
+                    Text("Add a Single-Select or Checkbox field in Fields to group documents into Board columns.")
+                        .font(.system(size: 13))
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 28)
+                    Button("Manage Fields…") {
+                        store.openFieldsInEditMode = true
+                        store.showSchemaDesignerSheet = true
+                    }
+                    .curioGlassButton(prominent: true)
+                    .controlSize(.small)
+                    Spacer()
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .ignoresSafeArea(.container, edges: .top)
+    }
+
+    @ViewBuilder
+    private func kanbanColumnView(
+        lane: (title: String, colorHex: String?),
+        documents colDocs: [DocumentRecord],
+        visibleFields: [FieldDefinition],
+        boardField: FieldDefinition,
+        maxColumnHeight: CGFloat
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // Pinned Lane Header (stays fixed at top of lane)
+            HStack(spacing: 7) {
+                Circle()
+                    .fill(lane.colorHex.map { Color(hex: $0) } ?? Color.secondary.opacity(0.5))
+                    .frame(width: 8.5, height: 8.5)
+
+                Text(lane.title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+
+                Spacer(minLength: 4)
+
+                Text("\(colDocs.count)")
+                    .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.06), in: Capsule())
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+
+            Divider().opacity(0.4)
+
+            if colDocs.isEmpty {
+                Text("No items")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.tertiary)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.vertical, 22)
+            } else {
+                ScrollView(.vertical) {
+                    LazyVStack(spacing: 8) {
+                        ForEach(colDocs) { doc in
+                            kanbanCardView(
+                                doc: doc,
+                                visibleFields: visibleFields,
+                                excludingBoardFieldID: boardField.id
+                            )
+                        }
+                    }
+                    .padding(10)
+                }
+                .curioClampedScroll(axes: .vertical)
+            }
+        }
+        .frame(width: 264)
+        .frame(maxHeight: maxColumnHeight, alignment: .top)
+        .fixedSize(horizontal: false, vertical: colDocs.count <= 3)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Color.primary.opacity(colorScheme == .dark ? 0.045 : 0.028))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.06), lineWidth: 1)
+        )
+    }
+
+    @ViewBuilder
+    private func kanbanCardView(
+        doc: DocumentRecord,
+        visibleFields: [FieldDefinition],
+        excludingBoardFieldID: UUID
+    ) -> some View {
+        let selected = store.selectedDocumentIDs.contains(doc.id)
+        let isHovered = hoveredCardID == doc.id
+        let previewMedia = doc.resolvedCardPreviewMedia(in: collection, fields: visibleFields)
+        let previewAddress = (previewMedia == nil) ? doc.resolvedCardPreviewAddress(in: collection, fields: visibleFields) : nil
+        let ctx = store.formulaContext
+        let extraSummaryFields = visibleFields.filter {
+            $0.id != excludingBoardFieldID
+                && store.coreStore.shouldDisplayFieldInList($0, on: doc, collectionFields: visibleFields, context: ctx)
+        }
+
+        VStack(alignment: .leading, spacing: 7) {
+            if let previewMedia {
+                Color.clear
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 118)
+                    .overlay {
+                        VaultThumbnailImage(
+                            mediaRef: previewMedia,
+                            vault: store.mediaVault,
+                            preferOriginal: false,
+                            contentMode: .fill
+                        )
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.65)
+                    )
+            } else if let previewAddress {
+                GeometryReader { proxy in
+                    CurioCardMapPreviewStage(
+                        addressValue: previewAddress,
+                        accentHex: collection.accentHex,
+                        stageSize: CGSize(width: max(1, proxy.size.width), height: 118)
+                    )
+                }
+                .frame(height: 118)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.65)
+                )
+            }
+
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Text(doc.primaryTitle(fields: visibleFields))
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(2)
+
+                Spacer(minLength: 0)
+
+                if doc.isFavorite {
+                    Image(systemName: "pin.fill")
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(Color(hex: "#FF9500"))
+                }
+            }
+
+            if !extraSummaryFields.isEmpty {
+                VStack(alignment: .leading, spacing: 2.5) {
+                    ForEach(extraSummaryFields) { mf in
+                        let isEmpty = store.coreStore.isFieldValueEmpty(mf, on: doc, context: ctx)
+                        let formatted = isEmpty ? "—" : store.displayString(for: mf, on: doc, context: ctx)
+                        let lineText = mf.configuration.showCaptionInList ? "\(mf.name): \(formatted)" : formatted
+                        Text(lineText)
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(isEmpty ? .tertiary : .secondary)
+                            .lineLimit(mf.configuration.multipleLinesInList ? 2 : 1)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(11)
+        .curioGroupedCard(cornerRadius: 10, isSelected: selected, isHovered: isHovered)
+        .contentShape(Rectangle())
+        .onHover { hovering in
+            if hovering {
+                hoveredCardID = doc.id
+            } else if hoveredCardID == doc.id {
+                hoveredCardID = nil
+            }
+        }
+        .onTapGesture {
+            if (NSApp.currentEvent?.clickCount ?? 1) >= 2 {
+                onEditDocument(doc.id)
+            } else {
+                onSelectDocument(doc.id)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction {
+            onSelectDocument(doc.id)
+        }
+        .contextMenu {
+            documentContextMenu(doc)
+        }
+    }
+}
+
+// MARK: - Dedicated Popup Modal Sheet for Collection Charts (`⇧⌘4` / Toolbar / `⋯ → Charts…`)
+
+public struct CollectionChartsSheet: View {
+    @Bindable var store: WorkspaceStore
+    @Environment(\.dismiss) private var dismiss
+
+    public init(store: WorkspaceStore) {
+        self.store = store
+    }
+
+    public var body: some View {
+        let col = store.activeCollection
+        let docCount = store.visibleDocuments.count
+
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Button {
+                    store.showChartsSheet = false
+                    dismiss()
+                } label: {
+                    CurioMacToolbarIcon("xmark")
+                        .frame(width: 24, height: 24)
+                }
+                .curioGlassButton(shape: .circle)
+                .help("Close")
+                .accessibilityLabel("Close")
+                .keyboardShortcut(.cancelAction)
+
+                if let col {
+                    Image(systemName: col.iconName)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Color(hex: col.accentHex))
+                        .frame(width: 28, height: 28)
+                        .background(Color(hex: col.accentHex).opacity(0.14), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                }
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(col.map { "\($0.name) — Charts" } ?? "Collection Charts")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.primary)
+                    Text("\(docCount) \(docCount == 1 ? "document" : "documents")")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer()
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 14)
+
+            Divider()
+
+            CollectionChartsView(store: store)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .frame(minWidth: 720, idealWidth: 940, minHeight: 480, idealHeight: 620)
+    }
+}

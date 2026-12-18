@@ -1,0 +1,254 @@
+[
+  {
+    "collection" : "Daily Biometric Readiness",
+    "fields" : {
+      "Active Energy (kcal)" : 845,
+      "Autonomic Zone" : "Peak Parasympathetic",
+      "Cumulative Steps" : 12648,
+      "Date" : "2026-12-04T07:15:00Z",
+      "HRV (SDNN ms)" : 74.799999999999997,
+      "Log Label" : "Dec 4, 2026 — Friday Morning",
+      "Prior Sleep" : 28200,
+      "Resting HR (bpm)" : 48,
+      "Sensor & Recovery Notes" : "Wrist temp -0.12°C from baseline; deep sleep 1h 54m. Cleared for heavy high-bar squat top set.",
+      "Training Prescription" : "Green — Push Heavy Top Set"
+    },
+    "pinned" : true,
+    "shortID" : "EJMH2T",
+    "title" : "Dec 4, 2026 — Friday Morning",
+    "updatedAt" : "2026-12-04T07:15:00Z",
+    "url" : "curio:\/\/document?id=EJMH2T",
+    "uuid" : "BA0444D8-5AE7-4408-B5DB-B74173548833"
+  },
+  {
+    "collection" : "Daily Biometric Readiness",
+    "fields" : {
+      "Active Energy (kcal)" : 760.5,
+      "Autonomic Zone" : "Peak Parasympathetic",
+      "Cumulative Steps" : 11180,
+      "Date" : "2026-12-03T07:15:00Z",
+      "HRV (SDNN ms)" : 66.200000000000003,
+      "Log Label" : "Dec 3, 2026 — Thursday Morning",
+      "Prior Sleep" : 27000,
+      "Resting HR (bpm)" : 50,
+      "Sensor & Recovery Notes" : "Strong overnight vagal rebound after Zone 2 ergometer flush and early magnesium.",
+      "Training Prescription" : "Green — Push Heavy Top Set"
+    },
+    "pinned" : false,
+    "shortID" : "F3SXKY",
+    "title" : "Dec 3, 2026 — Thursday Morning",
+    "updatedAt" : "2026-12-03T07:15:00Z",
+    "url" : "curio:\/\/document?id=F3SXKY",
+    "uuid" : "3D55D3D9-E812-459F-8B49-6ACED120281A"
+  },
+  {
+    "collection" : "Daily Biometric Readiness",
+    "fields" : {
+      "Active Energy (kcal)" : 420,
+      "Autonomic Zone" : "Sympathetic Strain",
+      "Cumulative Steps" : 6120,
+      "Date" : "2026-12-02T07:15:00Z",
+      "HRV (SDNN ms)" : 38.600000000000001,
+      "Log Label" : "Dec 2, 2026 — Wednesday Morning",
+      "Prior Sleep" : 20700,
+      "Resting HR (bpm)" : 59,
+      "Sensor & Recovery Notes" : "Late flight arrival + barometric front; Watch flagged elevated overnight RHR. Switched to band rehab only.",
+      "Training Prescription" : "Orange — Mobility & Rehab Only"
+    },
+    "pinned" : false,
+    "shortID" : "C7NZDL",
+    "title" : "Dec 2, 2026 — Wednesday Morning",
+    "updatedAt" : "2026-12-02T07:15:00Z",
+    "url" : "curio:\/\/document?id=C7NZDL",
+    "uuid" : "BC449C5F-C172-4285-B16A-D3CB67801631"
+  },
+  {
+    "collection" : "Daily Biometric Readiness",
+    "fields" : {
+      "Active Energy (kcal)" : 735,
+      "Autonomic Zone" : "Peak Parasympathetic",
+      "Cumulative Steps" : 10890,
+      "Date" : "2026-12-01T07:15:00Z",
+      "HRV (SDNN ms)" : 63.5,
+      "Log Label" : "Dec 1, 2026 — Tuesday Morning",
+      "Prior Sleep" : 26400,
+      "Resting HR (bpm)" : 51,
+      "Sensor & Recovery Notes" : "Consistent 22:15 lights-out; clean respiratory rate (13.8 br\/min). Heavy kettlebell hinge session.",
+      "Training Prescription" : "Green — Push Heavy Top Set"
+    },
+    "pinned" : false,
+    "shortID" : "LKMKBQ",
+    "title" : "Dec 1, 2026 — Tuesday Morning",
+    "updatedAt" : "2026-12-01T07:15:00Z",
+    "url" : "curio:\/\/document?id=LKMKBQ",
+    "uuid" : "B2258F38-5A2C-4AE3-9EFB-25E74C251A93"
+  },
+  {
+    "collection" : "Daily Biometric Readiness",
+    "fields" : {
+      "Active Energy (kcal)" : 650,
+      "Autonomic Zone" : "Baseline Balanced",
+      "Cumulative Steps" : 9540,
+      "Date" : "2026-11-30T07:15:00Z",
+      "HRV (SDNN ms)" : 54.200000000000003,
+      "Log Label" : "Nov 30, 2026 — Monday Morning",
+      "Prior Sleep" : 25800,
+      "Resting HR (bpm)" : 53,
+      "Sensor & Recovery Notes" : "Steady baseline morning; kept incline dumbbell press at controlled RPE 8 hypertrophy volume.",
+      "Training Prescription" : "Yellow — Moderate Hypertrophy"
+    },
+    "pinned" : false,
+    "shortID" : "A4SM96",
+    "title" : "Nov 30, 2026 — Monday Morning",
+    "updatedAt" : "2026-11-30T07:15:00Z",
+    "url" : "curio:\/\/document?id=A4SM96",
+    "uuid" : "89AC3FD6-1C59-40A9-93BD-90B567DE52A5"
+  },
+  {
+    "collection" : "Daily Biometric Readiness",
+    "fields" : {
+      "Active Energy (kcal)" : 912.5,
+      "Autonomic Zone" : "Peak Parasympathetic",
+      "Cumulative Steps" : 13840,
+      "Date" : "2026-11-29T07:15:00Z",
+      "HRV (SDNN ms)" : 76.400000000000006,
+      "Log Label" : "Nov 29, 2026 — Sunday Morning",
+      "Prior Sleep" : 30600,
+      "Resting HR (bpm)" : 47,
+      "Sensor & Recovery Notes" : "12-day peak HRV reading after 8h 30m uninterrupted sleep and long coastal trail walk.",
+      "Training Prescription" : "Green — Push Heavy Top Set"
+    },
+    "pinned" : true,
+    "shortID" : "EHFSYV",
+    "title" : "Nov 29, 2026 — Sunday Morning",
+    "updatedAt" : "2026-11-29T07:15:00Z",
+    "url" : "curio:\/\/document?id=EHFSYV",
+    "uuid" : "570790E7-2B08-44B0-BED3-437844BCEAA9"
+  },
+  {
+    "collection" : "Daily Biometric Readiness",
+    "fields" : {
+      "Active Energy (kcal)" : 698,
+      "Autonomic Zone" : "Baseline Balanced",
+      "Cumulative Steps" : 10410,
+      "Date" : "2026-11-28T07:15:00Z",
+      "HRV (SDNN ms)" : 58.899999999999999,
+      "Log Label" : "Nov 28, 2026 — Saturday Morning",
+      "Prior Sleep" : 24600,
+      "Resting HR (bpm)" : 52,
+      "Sensor & Recovery Notes" : "Just under 7h sleep floor; held clean & front-rack complexes to crisp technical triples.",
+      "Training Prescription" : "Yellow — Moderate Hypertrophy"
+    },
+    "pinned" : false,
+    "shortID" : "GA3Q85",
+    "title" : "Nov 28, 2026 — Saturday Morning",
+    "updatedAt" : "2026-11-28T07:15:00Z",
+    "url" : "curio:\/\/document?id=GA3Q85",
+    "uuid" : "99053BE7-A39B-46BE-A14F-1C3C52063010"
+  },
+  {
+    "collection" : "Daily Biometric Readiness",
+    "fields" : {
+      "Active Energy (kcal)" : 388,
+      "Autonomic Zone" : "Sympathetic Strain",
+      "Cumulative Steps" : 5420,
+      "Date" : "2026-11-27T07:15:00Z",
+      "HRV (SDNN ms)" : 34.5,
+      "Log Label" : "Nov 27, 2026 — Friday Morning",
+      "Prior Sleep" : 19800,
+      "Resting HR (bpm)" : 61,
+      "Sensor & Recovery Notes" : "Sharp 8 hPa cold-front pressure drop + sleep debt preceded afternoon visual aura flare.",
+      "Training Prescription" : "Orange — Mobility & Rehab Only"
+    },
+    "pinned" : false,
+    "shortID" : "F57ZJT",
+    "title" : "Nov 27, 2026 — Friday Morning",
+    "updatedAt" : "2026-11-27T07:15:00Z",
+    "url" : "curio:\/\/document?id=F57ZJT",
+    "uuid" : "CCAF9F91-CB4E-454B-A9E3-EA55EFF68A82"
+  },
+  {
+    "collection" : "Daily Biometric Readiness",
+    "fields" : {
+      "Active Energy (kcal)" : 590.5,
+      "Autonomic Zone" : "Baseline Balanced",
+      "Cumulative Steps" : 8760,
+      "Date" : "2026-11-26T07:15:00Z",
+      "HRV (SDNN ms)" : 49.799999999999997,
+      "Log Label" : "Nov 26, 2026 — Thursday Morning",
+      "Prior Sleep" : 25500,
+      "Resting HR (bpm)" : 55,
+      "Sensor & Recovery Notes" : "Mild residual muscular fatigue; ran controlled 2,000m aerobic ergometer intervals.",
+      "Training Prescription" : "Yellow — Moderate Hypertrophy"
+    },
+    "pinned" : false,
+    "shortID" : "CWWXVN",
+    "title" : "Nov 26, 2026 — Thursday Morning",
+    "updatedAt" : "2026-11-26T07:15:00Z",
+    "url" : "curio:\/\/document?id=CWWXVN",
+    "uuid" : "7BDB9A6E-042C-42D5-8A19-1D1DA5656B04"
+  },
+  {
+    "collection" : "Daily Biometric Readiness",
+    "fields" : {
+      "Active Energy (kcal)" : 818,
+      "Autonomic Zone" : "Peak Parasympathetic",
+      "Cumulative Steps" : 12150,
+      "Date" : "2026-11-25T07:15:00Z",
+      "HRV (SDNN ms)" : 68.400000000000006,
+      "Log Label" : "Nov 25, 2026 — Wednesday Morning",
+      "Prior Sleep" : 27900,
+      "Resting HR (bpm)" : 49,
+      "Sensor & Recovery Notes" : "High parasympathetic tone; completed paused barbell squat sets with zero patellar irritation.",
+      "Training Prescription" : "Green — Push Heavy Top Set"
+    },
+    "pinned" : false,
+    "shortID" : "G64JTE",
+    "title" : "Nov 25, 2026 — Wednesday Morning",
+    "updatedAt" : "2026-11-25T07:15:00Z",
+    "url" : "curio:\/\/document?id=G64JTE",
+    "uuid" : "98C40C7E-9400-46D4-8230-C7C3195D8C25"
+  },
+  {
+    "collection" : "Daily Biometric Readiness",
+    "fields" : {
+      "Active Energy (kcal)" : 534,
+      "Autonomic Zone" : "Baseline Balanced",
+      "Cumulative Steps" : 7890,
+      "Date" : "2026-11-24T07:15:00Z",
+      "HRV (SDNN ms)" : 45.600000000000001,
+      "Log Label" : "Nov 24, 2026 — Tuesday Morning",
+      "Prior Sleep" : 23400,
+      "Resting HR (bpm)" : 57,
+      "Sensor & Recovery Notes" : "Slightly fragmented REM stage; kept track repeats below lactate threshold.",
+      "Training Prescription" : "Yellow — Moderate Hypertrophy"
+    },
+    "pinned" : false,
+    "shortID" : "LAGW7D",
+    "title" : "Nov 24, 2026 — Tuesday Morning",
+    "updatedAt" : "2026-11-24T07:15:00Z",
+    "url" : "curio:\/\/document?id=LAGW7D",
+    "uuid" : "7893A199-A981-4A72-AEC7-DAD811AF45FF"
+  },
+  {
+    "collection" : "Daily Biometric Readiness",
+    "fields" : {
+      "Active Energy (kcal)" : 772,
+      "Autonomic Zone" : "Peak Parasympathetic",
+      "Cumulative Steps" : 11320,
+      "Date" : "2026-11-23T07:15:00Z",
+      "HRV (SDNN ms)" : 61.5,
+      "Log Label" : "Nov 23, 2026 — Monday Morning",
+      "Prior Sleep" : 26700,
+      "Resting HR (bpm)" : 50,
+      "Sensor & Recovery Notes" : "Solid start to training block; weighted tactical pull-ups felt snappy and pain-free.",
+      "Training Prescription" : "Green — Push Heavy Top Set"
+    },
+    "pinned" : false,
+    "shortID" : "PUQUQ8",
+    "title" : "Nov 23, 2026 — Monday Morning",
+    "updatedAt" : "2026-11-23T07:15:00Z",
+    "url" : "curio:\/\/document?id=PUQUQ8",
+    "uuid" : "B3109128-E84A-4DD3-9757-51C5C1149D65"
+  }
+]

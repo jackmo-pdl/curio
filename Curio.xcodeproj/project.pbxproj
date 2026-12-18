@@ -7,66 +7,131 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		015A0D1522334569E04228EC /* CurioCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5830E46BF2DF124D87C4F0DC /* CurioCore */; };
-		015B888DC228BCE5E4A25D43 /* MobileDocumentViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 351013B3E8005C5168F94807 /* MobileDocumentViews.swift */; };
 		018A3BBDC5D91B23E51A6A2B /* StarterShortcuts in Resources */ = {isa = PBXBuildFile; fileRef = 61D13FA60A443BA3AA20DFC3 /* StarterShortcuts */; };
-		0197BC9ACA4147ED4AE716C4 /* CurioWatchWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 28DFE0F2C2EC1B9DBBABD33E /* CurioWatchWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		07763A63D1005765580B90A5 /* CurioCore in Frameworks */ = {isa = PBXBuildFile; productRef = A9BC93C8E2F7A51D7E0C6CF7 /* CurioCore */; };
+		085B9AAC18A225A6D6BC693E /* LiquidGlassInteractiveControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AC4F4A1DB263280E758B070 /* LiquidGlassInteractiveControls.swift */; };
+		0AD44FFED67A5E76375B9A4D /* CurioCollectionSummaryWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47CA2226716152D85968C67F /* CurioCollectionSummaryWidget.swift */; };
+		0AF8E2DD3B0466B4A79F95CB /* CurioMacWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 3D5851266F47CD51884990DF /* CurioMacWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		0B3385B1655B07523605DF24 /* CurioiOSWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCCFD68D36F40D6A80B82AB0 /* CurioiOSWidgetBundle.swift */; };
 		13DBB6D263C64CC97CDB97AA /* CurioAppIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D4BA12C1484B4499B6175BE /* CurioAppIntents.swift */; };
-		15F0F4C8807F39534A2EBABD /* WatchCollectionDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA008840CE3F9CB03EA172A8 /* WatchCollectionDetailView.swift */; };
+		1749C37DC14FA5EF3477D092 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ABE4735C5A99E72B3F10D7B0 /* Assets.xcassets */; };
+		197E7C4BCC8FD894CAAECBE6 /* ProSecurityAndSyncModals.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D3409948863ABEDC72AB970 /* ProSecurityAndSyncModals.swift */; };
+		1AD2D6B0F1BD41F8E13B0BA0 /* AuditImportingAppBugTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F152A1414F38AD8E5FB8EF34 /* AuditImportingAppBugTests.swift */; };
+		1CF1E21469E0468ADDF690F7 /* CurioVaultStatsWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = D882A2CBF5C1F5DB58D373EE /* CurioVaultStatsWidget.swift */; };
+		208C8EC3EC8181A9C0FF0B0A /* DocumentEditorModal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28DF085F01AF3C89728E4E8A /* DocumentEditorModal.swift */; };
+		209A4949E76CC2D300F4C4D6 /* SettingsAutomationAndGuideTabs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00FEAE9C92E78D8D7F9361D3 /* SettingsAutomationAndGuideTabs.swift */; };
 		24785214B47B97627F44F696 /* CurioAppTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53C7BA63B6C2DF268F29B8B2 /* CurioAppTests.swift */; };
+		2742215F492126932AFA96E0 /* AppIntents.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E5F2AEDCC94A620A82B3D91D /* AppIntents.framework */; };
+		276F086788330A7C2BE36604 /* CurioCore in Frameworks */ = {isa = PBXBuildFile; productRef = FF832CBC7398FB6764C4E4AF /* CurioCore */; };
 		2A88499E68476942442A3762 /* CurioCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5AF135CEF549C4804F000B22 /* CurioCore */; };
+		2B2C037630069717AB000E22 /* CurioTrackpadSwipeRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = F938BF1357F494F268FA2818 /* CurioTrackpadSwipeRow.swift */; };
+		2F3CADF3CB7835F87FF5C3BF /* CurioCore in Frameworks */ = {isa = PBXBuildFile; productRef = FB4F31ED325FA41BFC17BD94 /* CurioCore */; };
+		306245357362AFE39F1374AE /* MobileDocumentEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F5FD976ABDA0DDF362F5FA9 /* MobileDocumentEditorSheet.swift */; };
 		32932A2FB4E5B50452F01CA2 /* CurioAppIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D4BA12C1484B4499B6175BE /* CurioAppIntents.swift */; };
-		39DBA3838C147896BFEF84E0 /* WatchSessionClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9AB87F9E417C04E17C15480 /* WatchSessionClient.swift */; };
-		3C17513B8F7C5DA0FF61871A /* CurioWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 7714BB167908CACAFD2DE849 /* CurioWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		41A9792406D2E07CEB496694 /* WatchWorkflowGridView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9875FA8BFC1440D9E866C2FB /* WatchWorkflowGridView.swift */; };
-		43F1AA65C61BD4C14C0A4EA4 /* WatchAppIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 992DA4B2A0848D0194EBACD9 /* WatchAppIntents.swift */; };
+		35095937020052A8BFE520CF /* CurioWidgetEntitiesAndIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C51609758CEBD8B75BB72EA /* CurioWidgetEntitiesAndIntents.swift */; };
+		36B3682927383216918C83FE /* WebClipShareSheetUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3207BBE0C04DDC08EE3B847 /* WebClipShareSheetUI.swift */; };
+		3F31A9F0137C41CEDB4E5E11 /* CurioVaultStatsWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = D882A2CBF5C1F5DB58D373EE /* CurioVaultStatsWidget.swift */; };
+		42107FE0894E32007BD6FC41 /* CurioAddressMapUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFA1B9AD30B9DD2F7B91A8DB /* CurioAddressMapUI.swift */; };
+		43ED922B69A42DFCD5E127AE /* AuditAPIAppBugTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3135F6A5E55047028A0CE38B /* AuditAPIAppBugTests.swift */; };
+		44B399BDA5B24EA465B1313F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ABE4735C5A99E72B3F10D7B0 /* Assets.xcassets */; };
 		4AE8022BC66D04DA4C11DAB5 /* CameraScannerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = D99F23B657A201AEE4AEDF82 /* CameraScannerSheet.swift */; };
 		4D071988DA7AE883032518EC /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ABE4735C5A99E72B3F10D7B0 /* Assets.xcassets */; };
+		4D75DFA3072A7D9EFC57003B /* CurioGallerySlideshowWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 109710D3DCCEFD475964AE69 /* CurioGallerySlideshowWidget.swift */; };
 		4DA44C25A0B76D36397E9F51 /* MobileSyncAndSettingsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = E24866201CC22ABF57F9CE0D /* MobileSyncAndSettingsViews.swift */; };
 		4DE0713DD9D0B3AE6A71E8CB /* CurioCore in Frameworks */ = {isa = PBXBuildFile; productRef = C2CC3369487A49956C81DDE0 /* CurioCore */; };
+		4E44642ED4E9555E5A5D8A3F /* WebClipsWorkspaceSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB6547FC5A6E6FC3992E0921 /* WebClipsWorkspaceSupport.swift */; };
 		4F017F18C71D6E171D9CAF54 /* MarketingAssetRenderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AED2DC8BD5C9F94FCC10DF25 /* MarketingAssetRenderTests.swift */; };
 		57B156BA78ECBBC553C196DF /* LiquidGlassDesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45EA100B67DCABEDE8A5C126 /* LiquidGlassDesignSystem.swift */; };
 		5893A7CCC63490D2F385D302 /* SnapshotHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BF1CF700D4E212234658073 /* SnapshotHelper.swift */; };
+		58BC7ABD1A43E3908131A052 /* CurioSharedUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A72EAE528B46D5A8A7F2713 /* CurioSharedUI.swift */; };
+		5ADDA5F3127589AD1132796D /* CurioSharedUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A72EAE528B46D5A8A7F2713 /* CurioSharedUI.swift */; };
+		5B4037DA8915FFF3A425C96E /* CurioChartPulseWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0021C569C50E5D3077F04067 /* CurioChartPulseWidget.swift */; };
+		613A63210B07DA30E2027B19 /* CurioMacWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50A680C72A23BD4CD19C8498 /* CurioMacWidgetBundle.swift */; };
+		6191D287D83F809F80B5FE7B /* CurioAddressMapUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFA1B9AD30B9DD2F7B91A8DB /* CurioAddressMapUI.swift */; };
+		623CEAC0B44C0D7DC72920D8 /* MobileDocumentContextMenuViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1E734E5219C72366EE66B18 /* MobileDocumentContextMenuViews.swift */; };
+		6292075746F45B6CC67BFDE6 /* MobileWebClipsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68F83E046549820CEE0189FF /* MobileWebClipsViews.swift */; };
+		644062647472FCC259D2CC0E /* AppIntents.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E5F2AEDCC94A620A82B3D91D /* AppIntents.framework */; };
+		67E3581191C0F0AB211F33A0 /* VaultMediaAndSearchPillViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F2A278D1E74AF4865FB40A6 /* VaultMediaAndSearchPillViews.swift */; };
+		6A3339E67FA3CA070D174AE5 /* FieldDesignerModal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8618FCABCCB07ED7CAF515F1 /* FieldDesignerModal.swift */; };
 		6AD81BD934AAA8FEA21CC51E /* CurioProStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A90B8E1F3A59DE4577665FF1 /* CurioProStore.swift */; };
-		70C67FFAD5AF56BFEC0B7473 /* CurioWatchWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = F62FEEC1061AA04366445E16 /* CurioWatchWidgets.swift */; };
-		73E723F8B9DB81146C058775 /* MobileWatchCompanionSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DD2AC8FA8879E488BBD2154 /* MobileWatchCompanionSettingsView.swift */; };
-		7E3461089DC2853E8C2F8C05 /* IOSWatchSessionBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF3E9E7D8D7377A75447C90A /* IOSWatchSessionBridge.swift */; };
+		6BA760826901A731672788B9 /* MacWidgetWorkspaceSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF04DB4FBE4E92911BFCA030 /* MacWidgetWorkspaceSupport.swift */; };
+		70CF07737D3074313E56C66A /* CurioExtendedEntitiesAndFindIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01A4F0637E853B9C8D3B07AC /* CurioExtendedEntitiesAndFindIntents.swift */; };
+		71027661746082881E525709 /* CurioWidgetEntitiesAndIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C51609758CEBD8B75BB72EA /* CurioWidgetEntitiesAndIntents.swift */; };
+		71204083435C1EADDCDC1E46 /* WebClipPreprocessor.js in Resources */ = {isa = PBXBuildFile; fileRef = 838E0AE59F0B446FE8B4719C /* WebClipPreprocessor.js */; };
+		735671272F3931C95E1D4B16 /* InlineWorkspaceModesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50D9023CFDF317D9BE97A2BF /* InlineWorkspaceModesView.swift */; };
+		75F58CD17A9BBCC5205F0FE6 /* CurioiOSAppTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01B6AEE58E97112C0430F1E0 /* CurioiOSAppTests.swift */; };
+		7E0FF4F6A1328EF95D2DF83E /* CurioCore in Frameworks */ = {isa = PBXBuildFile; productRef = 4A0E5500E5AB40D0E331D8DB /* CurioCore */; };
 		832784D91E566357F45D01BA /* CurioCore in Frameworks */ = {isa = PBXBuildFile; productRef = 19EBE655C01CC3D1E9D9C5E0 /* CurioCore */; };
-		872EFC0935D0D68D28046264 /* ModalsAndSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CE9E9CFF26117AA18179F1B /* ModalsAndSheets.swift */; };
+		86E58B3D29463A838079D83D /* MobileSchemaAndListsSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0C089BD152FA218631892B6 /* MobileSchemaAndListsSheets.swift */; };
+		8AA8FF906B0B88A57B0749A0 /* FormulaWebImageAndRecipesModals.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B9D11C5890ABCE76EEDCF57 /* FormulaWebImageAndRecipesModals.swift */; };
+		8BE155DFE3684B28F0728C54 /* CurioControlWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86E3132238632FFCFAA8E42E /* CurioControlWidgets.swift */; };
+		90C20C5A274473F859171865 /* WorkspaceStoreOperationsAndSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4ACA3BE4955D2CB417D87A8 /* WorkspaceStoreOperationsAndSync.swift */; };
+		93ADA65BB2793F030F2C606F /* CurioiOSShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4DFD7AF9D3FCD663AB5986C9 /* CurioiOSShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		984AA1249CDDFE38A4492C5D /* CurioMacShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB64AC09895054666CB39FD2 /* CurioMacShareViewController.swift */; };
+		988E5FB1562C27282DC4A4F6 /* LiquidGlassFormsAndScroll.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C712A7DABC96E5EB5536264 /* LiquidGlassFormsAndScroll.swift */; };
+		9917414B30F493296F9C8F88 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = E9623BA80D7F84920D64DFB2 /* PrivacyInfo.xcprivacy */; };
+		9E363C55D8224B3F629A6B01 /* MobileDocumentDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6FC3B5F8CCDD0095A194B13 /* MobileDocumentDetailView.swift */; };
+		9E501EF554A4D1998D53AC2C /* MobileWidgetAndQuickActionSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1483F02493CB9CF17D45C3 /* MobileWidgetAndQuickActionSupport.swift */; };
+		9FCEBE65933C48F85FD80A36 /* WebClipShareSheetUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3207BBE0C04DDC08EE3B847 /* WebClipShareSheetUI.swift */; };
+		A07336A8328EB29E0E3E292D /* CurioControlWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86E3132238632FFCFAA8E42E /* CurioControlWidgets.swift */; };
+		A0C4FB0FCBDDE32C106BB256 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = E9623BA80D7F84920D64DFB2 /* PrivacyInfo.xcprivacy */; };
+		A2CAE586F1699A4FF5AE5703 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = E9623BA80D7F84920D64DFB2 /* PrivacyInfo.xcprivacy */; };
+		A6BC44A71848290CA0C3DC4B /* CurioWidgetEntitiesAndIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C51609758CEBD8B75BB72EA /* CurioWidgetEntitiesAndIntents.swift */; };
 		A77C8DDF16C27749173FD452 /* MobileWorkspaceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B0C74D481769DB4D14D025E /* MobileWorkspaceStore.swift */; };
-		AB7DCD05DE12598DC306BF5B /* LocalDataBridgeServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB746AB0901BD8A638BC1C47 /* LocalDataBridgeServer.swift */; };
+		B047D33D11B41E5A7F92E181 /* CurioCollectionSummaryWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47CA2226716152D85968C67F /* CurioCollectionSummaryWidget.swift */; };
+		B10DDEABFBC48570B7C6B9F6 /* CurioiOSWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E678F65333050784500FD74E /* CurioiOSWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		B2A270762F854CE42F198A8E /* CollectionChartsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E73EE17770AF3134BCC82BAB /* CollectionChartsView.swift */; };
 		B2B4BFB01F43B7257EB3AA54 /* MainWorkspaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9993B994C03743030BFBE02F /* MainWorkspaceView.swift */; };
 		B2E2902782075A8479FC9C08 /* CurioUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69F0BBAA2C18B3B9068E385C /* CurioUITests.swift */; };
+		B30768B1937A549624FCF490 /* CurioExtendedEntitiesAndFindIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01A4F0637E853B9C8D3B07AC /* CurioExtendedEntitiesAndFindIntents.swift */; };
 		B4FBDD8D1FF74FA97137EC1A /* CurioiOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80E3DA01453B5A7A00928288 /* CurioiOSApp.swift */; };
+		B5AC28029785DFDD7A612DFE /* LegacyDataBridgeHarness.swift in Sources */ = {isa = PBXBuildFile; fileRef = 912228B47B55D49E86304511 /* LegacyDataBridgeHarness.swift */; };
+		B72C5D6D7F7958C8C5DF62B4 /* AppIntents.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E5F2AEDCC94A620A82B3D91D /* AppIntents.framework */; };
+		BA1FB68AD071C626401B4784 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = E9623BA80D7F84920D64DFB2 /* PrivacyInfo.xcprivacy */; };
+		BA9BA334D2F696C7CDF4269D /* CurioiOSShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E426C622BD30440AF1A8B221 /* CurioiOSShareViewController.swift */; };
 		BB6E087F191E9E593BBF1722 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = E9623BA80D7F84920D64DFB2 /* PrivacyInfo.xcprivacy */; };
+		C076B9E10F91BEEFB06831A7 /* AuditAppleShortcutsAppBugTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FD822E998F045DD82685A8D /* AuditAppleShortcutsAppBugTests.swift */; };
 		C2A380A41797D309D1426444 /* StarterShortcuts in Resources */ = {isa = PBXBuildFile; fileRef = 61D13FA60A443BA3AA20DFC3 /* StarterShortcuts */; };
+		C45D8D22C920FB9C012E5AF4 /* MainWorkspaceSubviews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 564260E4551568D3F24BD75A /* MainWorkspaceSubviews.swift */; };
 		C762E53039A404C85916AACB /* CurioApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CE1CF490AD261B81030536D /* CurioApp.swift */; };
-		D2C183882C3457154C2DB774 /* WatchHealthMappingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EE6E19EBFB664D8A9424261 /* WatchHealthMappingView.swift */; };
+		C7E7DD489D96269D8BEC3062 /* CurioPinnedItemsWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC5B2C5B5785A3E1128573D4 /* CurioPinnedItemsWidget.swift */; };
+		C828A9D5E5526A974E605568 /* AppIntents.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E5F2AEDCC94A620A82B3D91D /* AppIntents.framework */; };
+		C8E5D4D227F2276B88B72B9F /* CurioDocumentValueAndNavigationIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA87698C35E027FEFC5FF462 /* CurioDocumentValueAndNavigationIntents.swift */; };
+		C955112C2A202AA6EE25ECEF /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = E9623BA80D7F84920D64DFB2 /* PrivacyInfo.xcprivacy */; };
+		CB7E5CBB562CD776A49502E2 /* WebClipPreprocessor.js in Resources */ = {isa = PBXBuildFile; fileRef = 838E0AE59F0B446FE8B4719C /* WebClipPreprocessor.js */; };
+		CF87B39F9056D6878747BA4E /* CurioPinnedItemsWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC5B2C5B5785A3E1128573D4 /* CurioPinnedItemsWidget.swift */; };
+		D19763FF831EE212A3262496 /* CurioChartPulseWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0021C569C50E5D3077F04067 /* CurioChartPulseWidget.swift */; };
+		D26F8BFACF052D5EADB9CD1F /* CurioWidgetEntitiesAndIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C51609758CEBD8B75BB72EA /* CurioWidgetEntitiesAndIntents.swift */; };
 		D30314333FE532A9142FCADE /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ABE4735C5A99E72B3F10D7B0 /* Assets.xcassets */; };
-		D3445B5728402C632E652A7F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ABE4735C5A99E72B3F10D7B0 /* Assets.xcassets */; };
-		D6C83DB043B4343AF35C5933 /* WatchPairingAndSyncView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBD84171C79E6FBFAA56586E /* WatchPairingAndSyncView.swift */; };
+		D54B0B339DD5A4B05F022EA4 /* AppIntents.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E5F2AEDCC94A620A82B3D91D /* AppIntents.framework */; };
+		D695E952E32EAF411D34F7F1 /* MobileFormulaWebImageAndRecipesSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C28FD70ADDECC4BA2F88004 /* MobileFormulaWebImageAndRecipesSheets.swift */; };
 		D734A3D8EEF780FA69272684 /* DocumentInspectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E81A882DD46434A8664B2570 /* DocumentInspectorView.swift */; };
-		D99C964BEF3BDD85D5272237 /* WatchStopwatchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08BAD63732176EB38CAAFB8B /* WatchStopwatchView.swift */; };
-		DA49DA724AC5438702EBD75A /* CurioCore in Frameworks */ = {isa = PBXBuildFile; productRef = 1D9CEA98D2EC51E01FBDAB83 /* CurioCore */; };
+		D7EA2C9D47D37EA4FEA992B5 /* CurioDocumentValueAndNavigationIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA87698C35E027FEFC5FF462 /* CurioDocumentValueAndNavigationIntents.swift */; };
+		DA6959BB55D9FA684E06B112 /* CollectionChartBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D60DF597A5CCE1CB6F02DC5 /* CollectionChartBuilder.swift */; };
+		DC7ABBAFB6C96B301A7B1A6B /* CollectionAndSidebarModals.swift in Sources */ = {isa = PBXBuildFile; fileRef = 875EF217C093BB225B14D7D7 /* CollectionAndSidebarModals.swift */; };
 		DCAEE2E90DF43F67ECF128F9 /* CurioAppEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CB781F0A5CA57FFD5791D7B /* CurioAppEnvironment.swift */; };
-		DCBBDCC4DBE4E18375346126 /* WatchHealthAndSensorService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B61AC2173E712F1B55BF7AE9 /* WatchHealthAndSensorService.swift */; };
 		DF61E7C505533067B638E672 /* CurioProStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A90B8E1F3A59DE4577665FF1 /* CurioProStore.swift */; };
+		DFEEF561D1789CD17B0D9C46 /* ExplorerAndListsModals.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD68B8BD34FEA8F6F956215B /* ExplorerAndListsModals.swift */; };
+		E009CB09A4E606E3B8CF8057 /* MobileExplorerAndChartsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1610720A526B57780823D88B /* MobileExplorerAndChartsSheet.swift */; };
 		E37D0D5A4011773A7DAC30D0 /* WorkspaceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDAC3BD45A93E3C3B1C9957F /* WorkspaceStore.swift */; };
-		E8E9669BF5542321A9261147 /* WatchRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B5665BC3B298B78A01AAEAC /* WatchRootView.swift */; };
-		E971AFA556D7A5600B7B98FC /* CurioWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9190282D112B309DD138E025 /* CurioWatchApp.swift */; };
-		F9D68FC160D169552AF21834 /* WatchDocumentDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAA4CC9A2399A64864F95695 /* WatchDocumentDetailView.swift */; };
+		E453B685B44856FB61F3E32B /* SettingsModalSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CC999EC27BB2994653D8158 /* SettingsModalSheet.swift */; };
+		E6521547DD01A9290CA2381D /* CurioGallerySlideshowWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 109710D3DCCEFD475964AE69 /* CurioGallerySlideshowWidget.swift */; };
+		E8ADC804A579FAD31F324D57 /* CurioCore in Frameworks */ = {isa = PBXBuildFile; productRef = 129E90AC02C727A5908DF454 /* CurioCore */; };
+		EDB797FB75AC44654591E024 /* MobileSettingsDetailViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 155D1CA96B407F64DE1E3E7C /* MobileSettingsDetailViews.swift */; };
+		F113E19A2AC381A5F737B428 /* CurioShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 9E71E09720A7F4B3A0480F8D /* CurioShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		F12A14D7648586AF5D009176 /* WebClipsWorkspaceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1DCA55B265325D92BE52E6 /* WebClipsWorkspaceTests.swift */; };
+		F32F939079CB29F9BC13C8A5 /* AppIntents.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E5F2AEDCC94A620A82B3D91D /* AppIntents.framework */; };
 		FB31D8C34ABDE2FC145A1053 /* CurioiOSRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1C664369BAE96997EE7BB20 /* CurioiOSRootView.swift */; };
-		FC9EFBA168397082663C9CFB /* WatchWorkspaceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21E9C1A17861FD46B3ED6557 /* WatchWorkspaceStore.swift */; };
+		FB7C800FA1E58698778FA89A /* MobilePinnedAndNewCollectionViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14F525C8483F7153CC3E5E73 /* MobilePinnedAndNewCollectionViews.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
-		0C7519F0F95EB67EAFCC39CB /* PBXContainerItemProxy */ = {
+		0A54538172C88B105AAB7782 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 25C043CDD8C665808683687E /* Project object */;
 			proxyType = 1;
-			remoteGlobalIDString = AA635040920BA4DD5F772183;
-			remoteInfo = CurioWatch;
+			remoteGlobalIDString = 77443A715BDCCE3E7E0AFA79;
+			remoteInfo = CurioiOSWidgets;
 		};
 		2927ED9D57B144EC9669E575 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -75,12 +140,33 @@
 			remoteGlobalIDString = C5132F2E840823493746577F;
 			remoteInfo = CurioiOS;
 		};
-		B4A5F6F4B4CFD9DEB4FA70D6 /* PBXContainerItemProxy */ = {
+		5B0DD546EF0FAC73872B3F6C /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 25C043CDD8C665808683687E /* Project object */;
 			proxyType = 1;
-			remoteGlobalIDString = 813068BA5C9FF54F3D844C67;
-			remoteInfo = CurioWatchWidgets;
+			remoteGlobalIDString = 53EE4C953B51FBA92CF968BA;
+			remoteInfo = CurioiOSShareExtension;
+		};
+		5CAB0AAEA6BA02352939370A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 25C043CDD8C665808683687E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 622FE91D7D9DD45789525FB3;
+			remoteInfo = CurioShareExtension;
+		};
+		5ED4C7E65BE92F14C4892A74 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 25C043CDD8C665808683687E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F9DFEDF278502588CE241F8B;
+			remoteInfo = CurioMacWidgets;
+		};
+		6DD162681FD5CAB7A2EE3DD1 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 25C043CDD8C665808683687E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C5132F2E840823493746577F;
+			remoteInfo = CurioiOS;
 		};
 		BE8BDEADEE70EF262DA43663 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -92,100 +178,134 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
-		47CBBF18D1C829CB46C0BBA9 /* Embed Foundation Extensions */ = {
+		0E487E12FDB2ECE09CFDB16F /* Embed Foundation Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
 			dstPath = "";
 			dstSubfolderSpec = 13;
 			files = (
-				0197BC9ACA4147ED4AE716C4 /* CurioWatchWidgets.appex in Embed Foundation Extensions */,
+				93ADA65BB2793F030F2C606F /* CurioiOSShareExtension.appex in Embed Foundation Extensions */,
+				B10DDEABFBC48570B7C6B9F6 /* CurioiOSWidgets.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		8F7F0705A5ADA50D4C1351ED /* Embed Watch Content */ = {
+		160F8B5870DFE576E9240C23 /* Embed Foundation Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
-			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
-			dstSubfolderSpec = 16;
+			dstPath = "";
+			dstSubfolderSpec = 13;
 			files = (
-				3C17513B8F7C5DA0FF61871A /* CurioWatch.app in Embed Watch Content */,
+				F113E19A2AC381A5F737B428 /* CurioShareExtension.appex in Embed Foundation Extensions */,
+				0AF8E2DD3B0466B4A79F95CB /* CurioMacWidgets.appex in Embed Foundation Extensions */,
 			);
-			name = "Embed Watch Content";
+			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		0859E65679946CAF96EA6762 /* Curio.storekit */ = {isa = PBXFileReference; lastKnownFileType = text; path = Curio.storekit; sourceTree = "<group>"; };
-		08BAD63732176EB38CAAFB8B /* WatchStopwatchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchStopwatchView.swift; sourceTree = "<group>"; };
+		0021C569C50E5D3077F04067 /* CurioChartPulseWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioChartPulseWidget.swift; sourceTree = "<group>"; };
+		00FEAE9C92E78D8D7F9361D3 /* SettingsAutomationAndGuideTabs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsAutomationAndGuideTabs.swift; sourceTree = "<group>"; };
+		01A4F0637E853B9C8D3B07AC /* CurioExtendedEntitiesAndFindIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioExtendedEntitiesAndFindIntents.swift; sourceTree = "<group>"; };
+		01B6AEE58E97112C0430F1E0 /* CurioiOSAppTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioiOSAppTests.swift; sourceTree = "<group>"; };
+		044AD02C6C84BCE9EF72E542 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		0859E65679946CAF96EA6762 /* Curio.storekit */ = {isa = PBXFileReference; path = Curio.storekit; sourceTree = "<group>"; };
+		0920FB39D2551864B1D4021D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		109710D3DCCEFD475964AE69 /* CurioGallerySlideshowWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioGallerySlideshowWidget.swift; sourceTree = "<group>"; };
+		14F525C8483F7153CC3E5E73 /* MobilePinnedAndNewCollectionViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobilePinnedAndNewCollectionViews.swift; sourceTree = "<group>"; };
+		155D1CA96B407F64DE1E3E7C /* MobileSettingsDetailViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileSettingsDetailViews.swift; sourceTree = "<group>"; };
+		1610720A526B57780823D88B /* MobileExplorerAndChartsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileExplorerAndChartsSheet.swift; sourceTree = "<group>"; };
+		1D70EFA7F78FA092F47A2388 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		1E052103A87F5F08AC0CB880 /* Curio.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Curio.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		1F870254C55F30DB4ABEFB3C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
-		21E9C1A17861FD46B3ED6557 /* WatchWorkspaceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchWorkspaceStore.swift; sourceTree = "<group>"; };
-		28DFE0F2C2EC1B9DBBABD33E /* CurioWatchWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CurioWatchWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		2B5665BC3B298B78A01AAEAC /* WatchRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchRootView.swift; sourceTree = "<group>"; };
-		351013B3E8005C5168F94807 /* MobileDocumentViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileDocumentViews.swift; sourceTree = "<group>"; };
+		28DF085F01AF3C89728E4E8A /* DocumentEditorModal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentEditorModal.swift; sourceTree = "<group>"; };
+		3135F6A5E55047028A0CE38B /* AuditAPIAppBugTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuditAPIAppBugTests.swift; sourceTree = "<group>"; };
+		33809EBC018125F10D4B2F2A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		3C28FD70ADDECC4BA2F88004 /* MobileFormulaWebImageAndRecipesSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileFormulaWebImageAndRecipesSheets.swift; sourceTree = "<group>"; };
 		3CB781F0A5CA57FFD5791D7B /* CurioAppEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioAppEnvironment.swift; sourceTree = "<group>"; };
+		3CC999EC27BB2994653D8158 /* SettingsModalSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsModalSheet.swift; sourceTree = "<group>"; };
+		3D5851266F47CD51884990DF /* CurioMacWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CurioMacWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		45EA100B67DCABEDE8A5C126 /* LiquidGlassDesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiquidGlassDesignSystem.swift; sourceTree = "<group>"; };
+		47CA2226716152D85968C67F /* CurioCollectionSummaryWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioCollectionSummaryWidget.swift; sourceTree = "<group>"; };
+		4C51609758CEBD8B75BB72EA /* CurioWidgetEntitiesAndIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioWidgetEntitiesAndIntents.swift; sourceTree = "<group>"; };
+		4DFD7AF9D3FCD663AB5986C9 /* CurioiOSShareExtension.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = CurioiOSShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		4F5FD976ABDA0DDF362F5FA9 /* MobileDocumentEditorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileDocumentEditorSheet.swift; sourceTree = "<group>"; };
+		50A680C72A23BD4CD19C8498 /* CurioMacWidgetBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioMacWidgetBundle.swift; sourceTree = "<group>"; };
+		50D9023CFDF317D9BE97A2BF /* InlineWorkspaceModesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InlineWorkspaceModesView.swift; sourceTree = "<group>"; };
 		53C7BA63B6C2DF268F29B8B2 /* CurioAppTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioAppTests.swift; sourceTree = "<group>"; };
 		548AFDB88EFA6586E7037998 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		564260E4551568D3F24BD75A /* MainWorkspaceSubviews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainWorkspaceSubviews.swift; sourceTree = "<group>"; };
+		5A1483F02493CB9CF17D45C3 /* MobileWidgetAndQuickActionSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileWidgetAndQuickActionSupport.swift; sourceTree = "<group>"; };
 		5CE1CF490AD261B81030536D /* CurioApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioApp.swift; sourceTree = "<group>"; };
 		5E66BE3177A641B583B823D9 /* CurioUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = CurioUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		61D13FA60A443BA3AA20DFC3 /* StarterShortcuts */ = {isa = PBXFileReference; lastKnownFileType = folder; name = StarterShortcuts; path = Curio/Resources/StarterShortcuts; sourceTree = SOURCE_ROOT; };
+		68F83E046549820CEE0189FF /* MobileWebClipsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileWebClipsViews.swift; sourceTree = "<group>"; };
 		69F0BBAA2C18B3B9068E385C /* CurioUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioUITests.swift; sourceTree = "<group>"; };
+		6AC4F4A1DB263280E758B070 /* LiquidGlassInteractiveControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiquidGlassInteractiveControls.swift; sourceTree = "<group>"; };
 		6B0C74D481769DB4D14D025E /* MobileWorkspaceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileWorkspaceStore.swift; sourceTree = "<group>"; };
 		6D4BA12C1484B4499B6175BE /* CurioAppIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioAppIntents.swift; sourceTree = "<group>"; };
-		7714BB167908CACAFD2DE849 /* CurioWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CurioWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		7CE9E9CFF26117AA18179F1B /* ModalsAndSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModalsAndSheets.swift; sourceTree = "<group>"; };
-		7DD2AC8FA8879E488BBD2154 /* MobileWatchCompanionSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileWatchCompanionSettingsView.swift; sourceTree = "<group>"; };
-		7E65F470744F4E4B95949173 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		6F2A278D1E74AF4865FB40A6 /* VaultMediaAndSearchPillViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultMediaAndSearchPillViews.swift; sourceTree = "<group>"; };
+		7A72EAE528B46D5A8A7F2713 /* CurioSharedUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioSharedUI.swift; sourceTree = "<group>"; };
+		7B9D11C5890ABCE76EEDCF57 /* FormulaWebImageAndRecipesModals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormulaWebImageAndRecipesModals.swift; sourceTree = "<group>"; };
+		7FD822E998F045DD82685A8D /* AuditAppleShortcutsAppBugTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuditAppleShortcutsAppBugTests.swift; sourceTree = "<group>"; };
 		80E3DA01453B5A7A00928288 /* CurioiOSApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioiOSApp.swift; sourceTree = "<group>"; };
+		838E0AE59F0B446FE8B4719C /* WebClipPreprocessor.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = WebClipPreprocessor.js; sourceTree = "<group>"; };
 		8462F5CE86E88D4E66A052E4 /* CurioTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CurioTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		8618FCABCCB07ED7CAF515F1 /* FieldDesignerModal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FieldDesignerModal.swift; sourceTree = "<group>"; };
+		86E3132238632FFCFAA8E42E /* CurioControlWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioControlWidgets.swift; sourceTree = "<group>"; };
+		875EF217C093BB225B14D7D7 /* CollectionAndSidebarModals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollectionAndSidebarModals.swift; sourceTree = "<group>"; };
+		885669FBE81F88D7A2BF53FD /* CurioiOSTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = CurioiOSTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		8A1DCA55B265325D92BE52E6 /* WebClipsWorkspaceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebClipsWorkspaceTests.swift; sourceTree = "<group>"; };
 		8BF1CF700D4E212234658073 /* SnapshotHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapshotHelper.swift; sourceTree = "<group>"; };
-		8EE6E19EBFB664D8A9424261 /* WatchHealthMappingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchHealthMappingView.swift; sourceTree = "<group>"; };
-		9190282D112B309DD138E025 /* CurioWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioWatchApp.swift; sourceTree = "<group>"; };
-		9875FA8BFC1440D9E866C2FB /* WatchWorkflowGridView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchWorkflowGridView.swift; sourceTree = "<group>"; };
+		8D60DF597A5CCE1CB6F02DC5 /* CollectionChartBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollectionChartBuilder.swift; sourceTree = "<group>"; };
+		912228B47B55D49E86304511 /* LegacyDataBridgeHarness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegacyDataBridgeHarness.swift; sourceTree = "<group>"; };
 		98DB941AC5B0092E9919D836 /* CurioAppStore.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = CurioAppStore.entitlements; sourceTree = "<group>"; };
-		992DA4B2A0848D0194EBACD9 /* WatchAppIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchAppIntents.swift; sourceTree = "<group>"; };
 		9993B994C03743030BFBE02F /* MainWorkspaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainWorkspaceView.swift; sourceTree = "<group>"; };
+		9C712A7DABC96E5EB5536264 /* LiquidGlassFormsAndScroll.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiquidGlassFormsAndScroll.swift; sourceTree = "<group>"; };
+		9D3409948863ABEDC72AB970 /* ProSecurityAndSyncModals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProSecurityAndSyncModals.swift; sourceTree = "<group>"; };
+		9E71E09720A7F4B3A0480F8D /* CurioShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CurioShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A3207BBE0C04DDC08EE3B847 /* WebClipShareSheetUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebClipShareSheetUI.swift; sourceTree = "<group>"; };
+		A4ACA3BE4955D2CB417D87A8 /* WorkspaceStoreOperationsAndSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceStoreOperationsAndSync.swift; sourceTree = "<group>"; };
 		A90B8E1F3A59DE4577665FF1 /* CurioProStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioProStore.swift; sourceTree = "<group>"; };
-		A9AB87F9E417C04E17C15480 /* WatchSessionClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSessionClient.swift; sourceTree = "<group>"; };
+		AB6547FC5A6E6FC3992E0921 /* WebClipsWorkspaceSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebClipsWorkspaceSupport.swift; sourceTree = "<group>"; };
 		AB93F0634061C1E256B3BF9F /* Curio.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Curio.entitlements; sourceTree = "<group>"; };
 		ABE4735C5A99E72B3F10D7B0 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		AED2DC8BD5C9F94FCC10DF25 /* MarketingAssetRenderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketingAssetRenderTests.swift; sourceTree = "<group>"; };
+		B1E734E5219C72366EE66B18 /* MobileDocumentContextMenuViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileDocumentContextMenuViews.swift; sourceTree = "<group>"; };
 		B2DA01A06DDE22D9C671E0B2 /* CurioCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = CurioCore; path = Packages/CurioCore; sourceTree = SOURCE_ROOT; };
-		B3111BB36DF3549C3EF1F7C8 /* CurioiOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; name = CurioiOS.app; path = Curio.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		B61AC2173E712F1B55BF7AE9 /* WatchHealthAndSensorService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchHealthAndSensorService.swift; sourceTree = "<group>"; };
-		BAA4CC9A2399A64864F95695 /* WatchDocumentDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDocumentDetailView.swift; sourceTree = "<group>"; };
+		B3111BB36DF3549C3EF1F7C8 /* CurioiOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = CurioiOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		BF04DB4FBE4E92911BFCA030 /* MacWidgetWorkspaceSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacWidgetWorkspaceSupport.swift; sourceTree = "<group>"; };
+		C0C089BD152FA218631892B6 /* MobileSchemaAndListsSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileSchemaAndListsSheets.swift; sourceTree = "<group>"; };
 		C4E5582FED2820C5A7F0F428 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
-		CA008840CE3F9CB03EA172A8 /* WatchCollectionDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchCollectionDetailView.swift; sourceTree = "<group>"; };
-		CF3E9E7D8D7377A75447C90A /* IOSWatchSessionBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSWatchSessionBridge.swift; sourceTree = "<group>"; };
+		CA87698C35E027FEFC5FF462 /* CurioDocumentValueAndNavigationIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioDocumentValueAndNavigationIntents.swift; sourceTree = "<group>"; };
+		CCCFD68D36F40D6A80B82AB0 /* CurioiOSWidgetBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioiOSWidgetBundle.swift; sourceTree = "<group>"; };
+		CFA1B9AD30B9DD2F7B91A8DB /* CurioAddressMapUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioAddressMapUI.swift; sourceTree = "<group>"; };
+		D882A2CBF5C1F5DB58D373EE /* CurioVaultStatsWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioVaultStatsWidget.swift; sourceTree = "<group>"; };
 		D99F23B657A201AEE4AEDF82 /* CameraScannerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraScannerSheet.swift; sourceTree = "<group>"; };
+		DB64AC09895054666CB39FD2 /* CurioMacShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioMacShareViewController.swift; sourceTree = "<group>"; };
+		DC5B2C5B5785A3E1128573D4 /* CurioPinnedItemsWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioPinnedItemsWidget.swift; sourceTree = "<group>"; };
+		DD68B8BD34FEA8F6F956215B /* ExplorerAndListsModals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExplorerAndListsModals.swift; sourceTree = "<group>"; };
 		E24866201CC22ABF57F9CE0D /* MobileSyncAndSettingsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileSyncAndSettingsViews.swift; sourceTree = "<group>"; };
+		E426C622BD30440AF1A8B221 /* CurioiOSShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioiOSShareViewController.swift; sourceTree = "<group>"; };
+		E5F2AEDCC94A620A82B3D91D /* AppIntents.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppIntents.framework; path = System/Library/Frameworks/AppIntents.framework; sourceTree = SDKROOT; };
+		E678F65333050784500FD74E /* CurioiOSWidgets.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = CurioiOSWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		E6FC3B5F8CCDD0095A194B13 /* MobileDocumentDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileDocumentDetailView.swift; sourceTree = "<group>"; };
 		E73EE17770AF3134BCC82BAB /* CollectionChartsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollectionChartsView.swift; sourceTree = "<group>"; };
 		E81A882DD46434A8664B2570 /* DocumentInspectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentInspectorView.swift; sourceTree = "<group>"; };
-		E9623BA80D7F84920D64DFB2 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		E9623BA80D7F84920D64DFB2 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		F152A1414F38AD8E5FB8EF34 /* AuditImportingAppBugTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuditImportingAppBugTests.swift; sourceTree = "<group>"; };
 		F1C664369BAE96997EE7BB20 /* CurioiOSRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioiOSRootView.swift; sourceTree = "<group>"; };
-		F62FEEC1061AA04366445E16 /* CurioWatchWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioWatchWidgets.swift; sourceTree = "<group>"; };
-		FB746AB0901BD8A638BC1C47 /* LocalDataBridgeServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalDataBridgeServer.swift; sourceTree = "<group>"; };
-		FBD84171C79E6FBFAA56586E /* WatchPairingAndSyncView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchPairingAndSyncView.swift; sourceTree = "<group>"; };
+		F938BF1357F494F268FA2818 /* CurioTrackpadSwipeRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioTrackpadSwipeRow.swift; sourceTree = "<group>"; };
 		FDAC3BD45A93E3C3B1C9957F /* WorkspaceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceStore.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		11BBAA4FFF442C5661052001 /* Frameworks */ = {
+		2993044741E01E4ADBA367F6 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				DA49DA724AC5438702EBD75A /* CurioCore in Frameworks */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		3AD7F9F27CC00FC9A0F148E6 /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				015A0D1522334569E04228EC /* CurioCore in Frameworks */,
+				276F086788330A7C2BE36604 /* CurioCore in Frameworks */,
+				D54B0B339DD5A4B05F022EA4 /* AppIntents.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -197,11 +317,21 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B3CCEDA090156A43F242B01A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7E0FF4F6A1328EF95D2DF83E /* CurioCore in Frameworks */,
+				2742215F492126932AFA96E0 /* AppIntents.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		C6278F4428BC93BD1329E040 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				4DE0713DD9D0B3AE6A71E8CB /* CurioCore in Frameworks */,
+				B72C5D6D7F7958C8C5DF62B4 /* AppIntents.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -210,6 +340,33 @@
 			buildActionMask = 2147483647;
 			files = (
 				2A88499E68476942442A3762 /* CurioCore in Frameworks */,
+				644062647472FCC259D2CC0E /* AppIntents.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D82B4B613BE6ED6E1A2F578E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2F3CADF3CB7835F87FF5C3BF /* CurioCore in Frameworks */,
+				C828A9D5E5526A974E605568 /* AppIntents.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E125E7B0A40B184014F26585 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E8ADC804A579FAD31F324D57 /* CurioCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EB53F9BDFC47AD0CF6FB51FA /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				07763A63D1005765580B90A5 /* CurioCore in Frameworks */,
+				F32F939079CB29F9BC13C8A5 /* AppIntents.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -219,6 +376,7 @@
 		0B65B47BACB3EC3D0BD396A1 /* ViewModels */ = {
 			isa = PBXGroup;
 			children = (
+				5A1483F02493CB9CF17D45C3 /* MobileWidgetAndQuickActionSupport.swift */,
 				6B0C74D481769DB4D14D025E /* MobileWorkspaceStore.swift */,
 			);
 			path = ViewModels;
@@ -227,7 +385,12 @@
 		0B84405E40DD49DE92826CAC /* DesignSystem */ = {
 			isa = PBXGroup;
 			children = (
+				CFA1B9AD30B9DD2F7B91A8DB /* CurioAddressMapUI.swift */,
+				7A72EAE528B46D5A8A7F2713 /* CurioSharedUI.swift */,
+				F938BF1357F494F268FA2818 /* CurioTrackpadSwipeRow.swift */,
 				45EA100B67DCABEDE8A5C126 /* LiquidGlassDesignSystem.swift */,
+				9C712A7DABC96E5EB5536264 /* LiquidGlassFormsAndScroll.swift */,
+				6AC4F4A1DB263280E758B070 /* LiquidGlassInteractiveControls.swift */,
 			);
 			path = DesignSystem;
 			sourceTree = "<group>";
@@ -235,7 +398,9 @@
 		1227851FC14EE768C04F8A88 /* ViewModels */ = {
 			isa = PBXGroup;
 			children = (
+				BF04DB4FBE4E92911BFCA030 /* MacWidgetWorkspaceSupport.swift */,
 				FDAC3BD45A93E3C3B1C9957F /* WorkspaceStore.swift */,
+				A4ACA3BE4955D2CB417D87A8 /* WorkspaceStoreOperationsAndSync.swift */,
 			);
 			path = ViewModels;
 			sourceTree = "<group>";
@@ -245,10 +410,13 @@
 			children = (
 				1E052103A87F5F08AC0CB880 /* Curio.app */,
 				B3111BB36DF3549C3EF1F7C8 /* CurioiOS.app */,
+				4DFD7AF9D3FCD663AB5986C9 /* CurioiOSShareExtension.appex */,
+				885669FBE81F88D7A2BF53FD /* CurioiOSTests.xctest */,
+				E678F65333050784500FD74E /* CurioiOSWidgets.appex */,
+				3D5851266F47CD51884990DF /* CurioMacWidgets.appex */,
+				9E71E09720A7F4B3A0480F8D /* CurioShareExtension.appex */,
 				8462F5CE86E88D4E66A052E4 /* CurioTests.xctest */,
 				5E66BE3177A641B583B823D9 /* CurioUITests.xctest */,
-				7714BB167908CACAFD2DE849 /* CurioWatch.app */,
-				28DFE0F2C2EC1B9DBBABD33E /* CurioWatchWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -257,6 +425,8 @@
 			isa = PBXGroup;
 			children = (
 				6D4BA12C1484B4499B6175BE /* CurioAppIntents.swift */,
+				CA87698C35E027FEFC5FF462 /* CurioDocumentValueAndNavigationIntents.swift */,
+				01A4F0637E853B9C8D3B07AC /* CurioExtendedEntitiesAndFindIntents.swift */,
 			);
 			path = Intents;
 			sourceTree = "<group>";
@@ -270,15 +440,6 @@
 			path = App;
 			sourceTree = "<group>";
 		};
-		245E3E602334DC4C75523508 /* CurioWatchWidgets */ = {
-			isa = PBXGroup;
-			children = (
-				F62FEEC1061AA04366445E16 /* CurioWatchWidgets.swift */,
-				1F870254C55F30DB4ABEFB3C /* Info.plist */,
-			);
-			path = CurioWatchWidgets;
-			sourceTree = "<group>";
-		};
 		2522D344CD7CB6A36ECE49AB /* Store */ = {
 			isa = PBXGroup;
 			children = (
@@ -290,27 +451,32 @@
 		3D9495ECEAEC0E0416D7D15D /* CurioTests */ = {
 			isa = PBXGroup;
 			children = (
+				3135F6A5E55047028A0CE38B /* AuditAPIAppBugTests.swift */,
+				7FD822E998F045DD82685A8D /* AuditAppleShortcutsAppBugTests.swift */,
+				F152A1414F38AD8E5FB8EF34 /* AuditImportingAppBugTests.swift */,
 				53C7BA63B6C2DF268F29B8B2 /* CurioAppTests.swift */,
+				912228B47B55D49E86304511 /* LegacyDataBridgeHarness.swift */,
 				AED2DC8BD5C9F94FCC10DF25 /* MarketingAssetRenderTests.swift */,
+				8A1DCA55B265325D92BE52E6 /* WebClipsWorkspaceTests.swift */,
 			);
 			path = CurioTests;
 			sourceTree = "<group>";
 		};
-		70DBCD4111CEDC27527FD0D3 /* Services */ = {
+		3FDF6F27A00191DAD03050A9 /* CurioShareExtension */ = {
 			isa = PBXGroup;
 			children = (
-				FB746AB0901BD8A638BC1C47 /* LocalDataBridgeServer.swift */,
+				DB64AC09895054666CB39FD2 /* CurioMacShareViewController.swift */,
+				0920FB39D2551864B1D4021D /* Info.plist */,
 			);
-			path = Services;
+			path = CurioShareExtension;
 			sourceTree = "<group>";
 		};
-		818BB953DC7D171FBB7A0645 /* Services */ = {
+		775EC2EF68186996597266C8 /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
-				B61AC2173E712F1B55BF7AE9 /* WatchHealthAndSensorService.swift */,
-				A9AB87F9E417C04E17C15480 /* WatchSessionClient.swift */,
+				E5F2AEDCC94A620A82B3D91D /* AppIntents.framework */,
 			);
-			path = Services;
+			name = Frameworks;
 			sourceTree = "<group>";
 		};
 		8E3DD294C1FE89DF0BE55BFA /* Resources */ = {
@@ -343,7 +509,7 @@
 				0B84405E40DD49DE92826CAC /* DesignSystem */,
 				1B5FD22BF6EE0D587636077A /* Intents */,
 				8E3DD294C1FE89DF0BE55BFA /* Resources */,
-				70DBCD4111CEDC27527FD0D3 /* Services */,
+				C9879E23F9D4FDAA3986F811 /* ShareExtensionShared */,
 				2522D344CD7CB6A36ECE49AB /* Store */,
 				1227851FC14EE768C04F8A88 /* ViewModels */,
 				B338A51A3AF189AFA9754230 /* Views */,
@@ -354,47 +520,49 @@
 		B338A51A3AF189AFA9754230 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				8D60DF597A5CCE1CB6F02DC5 /* CollectionChartBuilder.swift */,
 				E73EE17770AF3134BCC82BAB /* CollectionChartsView.swift */,
 				E81A882DD46434A8664B2570 /* DocumentInspectorView.swift */,
+				50D9023CFDF317D9BE97A2BF /* InlineWorkspaceModesView.swift */,
+				564260E4551568D3F24BD75A /* MainWorkspaceSubviews.swift */,
 				9993B994C03743030BFBE02F /* MainWorkspaceView.swift */,
-				7CE9E9CFF26117AA18179F1B /* ModalsAndSheets.swift */,
+				6F2A278D1E74AF4865FB40A6 /* VaultMediaAndSearchPillViews.swift */,
+				AB6547FC5A6E6FC3992E0921 /* WebClipsWorkspaceSupport.swift */,
+				E7DB9ACA240388BE51BDE6A0 /* Modals */,
 			);
 			path = Views;
 			sourceTree = "<group>";
 		};
-		C24EE67C7881DEC9FE596DAC /* Views */ = {
+		B76D8DC1A2968ADD30E0B247 /* CurioWidgetsShared */ = {
 			isa = PBXGroup;
 			children = (
-				CA008840CE3F9CB03EA172A8 /* WatchCollectionDetailView.swift */,
-				BAA4CC9A2399A64864F95695 /* WatchDocumentDetailView.swift */,
-				8EE6E19EBFB664D8A9424261 /* WatchHealthMappingView.swift */,
-				FBD84171C79E6FBFAA56586E /* WatchPairingAndSyncView.swift */,
-				2B5665BC3B298B78A01AAEAC /* WatchRootView.swift */,
-				08BAD63732176EB38CAAFB8B /* WatchStopwatchView.swift */,
-				9875FA8BFC1440D9E866C2FB /* WatchWorkflowGridView.swift */,
+				0021C569C50E5D3077F04067 /* CurioChartPulseWidget.swift */,
+				47CA2226716152D85968C67F /* CurioCollectionSummaryWidget.swift */,
+				86E3132238632FFCFAA8E42E /* CurioControlWidgets.swift */,
+				109710D3DCCEFD475964AE69 /* CurioGallerySlideshowWidget.swift */,
+				DC5B2C5B5785A3E1128573D4 /* CurioPinnedItemsWidget.swift */,
+				D882A2CBF5C1F5DB58D373EE /* CurioVaultStatsWidget.swift */,
+				4C51609758CEBD8B75BB72EA /* CurioWidgetEntitiesAndIntents.swift */,
 			);
-			path = Views;
+			path = CurioWidgetsShared;
 			sourceTree = "<group>";
 		};
-		C3E9146C388D7F3AF26144BC /* ViewModels */ = {
+		C787764CA1D1D7DB4413C38D /* CurioiOSShareExtension */ = {
 			isa = PBXGroup;
 			children = (
-				21E9C1A17861FD46B3ED6557 /* WatchWorkspaceStore.swift */,
+				E426C622BD30440AF1A8B221 /* CurioiOSShareViewController.swift */,
+				1D70EFA7F78FA092F47A2388 /* Info.plist */,
 			);
-			path = ViewModels;
+			path = CurioiOSShareExtension;
 			sourceTree = "<group>";
 		};
-		C69AF20A9C52CBC36BF16B4B /* CurioWatch */ = {
+		C9879E23F9D4FDAA3986F811 /* ShareExtensionShared */ = {
 			isa = PBXGroup;
 			children = (
-				9190282D112B309DD138E025 /* CurioWatchApp.swift */,
-				7E65F470744F4E4B95949173 /* Info.plist */,
-				EBC19926A9989E677373F67D /* Intents */,
-				818BB953DC7D171FBB7A0645 /* Services */,
-				C3E9146C388D7F3AF26144BC /* ViewModels */,
-				C24EE67C7881DEC9FE596DAC /* Views */,
+				838E0AE59F0B446FE8B4719C /* WebClipPreprocessor.js */,
+				A3207BBE0C04DDC08EE3B847 /* WebClipShareSheetUI.swift */,
 			);
-			path = CurioWatch;
+			path = ShareExtensionShared;
 			sourceTree = "<group>";
 		};
 		CBC207A500CB54EACABA2EF8 = {
@@ -402,21 +570,18 @@
 			children = (
 				A7EB1A202D613F23E8F5438A /* Curio */,
 				DB9A21722A60872AAD7EAC3F /* CurioiOS */,
+				C787764CA1D1D7DB4413C38D /* CurioiOSShareExtension */,
+				F5C0E0CB13B2BEEB3C02F6CB /* CurioiOSTests */,
+				FC57D3D8B1A71688F78429D5 /* CurioiOSWidgets */,
+				E759AD15CA8E1911DEFF57DC /* CurioMacWidgets */,
+				3FDF6F27A00191DAD03050A9 /* CurioShareExtension */,
 				3D9495ECEAEC0E0416D7D15D /* CurioTests */,
 				9FAEEBE6258EBFD6ED77AF76 /* CurioUITests */,
-				C69AF20A9C52CBC36BF16B4B /* CurioWatch */,
-				245E3E602334DC4C75523508 /* CurioWatchWidgets */,
+				B76D8DC1A2968ADD30E0B247 /* CurioWidgetsShared */,
 				EE3BBCBC061B86CE79448D79 /* Packages */,
+				775EC2EF68186996597266C8 /* Frameworks */,
 				18F07888B9A141615E637B53 /* Products */,
 			);
-			sourceTree = "<group>";
-		};
-		D7AA0C000583D3B7143C41A8 /* Services */ = {
-			isa = PBXGroup;
-			children = (
-				CF3E9E7D8D7377A75447C90A /* IOSWatchSessionBridge.swift */,
-			);
-			path = Services;
 			sourceTree = "<group>";
 		};
 		DB9A21722A60872AAD7EAC3F /* CurioiOS */ = {
@@ -424,11 +589,23 @@
 			children = (
 				80E3DA01453B5A7A00928288 /* CurioiOSApp.swift */,
 				548AFDB88EFA6586E7037998 /* Info.plist */,
-				D7AA0C000583D3B7143C41A8 /* Services */,
 				0B65B47BACB3EC3D0BD396A1 /* ViewModels */,
 				E72AB5E4BC003BF87751371E /* Views */,
 			);
 			path = CurioiOS;
+			sourceTree = "<group>";
+		};
+		DC12F61EA7E0743FE35211CC /* Document */ = {
+			isa = PBXGroup;
+			children = (
+				B1E734E5219C72366EE66B18 /* MobileDocumentContextMenuViews.swift */,
+				E6FC3B5F8CCDD0095A194B13 /* MobileDocumentDetailView.swift */,
+				4F5FD976ABDA0DDF362F5FA9 /* MobileDocumentEditorSheet.swift */,
+				1610720A526B57780823D88B /* MobileExplorerAndChartsSheet.swift */,
+				3C28FD70ADDECC4BA2F88004 /* MobileFormulaWebImageAndRecipesSheets.swift */,
+				C0C089BD152FA218631892B6 /* MobileSchemaAndListsSheets.swift */,
+			);
+			path = Document;
 			sourceTree = "<group>";
 		};
 		E72AB5E4BC003BF87751371E /* Views */ = {
@@ -436,19 +613,37 @@
 			children = (
 				D99F23B657A201AEE4AEDF82 /* CameraScannerSheet.swift */,
 				F1C664369BAE96997EE7BB20 /* CurioiOSRootView.swift */,
-				351013B3E8005C5168F94807 /* MobileDocumentViews.swift */,
+				14F525C8483F7153CC3E5E73 /* MobilePinnedAndNewCollectionViews.swift */,
+				155D1CA96B407F64DE1E3E7C /* MobileSettingsDetailViews.swift */,
 				E24866201CC22ABF57F9CE0D /* MobileSyncAndSettingsViews.swift */,
-				7DD2AC8FA8879E488BBD2154 /* MobileWatchCompanionSettingsView.swift */,
+				68F83E046549820CEE0189FF /* MobileWebClipsViews.swift */,
+				DC12F61EA7E0743FE35211CC /* Document */,
 			);
 			path = Views;
 			sourceTree = "<group>";
 		};
-		EBC19926A9989E677373F67D /* Intents */ = {
+		E759AD15CA8E1911DEFF57DC /* CurioMacWidgets */ = {
 			isa = PBXGroup;
 			children = (
-				992DA4B2A0848D0194EBACD9 /* WatchAppIntents.swift */,
+				50A680C72A23BD4CD19C8498 /* CurioMacWidgetBundle.swift */,
+				33809EBC018125F10D4B2F2A /* Info.plist */,
 			);
-			path = Intents;
+			path = CurioMacWidgets;
+			sourceTree = "<group>";
+		};
+		E7DB9ACA240388BE51BDE6A0 /* Modals */ = {
+			isa = PBXGroup;
+			children = (
+				875EF217C093BB225B14D7D7 /* CollectionAndSidebarModals.swift */,
+				28DF085F01AF3C89728E4E8A /* DocumentEditorModal.swift */,
+				DD68B8BD34FEA8F6F956215B /* ExplorerAndListsModals.swift */,
+				8618FCABCCB07ED7CAF515F1 /* FieldDesignerModal.swift */,
+				7B9D11C5890ABCE76EEDCF57 /* FormulaWebImageAndRecipesModals.swift */,
+				9D3409948863ABEDC72AB970 /* ProSecurityAndSyncModals.swift */,
+				00FEAE9C92E78D8D7F9361D3 /* SettingsAutomationAndGuideTabs.swift */,
+				3CC999EC27BB2994653D8158 /* SettingsModalSheet.swift */,
+			);
+			path = Modals;
 			sourceTree = "<group>";
 		};
 		EE3BBCBC061B86CE79448D79 /* Packages */ = {
@@ -457,6 +652,23 @@
 				B2DA01A06DDE22D9C671E0B2 /* CurioCore */,
 			);
 			path = Packages;
+			sourceTree = "<group>";
+		};
+		F5C0E0CB13B2BEEB3C02F6CB /* CurioiOSTests */ = {
+			isa = PBXGroup;
+			children = (
+				01B6AEE58E97112C0430F1E0 /* CurioiOSAppTests.swift */,
+			);
+			path = CurioiOSTests;
+			sourceTree = "<group>";
+		};
+		FC57D3D8B1A71688F78429D5 /* CurioiOSWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				CCCFD68D36F40D6A80B82AB0 /* CurioiOSWidgetBundle.swift */,
+				044AD02C6C84BCE9EF72E542 /* Info.plist */,
+			);
+			path = CurioiOSWidgets;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -482,6 +694,46 @@
 			productReference = 8462F5CE86E88D4E66A052E4 /* CurioTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		53EE4C953B51FBA92CF968BA /* CurioiOSShareExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5D91E5022D812DE6B5930DD9 /* Build configuration list for PBXNativeTarget "CurioiOSShareExtension" */;
+			buildPhases = (
+				365F88342B3E96EF6E64C970 /* Sources */,
+				EB817B8B83D1734E95A751B9 /* Resources */,
+				2993044741E01E4ADBA367F6 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = CurioiOSShareExtension;
+			packageProductDependencies = (
+				FF832CBC7398FB6764C4E4AF /* CurioCore */,
+			);
+			productName = CurioiOSShareExtension;
+			productReference = 4DFD7AF9D3FCD663AB5986C9 /* CurioiOSShareExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		622FE91D7D9DD45789525FB3 /* CurioShareExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9585FD3090505640C39225ED /* Build configuration list for PBXNativeTarget "CurioShareExtension" */;
+			buildPhases = (
+				2059C07B65110B4412247824 /* Sources */,
+				0DD9BAE860794157109F02A1 /* Resources */,
+				EB53F9BDFC47AD0CF6FB51FA /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = CurioShareExtension;
+			packageProductDependencies = (
+				A9BC93C8E2F7A51D7E0C6CF7 /* CurioCore */,
+			);
+			productName = CurioShareExtension;
+			productReference = 9E71E09720A7F4B3A0480F8D /* CurioShareExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		631295C0E68689B6DC8879C7 /* CurioUITests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 4EEF351E0A85793E707D5D05 /* Build configuration list for PBXNativeTarget "CurioUITests" */;
@@ -500,46 +752,45 @@
 			productReference = 5E66BE3177A641B583B823D9 /* CurioUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
-		813068BA5C9FF54F3D844C67 /* CurioWatchWidgets */ = {
+		6C5CCA64690081D84184AF3C /* CurioiOSTests */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = EF40E561BD0A0AE3CC7D7087 /* Build configuration list for PBXNativeTarget "CurioWatchWidgets" */;
+			buildConfigurationList = 06DB64115BC250D83CC83FA3 /* Build configuration list for PBXNativeTarget "CurioiOSTests" */;
 			buildPhases = (
-				BE8CA36DE5DEC0EFAD54B34A /* Sources */,
-				11BBAA4FFF442C5661052001 /* Frameworks */,
+				6B5DB3C038D4678085CE3C65 /* Sources */,
+				E125E7B0A40B184014F26585 /* Frameworks */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				E2134A2129652EE929AF5759 /* PBXTargetDependency */,
 			);
-			name = CurioWatchWidgets;
+			name = CurioiOSTests;
 			packageProductDependencies = (
-				1D9CEA98D2EC51E01FBDAB83 /* CurioCore */,
+				129E90AC02C727A5908DF454 /* CurioCore */,
 			);
-			productName = CurioWatchWidgets;
-			productReference = 28DFE0F2C2EC1B9DBBABD33E /* CurioWatchWidgets.appex */;
-			productType = "com.apple.product-type.app-extension";
+			productName = CurioiOSTests;
+			productReference = 885669FBE81F88D7A2BF53FD /* CurioiOSTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
 		};
-		AA635040920BA4DD5F772183 /* CurioWatch */ = {
+		77443A715BDCCE3E7E0AFA79 /* CurioiOSWidgets */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = C74F8D77C55EF123D331CA82 /* Build configuration list for PBXNativeTarget "CurioWatch" */;
+			buildConfigurationList = 4A7717BDF5447AAEC26A288E /* Build configuration list for PBXNativeTarget "CurioiOSWidgets" */;
 			buildPhases = (
-				C9744DCB964B20B90A0D49E2 /* Sources */,
-				C33A014B26B5778489EB5967 /* Resources */,
-				3AD7F9F27CC00FC9A0F148E6 /* Frameworks */,
-				47CBBF18D1C829CB46C0BBA9 /* Embed Foundation Extensions */,
+				CADD38FDA803DBC3CB7FF78E /* Sources */,
+				3E6D770F08837B6BC149515F /* Resources */,
+				D82B4B613BE6ED6E1A2F578E /* Frameworks */,
 			);
 			buildRules = (
 			);
 			dependencies = (
-				79BA1839B9589E13AE118886 /* PBXTargetDependency */,
 			);
-			name = CurioWatch;
+			name = CurioiOSWidgets;
 			packageProductDependencies = (
-				5830E46BF2DF124D87C4F0DC /* CurioCore */,
+				FB4F31ED325FA41BFC17BD94 /* CurioCore */,
 			);
-			productName = CurioWatch;
-			productReference = 7714BB167908CACAFD2DE849 /* CurioWatch.app */;
-			productType = "com.apple.product-type.application";
+			productName = CurioiOSWidgets;
+			productReference = E678F65333050784500FD74E /* CurioiOSWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 		C39E7AA31BDD96DF2E48ECAF /* Curio */ = {
 			isa = PBXNativeTarget;
@@ -548,10 +799,13 @@
 				477227FDED29268B2C9D0FAB /* Sources */,
 				1BA01C086F77BF52A1E31028 /* Resources */,
 				C6278F4428BC93BD1329E040 /* Frameworks */,
+				160F8B5870DFE576E9240C23 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				9F64777FFD674D49EDC90203 /* PBXTargetDependency */,
+				3B2A34A0F0F6F8E7110BC9F4 /* PBXTargetDependency */,
 			);
 			name = Curio;
 			packageProductDependencies = (
@@ -568,12 +822,13 @@
 				87796D67100D107D22A163EF /* Sources */,
 				C4A339CEE3729C0F4DF3C986 /* Resources */,
 				CCC1F8553A4248126FA704AD /* Frameworks */,
-				8F7F0705A5ADA50D4C1351ED /* Embed Watch Content */,
+				0E487E12FDB2ECE09CFDB16F /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
-				635534A4ADB0D9C9A88246E3 /* PBXTargetDependency */,
+				7D2F69DEB2D8DD42B7912571 /* PBXTargetDependency */,
+				1F5FC289B3B3FB14215BD75F /* PBXTargetDependency */,
 			);
 			name = CurioiOS;
 			packageProductDependencies = (
@@ -583,6 +838,26 @@
 			productReference = B3111BB36DF3549C3EF1F7C8 /* CurioiOS.app */;
 			productType = "com.apple.product-type.application";
 		};
+		F9DFEDF278502588CE241F8B /* CurioMacWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 98CBA6FAB1F68EABE02785F6 /* Build configuration list for PBXNativeTarget "CurioMacWidgets" */;
+			buildPhases = (
+				0A043D6CCB11260408F58818 /* Sources */,
+				1307B52A548981B042AD0780 /* Resources */,
+				B3CCEDA090156A43F242B01A /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = CurioMacWidgets;
+			packageProductDependencies = (
+				4A0E5500E5AB40D0E331D8DB /* CurioCore */,
+			);
+			productName = CurioMacWidgets;
+			productReference = 3D5851266F47CD51884990DF /* CurioMacWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -590,21 +865,28 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				LastUpgradeCheck = 1600;
+				LastUpgradeCheck = 2700;
 				TargetAttributes = {
 					508F2886EE1CA251E5C4CB36 = {
 						DevelopmentTeam = 52ZFU5Q53N;
+					};
+					53EE4C953B51FBA92CF968BA = {
+						DevelopmentTeam = 52ZFU5Q53N;
+						ProvisioningStyle = Automatic;
+					};
+					622FE91D7D9DD45789525FB3 = {
+						DevelopmentTeam = 52ZFU5Q53N;
+						ProvisioningStyle = Automatic;
 					};
 					631295C0E68689B6DC8879C7 = {
 						DevelopmentTeam = 52ZFU5Q53N;
 						ProvisioningStyle = Automatic;
 						TestTargetID = C5132F2E840823493746577F;
 					};
-					813068BA5C9FF54F3D844C67 = {
+					6C5CCA64690081D84184AF3C = {
 						DevelopmentTeam = 52ZFU5Q53N;
-						ProvisioningStyle = Automatic;
 					};
-					AA635040920BA4DD5F772183 = {
+					77443A715BDCCE3E7E0AFA79 = {
 						DevelopmentTeam = 52ZFU5Q53N;
 						ProvisioningStyle = Automatic;
 					};
@@ -613,6 +895,10 @@
 						ProvisioningStyle = Automatic;
 					};
 					C5132F2E840823493746577F = {
+						DevelopmentTeam = 52ZFU5Q53N;
+						ProvisioningStyle = Automatic;
+					};
+					F9DFEDF278502588CE241F8B = {
 						DevelopmentTeam = 52ZFU5Q53N;
 						ProvisioningStyle = Automatic;
 					};
@@ -637,15 +923,36 @@
 			targets = (
 				C39E7AA31BDD96DF2E48ECAF /* Curio */,
 				C5132F2E840823493746577F /* CurioiOS */,
-				AA635040920BA4DD5F772183 /* CurioWatch */,
-				813068BA5C9FF54F3D844C67 /* CurioWatchWidgets */,
+				622FE91D7D9DD45789525FB3 /* CurioShareExtension */,
+				53EE4C953B51FBA92CF968BA /* CurioiOSShareExtension */,
+				F9DFEDF278502588CE241F8B /* CurioMacWidgets */,
+				77443A715BDCCE3E7E0AFA79 /* CurioiOSWidgets */,
 				508F2886EE1CA251E5C4CB36 /* CurioTests */,
+				6C5CCA64690081D84184AF3C /* CurioiOSTests */,
 				631295C0E68689B6DC8879C7 /* CurioUITests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		0DD9BAE860794157109F02A1 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BA1FB68AD071C626401B4784 /* PrivacyInfo.xcprivacy in Resources */,
+				CB7E5CBB562CD776A49502E2 /* WebClipPreprocessor.js in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1307B52A548981B042AD0780 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1749C37DC14FA5EF3477D092 /* Assets.xcassets in Resources */,
+				C955112C2A202AA6EE25ECEF /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		1BA01C086F77BF52A1E31028 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -656,11 +963,12 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		C33A014B26B5778489EB5967 /* Resources */ = {
+		3E6D770F08837B6BC149515F /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				D3445B5728402C632E652A7F /* Assets.xcassets in Resources */,
+				44B399BDA5B24EA465B1313F /* Assets.xcassets in Resources */,
+				A0C4FB0FCBDDE32C106BB256 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -669,13 +977,47 @@
 			buildActionMask = 2147483647;
 			files = (
 				4D071988DA7AE883032518EC /* Assets.xcassets in Resources */,
+				A2CAE586F1699A4FF5AE5703 /* PrivacyInfo.xcprivacy in Resources */,
 				C2A380A41797D309D1426444 /* StarterShortcuts in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EB817B8B83D1734E95A751B9 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9917414B30F493296F9C8F88 /* PrivacyInfo.xcprivacy in Resources */,
+				71204083435C1EADDCDC1E46 /* WebClipPreprocessor.js in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		0A043D6CCB11260408F58818 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5B4037DA8915FFF3A425C96E /* CurioChartPulseWidget.swift in Sources */,
+				0AD44FFED67A5E76375B9A4D /* CurioCollectionSummaryWidget.swift in Sources */,
+				8BE155DFE3684B28F0728C54 /* CurioControlWidgets.swift in Sources */,
+				E6521547DD01A9290CA2381D /* CurioGallerySlideshowWidget.swift in Sources */,
+				613A63210B07DA30E2027B19 /* CurioMacWidgetBundle.swift in Sources */,
+				CF87B39F9056D6878747BA4E /* CurioPinnedItemsWidget.swift in Sources */,
+				1CF1E21469E0468ADDF690F7 /* CurioVaultStatsWidget.swift in Sources */,
+				35095937020052A8BFE520CF /* CurioWidgetEntitiesAndIntents.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2059C07B65110B4412247824 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				984AA1249CDDFE38A4492C5D /* CurioMacShareViewController.swift in Sources */,
+				36B3682927383216918C83FE /* WebClipShareSheetUI.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		26D4C8C4DEEA02977AED76BB /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -685,21 +1027,51 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		365F88342B3E96EF6E64C970 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BA9BA334D2F696C7CDF4269D /* CurioiOSShareViewController.swift in Sources */,
+				9FCEBE65933C48F85FD80A36 /* WebClipShareSheetUI.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		477227FDED29268B2C9D0FAB /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				DC7ABBAFB6C96B301A7B1A6B /* CollectionAndSidebarModals.swift in Sources */,
+				DA6959BB55D9FA684E06B112 /* CollectionChartBuilder.swift in Sources */,
 				B2A270762F854CE42F198A8E /* CollectionChartsView.swift in Sources */,
+				6191D287D83F809F80B5FE7B /* CurioAddressMapUI.swift in Sources */,
 				C762E53039A404C85916AACB /* CurioApp.swift in Sources */,
 				DCAEE2E90DF43F67ECF128F9 /* CurioAppEnvironment.swift in Sources */,
 				32932A2FB4E5B50452F01CA2 /* CurioAppIntents.swift in Sources */,
+				D7EA2C9D47D37EA4FEA992B5 /* CurioDocumentValueAndNavigationIntents.swift in Sources */,
+				B30768B1937A549624FCF490 /* CurioExtendedEntitiesAndFindIntents.swift in Sources */,
 				6AD81BD934AAA8FEA21CC51E /* CurioProStore.swift in Sources */,
+				58BC7ABD1A43E3908131A052 /* CurioSharedUI.swift in Sources */,
+				2B2C037630069717AB000E22 /* CurioTrackpadSwipeRow.swift in Sources */,
+				D26F8BFACF052D5EADB9CD1F /* CurioWidgetEntitiesAndIntents.swift in Sources */,
+				208C8EC3EC8181A9C0FF0B0A /* DocumentEditorModal.swift in Sources */,
 				D734A3D8EEF780FA69272684 /* DocumentInspectorView.swift in Sources */,
+				DFEEF561D1789CD17B0D9C46 /* ExplorerAndListsModals.swift in Sources */,
+				6A3339E67FA3CA070D174AE5 /* FieldDesignerModal.swift in Sources */,
+				8AA8FF906B0B88A57B0749A0 /* FormulaWebImageAndRecipesModals.swift in Sources */,
+				735671272F3931C95E1D4B16 /* InlineWorkspaceModesView.swift in Sources */,
 				57B156BA78ECBBC553C196DF /* LiquidGlassDesignSystem.swift in Sources */,
-				AB7DCD05DE12598DC306BF5B /* LocalDataBridgeServer.swift in Sources */,
+				988E5FB1562C27282DC4A4F6 /* LiquidGlassFormsAndScroll.swift in Sources */,
+				085B9AAC18A225A6D6BC693E /* LiquidGlassInteractiveControls.swift in Sources */,
+				6BA760826901A731672788B9 /* MacWidgetWorkspaceSupport.swift in Sources */,
+				C45D8D22C920FB9C012E5AF4 /* MainWorkspaceSubviews.swift in Sources */,
 				B2B4BFB01F43B7257EB3AA54 /* MainWorkspaceView.swift in Sources */,
-				872EFC0935D0D68D28046264 /* ModalsAndSheets.swift in Sources */,
+				197E7C4BCC8FD894CAAECBE6 /* ProSecurityAndSyncModals.swift in Sources */,
+				209A4949E76CC2D300F4C4D6 /* SettingsAutomationAndGuideTabs.swift in Sources */,
+				E453B685B44856FB61F3E32B /* SettingsModalSheet.swift in Sources */,
+				67E3581191C0F0AB211F33A0 /* VaultMediaAndSearchPillViews.swift in Sources */,
+				4E44642ED4E9555E5A5D8A3F /* WebClipsWorkspaceSupport.swift in Sources */,
 				E37D0D5A4011773A7DAC30D0 /* WorkspaceStore.swift in Sources */,
+				90C20C5A274473F859171865 /* WorkspaceStoreOperationsAndSync.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -707,8 +1079,21 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				43ED922B69A42DFCD5E127AE /* AuditAPIAppBugTests.swift in Sources */,
+				C076B9E10F91BEEFB06831A7 /* AuditAppleShortcutsAppBugTests.swift in Sources */,
+				1AD2D6B0F1BD41F8E13B0BA0 /* AuditImportingAppBugTests.swift in Sources */,
 				24785214B47B97627F44F696 /* CurioAppTests.swift in Sources */,
+				B5AC28029785DFDD7A612DFE /* LegacyDataBridgeHarness.swift in Sources */,
 				4F017F18C71D6E171D9CAF54 /* MarketingAssetRenderTests.swift in Sources */,
+				F12A14D7648586AF5D009176 /* WebClipsWorkspaceTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6B5DB3C038D4678085CE3C65 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				75F58CD17A9BBCC5205F0FE6 /* CurioiOSAppTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -717,67 +1102,82 @@
 			buildActionMask = 2147483647;
 			files = (
 				4AE8022BC66D04DA4C11DAB5 /* CameraScannerSheet.swift in Sources */,
+				42107FE0894E32007BD6FC41 /* CurioAddressMapUI.swift in Sources */,
 				13DBB6D263C64CC97CDB97AA /* CurioAppIntents.swift in Sources */,
+				C8E5D4D227F2276B88B72B9F /* CurioDocumentValueAndNavigationIntents.swift in Sources */,
+				70CF07737D3074313E56C66A /* CurioExtendedEntitiesAndFindIntents.swift in Sources */,
 				DF61E7C505533067B638E672 /* CurioProStore.swift in Sources */,
+				5ADDA5F3127589AD1132796D /* CurioSharedUI.swift in Sources */,
+				A6BC44A71848290CA0C3DC4B /* CurioWidgetEntitiesAndIntents.swift in Sources */,
 				B4FBDD8D1FF74FA97137EC1A /* CurioiOSApp.swift in Sources */,
 				FB31D8C34ABDE2FC145A1053 /* CurioiOSRootView.swift in Sources */,
-				7E3461089DC2853E8C2F8C05 /* IOSWatchSessionBridge.swift in Sources */,
-				015B888DC228BCE5E4A25D43 /* MobileDocumentViews.swift in Sources */,
+				623CEAC0B44C0D7DC72920D8 /* MobileDocumentContextMenuViews.swift in Sources */,
+				9E363C55D8224B3F629A6B01 /* MobileDocumentDetailView.swift in Sources */,
+				306245357362AFE39F1374AE /* MobileDocumentEditorSheet.swift in Sources */,
+				E009CB09A4E606E3B8CF8057 /* MobileExplorerAndChartsSheet.swift in Sources */,
+				D695E952E32EAF411D34F7F1 /* MobileFormulaWebImageAndRecipesSheets.swift in Sources */,
+				FB7C800FA1E58698778FA89A /* MobilePinnedAndNewCollectionViews.swift in Sources */,
+				86E58B3D29463A838079D83D /* MobileSchemaAndListsSheets.swift in Sources */,
+				EDB797FB75AC44654591E024 /* MobileSettingsDetailViews.swift in Sources */,
 				4DA44C25A0B76D36397E9F51 /* MobileSyncAndSettingsViews.swift in Sources */,
-				73E723F8B9DB81146C058775 /* MobileWatchCompanionSettingsView.swift in Sources */,
+				6292075746F45B6CC67BFDE6 /* MobileWebClipsViews.swift in Sources */,
+				9E501EF554A4D1998D53AC2C /* MobileWidgetAndQuickActionSupport.swift in Sources */,
 				A77C8DDF16C27749173FD452 /* MobileWorkspaceStore.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		BE8CA36DE5DEC0EFAD54B34A /* Sources */ = {
+		CADD38FDA803DBC3CB7FF78E /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				70C67FFAD5AF56BFEC0B7473 /* CurioWatchWidgets.swift in Sources */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		C9744DCB964B20B90A0D49E2 /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				E971AFA556D7A5600B7B98FC /* CurioWatchApp.swift in Sources */,
-				43F1AA65C61BD4C14C0A4EA4 /* WatchAppIntents.swift in Sources */,
-				15F0F4C8807F39534A2EBABD /* WatchCollectionDetailView.swift in Sources */,
-				F9D68FC160D169552AF21834 /* WatchDocumentDetailView.swift in Sources */,
-				DCBBDCC4DBE4E18375346126 /* WatchHealthAndSensorService.swift in Sources */,
-				D2C183882C3457154C2DB774 /* WatchHealthMappingView.swift in Sources */,
-				D6C83DB043B4343AF35C5933 /* WatchPairingAndSyncView.swift in Sources */,
-				E8E9669BF5542321A9261147 /* WatchRootView.swift in Sources */,
-				39DBA3838C147896BFEF84E0 /* WatchSessionClient.swift in Sources */,
-				D99C964BEF3BDD85D5272237 /* WatchStopwatchView.swift in Sources */,
-				41A9792406D2E07CEB496694 /* WatchWorkflowGridView.swift in Sources */,
-				FC9EFBA168397082663C9CFB /* WatchWorkspaceStore.swift in Sources */,
+				D19763FF831EE212A3262496 /* CurioChartPulseWidget.swift in Sources */,
+				B047D33D11B41E5A7F92E181 /* CurioCollectionSummaryWidget.swift in Sources */,
+				A07336A8328EB29E0E3E292D /* CurioControlWidgets.swift in Sources */,
+				4D75DFA3072A7D9EFC57003B /* CurioGallerySlideshowWidget.swift in Sources */,
+				C7E7DD489D96269D8BEC3062 /* CurioPinnedItemsWidget.swift in Sources */,
+				3F31A9F0137C41CEDB4E5E11 /* CurioVaultStatsWidget.swift in Sources */,
+				71027661746082881E525709 /* CurioWidgetEntitiesAndIntents.swift in Sources */,
+				0B3385B1655B07523605DF24 /* CurioiOSWidgetBundle.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
-		635534A4ADB0D9C9A88246E3 /* PBXTargetDependency */ = {
+		1F5FC289B3B3FB14215BD75F /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = AA635040920BA4DD5F772183 /* CurioWatch */;
-			targetProxy = 0C7519F0F95EB67EAFCC39CB /* PBXContainerItemProxy */;
+			target = 77443A715BDCCE3E7E0AFA79 /* CurioiOSWidgets */;
+			targetProxy = 0A54538172C88B105AAB7782 /* PBXContainerItemProxy */;
+		};
+		3B2A34A0F0F6F8E7110BC9F4 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F9DFEDF278502588CE241F8B /* CurioMacWidgets */;
+			targetProxy = 5ED4C7E65BE92F14C4892A74 /* PBXContainerItemProxy */;
 		};
 		777F693D6A6D30363ECC82AC /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = C5132F2E840823493746577F /* CurioiOS */;
 			targetProxy = 2927ED9D57B144EC9669E575 /* PBXContainerItemProxy */;
 		};
-		79BA1839B9589E13AE118886 /* PBXTargetDependency */ = {
+		7D2F69DEB2D8DD42B7912571 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = 813068BA5C9FF54F3D844C67 /* CurioWatchWidgets */;
-			targetProxy = B4A5F6F4B4CFD9DEB4FA70D6 /* PBXContainerItemProxy */;
+			target = 53EE4C953B51FBA92CF968BA /* CurioiOSShareExtension */;
+			targetProxy = 5B0DD546EF0FAC73872B3F6C /* PBXContainerItemProxy */;
 		};
 		973D815322D1E7B1548956EE /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = C39E7AA31BDD96DF2E48ECAF /* Curio */;
 			targetProxy = BE8BDEADEE70EF262DA43663 /* PBXContainerItemProxy */;
+		};
+		9F64777FFD674D49EDC90203 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 622FE91D7D9DD45789525FB3 /* CurioShareExtension */;
+			targetProxy = 5CAB0AAEA6BA02352939370A /* PBXContainerItemProxy */;
+		};
+		E2134A2129652EE929AF5759 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C5132F2E840823493746577F /* CurioiOS */;
+			targetProxy = 6DD162681FD5CAB7A2EE3DD1 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -790,9 +1190,11 @@
 				CODE_SIGN_ENTITLEMENTS = Curio/Curio.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 19;
+				CURRENT_PROJECT_VERSION = 26;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
+				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_POINTER_AUTHENTICATION = NO;
 				INFOPLIST_FILE = Curio/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Curio;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
@@ -802,8 +1204,9 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 2.9.0;
+				MARKETING_VERSION = 2.9.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app;
+				PRODUCT_MODULE_NAME = Curio;
 				PRODUCT_NAME = Curio;
 				SDKROOT = macosx;
 			};
@@ -815,11 +1218,15 @@
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_ANALYZER_SECURITY_FLOATLOOPCOUNTER = YES;
+				CLANG_ANALYZER_SECURITY_INSECUREAPI_RAND = YES;
+				CLANG_ANALYZER_SECURITY_INSECUREAPI_STRCPY = YES;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
 				CLANG_CXX_LIBRARY = "libc++";
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
 				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_TIDY_BUGPRONE_REDUNDANT_BRANCH_CONDITION = YES;
 				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
 				CLANG_WARN_BOOL_CONVERSION = YES;
 				CLANG_WARN_COMMA = YES;
@@ -829,6 +1236,7 @@
 				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
 				CLANG_WARN_EMPTY_BODY = YES;
 				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_IMPLICIT_FALLTHROUGH = YES;
 				CLANG_WARN_INFINITE_RECURSION = YES;
 				CLANG_WARN_INT_CONVERSION = YES;
 				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
@@ -843,10 +1251,15 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 26;
+				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_ENHANCED_SECURITY = YES;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				"EXCLUDED_ARCHS[sdk=macosx*]" = x86_64;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_DYNAMIC_NO_PIC = NO;
 				GCC_NO_COMMON_BLOCKS = YES;
@@ -855,6 +1268,7 @@
 					"$(inherited)",
 					"DEBUG=1",
 				);
+				GCC_TREAT_IMPLICIT_FUNCTION_DECLARATIONS_AS_ERRORS = YES;
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
 				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
 				GCC_WARN_UNDECLARED_SELECTOR = YES;
@@ -864,40 +1278,45 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 2.9.1;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_VERSION = 6.0;
-				WATCHOS_DEPLOYMENT_TARGET = 11.0;
 			};
 			name = Debug;
 		};
-		1C9706F86FA5EFCFC9DF9C26 /* Debug */ = {
+		1E0916EE261313A7A469FBC1 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = CurioWatchWidgets/CurioWatchWidgets.entitlements;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = CurioMacWidgets/CurioMacWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 19;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 26;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
-				INFOPLIST_FILE = CurioWatchWidgets/Info.plist;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_POINTER_AUTHENTICATION = NO;
+				INFOPLIST_FILE = CurioMacWidgets/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Curio Widgets";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@executable_path/../../Frameworks",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
 				);
-				MARKETING_VERSION = 2.9.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app.watchkitapp.widgets;
-				PRODUCT_NAME = CurioWatchWidgets;
-				SDKROOT = watchos;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 2.9.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app.widgets;
+				PRODUCT_NAME = CurioMacWidgets;
+				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
-				TARGETED_DEVICE_FAMILY = 4;
-				WATCHOS_DEPLOYMENT_TARGET = 11.0;
 			};
-			name = Debug;
+			name = Release;
 		};
 		1F953DCFB1C99F9B50CC902A /* AppStoreRelease */ = {
 			isa = XCBuildConfiguration;
@@ -905,11 +1324,15 @@
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_ANALYZER_SECURITY_FLOATLOOPCOUNTER = YES;
+				CLANG_ANALYZER_SECURITY_INSECUREAPI_RAND = YES;
+				CLANG_ANALYZER_SECURITY_INSECUREAPI_STRCPY = YES;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
 				CLANG_CXX_LIBRARY = "libc++";
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
 				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_TIDY_BUGPRONE_REDUNDANT_BRANCH_CONDITION = YES;
 				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
 				CLANG_WARN_BOOL_CONVERSION = YES;
 				CLANG_WARN_COMMA = YES;
@@ -919,6 +1342,7 @@
 				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
 				CLANG_WARN_EMPTY_BODY = YES;
 				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_IMPLICIT_FALLTHROUGH = YES;
 				CLANG_WARN_INFINITE_RECURSION = YES;
 				CLANG_WARN_INT_CONVERSION = YES;
 				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
@@ -933,12 +1357,18 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 26;
+				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_ENHANCED_SECURITY = YES;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				"EXCLUDED_ARCHS[sdk=macosx*]" = x86_64;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_TREAT_IMPLICIT_FUNCTION_DECLARATIONS_AS_ERRORS = YES;
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
 				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
 				GCC_WARN_UNDECLARED_SELECTOR = YES;
@@ -948,39 +1378,45 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 2.9.1;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_VERSION = 6.0;
-				WATCHOS_DEPLOYMENT_TARGET = 11.0;
 			};
 			name = AppStoreRelease;
 		};
-		2359F08FFBE9A23E402B2F07 /* Release */ = {
+		24EF84FC98356FBCB3DEDEC2 /* AppStoreRelease */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
-				CODE_SIGN_ENTITLEMENTS = CurioWatch/CurioWatch.entitlements;
+				APP_INTENTS_METADATA_GENERATION = NO;
+				CODE_SIGN_ENTITLEMENTS = CurioShareExtension/CurioShareExtensionAppStore.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 19;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 26;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
-				INFOPLIST_FILE = CurioWatch/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Curio;
-				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.curiodb.app;
-				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = YES;
-				MARKETING_VERSION = 2.9.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app.watchkitapp;
-				PRODUCT_NAME = CurioWatch;
-				SDKROOT = watchos;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_POINTER_AUTHENTICATION = NO;
+				INFOPLIST_FILE = CurioShareExtension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Save to Curio";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 2.9.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app.share;
+				PRODUCT_NAME = CurioShareExtension;
+				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
-				TARGETED_DEVICE_FAMILY = 4;
-				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = CURIO_APP_STORE;
 			};
-			name = Release;
+			name = AppStoreRelease;
 		};
 		330D3F66CC6B4559D06A8781 /* AppStoreRelease */ = {
 			isa = XCBuildConfiguration;
@@ -990,8 +1426,9 @@
 				CODE_SIGN_ENTITLEMENTS = CurioiOS/CurioiOSAppStore.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 19;
+				CURRENT_PROJECT_VERSION = 26;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
+				ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE = YES;
 				INFOPLIST_FILE = CurioiOS/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Curio;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
@@ -1000,7 +1437,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.9.0;
+				MARKETING_VERSION = 2.9.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app;
 				PRODUCT_NAME = Curio;
 				SDKROOT = iphoneos;
@@ -1009,15 +1446,46 @@
 			};
 			name = AppStoreRelease;
 		};
+		382AC7012121744F995168EE /* AppStoreRelease */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = CurioMacWidgets/CurioMacWidgetsAppStore.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 26;
+				DEVELOPMENT_TEAM = 52ZFU5Q53N;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_POINTER_AUTHENTICATION = NO;
+				INFOPLIST_FILE = CurioMacWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Curio Widgets";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 2.9.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app.widgets;
+				PRODUCT_NAME = CurioMacWidgets;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = CURIO_APP_STORE;
+			};
+			name = AppStoreRelease;
+		};
 		39931E1F2AB770CB1572A26D /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = CurioiOS/CurioiOSAppStore.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 19;
+				CURRENT_PROJECT_VERSION = 26;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
+				ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE = YES;
 				INFOPLIST_FILE = CurioiOS/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Curio;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
@@ -1026,7 +1494,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.9.0;
+				MARKETING_VERSION = 2.9.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app;
 				PRODUCT_NAME = Curio;
 				SDKROOT = iphoneos;
@@ -1042,9 +1510,11 @@
 				CODE_SIGN_ENTITLEMENTS = Curio/CurioAppStore.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 19;
+				CURRENT_PROJECT_VERSION = 26;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
+				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_POINTER_AUTHENTICATION = NO;
 				INFOPLIST_FILE = Curio/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Curio;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
@@ -1054,8 +1524,9 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 2.9.0;
+				MARKETING_VERSION = 2.9.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app;
+				PRODUCT_MODULE_NAME = Curio;
 				PRODUCT_NAME = Curio;
 				SDKROOT = macosx;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = CURIO_APP_STORE;
@@ -1070,9 +1541,11 @@
 				CODE_SIGN_ENTITLEMENTS = Curio/Curio.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 19;
+				CURRENT_PROJECT_VERSION = 26;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
+				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_POINTER_AUTHENTICATION = NO;
 				INFOPLIST_FILE = Curio/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Curio;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
@@ -1082,12 +1555,58 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 2.9.0;
+				MARKETING_VERSION = 2.9.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app;
+				PRODUCT_MODULE_NAME = Curio;
 				PRODUCT_NAME = Curio;
 				SDKROOT = macosx;
 			};
 			name = Debug;
+		};
+		4AFDF809D1E06536735F400F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APP_INTENTS_METADATA_GENERATION = NO;
+				CODE_SIGN_ENTITLEMENTS = CurioiOSShareExtension/CurioiOSShareExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 26;
+				DEVELOPMENT_TEAM = 52ZFU5Q53N;
+				ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE = YES;
+				INFOPLIST_FILE = CurioiOSShareExtension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Curio;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.9.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app.iosshare;
+				PRODUCT_NAME = CurioiOSShareExtension;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		578A33ACA106408C5B5CB8BB /* AppStoreRelease */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				DEVELOPMENT_TEAM = 52ZFU5Q53N;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app.iostests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Curio.app/Curio";
+			};
+			name = AppStoreRelease;
 		};
 		5B08C9D69BB1831114301833 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -1115,11 +1634,15 @@
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_ANALYZER_SECURITY_FLOATLOOPCOUNTER = YES;
+				CLANG_ANALYZER_SECURITY_INSECUREAPI_RAND = YES;
+				CLANG_ANALYZER_SECURITY_INSECUREAPI_STRCPY = YES;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
 				CLANG_CXX_LIBRARY = "libc++";
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
 				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_TIDY_BUGPRONE_REDUNDANT_BRANCH_CONDITION = YES;
 				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
 				CLANG_WARN_BOOL_CONVERSION = YES;
 				CLANG_WARN_COMMA = YES;
@@ -1129,6 +1652,7 @@
 				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
 				CLANG_WARN_EMPTY_BODY = YES;
 				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_IMPLICIT_FALLTHROUGH = YES;
 				CLANG_WARN_INFINITE_RECURSION = YES;
 				CLANG_WARN_INT_CONVERSION = YES;
 				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
@@ -1143,12 +1667,18 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 26;
+				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_ENHANCED_SECURITY = YES;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				"EXCLUDED_ARCHS[sdk=macosx*]" = x86_64;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_TREAT_IMPLICIT_FUNCTION_DECLARATIONS_AS_ERRORS = YES;
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
 				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
 				GCC_WARN_UNDECLARED_SELECTOR = YES;
@@ -1158,13 +1688,14 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 2.9.1;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_VERSION = 6.0;
-				WATCHOS_DEPLOYMENT_TARGET = 11.0;
 			};
 			name = Release;
 		};
@@ -1207,29 +1738,151 @@
 			};
 			name = Release;
 		};
-		AC0DFEEF5A9DAAD4DA809639 /* AppStoreRelease */ = {
+		7215DA40C1E02F68E2BF286D /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = CurioWatchWidgets/CurioWatchWidgets.entitlements;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 19;
+				BUNDLE_LOADER = "$(TEST_HOST)";
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
-				INFOPLIST_FILE = CurioWatchWidgets/Info.plist;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app.iostests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Curio.app/Curio";
+			};
+			name = Release;
+		};
+		7802EF1041794F92C024BFF5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				DEVELOPMENT_TEAM = 52ZFU5Q53N;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app.iostests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Curio.app/Curio";
+			};
+			name = Debug;
+		};
+		844AEEBAAD0DE62A0916D562 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = CurioiOSWidgets/CurioiOSWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 26;
+				DEVELOPMENT_TEAM = 52ZFU5Q53N;
+				ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE = YES;
+				INFOPLIST_FILE = CurioiOSWidgets/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Curio Widgets";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.9.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app.watchkitapp.widgets;
-				PRODUCT_NAME = CurioWatchWidgets;
-				SDKROOT = watchos;
+				MARKETING_VERSION = 2.9.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app.widgets;
+				PRODUCT_NAME = CurioiOSWidgets;
+				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
-				TARGETED_DEVICE_FAMILY = 4;
-				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
-			name = AppStoreRelease;
+			name = Release;
+		};
+		8B357A4226F86BC9812BB12D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APP_INTENTS_METADATA_GENERATION = NO;
+				CODE_SIGN_ENTITLEMENTS = CurioShareExtension/CurioShareExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 26;
+				DEVELOPMENT_TEAM = 52ZFU5Q53N;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_POINTER_AUTHENTICATION = NO;
+				INFOPLIST_FILE = CurioShareExtension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Save to Curio";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 2.9.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app.share;
+				PRODUCT_NAME = CurioShareExtension;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		9433FBA8029CEB26FFB8D20D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = CurioiOSWidgets/CurioiOSWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 26;
+				DEVELOPMENT_TEAM = 52ZFU5Q53N;
+				ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE = YES;
+				INFOPLIST_FILE = CurioiOSWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Curio Widgets";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.9.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app.widgets;
+				PRODUCT_NAME = CurioiOSWidgets;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		ABA6E14221276B9943AC1AC0 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = CurioMacWidgets/CurioMacWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 26;
+				DEVELOPMENT_TEAM = 52ZFU5Q53N;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_POINTER_AUTHENTICATION = NO;
+				INFOPLIST_FILE = CurioMacWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Curio Widgets";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 2.9.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app.widgets;
+				PRODUCT_NAME = CurioMacWidgets;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
 		};
 		B21E8DA7B801497DA457DAC8 /* AppStoreRelease */ = {
 			isa = XCBuildConfiguration;
@@ -1270,6 +1923,58 @@
 			};
 			name = Release;
 		};
+		CA96F51E95BBA33DD4EDEF05 /* AppStoreRelease */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APP_INTENTS_METADATA_GENERATION = NO;
+				CODE_SIGN_ENTITLEMENTS = CurioiOSShareExtension/CurioiOSShareExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 26;
+				DEVELOPMENT_TEAM = 52ZFU5Q53N;
+				ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE = YES;
+				INFOPLIST_FILE = CurioiOSShareExtension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Curio;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.9.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app.iosshare;
+				PRODUCT_NAME = CurioiOSShareExtension;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = AppStoreRelease;
+		};
+		DADAC1DEEB178D3FE34B4F0B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APP_INTENTS_METADATA_GENERATION = NO;
+				CODE_SIGN_ENTITLEMENTS = CurioiOSShareExtension/CurioiOSShareExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 26;
+				DEVELOPMENT_TEAM = 52ZFU5Q53N;
+				ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE = YES;
+				INFOPLIST_FILE = CurioiOSShareExtension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Curio;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.9.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app.iosshare;
+				PRODUCT_NAME = CurioiOSShareExtension;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 		E186CE13E01CF7DE83473A6C /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -1289,51 +1994,57 @@
 			};
 			name = Debug;
 		};
-		E4EDD491F579EBE1F41DC617 /* Debug */ = {
+		E90599C95F0E97448EF0B911 /* AppStoreRelease */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
-				CODE_SIGN_ENTITLEMENTS = CurioWatch/CurioWatch.entitlements;
+				CODE_SIGN_ENTITLEMENTS = CurioiOSWidgets/CurioiOSWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 19;
+				CURRENT_PROJECT_VERSION = 26;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
-				INFOPLIST_FILE = CurioWatch/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Curio;
-				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.curiodb.app;
-				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = YES;
-				MARKETING_VERSION = 2.9.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app.watchkitapp;
-				PRODUCT_NAME = CurioWatch;
-				SDKROOT = watchos;
-				SKIP_INSTALL = YES;
-				TARGETED_DEVICE_FAMILY = 4;
-				WATCHOS_DEPLOYMENT_TARGET = 11.0;
-			};
-			name = Debug;
-		};
-		F4703EEAB794FED3D0A87456 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = CurioWatchWidgets/CurioWatchWidgets.entitlements;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 19;
-				DEVELOPMENT_TEAM = 52ZFU5Q53N;
-				INFOPLIST_FILE = CurioWatchWidgets/Info.plist;
+				ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE = YES;
+				INFOPLIST_FILE = CurioiOSWidgets/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Curio Widgets";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.9.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app.watchkitapp.widgets;
-				PRODUCT_NAME = CurioWatchWidgets;
-				SDKROOT = watchos;
+				MARKETING_VERSION = 2.9.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app.widgets;
+				PRODUCT_NAME = CurioiOSWidgets;
+				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
-				TARGETED_DEVICE_FAMILY = 4;
-				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = AppStoreRelease;
+		};
+		F76C1E5553A47DA77FCB86E2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APP_INTENTS_METADATA_GENERATION = NO;
+				CODE_SIGN_ENTITLEMENTS = CurioShareExtension/CurioShareExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 26;
+				DEVELOPMENT_TEAM = 52ZFU5Q53N;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_POINTER_AUTHENTICATION = NO;
+				INFOPLIST_FILE = CurioShareExtension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Save to Curio";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 2.9.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app.share;
+				PRODUCT_NAME = CurioShareExtension;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
 			};
 			name = Release;
 		};
@@ -1342,10 +2053,12 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = CurioiOS/CurioiOSAppStore.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 19;
+				CURRENT_PROJECT_VERSION = 26;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
+				ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE = YES;
 				INFOPLIST_FILE = CurioiOS/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Curio;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
@@ -1354,37 +2067,13 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.9.0;
+				MARKETING_VERSION = 2.9.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app;
 				PRODUCT_NAME = Curio;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
-		};
-		FED67E88726209CE69E6BB07 /* AppStoreRelease */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
-				CODE_SIGN_ENTITLEMENTS = CurioWatch/CurioWatch.entitlements;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 19;
-				DEVELOPMENT_TEAM = 52ZFU5Q53N;
-				INFOPLIST_FILE = CurioWatch/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Curio;
-				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.curiodb.app;
-				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = YES;
-				MARKETING_VERSION = 2.9.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app.watchkitapp;
-				PRODUCT_NAME = CurioWatch;
-				SDKROOT = watchos;
-				SKIP_INSTALL = YES;
-				TARGETED_DEVICE_FAMILY = 4;
-				WATCHOS_DEPLOYMENT_TARGET = 11.0;
-			};
-			name = AppStoreRelease;
 		};
 /* End XCBuildConfiguration section */
 
@@ -1395,6 +2084,26 @@
 				3F7ADEA60D637DEC0DFEA67B /* AppStoreRelease */,
 				43D3075F12CA1E50D78B90AF /* Debug */,
 				0EEF1C23D542AD12BFC9BEFE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = AppStoreRelease;
+		};
+		06DB64115BC250D83CC83FA3 /* Build configuration list for PBXNativeTarget "CurioiOSTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				578A33ACA106408C5B5CB8BB /* AppStoreRelease */,
+				7802EF1041794F92C024BFF5 /* Debug */,
+				7215DA40C1E02F68E2BF286D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = AppStoreRelease;
+		};
+		4A7717BDF5447AAEC26A288E /* Build configuration list for PBXNativeTarget "CurioiOSWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E90599C95F0E97448EF0B911 /* AppStoreRelease */,
+				9433FBA8029CEB26FFB8D20D /* Debug */,
+				844AEEBAAD0DE62A0916D562 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = AppStoreRelease;
@@ -1419,6 +2128,16 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = AppStoreRelease;
 		};
+		5D91E5022D812DE6B5930DD9 /* Build configuration list for PBXNativeTarget "CurioiOSShareExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CA96F51E95BBA33DD4EDEF05 /* AppStoreRelease */,
+				DADAC1DEEB178D3FE34B4F0B /* Debug */,
+				4AFDF809D1E06536735F400F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = AppStoreRelease;
+		};
 		710CBF241DD154FC285166F3 /* Build configuration list for PBXNativeTarget "CurioTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -1429,22 +2148,22 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = AppStoreRelease;
 		};
-		C74F8D77C55EF123D331CA82 /* Build configuration list for PBXNativeTarget "CurioWatch" */ = {
+		9585FD3090505640C39225ED /* Build configuration list for PBXNativeTarget "CurioShareExtension" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				FED67E88726209CE69E6BB07 /* AppStoreRelease */,
-				E4EDD491F579EBE1F41DC617 /* Debug */,
-				2359F08FFBE9A23E402B2F07 /* Release */,
+				24EF84FC98356FBCB3DEDEC2 /* AppStoreRelease */,
+				8B357A4226F86BC9812BB12D /* Debug */,
+				F76C1E5553A47DA77FCB86E2 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = AppStoreRelease;
 		};
-		EF40E561BD0A0AE3CC7D7087 /* Build configuration list for PBXNativeTarget "CurioWatchWidgets" */ = {
+		98CBA6FAB1F68EABE02785F6 /* Build configuration list for PBXNativeTarget "CurioMacWidgets" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				AC0DFEEF5A9DAAD4DA809639 /* AppStoreRelease */,
-				1C9706F86FA5EFCFC9DF9C26 /* Debug */,
-				F4703EEAB794FED3D0A87456 /* Release */,
+				382AC7012121744F995168EE /* AppStoreRelease */,
+				ABA6E14221276B9943AC1AC0 /* Debug */,
+				1E0916EE261313A7A469FBC1 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = AppStoreRelease;
@@ -1469,15 +2188,15 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		129E90AC02C727A5908DF454 /* CurioCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CurioCore;
+		};
 		19EBE655C01CC3D1E9D9C5E0 /* CurioCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = CurioCore;
 		};
-		1D9CEA98D2EC51E01FBDAB83 /* CurioCore */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = CurioCore;
-		};
-		5830E46BF2DF124D87C4F0DC /* CurioCore */ = {
+		4A0E5500E5AB40D0E331D8DB /* CurioCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = CurioCore;
 		};
@@ -1485,7 +2204,19 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = CurioCore;
 		};
+		A9BC93C8E2F7A51D7E0C6CF7 /* CurioCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CurioCore;
+		};
 		C2CC3369487A49956C81DDE0 /* CurioCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CurioCore;
+		};
+		FB4F31ED325FA41BFC17BD94 /* CurioCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CurioCore;
+		};
+		FF832CBC7398FB6764C4E4AF /* CurioCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = CurioCore;
 		};

@@ -1,6 +1,6 @@
 import Foundation
 
-/// All structured field kinds supported by Curio (24 field types including `Code Block` and repeating `Group` fields).
+/// All structured field kinds supported by Curio (25 field types including `Address / Map`, `Code Block`, and repeating `Group` fields).
 public enum FieldKind: String, Codable, CaseIterable, Sendable, Identifiable {
     case text
     case multilineText
@@ -17,6 +17,7 @@ public enum FieldKind: String, Codable, CaseIterable, Sendable, Identifiable {
     case url
     case email
     case phone
+    case address
     case color
     case image
     case secret
@@ -41,13 +42,14 @@ public enum FieldKind: String, Codable, CaseIterable, Sendable, Identifiable {
         case .rating: return "Rating"
         case .date: return "Date"
         case .timeInterval: return "Duration / Time Unit"
-        case .select: return "List Item"
-        case .multiSelect: return "Set"
+        case .select: return "Single-Select"
+        case .multiSelect: return "Multi-Select"
         case .url: return "URL / Link"
         case .email: return "Email"
         case .phone: return "Phone"
+        case .address: return "Address / Map"
         case .color: return "Color Swatch"
-        case .image: return "Picture / Cover"
+        case .image: return "Image"
         case .secret: return "Encrypted Password"
         case .documentReference: return "Document"
         case .documents: return "Documents"
@@ -72,12 +74,13 @@ public enum FieldKind: String, Codable, CaseIterable, Sendable, Identifiable {
         case .date: return "Calendar date"
         case .timeInterval: return "Elapsed duration in hours, minutes, and seconds"
         case .select: return "Pick a single option from inline choices or a shared List"
-        case .multiSelect: return "Pick multiple tags/items from inline choices or a shared List"
+        case .multiSelect: return "Pick multiple options or tags from inline choices or a shared List"
         case .url: return "Clickable web or app URL"
         case .email: return "Clickable email address"
         case .phone: return "Telephone number"
+        case .address: return "Street address or coordinates with optional small or large map"
         case .color: return "Visual color swatch & hex code"
-        case .image: return "Cover art, icon, or photo stored in MediaVault"
+        case .image: return "Photo, icon, or image stored locally"
         case .secret: return "AES-256-GCM encrypted secret gated by Touch ID"
         case .documentReference: return "Link to 1 record in another (or this) collection"
         case .documents: return "Link to multiple records in another (or this) collection"
@@ -92,9 +95,9 @@ public enum FieldKind: String, Codable, CaseIterable, Sendable, Identifiable {
     public var tooltipExplanation: String {
         switch self {
         case .select:
-            return "A List Item field lets each document choose exactly ONE option (such as a Status or Billing Cycle). Options can live directly on this field or come from a reusable Shared List (Settings → Lists) shared across collections. It also powers Kanban Board columns."
+            return "A Single-Select field lets each document choose one option from a dropdown (such as a Status or Billing Cycle). Options can live directly on this field or come from a reusable Shared List (Settings → Lists) shared across collections. It also powers Kanban Board columns."
         case .multiSelect:
-            return "A Set field lets a document hold MULTIPLE distinct items or tags at once (no duplicates), each with its own color badge. Like List Item, a Set can use field-specific options or a Shared List."
+            return "A Multi-Select field lets a document hold multiple distinct options or color-coded tags at once (no duplicates). Like Single-Select, Multi-Select can use field-specific options or a Shared List."
         case .documentReference:
             return "A Document (Doc Ref) field creates a many-to-one link pointing to a single document in a target collection. Clicking the linked title in the inspector jumps straight to that record, and Formulas can read its fields via {Field.TargetField} or REF()."
         case .documents:
@@ -113,6 +116,8 @@ public enum FieldKind: String, Codable, CaseIterable, Sendable, Identifiable {
             return "Stores an elapsed duration (hours, minutes, seconds) or recurring time unit for workouts, media runtimes, or billing cycles."
         case .codeBlock:
             return "Stores source code, CLI/cURL commands, SQL queries, JSON payloads, or design tokens in a Craft-style monospaced block with language header, line numbers, syntax highlighting, and one-tap copy."
+        case .address:
+            return "Stores a street address, place name, or GPS coordinates and optionally displays an interactive Small or Large Apple Map inside the document or across the collection. Respects Offline Mode so zero network requests are made until enabled."
         default:
             return shortSubtitle
         }
@@ -139,6 +144,8 @@ public enum FieldKind: String, Codable, CaseIterable, Sendable, Identifiable {
             return "IF({Duration} == \"Month\", {Amount} * 12, {Amount})\n{Author.Nationality}\nROUND({Price} * 1.0825, 2)"
         case .codeBlock:
             return "Example: \"Source Code\", \"cURL Request\", or \"SwiftUI Token\""
+        case .address:
+            return "Example: \"One Apple Park Way, Cupertino, CA\" or \"37.3349, -122.0090\""
         default:
             return nil
         }
@@ -156,7 +163,7 @@ public enum FieldKind: String, Codable, CaseIterable, Sendable, Identifiable {
         [
             .text, .multilineText, .codeBlock, .integer, .decimal, .currency,
             .checkbox, .rating, .date, .timeInterval,
-            .image, .url, .email, .phone, .color, .secret
+            .image, .url, .email, .phone, .address, .color, .secret
         ]
     }
 
@@ -179,13 +186,14 @@ public enum FieldKind: String, Codable, CaseIterable, Sendable, Identifiable {
             .email,
             .url,
             .phone,
+            .address,
             .color,
             .documentReference,
             .secret
         ]
     }
 
-    /// Unified `All Fields` catalog order (24 field types).
+    /// Unified `All Fields` catalog order (25 field types).
     public static var allFieldsCatalogOrder: [FieldKind] {
         [
             .text,
@@ -204,6 +212,7 @@ public enum FieldKind: String, Codable, CaseIterable, Sendable, Identifiable {
             .email,
             .url,
             .phone,
+            .address,
             .color,
             .documentReference,
             .documents,
@@ -219,7 +228,7 @@ public enum FieldKind: String, Codable, CaseIterable, Sendable, Identifiable {
     /// avoiding `"i"` button clutter on obvious types like Text, Integer, Date, Email, URL, or Phone.
     public var needsFieldsCatalogInfoButton: Bool {
         switch self {
-        case .select, .multiSelect, .timeInterval, .codeBlock,
+        case .select, .multiSelect, .timeInterval, .codeBlock, .address,
              .documentReference, .documents, .inverseRelationship,
              .group, .formula, .summary, .secret:
             return true
@@ -245,6 +254,7 @@ public enum FieldKind: String, Codable, CaseIterable, Sendable, Identifiable {
         case .url: return "link"
         case .email: return "envelope"
         case .phone: return "phone"
+        case .address: return "mappin.and.ellipse"
         case .color: return "paintpalette"
         case .image: return "photo"
         case .secret: return "key.fill"
@@ -300,6 +310,14 @@ public struct MediaReference: Codable, Hashable, Sendable {
     public var relativeThumbnailName: String {
         "\(sha256)_thumb.jpg"
     }
+
+    public var encryptedRelativeFileName: String {
+        "\(sha256).cenc"
+    }
+
+    public var encryptedRelativeThumbnailName: String {
+        "\(sha256)_thumb.cenc"
+    }
 }
 
 /// Authenticated AES-GCM ciphertext envelope for `secret` fields.
@@ -313,6 +331,262 @@ public struct EncryptedSecretEnvelope: Codable, Hashable, Sendable {
     }
 }
 
+/// Optional map preview size (`Off`, `Small`, or `Large`) for `FieldKind.address` inside a Document or Collection.
+public enum AddressMapDisplaySize: String, Codable, CaseIterable, Sendable, Identifiable {
+    case none
+    case small
+    case large
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .none: return "Off (Address Only)"
+        case .small: return "Small Map"
+        case .large: return "Large Map"
+        }
+    }
+
+    public var shortName: String {
+        switch self {
+        case .none: return "Off"
+        case .small: return "Small"
+        case .large: return "Large"
+        }
+    }
+
+    public var symbolName: String {
+        switch self {
+        case .none: return "text.alignleft"
+        case .small: return "map"
+        case .large: return "map.fill"
+        }
+    }
+}
+
+/// Structured address & optional geocoded coordinate payload for `FieldKind.address`.
+public struct AddressFieldValue: Codable, Hashable, Sendable {
+    public var address: String
+    public var label: String?
+    public var latitude: Double?
+    public var longitude: Double?
+    public var mapDisplayOverride: AddressMapDisplaySize?
+
+    public init(
+        address: String,
+        label: String? = nil,
+        latitude: Double? = nil,
+        longitude: Double? = nil,
+        mapDisplayOverride: AddressMapDisplaySize? = nil
+    ) {
+        self.address = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanedLabel = label?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        self.label = cleanedLabel.isEmpty ? nil : cleanedLabel
+        if let lat = latitude, let lon = longitude,
+           lat.isFinite, lon.isFinite,
+           (-90.0...90.0).contains(lat),
+           (-180.0...180.0).contains(lon) {
+            self.latitude = lat
+            self.longitude = lon
+        } else {
+            self.latitude = nil
+            self.longitude = nil
+        }
+        self.mapDisplayOverride = mapDisplayOverride
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case address, label, latitude, longitude, mapDisplayOverride
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let rawAddr = try c.decodeIfPresent(String.self, forKey: .address) ?? ""
+        let rawLabel = try c.decodeIfPresent(String.self, forKey: .label)
+        let rawLat = try c.decodeIfPresent(Double.self, forKey: .latitude)
+        let rawLon = try c.decodeIfPresent(Double.self, forKey: .longitude)
+        let rawOverride = try c.decodeIfPresent(AddressMapDisplaySize.self, forKey: .mapDisplayOverride)
+        self.init(
+            address: rawAddr,
+            label: rawLabel,
+            latitude: rawLat,
+            longitude: rawLon,
+            mapDisplayOverride: rawOverride
+        )
+    }
+
+    public var hasValidCoordinates: Bool {
+        guard let lat = latitude, let lon = longitude else { return false }
+        return lat.isFinite && lon.isFinite && (-90.0...90.0).contains(lat) && (-180.0...180.0).contains(lon)
+    }
+
+    public var isEmpty: Bool {
+        address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && (label?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+            && !hasValidCoordinates
+    }
+
+    public var formattedCoordinates: String? {
+        guard hasValidCoordinates, let lat = latitude, let lon = longitude else { return nil }
+        return String(format: "%.5f, %.5f", lat, lon)
+    }
+
+    public var displayAddressBody: String {
+        let trimmedAddr = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedAddr.isEmpty { return trimmedAddr }
+        return formattedCoordinates ?? ""
+    }
+
+    public var displayString: String {
+        let cleanLabel = label?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let cleanAddr = displayAddressBody
+        if !cleanLabel.isEmpty && !cleanAddr.isEmpty {
+            if cleanAddr.localizedCaseInsensitiveContains(cleanLabel) {
+                return cleanAddr
+            }
+            return "\(cleanLabel)\n\(cleanAddr)"
+        }
+        if !cleanLabel.isEmpty { return cleanLabel }
+        return cleanAddr
+    }
+
+    public var singleLineSummary: String {
+        let cleanLabel = label?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let singleAddr = displayAddressBody
+            .components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+            .joined(separator: ", ")
+        if !cleanLabel.isEmpty && !singleAddr.isEmpty {
+            if singleAddr.localizedCaseInsensitiveContains(cleanLabel) {
+                return singleAddr
+            }
+            return "\(cleanLabel) · \(singleAddr)"
+        }
+        if !cleanLabel.isEmpty { return cleanLabel }
+        return singleAddr
+    }
+
+    public var geocodingQueryString: String {
+        let cleanAddr = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !cleanAddr.isEmpty { return cleanAddr }
+        return label?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    }
+
+    public func resolvedMapDisplay(fieldDefault: AddressMapDisplaySize) -> AddressMapDisplaySize {
+        mapDisplayOverride ?? fieldDefault
+    }
+
+    public var appleMapsURL: URL? {
+        guard !isEmpty else { return nil }
+        var comps = URLComponents(string: "https://maps.apple.com/")
+        var items: [URLQueryItem] = []
+        let q = singleLineSummary
+        if hasValidCoordinates, let lat = latitude, let lon = longitude {
+            items.append(URLQueryItem(name: "ll", value: String(format: "%.6f,%.6f", lat, lon)))
+            items.append(URLQueryItem(name: "q", value: q.isEmpty ? "Pinned Location" : q))
+        } else if !q.isEmpty {
+            items.append(URLQueryItem(name: "q", value: q))
+        } else {
+            return nil
+        }
+        comps?.queryItems = items
+        return comps?.url
+    }
+
+    public var appleMapsDirectionsURL: URL? {
+        guard !isEmpty else { return nil }
+        var comps = URLComponents(string: "https://maps.apple.com/")
+        if hasValidCoordinates, let lat = latitude, let lon = longitude {
+            comps?.queryItems = [URLQueryItem(name: "daddr", value: String(format: "%.6f,%.6f", lat, lon))]
+        } else {
+            let dest = geocodingQueryString.isEmpty ? singleLineSummary : geocodingQueryString
+            guard !dest.isEmpty else { return nil }
+            comps?.queryItems = [URLQueryItem(name: "daddr", value: dest)]
+        }
+        return comps?.url
+    }
+
+    /// Parses explicit `"37.3349, -122.0090"` coordinate pairs completely offline without network calls.
+    public static func parseCoordinates(from raw: String) -> (latitude: Double, longitude: Double)? {
+        let trimmed = raw
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "()[]"))
+        guard !trimmed.isEmpty else { return nil }
+        let parts: [String]
+        if trimmed.contains(",") {
+            parts = trimmed.split(separator: ",", omittingEmptySubsequences: false).map {
+                $0.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+        } else {
+            parts = trimmed.split(whereSeparator: \.isWhitespace).map(String.init)
+        }
+        guard parts.count == 2,
+              let lat = Double(parts[0]),
+              let lon = Double(parts[1]),
+              lat.isFinite, lon.isFinite,
+              (-90.0...90.0).contains(lat),
+              (-180.0...180.0).contains(lon) else {
+            return nil
+        }
+        return (lat, lon)
+    }
+
+    /// Parses a free-form address string, extracting optional `"Label · "` prefix and direct `"lat, lon"` or trailing `"(lat, lon)"` coordinates offline.
+    public static func parse(from raw: String) -> AddressFieldValue {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return AddressFieldValue(address: "") }
+        if let sepRange = trimmed.range(of: " · ") {
+            let candidateLabel = String(trimmed[..<sepRange.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+            let candidateBody = String(trimmed[sepRange.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !candidateLabel.isEmpty && !candidateBody.isEmpty {
+                var parsedBody = parseBodyAndCoordinates(from: candidateBody)
+                parsedBody.label = candidateLabel
+                return parsedBody
+            }
+        }
+        return parseBodyAndCoordinates(from: trimmed)
+    }
+
+    private static func parseBodyAndCoordinates(from trimmed: String) -> AddressFieldValue {
+        guard !trimmed.isEmpty else { return AddressFieldValue(address: "") }
+        if let direct = parseCoordinates(from: trimmed) {
+            return AddressFieldValue(
+                address: String(format: "%.5f, %.5f", direct.latitude, direct.longitude),
+                latitude: direct.latitude,
+                longitude: direct.longitude
+            )
+        }
+        if trimmed.hasSuffix(")"),
+           let openParen = trimmed.lastIndex(of: "("),
+           openParen > trimmed.startIndex {
+            let inside = String(trimmed[trimmed.index(after: openParen)..<trimmed.index(before: trimmed.endIndex)])
+            if let coords = parseCoordinates(from: inside) {
+                let prefix = String(trimmed[..<openParen]).trimmingCharacters(in: .whitespacesAndNewlines)
+                return AddressFieldValue(
+                    address: prefix,
+                    latitude: coords.latitude,
+                    longitude: coords.longitude
+                )
+            }
+        }
+        return AddressFieldValue(address: trimmed)
+    }
+
+    /// Hydrates an `AddressFieldValue` losslessly from `.address` or `.text` `FieldValue` cases.
+    public static func from(_ value: FieldValue?) -> AddressFieldValue {
+        guard let value else { return AddressFieldValue(address: "") }
+        switch value {
+        case .address(let addr):
+            return addr
+        case .text(let s):
+            return parse(from: s)
+        default:
+            return AddressFieldValue(address: "")
+        }
+    }
+}
+
 /// Strongly-typed value union implementing Curio's runtime value protocols
 /// (string conversion, numeric projection, comparable ordering, emptiness, and repeating groups).
 public enum FieldValue: Codable, Hashable, Sendable {
@@ -320,17 +594,517 @@ public enum FieldValue: Codable, Hashable, Sendable {
     case text(String)
     case integer(Int64)
     case decimal(Double)
+    case currency(Decimal)
     case boolean(Bool)
     case date(Date)
     case timeInterval(TimeInterval)
     case select(String)
     case multiSelect([String])
     case color(String)
+    case address(AddressFieldValue)
     case media(MediaReference)
     case secret(EncryptedSecretEnvelope)
     case documentRef(UUID)
     case documentRefs([UUID])
     indirect case group([FieldValue])
+
+    private static let posixLocale = Locale(identifier: "en_US_POSIX")
+    private static let decimalBridgeMagnitudeLimit = Decimal(sign: .plus, exponent: 35, significand: 1)
+
+    /// Locale-independent canonical base-10 string for exact `Decimal` persistence, hashing, and equality.
+    public static func canonicalDecimalString(_ value: Decimal) -> String {
+        if value.isNaN { return "NaN" }
+        var compacted = value
+        NSDecimalCompact(&compacted)
+        if compacted == .zero { return "0" }
+        return NSDecimalNumber(decimal: compacted).description(withLocale: posixLocale)
+    }
+
+    /// Converts a finite `Double` into its shortest exact base-10 `Decimal` representation when within `Decimal` range.
+    public static func exactDecimal(from doubleValue: Double) -> Decimal? {
+        guard doubleValue.isFinite, abs(doubleValue) < 1e35 else { return nil }
+        if doubleValue == 0 { return .zero }
+        guard let dec = Decimal(string: String(doubleValue), locale: posixLocale), !dec.isNaN else {
+            return nil
+        }
+        return dec
+    }
+
+    /// Canonical POSIX `.` decimal string for `.currency` spreadsheet/CSV exports (at least 2 fractional digits, zero precision loss for >2 fractional digits, no grouping).
+    public static func canonicalCurrencyExportString(_ value: Decimal) -> String {
+        guard !value.isNaN else { return "" }
+        let raw = canonicalDecimalString(value)
+        if raw.contains("e") || raw.contains("E") {
+            return raw
+        }
+        if let dotIdx = raw.firstIndex(of: ".") {
+            let fracCount = raw.distance(from: raw.index(after: dotIdx), to: raw.endIndex)
+            if fracCount == 0 { return raw + "00" }
+            if fracCount == 1 { return raw + "0" }
+            return raw
+        }
+        return raw + ".00"
+    }
+
+    /// Canonical POSIX `.` decimal string for `.decimal` spreadsheet/CSV exports without locale grouping or 4-digit rounding.
+    public static func canonicalDecimalExportString(_ doubleValue: Double) -> String {
+        guard doubleValue.isFinite else { return "" }
+        if let dec = exactDecimal(from: doubleValue) {
+            return canonicalDecimalString(dec)
+        }
+        return String(doubleValue)
+    }
+
+    /// Returns the validated public HTTPS `URL` when this value stores an unhydrated pending remote image URL.
+    public var pendingRemoteImageURL: URL? {
+        if case .text(let raw) = self {
+            return Self.normalizedRemoteImageURL(from: raw)
+        }
+        return nil
+    }
+
+    /// Wraps a `.group` export item in quotes when it contains group delimiters (`;`, `•`) or leading/trailing quotes.
+    public static func quoteGroupExportTokenIfNeeded(_ token: String) -> String {
+        CSVAndJSONCodec.quoteGroupExportTokenIfNeeded(token)
+    }
+
+    /// Splits a serialized `.group` cell on unquoted `•` (preferred) or unquoted `;`, unwrapping quoted tokens.
+    public static func splitQuotedGroupTokens(_ raw: String, allowSemicolonSplit: Bool = true) -> [String] {
+        CSVAndJSONCodec.splitQuotedGroupTokens(raw, allowSemicolonSplit: allowSemicolonSplit)
+    }
+
+    /// Normalizes user-entered or imported URLs (`apple.com` -> `https://apple.com`) while strictly allowlisting
+    /// safe clickable schemes (`https`, `http`, `curio`) to block `file://`, `smb://`, `javascript:`, or `data:` URI injection.
+    public static func safeClickableURL(from raw: String) -> URL? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let hasSchemePrefix: Bool = {
+            if trimmed.contains("://") { return true }
+            if let colon = trimmed.firstIndex(of: ":") {
+                let prefix = String(trimmed[..<colon])
+                if !prefix.isEmpty, prefix.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "+" || $0 == "-" || $0 == "." }) {
+                    let isHostCandidate = prefix.contains(".") || prefix.caseInsensitiveCompare("localhost") == .orderedSame
+                    if isHostCandidate {
+                        let afterColon = trimmed[trimmed.index(after: colon)...]
+                        let portDigits = afterColon.prefix(while: { $0.isASCII && $0.isNumber })
+                        if !portDigits.isEmpty, portDigits.count <= 5,
+                           let port = UInt16(portDigits), port >= 1 {
+                            let remainder = afterColon.dropFirst(portDigits.count)
+                            if remainder.isEmpty || remainder.first == "/" || remainder.first == "?" || remainder.first == "#" {
+                                return false
+                            }
+                        }
+                    }
+                    return true
+                }
+            }
+            return false
+        }()
+        let candidate = hasSchemePrefix ? trimmed : "https://\(trimmed)"
+        guard let comps = URLComponents(string: candidate),
+              comps.user == nil,
+              comps.password == nil,
+              let scheme = comps.scheme?.lowercased(),
+              let url = comps.url else {
+            return nil
+        }
+        switch scheme {
+        case "https", "http":
+            guard let host = comps.host?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !host.isEmpty,
+                  (host.contains(".") || host.caseInsensitiveCompare("localhost") == .orderedSame || host.contains(":")) else {
+                return nil
+            }
+            return url
+        case "curio":
+            return url
+        default:
+            return nil
+        }
+    }
+
+    // MARK: - Imported Image URL & Inline Data-URI Detection / Normalization
+
+    private static let supportedBitmapExtensions: Set<String> = [
+        "jpg", "jpeg", "png", "webp", "gif", "heic", "heif", "avif", "tiff", "tif", "bmp", "ico"
+    ]
+
+    private static let emptyPlaceholderCellTokens: Set<String> = [
+        "n/a", "na", "none", "null", "nil", "-", "—"
+    ]
+
+    private static let imageHeaderNounTokens: Set<String> = [
+        "image", "images", "img", "photo", "photos", "picture", "pictures", "pic", "pics",
+        "cover", "covers", "artwork", "artworks", "poster", "posters", "thumbnail", "thumbnails",
+        "thumb", "thumbs", "avatar", "avatars", "logo", "logos", "icon", "icons",
+        "banner", "banners", "headshot", "headshots", "screenshot", "screenshots", "boxart", "sleeve"
+    ]
+
+    private static let imageHeaderDisqualifierTokens: Set<String> = [
+        "credit", "credits", "attribution", "photographer", "artist", "author", "designer",
+        "license", "copyright", "alt", "caption", "width", "height", "size", "count",
+        "type", "format", "name", "prompt"
+    ]
+
+    private static let explicitEmptyImageHeaders: Set<String> = [
+        "image url", "img url", "photo url", "picture url", "cover url", "cover image",
+        "thumbnail url", "thumb url", "poster url", "artwork url", "avatar url",
+        "logo url", "icon url", "banner url", "image link", "photo link", "cover link"
+    ]
+
+    /// Decodes an inline `data:image/<subtype>;base64,...` URI entirely offline with zero network calls.
+    public static func decodeInlineDataImageURI(_ raw: String) -> (data: Data, filename: String)? {
+        let trimmed = stripFormulaEscapePrefix(raw.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard trimmed.lowercased().hasPrefix("data:image/"),
+              let commaIndex = trimmed.firstIndex(of: ",") else {
+            return nil
+        }
+        let header = String(trimmed[..<commaIndex]).lowercased()
+        guard header.contains(";base64") else { return nil }
+        let subtypeSlice = header.dropFirst("data:image/".count)
+        let rawSubtype = String(subtypeSlice.split(separator: ";").first ?? "")
+        let ext: String
+        switch rawSubtype {
+        case "jpeg", "jpg": ext = "jpg"
+        case "png": ext = "png"
+        case "webp": ext = "webp"
+        case "gif": ext = "gif"
+        case "heic", "heif": ext = "heic"
+        case "avif": ext = "avif"
+        case "bmp": ext = "bmp"
+        case "tiff", "tif": ext = "tiff"
+        case "x-icon", "vnd.microsoft.icon", "ico": ext = "ico"
+        default: return nil
+        }
+        let base64Body = String(trimmed[trimmed.index(after: commaIndex)...])
+        let maxBase64Chars = (MediaVault.maxImageBytes * 4 / 3) + 128
+        guard !base64Body.isEmpty, base64Body.count <= maxBase64Chars,
+              let decoded = Data(base64Encoded: base64Body, options: [.ignoreUnknownCharacters]),
+              !decoded.isEmpty,
+              decoded.count <= MediaVault.maxImageBytes else {
+            return nil
+        }
+        return (decoded, "imported-image.\(ext)")
+    }
+
+    /// Extracts and validates a safe public HTTPS image URL from a raw URL, `http://` link (upgraded to `https://`),
+    /// Markdown `![alt](https://...)` link, or Airtable `file.jpg (https://...)` attachment string without performing DNS lookups.
+    public static func normalizedRemoteImageURL(from raw: String) -> URL? {
+        let unescaped = stripFormulaEscapePrefix(raw.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard !unescaped.isEmpty, unescaped.count <= 4096, !unescaped.lowercased().hasPrefix("data:") else {
+            return nil
+        }
+
+        let extractedCandidate: String = {
+            if unescaped.hasPrefix("//") && !unescaped.contains(where: \.isWhitespace) {
+                return "https:" + unescaped
+            }
+            let lower = unescaped.lowercased()
+            if (lower.hasPrefix("https://") || lower.hasPrefix("http://")) && !unescaped.contains(where: \.isWhitespace) {
+                return unescaped
+            }
+            // Handle Markdown `![alt](https://...)`, `[label](https://...)`, or Airtable `shoe.jpg (https://...)`
+            if let regex = try? NSRegularExpression(pattern: #"https?://[^\s<>"')\]]+"#, options: [.caseInsensitive]),
+               let match = regex.firstMatch(in: unescaped, range: NSRange(unescaped.startIndex..<unescaped.endIndex, in: unescaped)),
+               let range = Range(match.range, in: unescaped) {
+                return String(unescaped[range]).trimmingCharacters(in: CharacterSet(charactersIn: ".,;"))
+            }
+            if lower.hasPrefix("https://") || lower.hasPrefix("http://") {
+                return unescaped.replacingOccurrences(of: " ", with: "%20")
+            }
+            return ""
+        }()
+
+        guard !extractedCandidate.isEmpty else { return nil }
+        guard var comps = URLComponents(string: extractedCandidate)
+                ?? URLComponents(string: extractedCandidate.replacingOccurrences(of: " ", with: "%20")),
+              let scheme = comps.scheme?.lowercased(),
+              (scheme == "https" || scheme == "http") else {
+            return nil
+        }
+        comps.scheme = "https"
+        guard let httpsURL = comps.url,
+              !httpsURL.path.lowercased().hasSuffix(".svg"),
+              (try? NetworkBoundaryGuard.validateOutgoingHTTPSURL(httpsURL, resolveDNS: false)) != nil else {
+            return nil
+        }
+        return httpsURL
+    }
+
+    /// True if `url` carries a known bitmap extension in its path or CDN format query parameter (`format=jpg`, `fm=webp`, etc.).
+    public static func hasExplicitBitmapImageExtension(_ url: URL) -> Bool {
+        let ext = (url.path as NSString).pathExtension.lowercased()
+        if supportedBitmapExtensions.contains(ext) {
+            return true
+        }
+        if let comps = URLComponents(url: url, resolvingAgainstBaseURL: false),
+           let items = comps.queryItems {
+            for item in items {
+                let key = item.name.lowercased()
+                if key == "format" || key == "fm" || key == "ext" {
+                    let val = (item.value ?? "").lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+                    if supportedBitmapExtensions.contains(val) {
+                        return true
+                    }
+                }
+            }
+        }
+        return false
+    }
+
+    /// True when `raw` holds either a valid `data:image/...;base64,...` payload or a safe remote HTTPS image URL.
+    public static func hasPendingImageSource(_ raw: String) -> Bool {
+        decodeInlineDataImageURI(raw) != nil || normalizedRemoteImageURL(from: raw) != nil
+    }
+
+    /// True when `raw` is a `data:image/...` URI or a valid remote HTTPS URL carrying an explicit bitmap file extension / format query.
+    public static func isDirectImageAssetCell(_ raw: String) -> Bool {
+        if decodeInlineDataImageURI(raw) != nil { return true }
+        guard let url = normalizedRemoteImageURL(from: raw) else { return false }
+        return hasExplicitBitmapImageExtension(url)
+    }
+
+    /// Splits multiple image URLs or `data:image/` URIs in a group cell while keeping commas inside Cloudinary/Imgix URLs intact.
+    public static func extractMultipleImageSources(from raw: String) -> [String] {
+        let trimmed = stripFormulaEscapePrefix(raw.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard !trimmed.isEmpty else { return [] }
+        if decodeInlineDataImageURI(trimmed) != nil {
+            return [trimmed]
+        }
+
+        let primaryChunks: [String]
+        if trimmed.contains("•") {
+            primaryChunks = trimmed.components(separatedBy: "•")
+        } else if trimmed.contains(";") && !trimmed.lowercased().hasPrefix("data:image/") {
+            primaryChunks = trimmed.components(separatedBy: ";")
+        } else if trimmed.contains("\n") {
+            primaryChunks = trimmed.components(separatedBy: .newlines)
+        } else {
+            primaryChunks = [trimmed]
+        }
+
+        var results: [String] = []
+        let multiURLRegex = try? NSRegularExpression(pattern: #"https?://[^\s<>"')\]]+"#, options: [.caseInsensitive])
+        for chunk in primaryChunks {
+            let c = chunk.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !c.isEmpty else { continue }
+            if decodeInlineDataImageURI(c) != nil {
+                results.append(c)
+                continue
+            }
+            if let multiURLRegex {
+                let matches = multiURLRegex.matches(in: c, range: NSRange(c.startIndex..<c.endIndex, in: c))
+                if matches.count > 1 {
+                    for m in matches {
+                        if let r = Range(m.range, in: c) {
+                            let token = String(c[r]).trimmingCharacters(in: CharacterSet(charactersIn: ".,;"))
+                            if let norm = normalizedRemoteImageURL(from: token) {
+                                results.append(norm.absoluteString)
+                            }
+                        }
+                    }
+                    continue
+                }
+            }
+            if let single = normalizedRemoteImageURL(from: c) {
+                results.append(single.absoluteString)
+            }
+        }
+        return results
+    }
+
+    private static func splitHeaderTokens(_ header: String) -> [String] {
+        let camelExpanded = header.replacingOccurrences(
+            of: "([a-z0-9])([A-Z])",
+            with: "$1 $2",
+            options: .regularExpression
+        )
+        return camelExpanded
+            .lowercased()
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { !$0.isEmpty }
+    }
+
+    public static func isImageColumnHeader(_ header: String) -> Bool {
+        let tokens = Set(splitHeaderTokens(header))
+        guard !tokens.isEmpty else { return false }
+        return !tokens.isDisjoint(with: imageHeaderNounTokens)
+            && tokens.isDisjoint(with: imageHeaderDisqualifierTokens)
+    }
+
+    /// Infers whether a CSV/TSV column should become `FieldKind.image` from its column header and sample non-empty cells.
+    public static func shouldInferImageField(header: String, samples: [String]) -> Bool {
+        let tokens = splitHeaderTokens(header)
+        let joinedHeader = tokens.joined(separator: " ")
+        let meaningful = samples
+            .map { stripFormulaEscapePrefix($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+            .filter { !$0.isEmpty && !emptyPlaceholderCellTokens.contains($0.lowercased()) }
+
+        if meaningful.isEmpty {
+            return explicitEmptyImageHeaders.contains(joinedHeader)
+        }
+        if isImageColumnHeader(header) && meaningful.allSatisfy({ hasPendingImageSource($0) }) {
+            return true
+        }
+        let pageOnlyTokens: Set<String> = ["website", "homepage", "webpage", "site", "profile", "canonical"]
+        if Set(tokens).isDisjoint(with: pageOnlyTokens) && meaningful.allSatisfy({ isDirectImageAssetCell($0) }) {
+            return true
+        }
+        return false
+    }
+
+    private var canonicalNumericEqualityKey: String? {
+        switch self {
+        case .currency(let dec):
+            guard !dec.isNaN else { return "nan" }
+            let mag = dec < .zero ? -dec : dec
+            guard mag < Self.decimalBridgeMagnitudeLimit else { return nil }
+            return Self.canonicalDecimalString(dec)
+        case .decimal(let dbl):
+            guard let dec = Self.exactDecimal(from: dbl) else { return nil }
+            return Self.canonicalDecimalString(dec)
+        default:
+            return nil
+        }
+    }
+
+    public static func == (lhs: FieldValue, rhs: FieldValue) -> Bool {
+        if let lk = lhs.canonicalNumericEqualityKey, let rk = rhs.canonicalNumericEqualityKey {
+            return lk == rk
+        }
+        switch (lhs, rhs) {
+        case (.empty, .empty):
+            return true
+        case (.text(let a), .text(let b)):
+            return a == b
+        case (.integer(let a), .integer(let b)):
+            return a == b
+        case (.decimal(let a), .decimal(let b)):
+            if a.isNaN && b.isNaN { return true }
+            return a == b
+        case (.currency(let a), .currency(let b)):
+            if a.isNaN && b.isNaN { return true }
+            return a == b
+        case (.boolean(let a), .boolean(let b)):
+            return a == b
+        case (.date(let a), .date(let b)):
+            return a == b
+        case (.timeInterval(let a), .timeInterval(let b)):
+            return a == b
+        case (.select(let a), .select(let b)):
+            return a == b
+        case (.multiSelect(let a), .multiSelect(let b)):
+            return a == b
+        case (.color(let a), .color(let b)):
+            return a == b
+        case (.address(let a), .address(let b)):
+            return a == b
+        case (.media(let a), .media(let b)):
+            return a == b
+        case (.secret(let a), .secret(let b)):
+            return a == b
+        case (.documentRef(let a), .documentRef(let b)):
+            return a == b
+        case (.documentRefs(let a), .documentRefs(let b)):
+            return a == b
+        case (.group(let a), .group(let b)):
+            return a == b
+        default:
+            return false
+        }
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        if let numKey = canonicalNumericEqualityKey {
+            hasher.combine("num_dec")
+            hasher.combine(numKey)
+            return
+        }
+        switch self {
+        case .empty:
+            hasher.combine(0)
+        case .text(let s):
+            hasher.combine(1); hasher.combine(s)
+        case .integer(let i):
+            hasher.combine(2); hasher.combine(i)
+        case .decimal(let d):
+            hasher.combine(3); hasher.combine(d.isNaN ? Double.nan.bitPattern : d.bitPattern)
+        case .currency(let dec):
+            hasher.combine(4); hasher.combine(Self.canonicalDecimalString(dec))
+        case .boolean(let b):
+            hasher.combine(5); hasher.combine(b)
+        case .date(let d):
+            hasher.combine(6); hasher.combine(d)
+        case .timeInterval(let sec):
+            hasher.combine(7); hasher.combine(sec)
+        case .select(let s):
+            hasher.combine(8); hasher.combine(s)
+        case .multiSelect(let arr):
+            hasher.combine(9); hasher.combine(arr)
+        case .color(let s):
+            hasher.combine(10); hasher.combine(s)
+        case .address(let addr):
+            hasher.combine(16); hasher.combine(addr)
+        case .media(let ref):
+            hasher.combine(11); hasher.combine(ref)
+        case .secret(let env):
+            hasher.combine(12); hasher.combine(env)
+        case .documentRef(let id):
+            hasher.combine(13); hasher.combine(id)
+        case .documentRefs(let ids):
+            hasher.combine(14); hasher.combine(ids)
+        case .group(let items):
+            hasher.combine(15); hasher.combine(items)
+        }
+    }
+
+    public static let maxExactInt64Double: Double = Double(Int64.max).nextDown
+    public static let minExactInt64Double: Double = Double(Int64.min)
+
+    /// Clamps any IEEE-754 `Double` (`NaN`, `±∞`, `1e30`, `2^63`) into `Int64` without trapping (`SIGTRAP`).
+    public static func clampedInt64(_ value: Double) -> Int64 {
+        guard !value.isNaN else { return 0 }
+        if value >= maxExactInt64Double { return Int64.max }
+        if value <= minExactInt64Double { return Int64.min }
+        return Int64(value)
+    }
+
+    /// Clamps any IEEE-754 `Double` (`NaN`, `±∞`, `1e30`) into `Int` without trapping (`SIGTRAP`).
+    public static func clampedInt(_ value: Double) -> Int {
+        let c64 = clampedInt64(value)
+        if c64 >= Int64(Int.max) { return Int.max }
+        if c64 <= Int64(Int.min) { return Int.min }
+        return Int(c64)
+    }
+
+    /// Recursively sanitizes `NaN` and `±Infinity` floating-point values into `NSNull()` so `JSONSerialization.data` never throws `NSInvalidArgumentException`.
+    public static func sanitizeJSONValue(_ value: Any) -> Any {
+        if let dict = value as? [String: Any] {
+            var cleaned: [String: Any] = [:]
+            cleaned.reserveCapacity(dict.count)
+            for (k, v) in dict {
+                cleaned[k] = sanitizeJSONValue(v)
+            }
+            return cleaned
+        }
+        if let arr = value as? [Any] {
+            return arr.map { sanitizeJSONValue($0) }
+        }
+        if let dbl = value as? Double {
+            return dbl.isFinite ? dbl : NSNull()
+        }
+        if let flt = value as? Float {
+            return flt.isFinite ? flt : NSNull()
+        }
+        if let num = value as? NSNumber {
+            if CFGetTypeID(num) == CFBooleanGetTypeID() {
+                return num
+            }
+            let dbl = num.doubleValue
+            return dbl.isFinite ? num : NSNull()
+        }
+        return value
+    }
 
     public var isEmpty: Bool {
         switch self {
@@ -338,6 +1112,8 @@ public enum FieldValue: Codable, Hashable, Sendable {
             return true
         case .text(let s), .select(let s), .color(let s):
             return s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        case .address(let addr):
+            return addr.isEmpty
         case .multiSelect(let items):
             return items.isEmpty
         case .documentRefs(let ids):
@@ -349,12 +1125,38 @@ public enum FieldValue: Codable, Hashable, Sendable {
         }
     }
 
+    public var decimalValue: Decimal? {
+        switch self {
+        case .currency(let dec):
+            return dec.isNaN ? nil : dec
+        case .integer(let v):
+            return Decimal(v)
+        case .decimal(let v):
+            return Self.exactDecimal(from: v)
+        case .timeInterval(let sec):
+            return Self.exactDecimal(from: sec)
+        case .boolean(let b):
+            return b ? Decimal(1) : .zero
+        case .text(let s):
+            guard let norm = Self.parseFlexibleNumberString(s) else { return nil }
+            return Decimal(string: norm, locale: Self.posixLocale)
+        case .group(let items):
+            let decs = items.compactMap(\.decimalValue)
+            return decs.isEmpty ? nil : decs.reduce(.zero, +)
+        default:
+            return nil
+        }
+    }
+
     public var numericValue: Double? {
         switch self {
         case .integer(let v):
             return Double(v)
         case .decimal(let v):
             return v
+        case .currency(let dec):
+            guard !dec.isNaN else { return nil }
+            return NSDecimalNumber(decimal: dec).doubleValue
         case .timeInterval(let sec):
             return sec
         case .boolean(let b):
@@ -375,6 +1177,8 @@ public enum FieldValue: Codable, Hashable, Sendable {
             return ""
         case .text(let s), .select(let s), .color(let s):
             return s
+        case .address(let addr):
+            return addr.singleLineSummary
         case .integer(let v):
             return String(v)
         case .decimal(let v):
@@ -382,16 +1186,27 @@ public enum FieldValue: Codable, Hashable, Sendable {
                 return String(format: "%.2f", v)
             }
             return v.formatted(.number.precision(.fractionLength(0...4)))
+        case .currency(let dec):
+            var roundedWhole = Decimal()
+            var src = dec
+            NSDecimalRound(&roundedWhole, &src, 0, .plain)
+            if roundedWhole == dec {
+                return dec.formatted(.number.precision(.fractionLength(2)).grouping(.never))
+            }
+            return dec.formatted(.number.precision(.fractionLength(2...4)).grouping(.never))
         case .boolean(let b):
             return b ? "Yes" : "No"
         case .date(let d):
             return d.formatted(date: .abbreviated, time: .omitted)
         case .timeInterval(let seconds):
-            let total = Int(max(0, seconds))
+            let total = Self.clampedInt(max(0, seconds.isFinite ? seconds : 0))
             let hrs = total / 3600
             let mins = (total % 3600) / 60
             let secs = total % 60
             if hrs > 0 {
+                if secs > 0 {
+                    return String(format: "%dh %02dm %02ds", hrs, mins, secs)
+                }
                 return String(format: "%dh %02dm", hrs, mins)
             }
             return String(format: "%dm %02ds", mins, secs)
@@ -442,18 +1257,37 @@ public enum FieldValue: Codable, Hashable, Sendable {
                 .map { $0.formatted(for: syntheticItemField) }
                 .filter { !$0.isEmpty }
                 .joined(separator: " • ")
+        case (.currency, .currency(let amount)):
+            let code = field.configuration.currencyCode ?? "USD"
+            return amount.formatted(.currency(code: code))
         case (.currency, .decimal(let amount)):
             let code = field.configuration.currencyCode ?? "USD"
+            if let dec = Self.exactDecimal(from: amount) {
+                return dec.formatted(.currency(code: code))
+            }
             return amount.formatted(.currency(code: code))
         case (.currency, .integer(let amount)):
             let code = field.configuration.currencyCode ?? "USD"
-            return Double(amount).formatted(.currency(code: code))
+            return Decimal(amount).formatted(.currency(code: code))
+        case (.formula, .currency(let amount)), (.summary, .currency(let amount)):
+            if field.configuration.formulaFormat == "percent" {
+                let dbl = NSDecimalNumber(decimal: amount).doubleValue
+                return String(format: "%.1f%%", dbl)
+            }
+            if field.configuration.formulaFormat == "integer" {
+                let dbl = NSDecimalNumber(decimal: amount).doubleValue
+                return String(Self.clampedInt64(dbl.rounded()))
+            }
+            if let code = field.configuration.currencyCode, !code.isEmpty {
+                return amount.formatted(.currency(code: code))
+            }
+            return stringValue
         case (.formula, .decimal(let amount)), (.summary, .decimal(let amount)):
             if field.configuration.formulaFormat == "percent" {
                 return String(format: "%.1f%%", amount)
             }
             if field.configuration.formulaFormat == "integer" {
-                return String(Int64(amount.rounded()))
+                return String(Self.clampedInt64(amount.rounded()))
             }
             if let code = field.configuration.currencyCode, !code.isEmpty {
                 return amount.formatted(.currency(code: code))
@@ -471,10 +1305,14 @@ public enum FieldValue: Codable, Hashable, Sendable {
             }
             return stringValue
         case (.rating, .integer(let stars)):
-            let clamped = max(0, min(5, Int(stars)))
+            let clamped = max(0, min(5, Self.clampedInt(Double(stars))))
             return String(repeating: "★", count: clamped) + String(repeating: "☆", count: 5 - clamped)
         case (.rating, .decimal(let stars)):
-            let clamped = max(0, min(5, Int(stars.rounded())))
+            let clamped = max(0, min(5, Self.clampedInt(stars.rounded())))
+            return String(repeating: "★", count: clamped) + String(repeating: "☆", count: 5 - clamped)
+        case (.rating, .currency(let stars)):
+            let dbl = NSDecimalNumber(decimal: stars).doubleValue
+            let clamped = max(0, min(5, Self.clampedInt(dbl.rounded())))
             return String(repeating: "★", count: clamped) + String(repeating: "☆", count: 5 - clamped)
         default:
             return stringValue
@@ -484,75 +1322,209 @@ public enum FieldValue: Codable, Hashable, Sendable {
     public static func parseGroupCSVCell(_ raw: String, itemKind: FieldKind) -> FieldValue {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return .empty }
-        let rawTokens: [String]
-        if trimmed.contains("•") {
-            rawTokens = trimmed.components(separatedBy: "•")
-        } else if trimmed.contains(";") {
-            rawTokens = trimmed.components(separatedBy: ";")
-        } else {
-            rawTokens = [trimmed]
-        }
         let effectiveKind = (itemKind == .group || itemKind.isComputed) ? .text : itemKind
+        if effectiveKind == .image {
+            let sources = extractMultipleImageSources(from: trimmed)
+            let items = sources.map { FieldValue.text($0) }
+            return items.isEmpty ? .empty : .group(items)
+        }
+        let rawTokens = splitQuotedGroupTokens(trimmed, allowSemicolonSplit: effectiveKind != .codeBlock)
         let parsed = rawTokens
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
             .map { parseCSVCell($0, as: effectiveKind) }
             .filter { !$0.isEmpty }
         return parsed.isEmpty ? .empty : .group(parsed)
     }
 
+    public static func stripFormulaEscapePrefix(_ raw: String) -> String {
+        CSVAndJSONCodec.stripFormulaEscapePrefixImpl(raw)
+    }
+
+    public static func parseFlexibleNumberString(_ raw: String) -> String? {
+        CSVAndJSONCodec.parseFlexibleNumberStringImpl(raw, treatThreeDigitCommaAsThousands: false)
+    }
+
+    internal static func parseFlexibleNumberString(
+        _ raw: String,
+        treatThreeDigitCommaAsThousands: Bool
+    ) -> String? {
+        CSVAndJSONCodec.parseFlexibleNumberStringImpl(
+            raw,
+            treatThreeDigitCommaAsThousands: treatThreeDigitCommaAsThousands
+        )
+    }
+
+    public static func parseDurationSeconds(_ raw: String) -> TimeInterval? {
+        let trimmed = stripFormulaEscapePrefix(raw.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard !trimmed.isEmpty else { return nil }
+        if let sec = Double(trimmed), sec.isFinite {
+            return max(0, sec)
+        }
+        if trimmed.contains(":") {
+            let rawParts = trimmed.split(separator: ":", omittingEmptySubsequences: false)
+            let parts = rawParts.compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+            if parts.count == rawParts.count {
+                if parts.count == 2 { return max(0, parts[0] * 60 + parts[1]) }
+                if parts.count == 3 { return max(0, parts[0] * 3600 + parts[1] * 60 + parts[2]) }
+            }
+        }
+
+        // Parse human-readable unit tokens such as "1h 05m", "45m 00s", "2d 4h", "1.5h", "90s"
+        let pattern = #"([0-9]+(?:\.[0-9]+)?)\s*(days?|d|hours?|hrs?|hr|h|minutes?|mins?|min|m|seconds?|secs?|sec|s)\b"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
+            return nil
+        }
+        let nsRange = NSRange(trimmed.startIndex..<trimmed.endIndex, in: trimmed)
+        let matches = regex.matches(in: trimmed, options: [], range: nsRange)
+        guard !matches.isEmpty else { return nil }
+
+        // Ensure there are no unexpected alphabetic words outside matched units
+        var remainder = trimmed
+        for match in matches.reversed() {
+            if let r = Range(match.range, in: remainder) {
+                remainder.removeSubrange(r)
+            }
+        }
+        if remainder.contains(where: { $0.isLetter || $0.isNumber }) {
+            return nil
+        }
+
+        var totalSeconds: TimeInterval = 0
+        for match in matches {
+            guard let numRange = Range(match.range(at: 1), in: trimmed),
+                  let unitRange = Range(match.range(at: 2), in: trimmed),
+                  let value = Double(trimmed[numRange]),
+                  value.isFinite else {
+                return nil
+            }
+            let unit = trimmed[unitRange].lowercased()
+            let multiplier: TimeInterval
+            if unit.hasPrefix("d") {
+                multiplier = 86_400
+            } else if unit.hasPrefix("h") {
+                multiplier = 3_600
+            } else if unit.hasPrefix("m") {
+                multiplier = 60
+            } else {
+                multiplier = 1
+            }
+            totalSeconds += value * multiplier
+        }
+        return max(0, totalSeconds)
+    }
+
+    public static func formatISODateOnly(_ date: Date) -> String {
+        CSVAndJSONCodec.formatISODateOnlyImpl(date)
+    }
+
+    public static func parseStarGlyphRating(_ raw: String) -> Int64? {
+        let cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty, cleaned.count <= 32 else { return nil }
+        var filled: Int64 = 0
+        var sawStarGlyph = false
+        for ch in cleaned {
+            if ch == "★" || ch == "⭐" || ch == "⭑" {
+                filled += 1
+                sawStarGlyph = true
+            } else if ch == "☆" || ch == "✩" || ch == "⭒" || ch.isWhitespace {
+                if !ch.isWhitespace { sawStarGlyph = true }
+            } else {
+                return nil
+            }
+        }
+        guard sawStarGlyph else { return nil }
+        return max(0, min(5, filled))
+    }
+
     public static func parseCSVCell(_ raw: String, as kind: FieldKind, groupItemKind: FieldKind = .text) -> FieldValue {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return .empty }
+        let unescaped = stripFormulaEscapePrefix(trimmed)
         switch kind {
         case .group:
             return parseGroupCSVCell(trimmed, itemKind: groupItemKind)
-        case .integer, .rating:
-            if let i = Int64(trimmed) { return .integer(i) }
-            if let d = Double(trimmed) { return .integer(Int64(d.rounded())) }
+        case .rating:
+            guard unescaped.count <= 128 else { return .empty }
+            if let stars = parseStarGlyphRating(unescaped) {
+                return .integer(stars)
+            }
+            if let i = Int64(unescaped) {
+                return .integer(max(0, min(5, i)))
+            }
+            if let normalized = parseFlexibleNumberString(unescaped),
+               let d = Double(normalized),
+               d.isFinite {
+                return .integer(max(0, min(5, clampedInt64(d.rounded()))))
+            }
             return .empty
-        case .decimal, .currency:
-            let cleaned = trimmed.replacingOccurrences(
-                of: "[^0-9.-]",
-                with: "",
-                options: .regularExpression
-            )
-            if let d = Double(cleaned) { return .decimal(d) }
+        case .integer:
+            guard unescaped.count <= 128 else { return .empty }
+            if let i = Int64(unescaped) { return .integer(i) }
+            if let normalized = parseFlexibleNumberString(unescaped, treatThreeDigitCommaAsThousands: true),
+               let d = Double(normalized),
+               d.isFinite {
+                return .integer(clampedInt64(d.rounded()))
+            }
+            return .empty
+        case .currency:
+            guard trimmed.count <= 128 else { return .empty }
+            if let normalized = parseFlexibleNumberString(trimmed),
+               let dec = Decimal(string: normalized, locale: posixLocale),
+               !dec.isNaN {
+                return .currency(dec)
+            }
+            return .empty
+        case .decimal:
+            guard trimmed.count <= 128 else { return .empty }
+            if let normalized = parseFlexibleNumberString(trimmed),
+               let d = Double(normalized),
+               d.isFinite {
+                return .decimal(d)
+            }
             return .empty
         case .checkbox:
-            let lower = trimmed.lowercased()
+            let lower = unescaped.lowercased()
             return .boolean(["true", "yes", "1", "y", "checked", "done"].contains(lower))
         case .date:
-            let iso = ISO8601DateFormatter()
-            if let d = iso.date(from: trimmed) { return .date(d) }
-            let df = DateFormatter()
-            df.locale = Locale(identifier: "en_US_POSIX")
-            for fmt in ["yyyy-MM-dd", "MM/dd/yyyy", "dd/MM/yyyy", "MMM d, yyyy", "yyyy/MM/dd"] {
-                df.dateFormat = fmt
-                if let d = df.date(from: trimmed) { return .date(d) }
+            if let d = Self.parseCachedCSVDate(unescaped) {
+                return .date(d)
             }
-            return .text(trimmed)
+            return .empty
         case .timeInterval:
-            if let sec = Double(trimmed) { return .timeInterval(sec) }
-            let parts = trimmed.split(separator: ":").compactMap { Double($0) }
-            if parts.count == 2 { return .timeInterval(parts[0] * 60 + parts[1]) }
-            if parts.count == 3 { return .timeInterval(parts[0] * 3600 + parts[1] * 60 + parts[2]) }
+            guard unescaped.count <= 128 else { return .empty }
+            if let sec = parseDurationSeconds(unescaped) {
+                return .timeInterval(sec)
+            }
             return .empty
         case .select:
-            return .select(trimmed)
+            return .select(unescaped)
         case .multiSelect:
-            let tags = trimmed
+            let tags = unescaped
                 .split(whereSeparator: { $0 == "," || $0 == ";" || $0 == "|" })
-                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .map { stripFormulaEscapePrefix($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
                 .filter { !$0.isEmpty }
             return tags.isEmpty ? .empty : .multiSelect(tags)
         case .color:
-            return .color(trimmed)
+            return .color(unescaped)
+        case .address:
+            let parsed = AddressFieldValue.parse(from: unescaped)
+            return parsed.isEmpty ? .empty : .address(parsed)
+        case .image:
+            if decodeInlineDataImageURI(unescaped) != nil {
+                return .text(unescaped)
+            }
+            if let url = normalizedRemoteImageURL(from: unescaped) {
+                return .text(url.absoluteString)
+            }
+            return .empty
         case .text, .multilineText, .codeBlock, .url, .email, .phone:
-            return .text(trimmed)
+            return .text(unescaped)
         default:
-            return .text(trimmed)
+            return .text(unescaped)
         }
+    }
+
+    private static func parseCachedCSVDate(_ raw: String) -> Date? {
+        CSVAndJSONCodec.parseFlexibleCalendarDate(raw)
     }
 }
 

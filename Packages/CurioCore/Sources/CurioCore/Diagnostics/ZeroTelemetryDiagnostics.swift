@@ -190,7 +190,7 @@ public final class ZeroTelemetryDiagnostics: NSObject, @unchecked Sendable {
         lines.append("")
         lines.append("[Security & Sync Posture]")
         lines.append("Internet Offline Mode: \(isOfflineMode ? "ENABLED (0 Internet/DNS Packets)" : "Disabled (Catalog Auto-Fill Allowed)")")
-        lines.append("Vault Key Custody:     \(isRAMOnlyVault ? "RAM-Only Passphrase + 28-Char Key" : "ThisDeviceOnly Keychain + 28-Char Key")")
+        lines.append("Encryption Key Custody: \(isRAMOnlyVault ? "RAM-Only Passphrase + 28-Char Key" : "ThisDeviceOnly Keychain + 28-Char Key")")
         lines.append("SQLite secure_delete:  \(isSecureDeleteOn ? "ON" : "OFF")")
         lines.append("Linked Peer Devices:   \(linkedDeviceCount)")
         lines.append("Sync Epoch Counter:    \(syncEpoch)")

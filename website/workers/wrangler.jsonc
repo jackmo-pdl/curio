@@ -1,0 +1,24 @@
+{
+  "name": "curio-web-images",
+  "main": "web-image-worker.js",
+  "compatibility_date": "2026-12-06",
+  "workers_dev": true,
+  "routes": [
+    { "pattern": "curiodb.app/web/*", "zone_name": "curiodb.app" },
+    { "pattern": "curiodb.app/brave/*", "zone_name": "curiodb.app" }
+  ],
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 0.1,
+    "redact_query_string": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": false,
+      "head_sampling_rate": 0.1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1
+    }
+  }
+}

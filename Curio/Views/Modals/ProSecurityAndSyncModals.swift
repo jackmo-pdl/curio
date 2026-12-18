@@ -1,0 +1,1757 @@
+import AppIntents
+import AppKit
+import CoreImage.CIFilterBuiltins
+import CryptoKit
+import CurioCore
+import SwiftUI
+import UniformTypeIdentifiers
+
+// MARK: - 10. Curio Pro Lifetime Unlock Sheet
+
+public struct CurioProPaywallSheet: View {
+    @Bindable var proStore: CurioProStore
+    public let activeCollectionName: String?
+    public let activeCollectionDocCount: Int?
+
+    @Environment(\.dismiss) private var dismiss
+
+    public init(
+        proStore: CurioProStore,
+        activeCollectionName: String? = nil,
+        activeCollectionDocCount: Int? = nil
+    ) {
+        self.proStore = proStore
+        self.activeCollectionName = activeCollectionName
+        self.activeCollectionDocCount = activeCollectionDocCount
+    }
+
+    public var body: some View {
+        paywallMainBody
+            .frame(width: 468, height: 496)
+            .task {
+                if proStore.lifetimeProduct == nil {
+                    await proStore.refreshStoreKitState()
+                }
+            }
+    }
+
+    private var paywallMainBody: some View {
+        ScrollView {
+            VStack(spacing: CurioFormMetrics.cardSpacing) {
+                heroHeader
+
+                if !proStore.isProUnlocked,
+                   let colName = activeCollectionName,
+                   let count = activeCollectionDocCount {
+                    freeTierProgressCard(collectionName: colName, count: count)
+                }
+
+                benefitsCard
+
+                if proStore.isProUnlocked {
+                    activeEntitlementCard
+                } else {
+                    purchaseOrActivationSection
+                }
+
+                if let status = proStore.purchaseStatusMessage, !status.isEmpty {
+                    feedbackBanner(message: status, isError: false)
+                } else if let err = proStore.purchaseErrorMessage, !err.isEmpty {
+                    feedbackBanner(message: err, isError: true)
+                }
+
+                legalFooter
+            }
+            .padding(.horizontal, CurioFormMetrics.sheetHorizontalPadding)
+            .padding(.top, 4)
+            .padding(.bottom, 20)
+        }
+        .curioFluidScroll {
+            headerBar
+                .padding(.horizontal, CurioFormMetrics.sheetHorizontalPadding)
+                .padding(.top, 14)
+                .padding(.bottom, 8)
+        }
+    }
+
+    private var headerBar: some View {
+        HStack {
+            Button {
+                dismiss()
+            } label: {
+                CurioMacToolbarIcon("xmark")
+                    .frame(width: 24, height: 24)
+            }
+            .curioGlassButton(shape: .circle)
+            .accessibilityLabel("Close Curio Pro")
+
+            Spacer()
+
+            if proStore.isProUnlocked {
+                Text("Lifetime Active")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(Color(hex: "#34C759"))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(
+                        Capsule()
+                            .fill(Color(hex: "#34C759").opacity(0.14))
+                    )
+            }
+        }
+    }
+
+    private var heroHeader: some View {
+        VStack(spacing: 8) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [Color(hex: "#5856D6"), Color(hex: "#007AFF")],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .frame(width: 52, height: 52)
+                    .shadow(color: Color(hex: "#007AFF").opacity(0.24), radius: 10, x: 0, y: 4)
+
+                Image(systemName: "crown.fill")
+                    .font(.system(size: 23, weight: .semibold))
+                    .foregroundStyle(.white)
+            }
+            .padding(.top, 2)
+
+            Text("Curio Pro")
+                .font(.system(size: 22, weight: .bold))
+                .tracking(-0.3)
+
+            Text(
+                proStore.isProUnlocked
+                    ? "Unlimited documents are unlocked across every collection."
+                    : "Up to \(CurioProStore.freeDocumentCapPerCollection) documents per collection are free. Unlock unlimited documents with one lifetime purchase."
+            )
+            .font(.system(size: 13))
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+            .lineSpacing(2)
+            .padding(.horizontal, 8)
+        }
+    }
+
+    private func freeTierProgressCard(collectionName: String, count: Int) -> some View {
+        let cap = CurioProStore.freeDocumentCapPerCollection
+        let clamped = min(cap, max(0, count))
+        let ratio = Double(clamped) / Double(cap)
+        let atCap = count >= cap
+
+        return CurioFormCard {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text(collectionName)
+                        .font(.system(size: 13, weight: .medium))
+                        .lineLimit(1)
+                    Spacer()
+                    Text("\(count) of \(cap) free documents")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(atCap ? Color(hex: "#FF9500") : .secondary)
+                        .monospacedDigit()
+                }
+
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(Color.primary.opacity(0.08))
+                        Capsule()
+                            .fill(atCap ? Color(hex: "#FF9500") : Color.accentColor)
+                            .frame(width: max(6, geo.size.width * ratio))
+                    }
+                }
+                .frame(height: 6)
+            }
+            .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
+            .padding(.vertical, 11)
+        }
+    }
+
+    private var benefitsCard: some View {
+        CurioFormCard {
+            VStack(alignment: .leading, spacing: 10) {
+                proFeatureRow(
+                    icon: "infinity",
+                    colorHex: "#007AFF",
+                    text: "Unlimited documents in every collection & sub-collection"
+                )
+                proFeatureRow(
+                    icon: "function",
+                    colorHex: "#5856D6",
+                    text: "All 23 field types, live formulas, cross-links & Charts"
+                )
+                proFeatureRow(
+                    icon: "lock.shield.fill",
+                    colorHex: "#34C759",
+                    text: "On-device SQLite collections, Touch ID & AES-256 encryption"
+                )
+                proFeatureRow(
+                    icon: "person.2.fill",
+                    colorHex: "#FF9500",
+                    text: "Universal Purchase with Family Sharing"
+                )
+            }
+            .padding(CurioFormMetrics.rowLeadingPadding)
+        }
+    }
+
+    private func proFeatureRow(icon: String, colorHex: String, text: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundStyle(Color(hex: colorHex))
+                .frame(width: 20)
+            Text(text)
+                .font(.system(size: 13))
+                .foregroundStyle(.primary)
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var activeEntitlementCard: some View {
+        CurioFormCard {
+            VStack(spacing: 0) {
+                HStack {
+                    Label("Curio Pro - Lifetime", systemImage: "checkmark.seal.fill")
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundStyle(Color(hex: "#34C759"))
+                    Spacer()
+                    Text("Unlocked")
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
+                .frame(minHeight: CurioFormMetrics.rowMinHeight)
+
+                if let summary = proStore.activeEntitlementSummary {
+                    CurioFormDivider()
+                    HStack {
+                        Text("Entitlement")
+                            .font(.system(size: 13))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text(summary)
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                    }
+                    .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
+                    .frame(minHeight: CurioFormMetrics.rowMinHeight)
+                }
+            }
+        }
+    }
+
+    private var purchaseOrActivationSection: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                Button(proStore.isRestoring ? "Restoring…" : "Restore Purchase") {
+                    Task { await proStore.restorePurchases() }
+                }
+                .curioPillButton()
+                .disabled(proStore.isPurchasing || proStore.isRestoring)
+
+                Button(
+                    proStore.isPurchasing
+                        ? "Purchasing…"
+                        : "Unlock Lifetime Pro — \(proStore.formattedLifetimePrice)"
+                ) {
+                    Task { await proStore.purchaseLifetimeUnlock() }
+                }
+                .curioPillButton(prominent: true)
+                .disabled(proStore.isPurchasing || proStore.isRestoring)
+            }
+        }
+        .padding(.top, 2)
+    }
+
+    private func feedbackBanner(message: String, isError: Bool) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                .font(.system(size: 13))
+                .foregroundStyle(isError ? Color(hex: "#FF9500") : Color(hex: "#34C759"))
+            Text(message)
+                .font(.system(size: 12.5))
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill((isError ? Color(hex: "#FF9500") : Color(hex: "#34C759")).opacity(0.11))
+        )
+    }
+
+    private var legalFooter: some View {
+        HStack(spacing: 12) {
+            Link("Privacy Policy", destination: URL(string: "https://curiodb.app/privacy.html")!)
+            Text("·")
+            Link("Terms of Use", destination: URL(string: "https://curiodb.app/terms.html")!)
+        }
+        .font(.system(size: 11.5))
+        .foregroundStyle(.secondary)
+        .padding(.top, 2)
+    }
+}
+
+// MARK: - 11. Zero-Trust Privacy, Decryption Key & Security Audit Sheets
+
+public struct OfflineAutoFillConsentSheet: View {
+    public var onKeepOffline: () -> Void
+    public var onAllowAutoFill: () -> Void
+
+    public init(
+        onKeepOffline: @escaping () -> Void,
+        onAllowAutoFill: @escaping () -> Void
+    ) {
+        self.onKeepOffline = onKeepOffline
+        self.onAllowAutoFill = onAllowAutoFill
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                CurioSettingsBadgeIcon(systemName: "wifi.slash", colorHex: "#007AFF")
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Allow Online Catalog Auto-Fill?")
+                        .font(.system(size: 15, weight: .semibold))
+                    Text("Offline Mode is enabled by default")
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Text("Curio makes zero outbound network or DNS connections unless you allow Online Auto-Fill. When allowed, only your search query is sent over HTTPS to public catalog providers (OpenLibrary, iTunes, MusicBrainz, Wikipedia, or your configured keys) — never your collection records.")
+                .font(.system(size: 12.5))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Text("You can turn Offline Mode back on or toggle individual catalog providers anytime in Settings → Privacy & Security.")
+                .font(.system(size: 11.5))
+                .foregroundStyle(.tertiary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 8) {
+                Spacer()
+                Button("Keep Offline") {
+                    onKeepOffline()
+                }
+                .curioPillButton()
+                .keyboardShortcut(.cancelAction)
+
+                Button("Allow Auto-Fill") {
+                    onAllowAutoFill()
+                }
+                .curioPillButton(prominent: true)
+                .keyboardShortcut(.defaultAction)
+            }
+            .padding(.top, 4)
+        }
+        .padding(20)
+        .frame(width: 416)
+    }
+}
+
+public struct VaultPassphraseUnlockSheet: View {
+    @Bindable var store: WorkspaceStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var secretInput: String = ""
+    @State private var errorMessage: String?
+
+    public init(store: WorkspaceStore) {
+        self.store = store
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                CurioSettingsBadgeIcon(systemName: "lock.shield.fill", colorHex: "#007AFF")
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Unlock Protected Collection")
+                        .font(.system(size: 15, weight: .semibold))
+                    Text("Enter your Passphrase or 28-character Decryption Key")
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            CurioFormCard {
+                SecureField(
+                    "",
+                    text: $secretInput,
+                    prompt: Text("Passphrase or XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX")
+                        .foregroundStyle(.secondary.opacity(0.6))
+                )
+                .textFieldStyle(.plain)
+                .font(.system(size: 13.5))
+                .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
+                .frame(minHeight: CurioFormMetrics.rowMinHeight)
+                .onSubmit {
+                    attemptUnlock()
+                }
+            }
+
+            if let errorMessage {
+                Text(errorMessage)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Color(hex: "#FF3B30"))
+                    .padding(.horizontal, 4)
+            } else {
+                Text("In RAM-Only Passphrase Mode, your unwrapped key lives exclusively in active memory until locked.")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 4)
+            }
+
+            HStack(spacing: 8) {
+                Spacer()
+                Button("Cancel") {
+                    secretInput = ""
+                    store.pendingUnlockCollectionID = nil
+                    store.showVaultPassphraseUnlockSheet = false
+                    dismiss()
+                }
+                .curioPillButton()
+                .keyboardShortcut(.cancelAction)
+
+                Button("Unlock") {
+                    attemptUnlock()
+                }
+                .curioPillButton(prominent: true)
+                .keyboardShortcut(.defaultAction)
+                .disabled(secretInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            .padding(.top, 2)
+        }
+        .padding(20)
+        .frame(width: 416)
+    }
+
+    private func attemptUnlock() {
+        do {
+            try store.unlockVaultWithPassphraseOrKey(secretInput)
+            secretInput = ""
+            errorMessage = nil
+            dismiss()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}
+
+public struct EncryptedBackupRestoreSheet: View {
+    @Bindable var store: WorkspaceStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var secretInput: String = ""
+    @State private var errorMessage: String?
+
+    public init(store: WorkspaceStore) {
+        self.store = store
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                CurioSettingsBadgeIcon(systemName: "lock.doc.fill", colorHex: "#34C759")
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Decrypt Backup Archive")
+                        .font(.system(size: 15, weight: .semibold))
+                    Text("Enter the passphrase or Decryption Key used to create this .curioarchive")
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            CurioFormCard {
+                HStack(spacing: 10) {
+                    SecureField(
+                        "",
+                        text: $secretInput,
+                        prompt: Text("Passphrase or 28-character Decryption Key…")
+                            .foregroundStyle(.secondary.opacity(0.6))
+                    )
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 13.5))
+                    .onSubmit {
+                        attemptRestore()
+                    }
+
+                    if !store.vaultKeyManager.isRAMOnlyPassphraseMode {
+                        Button("Use Key") {
+                            Task {
+                                if let ok = try? await BiometricGate.authenticate(reason: "Use your Curio Decryption Key to decrypt backup"),
+                                   ok,
+                                   let rk = try? store.vaultKeyManager.ensureProvisionedAndReadRecoveryKey() {
+                                    secretInput = rk
+                                }
+                            }
+                        }
+                        .curioPillButton(compact: true)
+                    }
+                }
+                .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
+                .frame(minHeight: CurioFormMetrics.rowMinHeight)
+            }
+
+            if let errorMessage {
+                Text(errorMessage)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Color(hex: "#FF3B30"))
+                    .padding(.horizontal, 4)
+            }
+
+            HStack(spacing: 8) {
+                Spacer()
+                Button("Cancel") {
+                    secretInput = ""
+                    store.pendingEncryptedRestoreData = nil
+                    store.showEncryptedRestorePromptSheet = false
+                    dismiss()
+                }
+                .curioPillButton()
+                .keyboardShortcut(.cancelAction)
+
+                Button("Restore") {
+                    attemptRestore()
+                }
+                .curioPillButton(prominent: true)
+                .keyboardShortcut(.defaultAction)
+                .disabled(secretInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            .padding(.top, 2)
+        }
+        .padding(20)
+        .frame(width: 424)
+    }
+
+    private func attemptRestore() {
+        guard let data = store.pendingEncryptedRestoreData else {
+            dismiss()
+            return
+        }
+        do {
+            let archive = try CSVAndJSONCodec.decodeEncryptedWorkspaceArchive(data, secret: secretInput)
+            try store.importWorkspaceArchive(archive)
+            secretInput = ""
+            errorMessage = nil
+            store.pendingEncryptedRestoreData = nil
+            store.showEncryptedRestorePromptSheet = false
+            store.alertBannerMessage = "Restored encrypted workspace backup."
+            dismiss()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}
+
+struct VaultDecryptionKeySheet: View {
+    @Bindable var store: WorkspaceStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var revealedRecoveryKey: String?
+    @State private var newPassphrase: String = ""
+    @State private var confirmPassphrase: String = ""
+    @State private var recoveryKeyInput: String = ""
+    @State private var statusMessage: String?
+    @State private var isError: Bool = false
+
+    var body: some View {
+        let isRAMOnly = store.vaultKeyManager.isRAMOnlyPassphraseMode
+
+        ScrollView {
+            VStack(alignment: .leading, spacing: CurioFormMetrics.cardSpacing) {
+                CurioSectionHeader("28-Character Decryption Key")
+
+                    CurioFormCard {
+                        if let key = revealedRecoveryKey {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text(key)
+                                    .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(.primary)
+                                    .textSelection(.enabled)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                                HStack(spacing: 8) {
+                                    Spacer()
+                                    Button {
+                                        revealedRecoveryKey = nil
+                                    } label: {
+                                        Image(systemName: "eye.slash")
+                                            .font(.system(size: 12.5, weight: .semibold))
+                                    }
+                                    .curioPillButton()
+                                    .help("Hide")
+                                    .accessibilityLabel("Hide Decryption Key")
+
+                                    Button {
+                                        ConcealedClipboard.copySecret(key)
+                                        setFeedback("Copied Decryption Key (concealed, expires in 30s).", error: false)
+                                    } label: {
+                                        Label("Copy", systemImage: "doc.on.doc")
+                                    }
+                                    .curioPillButton(prominent: true)
+                                    .help("Copy Decryption Key")
+                                }
+                            }
+                            .padding(CurioFormMetrics.rowLeadingPadding)
+                        } else if isRAMOnly {
+                            CurioFormControlRow("Keychain Storage", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                                Text("Removed (RAM-Only Mode)")
+                                    .font(.system(size: 12.5))
+                                    .foregroundStyle(.secondary)
+                            }
+                        } else {
+                            CurioFormControlRow("Zero-Knowledge Recovery Key", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                                Button {
+                                    Task {
+                                        do {
+                                            let ok = try await BiometricGate.authenticate(reason: "Reveal your 28-character Curio Decryption Key")
+                                            if ok {
+                                                revealedRecoveryKey = try store.vaultKeyManager.ensureProvisionedAndReadRecoveryKey()
+                                            }
+                                        } catch {
+                                            setFeedback("Authentication cancelled.", error: true)
+                                        }
+                                    }
+                                } label: {
+                                    Image(systemName: "eye")
+                                        .font(.system(size: 12.5, weight: .semibold))
+                                }
+                                .curioPillButton()
+                                .help("Reveal")
+                                .accessibilityLabel("Reveal Decryption Key")
+                            }
+                        }
+                    }
+
+                    CurioSectionHeader("Key Protection Mode")
+
+                    CurioFormCard {
+                        CurioFormControlRow("Current Mode", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                            Text(isRAMOnly ? "RAM-Only Passphrase" : "Touch ID & Local Keychain")
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundStyle(.secondary)
+                        }
+
+                        CurioFormDivider()
+
+                        if isRAMOnly {
+                            VStack(alignment: .leading, spacing: 10) {
+                                SecureField(
+                                    "",
+                                    text: $recoveryKeyInput,
+                                    prompt: Text("Enter 28-character Decryption Key to restore Touch ID mode…")
+                                        .foregroundStyle(.secondary.opacity(0.6))
+                                )
+                                .textFieldStyle(.plain)
+                                .font(.system(size: 13))
+
+                                HStack {
+                                    Spacer()
+                                    Button("Restore Touch ID") {
+                                        do {
+                                            try store.vaultKeyManager.restoreKeychainMode(withRecoveryKey: recoveryKeyInput)
+                                            recoveryKeyInput = ""
+                                            store.privacyRefreshRevision &+= 1
+                                            setFeedback("Restored Touch ID & This-Device-Only Keychain mode.", error: false)
+                                        } catch {
+                                            setFeedback(error.localizedDescription, error: true)
+                                        }
+                                    }
+                                    .curioPillButton()
+                                    .disabled(recoveryKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                                }
+                            }
+                            .padding(CurioFormMetrics.rowLeadingPadding)
+                        } else {
+                            VStack(alignment: .leading, spacing: 10) {
+                                SecureField(
+                                    "",
+                                    text: $newPassphrase,
+                                    prompt: Text("New Passphrase (min 6 characters)…")
+                                        .foregroundStyle(.secondary.opacity(0.6))
+                                )
+                                .textFieldStyle(.plain)
+                                .font(.system(size: 13))
+
+                                Divider()
+
+                                SecureField(
+                                    "",
+                                    text: $confirmPassphrase,
+                                    prompt: Text("Confirm Passphrase…")
+                                        .foregroundStyle(.secondary.opacity(0.6))
+                                )
+                                .textFieldStyle(.plain)
+                                .font(.system(size: 13))
+
+                                HStack {
+                                    Spacer()
+                                    Button("Enable RAM-Only") {
+                                        enableRAMOnlyMode()
+                                    }
+                                    .curioPillButton()
+                                    .disabled(
+                                        newPassphrase.trimmingCharacters(in: .whitespacesAndNewlines).count < 6 ||
+                                        newPassphrase != confirmPassphrase
+                                    )
+                                }
+                            }
+                            .padding(CurioFormMetrics.rowLeadingPadding)
+                        }
+                    }
+
+                    if !isRAMOnly {
+                        CurioSectionHeader("Import Existing Decryption Key")
+
+                        CurioFormCard {
+                            HStack(spacing: 10) {
+                                SecureField(
+                                    "",
+                                    text: $recoveryKeyInput,
+                                    prompt: Text("XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX")
+                                        .foregroundStyle(.secondary.opacity(0.6))
+                                )
+                                .textFieldStyle(.plain)
+                                .font(.system(size: 13))
+
+                                Button("Import") {
+                                    do {
+                                        let canonical = try store.vaultKeyManager.importRecoveryKey(recoveryKeyInput)
+                                        recoveryKeyInput = ""
+                                        revealedRecoveryKey = canonical
+                                        try? store.reloadFromDatabase()
+                                        setFeedback("Imported 28-character Decryption Key.", error: false)
+                                    } catch {
+                                        setFeedback(error.localizedDescription, error: true)
+                                    }
+                                }
+                                .curioPillButton()
+                                .disabled(recoveryKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            }
+                            .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
+                            .frame(minHeight: CurioFormMetrics.rowMinHeight)
+                        }
+                    }
+
+                    if let statusMessage {
+                        Text(statusMessage)
+                            .font(.system(size: 12))
+                            .foregroundStyle(isError ? Color(hex: "#FF3B30") : Color(hex: "#34C759"))
+                            .padding(.horizontal, 6)
+                    }
+                }
+                .padding(.horizontal, CurioFormMetrics.sheetHorizontalPadding)
+                .padding(.top, 4)
+                .padding(.bottom, 22)
+        }
+        .curioFluidScroll {
+            ZStack {
+                HStack {
+                    Button {
+                        revealedRecoveryKey = nil
+                        dismiss()
+                    } label: {
+                        CurioMacToolbarIcon("xmark")
+                            .frame(width: 24, height: 24)
+                    }
+                    .curioGlassButton(shape: .circle)
+                    .accessibilityLabel("Close")
+                    Spacer()
+                    CurioHeaderInfoButton(
+                        title: "Decryption Key & Passphrase",
+                        summary: "Curio has zero developer servers and never holds your encryption keys.",
+                        steps: [
+                            ("28-Character Recovery Key", "Store your 28-character key offline like an Apple Recovery Key. Protected collections cannot be recovered without it."),
+                            ("RAM-Only Passphrase Mode", "Wraps your encryption key with 600,000-round PBKDF2-HMAC-SHA256 and deletes the unwrapped key from macOS Keychain so it exists strictly in RAM while unlocked.")
+                        ]
+                    )
+                }
+                Text("Decryption Key & Passphrase")
+                    .font(.system(size: 14, weight: .semibold))
+            }
+            .padding(.horizontal, 20)
+            .frame(height: 52)
+        }
+        .frame(width: 468, height: 488)
+    }
+
+    private func enableRAMOnlyMode() {
+        Task {
+            do {
+                let ok = try await BiometricGate.authenticate(reason: "Enable RAM-Only Passphrase Mode in Curio")
+                guard ok else { return }
+                // Ensure the user has provisioned a recovery key before removing it from Keychain
+                _ = try store.vaultKeyManager.ensureProvisionedAndReadRecoveryKey()
+                try store.vaultKeyManager.enableRAMOnlyPassphrase(newPassphrase)
+                newPassphrase = ""
+                confirmPassphrase = ""
+                revealedRecoveryKey = nil
+                store.privacyRefreshRevision &+= 1
+                setFeedback("Enabled RAM-Only Passphrase Mode. Unwrapped key removed from Keychain.", error: false)
+            } catch {
+                setFeedback(error.localizedDescription, error: true)
+            }
+        }
+    }
+
+    private func setFeedback(_ text: String, error: Bool) {
+        statusMessage = text
+        isError = error
+    }
+}
+
+struct OutboundNetworkActivitySheet: View {
+    @Bindable var store: WorkspaceStore
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let _ = store.privacyRefreshRevision
+        let policy = CurioPrivacyPolicy.shared
+        let entries = policy.recentOutboundRequests
+
+        ScrollView {
+            VStack(alignment: .leading, spacing: CurioFormMetrics.cardSpacing) {
+                CurioSectionHeader("Allowed Online Catalog Providers")
+
+                    CurioFormCard {
+                        ForEach(Array(CatalogProviderID.allCases.enumerated()), id: \.element.id) { idx, provider in
+                            CurioFormToggleRow(
+                                provider.displayName,
+                                isOn: Binding(
+                                    get: { policy.isProviderEnabled(provider) },
+                                    set: { enabled in
+                                        policy.setProviderEnabled(enabled, for: provider)
+                                        store.privacyRefreshRevision &+= 1
+                                    }
+                                )
+                            )
+                            if idx < CatalogProviderID.allCases.count - 1 {
+                                CurioFormDivider()
+                            }
+                        }
+                    }
+
+                    HStack {
+                        CurioSectionHeader("Session Outbound Log (RAM Only)")
+                        Spacer()
+                        if !entries.isEmpty {
+                            Button("Clear") {
+                                policy.clearOutboundRequestLog()
+                                store.privacyRefreshRevision &+= 1
+                            }
+                            .curioPillButton(compact: true)
+                        }
+                    }
+
+                    CurioFormCard {
+                        if entries.isEmpty {
+                            HStack {
+                                Text("Zero outbound connections recorded in this session.")
+                                    .font(.system(size: 12.5))
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                            }
+                            .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
+                            .frame(minHeight: CurioFormMetrics.rowMinHeight)
+                        } else {
+                            ForEach(Array(entries.prefix(30).enumerated()), id: \.element.id) { idx, entry in
+                                HStack(spacing: 10) {
+                                    Circle()
+                                        .fill(entry.wasBlocked ? Color(hex: "#FF9500") : Color(hex: "#34C759"))
+                                        .frame(width: 7, height: 7)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(entry.host)
+                                            .font(.system(size: 12.5, weight: .medium, design: .monospaced))
+                                        Text(entry.outcome)
+                                            .font(.system(size: 11.5))
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Text(entry.timestamp.formatted(date: .omitted, time: .standard))
+                                        .font(.system(size: 11, design: .monospaced))
+                                        .foregroundStyle(.tertiary)
+                                }
+                                .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
+                                .padding(.vertical, 8)
+
+                                if idx < min(entries.count, 30) - 1 {
+                                    CurioFormDivider()
+                                }
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, CurioFormMetrics.sheetHorizontalPadding)
+                .padding(.top, 4)
+                .padding(.bottom, 22)
+        }
+        .curioFluidScroll {
+            ZStack {
+                HStack {
+                    Button {
+                        dismiss()
+                    } label: {
+                        CurioMacToolbarIcon("xmark")
+                            .frame(width: 24, height: 24)
+                    }
+                    .curioGlassButton(shape: .circle)
+                    .accessibilityLabel("Close")
+                    Spacer()
+                }
+                Text("Catalog Providers & Network Log")
+                    .font(.system(size: 14, weight: .semibold))
+            }
+            .padding(.horizontal, 20)
+            .frame(height: 52)
+        }
+        .frame(width: 468, height: 530)
+    }
+}
+
+struct PrivacyAuditProofSheet: View {
+    @Bindable var store: WorkspaceStore
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let _ = store.privacyRefreshRevision
+        let policy = CurioPrivacyPolicy.shared
+        let dbPath = store.database.databaseURL.path
+
+        ScrollView {
+            VStack(alignment: .leading, spacing: CurioFormMetrics.cardSpacing) {
+                CurioSectionHeader("Live Runtime Posture")
+
+                    CurioFormCard {
+                        auditStatusRow("Cloud Accounts & Telemetry SDKs", value: "None (Zero Third-Party Frameworks)")
+                        CurioFormDivider()
+                        auditStatusRow("Outbound Network Lockdown", value: policy.isOfflineModeEnabled ? "Offline (0 Packets)" : "Catalog Auto-Fill Allowed")
+                        CurioFormDivider()
+                        auditStatusRow("Encryption Key Architecture", value: store.vaultKeyManager.isRAMOnlyPassphraseMode ? "RAM-Only Passphrase + 28-Char Key" : "ThisDeviceOnly Keychain + 28-Char Key")
+                        CurioFormDivider()
+                        auditStatusRow("Protected Record & Media Cipher", value: "AES-256-GCM (Authenticated)")
+                        CurioFormDivider()
+                        auditStatusRow("SQLite PRAGMA secure_delete", value: store.database.isSecureDeleteEnabled ? "Enabled (Overwrites Deleted Pages)" : "Standard")
+                        CurioFormDivider()
+                        auditStatusRow("Photo GPS & EXIF Stripping", value: policy.stripImageMetadataOnImport ? "Enabled" : "Off")
+                        CurioFormDivider()
+                        auditStatusRow(
+                            "Local Wi-Fi Peer Sync",
+                            value: CurioSyncSettings.shared.isLocalPeerSyncEnabled ? "Opted In (E2EE Bonjour)" : "Off (CloudKit / Offline Only)"
+                        )
+                    }
+
+                    CurioSectionHeader("Independent Terminal Verification")
+
+                    CurioFormCard {
+                        auditCommandRow(
+                            title: "Inspect Linked Frameworks",
+                            command: "otool -L /Applications/Curio.app/Contents/MacOS/Curio"
+                        )
+                        CurioFormDivider()
+                        auditCommandRow(
+                            title: "Inspect Code Signature & Entitlements",
+                            command: "codesign -d --entitlements - /Applications/Curio.app"
+                        )
+                        CurioFormDivider()
+                        auditCommandRow(
+                            title: "Verify SQLite secure_delete Flag",
+                            command: "sqlite3 \"\(dbPath)\" \"PRAGMA secure_delete;\""
+                        )
+                    }
+            }
+            .padding(.horizontal, CurioFormMetrics.sheetHorizontalPadding)
+            .padding(.top, 4)
+            .padding(.bottom, 22)
+        }
+        .curioFluidScroll {
+            ZStack {
+                HStack {
+                    Button {
+                        dismiss()
+                    } label: {
+                        CurioMacToolbarIcon("xmark")
+                            .frame(width: 24, height: 24)
+                    }
+                    .curioGlassButton(shape: .circle)
+                    .accessibilityLabel("Close")
+                    Spacer()
+                    CurioHeaderInfoButton(
+                        title: "Security & Privacy Audit",
+                        summary: "Curio runs exclusively on your Mac with zero developer servers, accounts, or telemetry SDKs.",
+                        steps: [
+                            ("Zero Server Custody", "Curio cannot read, sell, or hand over your database to anyone."),
+                            ("Hardware Encryption", "Enable macOS FileVault (and Apple Advanced Data Protection if using iCloud Drive) for full-disk encryption alongside Curio's AES-256-GCM protected collections.")
+                        ]
+                    )
+                }
+                Text("Security & Privacy Audit")
+                    .font(.system(size: 14, weight: .semibold))
+            }
+            .padding(.horizontal, 20)
+            .frame(height: 52)
+        }
+        .frame(width: 476, height: 496)
+    }
+
+    private func auditStatusRow(_ label: String, value: String) -> some View {
+        CurioFormControlRow(label, trailingInset: CurioFormMetrics.rowTrailingPadding) {
+            Text(value)
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.trailing)
+        }
+    }
+
+    private func auditCommandRow(title: String, command: String) -> some View {
+        CurioFormControlRow(title, trailingInset: CurioFormMetrics.rowTrailingPadding) {
+            Button("Copy") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(command, forType: .string)
+                store.alertBannerMessage = "Copied audit command for Terminal."
+            }
+            .curioPillButton()
+        }
+    }
+}
+
+// MARK: - 12. Signal-Inspired QR Device Linking, Safety Numbers & Scrubbed Diagnostics Sheets
+
+public struct LinkedDevicesSyncSheet: View {
+    @Bindable var store: WorkspaceStore
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var activeSession: QRPairingSessionDescriptor?
+    @State private var offlineOfferToken: String?
+    @State private var joinURIInput: String = ""
+    @State private var isSyncingNow: Bool = false
+    @State private var isPairingPeer: Bool = false
+    @State private var selectedPeer: TrustedPeerDevice?
+    @State private var unlinkPrompt: CurioConfirmationAlertPrompt?
+    @State private var statusBanner: String?
+    @State private var showiCloudOfflineConsentAlert: Bool = false
+
+    public init(store: WorkspaceStore) {
+        self.store = store
+    }
+
+    public var body: some View {
+        let _ = store.syncStatusRevision
+        let _ = store.privacyRefreshRevision
+        let syncSettings = CurioSyncSettings.shared
+        let peers = store.syncKeyring.trustedPeers
+        let localDesc = store.syncKeyring.localDeviceDescriptor
+
+        return Group {
+            if let peer = selectedPeer {
+                peerDeviceDetailPage(for: peer)
+            } else {
+                mainSyncPage(syncSettings: syncSettings, peers: peers, localDeviceName: localDesc.deviceName)
+            }
+        }
+        .frame(width: 478, height: 556)
+        .alert("Turn Off Offline Mode for Encrypted iCloud Relay?", isPresented: $showiCloudOfflineConsentAlert) {
+            Button("Keep Offline", role: .cancel) {}
+            Button("Turn Off Offline Mode & Enable") {
+                CurioPrivacyPolicy.shared.isOfflineModeEnabled = false
+                store.privacyRefreshRevision &+= 1
+                completeEnableEncryptediCloudRelay()
+            }
+        } message: {
+            Text("Encrypted iCloud Relay sends only QR-keyed post-quantum padded ciphertext over iCloud — never collection names, document titles, or encryption keys.")
+        }
+        .task(id: activeSession?.sessionID) {
+            guard let session = activeSession else { return }
+            while !Task.isCancelled && Date() < session.expiresAt {
+                try? await Task.sleep(nanoseconds: 2_500_000_000)
+                guard !Task.isCancelled,
+                      CurioSyncSettings.shared.isEncryptediCloudRelayEnabled,
+                      !CurioPrivacyPolicy.shared.isOfflineModeEnabled else {
+                    continue
+                }
+                if (try? await store.iCloudRelay.approvePendingPairingRequestIfPresent(
+                    descriptor: session,
+                    using: store.syncCoordinator
+                )) == true {
+                    try? store.reloadFromDatabase()
+                    activeSession = nil
+                    offlineOfferToken = nil
+                    statusBanner = "Linked device over Encrypted iCloud Relay."
+                    store.syncStatusRevision &+= 1
+                    break
+                }
+            }
+        }
+    }
+
+    private func mainSyncPage(
+        syncSettings: CurioSyncSettings,
+        peers: [TrustedPeerDevice],
+        localDeviceName: String
+    ) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CurioFormMetrics.cardSpacing) {
+                // 1. Optical QR Pairing Card
+                CurioSectionHeader("Link a Device")
+
+                CurioFormCard {
+                    if let session = activeSession {
+                        VStack(spacing: 12) {
+                            CurioQRCodeImageView(payload: session.qrURIString, size: 172)
+
+                            VStack(spacing: 3) {
+                                Text("Scan in Curio on iPhone or iPad")
+                                    .font(.system(size: 13, weight: .semibold))
+                                Text("Expires \(session.expiresAt, style: .relative)")
+                                    .font(.system(size: 11.5))
+                                    .foregroundStyle(.secondary)
+                                    .multilineTextAlignment(.center)
+                            }
+
+                            HStack(spacing: 8) {
+                                Button("Copy Link") {
+                                    NSPasteboard.general.clearContents()
+                                    NSPasteboard.general.setString(session.qrURIString, forType: .string)
+                                    statusBanner = "Copied pairing link."
+                                }
+                                .curioPillButton()
+
+                                Button("Refresh") {
+                                    generatePairingCodeAfterAuth()
+                                }
+                                .curioPillButton()
+
+                                Button("Hide") {
+                                    activeSession = nil
+                                    offlineOfferToken = nil
+                                }
+                                .curioPillButton()
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(16)
+                    } else {
+                        CurioFormControlRow("QR Pairing Code", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                            Button("Show Code…") {
+                                generatePairingCodeAfterAuth()
+                            }
+                            .curioPillButton(prominent: true)
+                        }
+                    }
+
+                    CurioFormDivider()
+
+                    HStack(spacing: 8) {
+                        TextField(
+                            "",
+                            text: $joinURIInput,
+                            prompt: Text("Or paste curio-pair:// link…")
+                                .foregroundStyle(.secondary.opacity(0.6))
+                        )
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 12.5, design: .monospaced))
+
+                        Button(isPairingPeer ? "Linking…" : "Join") {
+                            joinPeerByURI()
+                        }
+                        .curioPillButton()
+                        .disabled(isPairingPeer || joinURIInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                    .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
+                    .frame(minHeight: CurioFormMetrics.rowMinHeight)
+                }
+
+                if let banner = statusBanner ?? store.lastSyncSummary, !banner.isEmpty {
+                    Text(banner)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 6)
+                        .padding(.top, -4)
+                }
+
+                // 2. Linked Devices (clean rows -> click device to open separate Details page)
+                CurioSectionHeader("Linked Devices")
+
+                CurioFormCard {
+                    HStack(spacing: 10) {
+                        Image(systemName: "laptopcomputer")
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(Color.accentColor)
+                            .frame(width: 22)
+                        Text(localDeviceName)
+                            .font(.system(size: 13, weight: .medium))
+                        Spacer()
+                        Text("This Mac")
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
+                    .padding(.vertical, 10)
+
+                    ForEach(peers) { peer in
+                        CurioFormDivider(leadingInset: 46)
+                        Button {
+                            withAnimation(CurioMotion.fluidSpring) {
+                                selectedPeer = peer
+                            }
+                        } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: peer.platform.lowercased().contains("mac") ? "desktopcomputer" : (peer.platform.lowercased().contains("pad") ? "ipad" : "iphone"))
+                                    .font(.system(size: 14, weight: .medium))
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 22)
+
+                                VStack(alignment: .leading, spacing: 1.5) {
+                                    Text(peer.deviceName)
+                                        .font(.system(size: 13, weight: .medium))
+                                        .foregroundStyle(.primary)
+                                    Text(peer.lastSyncedAt.map { "Last synced \($0.formatted(.relative(presentation: .named)))" } ?? "Linked")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(.secondary)
+                                }
+
+                                Spacer(minLength: 8)
+
+                                Image(systemName: "chevron.forward")
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(.tertiary)
+                            }
+                            .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
+                            .padding(.vertical, 9)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                // 3. Zero-Knowledge Encrypted Transports
+                CurioSectionHeader("Sync Transport & Options")
+
+                CurioFormCard {
+                    CurioFormToggleRow(
+                        "Local Wi-Fi & Hotspot Peer Sync",
+                        isOn: Binding(
+                            get: { syncSettings.isLocalPeerSyncEnabled },
+                            set: { enabled in
+                                syncSettings.isLocalPeerSyncEnabled = enabled
+                                if enabled {
+                                    store.localPeerSync.startListening()
+                                    store.scheduleAutomaticSyncIfEnabled(delayNanoseconds: 250_000_000)
+                                } else {
+                                    store.localPeerSync.stopListening()
+                                }
+                                store.syncStatusRevision &+= 1
+                            }
+                        )
+                    )
+
+                    CurioFormDivider()
+
+                    CurioFormToggleRow(
+                        "Encrypted iCloud Relay",
+                        isOn: Binding(
+                            get: { syncSettings.isEncryptediCloudRelayEnabled },
+                            set: { enabled in
+                                handleEncryptediCloudRelayToggle(enabled)
+                            }
+                        )
+                    )
+
+                    if syncSettings.isEncryptediCloudRelayEnabled
+                        && !ZeroKnowledgeiCloudRelay.isCloudKitContainerEntitled
+                        && !ZeroKnowledgeiCloudRelay.isUbiquityContainerEntitled {
+                        CurioFormDivider()
+
+                        CurioFormControlRow("iCloud Relay Folder", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                            HStack(spacing: 6) {
+                                if let displayPath = syncSettings.iCloudRelayFolderDisplayPath, !displayPath.isEmpty {
+                                    Text((displayPath as NSString).lastPathComponent)
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                }
+                                Button("Choose…") {
+                                    _ = chooseiCloudRelayFolder()
+                                }
+                                .curioPillButton()
+                            }
+                        }
+                    }
+
+                    CurioFormDivider()
+
+                    CurioFormControlRow("Blind Mailbox Folder", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                        HStack(spacing: 6) {
+                            if let path = syncSettings.blindMailboxDirectoryPath, !path.isEmpty {
+                                Text((path as NSString).lastPathComponent)
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                Button("Clear") {
+                                    syncSettings.blindMailboxDirectoryPath = nil
+                                    syncSettings.blindMailboxBookmarkData = nil
+                                    store.syncStatusRevision &+= 1
+                                }
+                                .curioPillButton(compact: true)
+                            }
+                            Button("Choose…") {
+                                chooseBlindMailboxFolder()
+                            }
+                            .curioPillButton()
+                        }
+                    }
+
+                    CurioFormDivider()
+
+                    CurioFormToggleRow(
+                        "Download Full-Resolution Media",
+                        isOn: Binding(
+                            get: { syncSettings.downloadOriginalsAutomatically },
+                            set: { val in
+                                syncSettings.downloadOriginalsAutomatically = val
+                                store.syncStatusRevision &+= 1
+                            }
+                        )
+                    )
+
+                    CurioFormDivider()
+
+                    CurioFormControlRow("Sync Now", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                        Button(isSyncingNow ? "Syncing…" : "Sync Now") {
+                            isSyncingNow = true
+                            Task {
+                                await store.synchronizeLinkedDevicesNow()
+                                isSyncingNow = false
+                            }
+                        }
+                        .curioPillButton(prominent: true)
+                        .disabled(isSyncingNow || peers.isEmpty)
+                    }
+                }
+            }
+            .padding(.horizontal, CurioFormMetrics.sheetHorizontalPadding)
+            .padding(.top, 4)
+            .padding(.bottom, 22)
+        }
+        .curioFluidScroll {
+            ZStack {
+                HStack {
+                    Button {
+                        dismiss()
+                    } label: {
+                        CurioMacToolbarIcon("xmark")
+                            .frame(width: 24, height: 24)
+                    }
+                    .curioGlassButton(shape: .circle)
+                    .accessibilityLabel("Close")
+                    Spacer()
+                    CurioHeaderInfoButton(
+                        title: "Zero-Knowledge Encrypted Sync",
+                        summary: "Link Mac, iPhone, and iPad optically via QR code using post-quantum XWingMLKEM768X25519 key encapsulation and forward-secret ratchets — with zero cloud key custody.",
+                        steps: [
+                            ("Local Wi-Fi & Hotspot Peer Sync", "Syncs directly peer-to-peer over Bonjour TCP on your local network, even while Offline Mode is enabled."),
+                            ("Encrypted iCloud Relay", "Exchanges fixed-bucket (4 KB / 64 KB / 1 MB) padded ciphertext across iCloud anywhere so Apple Shortcuts and mobile edits stay synced automatically."),
+                            ("Blind Mailbox Folder", "Syncs sealed envelopes through any custom folder such as Proton Drive, Syncthing, Nextcloud, or NAS.")
+                        ],
+                        example: "Compare the 60-digit Safety Number on any linked device to verify cryptographic authenticity."
+                    )
+                }
+                Text("Linked Devices & QR Sync")
+                    .font(.system(size: 14, weight: .semibold))
+            }
+            .padding(.horizontal, 20)
+            .frame(height: 52)
+        }
+    }
+
+    private func peerDeviceDetailPage(for peer: TrustedPeerDevice) -> some View {
+        let safety = store.syncKeyring.safetyNumber(with: peer)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: CurioFormMetrics.cardSpacing) {
+                CurioSectionHeader("Device")
+
+                CurioFormCard {
+                    CurioFormControlRow("Name", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                        Text(peer.deviceName)
+                            .font(.system(size: 13))
+                            .foregroundStyle(.secondary)
+                    }
+                    CurioFormDivider()
+                    CurioFormControlRow("Platform", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                        Text(peer.platform)
+                            .font(.system(size: 13))
+                            .foregroundStyle(.secondary)
+                    }
+                    CurioFormDivider()
+                    CurioFormControlRow("Status", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                        Text(peer.lastSyncedAt.map { "Synced \($0.formatted(.relative(presentation: .named)))" } ?? "Linked")
+                            .font(.system(size: 13))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                CurioSectionHeader("Safety Number")
+
+                CurioFormCard {
+                    VStack(spacing: 12) {
+                        Text(safety)
+                            .font(.system(size: 16, weight: .semibold, design: .monospaced))
+                            .multilineTextAlignment(.center)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, 4)
+
+                        Text("Compare these 60 digits with Curio on \"\(peer.deviceName)\" to verify your encrypted connection.")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    .padding(16)
+
+                    CurioFormDivider()
+
+                    CurioFormControlRow("Verification Code", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                        Button("Copy Safety Number") {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(safety, forType: .string)
+                            statusBanner = "Copied Safety Number."
+                        }
+                        .curioPillButton()
+                    }
+                }
+
+                CurioFormCard {
+                    CurioFormControlRow("Remove Access", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                        Button("Unlink Device…") {
+                            unlinkPrompt = CurioDestructiveImpact.unlinkPeerPrompt(peerName: peer.deviceName) {
+                                store.unlinkPeerDevice(peer.deviceID)
+                                statusBanner = "Unlinked \(peer.deviceName)."
+                                withAnimation(CurioMotion.fluidSpring) {
+                                    selectedPeer = nil
+                                }
+                            }
+                        }
+                        .foregroundStyle(.red)
+                        .curioPillButton()
+                    }
+                }
+            }
+            .padding(.horizontal, CurioFormMetrics.sheetHorizontalPadding)
+            .padding(.top, 4)
+            .padding(.bottom, 22)
+        }
+        .alert(
+            unlinkPrompt?.title ?? "Unlink Device?",
+            isPresented: Binding(
+                get: { unlinkPrompt != nil },
+                set: { if !$0 { unlinkPrompt = nil } }
+            )
+        ) {
+            Button("Cancel", role: .cancel) {
+                unlinkPrompt = nil
+            }
+            if let prompt = unlinkPrompt {
+                Button(prompt.confirmButtonTitle, role: .destructive) {
+                    let action = prompt.onConfirm
+                    unlinkPrompt = nil
+                    action()
+                }
+            }
+        } message: {
+            if let prompt = unlinkPrompt {
+                Text(prompt.message)
+            }
+        }
+        .curioFluidScroll {
+            ZStack {
+                HStack {
+                    Button {
+                        withAnimation(CurioMotion.fluidSpring) {
+                            selectedPeer = nil
+                        }
+                    } label: {
+                        CurioMacToolbarIcon("chevron.backward")
+                            .frame(width: 24, height: 24)
+                    }
+                    .curioGlassButton(shape: .circle)
+                    .accessibilityLabel("Back to Linked Devices")
+                    Spacer()
+                }
+                Text(peer.deviceName)
+                    .font(.system(size: 14, weight: .semibold))
+            }
+            .padding(.horizontal, 20)
+            .frame(height: 52)
+        }
+    }
+
+    private func generatePairingCodeAfterAuth() {
+        Task {
+            let authed = (try? await BiometricGate.authenticate(reason: "Link a trusted device to your Curio workspace")) ?? false
+            guard authed else {
+                statusBanner = "Authentication cancelled."
+                return
+            }
+            if store.collections.contains(where: { $0.isLocked && !$0.localOnly }),
+               !store.vaultKeyManager.isVaultKeyAvailable {
+                statusBanner = "Unlock a protected collection first so your decryption key can be encapsulated for the new device."
+                return
+            }
+            let syncSettings = CurioSyncSettings.shared
+            let cloudRelayActive = syncSettings.isEncryptediCloudRelayEnabled && !CurioPrivacyPolicy.shared.isOfflineModeEnabled
+            let port = await store.localPeerSync.prepareListenerForPairingSession(isCloudRelayActive: cloudRelayActive)
+            store.syncStatusRevision &+= 1
+            let lanIP = (port != nil) ? LocalPeerSyncService.primaryLocalIPv4Address() : nil
+            do {
+                let (desc, offer) = try store.syncKeyring.createPairingSession(localHost: lanIP, localPort: port)
+                activeSession = desc
+                offlineOfferToken = offer
+                if let lanIP, let port, port > 0 {
+                    statusBanner = "Listening on local network (\(lanIP):\(port))"
+                } else if cloudRelayActive {
+                    statusBanner = "Ready to link over Encrypted iCloud Relay."
+                } else {
+                    statusBanner = "Connect to Wi-Fi or Personal Hotspot for local QR pairing, or enable Encrypted iCloud Relay."
+                }
+            } catch {
+                statusBanner = error.localizedDescription
+            }
+        }
+    }
+
+    private func joinPeerByURI() {
+        let trimmed = joinURIInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        isPairingPeer = true
+        Task {
+            do {
+                try await store.localPeerSync.pairOverLocalNetwork(qrURI: trimmed)
+                try? store.reloadFromDatabase()
+                joinURIInput = ""
+                statusBanner = "Linked device and completed initial encrypted sync."
+                store.syncStatusRevision &+= 1
+            } catch let localError {
+                if CurioSyncSettings.shared.isEncryptediCloudRelayEnabled && !CurioPrivacyPolicy.shared.isOfflineModeEnabled {
+                    do {
+                        let descriptor = try QRPairingSessionDescriptor.parse(qrURI: trimmed)
+                        try await store.iCloudRelay.depositPairingRequest(descriptor: descriptor, using: store.syncCoordinator)
+                        statusBanner = "Waiting for host approval over Encrypted iCloud Relay…"
+                        var linked = false
+                        for _ in 0..<15 {
+                            try? await Task.sleep(nanoseconds: 2_000_000_000)
+                            if try await store.iCloudRelay.pollPairingGrant(descriptor: descriptor, using: store.syncCoordinator) {
+                                linked = true
+                                break
+                            }
+                        }
+                        if linked {
+                            try? store.reloadFromDatabase()
+                            joinURIInput = ""
+                            statusBanner = "Linked device over Encrypted iCloud Relay."
+                            store.syncStatusRevision &+= 1
+                        } else {
+                            statusBanner = "Timed out waiting for host approval over iCloud Relay."
+                        }
+                    } catch {
+                        statusBanner = error.localizedDescription
+                    }
+                } else {
+                    statusBanner = localError.localizedDescription
+                }
+            }
+            isPairingPeer = false
+        }
+    }
+
+    private func handleEncryptediCloudRelayToggle(_ requested: Bool) {
+        let syncSettings = CurioSyncSettings.shared
+        guard requested else {
+            syncSettings.isEncryptediCloudRelayEnabled = false
+            store.syncStatusRevision &+= 1
+            return
+        }
+        if CurioPrivacyPolicy.shared.isOfflineModeEnabled {
+            showiCloudOfflineConsentAlert = true
+            return
+        }
+        completeEnableEncryptediCloudRelay()
+    }
+
+    private func completeEnableEncryptediCloudRelay() {
+        let syncSettings = CurioSyncSettings.shared
+        if !ZeroKnowledgeiCloudRelay.isCloudKitContainerEntitled && !store.iCloudRelay.isReadyWithoutFolderPrompt {
+            guard chooseiCloudRelayFolder() else {
+                syncSettings.isEncryptediCloudRelayEnabled = false
+                store.syncStatusRevision &+= 1
+                return
+            }
+        }
+        syncSettings.isEncryptediCloudRelayEnabled = true
+        if ZeroKnowledgeiCloudRelay.isCloudKitContainerEntitled {
+            NSApplication.shared.registerForRemoteNotifications()
+        }
+        statusBanner = "Enabled Encrypted iCloud Relay (\(store.iCloudRelay.activeTransportBacking.displayLabel))."
+        store.syncStatusRevision &+= 1
+        store.scheduleAutomaticSyncIfEnabled(delayNanoseconds: 200_000_000)
+    }
+
+    @discardableResult
+    private func chooseiCloudRelayFolder() -> Bool {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Enable iCloud Relay"
+        panel.message = "Select your iCloud Drive folder so Curio can exchange zero-knowledge padded sync envelopes in CurioEncryptedRelay."
+
+        if let defaultRoot = ZeroKnowledgeiCloudRelay.defaultLocaliCloudDriveRootURL,
+           FileManager.default.fileExists(atPath: defaultRoot.path) {
+            let suggestedSubfolder = defaultRoot.appendingPathComponent(
+                ZeroKnowledgeiCloudRelay.relaySubfolderName,
+                isDirectory: true
+            )
+            try? FileManager.default.createDirectory(at: suggestedSubfolder, withIntermediateDirectories: true)
+            panel.directoryURL = FileManager.default.fileExists(atPath: suggestedSubfolder.path)
+                ? suggestedSubfolder
+                : defaultRoot
+        }
+
+        guard panel.runModal() == .OK, let selectedURL = panel.url else {
+            return false
+        }
+        do {
+            let configuredURL = try ZeroKnowledgeiCloudRelay.configureRelayDirectoryBookmark(from: selectedURL)
+            statusBanner = "Configured iCloud Relay folder: \(configuredURL.lastPathComponent)"
+            store.syncStatusRevision &+= 1
+            return true
+        } catch {
+            statusBanner = error.localizedDescription
+            return false
+        }
+    }
+
+    private func chooseBlindMailboxFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Choose Sync Folder"
+        panel.message = "Choose an iCloud Drive, Proton Drive, Syncthing, or local folder for blinded encrypted sync envelopes."
+        if panel.runModal() == .OK, let url = panel.url {
+            let bookmark = (try? url.bookmarkData(
+                options: [.withSecurityScope],
+                includingResourceValuesForKeys: nil,
+                relativeTo: nil
+            )) ?? (try? url.bookmarkData(
+                options: [],
+                includingResourceValuesForKeys: nil,
+                relativeTo: nil
+            ))
+            CurioSyncSettings.shared.blindMailboxBookmarkData = bookmark
+            CurioSyncSettings.shared.blindMailboxDirectoryPath = url.path
+            store.syncStatusRevision &+= 1
+            statusBanner = "Configured Blind Mailbox folder: \(url.lastPathComponent)"
+        }
+    }
+}
+
+/// Displays the strictly scrubbed, zero-telemetry plain-text report on screen for line-by-line user inspection before copying or saving.
+public struct LocalDiagnosticsReportSheet: View {
+    @Bindable var store: WorkspaceStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var reportText: String = ""
+
+    public init(store: WorkspaceStore) {
+        self.store = store
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ZStack {
+                HStack {
+                    Button {
+                        dismiss()
+                    } label: {
+                        CurioMacToolbarIcon("xmark")
+                            .frame(width: 24, height: 24)
+                    }
+                    .curioGlassButton(shape: .circle)
+                    .accessibilityLabel("Close")
+                    Spacer()
+                }
+                Text("Local Diagnostic Report")
+                    .font(.system(size: 14, weight: .semibold))
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 12)
+
+            Text("Zero telemetry: Curio never uploads crash logs or diagnostics automatically. Inspect every line below — paths, UUIDs, keys, and collection/document names are automatically scrubbed.")
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 20)
+
+            ScrollView {
+                Text(reportText)
+                    .font(.system(size: 11.5, design: .monospaced))
+                    .foregroundStyle(.primary)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(14)
+            }
+            .curioFluidScroll(edgeBlurLength: 18)
+            .curioGroupedCard(cornerRadius: 12)
+            .padding(.horizontal, 20)
+
+            HStack(spacing: 8) {
+                Button("Clear") {
+                    ZeroTelemetryDiagnostics.shared.clearAll()
+                    reportText = store.generateInspectableDiagnosticReport()
+                }
+                .curioPillButton()
+
+                Spacer()
+
+                Button("Copy") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(reportText, forType: .string)
+                    store.alertBannerMessage = "Copied scrubbed diagnostic report."
+                }
+                .curioPillButton()
+
+                Button("Save…") {
+                    let panel = NSSavePanel()
+                    panel.nameFieldStringValue = "Curio-Diagnostics-Report.txt"
+                    panel.allowedContentTypes = [.plainText]
+                    if panel.runModal() == .OK, let url = panel.url {
+                        do {
+                            try Data(reportText.utf8).write(to: url, options: .atomic)
+                            store.showUndoDeleteBanner = false
+                            store.alertBannerMessage = "Saved diagnostic report."
+                        } catch {
+                            store.showUndoDeleteBanner = false
+                            store.alertBannerMessage = error.localizedDescription
+                        }
+                    }
+                }
+                .curioPillButton(prominent: true)
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 16)
+        }
+        .frame(width: 520, height: 470)
+        .onAppear {
+            reportText = store.generateInspectableDiagnosticReport()
+        }
+    }
+}
+

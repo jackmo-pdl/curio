@@ -38,11 +38,45 @@ rm -rf dist
 mkdir -p dist/dmg-staging
 cp -R build/ReleaseBuild/Build/Products/Release/Curio.app dist/Curio.app
 if [[ "$SIGN_IDENTITY" == "-" ]]; then
-  codesign --force --deep --entitlements Curio/Curio.entitlements --sign - dist/Curio.app
+  if [[ -d "dist/Curio.app/Contents/PlugIns/CurioShareExtension.appex" ]]; then
+    codesign --force --timestamp=none --entitlements CurioShareExtension/CurioShareExtension.entitlements --sign - "dist/Curio.app/Contents/PlugIns/CurioShareExtension.appex"
+  fi
+  if [[ -d "dist/Curio.app/Contents/PlugIns/CurioMacWidgets.appex" ]]; then
+    codesign --force --timestamp=none --entitlements CurioMacWidgets/CurioMacWidgets.entitlements --sign - "dist/Curio.app/Contents/PlugIns/CurioMacWidgets.appex"
+  fi
+  codesign --force --timestamp=none --entitlements Curio/Curio.entitlements --sign - dist/Curio.app
 else
-  codesign --force --deep --options runtime --entitlements Curio/Curio.entitlements --sign "$SIGN_IDENTITY" dist/Curio.app
+  if [[ -d "dist/Curio.app/Contents/PlugIns/CurioShareExtension.appex" ]]; then
+    codesign --force --timestamp=none --options runtime --entitlements CurioShareExtension/CurioShareExtension.entitlements --sign "$SIGN_IDENTITY" "dist/Curio.app/Contents/PlugIns/CurioShareExtension.appex"
+  fi
+  if [[ -d "dist/Curio.app/Contents/PlugIns/CurioMacWidgets.appex" ]]; then
+    codesign --force --timestamp=none --options runtime --entitlements CurioMacWidgets/CurioMacWidgets.entitlements --sign "$SIGN_IDENTITY" "dist/Curio.app/Contents/PlugIns/CurioMacWidgets.appex"
+  fi
+  codesign --force --timestamp=none --options runtime --entitlements Curio/Curio.entitlements --sign "$SIGN_IDENTITY" dist/Curio.app
 fi
 codesign --verify --deep --strict --verbose=2 dist/Curio.app
+
+# Guard against profile-restricted entitlements or unexpanded Xcode macros in Direct (profile-less) macOS builds,
+# which cause AMFI / taskgated-helper (-413 "No matching profile found") to block Curio.app at launch.
+for signed_bundle in \
+  "dist/Curio.app" \
+  "dist/Curio.app/Contents/PlugIns/CurioShareExtension.appex" \
+  "dist/Curio.app/Contents/PlugIns/CurioMacWidgets.appex"; do
+  if [[ -d "$signed_bundle" && ! -f "$signed_bundle/Contents/embedded.provisionprofile" ]]; then
+    embedded_ent="$(codesign -d --entitlements - --xml "$signed_bundle" 2>/dev/null || true)"
+    if grep -q 'keychain-access-groups' <<< "$embedded_ent" || grep -q '\$(' <<< "$embedded_ent"; then
+      echo "ERROR: $signed_bundle embeds profile-restricted keychain-access-groups or unexpanded \$(...) macros without a provisioning profile!" >&2
+      exit 1
+    fi
+  fi
+done
+
+# Detach any stale mounted Curio DMGs so Finder / LaunchServices never resolve an old mounted volume
+for vol in /Volumes/Curio*(N); do
+  if [[ -d "$vol" ]]; then
+    hdiutil detach "$vol" -quiet 2>/dev/null || true
+  fi
+done
 
 echo "==> 4. Packaging dist/Curio.dmg..."
 cp -R dist/Curio.app dist/dmg-staging/Curio.app

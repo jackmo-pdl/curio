@@ -1,13 +1,59 @@
+import AppIntents
 import CurioCore
 import SwiftUI
+import UIKit
+
+@MainActor
+final class CurioiOSSceneDelegate: NSObject, UIWindowSceneDelegate {
+    func scene(
+        _ scene: UIScene,
+        willConnectTo session: UISceneSession,
+        options connectionOptions: UIScene.ConnectionOptions
+    ) {
+        if let shortcutItem = connectionOptions.shortcutItem {
+            _ = MobileWorkspaceStore.shared.handleHomeScreenQuickAction(typeIdentifier: shortcutItem.type)
+        }
+    }
+
+    func windowScene(
+        _ windowScene: UIWindowScene,
+        performActionFor shortcutItem: UIApplicationShortcutItem,
+        completionHandler: @escaping (Bool) -> Void
+    ) {
+        let handled = MobileWorkspaceStore.shared.handleHomeScreenQuickAction(typeIdentifier: shortcutItem.type)
+        completionHandler(handled)
+    }
+}
+
+@MainActor
+final class CurioiOSAppDelegate: NSObject, UIApplicationDelegate {
+    func application(
+        _ application: UIApplication,
+        configurationForConnecting connectingSceneSession: UISceneSession,
+        options: UIScene.ConnectionOptions
+    ) -> UISceneConfiguration {
+        let config = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
+        config.delegateClass = CurioiOSSceneDelegate.self
+        return config
+    }
+}
 
 @main
 struct CurioiOSApp: App {
+    @UIApplicationDelegateAdaptor(CurioiOSAppDelegate.self) private var appDelegate
     @Environment(\.scenePhase) private var scenePhase
     @State private var store: MobileWorkspaceStore = MobileWorkspaceStore.shared
+    @State private var externalRestoreSecret: String = ""
 
     init() {
-        CurioShortcutsRuntimeRegistry.shared.activeStore = MobileWorkspaceStore.shared
+        CurioMobileNavigationBarTypography.configureGlobalAppearance()
+        let sharedStore = MobileWorkspaceStore.shared
+        CurioShortcutsRuntimeRegistry.shared.activeStore = sharedStore
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+            CurioPrivacyPolicy.shared.useBlindShortcutAliases = false
+            sharedStore.proStore.startLifecycleListeners()
+            CurioShortcutsProvider.updateAppShortcutParameters()
+        }
     }
 
     var body: some Scene {
@@ -18,6 +64,29 @@ struct CurioiOSApp: App {
                 }
                 .onChange(of: scenePhase) { _, newPhase in
                     store.handleScenePhaseChange(newPhase)
+                }
+                .alert("Decrypt .curioarchive", isPresented: $store.showExternalRestoreDecryptAlert) {
+                    SecureField("Passphrase or 28-character Key", text: $externalRestoreSecret)
+                    Button("Cancel", role: .cancel) {
+                        externalRestoreSecret = ""
+                        store.pendingExternalRestoreData = nil
+                    }
+                    Button("Restore") {
+                        let secret = externalRestoreSecret
+                        externalRestoreSecret = ""
+                        if let data = store.pendingExternalRestoreData {
+                            do {
+                                let arch = try CSVAndJSONCodec.decodeEncryptedWorkspaceArchive(data, secret: secret)
+                                try store.restoreWorkspaceArchive(arch)
+                                store.showToast("Restored encrypted backup")
+                            } catch {
+                                store.showToast(error.localizedDescription)
+                            }
+                        }
+                        store.pendingExternalRestoreData = nil
+                    }
+                } message: {
+                    Text("Enter the passphrase or 28-character Decryption Key used to seal this backup.")
                 }
         }
     }

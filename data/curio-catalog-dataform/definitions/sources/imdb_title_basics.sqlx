@@ -1,0 +1,7 @@
+config {
+  type: "declaration",
+  database: "bigquery-public-data",
+  schema: "imdb",
+  name: "title_basics",
+  description: "IMDb canonical title metadata across films, series, shorts, and video games."
+}

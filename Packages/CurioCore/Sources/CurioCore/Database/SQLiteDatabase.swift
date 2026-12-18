@@ -60,9 +60,11 @@ public struct FieldHLCStamp: Codable, Hashable, Sendable, Comparable {
 
 /// Normalized SQLite3 + FTS5 + Cross-Document Graph persistence engine (`CKSyncEngine` & Signal-Sync ready).
 public final class CurioDatabase: @unchecked Sendable {
-    private let queue = DispatchQueue(label: "com.curiodb.sqlite.serial", qos: .userInitiated)
-    private var db: OpaquePointer?
-    private var suppressChangeLog: Bool = false
+    internal let queue = DispatchQueue(label: "com.curiodb.sqlite.serial", qos: .userInitiated)
+    internal let remoteSyncApplyLock = NSLock()
+    internal var db: OpaquePointer?
+    internal var suppressChangeLog: Bool = false
+    public private(set) var isClosed: Bool = false
     public let databaseURL: URL
     public let vaultCipher: VaultRecordCipherProtocol?
 
@@ -86,6 +88,19 @@ public final class CurioDatabase: @unchecked Sendable {
     deinit {
         if let db {
             sqlite3_close_v2(db)
+        }
+    }
+
+    /// Deterministically checkpoints WAL sidecars and closes the underlying SQLite3 file descriptor
+    /// on the database serial queue so temporary test directories and rotated stores can be unlinked
+    /// immediately with zero `libsqlite3` `vnode unlinked while in use` warnings.
+    public func close() {
+        queue.sync {
+            guard let handle = db else { return }
+            _ = sqlite3_wal_checkpoint_v2(handle, nil, SQLITE_CHECKPOINT_TRUNCATE, nil, nil)
+            sqlite3_close_v2(handle)
+            db = nil
+            isClosed = true
         }
     }
 
@@ -162,7 +177,153 @@ public final class CurioDatabase: @unchecked Sendable {
                     bindings: [.int(8), .double(Date().timeIntervalSince1970)]
                 )
             }
+            if currentVersion < 9 {
+                try applyMigrationV9()
+                try runPrepared(
+                    "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?);",
+                    bindings: [.int(9), .double(Date().timeIntervalSince1970)]
+                )
+            }
+            if currentVersion < 10 {
+                try applyMigrationV10()
+                try runPrepared(
+                    "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?);",
+                    bindings: [.int(10), .double(Date().timeIntervalSince1970)]
+                )
+            }
+            if currentVersion < 11 {
+                try applyMigrationV11()
+                try runPrepared(
+                    "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?);",
+                    bindings: [.int(11), .double(Date().timeIntervalSince1970)]
+                )
+            }
+            if currentVersion < 12 {
+                try applyMigrationV12()
+                try runPrepared(
+                    "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?);",
+                    bindings: [.int(12), .double(Date().timeIntervalSince1970)]
+                )
+            }
+
+            // Self-heal any database that recorded overlapping V8–V12 version numbers across dev builds
+            // so idempotent tables (`deleted_entities`) and columns (`browsing_mode`, `card_style`, etc.) are always present.
+            try ensureLatestSchemaIntegrity()
         }
+    }
+
+    private func ensureLatestSchemaIntegrity() throws {
+        try applyMigrationV8()
+        try applyMigrationV9()
+        try applyMigrationV10()
+        try applyMigrationV11()
+        try applyMigrationV12()
+    }
+
+    private func applyMigrationV12() throws {
+        let hasDocumentsTable = try querySingleInt(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'documents';"
+        ) > 0
+        guard hasDocumentsTable else { return }
+
+        var docColumns = Set<String>()
+        try queryPrepared("PRAGMA table_info(documents);") { stmt in
+            if let colName = colText(stmt, 1) {
+                docColumns.insert(colName)
+            }
+        }
+        if !docColumns.contains("card_style") {
+            try execRaw("ALTER TABLE documents ADD COLUMN card_style TEXT;")
+        }
+        if !docColumns.contains("card_preview_mode") {
+            try execRaw("ALTER TABLE documents ADD COLUMN card_preview_mode TEXT;")
+        }
+        if !docColumns.contains("card_preview_field_id") {
+            try execRaw("ALTER TABLE documents ADD COLUMN card_preview_field_id TEXT;")
+        }
+    }
+
+    private func applyMigrationV11() throws {
+        let hasCollectionsTable = try querySingleInt(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'collections';"
+        ) > 0
+        if hasCollectionsTable {
+            var colColumns = Set<String>()
+            try queryPrepared("PRAGMA table_info(collections);") { stmt in
+                if let colName = colText(stmt, 1) {
+                    colColumns.insert(colName)
+                }
+            }
+            if !colColumns.contains("card_preview_mode") {
+                try execRaw("ALTER TABLE collections ADD COLUMN card_preview_mode TEXT NOT NULL DEFAULT 'automatic';")
+            }
+            if !colColumns.contains("card_preview_field_id") {
+                try execRaw("ALTER TABLE collections ADD COLUMN card_preview_field_id TEXT;")
+            }
+        }
+
+        let hasDocumentsTable = try querySingleInt(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'documents';"
+        ) > 0
+        if hasDocumentsTable {
+            var docColumns = Set<String>()
+            try queryPrepared("PRAGMA table_info(documents);") { stmt in
+                if let colName = colText(stmt, 1) {
+                    docColumns.insert(colName)
+                }
+            }
+            if !docColumns.contains("cover_media_tag") {
+                try execRaw("ALTER TABLE documents ADD COLUMN cover_media_tag TEXT;")
+            }
+            if !docColumns.contains("cover_media_blob") {
+                try execRaw("ALTER TABLE documents ADD COLUMN cover_media_blob BLOB;")
+            }
+        }
+    }
+
+    private func applyMigrationV10() throws {
+        let hasCollectionsTable = try querySingleInt(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'collections';"
+        ) > 0
+        guard hasCollectionsTable else { return }
+
+        var existingColumns = Set<String>()
+        try queryPrepared("PRAGMA table_info(collections);") { stmt in
+            if let colName = colText(stmt, 1) {
+                existingColumns.insert(colName)
+            }
+        }
+        if !existingColumns.contains("browsing_mode") {
+            try execRaw("ALTER TABLE collections ADD COLUMN browsing_mode TEXT;")
+        }
+        if !existingColumns.contains("gallery_card_style") {
+            try execRaw("ALTER TABLE collections ADD COLUMN gallery_card_style TEXT NOT NULL DEFAULT 'framed';")
+        }
+        try execRaw("""
+        UPDATE collections
+           SET browsing_mode = CASE
+               WHEN container_kind = 'webClips' OR id = 'C2000000-0000-4000-8000-000000000003' THEN 'gallery'
+               ELSE 'list'
+           END
+         WHERE browsing_mode IS NULL OR browsing_mode = '';
+        """)
+    }
+
+    private func applyMigrationV9() throws {
+        try execRaw("""
+        CREATE TABLE IF NOT EXISTS deleted_entities (
+            entity_type TEXT NOT NULL,
+            entity_id TEXT NOT NULL,
+            deleted_at REAL NOT NULL,
+            physical_ms INTEGER NOT NULL,
+            counter INTEGER NOT NULL DEFAULT 0,
+            device_id TEXT NOT NULL DEFAULT '',
+            PRIMARY KEY (entity_type, entity_id)
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_deleted_entities_type
+            ON deleted_entities(entity_type);
+        """)
     }
 
     private func applyMigrationV8() throws {
@@ -391,9 +552,10 @@ public final class CurioDatabase: @unchecked Sendable {
         ((try? queue.sync { try querySingleInt("PRAGMA secure_delete;") }) ?? 0) != 0
     }
 
-    /// Checkpoints & truncates the WAL journal and runs `VACUUM` so unallocated free pages are wiped from disk.
+    /// Rebuilds the FTS5 index (purging deleted/locked shadow tokens), checkpoints & truncates the WAL journal, and runs `VACUUM`.
     public func compactAndWipeFreeSpace() throws {
         try queue.sync {
+            try execRaw("INSERT INTO documents_fts(documents_fts) VALUES('rebuild');")
             try execRaw("PRAGMA wal_checkpoint(TRUNCATE);")
             try execRaw("VACUUM;")
             try execRaw("PRAGMA wal_checkpoint(TRUNCATE);")
@@ -413,7 +575,8 @@ public final class CurioDatabase: @unchecked Sendable {
                        show_summary_ribbon, show_item_count_summary,
                        summary_entries_json, summary_pinned_bottom, grouping_mode, autofill_enabled, local_only,
                        shortcuts_policy, shortcuts_alias_code, container_kind, shows_icon,
-                       item_singular_name, item_plural_name
+                       item_singular_name, item_plural_name, browsing_mode, gallery_card_style,
+                       card_preview_mode, card_preview_field_id
                 FROM collections
                 ORDER BY sort_order ASC, created_at ASC;
                 """
@@ -449,6 +612,11 @@ public final class CurioDatabase: @unchecked Sendable {
                 let showsIcon = sqlite3_column_type(stmt, 23) == SQLITE_NULL ? true : (sqlite3_column_int64(stmt, 23) != 0)
                 let itemSingularName = colText(stmt, 24)
                 let itemPluralName = colText(stmt, 25)
+                let browsingMode = colText(stmt, 26).flatMap(CollectionBrowsingMode.init(rawValue:))
+                    ?? (containerKind == .webClips ? .gallery : .list)
+                let galleryCardStyle = colText(stmt, 27).flatMap(GalleryCardStyle.init(rawValue:)) ?? .framed
+                let cardPreviewMode = colText(stmt, 28).flatMap(CollectionCardPreviewMode.init(rawValue:)) ?? .automatic
+                let cardPreviewFieldID = colText(stmt, 29).flatMap(UUID.init(uuidString:))
 
                 items.append(
                     CollectionSchema(
@@ -477,7 +645,11 @@ public final class CurioDatabase: @unchecked Sendable {
                         shortcutsPolicy: shortcutsPolicy,
                         shortcutsAliasCode: shortcutsAliasCode,
                         itemSingularName: itemSingularName,
-                        itemPluralName: itemPluralName
+                        itemPluralName: itemPluralName,
+                        browsingMode: browsingMode,
+                        galleryCardStyle: galleryCardStyle,
+                        cardPreviewMode: cardPreviewMode,
+                        cardPreviewFieldID: cardPreviewFieldID
                     )
                 )
             }
@@ -487,89 +659,170 @@ public final class CurioDatabase: @unchecked Sendable {
 
     public func upsertCollection(_ collection: CollectionSchema) throws {
         try queue.sync {
-            let encoder = JSONEncoder()
-            let customBlob = try collection.customCatalogConfig.map { try encoder.encode($0) }
-            let summaryBlob = try encoder.encode(collection.summaryEntries)
-            let resolvedAlias = collection.shortcutsAliasCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                ? CollectionSchema.defaultShortcutsAliasCode(for: collection.id)
-                : collection.shortcutsAliasCode.trimmingCharacters(in: .whitespacesAndNewlines)
-            let cleanedSingular = collection.itemSingularName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            let cleanedPlural = collection.itemPluralName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             try inTransaction {
-                try runPrepared(
-                    """
-                    INSERT INTO collections (
-                        id, parent_id, name, subtitle, icon_name, accent_hex, is_locked,
-                        default_layout, catalog_category, custom_catalog_json, sort_order, created_at, updated_at,
-                        show_summary_ribbon, show_item_count_summary,
-                        summary_entries_json, summary_pinned_bottom, grouping_mode, autofill_enabled, local_only,
-                        shortcuts_policy, shortcuts_alias_code, container_kind, shows_icon,
-                        item_singular_name, item_plural_name
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    ON CONFLICT(id) DO UPDATE SET
-                        parent_id = excluded.parent_id,
-                        name = excluded.name,
-                        subtitle = excluded.subtitle,
-                        icon_name = excluded.icon_name,
-                        accent_hex = excluded.accent_hex,
-                        is_locked = excluded.is_locked,
-                        default_layout = excluded.default_layout,
-                        catalog_category = excluded.catalog_category,
-                        custom_catalog_json = excluded.custom_catalog_json,
-                        sort_order = excluded.sort_order,
-                        updated_at = excluded.updated_at,
-                        show_summary_ribbon = excluded.show_summary_ribbon,
-                        show_item_count_summary = excluded.show_item_count_summary,
-                        summary_entries_json = excluded.summary_entries_json,
-                        summary_pinned_bottom = excluded.summary_pinned_bottom,
-                        grouping_mode = excluded.grouping_mode,
-                        autofill_enabled = excluded.autofill_enabled,
-                        local_only = excluded.local_only,
-                        shortcuts_policy = excluded.shortcuts_policy,
-                        shortcuts_alias_code = excluded.shortcuts_alias_code,
-                        container_kind = excluded.container_kind,
-                        shows_icon = excluded.shows_icon,
-                        item_singular_name = excluded.item_singular_name,
-                        item_plural_name = excluded.item_plural_name;
-                    """,
-                    bindings: [
-                        .text(collection.id.uuidString),
-                        collection.parentID.map { .text($0.uuidString) } ?? .null,
-                        .text(collection.name),
-                        .text(collection.subtitle),
-                        .text(collection.iconName),
-                        .text(collection.accentHex),
-                        .int(collection.isLocked ? 1 : 0),
-                        .text(collection.defaultLayout.rawValue),
-                        .text(collection.catalogCategory.rawValue),
-                        customBlob.map { .blob($0) } ?? .null,
-                        .int(Int64(collection.sortOrder)),
-                        .double(collection.createdAt.timeIntervalSince1970),
-                        .double(collection.updatedAt.timeIntervalSince1970),
-                        .int(collection.showSummaryRibbon ? 1 : 0),
-                        .int(collection.showItemCountInSummary ? 1 : 0),
-                        .blob(summaryBlob),
-                        .int(collection.summaryPinnedToBottom ? 1 : 0),
-                        .text(collection.groupingMode.rawValue),
-                        .int(collection.autoFillEnabled ? 1 : 0),
-                        .int(collection.localOnly ? 1 : 0),
-                        .text(collection.shortcutsPolicy.rawValue),
-                        .text(resolvedAlias),
-                        .text(collection.containerKind.rawValue),
-                        .int(collection.showsIcon ? 1 : 0),
-                        cleanedSingular.isEmpty ? .null : .text(cleanedSingular),
-                        cleanedPlural.isEmpty ? .null : .text(cleanedPlural)
-                    ]
-                )
+                try upsertCollectionLocked(collection)
+            }
+        }
+    }
 
-                // Purge FTS5 entries immediately if collection is locked so locked data never leaks in search!
-                if collection.isLocked {
-                    try runPrepared(
-                        "DELETE FROM documents_fts WHERE collection_id = ?;",
-                        bindings: [.text(collection.id.uuidString)]
-                    )
+    private func fetchCollectionIsLockedFlagLocked(_ id: UUID) throws -> Bool? {
+        var existingLocked: Bool?
+        try queryPrepared(
+            "SELECT is_locked FROM collections WHERE id = ? LIMIT 1;",
+            bindings: [.text(id.uuidString)]
+        ) { stmt in
+            existingLocked = sqlite3_column_int64(stmt, 0) != 0
+        }
+        return existingLocked
+    }
+
+    private func upsertCollectionLocked(
+        _ collection: CollectionSchema,
+        allowLockStateTransition: Bool = false
+    ) throws {
+        var effectiveCollection = collection
+        if let wasLocked = try fetchCollectionIsLockedFlagLocked(collection.id) {
+            if wasLocked && !collection.isLocked && !allowLockStateTransition {
+                if let cipher = vaultCipher, !cipher.isVaultKeyAvailable {
+                    throw CurioSecurityError.vaultLocked
                 }
-                try recordChangeLog(entityType: "collection", entityID: collection.id, op: "upsert")
+                effectiveCollection.isLocked = true
+            } else if !wasLocked && collection.isLocked && !allowLockStateTransition {
+                if let cipher = vaultCipher, !cipher.isVaultKeyAvailable {
+                    var hasExistingDocs = false
+                    try queryPrepared(
+                        "SELECT 1 FROM documents WHERE collection_id = ? LIMIT 1;",
+                        bindings: [.text(collection.id.uuidString)]
+                    ) { _ in
+                        hasExistingDocs = true
+                    }
+                    if hasExistingDocs {
+                        throw CurioSecurityError.vaultLocked
+                    }
+                }
+            }
+        }
+        let encoder = JSONEncoder()
+        let customBlob = try effectiveCollection.customCatalogConfig.map { try encoder.encode($0) }
+        let summaryBlob = try encoder.encode(effectiveCollection.summaryEntries)
+        let resolvedAlias = effectiveCollection.shortcutsAliasCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? CollectionSchema.defaultShortcutsAliasCode(for: effectiveCollection.id)
+            : effectiveCollection.shortcutsAliasCode.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanedSingular = effectiveCollection.itemSingularName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let cleanedPlural = effectiveCollection.itemPluralName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        try runPrepared(
+            """
+            INSERT INTO collections (
+                id, parent_id, name, subtitle, icon_name, accent_hex, is_locked,
+                default_layout, catalog_category, custom_catalog_json, sort_order, created_at, updated_at,
+                show_summary_ribbon, show_item_count_summary,
+                summary_entries_json, summary_pinned_bottom, grouping_mode, autofill_enabled, local_only,
+                shortcuts_policy, shortcuts_alias_code, container_kind, shows_icon,
+                item_singular_name, item_plural_name, browsing_mode, gallery_card_style,
+                card_preview_mode, card_preview_field_id
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                parent_id = excluded.parent_id,
+                name = excluded.name,
+                subtitle = excluded.subtitle,
+                icon_name = excluded.icon_name,
+                accent_hex = excluded.accent_hex,
+                is_locked = excluded.is_locked,
+                default_layout = excluded.default_layout,
+                catalog_category = excluded.catalog_category,
+                custom_catalog_json = excluded.custom_catalog_json,
+                sort_order = excluded.sort_order,
+                updated_at = excluded.updated_at,
+                show_summary_ribbon = excluded.show_summary_ribbon,
+                show_item_count_summary = excluded.show_item_count_summary,
+                summary_entries_json = excluded.summary_entries_json,
+                summary_pinned_bottom = excluded.summary_pinned_bottom,
+                grouping_mode = excluded.grouping_mode,
+                autofill_enabled = excluded.autofill_enabled,
+                local_only = excluded.local_only,
+                shortcuts_policy = excluded.shortcuts_policy,
+                shortcuts_alias_code = excluded.shortcuts_alias_code,
+                container_kind = excluded.container_kind,
+                shows_icon = excluded.shows_icon,
+                item_singular_name = excluded.item_singular_name,
+                item_plural_name = excluded.item_plural_name,
+                browsing_mode = excluded.browsing_mode,
+                gallery_card_style = excluded.gallery_card_style,
+                card_preview_mode = excluded.card_preview_mode,
+                card_preview_field_id = excluded.card_preview_field_id;
+            """,
+            bindings: [
+                .text(effectiveCollection.id.uuidString),
+                effectiveCollection.parentID.map { .text($0.uuidString) } ?? .null,
+                .text(effectiveCollection.name),
+                .text(effectiveCollection.subtitle),
+                .text(effectiveCollection.iconName),
+                .text(effectiveCollection.accentHex),
+                .int(effectiveCollection.isLocked ? 1 : 0),
+                .text(effectiveCollection.defaultLayout.rawValue),
+                .text(effectiveCollection.catalogCategory.rawValue),
+                customBlob.map { .blob($0) } ?? .null,
+                .int(Int64(effectiveCollection.sortOrder)),
+                .double(effectiveCollection.createdAt.timeIntervalSince1970),
+                .double(effectiveCollection.updatedAt.timeIntervalSince1970),
+                .int(effectiveCollection.showSummaryRibbon ? 1 : 0),
+                .int(effectiveCollection.showItemCountInSummary ? 1 : 0),
+                .blob(summaryBlob),
+                .int(effectiveCollection.summaryPinnedToBottom ? 1 : 0),
+                .text(effectiveCollection.groupingMode.rawValue),
+                .int(effectiveCollection.autoFillEnabled ? 1 : 0),
+                .int(effectiveCollection.localOnly ? 1 : 0),
+                .text(effectiveCollection.shortcutsPolicy.rawValue),
+                .text(resolvedAlias),
+                .text(effectiveCollection.containerKind.rawValue),
+                .int(effectiveCollection.showsIcon ? 1 : 0),
+                cleanedSingular.isEmpty ? .null : .text(cleanedSingular),
+                cleanedPlural.isEmpty ? .null : .text(cleanedPlural),
+                .text(effectiveCollection.browsingMode.rawValue),
+                .text(effectiveCollection.galleryCardStyle.rawValue),
+                .text(effectiveCollection.cardPreviewMode.rawValue),
+                effectiveCollection.cardPreviewFieldID.map { .text($0.uuidString) } ?? .null
+            ]
+        )
+
+        if effectiveCollection.isLocked {
+            try runPrepared(
+                "DELETE FROM documents_fts WHERE collection_id = ?;",
+                bindings: [.text(effectiveCollection.id.uuidString)]
+            )
+        }
+        try clearDeletedEntityTombstoneLocked(entityType: "collection", entityID: effectiveCollection.id)
+        try recordChangeLog(entityType: "collection", entityID: effectiveCollection.id, op: "upsert")
+    }
+
+    /// Atomically updates a collection schema and re-encrypts or decrypts all its documents inside a single SQLite transaction.
+    /// Throws `CurioSecurityError.vaultLocked` before touching any row if unprotecting while the vault or collection session is locked.
+    public func transitionCollectionLockState(
+        _ collection: CollectionSchema,
+        fields: [FieldDefinition],
+        isCollectionSessionUnlocked: Bool
+    ) throws {
+        try queue.sync {
+            let wasLocked = (try fetchCollectionIsLockedFlagLocked(collection.id)) ?? false
+            if wasLocked != collection.isLocked {
+                guard let cipher = vaultCipher, cipher.isVaultKeyAvailable else {
+                    throw CurioSecurityError.vaultLocked
+                }
+                if wasLocked && !collection.isLocked && !isCollectionSessionUnlocked {
+                    throw CurioSecurityError.vaultLocked
+                }
+                let (allHydrated, _) = try fetchAllDocumentsLocked(unlockedCollectionIDs: nil)
+                let targetDocs = allHydrated.filter { $0.collectionID == collection.id }
+                try inTransaction {
+                    try upsertCollectionLocked(collection, allowLockStateTransition: true)
+                    for doc in targetDocs {
+                        _ = try upsertDocumentLocked(doc, collectionFields: fields, collectionIsLocked: collection.isLocked)
+                    }
+                }
+            } else {
+                try inTransaction {
+                    try upsertCollectionLocked(collection)
+                }
             }
         }
     }
@@ -579,6 +832,7 @@ public final class CurioDatabase: @unchecked Sendable {
             try inTransaction {
                 try runPrepared("DELETE FROM documents_fts WHERE collection_id = ?;", bindings: [.text(id.uuidString)])
                 try runPrepared("DELETE FROM collections WHERE id = ?;", bindings: [.text(id.uuidString)])
+                try recordDeletedEntityTombstoneLocked(entityType: "collection", entityID: id)
                 try recordChangeLog(entityType: "collection", entityID: id, op: "delete")
             }
         }
@@ -604,20 +858,32 @@ public final class CurioDatabase: @unchecked Sendable {
 
     public func upsertPicklist(_ list: PicklistDefinition) throws {
         try queue.sync {
-            let blob = try JSONEncoder().encode(list.options)
-            try runPrepared(
-                """
-                INSERT INTO picklists (id, name, options_json) VALUES (?, ?, ?)
-                ON CONFLICT(id) DO UPDATE SET name = excluded.name, options_json = excluded.options_json;
-                """,
-                bindings: [.text(list.id.uuidString), .text(list.name), .blob(blob)]
-            )
+            try inTransaction {
+                try upsertPicklistLocked(list)
+            }
         }
+    }
+
+    private func upsertPicklistLocked(_ list: PicklistDefinition) throws {
+        let blob = try JSONEncoder().encode(list.options)
+        try runPrepared(
+            """
+            INSERT INTO picklists (id, name, options_json) VALUES (?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET name = excluded.name, options_json = excluded.options_json;
+            """,
+            bindings: [.text(list.id.uuidString), .text(list.name), .blob(blob)]
+        )
+        try clearDeletedEntityTombstoneLocked(entityType: "picklist", entityID: list.id)
+        try recordChangeLog(entityType: "picklist", entityID: list.id, op: "upsert")
     }
 
     public func deletePicklist(id: UUID) throws {
         try queue.sync {
-            try runPrepared("DELETE FROM picklists WHERE id = ?;", bindings: [.text(id.uuidString)])
+            try inTransaction {
+                try runPrepared("DELETE FROM picklists WHERE id = ?;", bindings: [.text(id.uuidString)])
+                try recordDeletedEntityTombstoneLocked(entityType: "picklist", entityID: id)
+                try recordChangeLog(entityType: "picklist", entityID: id, op: "delete")
+            }
         }
     }
 
@@ -675,52 +941,58 @@ public final class CurioDatabase: @unchecked Sendable {
 
     public func upsertField(_ field: FieldDefinition) throws {
         try queue.sync {
-            let configData = try JSONEncoder().encode(field.configuration)
             try inTransaction {
-                try runPrepared(
-                    """
-                    INSERT INTO fields (
-                        id, collection_id, name, kind, sort_order, is_primary_title, is_subtitle,
-                        is_cover_image, is_required, show_in_table, show_in_card, footer_summary, config_json
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    ON CONFLICT(id) DO UPDATE SET
-                        name = excluded.name,
-                        kind = excluded.kind,
-                        sort_order = excluded.sort_order,
-                        is_primary_title = excluded.is_primary_title,
-                        is_subtitle = excluded.is_subtitle,
-                        is_cover_image = excluded.is_cover_image,
-                        is_required = excluded.is_required,
-                        show_in_table = excluded.show_in_table,
-                        show_in_card = excluded.show_in_card,
-                        footer_summary = excluded.footer_summary,
-                        config_json = excluded.config_json;
-                    """,
-                    bindings: [
-                        .text(field.id.uuidString),
-                        .text(field.collectionID.uuidString),
-                        .text(field.name),
-                        .text(field.kind.rawValue),
-                        .int(Int64(field.sortOrder)),
-                        .int(field.isPrimaryTitle ? 1 : 0),
-                        .int(field.isSubtitle ? 1 : 0),
-                        .int(field.isCoverImage ? 1 : 0),
-                        .int(field.isRequired ? 1 : 0),
-                        .int(field.showInTable ? 1 : 0),
-                        .int(field.showInCard ? 1 : 0),
-                        field.footerSummary.map { .text($0.rawValue) } ?? .null,
-                        .blob(configData)
-                    ]
-                )
-                try recordChangeLog(entityType: "field", entityID: field.id, op: "upsert")
+                try upsertFieldLocked(field)
             }
         }
+    }
+
+    private func upsertFieldLocked(_ field: FieldDefinition) throws {
+        let configData = try JSONEncoder().encode(field.configuration)
+        try runPrepared(
+            """
+            INSERT INTO fields (
+                id, collection_id, name, kind, sort_order, is_primary_title, is_subtitle,
+                is_cover_image, is_required, show_in_table, show_in_card, footer_summary, config_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                name = excluded.name,
+                kind = excluded.kind,
+                sort_order = excluded.sort_order,
+                is_primary_title = excluded.is_primary_title,
+                is_subtitle = excluded.is_subtitle,
+                is_cover_image = excluded.is_cover_image,
+                is_required = excluded.is_required,
+                show_in_table = excluded.show_in_table,
+                show_in_card = excluded.show_in_card,
+                footer_summary = excluded.footer_summary,
+                config_json = excluded.config_json;
+            """,
+            bindings: [
+                .text(field.id.uuidString),
+                .text(field.collectionID.uuidString),
+                .text(field.name),
+                .text(field.kind.rawValue),
+                .int(Int64(field.sortOrder)),
+                .int(field.isPrimaryTitle ? 1 : 0),
+                .int(field.isSubtitle ? 1 : 0),
+                .int(field.isCoverImage ? 1 : 0),
+                .int(field.isRequired ? 1 : 0),
+                .int(field.showInTable ? 1 : 0),
+                .int(field.showInCard ? 1 : 0),
+                field.footerSummary.map { .text($0.rawValue) } ?? .null,
+                .blob(configData)
+            ]
+        )
+        try clearDeletedEntityTombstoneLocked(entityType: "field", entityID: field.id)
+        try recordChangeLog(entityType: "field", entityID: field.id, op: "upsert")
     }
 
     public func deleteField(id: UUID) throws {
         try queue.sync {
             try inTransaction {
                 try runPrepared("DELETE FROM fields WHERE id = ?;", bindings: [.text(id.uuidString)])
+                try recordDeletedEntityTombstoneLocked(entityType: "field", entityID: id)
                 try recordChangeLog(entityType: "field", entityID: id, op: "delete")
             }
         }
@@ -745,23 +1017,29 @@ public final class CurioDatabase: @unchecked Sendable {
     public func upsertSavedView(_ view: SavedViewDefinition) throws {
         try queue.sync {
             try inTransaction {
-                let blob = try JSONEncoder().encode(view)
-                try runPrepared(
-                    """
-                    INSERT INTO saved_views (id, collection_id, payload_json) VALUES (?, ?, ?)
-                    ON CONFLICT(id) DO UPDATE SET payload_json = excluded.payload_json;
-                    """,
-                    bindings: [.text(view.id.uuidString), .text(view.collectionID.uuidString), .blob(blob)]
-                )
-                try recordChangeLog(entityType: "saved_view", entityID: view.id, op: "upsert")
+                try upsertSavedViewLocked(view)
             }
         }
+    }
+
+    private func upsertSavedViewLocked(_ view: SavedViewDefinition) throws {
+        let blob = try JSONEncoder().encode(view)
+        try runPrepared(
+            """
+            INSERT INTO saved_views (id, collection_id, payload_json) VALUES (?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET payload_json = excluded.payload_json;
+            """,
+            bindings: [.text(view.id.uuidString), .text(view.collectionID.uuidString), .blob(blob)]
+        )
+        try clearDeletedEntityTombstoneLocked(entityType: "saved_view", entityID: view.id)
+        try recordChangeLog(entityType: "saved_view", entityID: view.id, op: "upsert")
     }
 
     public func deleteSavedView(id: UUID) throws {
         try queue.sync {
             try inTransaction {
                 try runPrepared("DELETE FROM saved_views WHERE id = ?;", bindings: [.text(id.uuidString)])
+                try recordDeletedEntityTombstoneLocked(entityType: "saved_view", entityID: id)
                 try recordChangeLog(entityType: "saved_view", entityID: id, op: "delete")
             }
         }
@@ -769,221 +1047,891 @@ public final class CurioDatabase: @unchecked Sendable {
 
     // MARK: - Documents, Normalized Values, Links & FTS5
 
-    public func fetchAllDocuments() throws -> (
+    public func fetchAllDocuments(unlockedCollectionIDs: Set<UUID>? = nil) throws -> (
         documents: [DocumentRecord],
         inverseIndex: [FormulaEvaluationContext.InverseLinkKey: [UUID]]
     ) {
         try queue.sync {
-            let decoder = JSONDecoder()
-            var docOrder: [UUID] = []
-            var docMap: [UUID: DocumentRecord] = [:]
-
-            try queryPrepared(
-                """
-                SELECT id, short_id, collection_id, is_favorite, created_at, updated_at
-                FROM documents
-                ORDER BY created_at DESC;
-                """
-            ) { stmt in
-                guard let idStr = colText(stmt, 0), let id = UUID(uuidString: idStr),
-                      let shortID = colText(stmt, 1),
-                      let colStr = colText(stmt, 2), let colID = UUID(uuidString: colStr) else { return }
-                let fav = sqlite3_column_int64(stmt, 3) != 0
-                let created = Date(timeIntervalSince1970: sqlite3_column_double(stmt, 4))
-                let updated = Date(timeIntervalSince1970: sqlite3_column_double(stmt, 5))
-                let rec = DocumentRecord(
-                    id: id,
-                    shortID: shortID,
-                    collectionID: colID,
-                    isFavorite: fav,
-                    createdAt: created,
-                    updatedAt: updated,
-                    values: [:]
-                )
-                docOrder.append(id)
-                docMap[id] = rec
-            }
-
-            try queryPrepared(
-                "SELECT doc_id, field_id, value_tag, text_val, num_val, int_val, blob_val FROM document_values;"
-            ) { stmt in
-                guard let docStr = colText(stmt, 0), let docID = UUID(uuidString: docStr),
-                      let fieldStr = colText(stmt, 1), let fieldID = UUID(uuidString: fieldStr),
-                      let tag = colText(stmt, 2) else { return }
-                if tag == "vault_enc" {
-                    guard let colID = docMap[docID]?.collectionID,
-                          let blob = colBlob(stmt, 6),
-                          let cipher = vaultCipher,
-                          let decryptedJSON = try? cipher.decryptRecordValue(
-                              blob,
-                              collectionID: colID,
-                              docID: docID,
-                              fieldID: fieldID
-                          ),
-                          let fv = try? decoder.decode(FieldValue.self, from: decryptedJSON) else {
-                        return
-                    }
-                    docMap[docID]?.values[fieldID] = fv
-                } else {
-                    let fv = decodeValueRow(tag: tag, stmt: stmt, decoder: decoder)
-                    docMap[docID]?.values[fieldID] = fv
-                }
-            }
-
-            // Hydrate normalized cross-document links & build O(1) inverse relationship index
-            var linksBySourceField: [UUID: [UUID: [UUID]]] = [:]
-            var inverseIndex: [FormulaEvaluationContext.InverseLinkKey: [UUID]] = [:]
-
-            try queryPrepared(
-                "SELECT source_doc_id, field_id, target_doc_id FROM document_links ORDER BY position ASC;"
-            ) { stmt in
-                guard let sStr = colText(stmt, 0), let sourceID = UUID(uuidString: sStr),
-                      let fStr = colText(stmt, 1), let fieldID = UUID(uuidString: fStr),
-                      let tStr = colText(stmt, 2), let targetID = UUID(uuidString: tStr) else { return }
-                linksBySourceField[sourceID, default: [:]][fieldID, default: []].append(targetID)
-                let invKey = FormulaEvaluationContext.InverseLinkKey(targetDocID: targetID, sourceFieldID: fieldID)
-                inverseIndex[invKey, default: []].append(sourceID)
-            }
-
-            let fieldsByID = try Dictionary(uniqueKeysWithValues: fetchAllFieldsLocked().map { ($0.id, $0) })
-            for (sourceID, fieldDict) in linksBySourceField {
-                for (fieldID, targets) in fieldDict {
-                    guard let field = fieldsByID[fieldID] else { continue }
-                    if field.kind == .documentReference, let first = targets.first {
-                        docMap[sourceID]?.values[fieldID] = .documentRef(first)
-                    } else if field.kind == .documents {
-                        docMap[sourceID]?.values[fieldID] = .documentRefs(targets)
-                    }
-                }
-            }
-
-            let orderedDocs = docOrder.compactMap { docMap[$0] }
-            return (orderedDocs, inverseIndex)
+            try fetchAllDocumentsLocked(unlockedCollectionIDs: unlockedCollectionIDs)
         }
     }
 
+    private func fetchAllDocumentsLocked(unlockedCollectionIDs: Set<UUID>?) throws -> (
+        documents: [DocumentRecord],
+        inverseIndex: [FormulaEvaluationContext.InverseLinkKey: [UUID]]
+    ) {
+        let decoder = JSONDecoder()
+        var lockedCollectionIDs: Set<UUID> = []
+        try queryPrepared("SELECT id, is_locked FROM collections;") { stmt in
+            guard let idStr = colText(stmt, 0), let id = UUID(uuidString: idStr) else { return }
+            if sqlite3_column_int64(stmt, 1) != 0 {
+                lockedCollectionIDs.insert(id)
+            }
+        }
+
+        func isCollectionHydrationAllowed(_ colID: UUID) -> Bool {
+            guard lockedCollectionIDs.contains(colID) else { return true }
+            if let unlockedSet = unlockedCollectionIDs, !unlockedSet.contains(colID) {
+                return false
+            }
+            if let cipher = vaultCipher {
+                return cipher.isVaultKeyAvailable
+            }
+            return true
+        }
+
+        var docOrder: [UUID] = []
+        var docMap: [UUID: DocumentRecord] = [:]
+
+        try queryPrepared(
+            """
+            SELECT id, short_id, collection_id, is_favorite, created_at, updated_at,
+                   cover_media_tag, cover_media_blob, card_style, card_preview_mode, card_preview_field_id
+            FROM documents
+            ORDER BY created_at DESC;
+            """
+        ) { stmt in
+            guard let idStr = colText(stmt, 0), let id = UUID(uuidString: idStr),
+                  let shortID = colText(stmt, 1),
+                  let colStr = colText(stmt, 2), let colID = UUID(uuidString: colStr) else { return }
+            let fav = sqlite3_column_int64(stmt, 3) != 0
+            let created = Date(timeIntervalSince1970: sqlite3_column_double(stmt, 4))
+            let updated = Date(timeIntervalSince1970: sqlite3_column_double(stmt, 5))
+            let allowHydration = isCollectionHydrationAllowed(colID)
+            var coverBanner: MediaReference? = nil
+            if allowHydration,
+               let coverTag = colText(stmt, 6),
+               let coverBlob = colBlob(stmt, 7) {
+                if coverTag == "vault_enc" {
+                    if let cipher = vaultCipher,
+                       let decrypted = try? cipher.decryptRecordValue(
+                           coverBlob,
+                           collectionID: colID,
+                           docID: id,
+                           fieldID: DocumentRecord.coverBannerEncryptionContextID
+                       ) {
+                        coverBanner = try? decoder.decode(MediaReference.self, from: decrypted)
+                    }
+                } else if coverTag == "media_json" {
+                    coverBanner = try? decoder.decode(MediaReference.self, from: coverBlob)
+                }
+            }
+            let docCardStyle = allowHydration ? colText(stmt, 8).flatMap(GalleryCardStyle.init(rawValue:)) : nil
+            let docCardPreviewMode = allowHydration ? colText(stmt, 9).flatMap(CollectionCardPreviewMode.init(rawValue:)) : nil
+            let docCardPreviewFieldID = allowHydration ? colText(stmt, 10).flatMap(UUID.init(uuidString:)) : nil
+            let rec = DocumentRecord(
+                id: id,
+                shortID: shortID,
+                collectionID: colID,
+                isFavorite: fav,
+                createdAt: created,
+                updatedAt: updated,
+                coverBanner: coverBanner,
+                cardStyle: docCardStyle,
+                cardPreviewMode: docCardPreviewMode,
+                cardPreviewFieldID: docCardPreviewFieldID,
+                values: [:]
+            )
+            docOrder.append(id)
+            docMap[id] = rec
+        }
+
+        // Hydrate normalized cross-document links & build O(1) inverse relationship index (excluding currently locked collections!)
+        var linksBySourceField: [UUID: [UUID: [UUID]]] = [:]
+        var inverseRanked: [FormulaEvaluationContext.InverseLinkKey: [(pos: Int, uuidUpper: String, id: UUID)]] = [:]
+
+        func recordHydratedLink(sourceID: UUID, fieldID: UUID, targetID: UUID, position: Int, populateForwardField: Bool) {
+            guard docMap[targetID] != nil,
+                  let sourceColID = docMap[sourceID]?.collectionID,
+                  isCollectionHydrationAllowed(sourceColID) else {
+                return
+            }
+            if populateForwardField {
+                var current = linksBySourceField[sourceID, default: [:]][fieldID, default: []]
+                if !current.contains(targetID) {
+                    current.append(targetID)
+                    linksBySourceField[sourceID, default: [:]][fieldID] = current
+                }
+            }
+            if let targetColID = docMap[targetID]?.collectionID, isCollectionHydrationAllowed(targetColID) {
+                let invKey = FormulaEvaluationContext.InverseLinkKey(targetDocID: targetID, sourceFieldID: fieldID)
+                inverseRanked[invKey, default: []].append((position, sourceID.uuidString, sourceID))
+            }
+        }
+
+        try queryPrepared(
+            "SELECT doc_id, field_id, value_tag, text_val, num_val, int_val, blob_val FROM document_values;"
+        ) { stmt in
+            guard let docStr = colText(stmt, 0), let docID = UUID(uuidString: docStr),
+                  let colID = docMap[docID]?.collectionID,
+                  isCollectionHydrationAllowed(colID),
+                  let fieldStr = colText(stmt, 1), let fieldID = UUID(uuidString: fieldStr),
+                  let tag = colText(stmt, 2) else { return }
+            if tag == "vault_enc" {
+                guard let blob = colBlob(stmt, 6),
+                      let cipher = vaultCipher,
+                      let decryptedJSON = try? cipher.decryptRecordValue(
+                          blob,
+                          collectionID: colID,
+                          docID: docID,
+                          fieldID: fieldID
+                      ),
+                      let fv = try? decoder.decode(FieldValue.self, from: decryptedJSON) else {
+                    return
+                }
+                switch fv {
+                case .documentRef(let targetID):
+                    recordHydratedLink(sourceID: docID, fieldID: fieldID, targetID: targetID, position: 0, populateForwardField: true)
+                case .documentRefs(let targetIDs):
+                    var pos = 0
+                    var seen = Set<UUID>()
+                    for targetID in targetIDs where docMap[targetID] != nil && seen.insert(targetID).inserted {
+                        recordHydratedLink(sourceID: docID, fieldID: fieldID, targetID: targetID, position: pos, populateForwardField: true)
+                        pos += 1
+                    }
+                case .group(let items):
+                    docMap[docID]?.values[fieldID] = .group(items)
+                    var pos = 0
+                    var seen = Set<UUID>()
+                    for item in items {
+                        if case .documentRef(let targetID) = item,
+                           docMap[targetID] != nil,
+                           seen.insert(targetID).inserted {
+                            recordHydratedLink(sourceID: docID, fieldID: fieldID, targetID: targetID, position: pos, populateForwardField: false)
+                            pos += 1
+                        }
+                    }
+                default:
+                    docMap[docID]?.values[fieldID] = fv
+                }
+            } else {
+                let fv = decodeValueRow(tag: tag, stmt: stmt, decoder: decoder)
+                docMap[docID]?.values[fieldID] = fv
+            }
+        }
+
+        try queryPrepared(
+            "SELECT source_doc_id, field_id, target_doc_id, position FROM document_links ORDER BY position ASC, source_doc_id ASC;"
+        ) { stmt in
+            guard let sStr = colText(stmt, 0), let sourceID = UUID(uuidString: sStr),
+                  let fStr = colText(stmt, 1), let fieldID = UUID(uuidString: fStr),
+                  let tStr = colText(stmt, 2), let targetID = UUID(uuidString: tStr),
+                  let sourceColID = docMap[sourceID]?.collectionID,
+                  isCollectionHydrationAllowed(sourceColID) else { return }
+            let pos = Int(sqlite3_column_int64(stmt, 3))
+            let isGroupField: Bool = {
+                if case .group = docMap[sourceID]?.values[fieldID] { return true }
+                return false
+            }()
+            recordHydratedLink(
+                sourceID: sourceID,
+                fieldID: fieldID,
+                targetID: targetID,
+                position: pos,
+                populateForwardField: !isGroupField
+            )
+        }
+
+        var inverseIndex: [FormulaEvaluationContext.InverseLinkKey: [UUID]] = [:]
+        for (invKey, entries) in inverseRanked {
+            let sorted = entries.sorted {
+                if $0.pos != $1.pos { return $0.pos < $1.pos }
+                return $0.uuidUpper < $1.uuidUpper
+            }
+            var seenSources = Set<UUID>()
+            var orderedSources: [UUID] = []
+            orderedSources.reserveCapacity(sorted.count)
+            for item in sorted where seenSources.insert(item.id).inserted {
+                orderedSources.append(item.id)
+            }
+            if !orderedSources.isEmpty {
+                inverseIndex[invKey] = orderedSources
+            }
+        }
+
+        let fieldsByID = try Dictionary(uniqueKeysWithValues: fetchAllFieldsLocked().map { ($0.id, $0) })
+        // Seamlessly upgrade legacy `.decimal` SQLite rows on `.currency` fields to exact base-10 `FieldValue.currency(Decimal)`
+        for docID in docOrder {
+            guard var doc = docMap[docID] else { continue }
+            var didUpgrade = false
+            for (fid, val) in doc.values {
+                guard let f = fieldsByID[fid] else { continue }
+                if f.kind == .currency, case .decimal(let d) = val, let dec = FieldValue.exactDecimal(from: d) {
+                    doc.values[fid] = .currency(dec)
+                    didUpgrade = true
+                } else if f.kind == .group, f.configuration.groupItemKind == .currency, case .group(let items) = val {
+                    var upgradedItems = items
+                    var itemChanged = false
+                    for (idx, item) in items.enumerated() {
+                        if case .decimal(let d) = item, let dec = FieldValue.exactDecimal(from: d) {
+                            upgradedItems[idx] = .currency(dec)
+                            itemChanged = true
+                        }
+                    }
+                    if itemChanged {
+                        doc.values[fid] = .group(upgradedItems)
+                        didUpgrade = true
+                    }
+                }
+            }
+            if didUpgrade {
+                docMap[docID] = doc
+            }
+        }
+        for (sourceID, fieldDict) in linksBySourceField {
+            guard let sourceColID = docMap[sourceID]?.collectionID,
+                  isCollectionHydrationAllowed(sourceColID) else { continue }
+            for (fieldID, targets) in fieldDict {
+                guard let field = fieldsByID[fieldID] else { continue }
+                if field.kind == .documentReference, let first = targets.first {
+                    docMap[sourceID]?.values[fieldID] = .documentRef(first)
+                } else if field.kind == .documents, !targets.isEmpty {
+                    docMap[sourceID]?.values[fieldID] = .documentRefs(targets)
+                }
+            }
+        }
+
+        let orderedDocs = docOrder.compactMap { docMap[$0] }
+        return (orderedDocs, inverseIndex)
+    }
+
+    @discardableResult
     public func upsertDocument(
         _ document: DocumentRecord,
         collectionFields: [FieldDefinition],
         collectionIsLocked: Bool
-    ) throws {
+    ) throws -> String {
         try queue.sync {
-            let encoder = JSONEncoder()
+            var resolvedShortID = document.shortID
             try inTransaction {
+                resolvedShortID = try upsertDocumentLocked(
+                    document,
+                    collectionFields: collectionFields,
+                    collectionIsLocked: collectionIsLocked
+                )
+            }
+            return resolvedShortID
+        }
+    }
+
+    private func documentExistsLocked(_ targetID: UUID) throws -> Bool {
+        var exists = false
+        try queryPrepared(
+            "SELECT 1 FROM documents WHERE id = ? LIMIT 1;",
+            bindings: [.text(targetID.uuidString)]
+        ) { _ in
+            exists = true
+        }
+        return exists
+    }
+
+    private func shortIDOwnedByOtherDocumentLocked(_ shortID: String, excludingDocID: UUID) throws -> Bool {
+        var colliding = false
+        try queryPrepared(
+            "SELECT 1 FROM documents WHERE short_id = ? AND id != ? LIMIT 1;",
+            bindings: [.text(shortID), .text(excludingDocID.uuidString)]
+        ) { _ in
+            colliding = true
+        }
+        return colliding
+    }
+
+    @discardableResult
+    private func upsertDocumentLocked(
+        _ document: DocumentRecord,
+        collectionFields: [FieldDefinition],
+        collectionIsLocked: Bool,
+        deferredLinkFieldIDs: Set<UUID> = []
+    ) throws -> String {
+        // Hard safety guard: never allow overwriting encrypted `vault_enc` rows when the vault key is locked,
+        // or writing a locked document when `vaultCipher.isVaultKeyAvailable == false`.
+        var existingHasVaultCiphertext = false
+        try queryPrepared(
+            """
+            SELECT 1 FROM document_values WHERE doc_id = ? AND value_tag = 'vault_enc'
+            UNION ALL
+            SELECT 1 FROM documents WHERE id = ? AND cover_media_tag = 'vault_enc'
+            LIMIT 1;
+            """,
+            bindings: [.text(document.id.uuidString), .text(document.id.uuidString)]
+        ) { _ in
+            existingHasVaultCiphertext = true
+        }
+        if let cipher = vaultCipher, (collectionIsLocked || existingHasVaultCiphertext), !cipher.isVaultKeyAvailable {
+            throw CurioSecurityError.vaultLocked
+        }
+
+        let encoder = JSONEncoder()
+        var coverTagText: String? = nil
+        var coverBlobData: Data? = nil
+        if let coverBanner = document.coverBanner {
+            let plainCoverJSON = try encoder.encode(coverBanner)
+            if collectionIsLocked, let cipher = vaultCipher {
+                let sealedCover = try cipher.encryptRecordValue(
+                    plainCoverJSON,
+                    collectionID: document.collectionID,
+                    docID: document.id,
+                    fieldID: DocumentRecord.coverBannerEncryptionContextID
+                )
+                coverTagText = "vault_enc"
+                coverBlobData = sealedCover
+            } else {
+                coverTagText = "media_json"
+                coverBlobData = plainCoverJSON
+            }
+        }
+        var effectiveShortID = document.shortID.trimmingCharacters(in: .whitespacesAndNewlines)
+        if effectiveShortID.isEmpty {
+            effectiveShortID = DocumentRecord.generateRandomShortID()
+        }
+        for attempt in 0..<32 {
+            let needsFreshShortID: Bool
+            if attempt > 0 {
+                needsFreshShortID = true
+            } else {
+                needsFreshShortID = try shortIDOwnedByOtherDocumentLocked(effectiveShortID, excludingDocID: document.id)
+            }
+            if needsFreshShortID {
+                var candidate = DocumentRecord.generateRandomShortID()
+                var probe = 0
+                while probe < 64 {
+                    let taken = try shortIDOwnedByOtherDocumentLocked(candidate, excludingDocID: document.id)
+                    if !taken { break }
+                    candidate = DocumentRecord.generateRandomShortID()
+                    probe += 1
+                }
+                effectiveShortID = candidate
+            }
+            do {
                 try runPrepared(
                     """
-                    INSERT INTO documents (id, short_id, collection_id, is_favorite, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?)
+                    INSERT INTO documents (
+                        id, short_id, collection_id, is_favorite, created_at, updated_at,
+                        cover_media_tag, cover_media_blob, card_style, card_preview_mode, card_preview_field_id
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(id) DO UPDATE SET
                         short_id = excluded.short_id,
                         collection_id = excluded.collection_id,
                         is_favorite = excluded.is_favorite,
-                        updated_at = excluded.updated_at;
+                        updated_at = excluded.updated_at,
+                        cover_media_tag = excluded.cover_media_tag,
+                        cover_media_blob = excluded.cover_media_blob,
+                        card_style = excluded.card_style,
+                        card_preview_mode = excluded.card_preview_mode,
+                        card_preview_field_id = excluded.card_preview_field_id;
                     """,
                     bindings: [
                         .text(document.id.uuidString),
-                        .text(document.shortID),
+                        .text(effectiveShortID),
                         .text(document.collectionID.uuidString),
                         .int(document.isFavorite ? 1 : 0),
                         .double(document.createdAt.timeIntervalSince1970),
-                        .double(document.updatedAt.timeIntervalSince1970)
+                        .double(document.updatedAt.timeIntervalSince1970),
+                        coverTagText.map { .text($0) } ?? .null,
+                        coverBlobData.map { .blob($0) } ?? .null,
+                        document.cardStyle.map { .text($0.rawValue) } ?? .null,
+                        document.cardPreviewMode.map { .text($0.rawValue) } ?? .null,
+                        document.cardPreviewFieldID.map { .text($0.uuidString) } ?? .null
                     ]
                 )
+                break
+            } catch {
+                guard error.localizedDescription.contains("documents.short_id"), attempt < 31 else {
+                    throw error
+                }
+            }
+        }
 
-                try runPrepared("DELETE FROM document_values WHERE doc_id = ?;", bindings: [.text(document.id.uuidString)])
-                try runPrepared("DELETE FROM document_links WHERE source_doc_id = ?;", bindings: [.text(document.id.uuidString)])
+        // Track previously populated field IDs so clearing a field locally always records a monotonic field_hlc stamp
+        var previouslyPopulatedFieldIDs = Set<UUID>()
+        if !isSuppressingChangeLog {
+            try queryPrepared(
+                "SELECT field_id FROM document_values WHERE doc_id = ? UNION SELECT field_id FROM document_links WHERE source_doc_id = ?;",
+                bindings: [.text(document.id.uuidString), .text(document.id.uuidString)]
+            ) { stmt in
+                if let fidStr = colText(stmt, 0), let fid = UUID(uuidString: fidStr) {
+                    previouslyPopulatedFieldIDs.insert(fid)
+                }
+            }
+        }
 
-                let validFieldIDs = Set(collectionFields.map(\.id))
-                var searchableChunks: [String] = []
+        try runPrepared("DELETE FROM document_values WHERE doc_id = ?;", bindings: [.text(document.id.uuidString)])
+        try runPrepared("DELETE FROM document_links WHERE source_doc_id = ?;", bindings: [.text(document.id.uuidString)])
+        try clearDeletedEntityTombstoneLocked(entityType: "document", entityID: document.id)
 
-                for (fieldID, val) in document.values where validFieldIDs.contains(fieldID) {
-                    guard !val.isEmpty else { continue }
-                    switch val {
-                    case .documentRef(let targetID):
-                        try insertLinkIfTargetExists(sourceID: document.id, fieldID: fieldID, targetID: targetID, position: 0)
-                    case .documentRefs(let targetIDs):
-                        for (idx, targetID) in targetIDs.enumerated() {
-                            try insertLinkIfTargetExists(sourceID: document.id, fieldID: fieldID, targetID: targetID, position: idx)
+        let validFieldIDs = Set(collectionFields.map(\.id))
+        var searchableChunks: [String] = []
+        var stillPopulatedFieldIDs = Set<UUID>()
+
+        for (fieldID, val) in document.values where validFieldIDs.contains(fieldID) {
+            guard !val.isEmpty else { continue }
+            stillPopulatedFieldIDs.insert(fieldID)
+            switch val {
+            case .documentRef(let targetID):
+                if collectionIsLocked, let cipher = vaultCipher {
+                    let targetValid = (targetID == document.id) ? true : (try documentExistsLocked(targetID))
+                    if targetValid {
+                        let plainJSON = try encoder.encode(FieldValue.documentRef(targetID))
+                        let sealedBlob = try cipher.encryptRecordValue(
+                            plainJSON,
+                            collectionID: document.collectionID,
+                            docID: document.id,
+                            fieldID: fieldID
+                        )
+                        try runPrepared(
+                            """
+                            INSERT INTO document_values (doc_id, field_id, value_tag, text_val, num_val, int_val, blob_val)
+                            VALUES (?, ?, 'vault_enc', NULL, NULL, NULL, ?);
+                            """,
+                            bindings: [
+                                .text(document.id.uuidString),
+                                .text(fieldID.uuidString),
+                                .blob(sealedBlob)
+                            ]
+                        )
+                    }
+                } else {
+                    _ = try insertLinkIfTargetExists(sourceID: document.id, fieldID: fieldID, targetID: targetID, position: 0)
+                }
+
+            case .documentRefs(let targetIDs):
+                if collectionIsLocked, let cipher = vaultCipher {
+                    var seen = Set<UUID>()
+                    var validTargets: [UUID] = []
+                    for targetID in targetIDs where seen.insert(targetID).inserted {
+                        let targetValid = (targetID == document.id) ? true : (try documentExistsLocked(targetID))
+                        if targetValid {
+                            validTargets.append(targetID)
                         }
-                    default:
-                        if case .group(let groupItems) = val {
-                            for (idx, gItem) in groupItems.enumerated() {
-                                if case .documentRef(let targetID) = gItem {
-                                    try insertLinkIfTargetExists(sourceID: document.id, fieldID: fieldID, targetID: targetID, position: idx)
-                                }
-                            }
-                        }
-                        if collectionIsLocked, let cipher = vaultCipher {
-                            let plainJSON = try encoder.encode(val)
-                            let sealedBlob = try cipher.encryptRecordValue(
-                                plainJSON,
-                                collectionID: document.collectionID,
-                                docID: document.id,
-                                fieldID: fieldID
-                            )
-                            try runPrepared(
-                                """
-                                INSERT INTO document_values (doc_id, field_id, value_tag, text_val, num_val, int_val, blob_val)
-                                VALUES (?, ?, 'vault_enc', NULL, NULL, NULL, ?);
-                                """,
-                                bindings: [
-                                    .text(document.id.uuidString),
-                                    .text(fieldID.uuidString),
-                                    .blob(sealedBlob)
-                                ]
-                            )
-                        } else {
-                            let encoded = try encodeValueRow(val, encoder: encoder)
-                            try runPrepared(
-                                """
-                                INSERT INTO document_values (doc_id, field_id, value_tag, text_val, num_val, int_val, blob_val)
-                                VALUES (?, ?, ?, ?, ?, ?, ?);
-                                """,
-                                bindings: [
-                                    .text(document.id.uuidString),
-                                    .text(fieldID.uuidString),
-                                    .text(encoded.tag),
-                                    encoded.text.map { .text($0) } ?? .null,
-                                    encoded.num.map { .double($0) } ?? .null,
-                                    encoded.int.map { .int($0) } ?? .null,
-                                    encoded.blob.map { .blob($0) } ?? .null
-                                ]
-                            )
-                            // Index only non-secret text/tags/group items into FTS5
-                            switch val {
-                            case .secret:
-                                break // Strictly excluded from FTS5!
-                            case .group(let items):
-                                for item in items {
-                                    if case .secret = item { continue }
-                                    if case .documentRef = item { continue }
-                                    let s = item.stringValue
-                                    if !s.isEmpty { searchableChunks.append(s) }
-                                }
-                            default:
-                                let s = val.stringValue
-                                if !s.isEmpty { searchableChunks.append(s) }
-                            }
+                    }
+                    if !validTargets.isEmpty {
+                        let plainJSON = try encoder.encode(FieldValue.documentRefs(validTargets))
+                        let sealedBlob = try cipher.encryptRecordValue(
+                            plainJSON,
+                            collectionID: document.collectionID,
+                            docID: document.id,
+                            fieldID: fieldID
+                        )
+                        try runPrepared(
+                            """
+                            INSERT INTO document_values (doc_id, field_id, value_tag, text_val, num_val, int_val, blob_val)
+                            VALUES (?, ?, 'vault_enc', NULL, NULL, NULL, ?);
+                            """,
+                            bindings: [
+                                .text(document.id.uuidString),
+                                .text(fieldID.uuidString),
+                                .blob(sealedBlob)
+                            ]
+                        )
+                    }
+                } else {
+                    var pos = 0
+                    for targetID in targetIDs {
+                        if try insertLinkIfTargetExists(sourceID: document.id, fieldID: fieldID, targetID: targetID, position: pos) {
+                            pos += 1
                         }
                     }
                 }
 
-                try runPrepared("DELETE FROM documents_fts WHERE doc_id = ?;", bindings: [.text(document.id.uuidString)])
-                if !collectionIsLocked {
-                    let title = document.primaryTitle(fields: collectionFields)
-                    let body = searchableChunks.joined(separator: " ")
+            default:
+                if !(collectionIsLocked && vaultCipher != nil), case .group(let groupItems) = val {
+                    var pos = 0
+                    for gItem in groupItems {
+                        if case .documentRef(let targetID) = gItem {
+                            if try insertLinkIfTargetExists(sourceID: document.id, fieldID: fieldID, targetID: targetID, position: pos) {
+                                pos += 1
+                            }
+                        }
+                    }
+                }
+                if collectionIsLocked, let cipher = vaultCipher {
+                    let plainJSON = try encoder.encode(val)
+                    let sealedBlob = try cipher.encryptRecordValue(
+                        plainJSON,
+                        collectionID: document.collectionID,
+                        docID: document.id,
+                        fieldID: fieldID
+                    )
                     try runPrepared(
-                        "INSERT INTO documents_fts (doc_id, collection_id, title_text, body_text) VALUES (?, ?, ?, ?);",
+                        """
+                        INSERT INTO document_values (doc_id, field_id, value_tag, text_val, num_val, int_val, blob_val)
+                        VALUES (?, ?, 'vault_enc', NULL, NULL, NULL, ?);
+                        """,
                         bindings: [
                             .text(document.id.uuidString),
-                            .text(document.collectionID.uuidString),
-                            .text(title),
-                            .text(body)
+                            .text(fieldID.uuidString),
+                            .blob(sealedBlob)
                         ]
                     )
+                } else {
+                    let encoded = try encodeValueRow(val, encoder: encoder)
+                    try runPrepared(
+                        """
+                        INSERT INTO document_values (doc_id, field_id, value_tag, text_val, num_val, int_val, blob_val)
+                        VALUES (?, ?, ?, ?, ?, ?, ?);
+                        """,
+                        bindings: [
+                            .text(document.id.uuidString),
+                            .text(fieldID.uuidString),
+                            .text(encoded.tag),
+                            encoded.text.map { .text($0) } ?? .null,
+                            encoded.num.map { .double($0) } ?? .null,
+                            encoded.int.map { .int($0) } ?? .null,
+                            encoded.blob.map { .blob($0) } ?? .null
+                        ]
+                    )
+                    switch val {
+                    case .secret:
+                        break
+                    case .group(let items):
+                        for item in items {
+                            if case .secret = item { continue }
+                            if case .documentRef = item { continue }
+                            let s = item.stringValue
+                            if !s.isEmpty { searchableChunks.append(s) }
+                        }
+                    default:
+                        let s = val.stringValue
+                        if !s.isEmpty { searchableChunks.append(s) }
+                    }
+                }
+            }
+        }
+
+        try runPrepared("DELETE FROM documents_fts WHERE doc_id = ?;", bindings: [.text(document.id.uuidString)])
+        if !collectionIsLocked {
+            let title = document.primaryTitle(fields: collectionFields)
+            let body = searchableChunks.joined(separator: " ")
+            try runPrepared(
+                "INSERT INTO documents_fts (doc_id, collection_id, title_text, body_text) VALUES (?, ?, ?, ?);",
+                bindings: [
+                    .text(document.id.uuidString),
+                    .text(document.collectionID.uuidString),
+                    .text(title),
+                    .text(body)
+                ]
+            )
+        }
+
+        let clearedFieldIDs = previouslyPopulatedFieldIDs
+            .subtracting(stillPopulatedFieldIDs)
+            .subtracting(deferredLinkFieldIDs)
+        if !isSuppressingChangeLog && !clearedFieldIDs.isEmpty {
+            let wallMs = FieldValue.clampedInt64(max(Date().timeIntervalSince1970, document.updatedAt.timeIntervalSince1970) * 1000.0)
+            for fid in clearedFieldIDs {
+                try runPrepared(
+                    """
+                    INSERT INTO field_hlc (doc_id, field_id, physical_ms, counter, device_id)
+                    VALUES (?, ?, ?, 0, '')
+                    ON CONFLICT(doc_id, field_id) DO UPDATE SET
+                        physical_ms = MAX(field_hlc.physical_ms + 1, excluded.physical_ms),
+                        counter = CASE WHEN excluded.physical_ms > field_hlc.physical_ms THEN 0 ELSE field_hlc.counter + 1 END;
+                    """,
+                    bindings: [.text(document.id.uuidString), .text(fid.uuidString), .int(wallMs)]
+                )
+            }
+        }
+
+        try recordChangeLog(entityType: "document", entityID: document.id, op: "upsert")
+        return effectiveShortID
+    }
+
+    /// Single-transaction bulk upsert for an entire `CurioWorkspaceArchive` (`<0.8s` for 2,500+ linked documents),
+    /// resolving self-referential `collections.parent_id` foreign keys and cross-document links in lightweight two-pass steps.
+    @discardableResult
+    public func bulkUpsertArchive(_ archive: CurioWorkspaceArchive) throws -> [UUID: String] {
+        try queue.sync {
+            var resolvedShortIDs: [UUID: String] = [:]
+            try inTransaction {
+                var existingColIDs = Set<UUID>()
+                var parentByColID: [UUID: UUID] = [:]
+                try queryPrepared("SELECT id, parent_id FROM collections;") { stmt in
+                    guard let idStr = colText(stmt, 0), let id = UUID(uuidString: idStr) else { return }
+                    existingColIDs.insert(id)
+                    if let pStr = colText(stmt, 1), let pid = UUID(uuidString: pStr) {
+                        parentByColID[id] = pid
+                    }
                 }
 
-                try recordChangeLog(entityType: "document", entityID: document.id, op: "upsert")
+                let archiveColIDs = Set(archive.collections.map(\.id))
+                let validParentIDs = existingColIDs.union(archiveColIDs)
+                var deferredParents: [(id: UUID, parentID: UUID)] = []
+
+                for var col in archive.collections {
+                    if let pid = col.parentID, pid != col.id, validParentIDs.contains(pid) {
+                        if !existingColIDs.contains(pid) {
+                            deferredParents.append((col.id, pid))
+                            col.parentID = nil
+                        } else {
+                            parentByColID[col.id] = pid
+                        }
+                    } else {
+                        col.parentID = nil
+                        parentByColID.removeValue(forKey: col.id)
+                    }
+                    try upsertCollectionLocked(col)
+                    existingColIDs.insert(col.id)
+                }
+
+                for link in deferredParents where existingColIDs.contains(link.parentID) {
+                    var createsCycle = false
+                    var cursor: UUID? = link.parentID
+                    var visited: Set<UUID> = [link.id]
+                    while let current = cursor {
+                        if !visited.insert(current).inserted {
+                            createsCycle = true
+                            break
+                        }
+                        cursor = parentByColID[current]
+                    }
+                    guard !createsCycle else { continue }
+                    try runPrepared(
+                        "UPDATE collections SET parent_id = ? WHERE id = ?;",
+                        bindings: [.text(link.parentID.uuidString), .text(link.id.uuidString)]
+                    )
+                    parentByColID[link.id] = link.parentID
+                }
+
+                for list in archive.picklists {
+                    try upsertPicklistLocked(list)
+                }
+                for field in archive.fields where existingColIDs.contains(field.collectionID) {
+                    try upsertFieldLocked(field)
+                }
+                for view in archive.savedViews where existingColIDs.contains(view.collectionID) {
+                    try upsertSavedViewLocked(view)
+                }
+
+                var lockedColIDs: Set<UUID> = []
+                try queryPrepared("SELECT id, is_locked FROM collections;") { stmt in
+                    guard let idStr = colText(stmt, 0), let id = UUID(uuidString: idStr) else { return }
+                    if sqlite3_column_int64(stmt, 1) != 0 {
+                        lockedColIDs.insert(id)
+                    }
+                }
+                let allFields = try fetchAllFieldsLocked()
+                let fieldsByCol = Dictionary(grouping: allFields, by: \.collectionID)
+                let validDocuments = archive.documents.filter { existingColIDs.contains($0.collectionID) }
+
+                resolvedShortIDs = try bulkUpsertDocumentsLocked(
+                    validDocuments,
+                    fieldsByCollection: fieldsByCol,
+                    lockedCollectionIDs: lockedColIDs
+                )
+            }
+            return resolvedShortIDs
+        }
+    }
+
+    /// Single-transaction bulk document upsert supporting arbitrary cross-document link cycles and returning resolved Short IDs.
+    @discardableResult
+    public func bulkUpsertDocuments(
+        _ documents: [DocumentRecord],
+        fieldsByCollection: [UUID: [FieldDefinition]],
+        lockedCollectionIDs: Set<UUID>
+    ) throws -> [UUID: String] {
+        guard !documents.isEmpty else { return [:] }
+        return try queue.sync {
+            var resolved: [UUID: String] = [:]
+            try inTransaction {
+                resolved = try bulkUpsertDocumentsLocked(
+                    documents,
+                    fieldsByCollection: fieldsByCollection,
+                    lockedCollectionIDs: lockedCollectionIDs
+                )
+            }
+            return resolved
+        }
+    }
+
+    /// Atomically commits newly created schema fields and upserted documents in a single SQLite transaction.
+    @discardableResult
+    public func bulkUpsertFieldsAndDocuments(
+        fields: [FieldDefinition],
+        documents: [DocumentRecord],
+        fieldsByCollection: [UUID: [FieldDefinition]],
+        lockedCollectionIDs: Set<UUID>
+    ) throws -> [UUID: String] {
+        try queue.sync {
+            var resolved: [UUID: String] = [:]
+            try inTransaction {
+                for field in fields {
+                    try upsertFieldLocked(field)
+                }
+                resolved = try bulkUpsertDocumentsLocked(
+                    documents,
+                    fieldsByCollection: fieldsByCollection,
+                    lockedCollectionIDs: lockedCollectionIDs
+                )
+            }
+            return resolved
+        }
+    }
+
+    @discardableResult
+    private func bulkUpsertDocumentsLocked(
+        _ documents: [DocumentRecord],
+        fieldsByCollection: [UUID: [FieldDefinition]],
+        lockedCollectionIDs: Set<UUID>
+    ) throws -> [UUID: String] {
+        guard !documents.isEmpty else { return [:] }
+        var docsWithDeferredLinks: [(doc: DocumentRecord, validFieldIDs: Set<UUID>, isLocked: Bool)] = []
+        var resolvedShortIDs: [UUID: String] = [:]
+        resolvedShortIDs.reserveCapacity(documents.count)
+
+        for doc in documents {
+            let fields = fieldsByCollection[doc.collectionID] ?? []
+            let validIDs = Set(fields.map(\.id))
+            let isLocked = lockedCollectionIDs.contains(doc.collectionID)
+            var hasLinks = false
+            var deferredLinkFields = Set<UUID>()
+            var scalarDoc = doc
+            var scalarVals: [UUID: FieldValue] = [:]
+            scalarVals.reserveCapacity(doc.values.count)
+
+            for (fid, v) in doc.values where validIDs.contains(fid) {
+                switch v {
+                case .documentRef, .documentRefs:
+                    if !v.isEmpty {
+                        hasLinks = true
+                        deferredLinkFields.insert(fid)
+                    }
+                case .group(let items):
+                    if items.contains(where: { if case .documentRef = $0 { return true }; return false }) {
+                        hasLinks = true
+                        deferredLinkFields.insert(fid)
+                    }
+                    scalarVals[fid] = v
+                default:
+                    scalarVals[fid] = v
+                }
+            }
+            scalarDoc.values = scalarVals
+            let effectiveShort = try upsertDocumentLocked(
+                scalarDoc,
+                collectionFields: fields,
+                collectionIsLocked: isLocked,
+                deferredLinkFieldIDs: deferredLinkFields
+            )
+            resolvedShortIDs[doc.id] = effectiveShort
+            if hasLinks {
+                docsWithDeferredLinks.append((doc, validIDs, isLocked))
+            }
+        }
+
+        for entry in docsWithDeferredLinks {
+            try insertDocumentLinksOnlyLocked(
+                entry.doc,
+                validFieldIDs: entry.validFieldIDs,
+                collectionIsLocked: entry.isLocked
+            )
+        }
+        return resolvedShortIDs
+    }
+
+    private func insertDocumentLinksOnlyLocked(
+        _ document: DocumentRecord,
+        validFieldIDs: Set<UUID>,
+        collectionIsLocked: Bool
+    ) throws {
+        try runPrepared("DELETE FROM document_links WHERE source_doc_id = ?;", bindings: [.text(document.id.uuidString)])
+        if collectionIsLocked, let cipher = vaultCipher {
+            let encoder = JSONEncoder()
+            for (fieldID, val) in document.values where validFieldIDs.contains(fieldID) && !val.isEmpty {
+                switch val {
+                case .documentRef(let targetID):
+                    let targetValid = (targetID == document.id) ? true : (try documentExistsLocked(targetID))
+                    guard targetValid else { continue }
+                    let plainJSON = try encoder.encode(FieldValue.documentRef(targetID))
+                    let sealedBlob = try cipher.encryptRecordValue(
+                        plainJSON,
+                        collectionID: document.collectionID,
+                        docID: document.id,
+                        fieldID: fieldID
+                    )
+                    try runPrepared(
+                        """
+                        INSERT INTO document_values (doc_id, field_id, value_tag, text_val, num_val, int_val, blob_val)
+                        VALUES (?, ?, 'vault_enc', NULL, NULL, NULL, ?)
+                        ON CONFLICT(doc_id, field_id) DO UPDATE SET
+                            value_tag = 'vault_enc',
+                            text_val = NULL,
+                            num_val = NULL,
+                            int_val = NULL,
+                            blob_val = excluded.blob_val;
+                        """,
+                        bindings: [
+                            .text(document.id.uuidString),
+                            .text(fieldID.uuidString),
+                            .blob(sealedBlob)
+                        ]
+                    )
+
+                case .documentRefs(let targetIDs):
+                    var seen = Set<UUID>()
+                    var validTargets: [UUID] = []
+                    for targetID in targetIDs where seen.insert(targetID).inserted {
+                        let targetValid = (targetID == document.id) ? true : (try documentExistsLocked(targetID))
+                        if targetValid {
+                            validTargets.append(targetID)
+                        }
+                    }
+                    guard !validTargets.isEmpty else { continue }
+                    let plainJSON = try encoder.encode(FieldValue.documentRefs(validTargets))
+                    let sealedBlob = try cipher.encryptRecordValue(
+                        plainJSON,
+                        collectionID: document.collectionID,
+                        docID: document.id,
+                        fieldID: fieldID
+                    )
+                    try runPrepared(
+                        """
+                        INSERT INTO document_values (doc_id, field_id, value_tag, text_val, num_val, int_val, blob_val)
+                        VALUES (?, ?, 'vault_enc', NULL, NULL, NULL, ?)
+                        ON CONFLICT(doc_id, field_id) DO UPDATE SET
+                            value_tag = 'vault_enc',
+                            text_val = NULL,
+                            num_val = NULL,
+                            int_val = NULL,
+                            blob_val = excluded.blob_val;
+                        """,
+                        bindings: [
+                            .text(document.id.uuidString),
+                            .text(fieldID.uuidString),
+                            .blob(sealedBlob)
+                        ]
+                    )
+
+                default:
+                    break
+                }
+            }
+            return
+        }
+
+        for (fieldID, val) in document.values where validFieldIDs.contains(fieldID) && !val.isEmpty {
+            switch val {
+            case .documentRef(let targetID):
+                _ = try insertLinkIfTargetExists(sourceID: document.id, fieldID: fieldID, targetID: targetID, position: 0)
+            case .documentRefs(let targetIDs):
+                var pos = 0
+                for targetID in targetIDs {
+                    if try insertLinkIfTargetExists(sourceID: document.id, fieldID: fieldID, targetID: targetID, position: pos) {
+                        pos += 1
+                    }
+                }
+            case .group(let items):
+                var pos = 0
+                for item in items {
+                    if case .documentRef(let targetID) = item {
+                        if try insertLinkIfTargetExists(sourceID: document.id, fieldID: fieldID, targetID: targetID, position: pos) {
+                            pos += 1
+                        }
+                    }
+                }
+            default:
+                break
             }
         }
     }
@@ -995,6 +1943,7 @@ public final class CurioDatabase: @unchecked Sendable {
                 for id in ids {
                     try runPrepared("DELETE FROM documents_fts WHERE doc_id = ?;", bindings: [.text(id.uuidString)])
                     try runPrepared("DELETE FROM documents WHERE id = ?;", bindings: [.text(id.uuidString)])
+                    try recordDeletedEntityTombstoneLocked(entityType: "document", entityID: id)
                     try recordChangeLog(entityType: "document", entityID: id, op: "delete")
                 }
             }
@@ -1003,10 +1952,21 @@ public final class CurioDatabase: @unchecked Sendable {
 
     /// Instant SQLite FTS5 prefix search returning matching `DocumentRecord.id`s ranked by BM25 relevance.
     public func searchDocumentIDsFTS(query: String, collectionID: UUID? = nil) throws -> [UUID] {
-        let sanitizedTokens = query
-            .components(separatedBy: CharacterSet.alphanumerics.inverted)
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
+        let boundedQuery = String(query.prefix(512))
+        var seenLower = Set<String>()
+        var sanitizedTokens: [String] = []
+        sanitizedTokens.reserveCapacity(16)
+        for rawToken in boundedQuery.components(separatedBy: CharacterSet.alphanumerics.inverted) {
+            let clean = String(rawToken.trimmingCharacters(in: .whitespacesAndNewlines).prefix(64))
+            guard !clean.isEmpty else { continue }
+            let lower = clean.lowercased()
+            if seenLower.insert(lower).inserted {
+                sanitizedTokens.append(clean)
+                if sanitizedTokens.count >= 16 {
+                    break
+                }
+            }
+        }
         guard !sanitizedTokens.isEmpty else { return [] }
 
         let ftsQuery = sanitizedTokens.map { "\"\($0)\"*" }.joined(separator: " AND ")
@@ -1046,124 +2006,25 @@ public final class CurioDatabase: @unchecked Sendable {
         }
     }
 
-    // MARK: - Private SQLite Helpers
-
-    private enum SQLBind {
-        case null
-        case int(Int64)
-        case double(Double)
-        case text(String)
-        case blob(Data)
-    }
-
-    private struct EncodedValueRow {
-        var tag: String
-        var text: String?
-        var num: Double?
-        var int: Int64?
-        var blob: Data?
-    }
-
-    private func encodeValueRow(_ val: FieldValue, encoder: JSONEncoder) throws -> EncodedValueRow {
-        switch val {
-        case .empty:
-            return EncodedValueRow(tag: "empty")
-        case .text(let s):
-            return EncodedValueRow(tag: "text", text: s)
-        case .integer(let i):
-            return EncodedValueRow(tag: "integer", num: Double(i), int: i)
-        case .decimal(let d):
-            return EncodedValueRow(tag: "decimal", num: d)
-        case .boolean(let b):
-            return EncodedValueRow(tag: "boolean", num: b ? 1 : 0, int: b ? 1 : 0)
-        case .date(let d):
-            return EncodedValueRow(tag: "date", num: d.timeIntervalSince1970)
-        case .timeInterval(let sec):
-            return EncodedValueRow(tag: "interval", num: sec)
-        case .select(let s):
-            return EncodedValueRow(tag: "select", text: s)
-        case .multiSelect(let arr):
-            return EncodedValueRow(tag: "multiSelect", text: arr.joined(separator: ", "), blob: try encoder.encode(arr))
-        case .color(let hex):
-            return EncodedValueRow(tag: "color", text: hex)
-        case .media(let ref):
-            return EncodedValueRow(tag: "media", text: ref.originalFilename, blob: try encoder.encode(ref))
-        case .secret(let env):
-            return EncodedValueRow(tag: "secret", blob: try encoder.encode(env))
-        case .group(let items):
-            let nonSecretText = items
-                .compactMap { item -> String? in
-                    if case .secret = item { return nil }
-                    if case .documentRef = item { return nil }
-                    let s = item.stringValue
-                    return s.isEmpty ? nil : s
-                }
-                .joined(separator: " • ")
-            return EncodedValueRow(
-                tag: "group",
-                text: nonSecretText.isEmpty ? nil : nonSecretText,
-                num: val.numericValue,
-                blob: try encoder.encode(items)
-            )
-        case .documentRef, .documentRefs:
-            return EncodedValueRow(tag: "empty")
-        }
-    }
-
-    private func decodeValueRow(tag: String, stmt: OpaquePointer, decoder: JSONDecoder) -> FieldValue {
-        switch tag {
-        case "text":
-            return .text(colText(stmt, 3) ?? "")
-        case "integer":
-            return .integer(sqlite3_column_int64(stmt, 5))
-        case "decimal":
-            return .decimal(sqlite3_column_double(stmt, 4))
-        case "boolean":
-            return .boolean(sqlite3_column_int64(stmt, 5) != 0)
-        case "date":
-            return .date(Date(timeIntervalSince1970: sqlite3_column_double(stmt, 4)))
-        case "interval":
-            return .timeInterval(sqlite3_column_double(stmt, 4))
-        case "select":
-            return .select(colText(stmt, 3) ?? "")
-        case "multiSelect":
-            if let blob = colBlob(stmt, 6), let arr = try? decoder.decode([String].self, from: blob) {
-                return .multiSelect(arr)
-            }
-            return .empty
-        case "color":
-            return .color(colText(stmt, 3) ?? "#4F7CAC")
-        case "media":
-            if let blob = colBlob(stmt, 6), let ref = try? decoder.decode(MediaReference.self, from: blob) {
-                return .media(ref)
-            }
-            return .empty
-        case "secret":
-            if let blob = colBlob(stmt, 6), let env = try? decoder.decode(EncryptedSecretEnvelope.self, from: blob) {
-                return .secret(env)
-            }
-            return .empty
-        case "group":
-            if let blob = colBlob(stmt, 6), let items = try? decoder.decode([FieldValue].self, from: blob) {
-                return .group(items)
-            }
-            return .empty
-        default:
-            return .empty
-        }
-    }
-
-    private func insertLinkIfTargetExists(sourceID: UUID, fieldID: UUID, targetID: UUID, position: Int) throws {
+    @discardableResult
+    private func insertLinkIfTargetExists(sourceID: UUID, fieldID: UUID, targetID: UUID, position: Int) throws -> Bool {
         var exists = false
         try queryPrepared(
             "SELECT 1 FROM documents WHERE id = ? LIMIT 1;",
             bindings: [.text(targetID.uuidString)]
         ) { _ in exists = true }
-        guard exists else { return }
+        guard exists else { return false }
+
+        var alreadyLinked = false
+        try queryPrepared(
+            "SELECT 1 FROM document_links WHERE source_doc_id = ? AND field_id = ? AND target_doc_id = ? LIMIT 1;",
+            bindings: [.text(sourceID.uuidString), .text(fieldID.uuidString), .text(targetID.uuidString)]
+        ) { _ in alreadyLinked = true }
+        guard !alreadyLinked else { return false }
 
         try runPrepared(
             """
-            INSERT OR IGNORE INTO document_links (source_doc_id, field_id, target_doc_id, position)
+            INSERT INTO document_links (source_doc_id, field_id, target_doc_id, position)
             VALUES (?, ?, ?, ?);
             """,
             bindings: [
@@ -1173,6 +2034,7 @@ public final class CurioDatabase: @unchecked Sendable {
                 .int(Int64(position))
             ]
         )
+        return true
     }
 
     private func fetchAllFieldsLocked() throws -> [FieldDefinition] {
@@ -1187,203 +2049,5 @@ public final class CurioDatabase: @unchecked Sendable {
             fields.append(FieldDefinition(id: id, collectionID: colID, name: name, kind: kind, configuration: cfg))
         }
         return fields
-    }
-
-    // MARK: - Sync Change Log & Hybrid Logical Clock (HLC) Persistence
-
-    public func maxChangeLogSequence() throws -> Int64 {
-        try queue.sync {
-            Int64(try querySingleInt("SELECT COALESCE(MAX(seq), 0) FROM sync_change_log;"))
-        }
-    }
-
-    public func fetchChangeLogEntries(afterSeq: Int64) throws -> [SyncChangeRecord] {
-        try queue.sync {
-            var rows: [SyncChangeRecord] = []
-            try queryPrepared(
-                """
-                SELECT seq, entity_type, entity_id, operation, changed_at
-                FROM sync_change_log
-                WHERE seq > ?
-                ORDER BY seq ASC;
-                """,
-                bindings: [.int(afterSeq)]
-            ) { stmt in
-                let seq = sqlite3_column_int64(stmt, 0)
-                guard let et = colText(stmt, 1),
-                      let eidStr = colText(stmt, 2),
-                      let eid = UUID(uuidString: eidStr),
-                      let op = colText(stmt, 3) else { return }
-                let dt = Date(timeIntervalSince1970: sqlite3_column_double(stmt, 4))
-                rows.append(SyncChangeRecord(seq: seq, entityType: et, entityID: eid, operation: op, changedAt: dt))
-            }
-            return rows
-        }
-    }
-
-    public func fetchFieldHLCMap(for docID: UUID) throws -> [UUID: FieldHLCStamp] {
-        try queue.sync {
-            var map: [UUID: FieldHLCStamp] = [:]
-            try queryPrepared(
-                "SELECT field_id, physical_ms, counter, device_id FROM field_hlc WHERE doc_id = ?;",
-                bindings: [.text(docID.uuidString)]
-            ) { stmt in
-                guard let fStr = colText(stmt, 0),
-                      let fid = UUID(uuidString: fStr),
-                      let dev = colText(stmt, 3) else { return }
-                let phys = sqlite3_column_int64(stmt, 1)
-                let ctr = Int32(sqlite3_column_int64(stmt, 2))
-                map[fid] = FieldHLCStamp(physicalMillis: phys, counter: ctr, deviceID: dev)
-            }
-            return map
-        }
-    }
-
-    public func upsertFieldHLCMap(_ map: [UUID: FieldHLCStamp], for docID: UUID) throws {
-        try queue.sync {
-            try inTransaction {
-                for (fid, stamp) in map {
-                    try runPrepared(
-                        """
-                        INSERT INTO field_hlc (doc_id, field_id, physical_ms, counter, device_id)
-                        VALUES (?, ?, ?, ?, ?)
-                        ON CONFLICT(doc_id, field_id) DO UPDATE SET
-                            physical_ms = excluded.physical_ms,
-                            counter = excluded.counter,
-                            device_id = excluded.device_id;
-                        """,
-                        bindings: [
-                            .text(docID.uuidString),
-                            .text(fid.uuidString),
-                            .int(stamp.physicalMillis),
-                            .int(Int64(stamp.counter)),
-                            .text(stamp.deviceID)
-                        ]
-                    )
-                }
-            }
-        }
-    }
-
-    /// Executes incoming remote sync mutations without echoing them back into `sync_change_log`.
-    public func performRemoteSyncApply(_ block: () throws -> Void) throws {
-        queue.sync { suppressChangeLog = true }
-        defer { queue.sync { suppressChangeLog = false } }
-        try block()
-    }
-
-    private func recordChangeLog(entityType: String, entityID: UUID, op: String) throws {
-        guard !suppressChangeLog else { return }
-        try runPrepared(
-            "INSERT INTO sync_change_log (entity_type, entity_id, operation, changed_at) VALUES (?, ?, ?, ?);",
-            bindings: [
-                .text(entityType),
-                .text(entityID.uuidString),
-                .text(op),
-                .double(Date().timeIntervalSince1970)
-            ]
-        )
-    }
-
-    private func inTransaction(_ block: () throws -> Void) throws {
-        try execRaw("BEGIN IMMEDIATE TRANSACTION;")
-        do {
-            try block()
-            try execRaw("COMMIT;")
-        } catch {
-            try? execRaw("ROLLBACK;")
-            throw error
-        }
-    }
-
-    private func execRaw(_ sql: String) throws {
-        guard let db else { throw CurioDatabaseError.openFailed("Closed") }
-        var errMsg: UnsafeMutablePointer<CChar>?
-        if sqlite3_exec(db, sql, nil, nil, &errMsg) != SQLITE_OK {
-            let msg = errMsg.map { String(cString: $0) } ?? "SQLite exec error"
-            sqlite3_free(errMsg)
-            throw CurioDatabaseError.executionFailed(msg)
-        }
-    }
-
-    private func querySingleInt(_ sql: String) throws -> Int {
-        var result = 0
-        try queryPrepared(sql) { stmt in
-            result = Int(sqlite3_column_int64(stmt, 0))
-        }
-        return result
-    }
-
-    private func runPrepared(_ sql: String, bindings: [SQLBind] = []) throws {
-        guard let db else { throw CurioDatabaseError.openFailed("Closed") }
-        var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else {
-            let msg = String(cString: sqlite3_errmsg(db))
-            throw CurioDatabaseError.prepareFailed(msg)
-        }
-        defer { sqlite3_finalize(stmt) }
-        try applyBindings(bindings, to: stmt)
-        let rc = sqlite3_step(stmt)
-        guard rc == SQLITE_DONE || rc == SQLITE_ROW else {
-            let msg = String(cString: sqlite3_errmsg(db))
-            throw CurioDatabaseError.executionFailed(msg)
-        }
-    }
-
-    private func queryPrepared(
-        _ sql: String,
-        bindings: [SQLBind] = [],
-        rowHandler: (OpaquePointer) -> Void
-    ) throws {
-        guard let db else { throw CurioDatabaseError.openFailed("Closed") }
-        var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else {
-            let msg = String(cString: sqlite3_errmsg(db))
-            throw CurioDatabaseError.prepareFailed(msg)
-        }
-        defer { sqlite3_finalize(stmt) }
-        try applyBindings(bindings, to: stmt)
-        while sqlite3_step(stmt) == SQLITE_ROW {
-            rowHandler(stmt)
-        }
-    }
-
-    private func applyBindings(_ bindings: [SQLBind], to stmt: OpaquePointer) throws {
-        for (idx, bind) in bindings.enumerated() {
-            let col = Int32(idx + 1)
-            let rc: Int32
-            switch bind {
-            case .null:
-                rc = sqlite3_bind_null(stmt, col)
-            case .int(let v):
-                rc = sqlite3_bind_int64(stmt, col, v)
-            case .double(let d):
-                rc = sqlite3_bind_double(stmt, col, d)
-            case .text(let s):
-                rc = s.withCString { cStr in
-                    sqlite3_bind_text(stmt, col, cStr, -1, sqliteTransient)
-                }
-            case .blob(let data):
-                rc = data.withUnsafeBytes { rawBuf in
-                    sqlite3_bind_blob(stmt, col, rawBuf.baseAddress, Int32(data.count), sqliteTransient)
-                }
-            }
-            if rc != SQLITE_OK {
-                throw CurioDatabaseError.executionFailed("Bind failed at parameter \(col)")
-            }
-        }
-    }
-
-    private func colText(_ stmt: OpaquePointer, _ index: Int32) -> String? {
-        guard sqlite3_column_type(stmt, index) != SQLITE_NULL,
-              let ptr = sqlite3_column_text(stmt, index) else { return nil }
-        return String(cString: ptr)
-    }
-
-    private func colBlob(_ stmt: OpaquePointer, _ index: Int32) -> Data? {
-        guard sqlite3_column_type(stmt, index) != SQLITE_NULL,
-              let ptr = sqlite3_column_blob(stmt, index) else { return nil }
-        let count = Int(sqlite3_column_bytes(stmt, index))
-        return Data(bytes: ptr, count: count)
     }
 }

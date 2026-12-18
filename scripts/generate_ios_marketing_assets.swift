@@ -2628,7 +2628,9 @@ func renderView<V: View>(_ view: V, widthPt: CGFloat, heightPt: CGFloat, scale: 
 func generateAll() throws {
     NSApplication.shared.setActivationPolicy(.prohibited)
 
-    let repoRoot = URL(fileURLWithPath: "/Users/jack/Projects/CollectionsApp", isDirectory: true)
+    let repoRoot = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
     let seedDir = repoRoot.appendingPathComponent("marketing/assets/seed-media", isDirectory: true)
     let bezelsDir = repoRoot.appendingPathComponent("marketing/assets/bezels", isDirectory: true)
     let iphoneDir = repoRoot.appendingPathComponent("marketing/screenshots/ios-iphone-6.9", isDirectory: true)

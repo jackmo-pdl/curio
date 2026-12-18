@@ -1,0 +1,6585 @@
+{
+  "collections" : [
+    {
+      "accentHex" : "#DC2626",
+      "autoFillEnabled" : false,
+      "catalogCategory" : "generalWiki",
+      "containerKind" : "collection",
+      "createdAt" : "2026-12-04T21:56:53Z",
+      "defaultLayout" : "table",
+      "groupingMode" : "dividers",
+      "iconName" : "pills.fill",
+      "id" : "1E630006-1111-4444-8888-000000000006",
+      "isLocked" : true,
+      "itemPluralName" : "medications",
+      "itemSingularName" : "medication",
+      "localOnly" : true,
+      "name" : "Rescue Medications",
+      "parentID" : "9D040004-1111-4444-8888-000000000004",
+      "shortcutsAliasCode" : "CUR-1E63",
+      "shortcutsPolicy" : "disabled",
+      "showItemCountInSummary" : false,
+      "showSummaryRibbon" : false,
+      "showsIcon" : true,
+      "sortOrder" : 0,
+      "subtitle" : "Touch ID-locked acute triptan & CGRP protocol vault",
+      "summaryEntries" : [
+
+      ],
+      "summaryPinnedToBottom" : false,
+      "updatedAt" : "2026-12-04T21:56:53Z"
+    },
+    {
+      "accentHex" : "#059669",
+      "autoFillEnabled" : false,
+      "catalogCategory" : "generalWiki",
+      "chartConfiguration" : {
+        "colorByFieldID" : "E5EDDF19-74EC-4DAC-A436-FEA24F36A8AD",
+        "dimension" : {
+          "eachItem" : {
+
+          }
+        },
+        "isCumulative" : false,
+        "itemLimit" : 25,
+        "measure" : {
+          "average" : {
+            "_0" : "BC5F16AD-E573-4C9C-BA7A-BAD10A384F40"
+          }
+        },
+        "showAverageRule" : true,
+        "showMedianRule" : true,
+        "sortOrder" : "natural",
+        "timeGranularity" : "month",
+        "visualStyle" : "verticalColumns"
+      },
+      "containerKind" : "collection",
+      "createdAt" : "2026-12-04T21:56:53Z",
+      "defaultLayout" : "table",
+      "groupingMode" : "sections",
+      "iconName" : "waveform.path.ecg",
+      "id" : "8A410001-1111-4444-8888-000000000001",
+      "isLocked" : false,
+      "itemPluralName" : "readiness logs",
+      "itemSingularName" : "readiness log",
+      "localOnly" : false,
+      "name" : "Daily Biometric Readiness",
+      "shortcutsAliasCode" : "CUR-8A41",
+      "shortcutsPolicy" : "requireBiometrics",
+      "showItemCountInSummary" : true,
+      "showSummaryRibbon" : true,
+      "showsIcon" : true,
+      "sortOrder" : 1,
+      "subtitle" : "Apple Watch HealthKit morning HRV, sleep & load prescriptions",
+      "summaryEntries" : [
+        {
+          "fieldID" : "BC5F16AD-E573-4C9C-BA7A-BAD10A384F40",
+          "function" : "average",
+          "id" : "D63E1DF0-33D4-49E4-B247-B3D27F8B3D6D",
+          "title" : "Avg HRV (SDNN ms)"
+        },
+        {
+          "fieldID" : "6A73C83F-A30E-45A2-8697-54D023C82CE4",
+          "function" : "average",
+          "id" : "0AECC8AD-FBEC-4CCA-A008-048FBB975F17",
+          "title" : "Avg Steps"
+        }
+      ],
+      "summaryPinnedToBottom" : false,
+      "updatedAt" : "2026-12-04T21:56:53Z"
+    },
+    {
+      "accentHex" : "#0284C7",
+      "autoFillEnabled" : false,
+      "catalogCategory" : "generalWiki",
+      "chartConfiguration" : {
+        "dimension" : {
+          "fieldCategory" : {
+            "_0" : "D31DDBCD-65FF-4285-8F65-6AEDBCB7D5C9"
+          }
+        },
+        "isCumulative" : false,
+        "itemLimit" : 25,
+        "measure" : {
+          "average" : {
+            "_0" : "5D6EAA2D-A002-4A1E-A2F8-5EE542F1B79D"
+          }
+        },
+        "showAverageRule" : true,
+        "showMedianRule" : false,
+        "sortOrder" : "descending",
+        "timeGranularity" : "month",
+        "visualStyle" : "horizontalBars"
+      },
+      "containerKind" : "collection",
+      "createdAt" : "2026-12-04T21:56:53Z",
+      "defaultLayout" : "table",
+      "groupingMode" : "sections",
+      "iconName" : "figure.strengthtraining.traditional",
+      "id" : "3F920002-1111-4444-8888-000000000002",
+      "isLocked" : false,
+      "itemPluralName" : "sessions",
+      "itemSingularName" : "session",
+      "localOnly" : false,
+      "name" : "Strength & Rehab Sessions",
+      "shortcutsAliasCode" : "CUR-3F92",
+      "shortcutsPolicy" : "allowed",
+      "showItemCountInSummary" : true,
+      "showSummaryRibbon" : true,
+      "showsIcon" : true,
+      "sortOrder" : 2,
+      "subtitle" : "Working sets, RPE progressions, joint pain & readiness links",
+      "summaryEntries" : [
+        {
+          "fieldID" : "5D6EAA2D-A002-4A1E-A2F8-5EE542F1B79D",
+          "function" : "maximum",
+          "id" : "D083DA1A-431A-4D29-83D4-4916F4F94A7D",
+          "title" : "Top Set Max (lb)"
+        },
+        {
+          "fieldID" : "E8144EA4-9129-4780-9C83-98CAA4CFD62E",
+          "function" : "average",
+          "id" : "597C3B34-BF9D-4906-A44D-D0DF0CD26268",
+          "title" : "Avg Joint Pain"
+        }
+      ],
+      "summaryPinnedToBottom" : false,
+      "updatedAt" : "2026-12-04T21:56:53Z"
+    },
+    {
+      "accentHex" : "#7C3AED",
+      "autoFillEnabled" : false,
+      "catalogCategory" : "generalWiki",
+      "chartConfiguration" : {
+        "dimension" : {
+          "fieldCategory" : {
+            "_0" : "378BE89A-71DA-432A-927A-73BED1C63134"
+          }
+        },
+        "isCumulative" : false,
+        "itemLimit" : 25,
+        "measure" : {
+          "itemCount" : {
+
+          }
+        },
+        "showAverageRule" : false,
+        "showMedianRule" : false,
+        "sortOrder" : "descending",
+        "timeGranularity" : "month",
+        "visualStyle" : "horizontalBars"
+      },
+      "containerKind" : "collection",
+      "createdAt" : "2026-12-04T21:56:53Z",
+      "defaultLayout" : "table",
+      "groupingMode" : "sections",
+      "iconName" : "bolt.heart.fill",
+      "id" : "9D040004-1111-4444-8888-000000000004",
+      "isLocked" : false,
+      "itemPluralName" : "episodes",
+      "itemSingularName" : "episode",
+      "localOnly" : true,
+      "name" : "Migraine & Flare Vault",
+      "shortcutsAliasCode" : "CUR-9D04",
+      "shortcutsPolicy" : "disabled",
+      "showItemCountInSummary" : true,
+      "showSummaryRibbon" : true,
+      "showsIcon" : true,
+      "sortOrder" : 3,
+      "subtitle" : "Device-only neurological episode log with Watch sensor context",
+      "summaryEntries" : [
+        {
+          "fieldID" : "FF4E0479-027F-438C-86B0-1EF9BA87E985",
+          "function" : "average",
+          "id" : "73255CB1-CBF8-472E-8504-E364C5A04911",
+          "title" : "Avg Peak Severity"
+        },
+        {
+          "fieldID" : "52D85516-CA33-4EBF-AB70-C72FC0CDC64F",
+          "function" : "percentTrue",
+          "id" : "9CD2A782-1361-43DA-AD99-58BF838FBD5B",
+          "title" : "Rescue Med Used"
+        }
+      ],
+      "summaryPinnedToBottom" : false,
+      "updatedAt" : "2026-12-04T21:56:53Z"
+    },
+    {
+      "accentHex" : "#F59E0B",
+      "autoFillEnabled" : false,
+      "catalogCategory" : "generalWiki",
+      "chartConfiguration" : {
+        "dimension" : {
+          "eachItem" : {
+
+          }
+        },
+        "isCumulative" : false,
+        "itemLimit" : 25,
+        "measure" : {
+          "sum" : {
+            "_0" : "E0A3F2BC-C047-47DB-B1D4-4497D19C6C9D"
+          }
+        },
+        "showAverageRule" : true,
+        "showMedianRule" : false,
+        "sortOrder" : "descending",
+        "timeGranularity" : "month",
+        "visualStyle" : "verticalColumns"
+      },
+      "containerKind" : "collection",
+      "createdAt" : "2026-12-04T21:56:53Z",
+      "defaultLayout" : "table",
+      "groupingMode" : "sections",
+      "iconName" : "sun.max.fill",
+      "id" : "7C290007-1111-4444-8888-000000000007",
+      "isLocked" : false,
+      "itemPluralName" : "daily routines",
+      "itemSingularName" : "daily routine",
+      "localOnly" : false,
+      "name" : "Daily Anchor Routines",
+      "shortcutsAliasCode" : "CUR-7C29",
+      "shortcutsPolicy" : "requireBiometrics",
+      "showItemCountInSummary" : true,
+      "showSummaryRibbon" : true,
+      "showsIcon" : true,
+      "sortOrder" : 4,
+      "subtitle" : "ADHD executive-function anchors, sunlight, protein & deep focus",
+      "summaryEntries" : [
+        {
+          "fieldID" : "042704D6-3442-48A9-8F91-01BB12D068D3",
+          "function" : "percentTrue",
+          "id" : "A58171F6-192C-49F7-A695-ABC6D76215D1",
+          "title" : "Morning Sunlight"
+        },
+        {
+          "fieldID" : "FEB11243-69B2-4D33-B40A-CAEDEACFF317",
+          "function" : "average",
+          "id" : "04C00C48-ABDC-44B8-8B97-793A9D23EBD7",
+          "title" : "Avg Focus Rating"
+        }
+      ],
+      "summaryPinnedToBottom" : false,
+      "updatedAt" : "2026-12-04T21:56:53Z"
+    },
+    {
+      "accentHex" : "#4F46E5",
+      "autoFillEnabled" : false,
+      "catalogCategory" : "generalWiki",
+      "containerKind" : "collection",
+      "createdAt" : "2026-12-04T21:56:53Z",
+      "defaultLayout" : "table",
+      "groupingMode" : "dividers",
+      "iconName" : "lock.shield.fill",
+      "id" : "2A850008-1111-4444-8888-000000000008",
+      "isLocked" : true,
+      "itemPluralName" : "titration entries",
+      "itemSingularName" : "titration entry",
+      "localOnly" : true,
+      "name" : "Titration & Focus Vault",
+      "parentID" : "7C290007-1111-4444-8888-000000000007",
+      "shortcutsAliasCode" : "CUR-2A85",
+      "shortcutsPolicy" : "disabled",
+      "showItemCountInSummary" : false,
+      "showSummaryRibbon" : false,
+      "showsIcon" : true,
+      "sortOrder" : 5,
+      "subtitle" : "Touch ID-locked clinician titration schedule & rebound notes",
+      "summaryEntries" : [
+
+      ],
+      "summaryPinnedToBottom" : false,
+      "updatedAt" : "2026-12-04T21:56:53Z"
+    },
+    {
+      "accentHex" : "#2563EB",
+      "autoFillEnabled" : false,
+      "catalogCategory" : "generalWiki",
+      "chartConfiguration" : {
+        "colorByFieldID" : "A3133047-E7C8-4E7F-82E7-AABD1C98C0D6",
+        "dimension" : {
+          "eachItem" : {
+
+          }
+        },
+        "isCumulative" : false,
+        "itemLimit" : 25,
+        "measure" : {
+          "sum" : {
+            "_0" : "5076C9DA-EAC3-4A7A-98A5-C34785BA6AB0"
+          }
+        },
+        "showAverageRule" : true,
+        "showMedianRule" : false,
+        "sortOrder" : "descending",
+        "timeGranularity" : "month",
+        "visualStyle" : "horizontalBars"
+      },
+      "containerKind" : "collection",
+      "createdAt" : "2026-12-04T21:56:53Z",
+      "defaultLayout" : "table",
+      "groupingMode" : "sections",
+      "iconName" : "dumbbell.fill",
+      "id" : "5C180003-1111-4444-8888-000000000003",
+      "isLocked" : false,
+      "itemPluralName" : "movements",
+      "itemSingularName" : "movement",
+      "localOnly" : false,
+      "name" : "Exercises & PR Library",
+      "parentID" : "3F920002-1111-4444-8888-000000000002",
+      "shortcutsAliasCode" : "CUR-5C18",
+      "shortcutsPolicy" : "allowed",
+      "showItemCountInSummary" : true,
+      "showSummaryRibbon" : true,
+      "showsIcon" : true,
+      "sortOrder" : 6,
+      "subtitle" : "Biomechanics cues, equipment photos & live All-Time Top Weight rollups",
+      "summaryEntries" : [
+        {
+          "fieldID" : "5076C9DA-EAC3-4A7A-98A5-C34785BA6AB0",
+          "function" : "maximum",
+          "id" : "0573D4B4-D64C-46F0-8103-7DBA3AFD1E2C",
+          "title" : "Heaviest PR (lb)"
+        },
+        {
+          "fieldID" : "5076C9DA-EAC3-4A7A-98A5-C34785BA6AB0",
+          "function" : "average",
+          "id" : "E50688E6-D441-47DF-A04F-408300C181CA",
+          "title" : "Avg Top Lift (lb)"
+        }
+      ],
+      "summaryPinnedToBottom" : false,
+      "updatedAt" : "2026-12-04T21:56:53Z"
+    },
+    {
+      "accentHex" : "#D97706",
+      "autoFillEnabled" : false,
+      "catalogCategory" : "generalWiki",
+      "chartConfiguration" : {
+        "dimension" : {
+          "eachItem" : {
+
+          }
+        },
+        "isCumulative" : false,
+        "itemLimit" : 25,
+        "measure" : {
+          "sum" : {
+            "_0" : "E3C3FBFE-72C7-4CC7-A3B9-CBFD973C658C"
+          }
+        },
+        "showAverageRule" : true,
+        "showMedianRule" : false,
+        "sortOrder" : "descending",
+        "timeGranularity" : "month",
+        "visualStyle" : "horizontalBars"
+      },
+      "containerKind" : "collection",
+      "createdAt" : "2026-12-04T21:56:53Z",
+      "defaultLayout" : "table",
+      "groupingMode" : "dividers",
+      "iconName" : "exclamationmark.triangle.fill",
+      "id" : "4B770005-1111-4444-8888-000000000005",
+      "isLocked" : false,
+      "itemPluralName" : "triggers",
+      "itemSingularName" : "trigger",
+      "localOnly" : true,
+      "name" : "Suspected Triggers",
+      "parentID" : "9D040004-1111-4444-8888-000000000004",
+      "shortcutsAliasCode" : "CUR-4B77",
+      "shortcutsPolicy" : "disabled",
+      "showItemCountInSummary" : true,
+      "showSummaryRibbon" : true,
+      "showsIcon" : true,
+      "sortOrder" : 7,
+      "subtitle" : "Dietary, barometric & circadian flare correlation index",
+      "summaryEntries" : [
+        {
+          "fieldID" : "E3C3FBFE-72C7-4CC7-A3B9-CBFD973C658C",
+          "function" : "sum",
+          "id" : "81AAB66D-BF24-487D-8420-BD6789654E87",
+          "title" : "Total Trigger Links"
+        }
+      ],
+      "summaryPinnedToBottom" : false,
+      "updatedAt" : "2026-12-04T21:56:53Z"
+    }
+  ],
+  "documents" : [
+    {
+      "collectionID" : "3F920002-1111-4444-8888-000000000002",
+      "createdAt" : "2026-12-04T17:10:00Z",
+      "id" : "4F81D123-CF18-49BA-9557-1BC9CE6A4FBA",
+      "isFavorite" : true,
+      "shortID" : "KLM7BL",
+      "updatedAt" : "2026-12-04T17:10:00Z",
+      "values" : [
+        "5D6EAA2D-A002-4A1E-A2F8-5EE542F1B79D",
+        {
+          "decimal" : {
+            "_0" : 245
+          }
+        },
+        "2946E168-D7A3-4CDF-B718-FD525F979E92",
+        {
+          "text" : {
+            "_0" : "Dec 4 — Heavy Lower Body Top Set"
+          }
+        },
+        "EA6CBCF9-7B73-46F7-A964-4E89CFB3390C",
+        {
+          "documentRef" : {
+            "_0" : "BA0444D8-5AE7-4408-B5DB-B74173548833"
+          }
+        },
+        "33C55157-8313-4462-9AB4-A321D3D4A278",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 127462,
+              "fileExtension" : "jpeg",
+              "height" : 601,
+              "originalFilename" : "s03_ex_barbell_squat.jpg",
+              "sha256" : "dda7fa76986cc0147c3faec8db0a9d7d55ead261bfaad43fcf9e3526d9888615",
+              "width" : 479
+            }
+          }
+        },
+        "52242926-0C20-4F16-875B-A916FBBB7155",
+        {
+          "timeInterval" : {
+            "_0" : 3480
+          }
+        },
+        "E8144EA4-9129-4780-9C83-98CAA4CFD62E",
+        {
+          "integer" : {
+            "_0" : 1
+          }
+        },
+        "A3868A5F-457A-46EC-AF87-9D130CA8AFA1",
+        {
+          "group" : {
+            "_0" : [
+              {
+                "text" : {
+                  "_0" : "185 lb × 5 @ RPE 7"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "205 lb × 5 @ RPE 8"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "225 lb × 5 @ RPE 8.5"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "245 lb × 3 @ RPE 9"
+                }
+              }
+            ]
+          }
+        },
+        "D31DDBCD-65FF-4285-8F65-6AEDBCB7D5C9",
+        {
+          "documentRef" : {
+            "_0" : "7CDFD70E-F72D-444F-AF78-E4031A8FDC5F"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "7C290007-1111-4444-8888-000000000007",
+      "createdAt" : "2026-12-04T08:30:00Z",
+      "id" : "7B972D38-4CBB-4616-8CAA-42FD81F8C713",
+      "isFavorite" : true,
+      "shortID" : "GNPWCE",
+      "updatedAt" : "2026-12-04T08:30:00Z",
+      "values" : [
+        "440F64CE-F579-48A8-A666-04AC950951AA",
+        {
+          "text" : {
+            "_0" : "Dec 4 — Deep Architecture Sprint"
+          }
+        },
+        "ECD18698-14F6-4DCC-AB9A-D63F734F4A8B",
+        {
+          "text" : {
+            "_0" : "32g whey + eggs at 07:20, 18m brisk east-facing balcony walk before Slack; shipped full schema migration in two uninterrupted 90m blocks."
+          }
+        },
+        "FEB11243-69B2-4D33-B40A-CAEDEACFF317",
+        {
+          "integer" : {
+            "_0" : 5
+          }
+        },
+        "63269940-4C9C-4FC4-8AF4-F2B9AF8FE642",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 33795,
+              "fileExtension" : "jpeg",
+              "height" : 512,
+              "originalFilename" : "s03_app_streaks.jpg",
+              "sha256" : "35efed9b668a654d638861c15fd8dcd8c879b8db17128ec101e4ab1768ce3ee8",
+              "width" : 512
+            }
+          }
+        },
+        "522A12F3-E900-430B-A423-092A025D931B",
+        {
+          "integer" : {
+            "_0" : 9
+          }
+        },
+        "B581C98A-70DD-4E68-B06A-247D67BC52D1",
+        {
+          "integer" : {
+            "_0" : 5
+          }
+        },
+        "042704D6-3442-48A9-8F91-01BB12D068D3",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "E0A3F2BC-C047-47DB-B1D4-4497D19C6C9D",
+        {
+          "timeInterval" : {
+            "_0" : 12600
+          }
+        },
+        "E75F71E3-DD96-4EAB-9586-F6FBEF902715",
+        {
+          "date" : {
+            "_0" : "2026-12-04T08:30:00Z"
+          }
+        },
+        "DAFED80A-2893-4B77-9EF2-BF8BF2D64863",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "8A410001-1111-4444-8888-000000000001",
+      "createdAt" : "2026-12-04T07:15:00Z",
+      "id" : "BA0444D8-5AE7-4408-B5DB-B74173548833",
+      "isFavorite" : true,
+      "shortID" : "EJMH2T",
+      "updatedAt" : "2026-12-04T07:15:00Z",
+      "values" : [
+        "87228390-7809-442F-B0FB-26A5769E245F",
+        {
+          "decimal" : {
+            "_0" : 845
+          }
+        },
+        "CB84A639-5AAA-4CC7-A40C-7D0DFF67E677",
+        {
+          "text" : {
+            "_0" : "Dec 4, 2026 — Friday Morning"
+          }
+        },
+        "E4E24441-4B9E-473F-9055-9044A77D11ED",
+        {
+          "text" : {
+            "_0" : "Wrist temp -0.12°C from baseline; deep sleep 1h 54m. Cleared for heavy high-bar squat top set."
+          }
+        },
+        "AE733AAB-CDD9-4B9C-93A4-09694824E707",
+        {
+          "integer" : {
+            "_0" : 48
+          }
+        },
+        "52BD4516-8955-4251-93C3-C3122CDC46EC",
+        {
+          "timeInterval" : {
+            "_0" : 28200
+          }
+        },
+        "6A73C83F-A30E-45A2-8697-54D023C82CE4",
+        {
+          "integer" : {
+            "_0" : 12648
+          }
+        },
+        "BC5F16AD-E573-4C9C-BA7A-BAD10A384F40",
+        {
+          "decimal" : {
+            "_0" : 74.8
+          }
+        },
+        "E5EDDF19-74EC-4DAC-A436-FEA24F36A8AD",
+        {
+          "select" : {
+            "_0" : "Peak Parasympathetic"
+          }
+        },
+        "84DECAAB-702D-4BAE-BF19-87B0433BAC08",
+        {
+          "date" : {
+            "_0" : "2026-12-04T07:15:00Z"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "9D040004-1111-4444-8888-000000000004",
+      "createdAt" : "2026-12-03T18:20:00Z",
+      "id" : "4459B573-A669-40CD-9E9E-21510489696A",
+      "isFavorite" : true,
+      "shortID" : "ABPP33",
+      "updatedAt" : "2026-12-03T18:20:00Z",
+      "values" : [
+        "B70CC447-6533-4D4B-9FA1-2D25B4974A89",
+        {
+          "decimal" : {
+            "_0" : 31.8
+          }
+        },
+        "AA7BDC02-4715-4DD4-952E-BA943534624D",
+        {
+          "decimal" : {
+            "_0" : 248.5
+          }
+        },
+        "64FA796A-1734-4BE1-8487-591EB1E54D95",
+        {
+          "multiSelect" : {
+            "_0" : [
+              "Photophobia",
+              "Neck Stiffness",
+              "Nausea"
+            ]
+          }
+        },
+        "9A0B13B0-5734-448E-B9AE-B0E2197B65A9",
+        {
+          "text" : {
+            "_0" : "Dec 3, 2026 · 18:20 — Cold Front Visual Aura"
+          }
+        },
+        "F35AEA54-932F-415D-AD7C-5AC9C46A1AF4",
+        {
+          "text" : {
+            "_0" : "Scintillating scotoma in left visual field for 22m following 8.4 hPa cold-front drop. Sublingual ODT taken at aura onset; dark room + cold pack."
+          }
+        },
+        "378BE89A-71DA-432A-927A-73BED1C63134",
+        {
+          "select" : {
+            "_0" : "Visual Aura"
+          }
+        },
+        "52D85516-CA33-4EBF-AB70-C72FC0CDC64F",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "FF4E0479-027F-438C-86B0-1EF9BA87E985",
+        {
+          "integer" : {
+            "_0" : 8
+          }
+        },
+        "6B3AD963-E566-4CF0-9905-01E1AFD4F6DD",
+        {
+          "documentRefs" : {
+            "_0" : [
+              "0889AF47-BA23-45E9-89D7-963569F292B7",
+              "739C0982-FD70-453E-B535-E81152BCF468"
+            ]
+          }
+        },
+        "3C719A94-42ED-4020-9C2D-2AA4CC1FFB3B",
+        {
+          "timeInterval" : {
+            "_0" : 4200
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "3F920002-1111-4444-8888-000000000002",
+      "createdAt" : "2026-12-03T17:30:00Z",
+      "id" : "806755F5-AE1E-4D97-A787-89D0028E4070",
+      "isFavorite" : false,
+      "shortID" : "PF69AH",
+      "updatedAt" : "2026-12-03T17:30:00Z",
+      "values" : [
+        "EA6CBCF9-7B73-46F7-A964-4E89CFB3390C",
+        {
+          "documentRef" : {
+            "_0" : "3D55D3D9-E812-459F-8B49-6ACED120281A"
+          }
+        },
+        "A3868A5F-457A-46EC-AF87-9D130CA8AFA1",
+        {
+          "group" : {
+            "_0" : [
+              {
+                "text" : {
+                  "_0" : "Bodyweight + 25 lb × 6 @ RPE 7"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "Bodyweight + 40 lb × 5 @ RPE 8"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "Bodyweight + 55 lb × 4 @ RPE 8.5"
+                }
+              }
+            ]
+          }
+        },
+        "D31DDBCD-65FF-4285-8F65-6AEDBCB7D5C9",
+        {
+          "documentRef" : {
+            "_0" : "302912A1-2FEF-42B5-BD58-599FE9D999AD"
+          }
+        },
+        "2946E168-D7A3-4CDF-B718-FD525F979E92",
+        {
+          "text" : {
+            "_0" : "Dec 3 — Weighted Pull-Up & Scapular Work"
+          }
+        },
+        "33C55157-8313-4462-9AB4-A321D3D4A278",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 681589,
+              "fileExtension" : "jpeg",
+              "height" : 1935,
+              "originalFilename" : "s03_ex_pullup_bar.jpg",
+              "sha256" : "7e113a2f94ce677a60ce364ab156cef9360c3595b2d8800980ea7cd82027987d",
+              "width" : 1260
+            }
+          }
+        },
+        "52242926-0C20-4F16-875B-A916FBBB7155",
+        {
+          "timeInterval" : {
+            "_0" : 2940
+          }
+        },
+        "E8144EA4-9129-4780-9C83-98CAA4CFD62E",
+        {
+          "integer" : {
+            "_0" : 0
+          }
+        },
+        "5D6EAA2D-A002-4A1E-A2F8-5EE542F1B79D",
+        {
+          "decimal" : {
+            "_0" : 55
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "7C290007-1111-4444-8888-000000000007",
+      "createdAt" : "2026-12-03T08:30:00Z",
+      "id" : "9A056478-2517-4C4B-AE19-A71FE6AA272A",
+      "isFavorite" : false,
+      "shortID" : "NLRPNR",
+      "updatedAt" : "2026-12-03T08:30:00Z",
+      "values" : [
+        "DAFED80A-2893-4B77-9EF2-BF8BF2D64863",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "E75F71E3-DD96-4EAB-9586-F6FBEF902715",
+        {
+          "date" : {
+            "_0" : "2026-12-03T08:30:00Z"
+          }
+        },
+        "E0A3F2BC-C047-47DB-B1D4-4497D19C6C9D",
+        {
+          "timeInterval" : {
+            "_0" : 10800
+          }
+        },
+        "ECD18698-14F6-4DCC-AB9A-D63F734F4A8B",
+        {
+          "text" : {
+            "_0" : "Endel brown-noise timer locked phone in foyer; zero afternoon crash after 15:30 green tea + protein snack."
+          }
+        },
+        "63269940-4C9C-4FC4-8AF4-F2B9AF8FE642",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 32703,
+              "fileExtension" : "jpeg",
+              "height" : 512,
+              "originalFilename" : "s03_app_endel.jpg",
+              "sha256" : "5e6ad14f684a8f8639adf140dc27343c32cad3a326c3637422983f881cd77d0e",
+              "width" : 512
+            }
+          }
+        },
+        "B581C98A-70DD-4E68-B06A-247D67BC52D1",
+        {
+          "integer" : {
+            "_0" : 4
+          }
+        },
+        "FEB11243-69B2-4D33-B40A-CAEDEACFF317",
+        {
+          "integer" : {
+            "_0" : 5
+          }
+        },
+        "042704D6-3442-48A9-8F91-01BB12D068D3",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "440F64CE-F579-48A8-A666-04AC950951AA",
+        {
+          "text" : {
+            "_0" : "Dec 3 — Acoustic Focus & Specs Review"
+          }
+        },
+        "522A12F3-E900-430B-A423-092A025D931B",
+        {
+          "integer" : {
+            "_0" : 8
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "8A410001-1111-4444-8888-000000000001",
+      "createdAt" : "2026-12-03T07:15:00Z",
+      "id" : "3D55D3D9-E812-459F-8B49-6ACED120281A",
+      "isFavorite" : false,
+      "shortID" : "F3SXKY",
+      "updatedAt" : "2026-12-03T07:15:00Z",
+      "values" : [
+        "CB84A639-5AAA-4CC7-A40C-7D0DFF67E677",
+        {
+          "text" : {
+            "_0" : "Dec 3, 2026 — Thursday Morning"
+          }
+        },
+        "87228390-7809-442F-B0FB-26A5769E245F",
+        {
+          "decimal" : {
+            "_0" : 760.5
+          }
+        },
+        "E4E24441-4B9E-473F-9055-9044A77D11ED",
+        {
+          "text" : {
+            "_0" : "Strong overnight vagal rebound after Zone 2 ergometer flush and early magnesium."
+          }
+        },
+        "6A73C83F-A30E-45A2-8697-54D023C82CE4",
+        {
+          "integer" : {
+            "_0" : 11180
+          }
+        },
+        "84DECAAB-702D-4BAE-BF19-87B0433BAC08",
+        {
+          "date" : {
+            "_0" : "2026-12-03T07:15:00Z"
+          }
+        },
+        "AE733AAB-CDD9-4B9C-93A4-09694824E707",
+        {
+          "integer" : {
+            "_0" : 50
+          }
+        },
+        "E5EDDF19-74EC-4DAC-A436-FEA24F36A8AD",
+        {
+          "select" : {
+            "_0" : "Peak Parasympathetic"
+          }
+        },
+        "52BD4516-8955-4251-93C3-C3122CDC46EC",
+        {
+          "timeInterval" : {
+            "_0" : 27000
+          }
+        },
+        "BC5F16AD-E573-4C9C-BA7A-BAD10A384F40",
+        {
+          "decimal" : {
+            "_0" : 66.2
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "9D040004-1111-4444-8888-000000000004",
+      "createdAt" : "2026-12-02T19:05:00Z",
+      "id" : "6E7581E4-F88F-4F7E-B619-F1C6FB7D3664",
+      "isFavorite" : false,
+      "shortID" : "RLRU92",
+      "updatedAt" : "2026-12-02T19:05:00Z",
+      "values" : [
+        "378BE89A-71DA-432A-927A-73BED1C63134",
+        {
+          "select" : {
+            "_0" : "Barometric Pressure Drop"
+          }
+        },
+        "F35AEA54-932F-415D-AD7C-5AC9C46A1AF4",
+        {
+          "text" : {
+            "_0" : "Right temporal throb 90m after descent; Watch altimeter & suppressed 36.4 ms HRV confirmed autonomic strain."
+          }
+        },
+        "9A0B13B0-5734-448E-B9AE-B0E2197B65A9",
+        {
+          "text" : {
+            "_0" : "Dec 2, 2026 · 19:05 — Post-Flight Cabin Pressure Throb"
+          }
+        },
+        "3C719A94-42ED-4020-9C2D-2AA4CC1FFB3B",
+        {
+          "timeInterval" : {
+            "_0" : 4800
+          }
+        },
+        "52D85516-CA33-4EBF-AB70-C72FC0CDC64F",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "6B3AD963-E566-4CF0-9905-01E1AFD4F6DD",
+        {
+          "documentRefs" : {
+            "_0" : [
+              "0889AF47-BA23-45E9-89D7-963569F292B7",
+              "75170D35-9586-445B-92A1-2651F54A32E3"
+            ]
+          }
+        },
+        "B70CC447-6533-4D4B-9FA1-2D25B4974A89",
+        {
+          "decimal" : {
+            "_0" : 36.4
+          }
+        },
+        "FF4E0479-027F-438C-86B0-1EF9BA87E985",
+        {
+          "integer" : {
+            "_0" : 7
+          }
+        },
+        "AA7BDC02-4715-4DD4-952E-BA943534624D",
+        {
+          "decimal" : {
+            "_0" : 312
+          }
+        },
+        "64FA796A-1734-4BE1-8487-591EB1E54D95",
+        {
+          "multiSelect" : {
+            "_0" : [
+              "Photophobia",
+              "Brain Fog",
+              "Neck Stiffness"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "3F920002-1111-4444-8888-000000000002",
+      "createdAt" : "2026-12-02T18:00:00Z",
+      "id" : "50D90CE0-22F0-49B9-9807-2D55986CE906",
+      "isFavorite" : false,
+      "shortID" : "KNYQZJ",
+      "updatedAt" : "2026-12-02T18:00:00Z",
+      "values" : [
+        "A3868A5F-457A-46EC-AF87-9D130CA8AFA1",
+        {
+          "group" : {
+            "_0" : [
+              {
+                "text" : {
+                  "_0" : "15 lb Cable Stack × 12 (4s hold) @ RPE 6"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "20 lb Cable Stack × 12 (4s hold) @ RPE 6.5"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "28 lb Cable Stack × 10 (4s hold) @ RPE 7"
+                }
+              }
+            ]
+          }
+        },
+        "EA6CBCF9-7B73-46F7-A964-4E89CFB3390C",
+        {
+          "documentRef" : {
+            "_0" : "BC449C5F-C172-4285-B16A-D3CB67801631"
+          }
+        },
+        "52242926-0C20-4F16-875B-A916FBBB7155",
+        {
+          "timeInterval" : {
+            "_0" : 2100
+          }
+        },
+        "D31DDBCD-65FF-4285-8F65-6AEDBCB7D5C9",
+        {
+          "documentRef" : {
+            "_0" : "EBBB4999-5B2A-44ED-8850-DA08B8413A2D"
+          }
+        },
+        "E8144EA4-9129-4780-9C83-98CAA4CFD62E",
+        {
+          "integer" : {
+            "_0" : 1
+          }
+        },
+        "2946E168-D7A3-4CDF-B718-FD525F979E92",
+        {
+          "text" : {
+            "_0" : "Dec 2 — Cuff Isometric & Mobility Flush"
+          }
+        },
+        "5D6EAA2D-A002-4A1E-A2F8-5EE542F1B79D",
+        {
+          "decimal" : {
+            "_0" : 28
+          }
+        },
+        "33C55157-8313-4462-9AB4-A321D3D4A278",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 52954,
+              "fileExtension" : "png",
+              "height" : 415,
+              "originalFilename" : "s03_ex_resistance_band.jpg",
+              "sha256" : "0a4243bdd8f77ad01b9993a5f2f9f287486c4066a3692667a9ff5fa7441de024",
+              "width" : 600
+            }
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "7C290007-1111-4444-8888-000000000007",
+      "createdAt" : "2026-12-02T08:30:00Z",
+      "id" : "B6CCE8A5-35A5-4088-8746-BA3FB8A8DB8D",
+      "isFavorite" : false,
+      "shortID" : "AN4DJA",
+      "updatedAt" : "2026-12-02T08:30:00Z",
+      "values" : [
+        "FEB11243-69B2-4D33-B40A-CAEDEACFF317",
+        {
+          "integer" : {
+            "_0" : 3
+          }
+        },
+        "E0A3F2BC-C047-47DB-B1D4-4497D19C6C9D",
+        {
+          "timeInterval" : {
+            "_0" : 5400
+          }
+        },
+        "042704D6-3442-48A9-8F91-01BB12D068D3",
+        {
+          "boolean" : {
+            "_0" : false
+          }
+        },
+        "B581C98A-70DD-4E68-B06A-247D67BC52D1",
+        {
+          "integer" : {
+            "_0" : 3
+          }
+        },
+        "ECD18698-14F6-4DCC-AB9A-D63F734F4A8B",
+        {
+          "text" : {
+            "_0" : "Airport morning skipped outdoor sunlight and fell 1 cup shy of hydration floor; 15m NSDR audio prevented evening spiral."
+          }
+        },
+        "DAFED80A-2893-4B77-9EF2-BF8BF2D64863",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "63269940-4C9C-4FC4-8AF4-F2B9AF8FE642",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 20914,
+              "fileExtension" : "jpeg",
+              "height" : 512,
+              "originalFilename" : "s03_app_headspace.jpg",
+              "sha256" : "6cce5c2e143990dabbe791c37cbbdc34ccacbfcf9644d3e5fe67335e3abd242f",
+              "width" : 512
+            }
+          }
+        },
+        "522A12F3-E900-430B-A423-092A025D931B",
+        {
+          "integer" : {
+            "_0" : 6
+          }
+        },
+        "E75F71E3-DD96-4EAB-9586-F6FBEF902715",
+        {
+          "date" : {
+            "_0" : "2026-12-02T08:30:00Z"
+          }
+        },
+        "440F64CE-F579-48A8-A666-04AC950951AA",
+        {
+          "text" : {
+            "_0" : "Dec 2 — Travel Day Triage & Low-Stimulus Reset"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "8A410001-1111-4444-8888-000000000001",
+      "createdAt" : "2026-12-02T07:15:00Z",
+      "id" : "BC449C5F-C172-4285-B16A-D3CB67801631",
+      "isFavorite" : false,
+      "shortID" : "C7NZDL",
+      "updatedAt" : "2026-12-02T07:15:00Z",
+      "values" : [
+        "84DECAAB-702D-4BAE-BF19-87B0433BAC08",
+        {
+          "date" : {
+            "_0" : "2026-12-02T07:15:00Z"
+          }
+        },
+        "AE733AAB-CDD9-4B9C-93A4-09694824E707",
+        {
+          "integer" : {
+            "_0" : 59
+          }
+        },
+        "6A73C83F-A30E-45A2-8697-54D023C82CE4",
+        {
+          "integer" : {
+            "_0" : 6120
+          }
+        },
+        "CB84A639-5AAA-4CC7-A40C-7D0DFF67E677",
+        {
+          "text" : {
+            "_0" : "Dec 2, 2026 — Wednesday Morning"
+          }
+        },
+        "E4E24441-4B9E-473F-9055-9044A77D11ED",
+        {
+          "text" : {
+            "_0" : "Late flight arrival + barometric front; Watch flagged elevated overnight RHR. Switched to band rehab only."
+          }
+        },
+        "87228390-7809-442F-B0FB-26A5769E245F",
+        {
+          "decimal" : {
+            "_0" : 420
+          }
+        },
+        "52BD4516-8955-4251-93C3-C3122CDC46EC",
+        {
+          "timeInterval" : {
+            "_0" : 20700
+          }
+        },
+        "E5EDDF19-74EC-4DAC-A436-FEA24F36A8AD",
+        {
+          "select" : {
+            "_0" : "Sympathetic Strain"
+          }
+        },
+        "BC5F16AD-E573-4C9C-BA7A-BAD10A384F40",
+        {
+          "decimal" : {
+            "_0" : 38.6
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "3F920002-1111-4444-8888-000000000002",
+      "createdAt" : "2026-12-01T17:15:00Z",
+      "id" : "D8242414-C348-4DA1-91D5-12CC76F92E36",
+      "isFavorite" : false,
+      "shortID" : "PBYNAY",
+      "updatedAt" : "2026-12-01T17:15:00Z",
+      "values" : [
+        "D31DDBCD-65FF-4285-8F65-6AEDBCB7D5C9",
+        {
+          "documentRef" : {
+            "_0" : "197E5B8B-DE2C-45F7-B8B8-6476715008A0"
+          }
+        },
+        "33C55157-8313-4462-9AB4-A321D3D4A278",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 842049,
+              "fileExtension" : "jpeg",
+              "height" : 1920,
+              "originalFilename" : "s03_ex_kettlebell.jpg",
+              "sha256" : "8afc55dd574a9adbaf281e7e857a488ec23c621d533a93cc43c3698965b282d9",
+              "width" : 1280
+            }
+          }
+        },
+        "52242926-0C20-4F16-875B-A916FBBB7155",
+        {
+          "timeInterval" : {
+            "_0" : 2700
+          }
+        },
+        "5D6EAA2D-A002-4A1E-A2F8-5EE542F1B79D",
+        {
+          "decimal" : {
+            "_0" : 96
+          }
+        },
+        "E8144EA4-9129-4780-9C83-98CAA4CFD62E",
+        {
+          "integer" : {
+            "_0" : 0
+          }
+        },
+        "2946E168-D7A3-4CDF-B718-FD525F979E92",
+        {
+          "text" : {
+            "_0" : "Dec 1 — Heavy Kettlebell Posterior Hinge"
+          }
+        },
+        "EA6CBCF9-7B73-46F7-A964-4E89CFB3390C",
+        {
+          "documentRef" : {
+            "_0" : "B2258F38-5A2C-4AE3-9EFB-25E74C251A93"
+          }
+        },
+        "A3868A5F-457A-46EC-AF87-9D130CA8AFA1",
+        {
+          "group" : {
+            "_0" : [
+              {
+                "text" : {
+                  "_0" : "70.5 lb (32 kg) × 15 Swings @ RPE 7"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "88.0 lb (40 kg) × 12 Swings @ RPE 8"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "96.0 lb (44 kg) × 10 Swings @ RPE 8.5"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "7C290007-1111-4444-8888-000000000007",
+      "createdAt" : "2026-12-01T08:30:00Z",
+      "id" : "FF905C73-834B-4FA6-B7B3-F2A428A5DE83",
+      "isFavorite" : false,
+      "shortID" : "RLJRG7",
+      "updatedAt" : "2026-12-01T08:30:00Z",
+      "values" : [
+        "E0A3F2BC-C047-47DB-B1D4-4497D19C6C9D",
+        {
+          "timeInterval" : {
+            "_0" : 11700
+          }
+        },
+        "63269940-4C9C-4FC4-8AF4-F2B9AF8FE642",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 31474,
+              "fileExtension" : "jpeg",
+              "height" : 512,
+              "originalFilename" : "s03_app_structured.jpg",
+              "sha256" : "0684f9f09398750cca6c48df9203f546eda067107608ac8ed5bd1c1b2fdca7da",
+              "width" : 512
+            }
+          }
+        },
+        "DAFED80A-2893-4B77-9EF2-BF8BF2D64863",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "E75F71E3-DD96-4EAB-9586-F6FBEF902715",
+        {
+          "date" : {
+            "_0" : "2026-12-01T08:30:00Z"
+          }
+        },
+        "522A12F3-E900-430B-A423-092A025D931B",
+        {
+          "integer" : {
+            "_0" : 8
+          }
+        },
+        "ECD18698-14F6-4DCC-AB9A-D63F734F4A8B",
+        {
+          "text" : {
+            "_0" : "Visual timeline kept transitions crisp; cleared 14 review threads in a single 45m afternoon batch."
+          }
+        },
+        "B581C98A-70DD-4E68-B06A-247D67BC52D1",
+        {
+          "integer" : {
+            "_0" : 4
+          }
+        },
+        "440F64CE-F579-48A8-A666-04AC950951AA",
+        {
+          "text" : {
+            "_0" : "Dec 1 — Timeboxed Roadmap & Zero-Inbox Block"
+          }
+        },
+        "042704D6-3442-48A9-8F91-01BB12D068D3",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "FEB11243-69B2-4D33-B40A-CAEDEACFF317",
+        {
+          "integer" : {
+            "_0" : 5
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "8A410001-1111-4444-8888-000000000001",
+      "createdAt" : "2026-12-01T07:15:00Z",
+      "id" : "B2258F38-5A2C-4AE3-9EFB-25E74C251A93",
+      "isFavorite" : false,
+      "shortID" : "LKMKBQ",
+      "updatedAt" : "2026-12-01T07:15:00Z",
+      "values" : [
+        "CB84A639-5AAA-4CC7-A40C-7D0DFF67E677",
+        {
+          "text" : {
+            "_0" : "Dec 1, 2026 — Tuesday Morning"
+          }
+        },
+        "52BD4516-8955-4251-93C3-C3122CDC46EC",
+        {
+          "timeInterval" : {
+            "_0" : 26400
+          }
+        },
+        "6A73C83F-A30E-45A2-8697-54D023C82CE4",
+        {
+          "integer" : {
+            "_0" : 10890
+          }
+        },
+        "E4E24441-4B9E-473F-9055-9044A77D11ED",
+        {
+          "text" : {
+            "_0" : "Consistent 22:15 lights-out; clean respiratory rate (13.8 br\/min). Heavy kettlebell hinge session."
+          }
+        },
+        "BC5F16AD-E573-4C9C-BA7A-BAD10A384F40",
+        {
+          "decimal" : {
+            "_0" : 63.5
+          }
+        },
+        "87228390-7809-442F-B0FB-26A5769E245F",
+        {
+          "decimal" : {
+            "_0" : 735
+          }
+        },
+        "84DECAAB-702D-4BAE-BF19-87B0433BAC08",
+        {
+          "date" : {
+            "_0" : "2026-12-01T07:15:00Z"
+          }
+        },
+        "AE733AAB-CDD9-4B9C-93A4-09694824E707",
+        {
+          "integer" : {
+            "_0" : 51
+          }
+        },
+        "E5EDDF19-74EC-4DAC-A436-FEA24F36A8AD",
+        {
+          "select" : {
+            "_0" : "Peak Parasympathetic"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "3F920002-1111-4444-8888-000000000002",
+      "createdAt" : "2026-11-30T17:45:00Z",
+      "id" : "BB23CBE8-B091-4968-BE62-68DC023D8B96",
+      "isFavorite" : false,
+      "shortID" : "KAFDGF",
+      "updatedAt" : "2026-11-30T17:45:00Z",
+      "values" : [
+        "33C55157-8313-4462-9AB4-A321D3D4A278",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 288564,
+              "fileExtension" : "jpeg",
+              "height" : 853,
+              "originalFilename" : "s03_ex_dumbbell_bench.jpg",
+              "sha256" : "ff008e7b2c53cbdaeb59da9036b7ec832e6fb9717d9b9d0d938587ac21aaeb57",
+              "width" : 1280
+            }
+          }
+        },
+        "52242926-0C20-4F16-875B-A916FBBB7155",
+        {
+          "timeInterval" : {
+            "_0" : 3120
+          }
+        },
+        "5D6EAA2D-A002-4A1E-A2F8-5EE542F1B79D",
+        {
+          "decimal" : {
+            "_0" : 85
+          }
+        },
+        "EA6CBCF9-7B73-46F7-A964-4E89CFB3390C",
+        {
+          "documentRef" : {
+            "_0" : "89AC3FD6-1C59-40A9-93BD-90B567DE52A5"
+          }
+        },
+        "A3868A5F-457A-46EC-AF87-9D130CA8AFA1",
+        {
+          "group" : {
+            "_0" : [
+              {
+                "text" : {
+                  "_0" : "65 lb DBs × 10 @ RPE 7"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "75 lb DBs × 8 @ RPE 8"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "85 lb DBs × 7 @ RPE 8.5"
+                }
+              }
+            ]
+          }
+        },
+        "E8144EA4-9129-4780-9C83-98CAA4CFD62E",
+        {
+          "integer" : {
+            "_0" : 1
+          }
+        },
+        "D31DDBCD-65FF-4285-8F65-6AEDBCB7D5C9",
+        {
+          "documentRef" : {
+            "_0" : "2D91B4DA-4DA6-4A48-93FA-37EC04561468"
+          }
+        },
+        "2946E168-D7A3-4CDF-B718-FD525F979E92",
+        {
+          "text" : {
+            "_0" : "Nov 30 — Incline Dumbbell Hypertrophy"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "7C290007-1111-4444-8888-000000000007",
+      "createdAt" : "2026-11-30T08:30:00Z",
+      "id" : "AF111DD6-A033-4DAC-A7A7-425D33D82EEE",
+      "isFavorite" : false,
+      "shortID" : "PA46FN",
+      "updatedAt" : "2026-11-30T08:30:00Z",
+      "values" : [
+        "522A12F3-E900-430B-A423-092A025D931B",
+        {
+          "integer" : {
+            "_0" : 7
+          }
+        },
+        "042704D6-3442-48A9-8F91-01BB12D068D3",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "440F64CE-F579-48A8-A666-04AC950951AA",
+        {
+          "text" : {
+            "_0" : "Nov 30 — Monday Keystone Habit Ignition"
+          }
+        },
+        "DAFED80A-2893-4B77-9EF2-BF8BF2D64863",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "63269940-4C9C-4FC4-8AF4-F2B9AF8FE642",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 38787,
+              "fileExtension" : "jpeg",
+              "height" : 512,
+              "originalFilename" : "s03_app_things3.jpg",
+              "sha256" : "87c0b372fad53eebb0751bca8f8f50efa250dcdf47dad655ffb0dfb7b00489fa",
+              "width" : 512
+            }
+          }
+        },
+        "E0A3F2BC-C047-47DB-B1D4-4497D19C6C9D",
+        {
+          "timeInterval" : {
+            "_0" : 9900
+          }
+        },
+        "FEB11243-69B2-4D33-B40A-CAEDEACFF317",
+        {
+          "integer" : {
+            "_0" : 4
+          }
+        },
+        "B581C98A-70DD-4E68-B06A-247D67BC52D1",
+        {
+          "integer" : {
+            "_0" : 4
+          }
+        },
+        "E75F71E3-DD96-4EAB-9586-F6FBEF902715",
+        {
+          "date" : {
+            "_0" : "2026-11-30T08:30:00Z"
+          }
+        },
+        "ECD18698-14F6-4DCC-AB9A-D63F734F4A8B",
+        {
+          "text" : {
+            "_0" : "Picked 3 Must-Do cards the night before; zero morning decision paralysis."
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "8A410001-1111-4444-8888-000000000001",
+      "createdAt" : "2026-11-30T07:15:00Z",
+      "id" : "89AC3FD6-1C59-40A9-93BD-90B567DE52A5",
+      "isFavorite" : false,
+      "shortID" : "A4SM96",
+      "updatedAt" : "2026-11-30T07:15:00Z",
+      "values" : [
+        "CB84A639-5AAA-4CC7-A40C-7D0DFF67E677",
+        {
+          "text" : {
+            "_0" : "Nov 30, 2026 — Monday Morning"
+          }
+        },
+        "BC5F16AD-E573-4C9C-BA7A-BAD10A384F40",
+        {
+          "decimal" : {
+            "_0" : 54.2
+          }
+        },
+        "E4E24441-4B9E-473F-9055-9044A77D11ED",
+        {
+          "text" : {
+            "_0" : "Steady baseline morning; kept incline dumbbell press at controlled RPE 8 hypertrophy volume."
+          }
+        },
+        "84DECAAB-702D-4BAE-BF19-87B0433BAC08",
+        {
+          "date" : {
+            "_0" : "2026-11-30T07:15:00Z"
+          }
+        },
+        "87228390-7809-442F-B0FB-26A5769E245F",
+        {
+          "decimal" : {
+            "_0" : 650
+          }
+        },
+        "6A73C83F-A30E-45A2-8697-54D023C82CE4",
+        {
+          "integer" : {
+            "_0" : 9540
+          }
+        },
+        "52BD4516-8955-4251-93C3-C3122CDC46EC",
+        {
+          "timeInterval" : {
+            "_0" : 25800
+          }
+        },
+        "AE733AAB-CDD9-4B9C-93A4-09694824E707",
+        {
+          "integer" : {
+            "_0" : 53
+          }
+        },
+        "E5EDDF19-74EC-4DAC-A436-FEA24F36A8AD",
+        {
+          "select" : {
+            "_0" : "Baseline Balanced"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "3F920002-1111-4444-8888-000000000002",
+      "createdAt" : "2026-11-29T11:20:00Z",
+      "id" : "5009B82B-995F-4158-9001-90A896001647",
+      "isFavorite" : false,
+      "shortID" : "BKTM3H",
+      "updatedAt" : "2026-11-29T11:20:00Z",
+      "values" : [
+        "52242926-0C20-4F16-875B-A916FBBB7155",
+        {
+          "timeInterval" : {
+            "_0" : 3300
+          }
+        },
+        "5D6EAA2D-A002-4A1E-A2F8-5EE542F1B79D",
+        {
+          "decimal" : {
+            "_0" : 195
+          }
+        },
+        "E8144EA4-9129-4780-9C83-98CAA4CFD62E",
+        {
+          "integer" : {
+            "_0" : 1
+          }
+        },
+        "2946E168-D7A3-4CDF-B718-FD525F979E92",
+        {
+          "text" : {
+            "_0" : "Nov 29 — Clean & Front-Rack Power Triples"
+          }
+        },
+        "D31DDBCD-65FF-4285-8F65-6AEDBCB7D5C9",
+        {
+          "documentRef" : {
+            "_0" : "18F21720-09DB-4083-889E-6332E8557D4D"
+          }
+        },
+        "A3868A5F-457A-46EC-AF87-9D130CA8AFA1",
+        {
+          "group" : {
+            "_0" : [
+              {
+                "text" : {
+                  "_0" : "155 lb × 3 (3s rack hold) @ RPE 7"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "175 lb × 3 (3s rack hold) @ RPE 8"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "195 lb × 2 (3s rack hold) @ RPE 8.5"
+                }
+              }
+            ]
+          }
+        },
+        "EA6CBCF9-7B73-46F7-A964-4E89CFB3390C",
+        {
+          "documentRef" : {
+            "_0" : "570790E7-2B08-44B0-BED3-437844BCEAA9"
+          }
+        },
+        "33C55157-8313-4462-9AB4-A321D3D4A278",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 310527,
+              "fileExtension" : "jpeg",
+              "height" : 1422,
+              "originalFilename" : "s03_ex_olympic_lifting.jpg",
+              "sha256" : "66d51c2073590c358cef064365a3d9af2188a933bd57b0f0e8e80fff68a35304",
+              "width" : 1152
+            }
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "7C290007-1111-4444-8888-000000000007",
+      "createdAt" : "2026-11-29T08:30:00Z",
+      "id" : "F07ECCE9-B901-466A-8951-9FE0EF78023C",
+      "isFavorite" : false,
+      "shortID" : "G268R8",
+      "updatedAt" : "2026-11-29T08:30:00Z",
+      "values" : [
+        "E75F71E3-DD96-4EAB-9586-F6FBEF902715",
+        {
+          "date" : {
+            "_0" : "2026-11-29T08:30:00Z"
+          }
+        },
+        "FEB11243-69B2-4D33-B40A-CAEDEACFF317",
+        {
+          "integer" : {
+            "_0" : 5
+          }
+        },
+        "042704D6-3442-48A9-8F91-01BB12D068D3",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "ECD18698-14F6-4DCC-AB9A-D63F734F4A8B",
+        {
+          "text" : {
+            "_0" : "Long morning trail sunlight + meal-prepped high-protein breakfasts for Monday–Thursday."
+          }
+        },
+        "B581C98A-70DD-4E68-B06A-247D67BC52D1",
+        {
+          "integer" : {
+            "_0" : 5
+          }
+        },
+        "E0A3F2BC-C047-47DB-B1D4-4497D19C6C9D",
+        {
+          "timeInterval" : {
+            "_0" : 7200
+          }
+        },
+        "DAFED80A-2893-4B77-9EF2-BF8BF2D64863",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "522A12F3-E900-430B-A423-092A025D931B",
+        {
+          "integer" : {
+            "_0" : 9
+          }
+        },
+        "440F64CE-F579-48A8-A666-04AC950951AA",
+        {
+          "text" : {
+            "_0" : "Nov 29 — Sunday Analog Reset & Weekly Prep"
+          }
+        },
+        "63269940-4C9C-4FC4-8AF4-F2B9AF8FE642",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 26285,
+              "fileExtension" : "jpeg",
+              "height" : 512,
+              "originalFilename" : "s03_app_gentler_streak.jpg",
+              "sha256" : "37c368e4b968699db60ed3369f1ae1edaf80440de0a11e9ec46c0991ce2d8ca4",
+              "width" : 512
+            }
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "8A410001-1111-4444-8888-000000000001",
+      "createdAt" : "2026-11-29T07:15:00Z",
+      "id" : "570790E7-2B08-44B0-BED3-437844BCEAA9",
+      "isFavorite" : true,
+      "shortID" : "EHFSYV",
+      "updatedAt" : "2026-11-29T07:15:00Z",
+      "values" : [
+        "84DECAAB-702D-4BAE-BF19-87B0433BAC08",
+        {
+          "date" : {
+            "_0" : "2026-11-29T07:15:00Z"
+          }
+        },
+        "E5EDDF19-74EC-4DAC-A436-FEA24F36A8AD",
+        {
+          "select" : {
+            "_0" : "Peak Parasympathetic"
+          }
+        },
+        "AE733AAB-CDD9-4B9C-93A4-09694824E707",
+        {
+          "integer" : {
+            "_0" : 47
+          }
+        },
+        "52BD4516-8955-4251-93C3-C3122CDC46EC",
+        {
+          "timeInterval" : {
+            "_0" : 30600
+          }
+        },
+        "6A73C83F-A30E-45A2-8697-54D023C82CE4",
+        {
+          "integer" : {
+            "_0" : 13840
+          }
+        },
+        "87228390-7809-442F-B0FB-26A5769E245F",
+        {
+          "decimal" : {
+            "_0" : 912.5
+          }
+        },
+        "E4E24441-4B9E-473F-9055-9044A77D11ED",
+        {
+          "text" : {
+            "_0" : "12-day peak HRV reading after 8h 30m uninterrupted sleep and long coastal trail walk."
+          }
+        },
+        "BC5F16AD-E573-4C9C-BA7A-BAD10A384F40",
+        {
+          "decimal" : {
+            "_0" : 76.4
+          }
+        },
+        "CB84A639-5AAA-4CC7-A40C-7D0DFF67E677",
+        {
+          "text" : {
+            "_0" : "Nov 29, 2026 — Sunday Morning"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "3F920002-1111-4444-8888-000000000002",
+      "createdAt" : "2026-11-28T10:30:00Z",
+      "id" : "5A1814A6-1E66-4CF1-B3C8-B0E49321505B",
+      "isFavorite" : false,
+      "shortID" : "N73C7U",
+      "updatedAt" : "2026-11-28T10:30:00Z",
+      "values" : [
+        "A3868A5F-457A-46EC-AF87-9D130CA8AFA1",
+        {
+          "group" : {
+            "_0" : [
+              {
+                "text" : {
+                  "_0" : "70.5 lb (32 kg) × 12 EMOM Min 1–5 @ RPE 7"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "80.0 lb (36 kg) × 12 EMOM Min 6–10 @ RPE 8"
+                }
+              }
+            ]
+          }
+        },
+        "EA6CBCF9-7B73-46F7-A964-4E89CFB3390C",
+        {
+          "documentRef" : {
+            "_0" : "99053BE7-A39B-46BE-A14F-1C3C52063010"
+          }
+        },
+        "2946E168-D7A3-4CDF-B718-FD525F979E92",
+        {
+          "text" : {
+            "_0" : "Nov 28 — Kettlebell Conditioning EMOM"
+          }
+        },
+        "33C55157-8313-4462-9AB4-A321D3D4A278",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 842049,
+              "fileExtension" : "jpeg",
+              "height" : 1920,
+              "originalFilename" : "s03_ex_kettlebell.jpg",
+              "sha256" : "8afc55dd574a9adbaf281e7e857a488ec23c621d533a93cc43c3698965b282d9",
+              "width" : 1280
+            }
+          }
+        },
+        "52242926-0C20-4F16-875B-A916FBBB7155",
+        {
+          "timeInterval" : {
+            "_0" : 2400
+          }
+        },
+        "D31DDBCD-65FF-4285-8F65-6AEDBCB7D5C9",
+        {
+          "documentRef" : {
+            "_0" : "197E5B8B-DE2C-45F7-B8B8-6476715008A0"
+          }
+        },
+        "E8144EA4-9129-4780-9C83-98CAA4CFD62E",
+        {
+          "integer" : {
+            "_0" : 0
+          }
+        },
+        "5D6EAA2D-A002-4A1E-A2F8-5EE542F1B79D",
+        {
+          "decimal" : {
+            "_0" : 80
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "5C180003-1111-4444-8888-000000000003",
+      "createdAt" : "2026-11-28T09:00:00Z",
+      "id" : "7CDFD70E-F72D-444F-AF78-E4031A8FDC5F",
+      "isFavorite" : true,
+      "shortID" : "EHRU6L",
+      "updatedAt" : "2026-11-28T09:00:00Z",
+      "values" : [
+        "FB8A3E17-A86E-4B4E-BB22-CBABDCD83B67",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 127462,
+              "fileExtension" : "jpeg",
+              "height" : 601,
+              "originalFilename" : "s03_ex_barbell_squat.jpg",
+              "sha256" : "dda7fa76986cc0147c3faec8db0a9d7d55ead261bfaad43fcf9e3526d9888615",
+              "width" : 479
+            }
+          }
+        },
+        "7B212A27-E5AB-49B6-B2F6-58D768B25FB2",
+        {
+          "text" : {
+            "_0" : "360° intra-abdominal brace, tripod foot pressure, knees track smoothly over 2nd\/3rd toe without bounce."
+          }
+        },
+        "90B92E82-9465-4B99-922D-6154C3B9932E",
+        {
+          "text" : {
+            "_0" : "Barbell Back Squat (High-Bar)"
+          }
+        },
+        "A3133047-E7C8-4E7F-82E7-AABD1C98C0D6",
+        {
+          "select" : {
+            "_0" : "Quad & Patellar Tendon"
+          }
+        },
+        "3FD2AED7-3BFC-4C34-AE52-95985DCA270C",
+        {
+          "text" : {
+            "_0" : "3-1-X-1 (1s Bottom Pause)"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "7C290007-1111-4444-8888-000000000007",
+      "createdAt" : "2026-11-28T08:30:00Z",
+      "id" : "81DE5562-81FD-41AF-A128-F4A0419BCE24",
+      "isFavorite" : false,
+      "shortID" : "BEXMWK",
+      "updatedAt" : "2026-11-28T08:30:00Z",
+      "values" : [
+        "ECD18698-14F6-4DCC-AB9A-D63F734F4A8B",
+        {
+          "text" : {
+            "_0" : "Outdoor coffee walk hit circadian anchor, though delayed protein led to mild 14:30 dip."
+          }
+        },
+        "DAFED80A-2893-4B77-9EF2-BF8BF2D64863",
+        {
+          "boolean" : {
+            "_0" : false
+          }
+        },
+        "E0A3F2BC-C047-47DB-B1D4-4497D19C6C9D",
+        {
+          "timeInterval" : {
+            "_0" : 9000
+          }
+        },
+        "440F64CE-F579-48A8-A666-04AC950951AA",
+        {
+          "text" : {
+            "_0" : "Nov 28 — Pomodoro Research & Literature Notes"
+          }
+        },
+        "63269940-4C9C-4FC4-8AF4-F2B9AF8FE642",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 16742,
+              "fileExtension" : "jpeg",
+              "height" : 512,
+              "originalFilename" : "s03_app_forest.jpg",
+              "sha256" : "69a7a32dcdc674561ed743e179f7672d4dea292cc7ec0987d2cad614f884012c",
+              "width" : 512
+            }
+          }
+        },
+        "522A12F3-E900-430B-A423-092A025D931B",
+        {
+          "integer" : {
+            "_0" : 8
+          }
+        },
+        "B581C98A-70DD-4E68-B06A-247D67BC52D1",
+        {
+          "integer" : {
+            "_0" : 3
+          }
+        },
+        "FEB11243-69B2-4D33-B40A-CAEDEACFF317",
+        {
+          "integer" : {
+            "_0" : 4
+          }
+        },
+        "E75F71E3-DD96-4EAB-9586-F6FBEF902715",
+        {
+          "date" : {
+            "_0" : "2026-11-28T08:30:00Z"
+          }
+        },
+        "042704D6-3442-48A9-8F91-01BB12D068D3",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "8A410001-1111-4444-8888-000000000001",
+      "createdAt" : "2026-11-28T07:15:00Z",
+      "id" : "99053BE7-A39B-46BE-A14F-1C3C52063010",
+      "isFavorite" : false,
+      "shortID" : "GA3Q85",
+      "updatedAt" : "2026-11-28T07:15:00Z",
+      "values" : [
+        "84DECAAB-702D-4BAE-BF19-87B0433BAC08",
+        {
+          "date" : {
+            "_0" : "2026-11-28T07:15:00Z"
+          }
+        },
+        "E5EDDF19-74EC-4DAC-A436-FEA24F36A8AD",
+        {
+          "select" : {
+            "_0" : "Baseline Balanced"
+          }
+        },
+        "52BD4516-8955-4251-93C3-C3122CDC46EC",
+        {
+          "timeInterval" : {
+            "_0" : 24600
+          }
+        },
+        "CB84A639-5AAA-4CC7-A40C-7D0DFF67E677",
+        {
+          "text" : {
+            "_0" : "Nov 28, 2026 — Saturday Morning"
+          }
+        },
+        "6A73C83F-A30E-45A2-8697-54D023C82CE4",
+        {
+          "integer" : {
+            "_0" : 10410
+          }
+        },
+        "AE733AAB-CDD9-4B9C-93A4-09694824E707",
+        {
+          "integer" : {
+            "_0" : 52
+          }
+        },
+        "87228390-7809-442F-B0FB-26A5769E245F",
+        {
+          "decimal" : {
+            "_0" : 698
+          }
+        },
+        "E4E24441-4B9E-473F-9055-9044A77D11ED",
+        {
+          "text" : {
+            "_0" : "Just under 7h sleep floor; held clean & front-rack complexes to crisp technical triples."
+          }
+        },
+        "BC5F16AD-E573-4C9C-BA7A-BAD10A384F40",
+        {
+          "decimal" : {
+            "_0" : 58.9
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "5C180003-1111-4444-8888-000000000003",
+      "createdAt" : "2026-11-27T09:00:00Z",
+      "id" : "197E5B8B-DE2C-45F7-B8B8-6476715008A0",
+      "isFavorite" : false,
+      "shortID" : "FU7YC8",
+      "updatedAt" : "2026-11-27T09:00:00Z",
+      "values" : [
+        "3FD2AED7-3BFC-4C34-AE52-95985DCA270C",
+        {
+          "text" : {
+            "_0" : "Explosive Snap · 0s Top Float"
+          }
+        },
+        "FB8A3E17-A86E-4B4E-BB22-CBABDCD83B67",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 842049,
+              "fileExtension" : "jpeg",
+              "height" : 1920,
+              "originalFilename" : "s03_ex_kettlebell.jpg",
+              "sha256" : "8afc55dd574a9adbaf281e7e857a488ec23c621d533a93cc43c3698965b282d9",
+              "width" : 1280
+            }
+          }
+        },
+        "7B212A27-E5AB-49B6-B2F6-58D768B25FB2",
+        {
+          "text" : {
+            "_0" : "Hike bell high into hip crease, pack lats, crisp glute lockout atplank neutral without lumbar hyperextension."
+          }
+        },
+        "90B92E82-9465-4B99-922D-6154C3B9932E",
+        {
+          "text" : {
+            "_0" : "Heavy Kettlebell Swing & Hinge"
+          }
+        },
+        "A3133047-E7C8-4E7F-82E7-AABD1C98C0D6",
+        {
+          "select" : {
+            "_0" : "Posterior Chain & Hip Hinge"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "7C290007-1111-4444-8888-000000000007",
+      "createdAt" : "2026-11-27T08:30:00Z",
+      "id" : "26F19FFD-520B-4809-90D3-50C54BF9DB65",
+      "isFavorite" : false,
+      "shortID" : "JH7GU8",
+      "updatedAt" : "2026-11-27T08:30:00Z",
+      "values" : [
+        "522A12F3-E900-430B-A423-092A025D931B",
+        {
+          "integer" : {
+            "_0" : 5
+          }
+        },
+        "ECD18698-14F6-4DCC-AB9A-D63F734F4A8B",
+        {
+          "text" : {
+            "_0" : "Honored early prodrome warning and shut down screens at 14:15 instead of forcing willpower."
+          }
+        },
+        "63269940-4C9C-4FC4-8AF4-F2B9AF8FE642",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 72816,
+              "fileExtension" : "jpeg",
+              "height" : 512,
+              "originalFilename" : "s03_app_calm.jpg",
+              "sha256" : "38aa464285124dfbf8c789a79f6c6ded33aedc8e45116a1561163d2b2639ff37",
+              "width" : 512
+            }
+          }
+        },
+        "E0A3F2BC-C047-47DB-B1D4-4497D19C6C9D",
+        {
+          "timeInterval" : {
+            "_0" : 4500
+          }
+        },
+        "DAFED80A-2893-4B77-9EF2-BF8BF2D64863",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "440F64CE-F579-48A8-A666-04AC950951AA",
+        {
+          "text" : {
+            "_0" : "Nov 27 — Cold-Front Sensory Pacing Day"
+          }
+        },
+        "B581C98A-70DD-4E68-B06A-247D67BC52D1",
+        {
+          "integer" : {
+            "_0" : 2
+          }
+        },
+        "E75F71E3-DD96-4EAB-9586-F6FBEF902715",
+        {
+          "date" : {
+            "_0" : "2026-11-27T08:30:00Z"
+          }
+        },
+        "FEB11243-69B2-4D33-B40A-CAEDEACFF317",
+        {
+          "integer" : {
+            "_0" : 2
+          }
+        },
+        "042704D6-3442-48A9-8F91-01BB12D068D3",
+        {
+          "boolean" : {
+            "_0" : false
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "8A410001-1111-4444-8888-000000000001",
+      "createdAt" : "2026-11-27T07:15:00Z",
+      "id" : "CCAF9F91-CB4E-454B-A9E3-EA55EFF68A82",
+      "isFavorite" : false,
+      "shortID" : "F57ZJT",
+      "updatedAt" : "2026-11-27T07:15:00Z",
+      "values" : [
+        "52BD4516-8955-4251-93C3-C3122CDC46EC",
+        {
+          "timeInterval" : {
+            "_0" : 19800
+          }
+        },
+        "84DECAAB-702D-4BAE-BF19-87B0433BAC08",
+        {
+          "date" : {
+            "_0" : "2026-11-27T07:15:00Z"
+          }
+        },
+        "E5EDDF19-74EC-4DAC-A436-FEA24F36A8AD",
+        {
+          "select" : {
+            "_0" : "Sympathetic Strain"
+          }
+        },
+        "CB84A639-5AAA-4CC7-A40C-7D0DFF67E677",
+        {
+          "text" : {
+            "_0" : "Nov 27, 2026 — Friday Morning"
+          }
+        },
+        "E4E24441-4B9E-473F-9055-9044A77D11ED",
+        {
+          "text" : {
+            "_0" : "Sharp 8 hPa cold-front pressure drop + sleep debt preceded afternoon visual aura flare."
+          }
+        },
+        "AE733AAB-CDD9-4B9C-93A4-09694824E707",
+        {
+          "integer" : {
+            "_0" : 61
+          }
+        },
+        "BC5F16AD-E573-4C9C-BA7A-BAD10A384F40",
+        {
+          "decimal" : {
+            "_0" : 34.5
+          }
+        },
+        "6A73C83F-A30E-45A2-8697-54D023C82CE4",
+        {
+          "integer" : {
+            "_0" : 5420
+          }
+        },
+        "87228390-7809-442F-B0FB-26A5769E245F",
+        {
+          "decimal" : {
+            "_0" : 388
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "3F920002-1111-4444-8888-000000000002",
+      "createdAt" : "2026-11-26T17:20:00Z",
+      "id" : "6D4FDF38-50A6-4317-A32D-8A739C70B003",
+      "isFavorite" : false,
+      "shortID" : "DHNY39",
+      "updatedAt" : "2026-11-26T17:20:00Z",
+      "values" : [
+        "52242926-0C20-4F16-875B-A916FBBB7155",
+        {
+          "timeInterval" : {
+            "_0" : 2580
+          }
+        },
+        "2946E168-D7A3-4CDF-B718-FD525F979E92",
+        {
+          "text" : {
+            "_0" : "Nov 26 — Concept2 4×500m Peak Drive Force"
+          }
+        },
+        "E8144EA4-9129-4780-9C83-98CAA4CFD62E",
+        {
+          "integer" : {
+            "_0" : 0
+          }
+        },
+        "A3868A5F-457A-46EC-AF87-9D130CA8AFA1",
+        {
+          "group" : {
+            "_0" : [
+              {
+                "text" : {
+                  "_0" : "500m @ 1:47.0 · 148 lb Peak Handle Force"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "500m @ 1:45.5 · 158 lb Peak Handle Force"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "500m @ 1:44.2 · 165 lb Peak Handle Force"
+                }
+              }
+            ]
+          }
+        },
+        "5D6EAA2D-A002-4A1E-A2F8-5EE542F1B79D",
+        {
+          "decimal" : {
+            "_0" : 165
+          }
+        },
+        "EA6CBCF9-7B73-46F7-A964-4E89CFB3390C",
+        {
+          "documentRef" : {
+            "_0" : "7BDB9A6E-042C-42D5-8A19-1D1DA5656B04"
+          }
+        },
+        "D31DDBCD-65FF-4285-8F65-6AEDBCB7D5C9",
+        {
+          "documentRef" : {
+            "_0" : "8C442F62-3F3D-4B4C-BF40-AF27475B4AE3"
+          }
+        },
+        "33C55157-8313-4462-9AB4-A321D3D4A278",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 213675,
+              "fileExtension" : "jpeg",
+              "height" : 714,
+              "originalFilename" : "s03_ex_rowing_machine.jpg",
+              "sha256" : "74c55502bc08095164feb6450a1f2cebfd0c3b5d8208b4af751c06f745ebba96",
+              "width" : 1000
+            }
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "5C180003-1111-4444-8888-000000000003",
+      "createdAt" : "2026-11-26T09:00:00Z",
+      "id" : "302912A1-2FEF-42B5-BD58-599FE9D999AD",
+      "isFavorite" : false,
+      "shortID" : "CQA5MK",
+      "updatedAt" : "2026-11-26T09:00:00Z",
+      "values" : [
+        "7B212A27-E5AB-49B6-B2F6-58D768B25FB2",
+        {
+          "text" : {
+            "_0" : "Initiate with active scapular depression, drive elbows to ribs, full 1-second controlled dead hang each rep."
+          }
+        },
+        "FB8A3E17-A86E-4B4E-BB22-CBABDCD83B67",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 681589,
+              "fileExtension" : "jpeg",
+              "height" : 1935,
+              "originalFilename" : "s03_ex_pullup_bar.jpg",
+              "sha256" : "7e113a2f94ce677a60ce364ab156cef9360c3595b2d8800980ea7cd82027987d",
+              "width" : 1260
+            }
+          }
+        },
+        "90B92E82-9465-4B99-922D-6154C3B9932E",
+        {
+          "text" : {
+            "_0" : "Weighted Tactical Pull-Up"
+          }
+        },
+        "A3133047-E7C8-4E7F-82E7-AABD1C98C0D6",
+        {
+          "select" : {
+            "_0" : "Scapular & Upper Back"
+          }
+        },
+        "3FD2AED7-3BFC-4C34-AE52-95985DCA270C",
+        {
+          "text" : {
+            "_0" : "2-1-X-1 (Dead-Hang Start)"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "7C290007-1111-4444-8888-000000000007",
+      "createdAt" : "2026-11-26T08:30:00Z",
+      "id" : "64024781-D3F0-48FA-B310-C23B8D260426",
+      "isFavorite" : false,
+      "shortID" : "J9H3CK",
+      "updatedAt" : "2026-11-26T08:30:00Z",
+      "values" : [
+        "DAFED80A-2893-4B77-9EF2-BF8BF2D64863",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "63269940-4C9C-4FC4-8AF4-F2B9AF8FE642",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 63843,
+              "fileExtension" : "jpeg",
+              "height" : 512,
+              "originalFilename" : "s03_app_opal.jpg",
+              "sha256" : "cc56fdbcebea4d87fbdd7d59f00a6cfa525693d17ff6fd527449ca4902a7ac57",
+              "width" : 512
+            }
+          }
+        },
+        "E0A3F2BC-C047-47DB-B1D4-4497D19C6C9D",
+        {
+          "timeInterval" : {
+            "_0" : 12000
+          }
+        },
+        "FEB11243-69B2-4D33-B40A-CAEDEACFF317",
+        {
+          "integer" : {
+            "_0" : 5
+          }
+        },
+        "522A12F3-E900-430B-A423-092A025D931B",
+        {
+          "integer" : {
+            "_0" : 8
+          }
+        },
+        "440F64CE-F579-48A8-A666-04AC950951AA",
+        {
+          "text" : {
+            "_0" : "Nov 26 — App-Shielded Deep Coding Morning"
+          }
+        },
+        "B581C98A-70DD-4E68-B06A-247D67BC52D1",
+        {
+          "integer" : {
+            "_0" : 5
+          }
+        },
+        "E75F71E3-DD96-4EAB-9586-F6FBEF902715",
+        {
+          "date" : {
+            "_0" : "2026-11-26T08:30:00Z"
+          }
+        },
+        "ECD18698-14F6-4DCC-AB9A-D63F734F4A8B",
+        {
+          "text" : {
+            "_0" : "Social & news domains hard-blocked 07:00–13:00; cleanest executive continuity of the week."
+          }
+        },
+        "042704D6-3442-48A9-8F91-01BB12D068D3",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "8A410001-1111-4444-8888-000000000001",
+      "createdAt" : "2026-11-26T07:15:00Z",
+      "id" : "7BDB9A6E-042C-42D5-8A19-1D1DA5656B04",
+      "isFavorite" : false,
+      "shortID" : "CWWXVN",
+      "updatedAt" : "2026-11-26T07:15:00Z",
+      "values" : [
+        "6A73C83F-A30E-45A2-8697-54D023C82CE4",
+        {
+          "integer" : {
+            "_0" : 8760
+          }
+        },
+        "87228390-7809-442F-B0FB-26A5769E245F",
+        {
+          "decimal" : {
+            "_0" : 590.5
+          }
+        },
+        "52BD4516-8955-4251-93C3-C3122CDC46EC",
+        {
+          "timeInterval" : {
+            "_0" : 25500
+          }
+        },
+        "AE733AAB-CDD9-4B9C-93A4-09694824E707",
+        {
+          "integer" : {
+            "_0" : 55
+          }
+        },
+        "E4E24441-4B9E-473F-9055-9044A77D11ED",
+        {
+          "text" : {
+            "_0" : "Mild residual muscular fatigue; ran controlled 2,000m aerobic ergometer intervals."
+          }
+        },
+        "E5EDDF19-74EC-4DAC-A436-FEA24F36A8AD",
+        {
+          "select" : {
+            "_0" : "Baseline Balanced"
+          }
+        },
+        "84DECAAB-702D-4BAE-BF19-87B0433BAC08",
+        {
+          "date" : {
+            "_0" : "2026-11-26T07:15:00Z"
+          }
+        },
+        "BC5F16AD-E573-4C9C-BA7A-BAD10A384F40",
+        {
+          "decimal" : {
+            "_0" : 49.8
+          }
+        },
+        "CB84A639-5AAA-4CC7-A40C-7D0DFF67E677",
+        {
+          "text" : {
+            "_0" : "Nov 26, 2026 — Thursday Morning"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "3F920002-1111-4444-8888-000000000002",
+      "createdAt" : "2026-11-25T17:30:00Z",
+      "id" : "5959FF3D-1E8A-4CD2-969C-B8903F1CA60A",
+      "isFavorite" : false,
+      "shortID" : "NWZPSC",
+      "updatedAt" : "2026-11-25T17:30:00Z",
+      "values" : [
+        "52242926-0C20-4F16-875B-A916FBBB7155",
+        {
+          "timeInterval" : {
+            "_0" : 3360
+          }
+        },
+        "EA6CBCF9-7B73-46F7-A964-4E89CFB3390C",
+        {
+          "documentRef" : {
+            "_0" : "98C40C7E-9400-46D4-8230-C7C3195D8C25"
+          }
+        },
+        "E8144EA4-9129-4780-9C83-98CAA4CFD62E",
+        {
+          "integer" : {
+            "_0" : 2
+          }
+        },
+        "2946E168-D7A3-4CDF-B718-FD525F979E92",
+        {
+          "text" : {
+            "_0" : "Nov 25 — Paused Squat Volume Progression"
+          }
+        },
+        "33C55157-8313-4462-9AB4-A321D3D4A278",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 127462,
+              "fileExtension" : "jpeg",
+              "height" : 601,
+              "originalFilename" : "s03_ex_barbell_squat.jpg",
+              "sha256" : "dda7fa76986cc0147c3faec8db0a9d7d55ead261bfaad43fcf9e3526d9888615",
+              "width" : 479
+            }
+          }
+        },
+        "D31DDBCD-65FF-4285-8F65-6AEDBCB7D5C9",
+        {
+          "documentRef" : {
+            "_0" : "7CDFD70E-F72D-444F-AF78-E4031A8FDC5F"
+          }
+        },
+        "5D6EAA2D-A002-4A1E-A2F8-5EE542F1B79D",
+        {
+          "decimal" : {
+            "_0" : 225
+          }
+        },
+        "A3868A5F-457A-46EC-AF87-9D130CA8AFA1",
+        {
+          "group" : {
+            "_0" : [
+              {
+                "text" : {
+                  "_0" : "185 lb × 5 @ RPE 7"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "205 lb × 5 @ RPE 8"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "225 lb × 5 @ RPE 8.5"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "5C180003-1111-4444-8888-000000000003",
+      "createdAt" : "2026-11-25T09:00:00Z",
+      "id" : "18F21720-09DB-4083-889E-6332E8557D4D",
+      "isFavorite" : false,
+      "shortID" : "AGY8CL",
+      "updatedAt" : "2026-11-25T09:00:00Z",
+      "values" : [
+        "A3133047-E7C8-4E7F-82E7-AABD1C98C0D6",
+        {
+          "select" : {
+            "_0" : "Explosive Triple Extension"
+          }
+        },
+        "FB8A3E17-A86E-4B4E-BB22-CBABDCD83B67",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 310527,
+              "fileExtension" : "jpeg",
+              "height" : 1422,
+              "originalFilename" : "s03_ex_olympic_lifting.jpg",
+              "sha256" : "66d51c2073590c358cef064365a3d9af2188a933bd57b0f0e8e80fff68a35304",
+              "width" : 1152
+            }
+          }
+        },
+        "7B212A27-E5AB-49B6-B2F6-58D768B25FB2",
+        {
+          "text" : {
+            "_0" : "Keep bar close off floor, violent hip extension, high-elbow front rack catch with 3-second isometric core brace."
+          }
+        },
+        "90B92E82-9465-4B99-922D-6154C3B9932E",
+        {
+          "text" : {
+            "_0" : "Barbell Power Clean & Front Rack"
+          }
+        },
+        "3FD2AED7-3BFC-4C34-AE52-95985DCA270C",
+        {
+          "text" : {
+            "_0" : "Ballistic Pull · 3s Rack Hold"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "7C290007-1111-4444-8888-000000000007",
+      "createdAt" : "2026-11-25T08:30:00Z",
+      "id" : "BF58F403-C649-49EC-9124-70FADA5AE981",
+      "isFavorite" : false,
+      "shortID" : "KADQHD",
+      "updatedAt" : "2026-11-25T08:30:00Z",
+      "values" : [
+        "B581C98A-70DD-4E68-B06A-247D67BC52D1",
+        {
+          "integer" : {
+            "_0" : 4
+          }
+        },
+        "E0A3F2BC-C047-47DB-B1D4-4497D19C6C9D",
+        {
+          "timeInterval" : {
+            "_0" : 11400
+          }
+        },
+        "ECD18698-14F6-4DCC-AB9A-D63F734F4A8B",
+        {
+          "text" : {
+            "_0" : "Front-loaded 4 cups water + pinch sea salt before 10:00; smooth transition into evening squat session."
+          }
+        },
+        "63269940-4C9C-4FC4-8AF4-F2B9AF8FE642",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 28730,
+              "fileExtension" : "jpeg",
+              "height" : 512,
+              "originalFilename" : "s03_app_waterminder.jpg",
+              "sha256" : "22910e1f725c2b883e8c254dc83a93d3064cd5749cec49125ca0913e96118e8e",
+              "width" : 512
+            }
+          }
+        },
+        "FEB11243-69B2-4D33-B40A-CAEDEACFF317",
+        {
+          "integer" : {
+            "_0" : 4
+          }
+        },
+        "DAFED80A-2893-4B77-9EF2-BF8BF2D64863",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "440F64CE-F579-48A8-A666-04AC950951AA",
+        {
+          "text" : {
+            "_0" : "Nov 25 — Electrolytes + Dual 90m Ultradian Cycles"
+          }
+        },
+        "E75F71E3-DD96-4EAB-9586-F6FBEF902715",
+        {
+          "date" : {
+            "_0" : "2026-11-25T08:30:00Z"
+          }
+        },
+        "522A12F3-E900-430B-A423-092A025D931B",
+        {
+          "integer" : {
+            "_0" : 10
+          }
+        },
+        "042704D6-3442-48A9-8F91-01BB12D068D3",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "8A410001-1111-4444-8888-000000000001",
+      "createdAt" : "2026-11-25T07:15:00Z",
+      "id" : "98C40C7E-9400-46D4-8230-C7C3195D8C25",
+      "isFavorite" : false,
+      "shortID" : "G64JTE",
+      "updatedAt" : "2026-11-25T07:15:00Z",
+      "values" : [
+        "84DECAAB-702D-4BAE-BF19-87B0433BAC08",
+        {
+          "date" : {
+            "_0" : "2026-11-25T07:15:00Z"
+          }
+        },
+        "AE733AAB-CDD9-4B9C-93A4-09694824E707",
+        {
+          "integer" : {
+            "_0" : 49
+          }
+        },
+        "6A73C83F-A30E-45A2-8697-54D023C82CE4",
+        {
+          "integer" : {
+            "_0" : 12150
+          }
+        },
+        "CB84A639-5AAA-4CC7-A40C-7D0DFF67E677",
+        {
+          "text" : {
+            "_0" : "Nov 25, 2026 — Wednesday Morning"
+          }
+        },
+        "E4E24441-4B9E-473F-9055-9044A77D11ED",
+        {
+          "text" : {
+            "_0" : "High parasympathetic tone; completed paused barbell squat sets with zero patellar irritation."
+          }
+        },
+        "BC5F16AD-E573-4C9C-BA7A-BAD10A384F40",
+        {
+          "decimal" : {
+            "_0" : 68.4
+          }
+        },
+        "52BD4516-8955-4251-93C3-C3122CDC46EC",
+        {
+          "timeInterval" : {
+            "_0" : 27900
+          }
+        },
+        "87228390-7809-442F-B0FB-26A5769E245F",
+        {
+          "decimal" : {
+            "_0" : 818
+          }
+        },
+        "E5EDDF19-74EC-4DAC-A436-FEA24F36A8AD",
+        {
+          "select" : {
+            "_0" : "Peak Parasympathetic"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "3F920002-1111-4444-8888-000000000002",
+      "createdAt" : "2026-11-24T16:50:00Z",
+      "id" : "A7CE9E0B-7060-4458-8177-0CEBC82C4425",
+      "isFavorite" : false,
+      "shortID" : "EJR27H",
+      "updatedAt" : "2026-11-24T16:50:00Z",
+      "values" : [
+        "52242926-0C20-4F16-875B-A916FBBB7155",
+        {
+          "timeInterval" : {
+            "_0" : 2820
+          }
+        },
+        "2946E168-D7A3-4CDF-B718-FD525F979E92",
+        {
+          "text" : {
+            "_0" : "Nov 24 — Track 400m Repeats & Sled Finisher"
+          }
+        },
+        "E8144EA4-9129-4780-9C83-98CAA4CFD62E",
+        {
+          "integer" : {
+            "_0" : 1
+          }
+        },
+        "D31DDBCD-65FF-4285-8F65-6AEDBCB7D5C9",
+        {
+          "documentRef" : {
+            "_0" : "B70426CD-2167-44D8-97F5-0E3E72C2D9E6"
+          }
+        },
+        "EA6CBCF9-7B73-46F7-A964-4E89CFB3390C",
+        {
+          "documentRef" : {
+            "_0" : "7893A199-A981-4A72-AEC7-DAD811AF45FF"
+          }
+        },
+        "5D6EAA2D-A002-4A1E-A2F8-5EE542F1B79D",
+        {
+          "decimal" : {
+            "_0" : 115
+          }
+        },
+        "33C55157-8313-4462-9AB4-A321D3D4A278",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 542062,
+              "fileExtension" : "jpeg",
+              "height" : 1024,
+              "originalFilename" : "s03_ex_running_track.jpg",
+              "sha256" : "a62234f649ef8a0ebb880520584012ed7f68a27c87f69927a709beddd58f2898",
+              "width" : 731
+            }
+          }
+        },
+        "A3868A5F-457A-46EC-AF87-9D130CA8AFA1",
+        {
+          "group" : {
+            "_0" : [
+              {
+                "text" : {
+                  "_0" : "4 × 400m @ 78s (60s jog recovery)"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "90 lb Turf Sled Push × 40 yd"
+                }
+              },
+              {
+                "text" : {
+                  "_0" : "115 lb Turf Sled Push × 40 yd"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "5C180003-1111-4444-8888-000000000003",
+      "createdAt" : "2026-11-24T09:00:00Z",
+      "id" : "2D91B4DA-4DA6-4A48-93FA-37EC04561468",
+      "isFavorite" : false,
+      "shortID" : "LPLLK7",
+      "updatedAt" : "2026-11-24T09:00:00Z",
+      "values" : [
+        "3FD2AED7-3BFC-4C34-AE52-95985DCA270C",
+        {
+          "text" : {
+            "_0" : "3-1-1-0 (45° Scapular Plane)"
+          }
+        },
+        "7B212A27-E5AB-49B6-B2F6-58D768B25FB2",
+        {
+          "text" : {
+            "_0" : "30° bench angle, 45° humeral tuck to protect anterior capsule, controlled 3-second eccentric stretch."
+          }
+        },
+        "A3133047-E7C8-4E7F-82E7-AABD1C98C0D6",
+        {
+          "select" : {
+            "_0" : "Horizontal Press & Shoulder"
+          }
+        },
+        "90B92E82-9465-4B99-922D-6154C3B9932E",
+        {
+          "text" : {
+            "_0" : "Incline Dumbbell Bench Press"
+          }
+        },
+        "FB8A3E17-A86E-4B4E-BB22-CBABDCD83B67",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 288564,
+              "fileExtension" : "jpeg",
+              "height" : 853,
+              "originalFilename" : "s03_ex_dumbbell_bench.jpg",
+              "sha256" : "ff008e7b2c53cbdaeb59da9036b7ec832e6fb9717d9b9d0d938587ac21aaeb57",
+              "width" : 1280
+            }
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "8A410001-1111-4444-8888-000000000001",
+      "createdAt" : "2026-11-24T07:15:00Z",
+      "id" : "7893A199-A981-4A72-AEC7-DAD811AF45FF",
+      "isFavorite" : false,
+      "shortID" : "LAGW7D",
+      "updatedAt" : "2026-11-24T07:15:00Z",
+      "values" : [
+        "E5EDDF19-74EC-4DAC-A436-FEA24F36A8AD",
+        {
+          "select" : {
+            "_0" : "Baseline Balanced"
+          }
+        },
+        "CB84A639-5AAA-4CC7-A40C-7D0DFF67E677",
+        {
+          "text" : {
+            "_0" : "Nov 24, 2026 — Tuesday Morning"
+          }
+        },
+        "87228390-7809-442F-B0FB-26A5769E245F",
+        {
+          "decimal" : {
+            "_0" : 534
+          }
+        },
+        "E4E24441-4B9E-473F-9055-9044A77D11ED",
+        {
+          "text" : {
+            "_0" : "Slightly fragmented REM stage; kept track repeats below lactate threshold."
+          }
+        },
+        "6A73C83F-A30E-45A2-8697-54D023C82CE4",
+        {
+          "integer" : {
+            "_0" : 7890
+          }
+        },
+        "84DECAAB-702D-4BAE-BF19-87B0433BAC08",
+        {
+          "date" : {
+            "_0" : "2026-11-24T07:15:00Z"
+          }
+        },
+        "AE733AAB-CDD9-4B9C-93A4-09694824E707",
+        {
+          "integer" : {
+            "_0" : 57
+          }
+        },
+        "52BD4516-8955-4251-93C3-C3122CDC46EC",
+        {
+          "timeInterval" : {
+            "_0" : 23400
+          }
+        },
+        "BC5F16AD-E573-4C9C-BA7A-BAD10A384F40",
+        {
+          "decimal" : {
+            "_0" : 45.6
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "5C180003-1111-4444-8888-000000000003",
+      "createdAt" : "2026-11-23T09:00:00Z",
+      "id" : "8C442F62-3F3D-4B4C-BF40-AF27475B4AE3",
+      "isFavorite" : false,
+      "shortID" : "MHRKRX",
+      "updatedAt" : "2026-11-23T09:00:00Z",
+      "values" : [
+        "7B212A27-E5AB-49B6-B2F6-58D768B25FB2",
+        {
+          "text" : {
+            "_0" : "Legs-body-arms sequence on drive, arms-body-legs 2:1 recovery ratio; monitor peak handle force in lb."
+          }
+        },
+        "A3133047-E7C8-4E7F-82E7-AABD1C98C0D6",
+        {
+          "select" : {
+            "_0" : "Aerobic Engine & Erg"
+          }
+        },
+        "90B92E82-9465-4B99-922D-6154C3B9932E",
+        {
+          "text" : {
+            "_0" : "Concept2 2,000m Ergometer Pace"
+          }
+        },
+        "3FD2AED7-3BFC-4C34-AE52-95985DCA270C",
+        {
+          "text" : {
+            "_0" : "24 spm · Damper Drag 118"
+          }
+        },
+        "FB8A3E17-A86E-4B4E-BB22-CBABDCD83B67",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 213675,
+              "fileExtension" : "jpeg",
+              "height" : 714,
+              "originalFilename" : "s03_ex_rowing_machine.jpg",
+              "sha256" : "74c55502bc08095164feb6450a1f2cebfd0c3b5d8208b4af751c06f745ebba96",
+              "width" : 1000
+            }
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "8A410001-1111-4444-8888-000000000001",
+      "createdAt" : "2026-11-23T07:15:00Z",
+      "id" : "B3109128-E84A-4DD3-9757-51C5C1149D65",
+      "isFavorite" : false,
+      "shortID" : "PUQUQ8",
+      "updatedAt" : "2026-11-23T07:15:00Z",
+      "values" : [
+        "E5EDDF19-74EC-4DAC-A436-FEA24F36A8AD",
+        {
+          "select" : {
+            "_0" : "Peak Parasympathetic"
+          }
+        },
+        "6A73C83F-A30E-45A2-8697-54D023C82CE4",
+        {
+          "integer" : {
+            "_0" : 11320
+          }
+        },
+        "E4E24441-4B9E-473F-9055-9044A77D11ED",
+        {
+          "text" : {
+            "_0" : "Solid start to training block; weighted tactical pull-ups felt snappy and pain-free."
+          }
+        },
+        "52BD4516-8955-4251-93C3-C3122CDC46EC",
+        {
+          "timeInterval" : {
+            "_0" : 26700
+          }
+        },
+        "CB84A639-5AAA-4CC7-A40C-7D0DFF67E677",
+        {
+          "text" : {
+            "_0" : "Nov 23, 2026 — Monday Morning"
+          }
+        },
+        "84DECAAB-702D-4BAE-BF19-87B0433BAC08",
+        {
+          "date" : {
+            "_0" : "2026-11-23T07:15:00Z"
+          }
+        },
+        "87228390-7809-442F-B0FB-26A5769E245F",
+        {
+          "decimal" : {
+            "_0" : 772
+          }
+        },
+        "BC5F16AD-E573-4C9C-BA7A-BAD10A384F40",
+        {
+          "decimal" : {
+            "_0" : 61.5
+          }
+        },
+        "AE733AAB-CDD9-4B9C-93A4-09694824E707",
+        {
+          "integer" : {
+            "_0" : 50
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "5C180003-1111-4444-8888-000000000003",
+      "createdAt" : "2026-11-22T09:00:00Z",
+      "id" : "B70426CD-2167-44D8-97F5-0E3E72C2D9E6",
+      "isFavorite" : false,
+      "shortID" : "E4S62Z",
+      "updatedAt" : "2026-11-22T09:00:00Z",
+      "values" : [
+        "FB8A3E17-A86E-4B4E-BB22-CBABDCD83B67",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 542062,
+              "fileExtension" : "jpeg",
+              "height" : 1024,
+              "originalFilename" : "s03_ex_running_track.jpg",
+              "sha256" : "a62234f649ef8a0ebb880520584012ed7f68a27c87f69927a709beddd58f2898",
+              "width" : 731
+            }
+          }
+        },
+        "A3133047-E7C8-4E7F-82E7-AABD1C98C0D6",
+        {
+          "select" : {
+            "_0" : "Threshold & Lactate Pace"
+          }
+        },
+        "90B92E82-9465-4B99-922D-6154C3B9932E",
+        {
+          "text" : {
+            "_0" : "400m Track Threshold + Sled Push"
+          }
+        },
+        "7B212A27-E5AB-49B6-B2F6-58D768B25FB2",
+        {
+          "text" : {
+            "_0" : "Tall hip posture, mid-foot strike cadence 178 spm, paired with controlled sled push load."
+          }
+        },
+        "3FD2AED7-3BFC-4C34-AE52-95985DCA270C",
+        {
+          "text" : {
+            "_0" : "78s \/ 400m · 60s Float Rest"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "2A850008-1111-4444-8888-000000000008",
+      "createdAt" : "2026-11-22T08:00:00Z",
+      "id" : "901EF335-4850-4981-ABA9-61C338C97993",
+      "isFavorite" : false,
+      "shortID" : "KNSXCU",
+      "updatedAt" : "2026-11-22T08:00:00Z",
+      "values" : [
+        "C34697B9-515B-46C9-9C8A-D774D33275FE",
+        {
+          "secret" : {
+            "_0" : {
+              "combinedCiphertextBase64" : "t\/yudV6\/8glvoyWHjelavkEymSqUyiHoEn8wtyUPZs\/XzsBhnXuomrDaEeRbDg==",
+              "keyIdentifier" : "curio.master.aes256.v1"
+            }
+          }
+        },
+        "5D586F41-7904-492B-A82F-61E1E0B68488",
+        {
+          "integer" : {
+            "_0" : 3
+          }
+        },
+        "8FA46FBB-5D84-4803-A813-05560056D532",
+        {
+          "text" : {
+            "_0" : "Baseline log prior to titration for objective comparison of Deep Focus Duration and task-switching friction."
+          }
+        },
+        "B6C6F79F-28F4-4056-B13A-FC9CB4556E9B",
+        {
+          "timeInterval" : {
+            "_0" : 14400
+          }
+        },
+        "27F8DB9F-A4F4-41FE-8684-F83C4F5003A1",
+        {
+          "text" : {
+            "_0" : "Week 0 — Unmedicated Executive Baseline"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "5C180003-1111-4444-8888-000000000003",
+      "createdAt" : "2026-11-21T09:00:00Z",
+      "id" : "EBBB4999-5B2A-44ED-8850-DA08B8413A2D",
+      "isFavorite" : false,
+      "shortID" : "E94PK2",
+      "updatedAt" : "2026-11-21T09:00:00Z",
+      "values" : [
+        "FB8A3E17-A86E-4B4E-BB22-CBABDCD83B67",
+        {
+          "media" : {
+            "_0" : {
+              "byteSize" : 52954,
+              "fileExtension" : "png",
+              "height" : 415,
+              "originalFilename" : "s03_ex_resistance_band.jpg",
+              "sha256" : "0a4243bdd8f77ad01b9993a5f2f9f287486c4066a3692667a9ff5fa7441de024",
+              "width" : 600
+            }
+          }
+        },
+        "90B92E82-9465-4B99-922D-6154C3B9932E",
+        {
+          "text" : {
+            "_0" : "External Rotation Band Rehab"
+          }
+        },
+        "A3133047-E7C8-4E7F-82E7-AABD1C98C0D6",
+        {
+          "select" : {
+            "_0" : "Rotator Cuff & Rehab"
+          }
+        },
+        "3FD2AED7-3BFC-4C34-AE52-95985DCA270C",
+        {
+          "text" : {
+            "_0" : "3-4-3-1 (4s Isometric Hold)"
+          }
+        },
+        "7B212A27-E5AB-49B6-B2F6-58D768B25FB2",
+        {
+          "text" : {
+            "_0" : "Towel roll pinned between elbow and ribs; pure infraspinatus\/teres minor rotation with zero upper-trap shrug."
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "9D040004-1111-4444-8888-000000000004",
+      "createdAt" : "2026-11-19T16:40:00Z",
+      "id" : "A90B8D39-BB3B-4E10-8638-27B43C208C5C",
+      "isFavorite" : false,
+      "shortID" : "QYSR4J",
+      "updatedAt" : "2026-11-19T16:40:00Z",
+      "values" : [
+        "52D85516-CA33-4EBF-AB70-C72FC0CDC64F",
+        {
+          "boolean" : {
+            "_0" : false
+          }
+        },
+        "9A0B13B0-5734-448E-B9AE-B0E2197B65A9",
+        {
+          "text" : {
+            "_0" : "Nov 19, 2026 · 16:40 — Late-Afternoon Glare Prodrome"
+          }
+        },
+        "AA7BDC02-4715-4DD4-952E-BA943534624D",
+        {
+          "decimal" : {
+            "_0" : 118
+          }
+        },
+        "B70CC447-6533-4D4B-9FA1-2D25B4974A89",
+        {
+          "decimal" : {
+            "_0" : 46.2
+          }
+        },
+        "64FA796A-1734-4BE1-8487-591EB1E54D95",
+        {
+          "multiSelect" : {
+            "_0" : [
+              "Photophobia",
+              "Brain Fog"
+            ]
+          }
+        },
+        "378BE89A-71DA-432A-927A-73BED1C63134",
+        {
+          "select" : {
+            "_0" : "Visual Aura"
+          }
+        },
+        "FF4E0479-027F-438C-86B0-1EF9BA87E985",
+        {
+          "integer" : {
+            "_0" : 4
+          }
+        },
+        "6B3AD963-E566-4CF0-9905-01E1AFD4F6DD",
+        {
+          "documentRefs" : {
+            "_0" : [
+              "A867B688-55AE-48C1-B4B8-549B04F6089B",
+              "75170D35-9586-445B-92A1-2651F54A32E3"
+            ]
+          }
+        },
+        "F35AEA54-932F-415D-AD7C-5AC9C46A1AF4",
+        {
+          "text" : {
+            "_0" : "Caught early during boardroom fluorescent glare; 750 mL electrolyte water + 30m eye mask aborted escalation without triptan."
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "2A850008-1111-4444-8888-000000000008",
+      "createdAt" : "2026-11-17T08:00:00Z",
+      "id" : "30163331-89FA-4AD7-87D4-7B7E7C82157D",
+      "isFavorite" : false,
+      "shortID" : "LU7RX9",
+      "updatedAt" : "2026-11-17T08:00:00Z",
+      "values" : [
+        "8FA46FBB-5D84-4803-A813-05560056D532",
+        {
+          "text" : {
+            "_0" : "Home cuff BP 116\/74 mmHg; sleep latency unaffected when taken prior to 08:00."
+          }
+        },
+        "C34697B9-515B-46C9-9C8A-D774D33275FE",
+        {
+          "secret" : {
+            "_0" : {
+              "combinedCiphertextBase64" : "V5ec\/h8PHi+NQ5ADbbGQQij3dBN5+uByubeJkaLccvDmu3Sd8z1E3k+VjtVfCg==",
+              "keyIdentifier" : "curio.master.aes256.v1"
+            }
+          }
+        },
+        "B6C6F79F-28F4-4056-B13A-FC9CB4556E9B",
+        {
+          "timeInterval" : {
+            "_0" : 27900
+          }
+        },
+        "27F8DB9F-A4F4-41FE-8684-F83C4F5003A1",
+        {
+          "text" : {
+            "_0" : "Week 2 — Initial 20 mg Baseline & BP Log"
+          }
+        },
+        "5D586F41-7904-492B-A82F-61E1E0B68488",
+        {
+          "integer" : {
+            "_0" : 4
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "9D040004-1111-4444-8888-000000000004",
+      "createdAt" : "2026-11-14T07:50:00Z",
+      "id" : "E0CB47BD-C950-4084-9E79-9F2930CE617B",
+      "isFavorite" : false,
+      "shortID" : "AJSEJG",
+      "updatedAt" : "2026-11-14T07:50:00Z",
+      "values" : [
+        "FF4E0479-027F-438C-86B0-1EF9BA87E985",
+        {
+          "integer" : {
+            "_0" : 8
+          }
+        },
+        "F35AEA54-932F-415D-AD7C-5AC9C46A1AF4",
+        {
+          "text" : {
+            "_0" : "Woke with right-sided pulsatile pain after aged Gruyère and Cabernet; delayed dosing until waking prolonged relief latency."
+          }
+        },
+        "9A0B13B0-5734-448E-B9AE-B0E2197B65A9",
+        {
+          "text" : {
+            "_0" : "Nov 14, 2026 · 07:50 — Dinner Tyramine & Sulfite Flare"
+          }
+        },
+        "52D85516-CA33-4EBF-AB70-C72FC0CDC64F",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "B70CC447-6533-4D4B-9FA1-2D25B4974A89",
+        {
+          "decimal" : {
+            "_0" : 33.1
+          }
+        },
+        "64FA796A-1734-4BE1-8487-591EB1E54D95",
+        {
+          "multiSelect" : {
+            "_0" : [
+              "Nausea",
+              "Photophobia",
+              "Phonophobia"
+            ]
+          }
+        },
+        "AA7BDC02-4715-4DD4-952E-BA943534624D",
+        {
+          "decimal" : {
+            "_0" : 94.5
+          }
+        },
+        "378BE89A-71DA-432A-927A-73BED1C63134",
+        {
+          "select" : {
+            "_0" : "Unilateral Throb"
+          }
+        },
+        "6B3AD963-E566-4CF0-9905-01E1AFD4F6DD",
+        {
+          "documentRefs" : {
+            "_0" : [
+              "F1037F76-A24D-4D53-87A1-974028AEF07F",
+              "F88E56C4-C549-4348-8A0E-7B2967A00AF5"
+            ]
+          }
+        },
+        "3C719A94-42ED-4020-9C2D-2AA4CC1FFB3B",
+        {
+          "timeInterval" : {
+            "_0" : 7500
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "2A850008-1111-4444-8888-000000000008",
+      "createdAt" : "2026-11-12T08:00:00Z",
+      "id" : "E73B289A-12AB-446F-9EAD-3AE83B260601",
+      "isFavorite" : false,
+      "shortID" : "E6EVY3",
+      "updatedAt" : "2026-11-12T08:00:00Z",
+      "values" : [
+        "27F8DB9F-A4F4-41FE-8684-F83C4F5003A1",
+        {
+          "text" : {
+            "_0" : "Week 4 — Extended-Release 20 mg + Afternoon Electrolytes"
+          }
+        },
+        "8FA46FBB-5D84-4803-A813-05560056D532",
+        {
+          "text" : {
+            "_0" : "Good morning initiation; focus tapered around 14:45 during heavy architecture reviews."
+          }
+        },
+        "5D586F41-7904-492B-A82F-61E1E0B68488",
+        {
+          "integer" : {
+            "_0" : 4
+          }
+        },
+        "C34697B9-515B-46C9-9C8A-D774D33275FE",
+        {
+          "secret" : {
+            "_0" : {
+              "combinedCiphertextBase64" : "dYTVGJgdcfFEdSo5NGCTUtqiO5fHE5m1RDgH2Zddyg8+7d4rPzIeRdBXCKhrqQ==",
+              "keyIdentifier" : "curio.master.aes256.v1"
+            }
+          }
+        },
+        "B6C6F79F-28F4-4056-B13A-FC9CB4556E9B",
+        {
+          "timeInterval" : {
+            "_0" : 28800
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "9D040004-1111-4444-8888-000000000004",
+      "createdAt" : "2026-11-08T11:15:00Z",
+      "id" : "635F1466-5478-4F4B-A2BB-DB54C7A619FC",
+      "isFavorite" : false,
+      "shortID" : "RACUPZ",
+      "updatedAt" : "2026-11-08T11:15:00Z",
+      "values" : [
+        "3C719A94-42ED-4020-9C2D-2AA4CC1FFB3B",
+        {
+          "timeInterval" : {
+            "_0" : 3900
+          }
+        },
+        "AA7BDC02-4715-4DD4-952E-BA943534624D",
+        {
+          "decimal" : {
+            "_0" : 186
+          }
+        },
+        "64FA796A-1734-4BE1-8487-591EB1E54D95",
+        {
+          "multiSelect" : {
+            "_0" : [
+              "Neck Stiffness",
+              "Photophobia"
+            ]
+          }
+        },
+        "B70CC447-6533-4D4B-9FA1-2D25B4974A89",
+        {
+          "decimal" : {
+            "_0" : 39.7
+          }
+        },
+        "9A0B13B0-5734-448E-B9AE-B0E2197B65A9",
+        {
+          "text" : {
+            "_0" : "Nov 8, 2026 · 11:15 — Autumn Storm Barometric Dip"
+          }
+        },
+        "6B3AD963-E566-4CF0-9905-01E1AFD4F6DD",
+        {
+          "documentRefs" : {
+            "_0" : [
+              "0889AF47-BA23-45E9-89D7-963569F292B7"
+            ]
+          }
+        },
+        "F35AEA54-932F-415D-AD7C-5AC9C46A1AF4",
+        {
+          "text" : {
+            "_0" : "Rapid coastal low-pressure trough; CGRP gepant at neck-stiffness prodrome cleared headache within 65 minutes."
+          }
+        },
+        "378BE89A-71DA-432A-927A-73BED1C63134",
+        {
+          "select" : {
+            "_0" : "Barometric Pressure Drop"
+          }
+        },
+        "FF4E0479-027F-438C-86B0-1EF9BA87E985",
+        {
+          "integer" : {
+            "_0" : 6
+          }
+        },
+        "52D85516-CA33-4EBF-AB70-C72FC0CDC64F",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "2A850008-1111-4444-8888-000000000008",
+      "createdAt" : "2026-11-07T08:00:00Z",
+      "id" : "D988BCC6-686D-4697-93E4-80D02DDD1AB3",
+      "isFavorite" : false,
+      "shortID" : "GDHE57",
+      "updatedAt" : "2026-11-07T08:00:00Z",
+      "values" : [
+        "8FA46FBB-5D84-4803-A813-05560056D532",
+        {
+          "text" : {
+            "_0" : "Faster peak at +90m when fasted, but steeper 16:00 taper; clinician recommended pairing consistently with breakfast protein."
+          }
+        },
+        "27F8DB9F-A4F4-41FE-8684-F83C4F5003A1",
+        {
+          "text" : {
+            "_0" : "Week 5 — Extended-Release 30 mg (Fasted Trial)"
+          }
+        },
+        "5D586F41-7904-492B-A82F-61E1E0B68488",
+        {
+          "integer" : {
+            "_0" : 3
+          }
+        },
+        "B6C6F79F-28F4-4056-B13A-FC9CB4556E9B",
+        {
+          "timeInterval" : {
+            "_0" : 30600
+          }
+        },
+        "C34697B9-515B-46C9-9C8A-D774D33275FE",
+        {
+          "secret" : {
+            "_0" : {
+              "combinedCiphertextBase64" : "XZpWJ5M1Usycj6xhJM\/BIviSDV\/+nHoMlFBwt\/3hl+p5IdiokCA\/3K2\/wn8PVg==",
+              "keyIdentifier" : "curio.master.aes256.v1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "1E630006-1111-4444-8888-000000000006",
+      "createdAt" : "2026-11-04T08:00:00Z",
+      "id" : "30D2F174-8082-4DB6-9BA5-A4B7AB3817CB",
+      "isFavorite" : false,
+      "shortID" : "PXL69T",
+      "updatedAt" : "2026-11-04T08:00:00Z",
+      "values" : [
+        "B20934D7-0853-42CB-A19C-9A14F57B8140",
+        {
+          "secret" : {
+            "_0" : {
+              "combinedCiphertextBase64" : "fJjHrfATIl5BQBW9l1x+HThg6xqwdBxx2geG7X6moy+5EN9FO\/jtOMTPrWVh",
+              "keyIdentifier" : "curio.master.aes256.v1"
+            }
+          }
+        },
+        "FABE861C-C023-49D3-B0CE-985A8FA69146",
+        {
+          "integer" : {
+            "_0" : 30
+          }
+        },
+        "90A89A79-5340-4546-9E1A-5E714D73551A",
+        {
+          "text" : {
+            "_0" : "Magnesium Glycinate 400 mg + B2"
+          }
+        },
+        "BDB6D7F7-AE24-471A-A336-658FFB491554",
+        {
+          "text" : {
+            "_0" : "Evening prophylactic mitochondrial & cortical-spreading-depression buffer; safe daily."
+          }
+        },
+        "D675F223-89CC-4A42-B752-D9502944B654",
+        {
+          "select" : {
+            "_0" : "Neuro-Electrolyte"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "1E630006-1111-4444-8888-000000000006",
+      "createdAt" : "2026-11-03T08:00:00Z",
+      "id" : "F7A11084-FA11-411B-AEAB-094F7A2B9D0F",
+      "isFavorite" : false,
+      "shortID" : "BLEQ7Z",
+      "updatedAt" : "2026-11-03T08:00:00Z",
+      "values" : [
+        "D675F223-89CC-4A42-B752-D9502944B654",
+        {
+          "select" : {
+            "_0" : "Antiemetic Adjunct"
+          }
+        },
+        "B20934D7-0853-42CB-A19C-9A14F57B8140",
+        {
+          "secret" : {
+            "_0" : {
+              "combinedCiphertextBase64" : "ZoiPuLEPR0CVq4zGGL+wfXwW7fpx8TMMWDXWsrhNBIV55PYzxwz7MMyZBbziNw==",
+              "keyIdentifier" : "curio.master.aes256.v1"
+            }
+          }
+        },
+        "90A89A79-5340-4546-9E1A-5E714D73551A",
+        {
+          "text" : {
+            "_0" : "Ondansetron ODT 4 mg"
+          }
+        },
+        "FABE861C-C023-49D3-B0CE-985A8FA69146",
+        {
+          "integer" : {
+            "_0" : 10
+          }
+        },
+        "BDB6D7F7-AE24-471A-A336-658FFB491554",
+        {
+          "text" : {
+            "_0" : "Sublingual adjunct when gastric stasis or nausea accompanies high-severity unilateral episodes."
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "9D040004-1111-4444-8888-000000000004",
+      "createdAt" : "2026-11-02T15:10:00Z",
+      "id" : "102BFAB7-FB4C-440A-8B4E-2964D7AC36E5",
+      "isFavorite" : false,
+      "shortID" : "E5L73B",
+      "updatedAt" : "2026-11-02T15:10:00Z",
+      "values" : [
+        "FF4E0479-027F-438C-86B0-1EF9BA87E985",
+        {
+          "integer" : {
+            "_0" : 7
+          }
+        },
+        "6B3AD963-E566-4CF0-9905-01E1AFD4F6DD",
+        {
+          "documentRefs" : {
+            "_0" : [
+              "739C0982-FD70-453E-B535-E81152BCF468",
+              "75170D35-9586-445B-92A1-2651F54A32E3"
+            ]
+          }
+        },
+        "B70CC447-6533-4D4B-9FA1-2D25B4974A89",
+        {
+          "decimal" : {
+            "_0" : 35
+          }
+        },
+        "F35AEA54-932F-415D-AD7C-5AC9C46A1AF4",
+        {
+          "text" : {
+            "_0" : "4h 50m fragmented sleep prior night; needed 90m dark-room nap alongside acute rescue dose."
+          }
+        },
+        "AA7BDC02-4715-4DD4-952E-BA943534624D",
+        {
+          "decimal" : {
+            "_0" : 142
+          }
+        },
+        "378BE89A-71DA-432A-927A-73BED1C63134",
+        {
+          "select" : {
+            "_0" : "Sleep-Debt Flare"
+          }
+        },
+        "64FA796A-1734-4BE1-8487-591EB1E54D95",
+        {
+          "multiSelect" : {
+            "_0" : [
+              "Brain Fog",
+              "Neck Stiffness",
+              "Photophobia"
+            ]
+          }
+        },
+        "52D85516-CA33-4EBF-AB70-C72FC0CDC64F",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "3C719A94-42ED-4020-9C2D-2AA4CC1FFB3B",
+        {
+          "timeInterval" : {
+            "_0" : 6300
+          }
+        },
+        "9A0B13B0-5734-448E-B9AE-B0E2197B65A9",
+        {
+          "text" : {
+            "_0" : "Nov 2, 2026 · 15:10 — Red-Eye Sleep-Debt Episode"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "1E630006-1111-4444-8888-000000000006",
+      "createdAt" : "2026-11-02T08:00:00Z",
+      "id" : "0A4F4DB9-599E-4340-AE56-BD7594C8C730",
+      "isFavorite" : false,
+      "shortID" : "DC4NLY",
+      "updatedAt" : "2026-11-02T08:00:00Z",
+      "values" : [
+        "D675F223-89CC-4A42-B752-D9502944B654",
+        {
+          "select" : {
+            "_0" : "CGRP Gepant"
+          }
+        },
+        "BDB6D7F7-AE24-471A-A336-658FFB491554",
+        {
+          "text" : {
+            "_0" : "Zero-vasoconstriction CGRP receptor antagonist ideal for barometric prodromes without medication-overuse risk."
+          }
+        },
+        "B20934D7-0853-42CB-A19C-9A14F57B8140",
+        {
+          "secret" : {
+            "_0" : {
+              "combinedCiphertextBase64" : "msrptJCkRNKZJ605CV201yTdUiG39DCSh0mCq8R+vJJp1gRtVJx9nSW7Sd63FA==",
+              "keyIdentifier" : "curio.master.aes256.v1"
+            }
+          }
+        },
+        "FABE861C-C023-49D3-B0CE-985A8FA69146",
+        {
+          "integer" : {
+            "_0" : 10
+          }
+        },
+        "90A89A79-5340-4546-9E1A-5E714D73551A",
+        {
+          "text" : {
+            "_0" : "Ubrogepant 50 mg"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "2A850008-1111-4444-8888-000000000008",
+      "createdAt" : "2026-11-02T08:00:00Z",
+      "id" : "B2B10CFA-19D1-4143-B806-182C934BA585",
+      "isFavorite" : false,
+      "shortID" : "B8P73F",
+      "updatedAt" : "2026-11-02T08:00:00Z",
+      "values" : [
+        "27F8DB9F-A4F4-41FE-8684-F83C4F5003A1",
+        {
+          "text" : {
+            "_0" : "Week 6 — Extended-Release 30 mg + Protein Buffer"
+          }
+        },
+        "B6C6F79F-28F4-4056-B13A-FC9CB4556E9B",
+        {
+          "timeInterval" : {
+            "_0" : 34200
+          }
+        },
+        "C34697B9-515B-46C9-9C8A-D774D33275FE",
+        {
+          "secret" : {
+            "_0" : {
+              "combinedCiphertextBase64" : "+h0Hb2s7NHiz26TcQBT3RV3VhIQdsD5S7HohjjqPmQ\/oP5xl07px+qeQAJCqCg==",
+              "keyIdentifier" : "curio.master.aes256.v1"
+            }
+          }
+        },
+        "8FA46FBB-5D84-4803-A813-05560056D532",
+        {
+          "text" : {
+            "_0" : "Taking with 30g protein at 07:15 smoothed onset curve and eliminated 16:30 rebound irritability; resting HR unchanged at 49 bpm."
+          }
+        },
+        "5D586F41-7904-492B-A82F-61E1E0B68488",
+        {
+          "integer" : {
+            "_0" : 5
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "1E630006-1111-4444-8888-000000000006",
+      "createdAt" : "2026-11-01T08:00:00Z",
+      "id" : "1B2B5BD1-2C28-436B-9765-FFA09F0AD001",
+      "isFavorite" : false,
+      "shortID" : "D5AZEZ",
+      "updatedAt" : "2026-11-01T08:00:00Z",
+      "values" : [
+        "B20934D7-0853-42CB-A19C-9A14F57B8140",
+        {
+          "secret" : {
+            "_0" : {
+              "combinedCiphertextBase64" : "+sZ0GmEKtPiosjJQrNA5anllTDJ0WrDJ2WxjDLLV\/9WymoBCk6rQy5VDSd7\/",
+              "keyIdentifier" : "curio.master.aes256.v1"
+            }
+          }
+        },
+        "90A89A79-5340-4546-9E1A-5E714D73551A",
+        {
+          "text" : {
+            "_0" : "Rizatriptan ODT 10 mg"
+          }
+        },
+        "BDB6D7F7-AE24-471A-A336-658FFB491554",
+        {
+          "text" : {
+            "_0" : "Dissolve on tongue at first sign of visual aura or unilateral throb; max 2 doses\/24h, cap at 8 days\/month to prevent rebound."
+          }
+        },
+        "FABE861C-C023-49D3-B0CE-985A8FA69146",
+        {
+          "integer" : {
+            "_0" : 8
+          }
+        },
+        "D675F223-89CC-4A42-B752-D9502944B654",
+        {
+          "select" : {
+            "_0" : "5-HT1B\/1D Triptan"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "9D040004-1111-4444-8888-000000000004",
+      "createdAt" : "2026-10-26T13:30:00Z",
+      "id" : "4CB5A078-1A80-4FDA-B1AE-9AEC4F9272E6",
+      "isFavorite" : false,
+      "shortID" : "RRM3TY",
+      "updatedAt" : "2026-10-26T13:30:00Z",
+      "values" : [
+        "64FA796A-1734-4BE1-8487-591EB1E54D95",
+        {
+          "multiSelect" : {
+            "_0" : [
+              "Nausea",
+              "Brain Fog"
+            ]
+          }
+        },
+        "378BE89A-71DA-432A-927A-73BED1C63134",
+        {
+          "select" : {
+            "_0" : "Vestibular"
+          }
+        },
+        "9A0B13B0-5734-448E-B9AE-B0E2197B65A9",
+        {
+          "text" : {
+            "_0" : "Oct 26, 2026 · 13:30 — Vestibular Motion Sensitivity"
+          }
+        },
+        "F35AEA54-932F-415D-AD7C-5AC9C46A1AF4",
+        {
+          "text" : {
+            "_0" : "Mild disequilibrium after prolonged dual-monitor scrolling on 5.5h sleep; ginger + vestibular gaze stabilization resolved symptoms."
+          }
+        },
+        "FF4E0479-027F-438C-86B0-1EF9BA87E985",
+        {
+          "integer" : {
+            "_0" : 5
+          }
+        },
+        "6B3AD963-E566-4CF0-9905-01E1AFD4F6DD",
+        {
+          "documentRefs" : {
+            "_0" : [
+              "A867B688-55AE-48C1-B4B8-549B04F6089B",
+              "739C0982-FD70-453E-B535-E81152BCF468"
+            ]
+          }
+        },
+        "52D85516-CA33-4EBF-AB70-C72FC0CDC64F",
+        {
+          "boolean" : {
+            "_0" : false
+          }
+        },
+        "AA7BDC02-4715-4DD4-952E-BA943534624D",
+        {
+          "decimal" : {
+            "_0" : 210.5
+          }
+        },
+        "B70CC447-6533-4D4B-9FA1-2D25B4974A89",
+        {
+          "decimal" : {
+            "_0" : 42.8
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "9D040004-1111-4444-8888-000000000004",
+      "createdAt" : "2026-10-19T17:45:00Z",
+      "id" : "B38A0C4E-D61C-44C8-BE6A-E7133A9DD481",
+      "isFavorite" : false,
+      "shortID" : "EQEARJ",
+      "updatedAt" : "2026-10-19T17:45:00Z",
+      "values" : [
+        "6B3AD963-E566-4CF0-9905-01E1AFD4F6DD",
+        {
+          "documentRefs" : {
+            "_0" : [
+              "0889AF47-BA23-45E9-89D7-963569F292B7"
+            ]
+          }
+        },
+        "3C719A94-42ED-4020-9C2D-2AA4CC1FFB3B",
+        {
+          "timeInterval" : {
+            "_0" : 4500
+          }
+        },
+        "B70CC447-6533-4D4B-9FA1-2D25B4974A89",
+        {
+          "decimal" : {
+            "_0" : 37.9
+          }
+        },
+        "52D85516-CA33-4EBF-AB70-C72FC0CDC64F",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        },
+        "64FA796A-1734-4BE1-8487-591EB1E54D95",
+        {
+          "multiSelect" : {
+            "_0" : [
+              "Photophobia",
+              "Neck Stiffness"
+            ]
+          }
+        },
+        "F35AEA54-932F-415D-AD7C-5AC9C46A1AF4",
+        {
+          "text" : {
+            "_0" : "Dosed immediately when occipital tightness started; full functional recovery before dinner."
+          }
+        },
+        "FF4E0479-027F-438C-86B0-1EF9BA87E985",
+        {
+          "integer" : {
+            "_0" : 6
+          }
+        },
+        "9A0B13B0-5734-448E-B9AE-B0E2197B65A9",
+        {
+          "text" : {
+            "_0" : "Oct 19, 2026 · 17:45 — Atmospheric Ridge Collapse"
+          }
+        },
+        "AA7BDC02-4715-4DD4-952E-BA943534624D",
+        {
+          "decimal" : {
+            "_0" : 264
+          }
+        },
+        "378BE89A-71DA-432A-927A-73BED1C63134",
+        {
+          "select" : {
+            "_0" : "Barometric Pressure Drop"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "4B770005-1111-4444-8888-000000000005",
+      "createdAt" : "2026-10-15T10:00:00Z",
+      "id" : "F88E56C4-C549-4348-8A0E-7B2967A00AF5",
+      "isFavorite" : false,
+      "shortID" : "DS3KW5",
+      "updatedAt" : "2026-10-15T10:00:00Z",
+      "values" : [
+        "F18687AE-F8CB-40F8-A157-E7451473283B",
+        {
+          "text" : {
+            "_0" : "Red Wine Sulfites"
+          }
+        },
+        "DCEF22C1-ED22-4AE4-8E01-59765233A91A",
+        {
+          "select" : {
+            "_0" : "Dietary \/ Biogenic Amine"
+          }
+        },
+        "D7F8FEFA-090A-4E29-B8C8-47F29880223C",
+        {
+          "text" : {
+            "_0" : "≥1 glass tannic red wine within 3 hours of bedtime"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "4B770005-1111-4444-8888-000000000005",
+      "createdAt" : "2026-10-14T10:00:00Z",
+      "id" : "F1037F76-A24D-4D53-87A1-974028AEF07F",
+      "isFavorite" : false,
+      "shortID" : "PR44U4",
+      "updatedAt" : "2026-10-14T10:00:00Z",
+      "values" : [
+        "DCEF22C1-ED22-4AE4-8E01-59765233A91A",
+        {
+          "select" : {
+            "_0" : "Dietary \/ Biogenic Amine"
+          }
+        },
+        "F18687AE-F8CB-40F8-A157-E7451473283B",
+        {
+          "text" : {
+            "_0" : "Aged Cheese \/ Tyramine"
+          }
+        },
+        "D7F8FEFA-090A-4E29-B8C8-47F29880223C",
+        {
+          "text" : {
+            "_0" : "Aged Parmigiano, Gruyère, or cured charcuterie at dinner"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "4B770005-1111-4444-8888-000000000005",
+      "createdAt" : "2026-10-13T10:00:00Z",
+      "id" : "75170D35-9586-445B-92A1-2651F54A32E3",
+      "isFavorite" : false,
+      "shortID" : "EBLSBT",
+      "updatedAt" : "2026-10-13T10:00:00Z",
+      "values" : [
+        "DCEF22C1-ED22-4AE4-8E01-59765233A91A",
+        {
+          "select" : {
+            "_0" : "Hydration & Electrolytes"
+          }
+        },
+        "F18687AE-F8CB-40F8-A157-E7451473283B",
+        {
+          "text" : {
+            "_0" : "Dehydration"
+          }
+        },
+        "D7F8FEFA-090A-4E29-B8C8-47F29880223C",
+        {
+          "text" : {
+            "_0" : "<4 cups fluid before 14:00 or post-travel sodium deficit"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "4B770005-1111-4444-8888-000000000005",
+      "createdAt" : "2026-10-12T10:00:00Z",
+      "id" : "A867B688-55AE-48C1-B4B8-549B04F6089B",
+      "isFavorite" : false,
+      "shortID" : "JSZ2XB",
+      "updatedAt" : "2026-10-12T10:00:00Z",
+      "values" : [
+        "D7F8FEFA-090A-4E29-B8C8-47F29880223C",
+        {
+          "text" : {
+            "_0" : ">90 min unshielded 4000K overhead office\/airport lighting"
+          }
+        },
+        "DCEF22C1-ED22-4AE4-8E01-59765233A91A",
+        {
+          "select" : {
+            "_0" : "Sensory \/ Glare"
+          }
+        },
+        "F18687AE-F8CB-40F8-A157-E7451473283B",
+        {
+          "text" : {
+            "_0" : "Bright Fluorescent Glare"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "9D040004-1111-4444-8888-000000000004",
+      "createdAt" : "2026-10-11T20:15:00Z",
+      "id" : "AAB143A0-C226-4379-874A-A92B683C4DFE",
+      "isFavorite" : false,
+      "shortID" : "DMGKNE",
+      "updatedAt" : "2026-10-11T20:15:00Z",
+      "values" : [
+        "F35AEA54-932F-415D-AD7C-5AC9C46A1AF4",
+        {
+          "text" : {
+            "_0" : "Confirmed aged Parmigiano sensitivity when paired with dehydration after long afternoon run."
+          }
+        },
+        "3C719A94-42ED-4020-9C2D-2AA4CC1FFB3B",
+        {
+          "timeInterval" : {
+            "_0" : 5100
+          }
+        },
+        "9A0B13B0-5734-448E-B9AE-B0E2197B65A9",
+        {
+          "text" : {
+            "_0" : "Oct 11, 2026 · 20:15 — Evening Tyramine Trigger"
+          }
+        },
+        "AA7BDC02-4715-4DD4-952E-BA943534624D",
+        {
+          "decimal" : {
+            "_0" : 88
+          }
+        },
+        "B70CC447-6533-4D4B-9FA1-2D25B4974A89",
+        {
+          "decimal" : {
+            "_0" : 40.5
+          }
+        },
+        "378BE89A-71DA-432A-927A-73BED1C63134",
+        {
+          "select" : {
+            "_0" : "Unilateral Throb"
+          }
+        },
+        "FF4E0479-027F-438C-86B0-1EF9BA87E985",
+        {
+          "integer" : {
+            "_0" : 6
+          }
+        },
+        "64FA796A-1734-4BE1-8487-591EB1E54D95",
+        {
+          "multiSelect" : {
+            "_0" : [
+              "Photophobia",
+              "Nausea"
+            ]
+          }
+        },
+        "6B3AD963-E566-4CF0-9905-01E1AFD4F6DD",
+        {
+          "documentRefs" : {
+            "_0" : [
+              "F1037F76-A24D-4D53-87A1-974028AEF07F"
+            ]
+          }
+        },
+        "52D85516-CA33-4EBF-AB70-C72FC0CDC64F",
+        {
+          "boolean" : {
+            "_0" : true
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "4B770005-1111-4444-8888-000000000005",
+      "createdAt" : "2026-10-11T10:00:00Z",
+      "id" : "739C0982-FD70-453E-B535-E81152BCF468",
+      "isFavorite" : false,
+      "shortID" : "FMBUAK",
+      "updatedAt" : "2026-10-11T10:00:00Z",
+      "values" : [
+        "D7F8FEFA-090A-4E29-B8C8-47F29880223C",
+        {
+          "text" : {
+            "_0" : "Prior sleep duration under 6h 00m or delayed circadian wake"
+          }
+        },
+        "F18687AE-F8CB-40F8-A157-E7451473283B",
+        {
+          "text" : {
+            "_0" : "<6h Sleep Debt"
+          }
+        },
+        "DCEF22C1-ED22-4AE4-8E01-59765233A91A",
+        {
+          "select" : {
+            "_0" : "Sleep & Circadian"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "4B770005-1111-4444-8888-000000000005",
+      "createdAt" : "2026-10-10T10:00:00Z",
+      "id" : "0889AF47-BA23-45E9-89D7-963569F292B7",
+      "isFavorite" : false,
+      "shortID" : "FR6XFA",
+      "updatedAt" : "2026-10-10T10:00:00Z",
+      "values" : [
+        "F18687AE-F8CB-40F8-A157-E7451473283B",
+        {
+          "text" : {
+            "_0" : "Barometric Drop >6 hPa"
+          }
+        },
+        "D7F8FEFA-090A-4E29-B8C8-47F29880223C",
+        {
+          "text" : {
+            "_0" : "Rapid ≥6 hPa sea-level pressure fall within 12 hours"
+          }
+        },
+        "DCEF22C1-ED22-4AE4-8E01-59765233A91A",
+        {
+          "select" : {
+            "_0" : "Barometric \/ Weather"
+          }
+        }
+      ]
+    },
+    {
+      "collectionID" : "9D040004-1111-4444-8888-000000000004",
+      "createdAt" : "2026-10-04T10:25:00Z",
+      "id" : "DCE52ABD-C77A-4C8A-8E6E-2C4747A503A7",
+      "isFavorite" : false,
+      "shortID" : "NFD9FT",
+      "updatedAt" : "2026-10-04T10:25:00Z",
+      "values" : [
+        "6B3AD963-E566-4CF0-9905-01E1AFD4F6DD",
+        {
+          "documentRefs" : {
+            "_0" : [
+              "A867B688-55AE-48C1-B4B8-549B04F6089B"
+            ]
+          }
+        },
+        "B70CC447-6533-4D4B-9FA1-2D25B4974A89",
+        {
+          "decimal" : {
+            "_0" : 48.1
+          }
+        },
+        "378BE89A-71DA-432A-927A-73BED1C63134",
+        {
+          "select" : {
+            "_0" : "Visual Aura"
+          }
+        },
+        "AA7BDC02-4715-4DD4-952E-BA943534624D",
+        {
+          "decimal" : {
+            "_0" : 105
+          }
+        },
+        "64FA796A-1734-4BE1-8487-591EB1E54D95",
+        {
+          "multiSelect" : {
+            "_0" : [
+              "Photophobia",
+              "Brain Fog"
+            ]
+          }
+        },
+        "FF4E0479-027F-438C-86B0-1EF9BA87E985",
+        {
+          "integer" : {
+            "_0" : 4
+          }
+        },
+        "9A0B13B0-5734-448E-B9AE-B0E2197B65A9",
+        {
+          "text" : {
+            "_0" : "Oct 4, 2026 · 10:25 — Fluorescent Studio Glare Aura"
+          }
+        },
+        "F35AEA54-932F-415D-AD7C-5AC9C46A1AF4",
+        {
+          "text" : {
+            "_0" : "Switched to FL-41 rose-tinted lenses + magnesium glycinate; aura faded in 18 minutes with minimal headache."
+          }
+        },
+        "52D85516-CA33-4EBF-AB70-C72FC0CDC64F",
+        {
+          "boolean" : {
+            "_0" : false
+          }
+        }
+      ]
+    }
+  ],
+  "exportedAt" : "2026-12-04T21:57:10Z",
+  "fields" : [
+    {
+      "collectionID" : "9D040004-1111-4444-8888-000000000004",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sectionDescription" : "Local-only episode onset, peak VAS pain severity, phenotype classification, and sensory aura tags.",
+        "sectionTitle" : "Episode & Clinical Phenotype",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "9A0B13B0-5734-448E-B9AE-B0E2197B65A9",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : true,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "text",
+      "name" : "Episode Timestamp",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 0
+    },
+    {
+      "collectionID" : "9D040004-1111-4444-8888-000000000004",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "footerSummary" : "average",
+      "id" : "FF4E0479-027F-438C-86B0-1EF9BA87E985",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : true,
+      "kind" : "integer",
+      "name" : "Peak Severity (1–10)",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 1
+    },
+    {
+      "collectionID" : "9D040004-1111-4444-8888-000000000004",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sharedPicklistID" : "5E0FAFC1-F436-4C71-A2DC-E1C936A9A618",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "378BE89A-71DA-432A-927A-73BED1C63134",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "select",
+      "name" : "Primary Phenotype",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 2
+    },
+    {
+      "collectionID" : "9D040004-1111-4444-8888-000000000004",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sharedPicklistID" : "10B28ADC-3775-4877-9D19-BA679B50C980",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "64FA796A-1734-4BE1-8487-591EB1E54D95",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "multiSelect",
+      "name" : "Symptoms",
+      "showInCard" : true,
+      "showInTable" : false,
+      "sortOrder" : 3
+    },
+    {
+      "collectionID" : "9D040004-1111-4444-8888-000000000004",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sectionDescription" : "Autonomic HRV and barometric altimeter elevation stamped at onset, linked to Suspected Triggers.",
+        "sectionTitle" : "Watch Sensor Stamp & Suspected Triggers",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "footerSummary" : "average",
+      "id" : "B70CC447-6533-4D4B-9FA1-2D25B4974A89",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "decimal",
+      "name" : "Stamped HRV (ms)",
+      "showInCard" : true,
+      "showInTable" : false,
+      "sortOrder" : 4
+    },
+    {
+      "collectionID" : "9D040004-1111-4444-8888-000000000004",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "footerSummary" : "average",
+      "id" : "AA7BDC02-4715-4DD4-952E-BA943534624D",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "decimal",
+      "name" : "Barometric Elevation (m)",
+      "showInCard" : true,
+      "showInTable" : false,
+      "sortOrder" : 5
+    },
+    {
+      "collectionID" : "9D040004-1111-4444-8888-000000000004",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true,
+        "targetCollectionID" : "4B770005-1111-4444-8888-000000000005"
+      },
+      "id" : "6B3AD963-E566-4CF0-9905-01E1AFD4F6DD",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "documents",
+      "name" : "Linked Triggers",
+      "showInCard" : true,
+      "showInTable" : false,
+      "sortOrder" : 6
+    },
+    {
+      "collectionID" : "9D040004-1111-4444-8888-000000000004",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sectionDescription" : "Conditional rescue tracking — Relief Latency appears only when Took Rescue Med is checked.",
+        "sectionTitle" : "Acute Rescue & Relief Latency",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "footerSummary" : "percentTrue",
+      "id" : "52D85516-CA33-4EBF-AB70-C72FC0CDC64F",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "checkbox",
+      "name" : "Took Rescue Med",
+      "showInCard" : true,
+      "showInTable" : false,
+      "sortOrder" : 7
+    },
+    {
+      "collectionID" : "9D040004-1111-4444-8888-000000000004",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "conditionalVisibility" : {
+          "clauses" : [
+            {
+              "comparisonValue" : "",
+              "id" : "980F2D05-1D58-4F4D-921D-2DC369B71D32",
+              "op" : "isTrue",
+              "sourceFieldID" : "52D85516-CA33-4EBF-AB70-C72FC0CDC64F"
+            }
+          ],
+          "formulaCondition" : "",
+          "isEnabled" : true,
+          "matchLogic" : "all",
+          "mode" : "rules"
+        },
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "footerSummary" : "average",
+      "id" : "3C719A94-42ED-4020-9C2D-2AA4CC1FFB3B",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "timeInterval",
+      "name" : "Relief Latency",
+      "showInCard" : true,
+      "showInTable" : false,
+      "sortOrder" : 8
+    },
+    {
+      "collectionID" : "9D040004-1111-4444-8888-000000000004",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "formulaExpression" : "IF(NOT({Took Rescue Med}), \"Rest & Hydration Only\", IF({Relief Latency} <= 5400, \"Fast Relief (<90m)\", \"Slow \/ Partial Relief\"))",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "5CF9DDB1-01A9-46C2-A77E-14C10F99EC16",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "formula",
+      "name" : "Relief Outcome",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 9
+    },
+    {
+      "collectionID" : "9D040004-1111-4444-8888-000000000004",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "F35AEA54-932F-415D-AD7C-5AC9C46A1AF4",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "multilineText",
+      "name" : "Prodrome & Recovery Notes",
+      "showInCard" : true,
+      "showInTable" : false,
+      "sortOrder" : 10
+    },
+    {
+      "collectionID" : "1E630006-1111-4444-8888-000000000006",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "90A89A79-5340-4546-9E1A-5E714D73551A",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : true,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "text",
+      "name" : "Medication & Dose",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 0
+    },
+    {
+      "collectionID" : "1E630006-1111-4444-8888-000000000006",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+          {
+            "colorHex" : "#DC2626",
+            "id" : "A2DF7CDC-F89F-4E39-B49E-850B71975C76",
+            "name" : "5-HT1B\/1D Triptan",
+            "sortOrder" : 0
+          },
+          {
+            "colorHex" : "#7C3AED",
+            "id" : "0E9BB101-DB27-4558-8B1E-25600DFD55EA",
+            "name" : "CGRP Gepant",
+            "sortOrder" : 1
+          },
+          {
+            "colorHex" : "#0284C7",
+            "id" : "0C369402-D93F-40CC-AFF5-578859F51263",
+            "name" : "Antiemetic Adjunct",
+            "sortOrder" : 2
+          },
+          {
+            "colorHex" : "#059669",
+            "id" : "439051C2-A078-4330-A3EA-5A08D6BEE80E",
+            "name" : "Neuro-Electrolyte",
+            "sortOrder" : 3
+          }
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "D675F223-89CC-4A42-B752-D9502944B654",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : true,
+      "kind" : "select",
+      "name" : "Class",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 1
+    },
+    {
+      "collectionID" : "1E630006-1111-4444-8888-000000000006",
+      "configuration" : {
+        "addDividerAfter" : true,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "FABE861C-C023-49D3-B0CE-985A8FA69146",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "integer",
+      "name" : "Monthly Doses Cap",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 2
+    },
+    {
+      "collectionID" : "1E630006-1111-4444-8888-000000000006",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "B20934D7-0853-42CB-A19C-9A14F57B8140",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "secret",
+      "name" : "Pharmacy Rx Reference",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 3
+    },
+    {
+      "collectionID" : "1E630006-1111-4444-8888-000000000006",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "BDB6D7F7-AE24-471A-A336-658FFB491554",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "multilineText",
+      "name" : "Neurologist Dosing Protocol",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 4
+    },
+    {
+      "collectionID" : "8A410001-1111-4444-8888-000000000001",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sectionDescription" : "Sampled upon waking from Apple Watch Ultra 2 optical & wrist temperature sensors.",
+        "sectionTitle" : "Morning HealthKit Snapshot",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "CB84A639-5AAA-4CC7-A40C-7D0DFF67E677",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : true,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "text",
+      "name" : "Log Label",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 0
+    },
+    {
+      "collectionID" : "8A410001-1111-4444-8888-000000000001",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "84DECAAB-702D-4BAE-BF19-87B0433BAC08",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "date",
+      "name" : "Date",
+      "showInCard" : true,
+      "showInTable" : false,
+      "sortOrder" : 1
+    },
+    {
+      "collectionID" : "8A410001-1111-4444-8888-000000000001",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sharedPicklistID" : "CED0A183-A4DD-46CC-A6A8-B30FEB75D35B",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "E5EDDF19-74EC-4DAC-A436-FEA24F36A8AD",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : true,
+      "kind" : "select",
+      "name" : "Autonomic Zone",
+      "showInCard" : true,
+      "showInTable" : false,
+      "sortOrder" : 2
+    },
+    {
+      "collectionID" : "8A410001-1111-4444-8888-000000000001",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sectionDescription" : "Overnight Heart Rate Variability (SDNN), minimum resting HR, and restorative sleep duration.",
+        "sectionTitle" : "Autonomic & Sleep Recovery",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "footerSummary" : "average",
+      "id" : "BC5F16AD-E573-4C9C-BA7A-BAD10A384F40",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "decimal",
+      "name" : "HRV (SDNN ms)",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 3
+    },
+    {
+      "collectionID" : "8A410001-1111-4444-8888-000000000001",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "footerSummary" : "average",
+      "id" : "AE733AAB-CDD9-4B9C-93A4-09694824E707",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "integer",
+      "name" : "Resting HR (bpm)",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 4
+    },
+    {
+      "collectionID" : "8A410001-1111-4444-8888-000000000001",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "footerSummary" : "average",
+      "id" : "52BD4516-8955-4251-93C3-C3122CDC46EC",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "timeInterval",
+      "name" : "Prior Sleep",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 5
+    },
+    {
+      "collectionID" : "8A410001-1111-4444-8888-000000000001",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "formulaExpression" : "IF(AND({HRV (SDNN ms)} >= 60, {Prior Sleep} >= 25200), \"Green — Push Heavy Top Set\", IF({HRV (SDNN ms)} >= 44, \"Yellow — Moderate Hypertrophy\", \"Orange — Mobility & Rehab Only\"))",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sectionDescription" : "Live readiness formula combining HRV threshold (≥60 ms) and sleep floor (≥7h) with daily step & energy output.",
+        "sectionTitle" : "Daily Load & Prescription",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "E3AAFB02-92FC-461B-BE60-90B51A2C3E8D",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "formula",
+      "name" : "Training Prescription",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 6
+    },
+    {
+      "collectionID" : "8A410001-1111-4444-8888-000000000001",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "footerSummary" : "average",
+      "id" : "6A73C83F-A30E-45A2-8697-54D023C82CE4",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "integer",
+      "name" : "Cumulative Steps",
+      "showInCard" : true,
+      "showInTable" : false,
+      "sortOrder" : 7
+    },
+    {
+      "collectionID" : "8A410001-1111-4444-8888-000000000001",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "footerSummary" : "average",
+      "id" : "87228390-7809-442F-B0FB-26A5769E245F",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "decimal",
+      "name" : "Active Energy (kcal)",
+      "showInCard" : true,
+      "showInTable" : false,
+      "sortOrder" : 8
+    },
+    {
+      "collectionID" : "8A410001-1111-4444-8888-000000000001",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "E4E24441-4B9E-473F-9055-9044A77D11ED",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "multilineText",
+      "name" : "Sensor & Recovery Notes",
+      "showInCard" : true,
+      "showInTable" : false,
+      "sortOrder" : 9
+    },
+    {
+      "collectionID" : "3F920002-1111-4444-8888-000000000002",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sectionDescription" : "Cross-links the morning's Apple Watch readiness check and primary lift from the PR Library.",
+        "sectionTitle" : "Session Context & Linked Readiness",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "2946E168-D7A3-4CDF-B718-FD525F979E92",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : true,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "text",
+      "name" : "Session Title",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 0
+    },
+    {
+      "collectionID" : "3F920002-1111-4444-8888-000000000002",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "33C55157-8313-4462-9AB4-A321D3D4A278",
+      "isCoverImage" : true,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "image",
+      "name" : "Movement Reference",
+      "showInCard" : true,
+      "showInTable" : false,
+      "sortOrder" : 1
+    },
+    {
+      "collectionID" : "3F920002-1111-4444-8888-000000000002",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true,
+        "targetCollectionID" : "8A410001-1111-4444-8888-000000000001"
+      },
+      "id" : "EA6CBCF9-7B73-46F7-A964-4E89CFB3390C",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "documentReference",
+      "name" : "Readiness Day",
+      "showInCard" : true,
+      "showInTable" : false,
+      "sortOrder" : 2
+    },
+    {
+      "collectionID" : "3F920002-1111-4444-8888-000000000002",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true,
+        "targetCollectionID" : "5C180003-1111-4444-8888-000000000003"
+      },
+      "id" : "D31DDBCD-65FF-4285-8F65-6AEDBCB7D5C9",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "documentReference",
+      "name" : "Primary Movement",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 3
+    },
+    {
+      "collectionID" : "3F920002-1111-4444-8888-000000000002",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "formulaExpression" : "{Readiness Day.Training Prescription}",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "EA18BCDA-AEA8-4954-931E-74A4CF6D4B7E",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "formula",
+      "name" : "Morning Readiness Gate",
+      "showInCard" : true,
+      "showInTable" : false,
+      "sortOrder" : 4
+    },
+    {
+      "collectionID" : "3F920002-1111-4444-8888-000000000002",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupItemKind" : "text",
+        "groupItemLabel" : "Set",
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sectionDescription" : "Dynamic set-by-set load, reps, and RPE progression feeding the PR Library maximum rollup.",
+        "sectionTitle" : "Working Sets & Top Load",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "A3868A5F-457A-46EC-AF87-9D130CA8AFA1",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "group",
+      "name" : "Working Sets",
+      "showInCard" : true,
+      "showInTable" : false,
+      "sortOrder" : 5
+    },
+    {
+      "collectionID" : "3F920002-1111-4444-8888-000000000002",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "footerSummary" : "maximum",
+      "id" : "5D6EAA2D-A002-4A1E-A2F8-5EE542F1B79D",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "decimal",
+      "name" : "Top Set Weight",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 6
+    },
+    {
+      "collectionID" : "3F920002-1111-4444-8888-000000000002",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sectionDescription" : "Active training time and post-session tendon\/joint pain score (0–10 VAS).",
+        "sectionTitle" : "Duration & Joint Tolerance",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "footerSummary" : "average",
+      "id" : "52242926-0C20-4F16-875B-A916FBBB7155",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "timeInterval",
+      "name" : "Session Duration",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 7
+    },
+    {
+      "collectionID" : "3F920002-1111-4444-8888-000000000002",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "footerSummary" : "average",
+      "id" : "E8144EA4-9129-4780-9C83-98CAA4CFD62E",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "integer",
+      "name" : "Joint Pain (0–10)",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 8
+    },
+    {
+      "collectionID" : "4B770005-1111-4444-8888-000000000005",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "F18687AE-F8CB-40F8-A157-E7451473283B",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : true,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "text",
+      "name" : "Trigger Name",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 0
+    },
+    {
+      "collectionID" : "4B770005-1111-4444-8888-000000000005",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+          {
+            "colorHex" : "#2563EB",
+            "id" : "5F9AA3CD-92F7-4C34-800A-0595300FBF87",
+            "name" : "Barometric \/ Weather",
+            "sortOrder" : 0
+          },
+          {
+            "colorHex" : "#7C3AED",
+            "id" : "C057F691-6B71-423B-B2F6-6BEF4E9F27E1",
+            "name" : "Sleep & Circadian",
+            "sortOrder" : 1
+          },
+          {
+            "colorHex" : "#D97706",
+            "id" : "C6FF0ACD-6701-4E63-A8BB-8EBFCE9715BB",
+            "name" : "Dietary \/ Biogenic Amine",
+            "sortOrder" : 2
+          },
+          {
+            "colorHex" : "#EC4899",
+            "id" : "8C137157-7A5B-4E77-9709-16D466488782",
+            "name" : "Sensory \/ Glare",
+            "sortOrder" : 3
+          },
+          {
+            "colorHex" : "#0D9488",
+            "id" : "613AE66B-F37A-4867-89D0-8C58CA164734",
+            "name" : "Hydration & Electrolytes",
+            "sortOrder" : 4
+          }
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "DCEF22C1-ED22-4AE4-8E01-59765233A91A",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : true,
+      "kind" : "select",
+      "name" : "Exposure Category",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 1
+    },
+    {
+      "collectionID" : "4B770005-1111-4444-8888-000000000005",
+      "configuration" : {
+        "addDividerAfter" : true,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "D7F8FEFA-090A-4E29-B8C8-47F29880223C",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "text",
+      "name" : "Observed Threshold",
+      "showInCard" : true,
+      "showInTable" : false,
+      "sortOrder" : 2
+    },
+    {
+      "collectionID" : "4B770005-1111-4444-8888-000000000005",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "inverseSourceCollectionID" : "9D040004-1111-4444-8888-000000000004",
+        "inverseSourceFieldID" : "6B3AD963-E566-4CF0-9905-01E1AFD4F6DD",
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "CAC83DF2-CE19-414D-9E3E-822F240482EF",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "inverseRelationship",
+      "name" : "Linked Episodes",
+      "showInCard" : true,
+      "showInTable" : false,
+      "sortOrder" : 3
+    },
+    {
+      "collectionID" : "4B770005-1111-4444-8888-000000000005",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "formulaExpression" : "LINK_COUNT({Linked Episodes})",
+        "formulaFormat" : "integer",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "footerSummary" : "sum",
+      "id" : "E3C3FBFE-72C7-4CC7-A3B9-CBFD973C658C",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "formula",
+      "name" : "Episode Count",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 4
+    },
+    {
+      "collectionID" : "5C180003-1111-4444-8888-000000000003",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sectionDescription" : "Reference equipment photography, joint focus, and prescribed eccentric\/isometric tempo.",
+        "sectionTitle" : "Movement & Biomechanics",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "90B92E82-9465-4B99-922D-6154C3B9932E",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : true,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "text",
+      "name" : "Movement Name",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 0
+    },
+    {
+      "collectionID" : "5C180003-1111-4444-8888-000000000003",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "FB8A3E17-A86E-4B4E-BB22-CBABDCD83B67",
+      "isCoverImage" : true,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "image",
+      "name" : "Equipment Photo",
+      "showInCard" : true,
+      "showInTable" : false,
+      "sortOrder" : 1
+    },
+    {
+      "collectionID" : "5C180003-1111-4444-8888-000000000003",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sharedPicklistID" : "D5D65A17-F7CB-47E8-82AC-B41BC26DC6C8",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "A3133047-E7C8-4E7F-82E7-AABD1C98C0D6",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : true,
+      "kind" : "select",
+      "name" : "Muscle \/ Joint Focus",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 2
+    },
+    {
+      "collectionID" : "5C180003-1111-4444-8888-000000000003",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "3FD2AED7-3BFC-4C34-AE52-95985DCA270C",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "text",
+      "name" : "Target Hold \/ Tempo",
+      "showInCard" : true,
+      "showInTable" : false,
+      "sortOrder" : 3
+    },
+    {
+      "collectionID" : "5C180003-1111-4444-8888-000000000003",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "inverseSourceCollectionID" : "3F920002-1111-4444-8888-000000000002",
+        "inverseSourceFieldID" : "D31DDBCD-65FF-4285-8F65-6AEDBCB7D5C9",
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sectionDescription" : "Automatic backlinks from Strength & Rehab Sessions plus live .maximum rollup of Top Set Weight.",
+        "sectionTitle" : "Session History & All-Time PR Rollup",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "52ECBFBC-6794-465D-ABFB-D4B5088AEFE1",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "inverseRelationship",
+      "name" : "Logged Sessions",
+      "showInCard" : true,
+      "showInTable" : false,
+      "sortOrder" : 4
+    },
+    {
+      "collectionID" : "5C180003-1111-4444-8888-000000000003",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "rollupFunction" : "maximum",
+        "rollupLinkFieldID" : "52ECBFBC-6794-465D-ABFB-D4B5088AEFE1",
+        "rollupTargetFieldName" : "Top Set Weight",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "footerSummary" : "maximum",
+      "id" : "5076C9DA-EAC3-4A7A-98A5-C34785BA6AB0",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "summary",
+      "name" : "All-Time Top Weight (lb)",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 5
+    },
+    {
+      "collectionID" : "5C180003-1111-4444-8888-000000000003",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "formulaExpression" : "LINK_COUNT({Logged Sessions})",
+        "formulaFormat" : "integer",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "E1049077-C052-436C-B22F-06CF986B96E9",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "formula",
+      "name" : "Logged Session Count",
+      "showInCard" : true,
+      "showInTable" : false,
+      "sortOrder" : 6
+    },
+    {
+      "collectionID" : "5C180003-1111-4444-8888-000000000003",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "7B212A27-E5AB-49B6-B2F6-58D768B25FB2",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "multilineText",
+      "name" : "Physio & Bracing Cues",
+      "showInCard" : true,
+      "showInTable" : false,
+      "sortOrder" : 7
+    },
+    {
+      "collectionID" : "7C290007-1111-4444-8888-000000000007",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sectionDescription" : "Three foundational physiological anchors completed before opening messages or notifications.",
+        "sectionTitle" : "Morning Dopamine & Circadian Anchors",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "440F64CE-F579-48A8-A666-04AC950951AA",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : true,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "text",
+      "name" : "Routine Day",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 0
+    },
+    {
+      "collectionID" : "7C290007-1111-4444-8888-000000000007",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "63269940-4C9C-4FC4-8AF4-F2B9AF8FE642",
+      "isCoverImage" : true,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "image",
+      "name" : "Focus Companion",
+      "showInCard" : true,
+      "showInTable" : false,
+      "sortOrder" : 1
+    },
+    {
+      "collectionID" : "7C290007-1111-4444-8888-000000000007",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "E75F71E3-DD96-4EAB-9586-F6FBEF902715",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "date",
+      "name" : "Date",
+      "showInCard" : true,
+      "showInTable" : false,
+      "sortOrder" : 2
+    },
+    {
+      "collectionID" : "7C290007-1111-4444-8888-000000000007",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "footerSummary" : "percentTrue",
+      "id" : "DAFED80A-2893-4B77-9EF2-BF8BF2D64863",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "checkbox",
+      "name" : "Morning Protein",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 3
+    },
+    {
+      "collectionID" : "7C290007-1111-4444-8888-000000000007",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "footerSummary" : "percentTrue",
+      "id" : "042704D6-3442-48A9-8F91-01BB12D068D3",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "checkbox",
+      "name" : "15m Outdoor Sunlight",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 4
+    },
+    {
+      "collectionID" : "7C290007-1111-4444-8888-000000000007",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "footerSummary" : "average",
+      "id" : "522A12F3-E900-430B-A423-092A025D931B",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "integer",
+      "name" : "Hydration (Cups)",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 5
+    },
+    {
+      "collectionID" : "7C290007-1111-4444-8888-000000000007",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sectionDescription" : "Single-tasked timer blocks, late-afternoon rebound smoothness (1–5), and subjective focus quality.",
+        "sectionTitle" : "Deep Work, Rebound & Focus Score",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "footerSummary" : "average",
+      "id" : "E0A3F2BC-C047-47DB-B1D4-4497D19C6C9D",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "timeInterval",
+      "name" : "Deep Focus Duration",
+      "showInCard" : true,
+      "showInTable" : false,
+      "sortOrder" : 6
+    },
+    {
+      "collectionID" : "7C290007-1111-4444-8888-000000000007",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "footerSummary" : "average",
+      "id" : "B581C98A-70DD-4E68-B06A-247D67BC52D1",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "integer",
+      "name" : "Afternoon Rebound (1–5)",
+      "showInCard" : true,
+      "showInTable" : false,
+      "sortOrder" : 7
+    },
+    {
+      "collectionID" : "7C290007-1111-4444-8888-000000000007",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "footerSummary" : "average",
+      "id" : "FEB11243-69B2-4D33-B40A-CAEDEACFF317",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "rating",
+      "name" : "Focus Rating",
+      "showInCard" : true,
+      "showInTable" : false,
+      "sortOrder" : 8
+    },
+    {
+      "collectionID" : "7C290007-1111-4444-8888-000000000007",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "formulaExpression" : "PERCENT((IF({Morning Protein}, 1, 0) + IF({15m Outdoor Sunlight}, 1, 0) + IF({Hydration (Cups)} >= 7, 1, 0)) \/ 3, 0)",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "sectionDescription" : "Evaluates Morning Protein + 15m Outdoor Sunlight + ≥7 Hydration Cups as a live completion percentage.",
+        "sectionTitle" : "Anchor Completion Math",
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "48003D81-ABFC-404D-B722-207350D470A3",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "formula",
+      "name" : "Anchor Completion",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 9
+    },
+    {
+      "collectionID" : "7C290007-1111-4444-8888-000000000007",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "ECD18698-14F6-4DCC-AB9A-D63F734F4A8B",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "multilineText",
+      "name" : "Keystone Win & Evening Shutdown",
+      "showInCard" : true,
+      "showInTable" : false,
+      "sortOrder" : 10
+    },
+    {
+      "collectionID" : "2A850008-1111-4444-8888-000000000008",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "27F8DB9F-A4F4-41FE-8684-F83C4F5003A1",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : true,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "text",
+      "name" : "Titration Week & Regimen",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 0
+    },
+    {
+      "collectionID" : "2A850008-1111-4444-8888-000000000008",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "B6C6F79F-28F4-4056-B13A-FC9CB4556E9B",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : true,
+      "kind" : "timeInterval",
+      "name" : "Effective Coverage Window",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 1
+    },
+    {
+      "collectionID" : "2A850008-1111-4444-8888-000000000008",
+      "configuration" : {
+        "addDividerAfter" : true,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "5D586F41-7904-492B-A82F-61E1E0B68488",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "integer",
+      "name" : "Evening Rebound Comfort (1–5)",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 2
+    },
+    {
+      "collectionID" : "2A850008-1111-4444-8888-000000000008",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "C34697B9-515B-46C9-9C8A-D774D33275FE",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "secret",
+      "name" : "Clinician Check-In Token",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 3
+    },
+    {
+      "collectionID" : "2A850008-1111-4444-8888-000000000008",
+      "configuration" : {
+        "addDividerAfter" : false,
+        "allowWebImageSearch" : true,
+        "autoFillPreference" : "auto",
+        "groupFixedCount" : 3,
+        "groupRepeatMode" : "dynamic",
+        "hideIfEmptyInList" : false,
+        "inlineOptions" : [
+
+        ],
+        "isHiddenInDetail" : false,
+        "multipleLinesInList" : false,
+        "showCaptionInList" : true,
+        "showCodeLineNumbers" : true
+      },
+      "id" : "8FA46FBB-5D84-4803-A813-05560056D532",
+      "isCoverImage" : false,
+      "isPrimaryTitle" : false,
+      "isRequired" : false,
+      "isSubtitle" : false,
+      "kind" : "multilineText",
+      "name" : "Titration & Appetite Observations",
+      "showInCard" : true,
+      "showInTable" : true,
+      "sortOrder" : 4
+    }
+  ],
+  "formatVersion" : 2,
+  "picklists" : [
+    {
+      "id" : "CED0A183-A4DD-46CC-A6A8-B30FEB75D35B",
+      "name" : "Autonomic Readiness Zone",
+      "options" : [
+        {
+          "colorHex" : "#059669",
+          "id" : "D54E1A38-C91B-40E3-8CBC-08AE23CD1F5F",
+          "name" : "Peak Parasympathetic",
+          "sortOrder" : 0
+        },
+        {
+          "colorHex" : "#D97706",
+          "id" : "4C92FC59-1358-4FB7-BCC8-47CDAF3B7EE3",
+          "name" : "Baseline Balanced",
+          "sortOrder" : 1
+        },
+        {
+          "colorHex" : "#DC2626",
+          "id" : "A855D2A1-508A-4A0D-BD12-7827AF03AA3D",
+          "name" : "Sympathetic Strain",
+          "sortOrder" : 2
+        }
+      ]
+    },
+    {
+      "id" : "5E0FAFC1-F436-4C71-A2DC-E1C936A9A618",
+      "name" : "Migraine Phenotypes",
+      "options" : [
+        {
+          "colorHex" : "#2563EB",
+          "id" : "9F7E6ED0-BF2D-4661-96BB-8DA73CBDA7EC",
+          "name" : "Barometric Pressure Drop",
+          "sortOrder" : 0
+        },
+        {
+          "colorHex" : "#7C3AED",
+          "id" : "C5B9325A-EC68-49C0-B651-9756CC2B42FF",
+          "name" : "Visual Aura",
+          "sortOrder" : 1
+        },
+        {
+          "colorHex" : "#DC2626",
+          "id" : "D6AA56B7-4CA7-4461-AA66-3F26457882D5",
+          "name" : "Unilateral Throb",
+          "sortOrder" : 2
+        },
+        {
+          "colorHex" : "#D97706",
+          "id" : "086BD31A-70AD-4B03-9A8B-E30E531CB2D5",
+          "name" : "Sleep-Debt Flare",
+          "sortOrder" : 3
+        },
+        {
+          "colorHex" : "#0D9488",
+          "id" : "8496CA6D-33D8-4318-947F-BDB055A2A6C9",
+          "name" : "Vestibular",
+          "sortOrder" : 4
+        }
+      ]
+    },
+    {
+      "id" : "D5D65A17-F7CB-47E8-82AC-B41BC26DC6C8",
+      "name" : "Muscle & Joint Focus",
+      "options" : [
+        {
+          "colorHex" : "#2563EB",
+          "id" : "A2D76B19-957C-47B9-A950-438EFBE03910",
+          "name" : "Quad & Patellar Tendon",
+          "sortOrder" : 0
+        },
+        {
+          "colorHex" : "#0D9488",
+          "id" : "F1356A65-0236-4A22-95A8-2AA7B58DCE25",
+          "name" : "Posterior Chain & Hip Hinge",
+          "sortOrder" : 1
+        },
+        {
+          "colorHex" : "#7C3AED",
+          "id" : "A88B579F-642E-49B1-996A-C21462628AC9",
+          "name" : "Scapular & Upper Back",
+          "sortOrder" : 2
+        },
+        {
+          "colorHex" : "#059669",
+          "id" : "84487F0F-BF97-45BF-BA2E-25A63769E701",
+          "name" : "Aerobic Engine & Erg",
+          "sortOrder" : 3
+        },
+        {
+          "colorHex" : "#D97706",
+          "id" : "5D9E19D8-D365-4B25-A2D9-74B70BAFE082",
+          "name" : "Horizontal Press & Shoulder",
+          "sortOrder" : 4
+        },
+        {
+          "colorHex" : "#EC4899",
+          "id" : "8A83DEAA-2A0A-48D0-864B-D103906500FF",
+          "name" : "Rotator Cuff & Rehab",
+          "sortOrder" : 5
+        },
+        {
+          "colorHex" : "#0284C7",
+          "id" : "D0303A54-DFD9-4721-B701-A85BE48A99F6",
+          "name" : "Threshold & Lactate Pace",
+          "sortOrder" : 6
+        },
+        {
+          "colorHex" : "#DC2626",
+          "id" : "E5B6981F-34DC-489E-9CB1-BC7C803A3793",
+          "name" : "Explosive Triple Extension",
+          "sortOrder" : 7
+        }
+      ]
+    },
+    {
+      "id" : "10B28ADC-3775-4877-9D19-BA679B50C980",
+      "name" : "Neurological Symptoms",
+      "options" : [
+        {
+          "colorHex" : "#F59E0B",
+          "id" : "2F1B7940-8FDE-4151-A73F-81CF1B25650B",
+          "name" : "Photophobia",
+          "sortOrder" : 0
+        },
+        {
+          "colorHex" : "#6366F1",
+          "id" : "498A4054-6485-47E1-9300-0D5F5CC2FDCE",
+          "name" : "Neck Stiffness",
+          "sortOrder" : 1
+        },
+        {
+          "colorHex" : "#64748B",
+          "id" : "4E10FA69-8D30-45B0-BF2C-54597AB79FA0",
+          "name" : "Brain Fog",
+          "sortOrder" : 2
+        },
+        {
+          "colorHex" : "#10B981",
+          "id" : "6DE529F9-14A7-4671-B774-683D741A467C",
+          "name" : "Nausea",
+          "sortOrder" : 3
+        },
+        {
+          "colorHex" : "#EC4899",
+          "id" : "123DC61C-905B-4AD7-A727-021D788194B2",
+          "name" : "Phonophobia",
+          "sortOrder" : 4
+        }
+      ]
+    }
+  ],
+  "savedViews" : [
+    {
+      "collectionID" : "8A410001-1111-4444-8888-000000000001",
+      "filters" : [
+        {
+          "fieldID" : "E5EDDF19-74EC-4DAC-A436-FEA24F36A8AD",
+          "id" : "788685AC-8282-4882-B12F-B489B3BAFA3C",
+          "op" : "equals",
+          "operand" : "Peak Parasympathetic"
+        }
+      ],
+      "iconName" : "bolt.circle.fill",
+      "id" : "E7432540-8E9E-48B9-822E-3C147A652848",
+      "layout" : "table",
+      "matchAllFilters" : true,
+      "name" : "Green Push Days",
+      "sortAscending" : false,
+      "sortFieldID" : "BC5F16AD-E573-4C9C-BA7A-BAD10A384F40"
+    },
+    {
+      "collectionID" : "8A410001-1111-4444-8888-000000000001",
+      "filters" : [
+
+      ],
+      "iconName" : "chart.bar.xaxis",
+      "id" : "5AE63A87-D0A0-4C12-BD69-70B0480A6527",
+      "layout" : "charts",
+      "matchAllFilters" : true,
+      "name" : "HRV Biometric Trend",
+      "sortAscending" : true
+    },
+    {
+      "collectionID" : "9D040004-1111-4444-8888-000000000004",
+      "filters" : [
+
+      ],
+      "iconName" : "chart.bar.doc.horizontal",
+      "id" : "4CD3ED86-C447-40B0-9BF8-74BF98196E25",
+      "layout" : "charts",
+      "matchAllFilters" : true,
+      "name" : "Attacks by Phenotype",
+      "sortAscending" : true
+    },
+    {
+      "collectionID" : "7C290007-1111-4444-8888-000000000007",
+      "filters" : [
+        {
+          "fieldID" : "DAFED80A-2893-4B77-9EF2-BF8BF2D64863",
+          "id" : "96643EB0-C080-43CB-BBE0-B2A64F7F1009",
+          "op" : "isTrue",
+          "operand" : ""
+        },
+        {
+          "fieldID" : "042704D6-3442-48A9-8F91-01BB12D068D3",
+          "id" : "0FF694A4-3FBE-4857-9D47-E8FEF1CA5620",
+          "op" : "isTrue",
+          "operand" : ""
+        }
+      ],
+      "iconName" : "sun.max.fill",
+      "id" : "56D24C95-F45F-42D8-AE2B-2FD3388E546C",
+      "layout" : "table",
+      "matchAllFilters" : true,
+      "name" : "100% Anchor Days",
+      "sortAscending" : true
+    }
+  ]
+}

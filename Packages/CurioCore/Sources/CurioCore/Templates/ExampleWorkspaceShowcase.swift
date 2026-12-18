@@ -846,7 +846,9 @@ public enum CurioExampleShowcase {
             groupingMode: .sections,
             sortOrder: startingSortOrder + 2,
             createdAt: baseDate,
-            updatedAt: baseDate
+            updatedAt: baseDate,
+            browsingMode: .gallery,
+            galleryCardStyle: .pillOverlay
         )
 
         let oTitle = FieldDefinition(
@@ -1171,15 +1173,15 @@ public enum CurioExampleShowcase {
             createdAt: baseDate.addingTimeInterval(-5000),
             updatedAt: baseDate.addingTimeInterval(-5000),
             values: [
-                vAccount.id: .text("Stripe Production Merchant"),
+                vAccount.id: .text("App Store Connect"),
                 vEmail.id: .text("finance@northstarstudio.example"),
-                vURL.id: .text("https://dashboard.stripe.com"),
-                vSecret.id: makeEncrypted("rk_example_demo_51P9mK8vQ2wXz", fieldID: vSecret.id),
+                vURL.id: .text("https://appstoreconnect.apple.com"),
+                vSecret.id: makeEncrypted("asc_example_demo_51P9mK8vQ2wXz", fieldID: vSecret.id),
                 vHardware2FA.id: .boolean(true),
                 vRecoveryGroup.id: .group([
-                    makeEncrypted("STRP-4012-7789", fieldID: vRecoveryGroup.id)
+                    makeEncrypted("APPL-4012-7789", fieldID: vRecoveryGroup.id)
                 ]),
-                vNotes.id: .text("Read-only restricted webhook verification secret; primary owner hardware passkey stored in studio safe.")
+                vNotes.id: .text("Read-only App Store Connect API token; primary owner hardware passkey stored in studio safe.")
             ]
         )
         let vaultDoc3 = DocumentRecord(
@@ -1355,15 +1357,28 @@ public enum CurioExampleShowcase {
             name: "Website",
             kind: .url,
             sortOrder: 6,
-            showInTable: false,
-            configuration: FieldConfiguration(addDividerAfter: true)
+            showInTable: false
+        )
+        let cHeadquarters = FieldDefinition(
+            id: id("F2050000-0000-4000-8000-000000000012"),
+            collectionID: clientsColID,
+            name: "Headquarters",
+            kind: .address,
+            sortOrder: 7,
+            showInTable: true,
+            configuration: FieldConfiguration(
+                addDividerAfter: true,
+                showCaptionInList: false,
+                documentMapDisplay: .small,
+                collectionMapDisplay: .small
+            )
         )
         let cEngagementsBacklink = FieldDefinition(
             id: id("F2050000-0000-4000-8000-000000000008"),
             collectionID: clientsColID,
             name: "Linked Engagements",
             kind: .inverseRelationship,
-            sortOrder: 7,
+            sortOrder: 8,
             showInTable: false,
             configuration: FieldConfiguration(
                 inverseSourceCollectionID: projectsColID,
@@ -1737,7 +1752,15 @@ public enum CurioExampleShowcase {
                 cBrandColor.id: .color("#4F46E5"),
                 cEmail.id: .text("studio@meridianarch.example"),
                 cPhone.id: .text("+1 (415) 890-2410"),
-                cWebsite.id: .text("https://meridianarch.example")
+                cWebsite.id: .text("https://meridianarch.example"),
+                cHeadquarters.id: .address(
+                    AddressFieldValue(
+                        address: "450 Sansome St, Suite 1100, San Francisco, CA 94111",
+                        label: "Meridian Embarcadero Studio",
+                        latitude: 37.7946,
+                        longitude: -122.4014
+                    )
+                )
             ]
         )
         let clientVespera = DocumentRecord(
@@ -1752,7 +1775,15 @@ public enum CurioExampleShowcase {
                 cBrandColor.id: .color("#0D9488"),
                 cEmail.id: .text("platform@vesperabio.example"),
                 cPhone.id: .text("+1 (617) 542-8830"),
-                cWebsite.id: .text("https://vesperabio.example")
+                cWebsite.id: .text("https://vesperabio.example"),
+                cHeadquarters.id: .address(
+                    AddressFieldValue(
+                        address: "300 Technology Square, Cambridge, MA 02139",
+                        label: "Kendall Square Campus",
+                        latitude: 42.3636,
+                        longitude: -71.0918
+                    )
+                )
             ]
         )
         let clientKanso = DocumentRecord(
@@ -1767,7 +1798,15 @@ public enum CurioExampleShowcase {
                 cBrandColor.id: .color("#D97706"),
                 cEmail.id: .text("hello@kansoliving.example"),
                 cPhone.id: .text("+1 (503) 718-3092"),
-                cWebsite.id: .text("https://kansoliving.example")
+                cWebsite.id: .text("https://kansoliving.example"),
+                cHeadquarters.id: .address(
+                    AddressFieldValue(
+                        address: "1120 NW Couch St, Portland, OR 97209",
+                        label: "Pearl District Showroom",
+                        latitude: 45.5236,
+                        longitude: -122.6824
+                    )
+                )
             ]
         )
         let clientSolstice = DocumentRecord(
@@ -1782,7 +1821,15 @@ public enum CurioExampleShowcase {
                 cBrandColor.id: .color("#0284C7"),
                 cEmail.id: .text("telemetry@solsticegrid.example"),
                 cPhone.id: .text("+1 (512) 604-9120"),
-                cWebsite.id: .text("https://solsticegrid.example")
+                cWebsite.id: .text("https://solsticegrid.example"),
+                cHeadquarters.id: .address(
+                    AddressFieldValue(
+                        address: "401 Congress Ave, Austin, TX 78701",
+                        label: "Solstice Grid Operations",
+                        latitude: 30.2666,
+                        longitude: -97.7429
+                    )
+                )
             ]
         )
 
@@ -2080,7 +2127,7 @@ public enum CurioExampleShowcase {
             // 4. Logins & API Keys
             vAccount, vEmail, vURL, vSecret, vHardware2FA, vRecoveryGroup, vNotes, vCliSnippet,
             // 5. Client Accounts
-            cCompany, cLogo, cTier, cBrandColor, cEmail, cPhone, cWebsite, cEngagementsBacklink, cTotalContractRollup, cAvgHealthRollup, cStatusFormula,
+            cCompany, cLogo, cTier, cBrandColor, cEmail, cPhone, cWebsite, cHeadquarters, cEngagementsBacklink, cTotalContractRollup, cAvgHealthRollup, cStatusFormula,
             // 6. Projects & SOWs
             pName, pClientRef, pStage, pDeliverablesMulti, pCapabilities, pKickoff, pLaunch, pRate, pDiscount, pSignedSOW, pHealth, pReviewSignOff, pClientTierLookup, pHoursRollup, pCompletionRollup, pNetBudgetFormula, pDurationDaysFormula,
             // 7. Deliverables & Tasks

@@ -1,0 +1,108 @@
+/**
+ * Autocleaned & Bayesian-ranked IMDb catalog staging view covering Movies, TV Series, and Video Games.
+ * Resolves showrunners (writers[0]) for television series and directors (directors[0]) for films and games.
+ */
+config {
+  type: "view",
+  description: "Cleaned and Bayesian-ranked IMDb cinema, television, and video game entries normalized to Curio CatalogSearchItem schema.",
+  columns: {
+    id: "Deterministic catalog entry identifier (IMDb tconst).",
+    category: "Curio CatalogCategory raw value (moviesAndTV or videoGames).",
+    provider_name: "Human-readable Curio catalog pack provenance label.",
+    title: "Trimmed canonical primary title.",
+    creator: "Resolved primary director or series creator name.",
+    year: "Release or series premiere year.",
+    genre: "Primary normalized genre tag.",
+    summary: "Formatted rating, vote count, full genre list, and runtime summary.",
+    identifier_code: "Canonical external identifier (IMDb tconst).",
+    numeric_metric: "Primary runtime in minutes where applicable.",
+    price: "Optional reference price (NULL for IMDb records).",
+    external_url: "HTTPS canonical IMDb title URL.",
+    artwork_url: "Optional HTTPS artwork URL (NULL for IMDb text records).",
+    popularity_score: "Bayesian weighted rating score used for FTS5 tie-breaking."
+  }
+}
+
+WITH global_stats AS (
+  SELECT
+    AVG(IF(num_votes >= 25000, average_rating, NULL)) AS film_mean_rating,
+    AVG(IF(num_votes >= 2500, average_rating, NULL)) AS game_mean_rating
+  FROM ${ref("title_ratings")}
+),
+filtered_titles AS (
+  SELECT
+    b.tconst,
+    b.title_type,
+    TRIM(b.primary_title) AS title,
+    SAFE_CAST(b.start_year AS INT64) AS year,
+    SAFE_CAST(b.runtime_minutes AS INT64) AS runtime_minutes,
+    SPLIT(NULLIF(TRIM(b.genres), '\\N'), ',')[SAFE_OFFSET(0)] AS primary_genre,
+    NULLIF(TRIM(b.genres), '\\N') AS all_genres,
+    r.average_rating,
+    r.num_votes,
+    CASE
+      WHEN b.title_type IN ('tvSeries', 'tvMiniSeries') THEN COALESCE(
+        SPLIT(NULLIF(TRIM(c.writers), '\\N'), ',')[SAFE_OFFSET(0)],
+        SPLIT(NULLIF(TRIM(c.directors), '\\N'), ',')[SAFE_OFFSET(0)]
+      )
+      ELSE COALESCE(
+        SPLIT(NULLIF(TRIM(c.directors), '\\N'), ',')[SAFE_OFFSET(0)],
+        SPLIT(NULLIF(TRIM(c.writers), '\\N'), ',')[SAFE_OFFSET(0)]
+      )
+    END AS primary_creator_nconst,
+    CASE
+      WHEN b.title_type = 'videoGame' THEN
+        ((r.num_votes / (r.num_votes + 2500.0)) * r.average_rating)
+        + ((2500.0 / (r.num_votes + 2500.0)) * g.game_mean_rating)
+      ELSE
+        ((r.num_votes / (r.num_votes + 25000.0)) * r.average_rating)
+        + ((25000.0 / (r.num_votes + 25000.0)) * g.film_mean_rating)
+    END AS bayesian_score
+  FROM ${ref("title_basics")} AS b
+  INNER JOIN ${ref("title_ratings")} AS r
+    ON b.tconst = r.tconst
+  CROSS JOIN global_stats AS g
+  LEFT JOIN ${ref("title_crew")} AS c
+    ON b.tconst = c.tconst
+  WHERE b.is_adult = 0
+    AND b.primary_title IS NOT NULL
+    AND TRIM(b.primary_title) != ''
+    AND (
+      (b.title_type IN ('movie', 'tvSeries', 'tvMiniSeries') AND r.num_votes >= 10000)
+      OR (b.title_type = 'videoGame' AND r.num_votes >= 1500)
+    )
+  QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY b.title_type = 'videoGame', LOWER(TRIM(b.primary_title)), b.start_year
+    ORDER BY r.num_votes DESC, b.tconst ASC
+  ) = 1
+)
+SELECT
+  t.tconst AS id,
+  IF(t.title_type = 'videoGame', 'videoGames', 'moviesAndTV') AS category,
+  CASE
+    WHEN t.title_type = 'videoGame' THEN 'Curio Pack · IMDb Games'
+    WHEN t.title_type = 'movie' THEN 'Curio Pack · IMDb Film'
+    ELSE 'Curio Pack · IMDb Series'
+  END AS provider_name,
+  t.title,
+  COALESCE(TRIM(n.primary_name), '') AS creator,
+  CASE
+    WHEN t.year BETWEEN 1888 AND 2035 THEN t.year
+    ELSE NULL
+  END AS year,
+  COALESCE(t.primary_genre, IF(t.title_type = 'videoGame', 'Action', 'Drama')) AS genre,
+  CONCAT(
+    'IMDb ', FORMAT('%.1f', t.average_rating), '/10 (',
+    CAST(DIV(t.num_votes, 1000) AS STRING), 'K votes)',
+    IF(t.all_genres IS NOT NULL, CONCAT(' · ', REPLACE(t.all_genres, ',', ', ')), ''),
+    IF(t.runtime_minutes IS NOT NULL AND t.title_type != 'videoGame', CONCAT(' · ', CAST(t.runtime_minutes AS STRING), ' min'), '')
+  ) AS summary,
+  t.tconst AS identifier_code,
+  IF(t.title_type = 'videoGame', CAST(NULL AS INT64), t.runtime_minutes) AS numeric_metric,
+  CAST(NULL AS FLOAT64) AS price,
+  CONCAT('https://www.imdb.com/title/', t.tconst, '/') AS external_url,
+  CAST(NULL AS STRING) AS artwork_url,
+  ROUND(t.bayesian_score, 4) AS popularity_score
+FROM filtered_titles AS t
+LEFT JOIN ${ref("name_basics")} AS n
+  ON t.primary_creator_nconst = n.nconst

@@ -12,6 +12,7 @@ public protocol CurioShortcutsHostStore: AnyObject {
     func shortcutsFormulaContext() -> FormulaEvaluationContext
     func shortcutsIsCollectionUnlocked(_ collection: CollectionSchema) -> Bool
     func shortcutsAuthenticateBiometrics(reason: String) async -> Bool
+    func shortcutsAuthenticateBiometrics(for collection: CollectionSchema, reason: String) async -> Bool
     func shortcutsFindCollection(matching token: String) -> CollectionSchema?
     func shortcutsFindDocument(matching token: String, in collectionID: UUID?) -> DocumentRecord?
 
@@ -58,10 +59,58 @@ public protocol CurioShortcutsHostStore: AnyObject {
         into collectionID: UUID,
         addNewColumns: Bool
     ) throws -> SpreadsheetUpsertPlan
+
+    var shortcutsCoreVaultStore: CurioVaultSessionStore? { get }
+    func shortcutsOpenSavedView(id: UUID)
+    func shortcutsOpenCollectionMap(id: UUID)
+    func shortcutsOpenNewDocumentForm(
+        collectionID: UUID,
+        prefilledTitle: String?,
+        namedFields: [String: String]
+    )
 }
 
 @MainActor
 extension CurioShortcutsHostStore {
+    public var shortcutsCoreVaultStore: CurioVaultSessionStore? { nil }
+
+    public func shortcutsOpenSavedView(id: UUID) {
+        if let core = shortcutsCoreVaultStore,
+           let view = core.savedViews.first(where: { $0.id == id }) {
+            shortcutsOpenCollection(id: view.collectionID, openCharts: view.layout == .charts)
+        }
+    }
+
+    public func shortcutsOpenCollectionMap(id: UUID) {
+        shortcutsOpenCollection(id: id, openCharts: false)
+    }
+
+    public func shortcutsOpenNewDocumentForm(
+        collectionID: UUID,
+        prefilledTitle: String? = nil,
+        namedFields: [String: String] = [:]
+    ) {
+        if let core = shortcutsCoreVaultStore {
+            if !namedFields.isEmpty || !(prefilledTitle?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true) {
+                let draft = core.buildPrefilledDraftDocument(
+                    in: collectionID,
+                    primaryTitle: prefilledTitle,
+                    namedFields: namedFields,
+                    isPinned: false
+                )
+                core.hostDelegate?.vaultSessionPresentURLDraft(collectionID: collectionID, draftDocument: draft)
+            } else {
+                core.hostDelegate?.vaultSessionPresentNewDocumentSheet(collectionID: collectionID)
+            }
+        } else {
+            shortcutsOpenCollection(id: collectionID, openCharts: false)
+        }
+    }
+    public func shortcutsAuthenticateBiometrics(for collection: CollectionSchema, reason: String) async -> Bool {
+        _ = collection
+        return await shortcutsAuthenticateBiometrics(reason: reason)
+    }
+
     public func shortcutsOpenCollection(id: UUID) {
         shortcutsOpenCollection(id: id, openCharts: false)
     }
@@ -97,11 +146,13 @@ extension CurioShortcutsHostStore {
         return nil
     }
 
-    /// Default collection lookup supporting UUIDs, Blind Alias codes (`CUR-XXXX`), exact names, slugs, and substrings.
+    /// Default collection lookup supporting UUIDs, Blind Alias codes (`CUR-XXXX`), and (only when Blind Alias mode is OFF
+    /// and the collection is unlocked) exact names, slugs, and substrings.
     public func shortcutsFindCollection(matching token: String) -> CollectionSchema? {
         let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         let pool = shortcutsEligibleCollections()
+        let blindOnly = CurioPrivacyPolicy.shared.useBlindShortcutAliases
 
         if let uuid = UUID(uuidString: trimmed),
            let hit = pool.first(where: { $0.id == uuid }) {
@@ -111,22 +162,27 @@ extension CurioShortcutsHostStore {
         if let byAlias = pool.first(where: { $0.shortcutsAliasCode.uppercased() == upper }) {
             return byAlias
         }
-        if let exact = pool.first(where: { $0.name.caseInsensitiveCompare(trimmed) == .orderedSame }) {
+        guard !blindOnly else { return nil }
+
+        let plaintextAllowedPool = pool.filter { shortcutsIsCollectionUnlocked($0) }
+        if let exact = plaintextAllowedPool.first(where: { $0.name.caseInsensitiveCompare(trimmed) == .orderedSame }) {
             return exact
         }
         let slug = trimmed.lowercased().replacingOccurrences(of: "[^a-z0-9]+", with: "-", options: .regularExpression)
-        if let bySlug = pool.first(where: {
+        if let bySlug = plaintextAllowedPool.first(where: {
             $0.name.lowercased().replacingOccurrences(of: "[^a-z0-9]+", with: "-", options: .regularExpression) == slug
         }) {
             return bySlug
         }
-        return pool.first { $0.name.localizedCaseInsensitiveContains(trimmed) }
+        return plaintextAllowedPool.first { $0.name.localizedCaseInsensitiveContains(trimmed) }
     }
 
-    /// Default document lookup supporting UUIDs, Blind Alias (`DOC-XXXXXX`), Short IDs, and titles across eligible collections.
+    /// Default document lookup supporting UUIDs, Blind Alias (`DOC-XXXXXX`), Short IDs, and (only when Blind Alias mode is OFF
+    /// and the owning collection is unlocked) document titles across eligible collections.
     public func shortcutsFindDocument(matching token: String, in collectionID: UUID? = nil) -> DocumentRecord? {
         let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
+        let blindOnly = CurioPrivacyPolicy.shared.useBlindShortcutAliases
 
         let targetCols: [CollectionSchema]
         if let collectionID {
@@ -144,13 +200,17 @@ extension CurioShortcutsHostStore {
         if let byShort = candidateDocs.first(where: { $0.shortID.uppercased() == strippedUpper }) {
             return byShort
         }
-        if let exactTitle = candidateDocs.first(where: { doc in
+        guard !blindOnly else { return nil }
+
+        let unlockedColIDs = Set(targetCols.filter { shortcutsIsCollectionUnlocked($0) }.map(\.id))
+        let plaintextDocs = candidateDocs.filter { unlockedColIDs.contains($0.collectionID) }
+        if let exactTitle = plaintextDocs.first(where: { doc in
             let fields = shortcutsFields(for: doc.collectionID)
             return doc.primaryTitle(fields: fields).caseInsensitiveCompare(trimmed) == .orderedSame
         }) {
             return exactTitle
         }
-        return candidateDocs.first { doc in
+        return plaintextDocs.first { doc in
             let fields = shortcutsFields(for: doc.collectionID)
             return doc.primaryTitle(fields: fields).localizedCaseInsensitiveContains(trimmed)
         }
@@ -185,7 +245,8 @@ extension CurioShortcutsHostStore {
 
         case .requireBiometrics:
             let ok = await shortcutsAuthenticateBiometrics(
-                reason: "Allow Apple Shortcuts to access \(collection.name)"
+                for: collection,
+                reason: "Allow Apple Shortcuts to access \(label)"
             )
             guard ok else {
                 policy.recordShortcutsActivity(
@@ -218,7 +279,11 @@ extension CurioShortcutsHostStore {
         }
     }
 
-    public func shortcutsDisplayString(for field: FieldDefinition, on document: DocumentRecord) -> String {
+    public func shortcutsDisplayString(for field: FieldDefinition, on rawDocument: DocumentRecord) -> String {
+        let document: DocumentRecord = {
+            guard rawDocument.values.isEmpty else { return rawDocument }
+            return shortcutsDocuments(in: rawDocument.collectionID).first(where: { $0.id == rawDocument.id }) ?? rawDocument
+        }()
         let ctx = shortcutsFormulaContext()
         switch field.kind {
         case .documentReference, .documents, .inverseRelationship:
@@ -407,7 +472,9 @@ public enum QuickRecipeEngine {
                 if let amount,
                    (field.kind == .currency || field.kind == .decimal || lower.contains("amount") || lower.contains("price") || lower.contains("cost")) {
                     if field.kind == .integer {
-                        values[field.id] = .integer(Int64(amount.rounded()))
+                        values[field.id] = .integer(FieldValue.clampedInt64(amount.rounded()))
+                    } else if field.kind == .currency, let dec = FieldValue.exactDecimal(from: amount) {
+                        values[field.id] = .currency(dec)
                     } else {
                         values[field.id] = .decimal(amount)
                     }
@@ -678,30 +745,39 @@ public enum QuickRecipeEngine {
             let primaryField = fields.first(where: \.isPrimaryTitle) ?? fields.first(where: { $0.kind == .text })
             return records.compactMap { rowDict in
                 var values: [UUID: FieldValue] = [:]
+                var isPinned = false
                 for (rawKey, rawVal) in rowDict {
-                    let cleanKey = rawKey.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let cleanKey = FieldValue.stripFormulaEscapePrefix(
+                        rawKey.trimmingCharacters(in: .whitespacesAndNewlines)
+                    ).trimmingCharacters(in: .whitespacesAndNewlines)
                     let cleanVal = rawVal.trimmingCharacters(in: .whitespacesAndNewlines)
                     guard !cleanVal.isEmpty else { continue }
+
+                    let lowerKey = cleanKey.lowercased()
+                    if lowerKey == "pinned" || lowerKey == "favorite" || lowerKey == "ispinned" {
+                        isPinned = ["true", "yes", "1", "pinned"].contains(cleanVal.lowercased())
+                        continue
+                    }
 
                     if let matchedField = fields.first(where: { $0.name.caseInsensitiveCompare(cleanKey) == .orderedSame }),
                        !matchedField.kind.isComputed,
                        matchedField.kind != .secret,
-                       matchedField.kind != .image {
+                       !(matchedField.kind == .group && matchedField.configuration.groupItemKind == .secret) {
                         let parsed = SpreadsheetBridgeCodec.resolveIncomingFieldValue(cleanVal, for: matchedField, in: context)
                         if !parsed.isEmpty {
                             values[matchedField.id] = parsed
                         }
                     } else if cleanKey == "__primary__", let primaryField {
-                        values[primaryField.id] = .text(cleanVal)
+                        values[primaryField.id] = .text(FieldValue.stripFormulaEscapePrefix(cleanVal))
                     }
                 }
                 guard !values.isEmpty else { return nil }
-                return DocumentRecord(collectionID: collectionID, values: values)
+                return DocumentRecord(collectionID: collectionID, isFavorite: isPinned, values: values)
             }
         }
     }
 
-    /// Parses JSON objects/arrays, TSV/CSV spreadsheet snippets, `Key: Value` blocks, or plain title lists on-device.
+    /// Parses JSON objects/arrays, TSV/CSV/semicolon spreadsheet snippets, `Key: Value` blocks, or plain title lists on-device.
     public static func parseKeyValueOrDelimitedClipboard(
         _ rawClipboard: String,
         targetFields: [FieldDefinition] = []
@@ -711,10 +787,11 @@ public enum QuickRecipeEngine {
             return ParsedClipboardBatch(mode: .plainLines, records: [])
         }
 
-        // 1. JSON Object or Array of Objects
+        // 1. JSON Object or Array of Objects (including encodeJSONRecordsData envelopes)
         if let jsonData = trimmed.data(using: .utf8) {
             if trimmed.hasPrefix("{"),
-               let obj = try? JSONSerialization.jsonObject(with: jsonData) as? [String: Any] {
+               let rawObj = try? JSONSerialization.jsonObject(with: jsonData) as? [String: Any] {
+                let obj = SpreadsheetBridgeCodec.unwrapRecordJSONEnvelope(rawObj)
                 var stringified: [String: String] = [:]
                 for (k, v) in obj {
                     stringified[k] = SpreadsheetBridgeCodec.stringifyJSONValue(v)
@@ -723,7 +800,8 @@ public enum QuickRecipeEngine {
             }
             if trimmed.hasPrefix("["),
                let arr = try? JSONSerialization.jsonObject(with: jsonData) as? [[String: Any]] {
-                let mapped: [[String: String]] = arr.compactMap { obj in
+                let mapped: [[String: String]] = arr.compactMap { rawObj in
+                    let obj = SpreadsheetBridgeCodec.unwrapRecordJSONEnvelope(rawObj)
                     var row: [String: String] = [:]
                     for (k, v) in obj {
                         row[k] = SpreadsheetBridgeCodec.stringifyJSONValue(v)
@@ -739,27 +817,40 @@ public enum QuickRecipeEngine {
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
 
-        // 2. Tab-separated or multi-column CSV table with header row
-        if nonEmptyLines.count >= 2 {
-            let firstLine = nonEmptyLines[0]
-            let hasTabs = firstLine.contains("\t")
-            let commaHeaders = firstLine.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
-            let matchesSchemaHeaders = commaHeaders.count >= 2 && (
-                targetFields.isEmpty
-                    ? !firstLine.contains(": ") && !firstLine.contains(" = ")
-                    : commaHeaders.filter { h in
-                        targetFields.contains { $0.name.caseInsensitiveCompare(h) == .orderedSame }
-                    }.count >= 1
-            )
+        // 2. Tab-separated, comma-separated (including RFC-4180 quoted headers), or semicolon-separated table with header row
+        if nonEmptyLines.count >= 2,
+           let parsedRows = try? SpreadsheetBridgeCodec.parseDelimitedRows(Data(trimmed.utf8)),
+           parsedRows.count >= 2,
+           parsedRows[0].count >= 2 {
+            let cleanHeaders = parsedRows[0].map {
+                FieldValue.stripFormulaEscapePrefix($0.trimmingCharacters(in: .whitespacesAndNewlines))
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            let firstRaw = nonEmptyLines[0]
+            let hasExplicitTabs = firstRaw.contains("\t")
+            let schemaHits = cleanHeaders.filter { h in
+                !h.isEmpty && targetFields.contains { $0.name.caseInsensitiveCompare(h) == .orderedSame }
+            }.count
+            let looksTabular = hasExplicitTabs
+                || (targetFields.isEmpty ? (!firstRaw.contains(": ") && !firstRaw.contains(" = ")) : schemaHits >= 1)
 
-            if hasTabs || matchesSchemaHeaders,
-               let parsedRows = try? SpreadsheetBridgeCodec.parseDelimitedRows(Data(trimmed.utf8)),
-               parsedRows.count >= 2 {
-                let headers = parsedRows[0].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            if looksTabular && (targetFields.isEmpty || schemaHits >= 1) {
+                var usedLowerHeaders = Set<String>()
+                let disambiguatedHeaders: [String] = cleanHeaders.map { h in
+                    guard !h.isEmpty else { return "" }
+                    var candidate = h
+                    var dup = 2
+                    while !usedLowerHeaders.insert(candidate.lowercased()).inserted {
+                        candidate = "\(h) (\(dup))"
+                        dup += 1
+                    }
+                    return candidate
+                }
+
                 var rowDicts: [[String: String]] = []
                 for row in parsedRows.dropFirst() {
                     var dict: [String: String] = [:]
-                    for (idx, header) in headers.enumerated() where !header.isEmpty && idx < row.count {
+                    for (idx, header) in disambiguatedHeaders.enumerated() where !header.isEmpty && idx < row.count {
                         let cell = row[idx].trimmingCharacters(in: .whitespacesAndNewlines)
                         if !cell.isEmpty {
                             dict[header] = cell
@@ -775,29 +866,14 @@ public enum QuickRecipeEngine {
             }
         }
 
-        // 3. `Key = Value` or `Key: Value` pairs (ignoring `http://` / `https://` scheme colons)
+        // 3. `Key = Value` or `Key: Value` pairs (splitting at earliest delimiter so `Website: https://.../?v=abc` keeps full URL)
         var kvDict: [String: String] = [:]
         var kvLineHits = 0
         for line in nonEmptyLines {
-            if let eqRange = line.range(of: "=") {
-                let k = String(line[..<eqRange.lowerBound]).trimmingCharacters(in: .whitespaces)
-                let v = String(line[eqRange.upperBound...]).trimmingCharacters(in: .whitespaces)
-                if !k.isEmpty && !v.isEmpty {
-                    kvDict[k] = v
-                    kvLineHits += 1
-                    continue
-                }
-            }
-            if let colonRange = line.range(of: ":") {
-                let k = String(line[..<colonRange.lowerBound]).trimmingCharacters(in: .whitespaces)
-                let after = String(line[colonRange.upperBound...])
-                if !after.hasPrefix("//"), !k.isEmpty {
-                    let v = after.trimmingCharacters(in: .whitespaces)
-                    if !v.isEmpty {
-                        kvDict[k] = v
-                        kvLineHits += 1
-                    }
-                }
+            if let pair = SpreadsheetBridgeCodec.splitFirstKeyValueDelimiter(in: line),
+               !pair.value.isEmpty {
+                kvDict[pair.key] = pair.value
+                kvLineHits += 1
             }
         }
         if kvLineHits >= 1 && kvLineHits * 2 >= nonEmptyLines.count {
@@ -871,4 +947,271 @@ public enum QuickRecipeEngine {
             values: cleanValues
         )
     }
+}
+
+// MARK: - 3. Multi-Step Apple Shortcuts & iPhone Personal Automation Showcase Catalog
+
+public struct CurioShortcutWorkflowStep: Equatable, Sendable {
+    public let heading: String
+    public let detail: String
+
+    public init(heading: String, detail: String) {
+        self.heading = heading
+        self.detail = detail
+    }
+}
+
+/// Metadata for Curio's multi-step signed `.shortcut` showcase workflows and iPhone Personal Automation recipes,
+/// shared across macOS and iOS/iPadOS Settings.
+public struct CurioShortcutWorkflowSpec: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let title: String
+    public let badge: String
+    public let symbol: String
+    public let colorHex: String
+    public let shortcutFileName: String
+    public let recommendedTemplateID: String?
+    public let recommendedTemplateName: String?
+    public let summary: String
+    public let automationTrigger: String
+    public let steps: [CurioShortcutWorkflowStep]
+
+    public init(
+        id: String,
+        title: String,
+        badge: String,
+        symbol: String,
+        colorHex: String,
+        shortcutFileName: String,
+        recommendedTemplateID: String? = nil,
+        recommendedTemplateName: String? = nil,
+        summary: String,
+        automationTrigger: String,
+        steps: [CurioShortcutWorkflowStep]
+    ) {
+        self.id = id
+        self.title = title
+        self.badge = badge
+        self.symbol = symbol
+        self.colorHex = colorHex
+        self.shortcutFileName = shortcutFileName
+        self.recommendedTemplateID = recommendedTemplateID
+        self.recommendedTemplateName = recommendedTemplateName
+        self.summary = summary
+        self.automationTrigger = automationTrigger
+        self.steps = steps
+    }
+}
+
+public enum CurioShortcutShowcaseCatalog {
+    public static let workflows: [CurioShortcutWorkflowSpec] = [
+        CurioShortcutWorkflowSpec(
+            id: "water-habit-tracker",
+            title: "Water Habit Tracker",
+            badge: "Hydration + Live Formulas",
+            symbol: "drop.fill",
+            colorHex: "#0A84FF",
+            shortcutFileName: "Water Habit Tracker in Curio",
+            recommendedTemplateID: "hydration",
+            recommendedTemplateName: "Water & Habit Log",
+            summary: "Picks a drink size (8–32 oz), logs it into Water & Habit Log (auto-computing mL and % of 64 oz daily goal), and shows your updated running total in a banner notification.",
+            automationTrigger: "iPhone Automation: Time of Day (9 AM, 1 PM, 5 PM), Wake-Up Alarm Stopped, or Apple Watch Workout Ends → Run Immediately (or assign to Action Button).",
+            steps: [
+                CurioShortcutWorkflowStep(
+                    heading: "Pick Drink Size",
+                    detail: "Choose 8, 12, 16, 24, or 32 oz from a 1-tap menu."
+                ),
+                CurioShortcutWorkflowStep(
+                    heading: "Add Document + Live Formulas",
+                    detail: "Writes Amount (oz), Beverage, and Logged At into Water & Habit Log while Curio computes mL and 64 oz goal %."
+                ),
+                CurioShortcutWorkflowStep(
+                    heading: "Show Live Running Total",
+                    detail: "Chains Calculate Collection Summary (Sum of Amount (oz)) directly into an iOS/macOS notification."
+                )
+            ]
+        ),
+        CurioShortcutWorkflowSpec(
+            id: "smart-home-away-lock",
+            title: "Smart Home Away & Vault Lock",
+            badge: "Home Scene + Vault Security",
+            symbol: "house.badge.wifi",
+            colorHex: "#00C7BE",
+            shortcutFileName: "Smart Home Away & Vault Lock in Curio",
+            recommendedTemplateID: "smarthome",
+            recommendedTemplateName: "Smart Home & Matter",
+            summary: "Immediately locks all biometric-protected Curio collections (sealing Matter setup codes & passwords) and logs a timestamped home departure or night-scene event.",
+            automationTrigger: "iPhone Automation: Leave (When I Leave Home), Wind Down Begins, or Front-Door NFC Tag → Run Immediately alongside an Apple Home scene.",
+            steps: [
+                CurioShortcutWorkflowStep(
+                    heading: "Lock Protected Collections",
+                    detail: "Scrubs volatile session keys and locks every Touch ID / Face ID protected vault in one step."
+                ),
+                CurioShortcutWorkflowStep(
+                    heading: "Log Departure or Scene Event",
+                    detail: "Records a timestamped event document into your chosen activity or home log collection."
+                ),
+                CurioShortcutWorkflowStep(
+                    heading: "Pair with Apple Home",
+                    detail: "Drop Apple's 'Control My Home' action at step 1 to run your Away scene and lock Curio together."
+                )
+            ]
+        ),
+        CurioShortcutWorkflowSpec(
+            id: "smart-home-battery-lookup",
+            title: "Smart Home Battery & Matter Code Lookup",
+            badge: "Matter Codes + Battery Health",
+            symbol: "battery.100percent.bolt",
+            colorHex: "#34C759",
+            shortcutFileName: "Smart Home Battery & Matter Lookup in Curio",
+            recommendedTemplateID: "smarthome",
+            recommendedTemplateName: "Smart Home & Matter",
+            summary: "Picks a device from Smart Home & Matter, stamps Last Battery Swap via Update Field Value (resetting Days Since Battery Swap to 0 and Battery Health to 'Good'), and opens its card for the QR sticker & encrypted Matter PIN.",
+            automationTrigger: "iPhone Trigger: Tap an NFC tag on your battery organizer or run from Spotlight / Siri.",
+            steps: [
+                CurioShortcutWorkflowStep(
+                    heading: "Query Smart Home Devices",
+                    detail: "Runs Find Documents on your Smart Home & Matter collection."
+                ),
+                CurioShortcutWorkflowStep(
+                    heading: "Stamp Last Battery Swap",
+                    detail: "Uses Update Field Value to set Last Battery Swap to today so DAYS_SINCE and Battery Health update live."
+                ),
+                CurioShortcutWorkflowStep(
+                    heading: "Open QR & Encrypted Pairing Code",
+                    detail: "Opens the device card in Curio where Touch ID / Face ID reveals the AES-256-GCM encrypted Matter / HomeKit setup code."
+                )
+            ]
+        ),
+        CurioShortcutWorkflowSpec(
+            id: "smart-home-qr-photo",
+            title: "Save Matter QR Sticker Photo",
+            badge: "Photos/Camera → EXIF-Safe Cover",
+            symbol: "qrcode.viewfinder",
+            colorHex: "#32ADE6",
+            shortcutFileName: "Save Matter QR Sticker Photo to Curio",
+            recommendedTemplateID: "smarthome",
+            recommendedTemplateName: "Smart Home & Matter",
+            summary: "Picks a Smart Home & Matter device, selects a photo of its physical Matter/HomeKit QR label from Photos, scrubs EXIF GPS metadata, and attaches it straight to Setup Sticker / QR Photo.",
+            automationTrigger: "Cross-App Flow: Snap a Matter sticker with iPhone Camera before mounting hardware, then run from Shortcuts or Share Sheet.",
+            steps: [
+                CurioShortcutWorkflowStep(
+                    heading: "Choose Smart Home Device",
+                    detail: "Finds devices in Smart Home & Matter and presents a native picker."
+                ),
+                CurioShortcutWorkflowStep(
+                    heading: "Attach EXIF-Scrubbed QR Photo",
+                    detail: "Passes the chosen image directly into Set Image Field or Cover ('Setup Sticker / QR Photo')."
+                ),
+                CurioShortcutWorkflowStep(
+                    heading: "Open Updated Card",
+                    detail: "Opens the device in Curio with the high-resolution QR label stored offline."
+                )
+            ]
+        ),
+        CurioShortcutWorkflowSpec(
+            id: "iphone-trigger-event-logger",
+            title: "Auto-Log iPhone Trigger or Receipt",
+            badge: "Apple Pay • Messages • NFC",
+            symbol: "bell.badge.fill",
+            colorHex: "#FF9500",
+            shortcutFileName: "Auto-Log iPhone Trigger Event to Curio",
+            recommendedTemplateID: "expenses",
+            recommendedTemplateName: "Expenses",
+            summary: "Silently logs incoming iPhone Personal Automation triggers (Apple Pay transactions, Message/Email receipts, CarPlay, Focus mode, or Charger events) into Curio and displays your updated collection summary.",
+            automationTrigger: "iPhone Automation: Transaction (Apple Pay), Message or Email Containing 'Receipt'/'Order', CarPlay, Charger, or Focus → New Blank Automation → Run Shortcut → Run Immediately.",
+            steps: [
+                CurioShortcutWorkflowStep(
+                    heading: "Zero-Prompt Trigger Capture",
+                    detail: "Reads Shortcut Input passed automatically by iOS Personal Automations without blocking background execution."
+                ),
+                CurioShortcutWorkflowStep(
+                    heading: "Add Timestamped Document",
+                    detail: "Creates a structured record with the trigger payload and current date in your chosen collection."
+                ),
+                CurioShortcutWorkflowStep(
+                    heading: "Evaluate Collection Summary",
+                    detail: "Runs Calculate Collection Summary (Overview) and delivers an instant rollup banner."
+                )
+            ]
+        ),
+        CurioShortcutWorkflowSpec(
+            id: "instant-catalog-lookup",
+            title: "Instant Vinyl, Film & Media Auto-Fill",
+            badge: "Catalog + Cover Art + Open",
+            symbol: "sparkles",
+            colorHex: "#AF52DE",
+            shortcutFileName: "Instant Media & ISBN Lookup into Curio",
+            recommendedTemplateID: "vinyl",
+            recommendedTemplateName: "Music & Vinyl",
+            summary: "Asks for a vinyl album, film, video game, or barcode, auto-fills structured metadata and offline cover artwork, and opens the finished card in Curio.",
+            automationTrigger: "Action Button / Back Tap / Share Sheet: Capture media recommendations anywhere on iPhone, iPad, or Mac.",
+            steps: [
+                CurioShortcutWorkflowStep(
+                    heading: "Enter Title or ISBN",
+                    detail: "Type or dictate a book ISBN, album, film, or topic."
+                ),
+                CurioShortcutWorkflowStep(
+                    heading: "Auto-Fill Metadata & Cover Art",
+                    detail: "Queries OpenLibrary, iTunes, MusicBrainz, TMDB, Discogs, or Wikipedia and stores cover art locally."
+                ),
+                CurioShortcutWorkflowStep(
+                    heading: "Open Finished Card",
+                    detail: "Passes the created Document Magic Variable straight into Open Document."
+                )
+            ]
+        ),
+        CurioShortcutWorkflowSpec(
+            id: "morning-vault-briefing",
+            title: "Morning Summary & Pinned Digest",
+            badge: "Wake-Up Alarm + Pinned",
+            symbol: "sun.horizon.fill",
+            colorHex: "#FF2D55",
+            shortcutFileName: "Morning Briefing & Pinned Digest from Curio",
+            recommendedTemplateID: "subscriptions",
+            recommendedTemplateName: "Subscriptions",
+            summary: "Evaluates live formula & summary bar rollups on a chosen collection, fetches your Pinned documents, and delivers a morning briefing notification.",
+            automationTrigger: "iPhone Automation: Alarm → When My Wake-Up Alarm Is Stopped → Run Immediately.",
+            steps: [
+                CurioShortcutWorkflowStep(
+                    heading: "Compute Live Summary Overview",
+                    detail: "Evaluates your collection's live Summary Bar (including MONTHLY_COST and rollup fields)."
+                ),
+                CurioShortcutWorkflowStep(
+                    heading: "Fetch Pinned Items",
+                    detail: "Runs Find Documents filtered to Pinned Only (up to 5 priority items)."
+                ),
+                CurioShortcutWorkflowStep(
+                    heading: "Deliver Morning Briefing",
+                    detail: "Formats pinned titles cleanly with Combine Text and delivers a single morning digest banner."
+                )
+            ]
+        ),
+        CurioShortcutWorkflowSpec(
+            id: "apple-maps-directions-bridge",
+            title: "Directions to Curio Place in Apple Maps",
+            badge: "Typed Location → Apple Maps",
+            symbol: "map.fill",
+            colorHex: "#30B0C7",
+            shortcutFileName: "Navigate to Curio Address in Apple Maps",
+            recommendedTemplateID: "places",
+            recommendedTemplateName: "Places & Restaurants",
+            summary: "Finds saved restaurants, coffee bars, or trip spots with an Address / Map field, extracts a strongly-typed Location via Get Location or Maps Link, and launches turn-by-turn directions in Apple Maps.",
+            automationTrigger: "CarPlay / Action Button: Pair with iPhone Automation → CarPlay Connects to pick a saved client, studio, or venue and start navigation.",
+            steps: [
+                CurioShortcutWorkflowStep(
+                    heading: "Pick Saved Place or Contact",
+                    detail: "Runs Find Documents and lets you choose a destination from a native list."
+                ),
+                CurioShortcutWorkflowStep(
+                    heading: "Extract Typed Location & Maps URL",
+                    detail: "Calls Get Location or Maps Link to read street address, coordinates, and Apple Maps Directions URL."
+                ),
+                CurioShortcutWorkflowStep(
+                    heading: "Launch Apple Maps",
+                    detail: "Passes the Location's Directions URL directly into Open URLs."
+                )
+            ]
+        )
+    ]
 }

@@ -1,0 +1,322 @@
+[
+  {
+    "collection" : "Home Assets & Warranties",
+    "fields" : {
+      "Asset Photo" : "furniture-lounge-chair.png",
+      "Category" : "Furniture",
+      "Dimensions (W×D×H in)" : [
+        22,
+        24.300000000000001,
+        26.5
+      ],
+      "Item Name" : "Eames Molded Plywood Lounge Chair",
+      "Maker \/ Brand" : "Herman Miller · Walnut \/ Natural Cowhide",
+      "Purchase Date" : "2025-04-14T12:00:00Z",
+      "Receipt & Care Notes" : "Authorized Design Within Reach invoice #DWR-44918. Conditioned semi-annually with neutral beeswax balm.",
+      "Replacement Value" : 2895,
+      "Room" : [
+        {
+          "shortID" : "N4U487",
+          "title" : "South Parlor & Living Room"
+        }
+      ],
+      "Serial \/ Model Barcode" : "HM-LCW-2025-88412",
+      "Warranty Countdown" : "1227 days left",
+      "Warranty Months" : 60
+    },
+    "pinned" : true,
+    "shortID" : "D3MST4",
+    "title" : "Eames Molded Plywood Lounge Chair",
+    "updatedAt" : "2026-11-28T12:00:00Z",
+    "url" : "curio:\/\/document?id=D3MST4",
+    "uuid" : "0F5DB9F7-A5CC-439D-9704-83D59B2967C7"
+  },
+  {
+    "collection" : "Home Assets & Warranties",
+    "fields" : {
+      "Asset Photo" : "object-espresso-machine.png",
+      "Category" : "Kitchen Appliances",
+      "Dimensions (W×D×H in)" : [
+        11.4,
+        15.300000000000001,
+        13.4
+      ],
+      "Item Name" : "La Marzocco Linea Micra Espresso",
+      "Maker \/ Brand" : "La Marzocco Home · Florence",
+      "Purchase Date" : "2025-09-18T12:00:00Z",
+      "Receipt & Care Notes" : "Dual stainless boilers; plumbed remineralized RO cartridge changed every 6 months.",
+      "Replacement Value" : 3900,
+      "Room" : [
+        {
+          "shortID" : "RC8DDJ",
+          "title" : "Chef’s Scullery & Kitchen"
+        }
+      ],
+      "Serial \/ Model Barcode" : "LM-MCRA-094418-IT",
+      "Warranty Countdown" : "288 days left",
+      "Warranty Months" : 24
+    },
+    "pinned" : false,
+    "shortID" : "GW57DU",
+    "title" : "La Marzocco Linea Micra Espresso",
+    "updatedAt" : "2026-11-27T12:00:00Z",
+    "url" : "curio:\/\/document?id=GW57DU",
+    "uuid" : "5AFF1C08-5B76-4637-9CB3-2420AD842BBB"
+  },
+  {
+    "collection" : "Home Assets & Warranties",
+    "fields" : {
+      "Asset Photo" : "furniture-linen-sofa.png",
+      "Category" : "Furniture",
+      "Dimensions (W×D×H in)" : [
+        92,
+        40.5,
+        31.5
+      ],
+      "Item Name" : "Belgian Linen Deep Track-Arm Sofa",
+      "Maker \/ Brand" : "RH Modern · Kiln-Dried Hardwood",
+      "Purchase Date" : "2025-02-22T12:00:00Z",
+      "Receipt & Care Notes" : "8-way hand-tied suspension in Belgian unbleached flax linen.",
+      "Replacement Value" : 4650,
+      "Room" : [
+        {
+          "shortID" : "N4U487",
+          "title" : "South Parlor & Living Room"
+        }
+      ],
+      "Serial \/ Model Barcode" : "RHM-92LN-77104",
+      "Warranty Countdown" : "1176 days left",
+      "Warranty Months" : 60
+    },
+    "pinned" : false,
+    "shortID" : "CL7MZX",
+    "title" : "Belgian Linen Deep Track-Arm Sofa",
+    "updatedAt" : "2026-11-26T12:00:00Z",
+    "url" : "curio:\/\/document?id=CL7MZX",
+    "uuid" : "132303F1-A465-42AA-9AD8-C99977BD9086"
+  },
+  {
+    "collection" : "Home Assets & Warranties",
+    "fields" : {
+      "Asset Photo" : "furniture-walnut-table.png",
+      "Category" : "Furniture",
+      "Dimensions (W×D×H in)" : [
+        84,
+        38,
+        29.5
+      ],
+      "Item Name" : "American Black Walnut Dining Table",
+      "Maker \/ Brand" : "Thos. Moser · Auburn, Maine",
+      "Purchase Date" : "2024-11-05T12:00:00Z",
+      "Receipt & Care Notes" : "Solid plank cherry-keyed walnut top; seats 8 comfortably for supper club.",
+      "Replacement Value" : 4250,
+      "Room" : [
+        {
+          "shortID" : "RR5K6H",
+          "title" : "Walnut Dining Room"
+        }
+      ],
+      "Serial \/ Model Barcode" : "TM-WL84-30921",
+      "Warranty Countdown" : "1067 days left",
+      "Warranty Months" : 60
+    },
+    "pinned" : false,
+    "shortID" : "F2J3N7",
+    "title" : "American Black Walnut Dining Table",
+    "updatedAt" : "2026-11-25T12:00:00Z",
+    "url" : "curio:\/\/document?id=F2J3N7",
+    "uuid" : "A74A311E-AA78-45C3-B3E2-95B00F90CD3A"
+  },
+  {
+    "collection" : "Home Assets & Warranties",
+    "fields" : {
+      "Asset Photo" : "s02_asset_oled.jpg",
+      "Category" : "Home Electronics",
+      "Dimensions (W×D×H in)" : [
+        56.700000000000003,
+        1,
+        32.5
+      ],
+      "Item Name" : "LG G4 65\" 4K OLED Evo Gallery TV",
+      "Maker \/ Brand" : "LG Electronics",
+      "Purchase Date" : "2025-11-24T12:00:00Z",
+      "Receipt & Care Notes" : "5-year MLA OLED panel warranty registered; flush zero-gap wall mount.",
+      "Replacement Value" : 2799,
+      "Room" : [
+        {
+          "shortID" : "N4U487",
+          "title" : "South Parlor & Living Room"
+        }
+      ],
+      "Serial \/ Model Barcode" : "OLED65G4SUB-411KPR8",
+      "Warranty Countdown" : "1451 days left",
+      "Warranty Months" : 60
+    },
+    "pinned" : false,
+    "shortID" : "GNZFVB",
+    "title" : "LG G4 65\" 4K OLED Evo Gallery TV",
+    "updatedAt" : "2026-11-24T12:00:00Z",
+    "url" : "curio:\/\/document?id=GNZFVB",
+    "uuid" : "4EF89A18-95DB-464E-98FB-3E44B87AF07E"
+  },
+  {
+    "collection" : "Home Assets & Warranties",
+    "fields" : {
+      "Asset Photo" : "furniture-ash-credenza.png",
+      "Category" : "Furniture",
+      "Dimensions (W×D×H in)" : [
+        72,
+        18.5,
+        27
+      ],
+      "Item Name" : "White Ash Tambour Media Credenza",
+      "Maker \/ Brand" : "Blu Dot · Minneapolis",
+      "Purchase Date" : "2025-03-08T12:00:00Z",
+      "Receipt & Care Notes" : "Slatted sliding tambour doors with ventilated rear cable channel.",
+      "Replacement Value" : 2680,
+      "Room" : [
+        {
+          "shortID" : "N4U487",
+          "title" : "South Parlor & Living Room"
+        }
+      ],
+      "Serial \/ Model Barcode" : "BD-ASH72-61509",
+      "Warranty Countdown" : "460 days left",
+      "Warranty Months" : 36
+    },
+    "pinned" : false,
+    "shortID" : "CB4U9M",
+    "title" : "White Ash Tambour Media Credenza",
+    "updatedAt" : "2026-11-23T12:00:00Z",
+    "url" : "curio:\/\/document?id=CB4U9M",
+    "uuid" : "52FBC610-6892-423C-B420-837A3A50C479"
+  },
+  {
+    "collection" : "Home Assets & Warranties",
+    "fields" : {
+      "Asset Photo" : "s02_v2_asset_dishwasher.jpg",
+      "Category" : "Kitchen Appliances",
+      "Dimensions (W×D×H in)" : [
+        23.600000000000001,
+        23.800000000000001,
+        33.899999999999999
+      ],
+      "Item Name" : "Bosch 800 Series CrystalDry Dishwasher",
+      "Maker \/ Brand" : "BSH Home Appliances",
+      "Purchase Date" : "2025-07-11T12:00:00Z",
+      "Receipt & Care Notes" : "42 dBA ultra-quiet third-rack stemware cradle.",
+      "Replacement Value" : 1399,
+      "Room" : [
+        {
+          "shortID" : "RC8DDJ",
+          "title" : "Chef’s Scullery & Kitchen"
+        }
+      ],
+      "Serial \/ Model Barcode" : "SHP78CM5N-FD0507",
+      "Warranty Countdown" : "219 days left",
+      "Warranty Months" : 24
+    },
+    "pinned" : false,
+    "shortID" : "KG63SM",
+    "title" : "Bosch 800 Series CrystalDry Dishwasher",
+    "updatedAt" : "2026-11-22T12:00:00Z",
+    "url" : "curio:\/\/document?id=KG63SM",
+    "uuid" : "FC6B39DC-5DC5-4954-B8AC-95FBAAFE98F7"
+  },
+  {
+    "collection" : "Home Assets & Warranties",
+    "fields" : {
+      "Asset Photo" : "furniture-brass-lamp.png",
+      "Category" : "Architectural Lighting",
+      "Dimensions (W×D×H in)" : [
+        14,
+        14,
+        21.5
+      ],
+      "Item Name" : "Unlacquered Spun Brass Atelier Lamp",
+      "Maker \/ Brand" : "Roll & Hill · Brooklyn",
+      "Purchase Date" : "2025-10-02T12:00:00Z",
+      "Receipt & Care Notes" : "Hand-spun living brass dome with cloth-wrapped dimmer cord.",
+      "Replacement Value" : 1680,
+      "Room" : [
+        {
+          "shortID" : "BQW44S",
+          "title" : "North Book Study"
+        }
+      ],
+      "Serial \/ Model Barcode" : "RH-BRS-2025-1182",
+      "Warranty Countdown" : "668 days left",
+      "Warranty Months" : 36
+    },
+    "pinned" : false,
+    "shortID" : "P2RATW",
+    "title" : "Unlacquered Spun Brass Atelier Lamp",
+    "updatedAt" : "2026-11-21T12:00:00Z",
+    "url" : "curio:\/\/document?id=P2RATW",
+    "uuid" : "C0A2F2B7-C378-4D68-BE7A-ACA0D0E71CCE"
+  },
+  {
+    "collection" : "Home Assets & Warranties",
+    "fields" : {
+      "Asset Photo" : "furniture-travertine-table.png",
+      "Category" : "Furniture",
+      "Dimensions (W×D×H in)" : [
+        48,
+        30,
+        14.5
+      ],
+      "Item Name" : "Roman Travertine Plinth Coffee Table",
+      "Maker \/ Brand" : "Audo Copenhagen",
+      "Purchase Date" : "2023-05-19T12:00:00Z",
+      "Receipt & Care Notes" : "Honed unfilled Italian travertine slab; sealed annually.",
+      "Replacement Value" : 1950,
+      "Room" : [
+        {
+          "shortID" : "N4U487",
+          "title" : "South Parlor & Living Room"
+        }
+      ],
+      "Serial \/ Model Barcode" : "AUDO-TRV48-0419",
+      "Warranty Countdown" : "Expired",
+      "Warranty Months" : 24
+    },
+    "pinned" : false,
+    "shortID" : "B77QFP",
+    "title" : "Roman Travertine Plinth Coffee Table",
+    "updatedAt" : "2026-11-20T12:00:00Z",
+    "url" : "curio:\/\/document?id=B77QFP",
+    "uuid" : "974BFB2B-F7CD-41CD-B104-E36375237802"
+  },
+  {
+    "collection" : "Home Assets & Warranties",
+    "fields" : {
+      "Asset Photo" : "s02_v2_asset_vacuum.jpg",
+      "Category" : "Home Electronics",
+      "Dimensions (W×D×H in)" : [
+        9.8000000000000007,
+        10.9,
+        49.600000000000001
+      ],
+      "Item Name" : "Dyson Gen5detect Cordless Vacuum",
+      "Maker \/ Brand" : "Dyson",
+      "Purchase Date" : "2025-08-19T12:00:00Z",
+      "Receipt & Care Notes" : "Fluffy Optic laser floor head + spare click-in battery in utility closet.",
+      "Replacement Value" : 949,
+      "Room" : [
+        {
+          "shortID" : "D2TAGW",
+          "title" : "Primary Suite"
+        }
+      ],
+      "Serial \/ Model Barcode" : "DYS-G5D-992A-US",
+      "Warranty Countdown" : "258 days left",
+      "Warranty Months" : 24
+    },
+    "pinned" : false,
+    "shortID" : "LLJP9X",
+    "title" : "Dyson Gen5detect Cordless Vacuum",
+    "updatedAt" : "2026-11-19T12:00:00Z",
+    "url" : "curio:\/\/document?id=LLJP9X",
+    "uuid" : "C0B68D20-2244-4AD1-A7A7-9ACBA17B0108"
+  }
+]

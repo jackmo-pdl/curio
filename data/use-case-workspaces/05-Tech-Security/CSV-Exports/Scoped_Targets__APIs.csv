@@ -1,0 +1,7 @@
+Target Service,Vendor Icon,Base Endpoint,Environment,Auth Mechanism,Reported Findings
+s3-tenant-exports-prod (AWS S3),s05_logo_aws.jpg,https://exports.acme-cloud.example/v1/presign,Production ROE,AWS SigV4 + X-Tenant-ID Header,PENT-001: Cross-Tenant S3 Presigned URL Forgery
+billing-api.acme.example (/v2/invoices),s05_logo_stripe.jpg,https://billing-api.acme-cloud.example/v2/invoices,Production ROE,OAuth 2.0 Bearer JWT (RS256),PENT-002: Broken Object-Level Auth in /v2/invoices
+webhooks-egress.acme.example,s05_logo_cloudflare.jpg,https://webhooks.acme-cloud.example/v1/deliveries/test,Staging Mirror,HMAC-SHA256 Webhook Signature,PENT-003: SSRF via Webhook 307 Redirect Chain; PENT-008: Unauthenticated /metrics Scrape on Ingress
+sso-oidc.acme.example,s05_logo_auth0.jpg,https://sso.acme-cloud.example/oauth/token,Production ROE,OIDC PKCE + JWKS Discovery,PENT-004: JWT alg/kid Key Confusion on OIDC Callback; PENT-009: Reverse Proxy Host Header Cache Poisoning
+graphql-gateway.acme.example,s05_logo_graphql.jpg,https://api.acme-cloud.example/graphql,Production ROE,Session Cookie + Persisted Queries,PENT-005: GraphQL Batch Alias OTP Rate-Limit Bypass; PENT-007: Mass Assignment of Billing Admin via PATCH
+audit-ledger-api.internal,s05_logo_postgresql.jpg,https://audit.internal.acme-cloud.example/v1/events,Internal VPC,mTLS Client Cert + Service Token,PENT-006: Second-Order SQLi in Audit Sort Clause; PENT-010: Verbose gRPC Stack Trace on Malformed Frame

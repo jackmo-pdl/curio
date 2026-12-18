@@ -1,0 +1,7 @@
+config {
+  type: "declaration",
+  database: "bigquery-public-data",
+  schema: "imdb",
+  name: "name_basics",
+  description: "IMDb person registry mapping nconst identifiers to primary credited names."
+}

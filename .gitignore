@@ -37,10 +37,20 @@ task_plan.md
 findings.md
 progress.md
 website/workers/.dev.vars
+website/workers/.wrangler/
+.wrangler/
 website/workers/node_modules/
 node_modules/
+**/node_modules/
+__pycache__/
+**/__pycache__/
+*.pyc
+.df-credentials.json
+**/.df-credentials.json
 
 # Fastlane build artifacts & temporary reports
 fastlane/report.xml
 fastlane/Preview.html
 fastlane/test_output/
+
+**/xcuserdata/

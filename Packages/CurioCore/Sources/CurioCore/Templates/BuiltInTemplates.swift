@@ -44,17 +44,606 @@ public struct CollectionTemplateBlueprint: Identifiable, Sendable {
 
 public enum BuiltInTemplates {
     public static let all: [CollectionTemplateBlueprint] = [
+        placesTemplate,
+        wishlistGiftsTemplate,
+        recipesTemplate,
         subscriptionsTemplate,
-        booksTemplate,
-        contactsTemplate,
+        tastingLogTemplate,
+        collectiblesTemplate,
+        tripsTemplate,
+        moviesTemplate,
+        vinylTemplate,
+        gamesTemplate,
         expensesTemplate,
         inventoryTemplate,
         credentialsVaultTemplate,
-        vinylTemplate,
-        moviesTemplate,
-        gamesTemplate,
+        hydrationHabitTemplate,
+        smartHomeMatterTemplate,
+        contactsTemplate,
+        booksTemplate,
         notesTemplate
     ]
+
+    public static let placesTemplate = CollectionTemplateBlueprint(
+        id: "places",
+        name: "Places & Restaurants",
+        subtitle: "Restaurants, coffee bars & travel spots with live Apple Maps pins & go-to orders",
+        iconName: "fork.knife",
+        accentHex: "#FF3B30",
+        defaultLayout: .table,
+        catalogCategory: .generalWiki,
+        autoFillEnabled: false
+    ) {
+        let col = CollectionSchema(
+            name: "Places & Restaurants",
+            subtitle: "Saved spots, map pins & go-to orders",
+            iconName: "fork.knife",
+            accentHex: "#FF3B30",
+            defaultLayout: .table,
+            catalogCategory: .generalWiki,
+            autoFillEnabled: false,
+            itemSingularName: "Place",
+            itemPluralName: "Places"
+        )
+        let placeF = FieldDefinition(collectionID: col.id, name: "Place", kind: .text, sortOrder: 0, isPrimaryTitle: true)
+        let photoF = FieldDefinition(
+            collectionID: col.id,
+            name: "Photo",
+            kind: .image,
+            sortOrder: 1,
+            isCoverImage: true,
+            showInTable: false,
+            configuration: FieldConfiguration(addDividerAfter: true)
+        )
+        let categoryF = FieldDefinition(
+            collectionID: col.id,
+            name: "Category",
+            kind: .select,
+            sortOrder: 2,
+            isSubtitle: true,
+            showInTable: true,
+            configuration: FieldConfiguration(
+                inlineOptions: [
+                    PicklistOption(name: "Restaurant", colorHex: "#FF3B30", sortOrder: 0),
+                    PicklistOption(name: "Coffee & Bakery", colorHex: "#FF9500", sortOrder: 1),
+                    PicklistOption(name: "Cocktail Bar", colorHex: "#AF52DE", sortOrder: 2),
+                    PicklistOption(name: "Weekend Spot", colorHex: "#007AFF", sortOrder: 3)
+                ],
+                showCaptionInList: false
+            )
+        )
+        let statusF = FieldDefinition(
+            collectionID: col.id,
+            name: "Status",
+            kind: .select,
+            sortOrder: 3,
+            showInTable: true,
+            configuration: FieldConfiguration(
+                inlineOptions: [
+                    PicklistOption(name: "Want to Try", colorHex: "#007AFF", sortOrder: 0),
+                    PicklistOption(name: "Booked", colorHex: "#FF9500", sortOrder: 1),
+                    PicklistOption(name: "Favorite", colorHex: "#34C759", sortOrder: 2)
+                ],
+                showCaptionInList: false
+            )
+        )
+        let neighborhoodF = FieldDefinition(
+            collectionID: col.id,
+            name: "Neighborhood",
+            kind: .text,
+            sortOrder: 4,
+            showInTable: true,
+            configuration: FieldConfiguration(showCaptionInList: false)
+        )
+        let locationF = FieldDefinition(
+            collectionID: col.id,
+            name: "Location",
+            kind: .address,
+            sortOrder: 5,
+            showInTable: false,
+            configuration: FieldConfiguration(
+                addDividerAfter: true,
+                documentMapDisplay: .small,
+                collectionMapDisplay: .small
+            )
+        )
+        let tagsF = FieldDefinition(
+            collectionID: col.id,
+            name: "Vibe & Tags",
+            kind: .multiSelect,
+            sortOrder: 6,
+            showInTable: false,
+            configuration: FieldConfiguration(inlineOptions: [
+                PicklistOption(name: "Date Night", colorHex: "#FF2D55", sortOrder: 0),
+                PicklistOption(name: "Walk-In Friendly", colorHex: "#34C759", sortOrder: 1),
+                PicklistOption(name: "Patio", colorHex: "#00C7BE", sortOrder: 2),
+                PicklistOption(name: "Late Night", colorHex: "#5856D6", sortOrder: 3),
+                PicklistOption(name: "Must Order", colorHex: "#FF9500", sortOrder: 4)
+            ])
+        )
+        let priceF = FieldDefinition(
+            collectionID: col.id,
+            name: "Price Tier",
+            kind: .select,
+            sortOrder: 7,
+            showInTable: false,
+            configuration: FieldConfiguration(inlineOptions: [
+                PicklistOption(name: "$", colorHex: "#34C759", sortOrder: 0),
+                PicklistOption(name: "$$", colorHex: "#007AFF", sortOrder: 1),
+                PicklistOption(name: "$$$", colorHex: "#FF9500", sortOrder: 2),
+                PicklistOption(name: "$$$$", colorHex: "#AF52DE", sortOrder: 3)
+            ])
+        )
+        let ratingF = FieldDefinition(
+            collectionID: col.id,
+            name: "Rating",
+            kind: .rating,
+            sortOrder: 8,
+            showInTable: false,
+            footerSummary: .average,
+            configuration: FieldConfiguration(addDividerAfter: true)
+        )
+        let orderNotesF = FieldDefinition(collectionID: col.id, name: "Go-To Order & Notes", kind: .multilineText, sortOrder: 9, showInTable: false)
+        let websiteF = FieldDefinition(collectionID: col.id, name: "Website / Menu", kind: .url, sortOrder: 10, showInTable: false)
+        return (col, [placeF, photoF, categoryF, statusF, neighborhoodF, locationF, tagsF, priceF, ratingF, orderNotesF, websiteF], [])
+    }
+
+    public static let wishlistGiftsTemplate = CollectionTemplateBlueprint(
+        id: "wishlist",
+        name: "Wishlist & Gift Ideas",
+        subtitle: "Grail pickups & gift ideas with photos, target prices, store links & budget totals",
+        iconName: "gift",
+        accentHex: "#FF2D55",
+        defaultLayout: .grid,
+        catalogCategory: .generalWiki,
+        autoFillEnabled: true
+    ) {
+        var col = CollectionSchema(
+            name: "Wishlist & Gift Ideas",
+            subtitle: "Saved pickups, gift ideas & price targets",
+            iconName: "gift",
+            accentHex: "#FF2D55",
+            defaultLayout: .grid,
+            catalogCategory: .generalWiki,
+            autoFillEnabled: true,
+            showSummaryRibbon: true,
+            itemSingularName: "Idea",
+            itemPluralName: "Ideas",
+            browsingMode: .gallery
+        )
+        let itemF = FieldDefinition(collectionID: col.id, name: "Item", kind: .text, sortOrder: 0, isPrimaryTitle: true)
+        let photoF = FieldDefinition(
+            collectionID: col.id,
+            name: "Photo",
+            kind: .image,
+            sortOrder: 1,
+            isCoverImage: true,
+            showInTable: false,
+            configuration: FieldConfiguration(addDividerAfter: true)
+        )
+        let recipientF = FieldDefinition(collectionID: col.id, name: "For / Occasion", kind: .text, sortOrder: 2, isSubtitle: true, showInTable: true)
+        let priorityF = FieldDefinition(
+            collectionID: col.id,
+            name: "Priority",
+            kind: .select,
+            sortOrder: 3,
+            showInTable: true,
+            configuration: FieldConfiguration(inlineOptions: [
+                PicklistOption(name: "Grail", colorHex: "#AF52DE", sortOrder: 0),
+                PicklistOption(name: "Must Get", colorHex: "#FF2D55", sortOrder: 1),
+                PicklistOption(name: "Next Up", colorHex: "#007AFF", sortOrder: 2),
+                PicklistOption(name: "Picked Up", colorHex: "#34C759", sortOrder: 3)
+            ])
+        )
+        let priceF = FieldDefinition(
+            collectionID: col.id,
+            name: "Price",
+            kind: .currency,
+            sortOrder: 4,
+            showInTable: true,
+            footerSummary: .sum,
+            configuration: FieldConfiguration(currencyCode: "USD")
+        )
+        let targetF = FieldDefinition(
+            collectionID: col.id,
+            name: "Target Price",
+            kind: .currency,
+            sortOrder: 5,
+            showInTable: false,
+            configuration: FieldConfiguration(currencyCode: "USD")
+        )
+        let savingsF = FieldDefinition(
+            collectionID: col.id,
+            name: "Drop Alert Savings",
+            kind: .formula,
+            sortOrder: 6,
+            showInTable: false,
+            configuration: FieldConfiguration(
+                currencyCode: "USD",
+                formulaExpression: "IF({Price} > {Target Price}, ROUND({Price} - {Target Price}, 2), 0)",
+                addDividerAfter: true
+            )
+        )
+        let purchasedF = FieldDefinition(collectionID: col.id, name: "Purchased", kind: .checkbox, sortOrder: 7, showInTable: false, footerSummary: .percentTrue)
+        let storeURLF = FieldDefinition(collectionID: col.id, name: "Store Link", kind: .url, sortOrder: 8, showInTable: false)
+        let notesF = FieldDefinition(collectionID: col.id, name: "Size & Notes", kind: .multilineText, sortOrder: 9, showInTable: false)
+        col.summaryEntries = [
+            CollectionSummaryEntry(title: "Total Planned", fieldID: priceF.id, function: .sum)
+        ]
+        return (col, [itemF, photoF, recipientF, priorityF, priceF, targetF, savingsF, purchasedF, storeURLF, notesF], [])
+    }
+
+    public static let recipesTemplate = CollectionTemplateBlueprint(
+        id: "recipes",
+        name: "Recipes & Kitchen",
+        subtitle: "Go-to dishes & drinks with photos, prep timers, tags & repeating ingredient lists",
+        iconName: "flame",
+        accentHex: "#FF9500",
+        defaultLayout: .grid,
+        catalogCategory: .generalWiki,
+        autoFillEnabled: false
+    ) {
+        let col = CollectionSchema(
+            name: "Recipes & Kitchen",
+            subtitle: "Cooking box, prep timers & ingredients",
+            iconName: "flame",
+            accentHex: "#FF9500",
+            defaultLayout: .grid,
+            catalogCategory: .generalWiki,
+            autoFillEnabled: false,
+            itemSingularName: "Recipe",
+            itemPluralName: "Recipes",
+            browsingMode: .gallery
+        )
+        let dishF = FieldDefinition(collectionID: col.id, name: "Dish", kind: .text, sortOrder: 0, isPrimaryTitle: true)
+        let photoF = FieldDefinition(
+            collectionID: col.id,
+            name: "Photo",
+            kind: .image,
+            sortOrder: 1,
+            isCoverImage: true,
+            showInTable: false,
+            configuration: FieldConfiguration(addDividerAfter: true)
+        )
+        let courseF = FieldDefinition(
+            collectionID: col.id,
+            name: "Course",
+            kind: .select,
+            sortOrder: 2,
+            isSubtitle: true,
+            showInTable: true,
+            configuration: FieldConfiguration(
+                inlineOptions: [
+                    PicklistOption(name: "Weeknight Dinner", colorHex: "#FF3B30", sortOrder: 0),
+                    PicklistOption(name: "Weekend Project", colorHex: "#FF9500", sortOrder: 1),
+                    PicklistOption(name: "Breakfast & Brunch", colorHex: "#007AFF", sortOrder: 2),
+                    PicklistOption(name: "Coffee & Drinks", colorHex: "#34C759", sortOrder: 3),
+                    PicklistOption(name: "Dessert", colorHex: "#AF52DE", sortOrder: 4)
+                ],
+                showCaptionInList: false
+            )
+        )
+        let tagsF = FieldDefinition(
+            collectionID: col.id,
+            name: "Tags",
+            kind: .multiSelect,
+            sortOrder: 3,
+            showInTable: true,
+            configuration: FieldConfiguration(
+                inlineOptions: [
+                    PicklistOption(name: "Under 30 Min", colorHex: "#007AFF", sortOrder: 0),
+                    PicklistOption(name: "High Protein", colorHex: "#FF9500", sortOrder: 1),
+                    PicklistOption(name: "One-Pan", colorHex: "#00C7BE", sortOrder: 2),
+                    PicklistOption(name: "Vegetarian", colorHex: "#34C759", sortOrder: 3),
+                    PicklistOption(name: "Crowd Pleaser", colorHex: "#FF2D55", sortOrder: 4)
+                ],
+                showCaptionInList: false
+            )
+        )
+        let prepTimeF = FieldDefinition(collectionID: col.id, name: "Prep & Cook Time", kind: .timeInterval, sortOrder: 4, showInTable: true, footerSummary: .average)
+        let servingsF = FieldDefinition(collectionID: col.id, name: "Servings", kind: .integer, sortOrder: 5, showInTable: false)
+        let ratingF = FieldDefinition(
+            collectionID: col.id,
+            name: "Rating",
+            kind: .rating,
+            sortOrder: 6,
+            showInTable: false,
+            footerSummary: .average,
+            configuration: FieldConfiguration(addDividerAfter: true)
+        )
+        let ingredientsF = FieldDefinition(
+            collectionID: col.id,
+            name: "Ingredients",
+            kind: .group,
+            sortOrder: 7,
+            showInTable: false,
+            configuration: FieldConfiguration(
+                addDividerAfter: true,
+                groupItemKind: .text,
+                groupRepeatMode: .dynamic,
+                groupItemLabel: "Ingredient"
+            )
+        )
+        let methodF = FieldDefinition(collectionID: col.id, name: "Method & Tweaks", kind: .multilineText, sortOrder: 8, showInTable: false)
+        let sourceF = FieldDefinition(collectionID: col.id, name: "Source Link", kind: .url, sortOrder: 9, showInTable: false)
+        return (col, [dishF, photoF, courseF, tagsF, prepTimeF, servingsF, ratingF, ingredientsF, methodF, sourceF], [])
+    }
+
+    public static let tastingLogTemplate = CollectionTemplateBlueprint(
+        id: "tasting",
+        name: "Coffee, Wine & Tasting",
+        subtitle: "Specialty beans, bottles, matcha & spirits with origin, flavor notes & ratings",
+        iconName: "cup.and.saucer",
+        accentHex: "#AF52DE",
+        defaultLayout: .grid,
+        catalogCategory: .generalWiki,
+        autoFillEnabled: false
+    ) {
+        let col = CollectionSchema(
+            name: "Coffee, Wine & Tasting",
+            subtitle: "Roasters, vintages, flavor profiles & ratings",
+            iconName: "cup.and.saucer",
+            accentHex: "#AF52DE",
+            defaultLayout: .grid,
+            catalogCategory: .generalWiki,
+            autoFillEnabled: false,
+            itemSingularName: "Tasting",
+            itemPluralName: "Tastings",
+            browsingMode: .gallery
+        )
+        let titleF = FieldDefinition(collectionID: col.id, name: "Bottle / Roast", kind: .text, sortOrder: 0, isPrimaryTitle: true)
+        let photoF = FieldDefinition(
+            collectionID: col.id,
+            name: "Label Photo",
+            kind: .image,
+            sortOrder: 1,
+            isCoverImage: true,
+            showInTable: false,
+            configuration: FieldConfiguration(addDividerAfter: true)
+        )
+        let producerF = FieldDefinition(collectionID: col.id, name: "Roaster / Producer", kind: .text, sortOrder: 2, isSubtitle: true, showInTable: true)
+        let typeF = FieldDefinition(
+            collectionID: col.id,
+            name: "Category",
+            kind: .select,
+            sortOrder: 3,
+            showInTable: true,
+            configuration: FieldConfiguration(inlineOptions: [
+                PicklistOption(name: "Coffee & Espresso", colorHex: "#FF9500", sortOrder: 0),
+                PicklistOption(name: "Wine", colorHex: "#FF2D55", sortOrder: 1),
+                PicklistOption(name: "Matcha & Tea", colorHex: "#34C759", sortOrder: 2),
+                PicklistOption(name: "Spirits & Craft Beer", colorHex: "#5856D6", sortOrder: 3)
+            ])
+        )
+        let originF = FieldDefinition(collectionID: col.id, name: "Origin / Region", kind: .text, sortOrder: 4, showInTable: false)
+        let flavorF = FieldDefinition(
+            collectionID: col.id,
+            name: "Flavor Notes",
+            kind: .multiSelect,
+            sortOrder: 5,
+            showInTable: true,
+            configuration: FieldConfiguration(
+                inlineOptions: [
+                    PicklistOption(name: "Citrus & Bright", colorHex: "#FFCC00", sortOrder: 0),
+                    PicklistOption(name: "Berry & Jammy", colorHex: "#FF2D55", sortOrder: 1),
+                    PicklistOption(name: "Chocolate & Nutty", colorHex: "#FF9500", sortOrder: 2),
+                    PicklistOption(name: "Floral", colorHex: "#AF52DE", sortOrder: 3),
+                    PicklistOption(name: "Crisp & Mineral", colorHex: "#00C7BE", sortOrder: 4)
+                ],
+                showCaptionInList: false
+            )
+        )
+        let priceF = FieldDefinition(
+            collectionID: col.id,
+            name: "Price",
+            kind: .currency,
+            sortOrder: 6,
+            showInTable: false,
+            footerSummary: .average,
+            configuration: FieldConfiguration(currencyCode: "USD")
+        )
+        let ratingF = FieldDefinition(
+            collectionID: col.id,
+            name: "Rating",
+            kind: .rating,
+            sortOrder: 7,
+            showInTable: false,
+            footerSummary: .average,
+            configuration: FieldConfiguration(addDividerAfter: true)
+        )
+        let rebuyF = FieldDefinition(collectionID: col.id, name: "Would Rebuy", kind: .checkbox, sortOrder: 8, showInTable: false, footerSummary: .percentTrue)
+        let notesF = FieldDefinition(collectionID: col.id, name: "Brew / Pour Notes", kind: .multilineText, sortOrder: 9, showInTable: false)
+        return (col, [titleF, photoF, producerF, typeF, originF, flavorF, priceF, ratingF, rebuyF, notesF], [])
+    }
+
+    public static let collectiblesTemplate = CollectionTemplateBlueprint(
+        id: "collectibles",
+        name: "Watches, Sneakers & Grails",
+        subtitle: "Collector pieces with photos, reference numbers, condition & live market gain/loss",
+        iconName: "sparkles",
+        accentHex: "#00C7BE",
+        defaultLayout: .grid,
+        catalogCategory: .generalWiki,
+        autoFillEnabled: true
+    ) {
+        var col = CollectionSchema(
+            name: "Watches, Sneakers & Grails",
+            subtitle: "Collector vault, provenance & market valuation",
+            iconName: "sparkles",
+            accentHex: "#00C7BE",
+            defaultLayout: .grid,
+            catalogCategory: .generalWiki,
+            autoFillEnabled: true,
+            showSummaryRibbon: true,
+            itemSingularName: "Piece",
+            itemPluralName: "Pieces",
+            browsingMode: .gallery
+        )
+        let pieceF = FieldDefinition(collectionID: col.id, name: "Piece", kind: .text, sortOrder: 0, isPrimaryTitle: true)
+        let photoF = FieldDefinition(
+            collectionID: col.id,
+            name: "Photo",
+            kind: .image,
+            sortOrder: 1,
+            isCoverImage: true,
+            showInTable: false,
+            configuration: FieldConfiguration(addDividerAfter: true)
+        )
+        let brandF = FieldDefinition(collectionID: col.id, name: "Brand / Maker", kind: .text, sortOrder: 2, isSubtitle: true, showInTable: true)
+        let conditionF = FieldDefinition(
+            collectionID: col.id,
+            name: "Status / Condition",
+            kind: .select,
+            sortOrder: 3,
+            showInTable: true,
+            configuration: FieldConfiguration(inlineOptions: [
+                PicklistOption(name: "Deadstock / Mint", colorHex: "#34C759", sortOrder: 0),
+                PicklistOption(name: "Daily Rotation", colorHex: "#007AFF", sortOrder: 1),
+                PicklistOption(name: "Vintage / Patina", colorHex: "#FF9500", sortOrder: 2),
+                PicklistOption(name: "Grail Hunt", colorHex: "#AF52DE", sortOrder: 3)
+            ])
+        )
+        let refF = FieldDefinition(collectionID: col.id, name: "Reference / SKU", kind: .text, sortOrder: 4, showInTable: false)
+        let paidF = FieldDefinition(
+            collectionID: col.id,
+            name: "Paid Price",
+            kind: .currency,
+            sortOrder: 5,
+            showInTable: false,
+            footerSummary: .sum,
+            configuration: FieldConfiguration(currencyCode: "USD")
+        )
+        let marketF = FieldDefinition(
+            collectionID: col.id,
+            name: "Market Value",
+            kind: .currency,
+            sortOrder: 6,
+            showInTable: true,
+            footerSummary: .sum,
+            configuration: FieldConfiguration(currencyCode: "USD")
+        )
+        let gainLossF = FieldDefinition(
+            collectionID: col.id,
+            name: "Gain / Loss",
+            kind: .formula,
+            sortOrder: 7,
+            showInTable: true,
+            footerSummary: .sum,
+            configuration: FieldConfiguration(
+                currencyCode: "USD",
+                formulaExpression: "ROUND({Market Value} - {Paid Price}, 2)",
+                addDividerAfter: true
+            )
+        )
+        let acquiredF = FieldDefinition(collectionID: col.id, name: "Acquired Date", kind: .date, sortOrder: 8, showInTable: false)
+        let notesF = FieldDefinition(collectionID: col.id, name: "Box, Papers & Provenance", kind: .multilineText, sortOrder: 9, showInTable: false)
+        col.summaryEntries = [
+            CollectionSummaryEntry(title: "Market Value", fieldID: marketF.id, function: .sum),
+            CollectionSummaryEntry(title: "Net Gain / Loss", fieldID: gainLossF.id, function: .sum)
+        ]
+        return (col, [pieceF, photoF, brandF, conditionF, refF, paidF, marketF, gainLossF, acquiredF, notesF], [])
+    }
+
+    public static let tripsTemplate = CollectionTemplateBlueprint(
+        id: "trips",
+        name: "Trips & Bucket List",
+        subtitle: "Plan getaways with destination map pins, nights formulas, budgets & highlights",
+        iconName: "airplane",
+        accentHex: "#30B0C7",
+        defaultLayout: .kanban,
+        catalogCategory: .generalWiki,
+        autoFillEnabled: false
+    ) {
+        var col = CollectionSchema(
+            name: "Trips & Bucket List",
+            subtitle: "Getaways, itineraries & travel pins",
+            iconName: "airplane",
+            accentHex: "#30B0C7",
+            defaultLayout: .kanban,
+            catalogCategory: .generalWiki,
+            autoFillEnabled: false,
+            showSummaryRibbon: true,
+            itemSingularName: "Trip",
+            itemPluralName: "Trips"
+        )
+        let destF = FieldDefinition(collectionID: col.id, name: "Destination", kind: .text, sortOrder: 0, isPrimaryTitle: true)
+        let photoF = FieldDefinition(
+            collectionID: col.id,
+            name: "Cover Photo",
+            kind: .image,
+            sortOrder: 1,
+            isCoverImage: true,
+            showInTable: false,
+            configuration: FieldConfiguration(addDividerAfter: true)
+        )
+        let regionF = FieldDefinition(collectionID: col.id, name: "Country / Region", kind: .text, sortOrder: 2, isSubtitle: true, showInTable: true)
+        let stageF = FieldDefinition(
+            collectionID: col.id,
+            name: "Stage",
+            kind: .select,
+            sortOrder: 3,
+            showInTable: true,
+            configuration: FieldConfiguration(inlineOptions: [
+                PicklistOption(name: "Dreaming", colorHex: "#AF52DE", sortOrder: 0),
+                PicklistOption(name: "Planning", colorHex: "#FF9500", sortOrder: 1),
+                PicklistOption(name: "Booked", colorHex: "#007AFF", sortOrder: 2),
+                PicklistOption(name: "Traveled", colorHex: "#34C759", sortOrder: 3)
+            ])
+        )
+        let mapPinF = FieldDefinition(
+            collectionID: col.id,
+            name: "Destination Pin",
+            kind: .address,
+            sortOrder: 4,
+            showInTable: false,
+            configuration: FieldConfiguration(
+                addDividerAfter: true,
+                documentMapDisplay: .small,
+                collectionMapDisplay: .small
+            )
+        )
+        let startF = FieldDefinition(collectionID: col.id, name: "Start Date", kind: .date, sortOrder: 5, showInTable: true)
+        let endF = FieldDefinition(collectionID: col.id, name: "End Date", kind: .date, sortOrder: 6, showInTable: false)
+        let nightsF = FieldDefinition(
+            collectionID: col.id,
+            name: "Nights",
+            kind: .formula,
+            sortOrder: 7,
+            showInTable: true,
+            footerSummary: .sum,
+            configuration: FieldConfiguration(
+                formulaExpression: "IF(EMPTY({Start Date}), 0, IF(EMPTY({End Date}), 0, MAX(0, DATE_DIFF({Start Date}, {End Date}))))",
+                formulaFormat: "integer"
+            )
+        )
+        let budgetF = FieldDefinition(
+            collectionID: col.id,
+            name: "Est. Budget",
+            kind: .currency,
+            sortOrder: 8,
+            showInTable: true,
+            footerSummary: .sum,
+            configuration: FieldConfiguration(currencyCode: "USD", addDividerAfter: true)
+        )
+        let highlightsF = FieldDefinition(
+            collectionID: col.id,
+            name: "Must-Do Highlights",
+            kind: .group,
+            sortOrder: 9,
+            showInTable: false,
+            configuration: FieldConfiguration(
+                addDividerAfter: true,
+                groupItemKind: .text,
+                groupRepeatMode: .dynamic,
+                groupItemLabel: "Highlight"
+            )
+        )
+        let notesF = FieldDefinition(collectionID: col.id, name: "Bookings & Notes", kind: .multilineText, sortOrder: 10, showInTable: false)
+        col.summaryEntries = [
+            CollectionSummaryEntry(title: "Planned Travel Budget", fieldID: budgetF.id, function: .sum)
+        ]
+        return (col, [destF, photoF, regionF, stageF, mapPinF, startF, endF, nightsF, budgetF, highlightsF, notesF], [])
+    }
 
     public static let subscriptionsTemplate = CollectionTemplateBlueprint(
         id: "subscriptions",
@@ -172,7 +761,8 @@ public enum BuiltInTemplates {
             iconName: "book.closed",
             accentHex: "#FF9500",
             defaultLayout: .grid,
-            catalogCategory: .books
+            catalogCategory: .books,
+            browsingMode: .gallery
         )
         let titleF = FieldDefinition(collectionID: col.id, name: "Title", kind: .text, sortOrder: 0, isPrimaryTitle: true)
         let authorF = FieldDefinition(collectionID: col.id, name: "Author", kind: .text, sortOrder: 1, isSubtitle: true, showInTable: true)
@@ -340,7 +930,8 @@ public enum BuiltInTemplates {
             iconName: "opticaldisc",
             accentHex: "#AF52DE",
             defaultLayout: .grid,
-            catalogCategory: .musicAndVinyl
+            catalogCategory: .musicAndVinyl,
+            browsingMode: .gallery
         )
         let albumF = FieldDefinition(collectionID: col.id, name: "Album", kind: .text, sortOrder: 0, isPrimaryTitle: true)
         let artistF = FieldDefinition(collectionID: col.id, name: "Artist", kind: .text, sortOrder: 1, isSubtitle: true, showInTable: true)
@@ -395,7 +986,8 @@ public enum BuiltInTemplates {
             iconName: "film",
             accentHex: "#FF2D55",
             defaultLayout: .grid,
-            catalogCategory: .moviesAndTV
+            catalogCategory: .moviesAndTV,
+            browsingMode: .gallery
         )
         let titleF = FieldDefinition(collectionID: col.id, name: "Title", kind: .text, sortOrder: 0, isPrimaryTitle: true)
         let dirF = FieldDefinition(collectionID: col.id, name: "Director", kind: .text, sortOrder: 1, isSubtitle: true, showInTable: true)
@@ -529,6 +1121,325 @@ public enum BuiltInTemplates {
         return (col, [itemF, brandF, photoF, qtyF, unitF, totalF, serialF, insuredF], [])
     }
 
+    public static let smartHomeMatterTemplate = CollectionTemplateBlueprint(
+        id: "smarthome",
+        name: "Smart Home & Matter",
+        subtitle: "Matter & HomeKit devices, QR sticker photos, encrypted pairing codes & battery health formulas",
+        iconName: "house.badge.wifi",
+        accentHex: "#00C7BE",
+        defaultLayout: .table,
+        catalogCategory: .generalWiki,
+        autoFillEnabled: false
+    ) {
+        var col = CollectionSchema(
+            name: "Smart Home & Matter",
+            subtitle: "Matter & HomeKit setup codes, rooms & battery maintenance",
+            iconName: "house.badge.wifi",
+            accentHex: "#00C7BE",
+            defaultLayout: .table,
+            catalogCategory: .generalWiki,
+            autoFillEnabled: false,
+            showSummaryRibbon: true,
+            itemSingularName: "Device",
+            itemPluralName: "Devices"
+        )
+        let deviceF = FieldDefinition(
+            collectionID: col.id,
+            name: "Device",
+            kind: .text,
+            sortOrder: 0,
+            isPrimaryTitle: true
+        )
+        let roomF = FieldDefinition(
+            collectionID: col.id,
+            name: "Room",
+            kind: .select,
+            sortOrder: 1,
+            isSubtitle: true,
+            showInTable: true,
+            configuration: FieldConfiguration(inlineOptions: [
+                PicklistOption(name: "Living Room", colorHex: "#007AFF", sortOrder: 0),
+                PicklistOption(name: "Bedroom", colorHex: "#5856D6", sortOrder: 1),
+                PicklistOption(name: "Kitchen", colorHex: "#FF9500", sortOrder: 2),
+                PicklistOption(name: "Office", colorHex: "#00C7BE", sortOrder: 3),
+                PicklistOption(name: "Entryway", colorHex: "#34C759", sortOrder: 4),
+                PicklistOption(name: "Outdoor", colorHex: "#30B0C7", sortOrder: 5)
+            ])
+        )
+        let stickerPhotoF = FieldDefinition(
+            collectionID: col.id,
+            name: "Setup Sticker / QR Photo",
+            kind: .image,
+            sortOrder: 2,
+            isCoverImage: true,
+            showInTable: false,
+            configuration: FieldConfiguration(addDividerAfter: true)
+        )
+        let protocolF = FieldDefinition(
+            collectionID: col.id,
+            name: "Protocol",
+            kind: .select,
+            sortOrder: 3,
+            showInTable: true,
+            configuration: FieldConfiguration(inlineOptions: [
+                PicklistOption(name: "Matter over Thread", colorHex: "#00C7BE", sortOrder: 0),
+                PicklistOption(name: "Matter over Wi-Fi", colorHex: "#007AFF", sortOrder: 1),
+                PicklistOption(name: "Apple HomeKit", colorHex: "#FF9500", sortOrder: 2),
+                PicklistOption(name: "Zigbee / Bridge", colorHex: "#AF52DE", sortOrder: 3),
+                PicklistOption(name: "Wi-Fi / LAN", colorHex: "#34C759", sortOrder: 4)
+            ])
+        )
+        let hubF = FieldDefinition(
+            collectionID: col.id,
+            name: "Hub / Ecosystem",
+            kind: .select,
+            sortOrder: 4,
+            showInTable: false,
+            configuration: FieldConfiguration(inlineOptions: [
+                PicklistOption(name: "Apple Home / Thread Border Router", colorHex: "#007AFF", sortOrder: 0),
+                PicklistOption(name: "Home Assistant", colorHex: "#32ADE6", sortOrder: 1),
+                PicklistOption(name: "Hue Bridge", colorHex: "#FF9500", sortOrder: 2),
+                PicklistOption(name: "Aqara Hub", colorHex: "#5856D6", sortOrder: 3),
+                PicklistOption(name: "Direct Wi-Fi", colorHex: "#34C759", sortOrder: 4)
+            ])
+        )
+        let pairingCodeF = FieldDefinition(
+            collectionID: col.id,
+            name: "Matter / Pairing Code",
+            kind: .secret,
+            sortOrder: 5,
+            showInTable: false
+        )
+        let localURLF = FieldDefinition(
+            collectionID: col.id,
+            name: "Local Hub / Manual URL",
+            kind: .url,
+            sortOrder: 6,
+            showInTable: false,
+            showInCard: false,
+            configuration: FieldConfiguration(addDividerAfter: true)
+        )
+        let brandModelF = FieldDefinition(
+            collectionID: col.id,
+            name: "Brand & Model",
+            kind: .text,
+            sortOrder: 7,
+            showInTable: false
+        )
+        let serialF = FieldDefinition(
+            collectionID: col.id,
+            name: "Serial / MAC",
+            kind: .text,
+            sortOrder: 8,
+            showInTable: false,
+            showInCard: false
+        )
+        let batteryTypeF = FieldDefinition(
+            collectionID: col.id,
+            name: "Power / Battery",
+            kind: .select,
+            sortOrder: 9,
+            showInTable: true,
+            configuration: FieldConfiguration(inlineOptions: [
+                PicklistOption(name: "Mains / Wired", colorHex: "#34C759", sortOrder: 0),
+                PicklistOption(name: "CR2032", colorHex: "#007AFF", sortOrder: 1),
+                PicklistOption(name: "CR2450", colorHex: "#5856D6", sortOrder: 2),
+                PicklistOption(name: "CR123A", colorHex: "#FF9500", sortOrder: 3),
+                PicklistOption(name: "AA / AAA", colorHex: "#00C7BE", sortOrder: 4),
+                PicklistOption(name: "USB-C Rechargeable", colorHex: "#AF52DE", sortOrder: 5)
+            ])
+        )
+        let lastBatterySwapF = FieldDefinition(
+            collectionID: col.id,
+            name: "Last Battery Swap",
+            kind: .date,
+            sortOrder: 10,
+            showInTable: false
+        )
+        let daysSinceSwapF = FieldDefinition(
+            collectionID: col.id,
+            name: "Days Since Battery Swap",
+            kind: .formula,
+            sortOrder: 11,
+            showInTable: true,
+            configuration: FieldConfiguration(
+                formulaExpression: "IF(EMPTY({Last Battery Swap}), 0, DAYS_SINCE({Last Battery Swap}))"
+            )
+        )
+        let batteryHealthF = FieldDefinition(
+            collectionID: col.id,
+            name: "Battery Health",
+            kind: .formula,
+            sortOrder: 12,
+            showInTable: true,
+            configuration: FieldConfiguration(
+                formulaExpression: "IF({Power / Battery} == \"Mains / Wired\", \"Wired\", IF(EMPTY({Last Battery Swap}), \"Set Swap Date\", IF(DAYS_SINCE({Last Battery Swap}) >= 300, \"Replace Soon\", \"Good\")))"
+            )
+        )
+        let priceF = FieldDefinition(
+            collectionID: col.id,
+            name: "Purchase Price",
+            kind: .currency,
+            sortOrder: 13,
+            showInTable: false,
+            footerSummary: .sum,
+            configuration: FieldConfiguration(currencyCode: "USD", addDividerAfter: true)
+        )
+        let resetNotesF = FieldDefinition(
+            collectionID: col.id,
+            name: "Reset & Re-Pairing Steps",
+            kind: .multilineText,
+            sortOrder: 14,
+            showInTable: false,
+            showInCard: false
+        )
+        col.summaryEntries = [
+            CollectionSummaryEntry(title: "Total Hardware Value", fieldID: priceF.id, function: .sum)
+        ]
+        return (
+            col,
+            [
+                deviceF,
+                roomF,
+                stickerPhotoF,
+                protocolF,
+                hubF,
+                pairingCodeF,
+                localURLF,
+                brandModelF,
+                serialF,
+                batteryTypeF,
+                lastBatterySwapF,
+                daysSinceSwapF,
+                batteryHealthF,
+                priceF,
+                resetNotesF
+            ],
+            []
+        )
+    }
+
+    public static let hydrationHabitTemplate = CollectionTemplateBlueprint(
+        id: "hydration",
+        name: "Water & Habit Log",
+        subtitle: "Daily hydration & habit tracker with live mL conversion, 64 oz goal % & Shortcuts rollups",
+        iconName: "drop.fill",
+        accentHex: "#0A84FF",
+        defaultLayout: .table,
+        catalogCategory: .generalWiki,
+        autoFillEnabled: false
+    ) {
+        var col = CollectionSchema(
+            name: "Water & Habit Log",
+            subtitle: "Hydration & daily habit tracking",
+            iconName: "drop.fill",
+            accentHex: "#0A84FF",
+            defaultLayout: .table,
+            catalogCategory: .generalWiki,
+            autoFillEnabled: false,
+            showSummaryRibbon: true,
+            itemSingularName: "Drink",
+            itemPluralName: "Drinks"
+        )
+        let entryF = FieldDefinition(
+            collectionID: col.id,
+            name: "Entry",
+            kind: .text,
+            sortOrder: 0,
+            isPrimaryTitle: true
+        )
+        let beverageF = FieldDefinition(
+            collectionID: col.id,
+            name: "Beverage",
+            kind: .select,
+            sortOrder: 1,
+            isSubtitle: true,
+            showInTable: true,
+            configuration: FieldConfiguration(inlineOptions: [
+                PicklistOption(name: "Water", colorHex: "#0A84FF", sortOrder: 0),
+                PicklistOption(name: "Sparkling Water", colorHex: "#32ADE6", sortOrder: 1),
+                PicklistOption(name: "Electrolytes", colorHex: "#34C759", sortOrder: 2),
+                PicklistOption(name: "Tea", colorHex: "#FF9500", sortOrder: 3),
+                PicklistOption(name: "Coffee", colorHex: "#AF52DE", sortOrder: 4)
+            ])
+        )
+        let amountOzF = FieldDefinition(
+            collectionID: col.id,
+            name: "Amount (oz)",
+            kind: .decimal,
+            sortOrder: 2,
+            showInTable: true,
+            footerSummary: .sum
+        )
+        let amountMlF = FieldDefinition(
+            collectionID: col.id,
+            name: "Amount (mL)",
+            kind: .formula,
+            sortOrder: 3,
+            showInTable: true,
+            footerSummary: .sum,
+            configuration: FieldConfiguration(
+                formulaExpression: "ROUND({Amount (oz)} * 29.5735, 0)"
+            )
+        )
+        let goalShareF = FieldDefinition(
+            collectionID: col.id,
+            name: "Share of 64 oz Goal",
+            kind: .formula,
+            sortOrder: 4,
+            showInTable: false,
+            configuration: FieldConfiguration(
+                formulaExpression: "PERCENT({Amount (oz)} / 64, 0)",
+                addDividerAfter: true
+            )
+        )
+        let loggedAtF = FieldDefinition(
+            collectionID: col.id,
+            name: "Logged At",
+            kind: .date,
+            sortOrder: 5,
+            showInTable: true
+        )
+        let timeOfDayF = FieldDefinition(
+            collectionID: col.id,
+            name: "Time of Day",
+            kind: .select,
+            sortOrder: 6,
+            showInTable: false,
+            configuration: FieldConfiguration(inlineOptions: [
+                PicklistOption(name: "Morning", colorHex: "#FF9500", sortOrder: 0),
+                PicklistOption(name: "Midday", colorHex: "#0A84FF", sortOrder: 1),
+                PicklistOption(name: "Afternoon", colorHex: "#32ADE6", sortOrder: 2),
+                PicklistOption(name: "Evening", colorHex: "#5856D6", sortOrder: 3),
+                PicklistOption(name: "Post-Workout", colorHex: "#34C759", sortOrder: 4)
+            ])
+        )
+        let sourceF = FieldDefinition(
+            collectionID: col.id,
+            name: "Source",
+            kind: .text,
+            sortOrder: 7,
+            showInTable: false
+        )
+        let goalHitF = FieldDefinition(
+            collectionID: col.id,
+            name: "Goal Hit",
+            kind: .checkbox,
+            sortOrder: 8,
+            showInTable: false,
+            footerSummary: .percentTrue
+        )
+        col.summaryEntries = [
+            CollectionSummaryEntry(title: "Total Intake (oz)", fieldID: amountOzF.id, function: .sum),
+            CollectionSummaryEntry(title: "Total Intake (mL)", fieldID: amountMlF.id, function: .sum)
+        ]
+        return (
+            col,
+            [entryF, beverageF, amountOzF, amountMlF, goalShareF, loggedAtF, timeOfDayF, sourceF, goalHitF],
+            []
+        )
+    }
+
     public static let credentialsVaultTemplate = CollectionTemplateBlueprint(
         id: "vault",
         name: "Credentials",
@@ -607,326 +1518,10 @@ public enum BuiltInTemplates {
 
     // MARK: - First-Launch Linked Showcase Workspace
 
-    /// Builds a clean, pre-linked initial workspace demonstrating Sub-collections, Cross-Document References,
-    /// Inverse Backlinks, Rollup Summaries, and Live Formulas immediately on first launch.
-    public static func makeStarterShowcaseWorkspace() -> CurioWorkspaceArchive {
-        // 1. Parent Collection: Personal Library
-        let booksCol = CollectionSchema(
-            name: "Personal Library",
-            subtitle: "Books linked to Authors with live cross-collection references & rollups",
-            iconName: "book.closed",
-            accentHex: "#007AFF",
-            defaultLayout: .table,
-            catalogCategory: .books,
-            showSummaryRibbon: false,
-            sortOrder: 0
-        )
-
-        // 2. Sub-collection under Personal Library: Authors
-        let authorsCol = CollectionSchema(
-            parentID: booksCol.id,
-            name: "Authors",
-            subtitle: "Sub-collection with automatic backlinks & average rating rollup",
-            iconName: "person.2",
-            accentHex: "#5856D6",
-            defaultLayout: .table,
-            catalogCategory: .generalWiki,
-            autoFillEnabled: false,
-            showSummaryRibbon: false,
-            sortOrder: 1
-        )
-
-        // 3. Studio & Gear Inventory (Formula showcase)
-        let gearCol = CollectionSchema(
-            name: "Studio & Gear",
-            subtitle: "Hardware inventory with live Quantity × Unit Price formulas",
-            iconName: "shippingbox",
-            accentHex: "#00C7BE",
-            defaultLayout: .table,
-            catalogCategory: .generalWiki,
-            autoFillEnabled: false,
-            showSummaryRibbon: false,
-            sortOrder: 2
-        )
-
-        // Books fields (grouped cleanly with dividers)
-        let bTitle = FieldDefinition(collectionID: booksCol.id, name: "Title", kind: .text, sortOrder: 0, isPrimaryTitle: true)
-        let bCover = FieldDefinition(
-            collectionID: booksCol.id,
-            name: "Cover",
-            kind: .image,
-            sortOrder: 1,
-            isCoverImage: true,
-            showInTable: false
-        )
-        let bAuthorRef = FieldDefinition(
-            collectionID: booksCol.id,
-            name: "Author",
-            kind: .documentReference,
-            sortOrder: 2,
-            isSubtitle: true,
-            showInTable: true,
-            configuration: FieldConfiguration(targetCollectionID: authorsCol.id, addDividerAfter: true)
-        )
-        let bStatus = FieldDefinition(
-            collectionID: booksCol.id,
-            name: "Reading Status",
-            kind: .select,
-            sortOrder: 3,
-            showInTable: true,
-            configuration: FieldConfiguration(inlineOptions: [
-                PicklistOption(name: "To Read", colorHex: "#007AFF", sortOrder: 0),
-                PicklistOption(name: "Reading", colorHex: "#FF9500", sortOrder: 1),
-                PicklistOption(name: "Finished", colorHex: "#34C759", sortOrder: 2)
-            ])
-        )
-        let bRating = FieldDefinition(collectionID: booksCol.id, name: "Rating", kind: .rating, sortOrder: 4, showInTable: false, footerSummary: .average)
-        let bYear = FieldDefinition(collectionID: booksCol.id, name: "Year", kind: .integer, sortOrder: 5, showInTable: false)
-        let bPages = FieldDefinition(
-            collectionID: booksCol.id,
-            name: "Pages",
-            kind: .integer,
-            sortOrder: 6,
-            showInTable: false,
-            footerSummary: .sum,
-            configuration: FieldConfiguration(addDividerAfter: true)
-        )
-        let bOriginFormula = FieldDefinition(
-            collectionID: booksCol.id,
-            name: "Author Country",
-            kind: .formula,
-            sortOrder: 7,
-            showInTable: false,
-            showInCard: false,
-            configuration: FieldConfiguration(formulaExpression: "REF({Author}, \"Country\")")
-        )
-        let bReadingTier = FieldDefinition(
-            collectionID: booksCol.id,
-            name: "Length Tier",
-            kind: .formula,
-            sortOrder: 8,
-            showInTable: false,
-            showInCard: false,
-            configuration: FieldConfiguration(formulaExpression: "IF({Pages} >= 450, \"Epic\", \"Standard\")")
-        )
-
-        // Authors fields
-        let aName = FieldDefinition(collectionID: authorsCol.id, name: "Name", kind: .text, sortOrder: 0, isPrimaryTitle: true)
-        let aCountry = FieldDefinition(
-            collectionID: authorsCol.id,
-            name: "Country",
-            kind: .text,
-            sortOrder: 1,
-            isSubtitle: true,
-            showInTable: true,
-            configuration: FieldConfiguration(addDividerAfter: true)
-        )
-        let aBooksBacklink = FieldDefinition(
-            collectionID: authorsCol.id,
-            name: "Books in Library",
-            kind: .inverseRelationship,
-            sortOrder: 2,
-            showInTable: false,
-            configuration: FieldConfiguration(
-                inverseSourceCollectionID: booksCol.id,
-                inverseSourceFieldID: bAuthorRef.id,
-                addDividerAfter: true
-            )
-        )
-        let aTotalPagesRollup = FieldDefinition(
-            collectionID: authorsCol.id,
-            name: "Total Pages Owned",
-            kind: .summary,
-            sortOrder: 3,
-            showInTable: true,
-            footerSummary: .sum,
-            configuration: FieldConfiguration(
-                rollupLinkFieldID: aBooksBacklink.id,
-                rollupTargetFieldName: "Pages",
-                rollupFunction: .sum
-            )
-        )
-        let aAvgRatingRollup = FieldDefinition(
-            collectionID: authorsCol.id,
-            name: "Avg Book Rating",
-            kind: .summary,
-            sortOrder: 4,
-            showInTable: false,
-            configuration: FieldConfiguration(
-                rollupLinkFieldID: aBooksBacklink.id,
-                rollupTargetFieldName: "Rating",
-                rollupFunction: .average
-            )
-        )
-
-        // Gear fields
-        let gItem = FieldDefinition(collectionID: gearCol.id, name: "Item", kind: .text, sortOrder: 0, isPrimaryTitle: true)
-        let gCategory = FieldDefinition(
-            collectionID: gearCol.id,
-            name: "Category",
-            kind: .select,
-            sortOrder: 1,
-            isSubtitle: true,
-            showInTable: true,
-            configuration: FieldConfiguration(
-                inlineOptions: [
-                    PicklistOption(name: "Compute", colorHex: "#007AFF", sortOrder: 0),
-                    PicklistOption(name: "Audio", colorHex: "#AF52DE", sortOrder: 1),
-                    PicklistOption(name: "Optics", colorHex: "#FF9500", sortOrder: 2)
-                ],
-                addDividerAfter: true
-            )
-        )
-        let gQty = FieldDefinition(collectionID: gearCol.id, name: "Quantity", kind: .integer, sortOrder: 2, showInTable: true, footerSummary: .sum)
-        let gPrice = FieldDefinition(
-            collectionID: gearCol.id,
-            name: "Unit Price",
-            kind: .currency,
-            sortOrder: 3,
-            showInTable: true,
-            configuration: FieldConfiguration(currencyCode: "USD", addDividerAfter: true)
-        )
-        let gSubtotal = FieldDefinition(
-            collectionID: gearCol.id,
-            name: "Line Total",
-            kind: .formula,
-            sortOrder: 4,
-            showInTable: false,
-            footerSummary: .sum,
-            configuration: FieldConfiguration(
-                currencyCode: "USD",
-                formulaExpression: "ROUND({Quantity} * {Unit Price}, 2)",
-                addDividerAfter: true
-            )
-        )
-        let gInsured = FieldDefinition(collectionID: gearCol.id, name: "Insured", kind: .checkbox, sortOrder: 5, showInTable: false, footerSummary: .percentTrue)
-
-        // Sample Authors
-        let leGuin = DocumentRecord(
-            collectionID: authorsCol.id,
-            isFavorite: true,
-            values: [aName.id: .text("Ursula K. Le Guin"), aCountry.id: .text("United States")]
-        )
-        let herbert = DocumentRecord(
-            collectionID: authorsCol.id,
-            values: [aName.id: .text("Frank Herbert"), aCountry.id: .text("United States")]
-        )
-        let calvino = DocumentRecord(
-            collectionID: authorsCol.id,
-            values: [aName.id: .text("Italo Calvino"), aCountry.id: .text("Italy")]
-        )
-
-        // Sample Linked Books
-        let leftHand = DocumentRecord(
-            collectionID: booksCol.id,
-            isFavorite: true,
-            values: [
-                bTitle.id: .text("The Left Hand of Darkness"),
-                bAuthorRef.id: .documentRef(leGuin.id),
-                bStatus.id: .select("Finished"),
-                bRating.id: .integer(5),
-                bYear.id: .integer(1969),
-                bPages.id: .integer(304)
-            ]
-        )
-        let dispossessed = DocumentRecord(
-            collectionID: booksCol.id,
-            values: [
-                bTitle.id: .text("The Dispossessed"),
-                bAuthorRef.id: .documentRef(leGuin.id),
-                bStatus.id: .select("Reading"),
-                bRating.id: .integer(5),
-                bYear.id: .integer(1974),
-                bPages.id: .integer(387)
-            ]
-        )
-        let dune = DocumentRecord(
-            collectionID: booksCol.id,
-            isFavorite: true,
-            values: [
-                bTitle.id: .text("Dune"),
-                bAuthorRef.id: .documentRef(herbert.id),
-                bStatus.id: .select("Finished"),
-                bRating.id: .integer(5),
-                bYear.id: .integer(1965),
-                bPages.id: .integer(658)
-            ]
-        )
-        let invisibleCities = DocumentRecord(
-            collectionID: booksCol.id,
-            values: [
-                bTitle.id: .text("Invisible Cities"),
-                bAuthorRef.id: .documentRef(calvino.id),
-                bStatus.id: .select("To Read"),
-                bRating.id: .integer(4),
-                bYear.id: .integer(1972),
-                bPages.id: .integer(165)
-            ]
-        )
-
-        // Sample Gear
-        let macStudio = DocumentRecord(
-            collectionID: gearCol.id,
-            isFavorite: true,
-            values: [
-                gItem.id: .text("MacBook Pro 16-inch M4 Max"),
-                gCategory.id: .select("Compute"),
-                gQty.id: .integer(1),
-                gPrice.id: .decimal(3499.00),
-                gInsured.id: .boolean(true)
-            ]
-        )
-        let monitors = DocumentRecord(
-            collectionID: gearCol.id,
-            values: [
-                gItem.id: .text("Neumann KH 120 II Studio Monitor"),
-                gCategory.id: .select("Audio"),
-                gQty.id: .integer(2),
-                gPrice.id: .decimal(999.00),
-                gInsured.id: .boolean(true)
-            ]
-        )
-        let camera = DocumentRecord(
-            collectionID: gearCol.id,
-            values: [
-                gItem.id: .text("Fujifilm X100VI"),
-                gCategory.id: .select("Optics"),
-                gQty.id: .integer(1),
-                gPrice.id: .decimal(1599.00),
-                gInsured.id: .boolean(false)
-            ]
-        )
-
-        let fiveStarView = SavedViewDefinition(
-            collectionID: booksCol.id,
-            name: "5-Star Picks",
-            layout: .table,
-            sortFieldID: bYear.id,
-            sortAscending: true,
-            filters: [FilterRule(fieldID: bRating.id, op: .equals, operand: "5")]
-        )
-
-        let readingBoardView = SavedViewDefinition(
-            collectionID: booksCol.id,
-            name: "Reading Board",
-            layout: .kanban,
-            kanbanFieldID: bStatus.id
-        )
-
-        return CurioWorkspaceArchive(
-            collections: [booksCol, authorsCol, gearCol],
-            picklists: [],
-            fields: [
-                bTitle, bCover, bAuthorRef, bStatus, bRating, bYear, bPages, bOriginFormula, bReadingTier,
-                aName, aCountry, aBooksBacklink, aTotalPagesRollup, aAvgRatingRollup,
-                gItem, gCategory, gQty, gPrice, gSubtotal, gInsured
-            ],
-            savedViews: [fiveStarView, readingBoardView],
-            documents: [
-                leGuin, herbert, calvino,
-                leftHand, dispossessed, dune, invisibleCities,
-                macStudio, monitors, camera
-            ]
-        )
+    /// Builds Curio's engaging first-launch starter workspace (`Places to Try`, `Wishlist & Gift Ideas` + `People & Occasions`,
+    /// `Recipes & Drinks`, and `Subscriptions & Trials`) with live Apple Maps pins, Gallery artwork, cross-collection links,
+    /// rollup summaries, and formulas immediately on first launch.
+    public static func makeStarterShowcaseWorkspace(mediaVault: MediaVault? = nil) -> CurioWorkspaceArchive {
+        StarterWorkspaceShowcase.buildArchive(mediaVault: mediaVault)
     }
 }

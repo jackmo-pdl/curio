@@ -1,0 +1,59 @@
+/**
+ * Unified, clustered Curio Reference Catalog mart table combining cinema, series, games,
+ * fine art, musical instruments, and CVE security advisories for Cloud Storage Catalog Pack exports.
+ */
+config {
+  type: "table",
+  description: "Production Curio unified catalog mart clustered by category and provider_name for sub-second shard generation and search.",
+  bigquery: {
+    clusterBy: ["category", "provider_name"]
+  },
+  assertions: {
+    uniqueKey: ["id"],
+    nonNull: ["id", "category", "provider_name", "title"]
+  },
+  columns: {
+    id: "Globally unique catalog item primary key.",
+    category: "Curio CatalogCategory bucket (moviesAndTV, videoGames, musicAndVinyl, books, generalWiki).",
+    provider_name: "Provenance label displayed in Curio Auto-Fill results.",
+    title: "Cleaned item title.",
+    creator: "Primary creator, director, showrunner, artist, or package ecosystem.",
+    year: "Validated integer year.",
+    genre: "Primary genre, classification, or CVSS severity label.",
+    summary: "Concise plain-text summary mapped to Curio Notes / Synopsis fields.",
+    identifier_code: "External identifier mapped to ISBN / IMDb / Accession / CVE fields.",
+    numeric_metric: "Optional integer metric (runtime minutes, pages, tracks, or scaled CVSS).",
+    price: "Optional decimal valuation or MSRP.",
+    external_url: "HTTPS canonical reference URL.",
+    artwork_url: "Optional HTTPS cover or object image URL.",
+    popularity_score: "Normalized quality/popularity rank used by SQLite FTS5 tie-breaking."
+  }
+}
+
+WITH unioned_catalog AS (
+  SELECT * FROM ${ref("stg_imdb_catalog")}
+  UNION ALL
+  SELECT * FROM ${ref("stg_met_catalog")}
+  UNION ALL
+  SELECT * FROM ${ref("stg_security_advisories_catalog")}
+)
+SELECT
+  id,
+  category,
+  provider_name,
+  title,
+  creator,
+  year,
+  genre,
+  summary,
+  identifier_code,
+  numeric_metric,
+  price,
+  external_url,
+  artwork_url,
+  popularity_score
+FROM unioned_catalog
+QUALIFY ROW_NUMBER() OVER (
+  PARTITION BY id
+  ORDER BY popularity_score DESC
+) = 1

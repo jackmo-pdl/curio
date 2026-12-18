@@ -1,0 +1,5 @@
+Bay & Drive Model,Host Node,ZFS Pool & VDEV,SMART Temp (°C),Scrub Status
+Slot 01 · Samsung PM9A3 3.84TB U.2 NVMe,pve-node-01.lan,tank-nvme · mirror-0,34,ONLINE · 0 Errors
+Slot 02 · Samsung PM9A3 3.84TB U.2 NVMe,pve-node-01.lan,tank-nvme · mirror-0,35,ONLINE · 0 Errors
+Bay 01 · Seagate Exos X20 20TB SAS,synology-rs1221.lan,vault-raidz2 · raidz2-0,31,ONLINE · 0 Errors
+Bay 02 · Seagate Exos X20 20TB SAS,synology-rs1221.lan,vault-raidz2 · raidz2-0,32,ONLINE · 0 Errors

@@ -4,9 +4,22 @@ options:
   deploymentTarget:
     macOS: "15.0"
     iOS: "18.0"
-    watchOS: "11.0"
-  xcodeVersion: "16.0"
+  xcodeVersion: "27.0"
   createIntermediateGroups: true
+  postGenCommand: |
+    mkdir -p Curio.xcodeproj/project.xcworkspace/xcshareddata
+    cat > Curio.xcodeproj/project.xcworkspace/xcshareddata/WorkspaceSettings.xcsettings <<'EOF'
+    <?xml version="1.0" encoding="UTF-8"?>
+    <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+    <plist version="1.0">
+    <dict>
+    	<key>iOSPackagesShouldBuildARM64e</key>
+    	<true/>
+    	<key>macOSPackagesShouldBuildARM64e</key>
+    	<true/>
+    </dict>
+    </plist>
+    EOF
 configs:
   Debug: debug
   Release: release
@@ -16,9 +29,29 @@ packages:
     path: Packages/CurioCore
 settings:
   base:
+    MARKETING_VERSION: "2.9.1"
+    CURRENT_PROJECT_VERSION: "26"
     SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    ENABLE_ENHANCED_SECURITY: YES
+    DEAD_CODE_STRIPPING: YES
+    "EXCLUDED_ARCHS[sdk=macosx*]": x86_64
+    "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     GENERATE_INFOPLIST_FILE: YES
+    GCC_NO_COMMON_BLOCKS: YES
+    GCC_WARN_ABOUT_RETURN_TYPE: YES_ERROR
+    GCC_WARN_UNINITIALIZED_AUTOS: YES_AGGRESSIVE
+    GCC_WARN_64_TO_32_BIT_CONVERSION: YES
+    GCC_TREAT_IMPLICIT_FUNCTION_DECLARATIONS_AS_ERRORS: YES
+    CLANG_WARN_IMPLICIT_FALLTHROUGH: YES
+    CLANG_WARN_ENUM_CONVERSION: YES
+    CLANG_WARN_INFINITE_RECURSION: YES
+    CLANG_WARN_SUSPICIOUS_MOVE: YES
+    CLANG_ANALYZER_SECURITY_FLOATLOOPCOUNTER: YES
+    CLANG_ANALYZER_SECURITY_INSECUREAPI_RAND: YES
+    CLANG_ANALYZER_SECURITY_INSECUREAPI_STRCPY: YES
+    CLANG_TIDY_BUGPRONE_REDUNDANT_BRANCH_CONDITION: YES
 targets:
   Curio:
     type: application
@@ -29,27 +62,37 @@ targets:
         excludes:
           - "**/*.storekit"
           - "Resources/StarterShortcuts/**"
+          - "ShareExtensionShared/**"
       - path: Curio/Resources/Curio.storekit
         buildPhase: none
       - path: Curio/Resources/StarterShortcuts
         type: folder
         buildPhase: resources
+      - path: CurioWidgetsShared/CurioWidgetEntitiesAndIntents.swift
     dependencies:
       - package: CurioCore
         product: CurioCore
+      - sdk: AppIntents.framework
+      - target: CurioShareExtension
+        embed: true
+      - target: CurioMacWidgets
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.curiodb.app
+        PRODUCT_MODULE_NAME: Curio
         PRODUCT_NAME: Curio
-        MARKETING_VERSION: "2.9.0"
-        CURRENT_PROJECT_VERSION: "19"
+        MARKETING_VERSION: "2.9.1"
+        CURRENT_PROJECT_VERSION: "26"
         DEVELOPMENT_TEAM: "52ZFU5Q53N"
         INFOPLIST_KEY_CFBundleDisplayName: Curio
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
         INFOPLIST_KEY_NSHumanReadableCopyright: "Copyright © 2026 Curio. All rights reserved."
         CODE_SIGN_ENTITLEMENTS: Curio/Curio.entitlements
         CODE_SIGN_STYLE: Automatic
+        ENABLE_APP_SANDBOX: YES
         ENABLE_HARDENED_RUNTIME: YES
+        ENABLE_POINTER_AUTHENTICATION: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
       configs:
@@ -59,6 +102,7 @@ targets:
     info:
       path: Curio/Info.plist
       properties:
+        CFBundleDisplayName: Curio
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         LSApplicationCategoryType: public.app-category.productivity
@@ -68,11 +112,26 @@ targets:
             CFBundleURLName: com.curiodb.app.deeplink
             CFBundleURLSchemes:
               - curio
-              - curio-pair
         NSFaceIDUsageDescription: "Curio uses Touch ID to unlock private collections and reveal encrypted secret fields."
         NSLocalNetworkUsageDescription: "Curio uses your local Wi-Fi or Personal Hotspot to sync end-to-end encrypted collections directly between your Mac, iPhone, and iPad without cloud servers."
         NSBonjourServices:
           - _curiosync._tcp
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.curiodb.archive
+            UTTypeDescription: "Curio Encrypted Workspace Archive"
+            UTTypeConformsTo:
+              - public.data
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - curioarchive
+              public.mime-type:
+                - application/x-curio-archive
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: "Curio Encrypted Workspace Archive"
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Owner
+            LSItemContentTypes:
+              - com.curiodb.archive
   CurioiOS:
     type: application
     platform: iOS
@@ -81,9 +140,13 @@ targets:
       - path: CurioiOS
         excludes:
           - "**/*.entitlements"
+      - path: Curio/DesignSystem/CurioSharedUI.swift
+      - path: Curio/DesignSystem/CurioAddressMapUI.swift
       - path: Curio/Store/CurioProStore.swift
-      - path: Curio/Intents/CurioAppIntents.swift
+      - path: Curio/Intents
+      - path: CurioWidgetsShared/CurioWidgetEntitiesAndIntents.swift
       - path: Curio/Assets.xcassets
+      - path: Curio/PrivacyInfo.xcprivacy
       - path: Curio/Resources/Curio.storekit
         buildPhase: none
       - path: Curio/Resources/StarterShortcuts
@@ -92,16 +155,21 @@ targets:
     dependencies:
       - package: CurioCore
         product: CurioCore
-      - target: CurioWatch
+      - sdk: AppIntents.framework
+      - target: CurioiOSShareExtension
+        embed: true
+      - target: CurioiOSWidgets
         embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.curiodb.app
         PRODUCT_NAME: Curio
-        MARKETING_VERSION: "2.9.0"
-        CURRENT_PROJECT_VERSION: "19"
+        MARKETING_VERSION: "2.9.1"
+        CURRENT_PROJECT_VERSION: "26"
         DEVELOPMENT_TEAM: "52ZFU5Q53N"
         CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_ENTITLEMENTS: CurioiOS/CurioiOSAppStore.entitlements
+        ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Curio
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -114,9 +182,14 @@ targets:
     info:
       path: CurioiOS/Info.plist
       properties:
+        CFBundleDisplayName: Curio
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        LSApplicationCategoryType: public.app-category.productivity
+        LSMinimumSystemVersion: "26.5"
         ITSAppUsesNonExemptEncryption: false
+        UIRequiredDeviceCapabilities:
+          - arm64
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -137,78 +210,207 @@ targets:
             CFBundleURLName: com.curiodb.app.deeplink
             CFBundleURLSchemes:
               - curio
-              - curio-pair
-  CurioWatch:
-    type: application
-    platform: watchOS
-    deploymentTarget: "11.0"
+        LSSupportsOpeningDocumentsInPlace: false
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.curiodb.archive
+            UTTypeDescription: "Curio Encrypted Workspace Archive"
+            UTTypeConformsTo:
+              - public.data
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - curioarchive
+              public.mime-type:
+                - application/x-curio-archive
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: "Curio Encrypted Workspace Archive"
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Owner
+            LSItemContentTypes:
+              - com.curiodb.archive
+  CurioShareExtension:
+    type: app-extension
+    platform: macOS
+    deploymentTarget: "15.0"
     sources:
-      - path: CurioWatch
+      - path: CurioShareExtension
         excludes:
           - "**/*.entitlements"
-      - path: Curio/Assets.xcassets
+      - path: Curio/ShareExtensionShared/WebClipShareSheetUI.swift
+      - path: Curio/ShareExtensionShared/WebClipPreprocessor.js
+        buildPhase: resources
+      - path: Curio/PrivacyInfo.xcprivacy
     dependencies:
       - package: CurioCore
         product: CurioCore
-      - target: CurioWatchWidgets
-        embed: true
+      - sdk: AppIntents.framework
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.curiodb.app.watchkitapp
-        PRODUCT_NAME: CurioWatch
-        MARKETING_VERSION: "2.9.0"
-        CURRENT_PROJECT_VERSION: "19"
+        PRODUCT_BUNDLE_IDENTIFIER: com.curiodb.app.share
+        PRODUCT_NAME: CurioShareExtension
+        MARKETING_VERSION: "2.9.1"
+        CURRENT_PROJECT_VERSION: "26"
         DEVELOPMENT_TEAM: "52ZFU5Q53N"
         CODE_SIGN_STYLE: Automatic
-        CODE_SIGN_ENTITLEMENTS: CurioWatch/CurioWatch.entitlements
-        INFOPLIST_KEY_CFBundleDisplayName: Curio
-        INFOPLIST_KEY_WKCompanionAppBundleIdentifier: com.curiodb.app
-        INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp: YES
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_ENTITLEMENTS: CurioShareExtension/CurioShareExtension.entitlements
+        ENABLE_APP_SANDBOX: YES
+        ENABLE_HARDENED_RUNTIME: YES
+        ENABLE_POINTER_AUTHENTICATION: NO
+        INFOPLIST_KEY_CFBundleDisplayName: "Save to Curio"
+        APP_INTENTS_METADATA_GENERATION: NO
         SKIP_INSTALL: YES
+      configs:
+        AppStoreRelease:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: CURIO_APP_STORE
+          CODE_SIGN_ENTITLEMENTS: CurioShareExtension/CurioShareExtensionAppStore.entitlements
     info:
-      path: CurioWatch/Info.plist
+      path: CurioShareExtension/Info.plist
       properties:
+        CFBundleDisplayName: "Save to Curio"
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         ITSAppUsesNonExemptEncryption: false
-        WKApplication: true
-        WKCompanionAppBundleIdentifier: com.curiodb.app
-        WKRunsIndependentlyOfCompanionApp: true
-        NSHealthShareUsageDescription: "Curio reads selected Apple Watch health metrics only when you choose to log them into a local encrypted Curio collection."
-        CFBundleURLTypes:
-          - CFBundleTypeRole: Editor
-            CFBundleURLName: com.curiodb.app.watch.deeplink
-            CFBundleURLSchemes:
-              - curio
-  CurioWatchWidgets:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: CurioMacShareViewController
+          NSExtensionAttributes:
+            NSExtensionJavaScriptPreprocessingFile: WebClipPreprocessor
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsWebPageWithMaxCount: 1
+              NSExtensionActivationSupportsImageWithMaxCount: 10
+              NSExtensionActivationSupportsFileWithMaxCount: 5
+              NSExtensionActivationSupportsText: true
+  CurioiOSShareExtension:
     type: app-extension
-    platform: watchOS
-    deploymentTarget: "11.0"
+    platform: iOS
+    deploymentTarget: "18.0"
     sources:
-      - path: CurioWatchWidgets
+      - path: CurioiOSShareExtension
         excludes:
           - "**/*.entitlements"
+      - path: Curio/ShareExtensionShared/WebClipShareSheetUI.swift
+      - path: Curio/ShareExtensionShared/WebClipPreprocessor.js
+        buildPhase: resources
+      - path: Curio/PrivacyInfo.xcprivacy
     dependencies:
       - package: CurioCore
         product: CurioCore
+      - sdk: AppIntents.framework
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.curiodb.app.watchkitapp.widgets
-        PRODUCT_NAME: CurioWatchWidgets
-        MARKETING_VERSION: "2.9.0"
-        CURRENT_PROJECT_VERSION: "19"
+        PRODUCT_BUNDLE_IDENTIFIER: com.curiodb.app.iosshare
+        PRODUCT_NAME: CurioiOSShareExtension
+        MARKETING_VERSION: "2.9.1"
+        CURRENT_PROJECT_VERSION: "26"
         DEVELOPMENT_TEAM: "52ZFU5Q53N"
         CODE_SIGN_STYLE: Automatic
-        CODE_SIGN_ENTITLEMENTS: CurioWatchWidgets/CurioWatchWidgets.entitlements
-        INFOPLIST_KEY_CFBundleDisplayName: Curio Widgets
+        CODE_SIGN_ENTITLEMENTS: CurioiOSShareExtension/CurioiOSShareExtension.entitlements
+        ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: "Curio"
+        APP_INTENTS_METADATA_GENERATION: NO
+        TARGETED_DEVICE_FAMILY: "1,2"
         SKIP_INSTALL: YES
     info:
-      path: CurioWatchWidgets/Info.plist
+      path: CurioiOSShareExtension/Info.plist
       properties:
+        CFBundleDisplayName: "Curio"
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        ITSAppUsesNonExemptEncryption: false
+        UIRequiredDeviceCapabilities:
+          - arm64
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: CurioiOSShareViewController
+          NSExtensionAttributes:
+            NSExtensionJavaScriptPreprocessingFile: WebClipPreprocessor
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsWebPageWithMaxCount: 1
+              NSExtensionActivationSupportsImageWithMaxCount: 10
+              NSExtensionActivationSupportsFileWithMaxCount: 5
+              NSExtensionActivationSupportsText: true
+  CurioMacWidgets:
+    type: app-extension
+    platform: macOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: CurioMacWidgets
+        excludes:
+          - "**/*.entitlements"
+      - path: CurioWidgetsShared
+      - path: Curio/Assets.xcassets
+      - path: Curio/PrivacyInfo.xcprivacy
+    dependencies:
+      - package: CurioCore
+        product: CurioCore
+      - sdk: AppIntents.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.curiodb.app.widgets
+        PRODUCT_NAME: CurioMacWidgets
+        MARKETING_VERSION: "2.9.1"
+        CURRENT_PROJECT_VERSION: "26"
+        DEVELOPMENT_TEAM: "52ZFU5Q53N"
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_ENTITLEMENTS: CurioMacWidgets/CurioMacWidgets.entitlements
+        ENABLE_APP_SANDBOX: YES
+        ENABLE_HARDENED_RUNTIME: YES
+        ENABLE_POINTER_AUTHENTICATION: NO
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        INFOPLIST_KEY_CFBundleDisplayName: "Curio Widgets"
+        SKIP_INSTALL: YES
+      configs:
+        AppStoreRelease:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: CURIO_APP_STORE
+          CODE_SIGN_ENTITLEMENTS: CurioMacWidgets/CurioMacWidgetsAppStore.entitlements
+    info:
+      path: CurioMacWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: "Curio Widgets"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        ITSAppUsesNonExemptEncryption: false
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  CurioiOSWidgets:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: CurioiOSWidgets
+        excludes:
+          - "**/*.entitlements"
+      - path: CurioWidgetsShared
+      - path: Curio/Assets.xcassets
+      - path: Curio/PrivacyInfo.xcprivacy
+    dependencies:
+      - package: CurioCore
+        product: CurioCore
+      - sdk: AppIntents.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.curiodb.app.widgets
+        PRODUCT_NAME: CurioiOSWidgets
+        MARKETING_VERSION: "2.9.1"
+        CURRENT_PROJECT_VERSION: "26"
+        DEVELOPMENT_TEAM: "52ZFU5Q53N"
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_ENTITLEMENTS: CurioiOSWidgets/CurioiOSWidgets.entitlements
+        ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE: YES
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        INFOPLIST_KEY_CFBundleDisplayName: "Curio Widgets"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SKIP_INSTALL: YES
+    info:
+      path: CurioiOSWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: "Curio Widgets"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        ITSAppUsesNonExemptEncryption: false
+        UIRequiredDeviceCapabilities:
+          - arm64
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
   CurioTests:
@@ -226,6 +428,24 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.curiodb.app.tests
         DEVELOPMENT_TEAM: "52ZFU5Q53N"
         GENERATE_INFOPLIST_FILE: YES
+  CurioiOSTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: CurioiOSTests
+    dependencies:
+      - target: CurioiOS
+      - package: CurioCore
+        product: CurioCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.curiodb.app.iostests
+        DEVELOPMENT_TEAM: "52ZFU5Q53N"
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Curio.app/Curio"
   CurioUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -272,6 +492,15 @@ schemes:
           parallelizable: false
     archive:
       config: AppStoreRelease
+  CurioiOSTests:
+    build:
+      targets:
+        CurioiOS: all
+        CurioiOSTests: [test]
+    test:
+      config: Debug
+      targets:
+        - CurioiOSTests
   CurioUITests:
     build:
       targets:
@@ -282,12 +511,3 @@ schemes:
       targets:
         - name: CurioUITests
           parallelizable: false
-  CurioWatch:
-    build:
-      targets:
-        CurioWatch: all
-        CurioWatchWidgets: all
-    run:
-      config: Debug
-    archive:
-      config: AppStoreRelease

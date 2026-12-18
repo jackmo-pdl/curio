@@ -31,7 +31,9 @@ public enum WebImageSearchScope: String, CaseIterable, Codable, Sendable, Identi
     public static let appStoreIcons: WebImageSearchScope = .apps
     public static let companyLogos: WebImageSearchScope = .logos
     public static let generalImages: WebImageSearchScope = .web
+    public static let braveImages: WebImageSearchScope = .web
     public static let coversAndPosters: WebImageSearchScope = .film
+    public static let photosAndCovers: WebImageSearchScope = .web
     public static let all: WebImageSearchScope = .logos
 
     public var id: String { rawValue }
@@ -47,7 +49,12 @@ public enum WebImageSearchScope: String, CaseIterable, Codable, Sendable, Identi
         }
     }
 
-    public var shortLabel: String { displayName }
+    /// Explicit UI label for tabs, popovers, and menus.
+    public var pickerLabel: String {
+        displayName
+    }
+
+    public var shortLabel: String { pickerLabel }
 
     public var symbolName: String {
         switch self {
@@ -84,7 +91,7 @@ public enum WebImageSearchScope: String, CaseIterable, Codable, Sendable, Identi
         case .apps:
             return "Search iOS & Mac App Store icons (e.g. Notion, Procreate)…"
         case .web:
-            return "Search general web & product images…"
+            return "Search Web Images (products, photography, artwork)…"
         }
     }
 
@@ -101,7 +108,7 @@ public enum WebImageSearchScope: String, CaseIterable, Codable, Sendable, Identi
         case .apps:
             return "iOS & Mac App Store icons"
         case .web:
-            return "General web & product photos"
+            return "Web photos & artwork"
         }
     }
 
@@ -215,17 +222,36 @@ public struct WebImageCandidate: Identifiable, Hashable, Sendable {
 
 public typealias UnifiedImageResult = WebImageCandidate
 
+public struct WebImageSearchOutcome: Sendable {
+    public let candidates: [WebImageCandidate]
+    public let usedBraveEngine: Bool
+    public let needsBraveKeyNotice: Bool
+
+    public init(
+        candidates: [WebImageCandidate],
+        usedBraveEngine: Bool = false,
+        needsBraveKeyNotice: Bool = false
+    ) {
+        self.candidates = candidates
+        self.usedBraveEngine = usedBraveEngine
+        self.needsBraveKeyNotice = needsBraveKeyNotice
+    }
+}
+
 public enum BraveImageSearchError: LocalizedError, Sendable, Equatable {
     case invalidAPIKey(Int)
     case rateLimited
+    case proxyNotConfigured
     case upstreamHTTP(Int)
 
     public var errorDescription: String? {
         switch self {
         case .invalidAPIKey(let status):
-            return "Web image search authentication failed (HTTP \(status))."
+            return "Web image search service returned HTTP \(status). Please try again shortly."
         case .rateLimited:
             return "Web image search rate limit reached (HTTP 429). Please try again shortly."
+        case .proxyNotConfigured:
+            return "Web Image Search is temporarily unavailable. Please try again shortly."
         case .upstreamHTTP(let status):
             return "Web image search returned HTTP \(status)."
         }
@@ -254,36 +280,32 @@ public struct WebImageDiscoveryService: Sendable {
         self.policy = policy
     }
 
-    private static let bundledBraveMask: [UInt8] = [
-        0xA7, 0x5C, 0x91, 0x3E, 0xC4, 0x6B, 0x19, 0x82,
-        0x4D, 0xE3, 0x77, 0x2A, 0xB8, 0x51, 0x9F, 0x14,
-        0x63, 0xD9, 0x48, 0x8E, 0x25, 0x7C, 0xB1, 0x3A,
-        0x96, 0x5F, 0xC2, 0x1D, 0x87, 0x43, 0xEA
-    ]
+    /// Official Curio Cloudflare Worker base URL for rate-limited & edge-cached Web Image Search (`/web/images`).
+    public static let defaultWorkerProxyBaseURL = URL(string: "https://curiodb.app")!
+    /// Live Cloudflare `.workers.dev` deployment URL used automatically if `curiodb.app` custom domain DNS is not active yet.
+    public static let fallbackWorkerProxyBaseURL = URL(string: "https://curio-web-images.curiodb.workers.dev")!
 
-    private static let bundledBraveCipherBytes: [UInt8] = [
-        0xE5, 0x0F, 0xD0, 0x06, 0xA9, 0x1F, 0x2E, 0xD2,
-        0x0A, 0xB5, 0x2E, 0x6B, 0xE8, 0x67, 0xFD, 0x64,
-        0x39, 0xF4, 0x0D, 0xE9, 0x7A, 0x17, 0xDD, 0x50,
-        0xD8, 0x09, 0xAD, 0x47, 0xF0, 0x34, 0x8E
-    ]
-
-    private static var bundledBraveSubscriptionToken: String? {
-        guard bundledBraveMask.count == bundledBraveCipherBytes.count else { return nil }
-        let raw = zip(bundledBraveCipherBytes, bundledBraveMask).map { $0 ^ $1 }
-        return sanitizeBraveSubscriptionToken(String(bytes: raw, encoding: .utf8))
-    }
-
-    /// True when an explicit custom Brave Search token or Cloudflare Worker proxy URL is stored in Keychain.
+    /// True when an explicit custom Brave Search token or custom Cloudflare Worker proxy URL is stored in Keychain.
     public var hasCustomBraveCredential: Bool {
         let key = Self.sanitizeBraveSubscriptionToken(cipher.loadAPIKey(for: .braveSearch))
         let proxy = Self.normalizedWorkerProxyBaseURL(cipher.loadAPIKey(for: .catalogProxyBaseURL))
         return key != nil || proxy != nil
     }
 
-    /// True whenever Brave Image Search has an active credential (custom Keychain override, Worker proxy, or built-in default key).
+    /// Resolves a direct Brave Search `X-Subscription-Token` from Keychain (`api.brave.key`) or process environment.
+    public var resolvedDirectBraveAPIKey: String? {
+        if let keychainKey = Self.sanitizeBraveSubscriptionToken(cipher.loadAPIKey(for: .braveSearch)) {
+            return keychainKey
+        }
+        let env = ProcessInfo.processInfo.environment
+        return Self.sanitizeBraveSubscriptionToken(
+            env["BRAVE_SEARCH_API_KEY"] ?? env["CURIO_BRAVE_API_KEY"]
+        )
+    }
+
+    /// True whenever Web Image Search has a configured endpoint (custom BYOK key, custom Worker URL, or official Worker + zero-key fallback).
     public var isBraveConfigured: Bool {
-        hasCustomBraveCredential || Self.bundledBraveSubscriptionToken != nil
+        hasCustomBraveCredential || resolvedDirectBraveAPIKey != nil || Self.defaultWorkerProxyBaseURL.scheme == "https"
     }
 
     /// Normalizes a user-pasted Brave Search subscription token, stripping whitespace and accidental `Bearer ` prefixes.
@@ -315,6 +337,19 @@ public struct WebImageDiscoveryService: Sendable {
         scope: WebImageSearchScope,
         prefersDarkTheme: Bool = false
     ) async throws -> [WebImageCandidate] {
+        try await searchImagesDetailed(
+            query: query,
+            scope: scope,
+            prefersDarkTheme: prefersDarkTheme
+        ).candidates
+    }
+
+    /// Executes a dedicated vertical search and reports whether the `Brave` scope used live Brave Search or zero-key fallback.
+    public func searchImagesDetailed(
+        query: String,
+        scope: WebImageSearchScope,
+        prefersDarkTheme: Bool = false
+    ) async throws -> WebImageSearchOutcome {
         if policy.isOfflineModeEnabled {
             policy.recordOutboundAttempt(
                 host: "web-image-discovery",
@@ -326,7 +361,9 @@ public struct WebImageDiscoveryService: Sendable {
         }
 
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return [] }
+        guard !trimmed.isEmpty else {
+            return WebImageSearchOutcome(candidates: [])
+        }
 
         var directFirst: [WebImageCandidate] = []
         if let directCandidate = Self.directImageURLCandidate(from: trimmed, defaultAspect: scope.preferredAspectStyle) {
@@ -334,6 +371,9 @@ public struct WebImageDiscoveryService: Sendable {
         }
 
         let fetched: [WebImageCandidate]
+        var usedBrave = false
+        var needsBraveNotice = false
+
         switch scope {
         case .music:
             fetched = try await searchMusicArtwork(query: trimmed)
@@ -346,10 +386,17 @@ public struct WebImageDiscoveryService: Sendable {
         case .apps:
             fetched = try await searchAppStoreIcons(query: trimmed)
         case .web:
-            fetched = try await searchGeneralWebImages(query: trimmed)
+            let webOutcome = try await searchGeneralWebImages(query: trimmed)
+            fetched = webOutcome.candidates
+            usedBrave = webOutcome.usedBraveEngine
+            needsBraveNotice = webOutcome.needsBraveKeyNotice
         }
 
-        return Self.deduplicateCandidates(directFirst + fetched, limit: 36)
+        return WebImageSearchOutcome(
+            candidates: Self.deduplicateCandidates(directFirst + fetched, limit: 36),
+            usedBraveEngine: usedBrave,
+            needsBraveKeyNotice: needsBraveNotice
+        )
     }
 
     /// Downloads `candidate.downloadURL` (falling back to `previewURL` and `fallbackURLs`) via `NetworkBoundaryGuard.secureFetch`
@@ -359,6 +406,7 @@ public struct WebImageDiscoveryService: Sendable {
         into vault: MediaVault,
         encryptionKey: SymmetricKey? = nil
     ) async throws -> MediaReference {
+        try Task.checkCancellation()
         if policy.isOfflineModeEnabled {
             policy.recordOutboundAttempt(
                 host: candidate.downloadURL.host?.lowercased() ?? "web-image-download",
@@ -379,12 +427,14 @@ public struct WebImageDiscoveryService: Sendable {
 
         var lastError: Error = CurioSecurityError.invalidImagePayload
         for targetURL in orderedURLs {
+            try Task.checkCancellation()
             do {
                 var req = URLRequest(url: targetURL)
                 req.timeoutInterval = 10
                 req.setValue("Curio/2.8 (https://curiodb.app; Apple Native Collection Database)", forHTTPHeaderField: "User-Agent")
                 req.setValue("image/png,image/jpeg,image/webp,image/*;q=0.9,*/*;q=0.5", forHTTPHeaderField: "Accept")
                 let (data, http) = try await NetworkBoundaryGuard.secureFetch(request: req, policy: policy, timeoutInterval: 10)
+                try Task.checkCancellation()
                 guard (200..<300).contains(http.statusCode) else {
                     throw CurioSecurityError.unsafeURL("Image HTTP \(http.statusCode)")
                 }
@@ -399,9 +449,16 @@ public struct WebImageDiscoveryService: Sendable {
                     throw CurioSecurityError.invalidImagePayload
                 }
                 return ref
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch let urlErr as URLError where urlErr.code == .cancelled {
+                throw CancellationError()
             } catch let secErr as CurioSecurityError where secErr == .offlineModeActive {
                 throw secErr
             } catch {
+                if Task.isCancelled {
+                    throw CancellationError()
+                }
                 lastError = error
             }
         }
@@ -457,7 +514,7 @@ public struct WebImageDiscoveryService: Sendable {
         req.timeoutInterval = 7
         req.setValue("Curio/2.8 (https://curiodb.app)", forHTTPHeaderField: "User-Agent")
 
-        let (data, _) = try await NetworkBoundaryGuard.secureFetch(request: req, policy: policy, timeoutInterval: 7)
+        let data = try await fetchValidatedImageCatalogJSON(request: req, providerName: "MusicBrainz", policy: policy, timeoutInterval: 7)
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let releases = root["releases"] as? [[String: Any]] else {
             return []
@@ -506,6 +563,7 @@ public struct WebImageDiscoveryService: Sendable {
                 query: query,
                 tokenOrKey: tmdbKey,
                 workerProxyBaseURL: workerProxy,
+                workerBearerToken: cipher.loadWorkerAuthBearerToken(),
                 policy: policy
             ), !tmdbItems.isEmpty {
                 results.append(contentsOf: tmdbItems)
@@ -611,6 +669,7 @@ public struct WebImageDiscoveryService: Sendable {
         query: String,
         tokenOrKey: String?,
         workerProxyBaseURL: URL?,
+        workerBearerToken: String? = nil,
         policy: CurioPrivacyPolicy
     ) async throws -> [WebImageCandidate] {
         let searchReq: URLRequest = try {
@@ -618,7 +677,18 @@ public struct WebImageDiscoveryService: Sendable {
                 var comps = URLComponents(url: proxy.appendingPathComponent("tmdb/search"), resolvingAgainstBaseURL: false)!
                 comps.queryItems = [URLQueryItem(name: "query", value: query)]
                 guard let u = comps.url else { throw CurioSecurityError.unsafeURL("Invalid TMDB proxy URL.") }
-                return URLRequest(url: u)
+                var r = URLRequest(url: u)
+                r.setValue("application/json", forHTTPHeaderField: "Accept")
+                r.setValue("1", forHTTPHeaderField: "X-Curio-Client")
+                if let rawBearer = workerBearerToken?.trimmingCharacters(in: .whitespacesAndNewlines), !rawBearer.isEmpty {
+                    let clean = rawBearer.lowercased().hasPrefix("bearer ")
+                        ? String(rawBearer.dropFirst(7)).trimmingCharacters(in: .whitespacesAndNewlines)
+                        : rawBearer
+                    if !clean.isEmpty {
+                        r.setValue("Bearer \(clean)", forHTTPHeaderField: "Authorization")
+                    }
+                }
+                return r
             }
             guard let key = tokenOrKey, !key.isEmpty else {
                 throw CurioSecurityError.providerDisabled("TMDB")
@@ -638,7 +708,7 @@ public struct WebImageDiscoveryService: Sendable {
             return req
         }()
 
-        let (data, _) = try await NetworkBoundaryGuard.secureFetch(request: searchReq, policy: policy, timeoutInterval: 8)
+        let data = try await fetchValidatedImageCatalogJSON(request: searchReq, providerName: "TMDB", policy: policy, timeoutInterval: 8)
         let parsed = try parseTMDBMultiArtworkData(data)
         var combined = parsed.candidates
 
@@ -774,7 +844,7 @@ public struct WebImageDiscoveryService: Sendable {
         req.timeoutInterval = 7
         req.setValue("Curio/2.8 (https://curiodb.app; Native Collection Manager)", forHTTPHeaderField: "User-Agent")
 
-        let (data, _) = try await NetworkBoundaryGuard.secureFetch(request: req, policy: policy, timeoutInterval: 7)
+        let data = try await fetchValidatedImageCatalogJSON(request: req, providerName: "OpenLibrary", policy: policy, timeoutInterval: 7)
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let docs = root["docs"] as? [[String: Any]] else {
             return []
@@ -934,9 +1004,10 @@ public struct WebImageDiscoveryService: Sendable {
         }
 
         // Brandfetch publishable Client ID (`c=...`) — returns both Square Icon and Full Wordmark with `/theme/<dark|light>`
-        guard let encodedKey = cleanKey.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
-              let iconURL = URL(string: "https://cdn.brandfetch.io/\(domain)/w/512/h/512/theme/\(themeSlug)/fallback/lettermark/type/icon.png?c=\(encodedKey)"),
-              let wordmarkURL = URL(string: "https://cdn.brandfetch.io/\(domain)/w/600/h/300/theme/\(themeSlug)/fallback/lettermark/type/logo.png?c=\(encodedKey)") else {
+        guard let encodedKey = CatalogService.encodeRFC3986QueryComponent(cleanKey),
+              let encodedDomain = CatalogService.encodeRFC3986QueryComponent(domain),
+              let iconURL = URL(string: "https://cdn.brandfetch.io/\(encodedDomain)/w/512/h/512/theme/\(themeSlug)/fallback/lettermark/type/icon.png?c=\(encodedKey)"),
+              let wordmarkURL = URL(string: "https://cdn.brandfetch.io/\(encodedDomain)/w/600/h/300/theme/\(themeSlug)/fallback/lettermark/type/logo.png?c=\(encodedKey)") else {
             return []
         }
         return [
@@ -1016,7 +1087,8 @@ public struct WebImageDiscoveryService: Sendable {
         }
 
         // 1. Brandfetch v2 Brand Search API (`https://api.brandfetch.io/v2/search/<query>`)
-        if let encodedPath = trimmed.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
+        // Strictly governed by `CatalogProviderID.brandfetch` — never leak queries to undisclosed Clearbit, Google gstatic, DuckDuckGo, or arbitrary guessed .com domains.
+        if let encodedPath = CatalogService.encodeRFC3986QueryComponent(trimmed),
            var bfComps = URLComponents(string: "https://api.brandfetch.io/v2/search/\(encodedPath)") {
             let cleanKey = (publishableKey ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             if !cleanKey.isEmpty && !cleanKey.lowercased().hasPrefix("pk_") {
@@ -1026,8 +1098,7 @@ public struct WebImageDiscoveryService: Sendable {
                 var req = URLRequest(url: bfURL)
                 req.timeoutInterval = 4.5
                 req.setValue("Curio/2.8 (https://curiodb.app; Brand Discovery)", forHTTPHeaderField: "User-Agent")
-                if let (data, http) = try? await NetworkBoundaryGuard.secureFetch(request: req, policy: policy, timeoutInterval: 4.5),
-                   (200..<300).contains(http.statusCode),
+                if let data = try? await fetchValidatedImageCatalogJSON(request: req, providerName: "Brandfetch", policy: policy, timeoutInterval: 4.5),
                    let arr = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] {
                     for entry in arr.prefix(5) {
                         guard let domain = (entry["domain"] as? String)?.lowercased().trimmingCharacters(in: .whitespacesAndNewlines),
@@ -1046,35 +1117,11 @@ public struct WebImageDiscoveryService: Sendable {
             }
         }
 
-        // 2. Supplement with Clearbit Company Autocomplete if Brandfetch search returned fewer than 3 domains
-        if resolvedDomains.count < 3,
-           var cbComps = URLComponents(string: "https://autocomplete.clearbit.com/v1/companies/suggest") {
-            cbComps.queryItems = [URLQueryItem(name: "query", value: trimmed)]
-            if let cbURL = cbComps.url {
-                var req = URLRequest(url: cbURL)
-                req.timeoutInterval = 4
-                req.setValue("Curio/2.8 (https://curiodb.app; Brand Discovery)", forHTTPHeaderField: "User-Agent")
-                if let (data, http) = try? await NetworkBoundaryGuard.secureFetch(request: req, policy: policy, timeoutInterval: 4),
-                   (200..<300).contains(http.statusCode),
-                   let arr = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] {
-                    for entry in arr.prefix(4) {
-                        guard let domain = (entry["domain"] as? String)?.lowercased().trimmingCharacters(in: .whitespacesAndNewlines),
-                              !domain.isEmpty,
-                              domain.contains("."),
-                              !seenDomains.contains(domain) else { continue }
-                        let name = ((entry["name"] as? String) ?? domain).trimmingCharacters(in: .whitespacesAndNewlines)
-                        seenDomains.insert(domain)
-                        resolvedDomains.append((name, domain, nil))
-                    }
-                }
-            }
-        }
-
         if resolvedDomains.isEmpty, let guessed = deriveCandidateDomain(from: trimmed) {
             resolvedDomains.append((trimmed, guessed, nil))
         }
 
-        for (idx, brand) in resolvedDomains.prefix(5).enumerated() {
+        for brand in resolvedDomains.prefix(5) {
             // (a) Publishable Brandfetch / Logo.dev key variants (512px dark/light icon + wordmark)
             let cdnVariants = makeBrandCDNLogoCandidates(
                 brandName: brand.name,
@@ -1099,21 +1146,6 @@ public struct WebImageDiscoveryService: Sendable {
                         badgeLabel: "Brand"
                     )
                 )
-            }
-
-            // (c) Direct website `<link rel="apple-touch-icon">` & `<meta property="og:image">` on top 2 matches
-            if idx < 2,
-               let htmlIcons = try? await fetchDirectDomainHTMLIcons(
-                   domain: brand.domain,
-                   brandTitle: brand.name,
-                   policy: policy
-               ) {
-                candidates.append(contentsOf: htmlIcons)
-            }
-
-            // (d) Universal 256px fallback icon
-            if let fallback256 = makeDomainBrandIconCandidate(name: brand.name, domain: brand.domain) {
-                candidates.append(fallback256)
             }
         }
 
@@ -1224,100 +1256,168 @@ public struct WebImageDiscoveryService: Sendable {
         }
     }
 
-    private func searchGeneralWebImages(query: String) async throws -> [WebImageCandidate] {
+    private func searchGeneralWebImages(query: String) async throws -> WebImageSearchOutcome {
         let allowBrave = policy.isProviderEnabled(.braveSearch)
         let allowWiki = policy.isProviderEnabled(.wikipedia)
         guard allowBrave || allowWiki else {
             throw CurioSecurityError.providerDisabled(CatalogProviderID.braveSearch.displayName)
         }
 
-        let customBraveKey = Self.sanitizeBraveSubscriptionToken(cipher.loadAPIKey(for: .braveSearch))
-        let workerProxy = Self.normalizedWorkerProxyBaseURL(cipher.loadAPIKey(for: .catalogProxyBaseURL))
-        let effectiveBraveKey = customBraveKey ?? (workerProxy == nil ? Self.bundledBraveSubscriptionToken : nil)
-        let usesCustomCredential = customBraveKey != nil || workerProxy != nil
+        let directBraveKey = resolvedDirectBraveAPIKey
+        let customWorkerProxy = Self.normalizedWorkerProxyBaseURL(cipher.loadAPIKey(for: .catalogProxyBaseURL))
 
-        // 1. Primary Engine: Brave Search Image API (`safesearch=strict`) via built-in key, Keychain override, or Cloudflare Worker proxy.
-        if allowBrave, (effectiveBraveKey != nil || workerProxy != nil) {
-            do {
-                let braveResults = try await Self.fetchBraveImages(
-                    query: query,
-                    apiKey: effectiveBraveKey,
-                    workerProxyBaseURL: workerProxy,
-                    policy: policy
-                )
-                if !braveResults.isEmpty || !allowWiki {
-                    return braveResults
+        // 1. Automatic Primary Engine: Web Image Search (`safesearch=strict`) via Curio's stateless Cloudflare Worker proxy
+        //    (plus optional environment / Keychain override when present) — zero user API key setup and zero user-tracking tokens.
+        if allowBrave {
+            let attempts: [(apiKey: String?, proxyURL: URL?)]
+            if directBraveKey != nil || customWorkerProxy != nil {
+                // Respect user-configured BYOK Brave key or self-hosted proxy exclusively — never leak queries to default Curio workers!
+                attempts = [(directBraveKey, customWorkerProxy)]
+            } else {
+                attempts = [
+                    (nil, Self.defaultWorkerProxyBaseURL),
+                    (nil, Self.fallbackWorkerProxyBaseURL)
+                ]
+            }
+
+            let storedBearerToken = cipher.loadWorkerAuthBearerToken()
+            var lastBraveError: Error?
+            for attempt in attempts {
+                try Task.checkCancellation()
+                do {
+                    let braveResults = try await Self.fetchBraveImages(
+                        query: query,
+                        apiKey: attempt.apiKey,
+                        workerProxyBaseURL: attempt.proxyURL,
+                        workerBearerToken: (attempt.apiKey == nil && attempt.proxyURL != nil) ? storedBearerToken : nil,
+                        policy: policy
+                    )
+                    if !braveResults.isEmpty || !allowWiki {
+                        return WebImageSearchOutcome(
+                            candidates: braveResults,
+                            usedBraveEngine: true,
+                            needsBraveKeyNotice: false
+                        )
+                    }
+                    // Valid 200 OK with 0 results: break immediately instead of cascading duplicate queries across secondary proxies.
+                    break
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch BraveImageSearchError.rateLimited {
+                    lastBraveError = BraveImageSearchError.rateLimited
+                    break
+                } catch let braveErr as BraveImageSearchError {
+                    if case .invalidAPIKey = braveErr {
+                        lastBraveError = braveErr
+                        break
+                    }
+                    lastBraveError = braveErr
+                } catch {
+                    lastBraveError = error
                 }
-            } catch {
-                // Propagate errors if a custom key/proxy was explicitly configured or if Wikimedia fallback is disabled;
-                // otherwise gracefully fall back to Wikimedia/Wikipedia/LOC when the shared built-in key is rate-limited.
-                if usesCustomCredential || !allowWiki {
-                    throw error
-                }
+            }
+            if !allowWiki, let lastBraveError {
+                throw lastBraveError
             }
         }
 
-        // 2. Zero-Key Fallback when Brave Search key isn't configured yet (or for headless CatalogService fallback)
-        guard allowWiki else { return [] }
+        // 2. Seamless Zero-Key Public Image Catalogs when proxy is unreachable or returns empty
+        guard allowWiki else {
+            return WebImageSearchOutcome(
+                candidates: [],
+                usedBraveEngine: false,
+                needsBraveKeyNotice: false
+            )
+        }
         let policyRef = self.policy
         async let commonsTask: [WebImageCandidate] = (try? await Self.fetchWikimediaCommonsImages(
             query: query,
             forceLogoKeywords: false,
-            limit: 14,
+            limit: 20,
             aspectStyle: .landscape4x3,
             policy: policyRef
         )) ?? []
 
         async let wikiTask: [WebImageCandidate] = (try? await Self.fetchWikipediaPageImages(
             query: query,
-            limit: 8,
+            limit: 10,
             policy: policyRef
         )) ?? []
 
         async let locTask: [WebImageCandidate] = (try? await Self.fetchLibraryOfCongressImages(
             query: query,
-            limit: 6,
+            limit: 8,
             policy: policyRef
         )) ?? []
 
         let (c, w, l) = await (commonsTask, wikiTask, locTask)
-        return c + w + l
+        return WebImageSearchOutcome(
+            candidates: Self.deduplicateCandidates(c + w + l, limit: 36),
+            usedBraveEngine: false,
+            needsBraveKeyNotice: false
+        )
+    }
+
+    public static func makeBraveImageSearchRequest(
+        query: String,
+        apiKey: String?,
+        workerProxyBaseURL: URL?,
+        workerBearerToken: String? = nil
+    ) throws -> URLRequest {
+        if let proxy = workerProxyBaseURL, (apiKey == nil || apiKey?.isEmpty == true) {
+            var comps = URLComponents(url: proxy.appendingPathComponent("web/images"), resolvingAgainstBaseURL: false)!
+            comps.queryItems = [
+                URLQueryItem(name: "q", value: query),
+                URLQueryItem(name: "count", value: "36"),
+                URLQueryItem(name: "safesearch", value: "strict")
+            ]
+            guard let u = comps.url else { throw CurioSecurityError.unsafeURL("Invalid Web Image Search proxy URL.") }
+            var r = URLRequest(url: u)
+            r.setValue("application/json", forHTTPHeaderField: "Accept")
+            r.setValue("1", forHTTPHeaderField: "X-Curio-Client")
+            if let rawBearer = workerBearerToken?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !rawBearer.isEmpty {
+                let cleanBearer = rawBearer.lowercased().hasPrefix("bearer ")
+                    ? String(rawBearer.dropFirst(7)).trimmingCharacters(in: .whitespacesAndNewlines)
+                    : rawBearer
+                let isCustomProxy = proxy.host?.lowercased() != Self.defaultWorkerProxyBaseURL.host?.lowercased()
+                let isStructuredProToken = cleanBearer.hasPrefix("CURIO1.")
+                    || (cleanBearer.hasPrefix("eyJ") && cleanBearer.split(separator: ".", omittingEmptySubsequences: true).count == 3)
+                if !cleanBearer.isEmpty && (isStructuredProToken || isCustomProxy) {
+                    r.setValue("Bearer \(cleanBearer)", forHTTPHeaderField: "Authorization")
+                }
+            }
+            return r
+        }
+        guard let key = sanitizeBraveSubscriptionToken(apiKey) else {
+            throw CurioSecurityError.providerDisabled("Web Image Search")
+        }
+        var comps = URLComponents(string: "https://api.search.brave.com/res/v1/images/search")!
+        comps.queryItems = [
+            URLQueryItem(name: "q", value: query),
+            URLQueryItem(name: "count", value: "36"),
+            URLQueryItem(name: "safesearch", value: "strict")
+        ]
+        guard let u = comps.url else { throw CurioSecurityError.unsafeURL("Invalid Brave Search URL.") }
+        var r = URLRequest(url: u)
+        r.setValue("application/json", forHTTPHeaderField: "Accept")
+        r.setValue(key, forHTTPHeaderField: "X-Subscription-Token")
+        return r
     }
 
     private static func fetchBraveImages(
         query: String,
         apiKey: String?,
         workerProxyBaseURL: URL?,
+        workerBearerToken: String?,
         policy: CurioPrivacyPolicy
     ) async throws -> [WebImageCandidate] {
-        let req: URLRequest = try {
-            if let proxy = workerProxyBaseURL, (apiKey == nil || apiKey?.isEmpty == true) {
-                var comps = URLComponents(url: proxy.appendingPathComponent("brave/images"), resolvingAgainstBaseURL: false)!
-                comps.queryItems = [
-                    URLQueryItem(name: "q", value: query),
-                    URLQueryItem(name: "count", value: "36"),
-                    URLQueryItem(name: "safesearch", value: "strict")
-                ]
-                guard let u = comps.url else { throw CurioSecurityError.unsafeURL("Invalid Brave proxy URL.") }
-                var r = URLRequest(url: u)
-                r.setValue("application/json", forHTTPHeaderField: "Accept")
-                return r
-            }
-            guard let key = sanitizeBraveSubscriptionToken(apiKey) else {
-                throw CurioSecurityError.providerDisabled("Web Image Search")
-            }
-            var comps = URLComponents(string: "https://api.search.brave.com/res/v1/images/search")!
-            comps.queryItems = [
-                URLQueryItem(name: "q", value: query),
-                URLQueryItem(name: "count", value: "36"),
-                URLQueryItem(name: "safesearch", value: "strict")
-            ]
-            guard let u = comps.url else { throw CurioSecurityError.unsafeURL("Invalid Brave Search URL.") }
-            var r = URLRequest(url: u)
-            r.setValue("application/json", forHTTPHeaderField: "Accept")
-            r.setValue(key, forHTTPHeaderField: "X-Subscription-Token")
-            return r
-        }()
+        let req = try makeBraveImageSearchRequest(
+            query: query,
+            apiKey: apiKey,
+            workerProxyBaseURL: workerProxyBaseURL,
+            workerBearerToken: workerBearerToken
+        )
 
         let (data, http) = try await NetworkBoundaryGuard.secureFetch(request: req, policy: policy, timeoutInterval: 8)
         if http.statusCode == 401 || http.statusCode == 403 {
@@ -1325,6 +1425,9 @@ public struct WebImageDiscoveryService: Sendable {
         }
         if http.statusCode == 429 {
             throw BraveImageSearchError.rateLimited
+        }
+        if http.statusCode == 503 {
+            throw BraveImageSearchError.proxyNotConfigured
         }
         guard (200..<300).contains(http.statusCode) else {
             throw BraveImageSearchError.upstreamHTTP(http.statusCode)
@@ -1423,56 +1526,6 @@ public struct WebImageDiscoveryService: Sendable {
         let slug = lower.replacingOccurrences(of: "[^a-z0-9]", with: "", options: .regularExpression)
         guard slug.count >= 2, slug.count <= 48 else { return nil }
         return "\(slug).com"
-    }
-
-    private static func makeDomainBrandIconCandidate(name: String, domain: String) -> WebImageCandidate? {
-        var comps = URLComponents(string: "https://t2.gstatic.com/faviconV2")!
-        comps.queryItems = [
-            URLQueryItem(name: "client", value: "SOCIAL"),
-            URLQueryItem(name: "type", value: "FAVICON"),
-            URLQueryItem(name: "fallback_opts", value: "TYPE,SIZE,URL"),
-            URLQueryItem(name: "url", value: "https://\(domain)"),
-            URLQueryItem(name: "size", value: "256")
-        ]
-        guard let primaryURL = comps.url else { return nil }
-        let ddgFallback = URL(string: "https://icons.duckduckgo.com/ip3/\(domain).ico")
-        return WebImageCandidate(
-            id: "brand-icon-256-\(domain)",
-            title: name,
-            subtitle: domain,
-            sourceName: "Site Icon",
-            previewURL: primaryURL,
-            downloadURL: primaryURL,
-            fallbackURLs: ddgFallback.map { [$0] } ?? [],
-            aspectStyle: .square,
-            isLogo: true,
-            badgeLabel: "Icon"
-        )
-    }
-
-    private static func fetchDirectDomainHTMLIcons(
-        domain: String,
-        brandTitle: String,
-        policy: CurioPrivacyPolicy
-    ) async throws -> [WebImageCandidate] {
-        guard let url = URL(string: "https://\(domain)") else { return [] }
-
-        var req = URLRequest(url: url)
-        req.timeoutInterval = 3.5
-        req.setValue("Curio/2.8 (Macintosh; https://curiodb.app; Metadata Discovery)", forHTTPHeaderField: "User-Agent")
-        req.setValue("text/html,application/xhtml+xml;q=0.9", forHTTPHeaderField: "Accept")
-
-        let (data, http) = try await NetworkBoundaryGuard.secureFetch(request: req, policy: policy, timeoutInterval: 3.5)
-        guard (200..<400).contains(http.statusCode), !data.isEmpty else { return [] }
-
-        let cappedData = data.prefix(262_144)
-        let html = String(data: cappedData, encoding: .utf8)
-            ?? String(data: cappedData, encoding: .isoLatin1)
-            ?? ""
-        guard !html.isEmpty else { return [] }
-
-        let resolvedBase = http.url ?? url
-        return extractBrandIconsFromHTML(html, baseURL: resolvedBase, brandTitle: brandTitle)
     }
 
     public static func extractBrandIconsFromHTML(
@@ -1659,7 +1712,7 @@ public struct WebImageDiscoveryService: Sendable {
         req.timeoutInterval = 7
         req.setValue("Curio/2.8 (https://curiodb.app; Apple Native Collection Database)", forHTTPHeaderField: "User-Agent")
 
-        let (data, _) = try await NetworkBoundaryGuard.secureFetch(request: req, policy: policy, timeoutInterval: 7)
+        let data = try await fetchValidatedImageCatalogJSON(request: req, providerName: sourceLabel, policy: policy, timeoutInterval: 7)
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let results = root["results"] as? [[String: Any]] else {
             return []
@@ -1753,7 +1806,7 @@ public struct WebImageDiscoveryService: Sendable {
             .joined(separator: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !normalized.isEmpty,
-              let encoded = normalized.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
+              let encoded = CatalogService.encodeRFC3986QueryComponent(normalized),
               let url = URL(string: "https://v3.sg.media-imdb.com/suggestion/x/\(encoded).json") else {
             return []
         }
@@ -1762,7 +1815,7 @@ public struct WebImageDiscoveryService: Sendable {
         req.timeoutInterval = 7
         req.setValue("Curio/2.8 (https://curiodb.app; Native Collection Database)", forHTTPHeaderField: "User-Agent")
 
-        let (data, _) = try await NetworkBoundaryGuard.secureFetch(request: req, policy: policy, timeoutInterval: 7)
+        let data = try await fetchValidatedImageCatalogJSON(request: req, providerName: "IMDb", policy: policy, timeoutInterval: 7)
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let list = root["d"] as? [[String: Any]] else {
             return []
@@ -1829,7 +1882,7 @@ public struct WebImageDiscoveryService: Sendable {
         req.timeoutInterval = 7
         req.setValue("Curio/2.8 (https://curiodb.app; Native Collection Manager)", forHTTPHeaderField: "User-Agent")
 
-        let (data, _) = try await NetworkBoundaryGuard.secureFetch(request: req, policy: policy, timeoutInterval: 7)
+        let data = try await fetchValidatedImageCatalogJSON(request: req, providerName: "Wikimedia Commons", policy: policy, timeoutInterval: 7)
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let queryObj = root["query"] as? [String: Any],
               let pages = queryObj["pages"] as? [String: [String: Any]] else {
@@ -1912,7 +1965,7 @@ public struct WebImageDiscoveryService: Sendable {
         req.timeoutInterval = 6
         req.setValue("Curio/2.8 (https://curiodb.app; Native Collection Manager)", forHTTPHeaderField: "User-Agent")
 
-        let (data, _) = try await NetworkBoundaryGuard.secureFetch(request: req, policy: policy, timeoutInterval: 6)
+        let data = try await fetchValidatedImageCatalogJSON(request: req, providerName: "Wikipedia", policy: policy, timeoutInterval: 6)
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let queryObj = root["query"] as? [String: Any],
               let pages = queryObj["pages"] as? [String: [String: Any]] else {
@@ -1962,7 +2015,7 @@ public struct WebImageDiscoveryService: Sendable {
         req.timeoutInterval = 4.5
         req.setValue("Curio/2.8 (https://curiodb.app; Native Collection Manager)", forHTTPHeaderField: "User-Agent")
 
-        let (data, _) = try await NetworkBoundaryGuard.secureFetch(request: req, policy: policy, timeoutInterval: 4.5)
+        let data = try await fetchValidatedImageCatalogJSON(request: req, providerName: "Library of Congress", policy: policy, timeoutInterval: 4.5)
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let results = root["results"] as? [[String: Any]] else {
             return []
@@ -1992,6 +2045,39 @@ public struct WebImageDiscoveryService: Sendable {
                 badgeLabel: nil
             )
         }
+    }
+
+    private static func fetchValidatedImageCatalogJSON(
+        request: URLRequest,
+        providerName: String,
+        policy: CurioPrivacyPolicy,
+        timeoutInterval: TimeInterval
+    ) async throws -> Data {
+        try Task.checkCancellation()
+        let (data, http) = try await NetworkBoundaryGuard.secureFetch(
+            request: request,
+            policy: policy,
+            timeoutInterval: timeoutInterval
+        )
+        if (200..<300).contains(http.statusCode) {
+            return data
+        }
+        if http.statusCode == 429 || http.statusCode == 503 {
+            try Task.checkCancellation()
+            let delay = CatalogService.parseRetryAfterDelaySeconds(from: http, defaultDelay: 0.4)
+            try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            try Task.checkCancellation()
+            let (retryData, retryHTTP) = try await NetworkBoundaryGuard.secureFetch(
+                request: request,
+                policy: policy,
+                timeoutInterval: timeoutInterval
+            )
+            if (200..<300).contains(retryHTTP.statusCode) {
+                return retryData
+            }
+            throw CatalogService.makeCatalogHTTPError(providerName: providerName, statusCode: retryHTTP.statusCode)
+        }
+        throw CatalogService.makeCatalogHTTPError(providerName: providerName, statusCode: http.statusCode)
     }
 
     private static func normalizeExternalHTTPSImageURL(_ raw: String) -> URL? {

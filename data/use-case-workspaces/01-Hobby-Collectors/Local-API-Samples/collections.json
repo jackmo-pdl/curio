@@ -1,0 +1,517 @@
+{
+  "collections" : [
+    {
+      "accentHex" : "#D97706",
+      "documentCount" : 10,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/30FB373A-3FCC-4CD5-AA9D-DE33FEF01E55\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/30FB373A-3FCC-4CD5-AA9D-DE33FEF01E55\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/30FB373A-3FCC-4CD5-AA9D-DE33FEF01E55\/tsv",
+        "upsert" : "\/api\/v1\/collections\/30FB373A-3FCC-4CD5-AA9D-DE33FEF01E55\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "image",
+          "name" : "Sleeve Art"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Album"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "text",
+          "name" : "Artist"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "select",
+          "name" : "Goldmine Grade"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "multiSelect",
+          "name" : "Pressing Attributes"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "codeBlock",
+          "name" : "Deadwax Matrix Runout"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "documentReference",
+          "name" : "Preferred Rig"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "currency",
+          "name" : "Insured Value"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "Clean Status"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "select",
+          "name" : "Genre"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "rating",
+          "name" : "Sonic Rating"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "date",
+          "name" : "Last Ultrasonic Clean"
+        }
+      ],
+      "icon" : "opticaldisc.fill",
+      "id" : "30FB373A-3FCC-4CD5-AA9D-DE33FEF01E55",
+      "name" : "Vinyl Pressings"
+    },
+    {
+      "accentHex" : "#B45309",
+      "documentCount" : 6,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/BFA65C1E-B936-4C4B-AD2B-C0B5475B89A3\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/BFA65C1E-B936-4C4B-AD2B-C0B5475B89A3\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/BFA65C1E-B936-4C4B-AD2B-C0B5475B89A3\/tsv",
+        "upsert" : "\/api\/v1\/collections\/BFA65C1E-B936-4C4B-AD2B-C0B5475B89A3\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "image",
+          "name" : "Rig Photo"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Component"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "text",
+          "name" : "Topology"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "decimal",
+          "name" : "Stylus Play Hours"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "decimal",
+          "name" : "Max Lifespan Hours"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "currency",
+          "name" : "Replacement Cost"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "Stylus Life Remaining"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "inverseRelationship",
+          "name" : "Linked Pressings"
+        }
+      ],
+      "icon" : "hifispeaker.2.fill",
+      "id" : "BFA65C1E-B936-4C4B-AD2B-C0B5475B89A3",
+      "name" : "Hi-Fi Rig & Cartridges"
+    },
+    {
+      "accentHex" : "#92400E",
+      "documentCount" : 6,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/B4BD8805-3DF5-4DCA-A1A9-65B12D4DA116\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/B4BD8805-3DF5-4DCA-A1A9-65B12D4DA116\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/B4BD8805-3DF5-4DCA-A1A9-65B12D4DA116\/tsv",
+        "upsert" : "\/api\/v1\/collections\/B4BD8805-3DF5-4DCA-A1A9-65B12D4DA116\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "image",
+          "name" : "Coffee Photo"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Coffee Lot"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "text",
+          "name" : "Roaster & Origin"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "select",
+          "name" : "Process"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "date",
+          "name" : "Roast Date"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "decimal",
+          "name" : "Bag Weight g"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "currency",
+          "name" : "Bag Price"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "multiSelect",
+          "name" : "Tasting Profile"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "inverseRelationship",
+          "name" : "Shots Pulled"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "Remaining Beans g"
+        }
+      ],
+      "icon" : "cup.and.saucer.fill",
+      "id" : "B4BD8805-3DF5-4DCA-A1A9-65B12D4DA116",
+      "name" : "Specialty Coffee Lab"
+    },
+    {
+      "accentHex" : "#B45309",
+      "documentCount" : 8,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/EA68F249-B7DA-494B-8A5E-9E4FD4196D6A\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/EA68F249-B7DA-494B-8A5E-9E4FD4196D6A\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/EA68F249-B7DA-494B-8A5E-9E4FD4196D6A\/tsv",
+        "upsert" : "\/api\/v1\/collections\/EA68F249-B7DA-494B-8A5E-9E4FD4196D6A\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "image",
+          "name" : "Extraction Photo"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Session"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "text",
+          "name" : "Burr & Water Spec"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "select",
+          "name" : "Brew Method"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "decimal",
+          "name" : "Dose g"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "decimal",
+          "name" : "Yield g"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "timeInterval",
+          "name" : "Shot \/ Brew Time"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "group",
+          "name" : "Pour Pulse Schedule"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "formula",
+          "name" : "Brew Ratio"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "documentReference",
+          "name" : "Coffee Bag"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "multiSelect",
+          "name" : "Flavor Notes"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "checkbox",
+          "name" : "SweetSpot Winner"
+        }
+      ],
+      "icon" : "timer",
+      "id" : "EA68F249-B7DA-494B-8A5E-9E4FD4196D6A",
+      "name" : "Extraction Dial-In Logs"
+    },
+    {
+      "accentHex" : "#0F766E",
+      "documentCount" : 6,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/C6D79860-EEE3-4E60-BFA3-4E9A8A317013\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/C6D79860-EEE3-4E60-BFA3-4E9A8A317013\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/C6D79860-EEE3-4E60-BFA3-4E9A8A317013\/tsv",
+        "upsert" : "\/api\/v1\/collections\/C6D79860-EEE3-4E60-BFA3-4E9A8A317013\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "image",
+          "name" : "Lead Frame"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Roll ID"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "text",
+          "name" : "Film Stock"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "select",
+          "name" : "Format"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "documentReference",
+          "name" : "Camera Body"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "select",
+          "name" : "Development Mode"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "text",
+          "name" : "Chemistry & Dilution"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "timeInterval",
+          "name" : "Dev Duration"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "group",
+          "name" : "Key Frame EXIF Notes"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "integer",
+          "name" : "Exposures"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "rating",
+          "name" : "Keeper Rating"
+        }
+      ],
+      "icon" : "film.stack.fill",
+      "id" : "C6D79860-EEE3-4E60-BFA3-4E9A8A317013",
+      "name" : "Analog Film Archive"
+    },
+    {
+      "accentHex" : "#115E59",
+      "documentCount" : 5,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/DC5B5C27-F607-40D3-8DCD-3B06687FB943\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/DC5B5C27-F607-40D3-8DCD-3B06687FB943\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/DC5B5C27-F607-40D3-8DCD-3B06687FB943\/tsv",
+        "upsert" : "\/api\/v1\/collections\/DC5B5C27-F607-40D3-8DCD-3B06687FB943\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "image",
+          "name" : "Body Photo"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Camera & Lens"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "text",
+          "name" : "Mount & Shutter"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "text",
+          "name" : "Serial Number"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "date",
+          "name" : "Last CLA Service"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "currency",
+          "name" : "Replacement Value"
+        },
+        {
+          "isComputed" : true,
+          "isPrimaryTitle" : false,
+          "kind" : "inverseRelationship",
+          "name" : "Archived Rolls"
+        }
+      ],
+      "icon" : "camera.aperture",
+      "id" : "DC5B5C27-F607-40D3-8DCD-3B06687FB943",
+      "name" : "Vintage Camera Bodies"
+    },
+    {
+      "accentHex" : "#059669",
+      "documentCount" : 10,
+      "endpoints" : {
+        "documentsJSON" : "\/api\/v1\/collections\/D4F0A773-DE5D-440B-A634-408C093BEDC6\/documents",
+        "spreadsheetCSV" : "\/api\/v1\/collections\/D4F0A773-DE5D-440B-A634-408C093BEDC6\/csv",
+        "spreadsheetTSV" : "\/api\/v1\/collections\/D4F0A773-DE5D-440B-A634-408C093BEDC6\/tsv",
+        "upsert" : "\/api\/v1\/collections\/D4F0A773-DE5D-440B-A634-408C093BEDC6\/upsert"
+      },
+      "fields" : [
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "image",
+          "name" : "Unit Photo"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : true,
+          "kind" : "text",
+          "name" : "Unit & Scheme"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "text",
+          "name" : "Faction & Role"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "select",
+          "name" : "Stage"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "integer",
+          "name" : "Points Cost"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "color",
+          "name" : "Primary Hex Swatch"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "group",
+          "name" : "Layered Triad Recipe"
+        },
+        {
+          "isComputed" : false,
+          "isPrimaryTitle" : false,
+          "kind" : "text",
+          "name" : "Barcode EAN"
+        }
+      ],
+      "icon" : "paintbrush.pointed.fill",
+      "id" : "D4F0A773-DE5D-440B-A634-408C093BEDC6",
+      "name" : "Miniature Paint & Wargaming"
+    }
+  ]
+}

@@ -28,21 +28,23 @@ struct CurioAppTests {
             proStore: proStore
         )
 
-        #expect(store.collections.count == 3)
-        let booksCol = try #require(store.collections.first { $0.name == "Personal Library" })
-        let authorsCol = try #require(store.collections.first { $0.name == "Authors" })
+        #expect(store.collections.count == 5)
+        let placesCol = try #require(store.collections.first { $0.name == "Places to Try" })
+        let wishlistCol = try #require(store.collections.first { $0.name == "Wishlist & Gift Ideas" })
+        let peopleCol = try #require(store.collections.first { $0.name == "People & Occasions" })
+        #expect(store.inlineGalleryCollectionIDs.contains(wishlistCol.id))
 
         // Verify Summary Bar is OFF by default and customizable
-        #expect(booksCol.showSummaryRibbon == false)
+        #expect(placesCol.showSummaryRibbon == false)
 
-        store.selectCollection(booksCol.id)
+        store.selectCollection(placesCol.id)
         #expect(store.visibleDocuments.count == 4)
         // By default when opening a collection, no document is forced open and the right detail column stays closed
         #expect(store.selectedDocumentIDs.isEmpty == true)
         #expect(store.isInspectorVisible == false)
 
         // Verify Pinned page navigation + Back button returns to previous collection page
-        let firstPin = try #require(store.allPinnedDocuments.first { $0.collectionID == booksCol.id })
+        let firstPin = try #require(store.allPinnedDocuments.first { $0.collectionID == placesCol.id })
         store.openPinnedPage(selectingDocumentID: firstPin.id)
         #expect(store.showingFavoritesOnly == true)
         #expect(store.primarySelectedDocument?.id == firstPin.id)
@@ -61,22 +63,22 @@ struct CurioAppTests {
         store.openPinnedPage(selectingDocumentID: firstPin.id)
         store.navigateBack()
         #expect(store.showingFavoritesOnly == false)
-        #expect(store.selectedCollectionID == booksCol.id)
+        #expect(store.selectedCollectionID == placesCol.id)
 
         // Cross-document navigation + Back history
-        let authorDoc = try #require(store.orderedDocumentIDs.compactMap { store.documentsByID[$0] }.first { $0.collectionID == authorsCol.id })
-        store.navigateToDocument(id: authorDoc.id)
-        #expect(store.selectedCollectionID == authorsCol.id)
+        let personDoc = try #require(store.orderedDocumentIDs.compactMap { store.documentsByID[$0] }.first { $0.collectionID == peopleCol.id })
+        store.navigateToDocument(id: personDoc.id)
+        #expect(store.selectedCollectionID == peopleCol.id)
         #expect(!store.navigationHistory.isEmpty)
 
         store.navigateBack()
-        #expect(store.selectedCollectionID == booksCol.id)
+        #expect(store.selectedCollectionID == placesCol.id)
 
         // Deep link curio://document?id=...
-        let targetShortID = authorDoc.shortID
+        let targetShortID = personDoc.shortID
         let deepURL = try #require(URL(string: "curio://document?id=\(targetShortID)"))
         store.handleIncomingURL(deepURL)
-        #expect(store.primarySelectedDocument?.id == authorDoc.id)
+        #expect(store.primarySelectedDocument?.id == personDoc.id)
 
         // Verify Free Tier 100-doc cap vs Pro Lifetime unlock
         proStore.testingOverrideUnlocked = false
@@ -220,26 +222,27 @@ struct CurioAppTests {
             storageRootURL: tempRoot,
             secretStore: InMemorySecretStore()
         )
-        let booksCol = try #require(store.collections.first { $0.name == "Personal Library" })
-        store.selectCollection(booksCol.id, recordHistory: false)
+        let placesCol = try #require(store.collections.first { $0.name == "Places to Try" })
+        store.selectCollection(placesCol.id, recordHistory: false)
 
         let transientCol = try #require(store.createBlankCollection(name: "Transient", iconName: "folder", accentHex: "#007AFF"))
         store.selectCollection(transientCol.id)
         store.openPinnedPage()
 
-        // Delete the middle collection while on Pinned; navigateBack() must skip the deleted collection and land on Personal Library!
+        // Delete the middle collection while on Pinned; navigateBack() must skip the deleted collection and land on Places to Try!
         store.deleteCollection(transientCol.id)
         store.openPinnedPage(recordHistory: false)
         #expect(store.canNavigateBack == true)
         store.navigateBack()
         #expect(store.showingFavoritesOnly == false)
-        #expect(store.selectedCollectionID == booksCol.id)
+        #expect(store.selectedCollectionID == placesCol.id)
 
-        // Verify curio://add URL scheme quick capture
-        let quickURL = try #require(URL(string: "curio://add?collection=Personal%20Library&title=Hyperion&pinned=true"))
-        store.handleIncomingURL(quickURL)
-        let hyperion = try #require(store.findDocument(matching: "Hyperion", in: booksCol.id))
-        #expect(hyperion.isFavorite == true)
+        // Verify curio://add URL scheme quick capture (with Keychain URL Automation Token)
+        let quickURL = try #require(URL(string: "curio://add?collection=Places%20to%20Try&title=Bavel&pinned=true"))
+        let urlToken = store.ensureURLAutomationToken()
+        store.handleIncomingURL(URL(string: "\(quickURL.absoluteString)&token=\(urlToken)")!)
+        let bavel = try #require(store.findDocument(matching: "Bavel", in: placesCol.id))
+        #expect(bavel.isFavorite == true)
     }
 
     @Test("Siri Shortcuts AppIntents & Local Data Bridge API execute CRUD, live Formula reads, Spreadsheet Sync, and CSRF/Token guards")
@@ -760,11 +763,11 @@ struct CurioAppTests {
             storageRootURL: tempRoot,
             secretStore: InMemorySecretStore()
         )
-        #expect(store.collections.count == 3)
+        #expect(store.collections.count == 5)
 
         let added = try store.installExampleCollections(overwriteExisting: false)
         #expect(added == 7)
-        #expect(store.collections.count == 10)
+        #expect(store.collections.count == 12)
         #expect(store.picklists.count == 3)
         #expect(store.inlineGalleryCollectionIDs.contains(CurioExampleShowcase.inlineGalleryExampleCollectionID))
 
@@ -793,33 +796,33 @@ struct CurioAppTests {
         )
         _ = try store.installExampleCollections(overwriteExisting: false)
 
-        let booksCol = try #require(store.collections.first { $0.name == "Personal Library" })
-        let authorsCol = try #require(store.collections.first { $0.name == "Authors" })
+        let wishlistCol = try #require(store.collections.first { $0.name == "Wishlist & Gift Ideas" })
+        let peopleCol = try #require(store.collections.first { $0.name == "People & Occasions" })
         let projectsCol = try #require(store.collections.first { $0.name == "Projects & SOWs" })
 
-        // 1. Inverse relationship in Authors ("Books in Library") resolves each linked book individually
-        let authorFields = store.fieldsByCollection[authorsCol.id] ?? []
-        var booksBacklink = try #require(authorFields.first { $0.name == "Books in Library" })
-        booksBacklink.showInTable = true
-        booksBacklink.configuration.showCaptionInList = false
-        store.saveField(booksBacklink)
+        // 1. Inverse relationship in People & Occasions ("Saved Ideas") resolves each linked gift idea individually
+        let peopleFields = store.fieldsByCollection[peopleCol.id] ?? []
+        var ideasBacklink = try #require(peopleFields.first { $0.name == "Saved Ideas" })
+        ideasBacklink.showInTable = true
+        ideasBacklink.configuration.showCaptionInList = false
+        store.saveField(ideasBacklink)
 
-        let leGuin = try #require(store.findDocument(matching: "Ursula K. Le Guin", in: authorsCol.id))
-        let calvino = try #require(store.findDocument(matching: "Italo Calvino", in: authorsCol.id))
+        let maya = try #require(store.findDocument(matching: "Maya", in: peopleCol.id))
+        let jordan = try #require(store.findDocument(matching: "Jordan", in: peopleCol.id))
 
-        let leGuinLinks = try #require(store.resolvedLinkedDocumentItems(for: booksBacklink, on: leGuin))
-        #expect(leGuinLinks.count == 2)
-        #expect(Set(leGuinLinks.map(\.title)) == Set(["The Left Hand of Darkness", "The Dispossessed"]))
+        let mayaLinks = try #require(store.resolvedLinkedDocumentItems(for: ideasBacklink, on: maya))
+        #expect(mayaLinks.count == 2)
+        #expect(Set(mayaLinks.map(\.title)) == Set(["Fellow Ode Brew Grinder Gen 2", "Le Labo Santal 33 Eau de Parfum"]))
 
-        let calvinoLinks = try #require(store.resolvedLinkedDocumentItems(for: booksBacklink, on: calvino))
-        #expect(calvinoLinks.count == 1)
-        let invisibleCitiesItem = try #require(calvinoLinks.first)
+        let jordanLinks = try #require(store.resolvedLinkedDocumentItems(for: ideasBacklink, on: jordan))
+        #expect(jordanLinks.count == 1)
+        let duffelItem = try #require(jordanLinks.first)
 
-        // Clicking a related-document link from Authors navigates straight to that Book in Personal Library
-        store.selectCollection(authorsCol.id)
-        store.navigateToDocument(id: invisibleCitiesItem.id)
-        #expect(store.selectedCollectionID == booksCol.id)
-        #expect(store.primarySelectedDocument?.id == invisibleCitiesItem.id)
+        // Clicking a related-document link from People & Occasions navigates straight to that Idea in Wishlist & Gift Ideas
+        store.selectCollection(peopleCol.id)
+        store.navigateToDocument(id: duffelItem.id)
+        #expect(store.selectedCollectionID == wishlistCol.id)
+        #expect(store.primarySelectedDocument?.id == duffelItem.id)
         #expect(store.isInspectorVisible == true)
 
         // 2. Multi-document `.documents` field in Projects & SOWs also resolves clickable targets
@@ -860,13 +863,13 @@ struct CurioAppTests {
         #expect(abs(detailCoverDims.height - 188) <= 0.5)
         #expect(abs((detailCoverDims.width / detailCoverDims.height) - (320.0 / 480.0)) < 0.02)
 
-        // Attach cover to Dune and verify MainWorkspaceView + Gallery render cleanly in NSHostingView without width overflow
-        let bookFields = store.fieldsByCollection[booksCol.id] ?? []
-        let coverField = try #require(bookFields.first { $0.name == "Cover" })
-        let dune = try #require(store.findDocument(matching: "Dune", in: booksCol.id))
-        store.attachImageData(pngData, filename: "dune-cover.png", to: dune.id, fieldID: coverField.id)
+        // Attach portrait image to Technics Turntable and verify MainWorkspaceView + Gallery render cleanly in NSHostingView without width overflow
+        let wishFields = store.fieldsByCollection[wishlistCol.id] ?? []
+        let photoField = try #require(wishFields.first { $0.name == "Photo" })
+        let technics = try #require(store.findDocument(matching: "Technics", in: wishlistCol.id))
+        store.attachImageData(pngData, filename: "technics-portrait.png", to: technics.id, fieldID: photoField.id)
 
-        store.selectCollection(authorsCol.id, selectingDocumentID: leGuin.id)
+        store.selectCollection(peopleCol.id, selectingDocumentID: maya.id)
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1180, height: 760),
             styleMask: [.titled, .resizable],
@@ -1213,6 +1216,91 @@ struct CurioAppTests {
         #expect(CurioTrackpadSwipeManager.shared.openRowID == liveRowID)
         _ = CurioTrackpadSwipeManager.shared.handleMouseDown(at: NSPoint(x: 200, y: 10), in: window)
         #expect(CurioTrackpadSwipeManager.shared.openRowID == nil)
+    }
+
+    @Test("Trackpad swipe pin/delete is strictly active in List view only (never Table, Gallery, Board, or modal sheets) and uses reduced sensitivity")
+    func trackpadSwipeRestrictedToListViewAndReducedSensitivity() throws {
+        #expect(CurioTrackpadSwipeManager.horizontalLockMinDistance >= 14.0)
+        #expect(CurioTrackpadSwipeManager.horizontalLockRatio >= 1.8)
+        #expect(CurioTrackpadSwipeManager.trackpadDeltaGain <= 0.75)
+        #expect(CurioTrackpadSwipeManager.leftFullDeleteThreshold <= -220)
+        #expect(CurioTrackpadSwipeManager.rightFullPinThreshold >= 160)
+
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-swipe-list-only-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let store = try WorkspaceStore(
+            storageRootURL: tempRoot,
+            secretStore: InMemorySecretStore()
+        )
+        _ = try store.installExampleCollections(overwriteExisting: false)
+        let col = try #require(store.collections.first { $0.containerKind == .collection })
+        store.selectCollection(col.id)
+        store.setInlineWorkspaceMode(.list, for: col.id)
+
+        let initialCount = store.visibleDocuments.count
+        #expect(initialCount > 0)
+        #expect(store.isTrackpadListSwipeAllowed == true)
+
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 1180, height: 760),
+            styleMask: [.titled, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        let hostView = NSHostingView(rootView: MainWorkspaceView(store: store))
+        hostView.frame = NSRect(x: 0, y: 0, width: 1180, height: 760)
+        window.contentView = hostView
+        hostView.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        defer {
+            window.contentView = nil
+            window.orderOut(nil)
+        }
+
+        #expect(CurioTrackpadSwipeManager.shared.isWindowSwipeAllowed(window) == true)
+
+        // Switching to Table, Gallery, or Board immediately disables trackpad swipe on the window
+        for nonListMode in [WorkspaceInlineMode.table, .gallery, .kanban] {
+            store.setInlineWorkspaceMode(nonListMode, for: col.id)
+            hostView.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.04))
+
+            #expect(store.isTrackpadListSwipeAllowed == false)
+            #expect(CurioTrackpadSwipeManager.shared.isWindowSwipeAllowed(window) == false)
+            #expect(CurioTrackpadSwipeManager.shared.activeRowID == nil)
+            #expect(CurioTrackpadSwipeManager.shared.openRowID == nil)
+            #expect(store.visibleDocuments.count == initialCount)
+        }
+
+        // Switching back to List view re-enables list swiping, except when a modal sheet or multi-select is active
+        store.setInlineWorkspaceMode(.list, for: col.id)
+        hostView.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.04))
+        #expect(store.isTrackpadListSwipeAllowed == true)
+        #expect(CurioTrackpadSwipeManager.shared.isWindowSwipeAllowed(window) == true)
+
+        store.showChartsSheet = true
+        hostView.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.03))
+        #expect(store.isTrackpadListSwipeAllowed == false)
+        #expect(CurioTrackpadSwipeManager.shared.isWindowSwipeAllowed(window) == false)
+        store.showChartsSheet = false
+
+        // Pinned page: List allows swipe, Masonry Gallery disables swipe
+        store.openPinnedPage()
+        store.pinnedLayoutMode = .list
+        hostView.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.03))
+        #expect(store.isTrackpadListSwipeAllowed == true)
+        #expect(CurioTrackpadSwipeManager.shared.isWindowSwipeAllowed(window) == true)
+
+        store.pinnedLayoutMode = .masonry
+        hostView.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.03))
+        #expect(store.isTrackpadListSwipeAllowed == false)
+        #expect(CurioTrackpadSwipeManager.shared.isWindowSwipeAllowed(window) == false)
     }
 
     @Test("CollectionChartsView follows Apple HIG: full-width responsive slots, non-overlapping label gutters, unit-aware axes, and zero glass backdrop artifacts inside charts")
@@ -1808,5 +1896,1027 @@ private struct HostedResizableWorkspace: View {
             listWidthBinding: $harness.listWidth,
             galleryWidthBinding: $harness.galleryWidth
         )
+    }
+}
+
+@Suite("Curio Workspace Stress, DataBridge Security & Break-UI Harness")
+@MainActor
+struct CurioWorkspaceStressAndBreakUITests {
+
+    @Test("Break-UI debug fixtures (Empty, 1-Item, Worst-Case Strings/Tags/URLs) render across compact 740pt & wide 1480pt viewports in Light & Dark modes")
+    func breakUIDatasetFixturesAndViewportSweep() throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-breakui-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let memSecrets = InMemorySecretStore()
+        let proStore = CurioProStore(channel: .appStore, secretStore: memSecrets, testingOverrideUnlocked: true)
+        let store = try WorkspaceStore(storageRootURL: tempRoot, secretStore: memSecrets, proStore: proStore)
+        defer { store.close() }
+
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 1220, height: 760),
+            styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        defer {
+            window.contentView = nil
+            window.orderOut(nil)
+        }
+
+        for mode in [CurioDebugDatasetMode.emptyState, .singleItem, .worstCaseValues] {
+            try CurioDebugDatasetSeeder.apply(mode, to: store)
+
+            for scheme in [ColorScheme.light, .dark] {
+                for viewportSize in [NSSize(width: 740, height: 520), NSSize(width: 1480, height: 900)] {
+                    let host = NSHostingView(
+                        rootView: MainWorkspaceView(store: store)
+                            .environment(\.colorScheme, scheme)
+                    )
+                    host.frame = NSRect(origin: .zero, size: viewportSize)
+                    window.setContentSize(viewportSize)
+                    window.contentView = host
+                    host.layoutSubtreeIfNeeded()
+                    #expect(host.bounds.size == viewportSize)
+                }
+            }
+        }
+
+        // Also mount CollectionChartsView and inline Table workspace on the Worst-Case dataset
+        store.setInlineWorkspaceMode(.table)
+        let explorerHost = NSHostingView(rootView: MainWorkspaceView(store: store))
+        explorerHost.frame = NSRect(x: 0, y: 0, width: 960, height: 610)
+        explorerHost.layoutSubtreeIfNeeded()
+        #expect(explorerHost.bounds.width == 960)
+        store.setInlineWorkspaceMode(.list)
+
+        let chartsHost = NSHostingView(rootView: CollectionChartsView(store: store))
+        chartsHost.frame = NSRect(x: 0, y: 0, width: 960, height: 610)
+        chartsHost.layoutSubtreeIfNeeded()
+        #expect(chartsHost.bounds.width == 960)
+    }
+
+    @Test("WorkspaceStore search, sort, Gallery layout & Chart aggregation stress on 400 populated records")
+    func workspaceHighCountFilterSortAndGalleryStress() throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-workspace-400-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let memSecrets = InMemorySecretStore()
+        let proStore = CurioProStore(channel: .appStore, secretStore: memSecrets, testingOverrideUnlocked: true)
+        let store = try WorkspaceStore(storageRootURL: tempRoot, secretStore: memSecrets, proStore: proStore)
+        defer { store.close() }
+
+        for existing in store.collections {
+            try store.database.deleteCollection(id: existing.id)
+        }
+
+        let col = CollectionSchema(name: "Gallery & Filter Stress", iconName: "square.grid.2x2.fill", showSummaryRibbon: true)
+        let titleF = FieldDefinition(collectionID: col.id, name: "Title", kind: .text, sortOrder: 0, isPrimaryTitle: true)
+        let priceF = FieldDefinition(collectionID: col.id, name: "Price", kind: .currency, sortOrder: 1, showInTable: true, showInCard: true)
+        let catF = FieldDefinition(collectionID: col.id, name: "Category", kind: .select, sortOrder: 2, showInTable: true, showInCard: true)
+        let fields = [titleF, priceF, catF]
+
+        var docs: [DocumentRecord] = []
+        docs.reserveCapacity(400)
+        let cats = ["Hardware", "Software", "Services", "Archival"]
+        for i in 0..<400 {
+            var vals: [UUID: FieldValue] = [:]
+            vals[titleF.id] = .text("Asset #\(String(format: "%04d", i))")
+            vals[priceF.id] = .decimal(Double((i % 80) + 1) * 25.0)
+            vals[catF.id] = .select(cats[i % cats.count])
+            docs.append(DocumentRecord(collectionID: col.id, isFavorite: i.isMultiple(of: 25), values: vals))
+        }
+
+        try store.importWorkspaceArchive(
+            CurioWorkspaceArchive(collections: [col], picklists: [], fields: fields, savedViews: [], documents: docs)
+        )
+        store.selectCollection(col.id)
+        #expect(store.visibleDocuments.count == 400)
+
+        let queryStart = ContinuousClock.now
+        store.searchQuery = "0250"
+        let filtered = store.visibleDocuments
+        store.searchQuery = ""
+        let queryElapsed = ContinuousClock.now - queryStart
+        #expect(filtered.count == 1)
+        #expect(queryElapsed < .milliseconds(500))
+
+        store.setInlineGalleryMode(true, for: col.id)
+        let galleryHost = NSHostingView(rootView: MainWorkspaceView(store: store))
+        galleryHost.frame = NSRect(x: 0, y: 0, width: 1280, height: 760)
+        galleryHost.layoutSubtreeIfNeeded()
+        #expect(galleryHost.bounds.width == 1280)
+    }
+
+    @Test("DataBridgeRouter blocks Origin headers and invalid tokens, plus Known Issue for DNS-rebinding Host prefix bypass")
+    func dataBridgeSecurityFuzzAndDNSRebindingRegression() throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-bridge-sec-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let store = try WorkspaceStore(storageRootURL: tempRoot, secretStore: InMemorySecretStore())
+        defer { store.close() }
+        let bearer = "valid-bearer-secret-token-12345"
+        let feed = "valid-feed-secret-token-67890"
+
+        // 1. Browser Origin header is strictly blocked (403)
+        let originReq = DataBridgeHTTPRequest(
+            method: "GET",
+            rawTarget: "/api/v1/collections",
+            headers: [
+                "Host": "127.0.0.1:51420",
+                "Origin": "https://evil.example",
+                "Authorization": "Bearer \(bearer)"
+            ]
+        )
+        #expect(DataBridgeRouter.handle(originReq, store: store, bearerToken: bearer, feedToken: feed, allowQueryFeedToken: true).statusCode == 403)
+
+        // 2. Missing / wrong token is rejected (401)
+        let unauthReq = DataBridgeHTTPRequest(
+            method: "GET",
+            rawTarget: "/api/v1/collections",
+            headers: ["Host": "127.0.0.1:51420", "Authorization": "Bearer wrong-token"]
+        )
+        #expect(DataBridgeRouter.handle(unauthReq, store: store, bearerToken: bearer, feedToken: feed, allowQueryFeedToken: true).statusCode == 401)
+
+        // 3. DNS-rebinding hosts, missing Host, and Sec-Fetch-* browser headers all return 403 Forbidden
+        for badHeaders in [
+            ["Host": "localhost.attacker.example:51420", "Authorization": "Bearer \(bearer)"],
+            ["Host": "127.0.0.1.nip.io:51420", "Authorization": "Bearer \(bearer)"],
+            ["Authorization": "Bearer \(bearer)"],
+            ["Host": "127.0.0.1:51420", "Sec-Fetch-Mode": "cors", "Authorization": "Bearer \(bearer)"]
+        ] {
+            let badReq = DataBridgeHTTPRequest(method: "GET", rawTarget: "/api/v1/collections", headers: badHeaders)
+            #expect(DataBridgeRouter.handle(badReq, store: store, bearerToken: bearer, feedToken: feed, allowQueryFeedToken: true).statusCode == 403)
+        }
+
+        // 4. Negative/overflowing Content-Length & Transfer-Encoding are rejected at HTTP framing layer
+        let negCL = Data("POST /api/v1/collections HTTP/1.1\r\nHost: 127.0.0.1:51420\r\nContent-Length: -42\r\n\r\n".utf8)
+        if case .invalid(let status, _) = LocalDataBridgeServer.parseHTTPBuffer(negCL) {
+            #expect(status == 400)
+        } else {
+            Issue.record("Expected 400 on negative Content-Length")
+        }
+
+        // 5. Scoped feed_token works ONLY for its bound (collectionID, format) and rejects cross-collection replay
+        let cols = store.collections
+        if cols.count >= 2 {
+            let scopedCol0CSV = DataBridgeRouter.deriveScopedFeedToken(rootFeedToken: feed, collectionID: cols[0].id, format: "csv")
+            let okCSV = DataBridgeRouter.handle(
+                DataBridgeHTTPRequest(method: "GET", rawTarget: "/api/v1/collections/\(cols[0].id.uuidString)/csv?feed_token=\(scopedCol0CSV)", headers: ["Host": "127.0.0.1:51420"]),
+                store: store,
+                bearerToken: bearer,
+                feedToken: feed,
+                allowQueryFeedToken: true
+            )
+            #expect(okCSV.statusCode == 200)
+
+            let replayCol1 = DataBridgeRouter.handle(
+                DataBridgeHTTPRequest(method: "GET", rawTarget: "/api/v1/collections/\(cols[1].id.uuidString)/csv?feed_token=\(scopedCol0CSV)", headers: ["Host": "127.0.0.1:51420"]),
+                store: store,
+                bearerToken: bearer,
+                feedToken: feed,
+                allowQueryFeedToken: true
+            )
+            #expect(replayCol1.statusCode == 401)
+        }
+    }
+
+    @Test("Known Vault Isolation Issues: Plaintext backup exfiltration, cross-collection formula leak, and unprotect data wipe")
+    func vaultIsolationAndUnprotectDataLossRegressions() throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-vault-isolation-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let memSecrets = InMemorySecretStore()
+        let store = try WorkspaceStore(storageRootURL: tempRoot, secretStore: memSecrets)
+        defer { store.close() }
+        _ = try store.vaultKeyManager.resolveOrCreateActiveKey()
+
+        let lockedCol = CollectionSchema(name: "Classified Vault", isLocked: true)
+        let secretTitleF = FieldDefinition(collectionID: lockedCol.id, name: "Entry", kind: .text, sortOrder: 0, isPrimaryTitle: true)
+        let secretNoteF = FieldDefinition(collectionID: lockedCol.id, name: "ClassifiedNote", kind: .text, sortOrder: 1)
+
+        let publicCol = CollectionSchema(name: "Public Index", isLocked: false)
+        let pubTitleF = FieldDefinition(collectionID: publicCol.id, name: "Item", kind: .text, sortOrder: 0, isPrimaryTitle: true)
+        let refF = FieldDefinition(
+            collectionID: publicCol.id,
+            name: "VaultLink",
+            kind: .documentReference,
+            sortOrder: 1,
+            configuration: FieldConfiguration(targetCollectionID: lockedCol.id)
+        )
+        let leakFormulaF = FieldDefinition(
+            collectionID: publicCol.id,
+            name: "LeakedSecret",
+            kind: .formula,
+            sortOrder: 2,
+            configuration: FieldConfiguration(formulaExpression: "{VaultLink.ClassifiedNote}")
+        )
+
+        let canary = "TOP-SECRET-VAULT-CANARY-77419"
+        let lockedDoc = DocumentRecord(
+            collectionID: lockedCol.id,
+            values: [secretTitleF.id: .text("Classified Doc"), secretNoteF.id: .text(canary)]
+        )
+        let publicDoc = DocumentRecord(
+            collectionID: publicCol.id,
+            values: [pubTitleF.id: .text("Public Pointer"), refF.id: .documentRef(lockedDoc.id)]
+        )
+
+        try store.database.upsertCollection(lockedCol)
+        try store.database.upsertField(secretTitleF)
+        try store.database.upsertField(secretNoteF)
+        try store.database.upsertDocument(lockedDoc, collectionFields: [secretTitleF, secretNoteF], collectionIsLocked: true)
+
+        try store.database.upsertCollection(publicCol)
+        try store.database.upsertField(pubTitleF)
+        try store.database.upsertField(refF)
+        try store.database.upsertField(leakFormulaF)
+        try store.database.upsertDocument(publicDoc, collectionFields: [pubTitleF, refF, leakFormulaF], collectionIsLocked: false)
+
+        try store.reloadFromDatabase()
+        store.lockAllProtectedCollections()
+        #expect(store.isCollectionUnlocked(lockedCol) == false)
+
+        // 1. Plaintext JSON backup export while locked redacts locked collections and never leaks `canary`
+        let backupJSON = String(decoding: try store.exportFullWorkspaceArchiveData(), as: UTF8.self)
+        #expect(!backupJSON.contains(canary))
+
+        // 2. Cross-collection formula on an unlocked collection never reads `canary` from the locked collection while locked
+        let hydratedPub = try #require(store.documentsByID[publicDoc.id])
+        let leakedVal = FormulaAndSummaryEngine.evaluateField(leakFormulaF, for: hydratedPub, in: store.formulaContext).stringValue
+        #expect(leakedVal != canary)
+
+        // 3. Enabling RAM-only passphrase mode, locking session (`isVaultKeyAvailable == false`), and attempting `isLocked = false` preserves encrypted values!
+        try store.vaultKeyManager.enableRAMOnlyPassphrase("Strong-Vault-Passphrase-99!", iterations: 10_000)
+        store.lockAllProtectedCollections()
+        try store.reloadFromDatabase()
+        #expect(store.vaultKeyManager.isVaultKeyAvailable == false)
+
+        var unprotected = lockedCol
+        unprotected.isLocked = false
+        store.updateCollection(unprotected)
+        #expect(store.collections.first(where: { $0.id == lockedCol.id })?.isLocked == true)
+
+        try store.unlockVaultWithPassphraseOrKey("Strong-Vault-Passphrase-99!")
+        let afterUnprotect = store.documentsByID[lockedDoc.id]?.values[secretNoteF.id]?.stringValue
+        #expect(afterUnprotect == canary)
+    }
+
+    @Test("CurioProStore defaults strictly to App Store IAP channel, rejects unverified Keychain blobs on cold launch, and respects Offline Mode")
+    func proStoreOfflineGateAndColdStartStoreKitCache() async throws {
+        let memSecrets = InMemorySecretStore()
+        #expect(CurioDistributionChannel.current == .appStore)
+
+        // Spoofed/unsigned JWT blobs in Keychain must NEVER auto-unlock CurioProStore on cold launch ([C-2] regression)
+        let headerB64 = Data("{\"alg\":\"ES256\"}".utf8).base64EncodedString()
+        let payloadB64 = Data("{\"productId\":\"com.curiodb.app.pro.lifetime\",\"originalTransactionId\":\"420001\"}".utf8).base64EncodedString()
+        let sigB64 = Data(repeating: 0xAB, count: 64).base64EncodedString()
+        try memSecrets.writeData(Data("\(headerB64).\(payloadB64).\(sigB64)".utf8), account: SecretFieldCipher.workerProAuthAccount)
+
+        let coldAppStorePro = CurioProStore(channel: .appStore, secretStore: memSecrets)
+        #expect(coldAppStorePro.isProUnlocked == false)
+        #expect(coldAppStorePro.storeKitTransactionID == nil)
+
+        let prevOffline = CurioPrivacyPolicy.shared.isOfflineModeEnabled
+        CurioPrivacyPolicy.shared.isOfflineModeEnabled = true
+        defer { CurioPrivacyPolicy.shared.isOfflineModeEnabled = prevOffline }
+        await coldAppStorePro.refreshStoreKitState(forceProductFetch: false)
+        #expect(coldAppStorePro.lifetimeProduct == nil)
+    }
+
+    @Test("curio://add without URL token presents pre-filled Draft Sheet instead of silent DB write, blocks .secret fields, and ignores curio-pair / seed-examples")
+    func deepLinkSecurityDraftPreviewAndPairingGuard() throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-deeplink-sec-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let memSecrets = InMemorySecretStore()
+        let store = try WorkspaceStore(storageRootURL: tempRoot, secretStore: memSecrets)
+        defer { store.close() }
+        let col = try #require(store.createBlankCollection(name: "Logins", iconName: "key.fill", accentHex: "#007AFF"))
+        let secretField = FieldDefinition(collectionID: col.id, name: "Password", kind: .secret, sortOrder: 1)
+        store.saveField(secretField)
+
+        // 1. Untokenized curio://add opens New Document Draft Sheet without writing silently to SQLite (and strips .secret values)
+        let untokenizedURL = try #require(URL(string: "curio://add?collection=Logins&title=Untokenized%20Entry&Password=InjectedSecret"))
+        store.handleIncomingURL(untokenizedURL)
+        #expect(store.findDocument(matching: "Untokenized Entry", in: col.id) == nil)
+        let draftSession = try #require(store.documentEditorSession)
+        #expect(draftSession.isNewDocument == true)
+        #expect(draftSession.draftDocument.values[secretField.id] == nil)
+        store.documentEditorSession = nil
+
+        // 2. Tokenized curio://add creates headlessly while still blocking .secret fields
+        let validToken = store.ensureURLAutomationToken()
+        let tokenizedURL = try #require(
+            URL(string: "curio://add?collection=Logins&title=Tokenized%20Entry&Password=InjectedSecret&token=\(validToken)")
+        )
+        store.handleIncomingURL(tokenizedURL)
+        let created = try #require(store.findDocument(matching: "Tokenized Entry", in: col.id))
+        #expect(created.values[secretField.id] == nil)
+
+        // 3. curio-pair:// and curio://seed-examples are ignored by OS URL handler
+        let beforeColCount = store.collections.count
+        store.handleIncomingURL(try #require(URL(string: "curio://seed-examples")))
+        store.handleIncomingURL(try #require(URL(string: "curio-pair://v1?session=fake")))
+        #expect(store.collections.count == beforeColCount)
+        #expect(store.syncKeyring.trustedPeers.isEmpty)
+    }
+
+    @Test("1,284-item High-Volume dataset mounts Gallery, Table & Charts lazily and caps BarMark plot textures to Top-50 + Other")
+    func highVolume1284DatasetLazyMountAndChartTextureCap() throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-1284-lazy-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let memSecrets = InMemorySecretStore()
+        let proStore = CurioProStore(channel: .appStore, secretStore: memSecrets, testingOverrideUnlocked: true)
+        let store = try WorkspaceStore(storageRootURL: tempRoot, secretStore: memSecrets, proStore: proStore)
+        defer { store.close() }
+
+        try CurioDebugDatasetSeeder.apply(.largeVolume1284, to: store)
+        #expect(store.visibleDocuments.count == 1_284)
+
+        let col = try #require(store.activeCollection)
+        let fields = store.activeFields
+        let numField = try #require(CollectionChartBuilder.numericFields(in: fields).first)
+
+        // 1. ChartMetricItemLimit.all caps plotted bars to Top-50 + "Other" (51 bars) while stats count all 1,284 items
+        let allSeries = CollectionChartBuilder.buildRichMetricSeries(
+            field: numField,
+            allFields: fields,
+            documents: store.visibleDocuments,
+            context: store.formulaContext,
+            sortOrder: .descending,
+            limit: ChartMetricItemLimit.all.rawValue
+        )
+        #expect(allSeries.stats.count == 1_284)
+        #expect(allSeries.bars.count == 51)
+        #expect(allSeries.bars.last?.id == CollectionChartBuilder.otherTailSyntheticID)
+
+        // 2. Plot geometry never exceeds Metal's 16,384px texture limit (<= 8,000pt at 2x Retina)
+        let cappedMetrics = CollectionChartBuilder.slotMetrics(itemCount: 1_284, availableCardWidth: 960)
+        #expect(cappedMetrics.plotWidth <= CollectionChartBuilder.maxSafePlotWidth)
+
+        // 3. Mount Gallery, Table, and Charts on the 1,284-item dataset cleanly
+        store.setInlineGalleryMode(true, for: col.id)
+        let galleryHost = NSHostingView(rootView: MainWorkspaceView(store: store))
+        galleryHost.frame = NSRect(x: 0, y: 0, width: 1280, height: 760)
+        galleryHost.layoutSubtreeIfNeeded()
+        #expect(galleryHost.bounds.width == 1280)
+
+        store.activeLayout = .table
+        let tableHost = NSHostingView(rootView: MainWorkspaceView(store: store))
+        tableHost.frame = NSRect(x: 0, y: 0, width: 960, height: 610)
+        tableHost.layoutSubtreeIfNeeded()
+        #expect(tableHost.bounds.width == 960)
+
+        let chartsHost = NSHostingView(rootView: CollectionChartsView(store: store))
+        chartsHost.frame = NSRect(x: 0, y: 0, width: 960, height: 610)
+        chartsHost.layoutSubtreeIfNeeded()
+        #expect(chartsHost.bounds.width == 960)
+    }
+
+    @Test("In-place Detail editing (⌘E) edits inside Detail Pane without opening modal sheet and clamps narrow 280pt/320pt Break-UI layouts")
+    func inPlaceDetailEditingAndNarrowBreakUILayout() throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-inline-edit-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let memSecrets = InMemorySecretStore()
+        let proStore = CurioProStore(channel: .appStore, secretStore: memSecrets, testingOverrideUnlocked: true)
+        let store = try WorkspaceStore(storageRootURL: tempRoot, secretStore: memSecrets, proStore: proStore)
+        defer { store.close() }
+
+        try CurioDebugDatasetSeeder.apply(.worstCaseValues, to: store)
+        let col = try #require(store.activeCollection)
+        let targetDoc = try #require(store.visibleDocuments.first)
+        let titleField = try #require(store.activeFields.first { $0.isPrimaryTitle })
+
+        // 1. Read-only narrow 280pt & 320pt layout (90-char hyphenated tags, 130-char URLs/emails, 32-line codeBlock)
+        store.selectedDocumentIDs = [targetDoc.id]
+        store.isInspectorVisible = true
+        let readHost280 = NSHostingView(rootView: DocumentDetailColumnView(store: store).frame(width: 280, height: 640))
+        readHost280.frame = NSRect(x: 0, y: 0, width: 280, height: 640)
+        readHost280.layoutSubtreeIfNeeded()
+        #expect(readHost280.bounds.width == 280)
+
+        // 2. Clicking Edit (⌘E) enters in-place Detail editing without opening a modal sheet
+        store.beginInlineDocumentEditing(for: targetDoc.id)
+        #expect(store.inlineDocumentEditSession?.existingDocumentID == targetDoc.id)
+        #expect(store.documentEditorSession == nil)
+
+        let editHost320 = NSHostingView(rootView: DocumentDetailColumnView(store: store).frame(width: 320, height: 640))
+        editHost320.frame = NSRect(x: 0, y: 0, width: 320, height: 640)
+        editHost320.layoutSubtreeIfNeeded()
+        #expect(editHost320.bounds.width == 320)
+
+        // 3. Committing inline edit saves changes and exits inline editing; ⌘N still opens creation sheet
+        var editedSession = try #require(store.inlineDocumentEditSession)
+        editedSession.draftDocument.values[titleField.id] = .text("Updated Inline Title")
+        #expect(store.commitDocumentEditorSession(editedSession, clearSessionImmediately: false))
+        store.cancelInlineDocumentEdit()
+        #expect(store.inlineDocumentEditSession == nil)
+        #expect(store.documentsByID[targetDoc.id]?.values[titleField.id]?.stringValue == "Updated Inline Title")
+
+        store.beginNewDocumentSheet(in: col.id)
+        #expect(store.documentEditorSession?.isNewDocument == true)
+        store.documentEditorSession = nil
+    }
+
+    @Test("All 4 inline workspace modes (List, Gallery, Table, Board) switch cleanly, clamp Table/Board scroll elasticity, and present Charts as a modal sheet")
+    func inlineWorkspaceModesCycleAndSplitInspectorSelection() throws {
+        func findNSScrollViews(in root: NSView) -> [NSScrollView] {
+            var found: [NSScrollView] = []
+            if let sv = root as? NSScrollView {
+                found.append(sv)
+            }
+            for sub in root.subviews {
+                found.append(contentsOf: findNSScrollViews(in: sub))
+            }
+            return found
+        }
+
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-inline-modes-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let memSecrets = InMemorySecretStore()
+        let proStore = CurioProStore(channel: .appStore, secretStore: memSecrets, testingOverrideUnlocked: true)
+        let store = try WorkspaceStore(storageRootURL: tempRoot, secretStore: memSecrets, proStore: proStore)
+        defer { store.close() }
+
+        _ = try store.installExampleCollections(overwriteExisting: false)
+        let subsCol = try #require(store.collections.first { $0.name == "Subscriptions & Bills" })
+        store.selectCollection(subsCol.id)
+        #expect(store.activeInlineMode == .list)
+        let firstDoc = try #require(store.visibleDocuments.first)
+
+        #expect(WorkspaceInlineMode.allCases == [.list, .gallery, .table, .kanban])
+
+        for mode in WorkspaceInlineMode.allCases {
+            store.returnToInlineGalleryGrid()
+            store.setInlineWorkspaceMode(mode, for: subsCol.id)
+            #expect(store.activeInlineMode == mode)
+            #expect(!store.hasActiveModalSheet)
+
+            for width: CGFloat in [740, 1480] {
+                let win = NSWindow(
+                    contentRect: NSRect(x: 0, y: 0, width: width, height: 760),
+                    styleMask: [.titled, .resizable, .fullSizeContentView],
+                    backing: .buffered,
+                    defer: false
+                )
+                win.isReleasedWhenClosed = false
+                let host = NSHostingView(rootView: MainWorkspaceView(store: store))
+                host.frame = NSRect(x: 0, y: 0, width: width, height: 760)
+                win.contentView = host
+                host.layoutSubtreeIfNeeded()
+                RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+                defer {
+                    win.contentView = nil
+                    win.orderOut(nil)
+                }
+                #expect(host.bounds.width == width)
+
+                if mode == .table || mode == .kanban {
+                    let scrollViews = findNSScrollViews(in: host)
+                    #expect(!scrollViews.isEmpty)
+                    #expect(scrollViews.contains { $0.verticalScrollElasticity == .none || $0.horizontalScrollElasticity == .none })
+                }
+            }
+
+            if mode == .table || mode == .kanban {
+                store.openDocumentFromInlineGallery(firstDoc.id)
+                #expect(store.isInspectorVisible == true)
+                #expect(store.primarySelectedDocument?.id == firstDoc.id)
+            }
+        }
+
+        // Charts opens as a dedicated modal sheet rather than an inline workspace mode
+        store.showChartsSheet = true
+        #expect(store.hasActiveModalSheet == true)
+        let modalChartsHost = NSHostingView(rootView: CollectionChartsSheet(store: store))
+        modalChartsHost.frame = NSRect(x: 0, y: 0, width: 960, height: 660)
+        modalChartsHost.layoutSubtreeIfNeeded()
+        #expect(modalChartsHost.bounds.width == 960)
+        store.showChartsSheet = false
+        #expect(store.hasActiveModalSheet == false)
+    }
+
+    @Test("Destructive impact counts, Undo Delete banner, QuickRecipesSheet initial kind, and A -> B -> A sub-collection cycle guard")
+    func destructiveSafeguardsUndoBannerAndSubcollectionCycleGuard() throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-safeguards-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let memSecrets = InMemorySecretStore()
+        let proStore = CurioProStore(channel: .appStore, secretStore: memSecrets, testingOverrideUnlocked: true)
+        let store = try WorkspaceStore(storageRootURL: tempRoot, secretStore: memSecrets, proStore: proStore)
+        defer { store.close() }
+
+        _ = try store.installExampleCollections(overwriteExisting: false)
+
+        // 1. Sub-collection A -> B -> A cycle is rejected at core store layer
+        let parentCol = try #require(store.createBlankCollection(name: "Parent A"))
+        let childCol = try #require(store.createBlankCollection(name: "Child B", parentID: parentCol.id))
+        #expect(store.coreStore.isDescendantCollection(childCol.id, of: parentCol.id) == true)
+        var cyclicParent = parentCol
+        cyclicParent.parentID = childCol.id
+        #expect(throws: Error.self) {
+            try store.coreStore.updateCollection(cyclicParent)
+        }
+
+        // 2. Destructive impact prompt counts documents + sub-collections accurately
+        _ = store.createDocument(in: parentCol.id)
+        _ = store.createDocument(in: childCol.id)
+        let colCounts = CurioDestructiveImpact.collectionDeletionCounts(collectionID: parentCol.id, in: store.coreStore)
+        #expect(colCounts.subcollections == 1)
+        #expect(colCounts.documents == 2)
+        store.requestDeleteCollectionConfirmation(parentCol.id)
+        #expect(store.pendingConfirmationPrompt?.message.contains("2 documents and 1 sub-collection") == true)
+        store.pendingConfirmationPrompt = nil
+
+        // 3. Field & Shared List impact counts
+        let subsCol = try #require(store.collections.first { $0.name == "Subscriptions & Bills" })
+        let subsFields = store.fieldsByCollection[subsCol.id] ?? []
+        let costField = try #require(subsFields.first { $0.kind == .currency })
+        let populated = CurioDestructiveImpact.fieldPopulatedValueCount(
+            fieldID: costField.id,
+            collectionID: subsCol.id,
+            in: store.coreStore
+        )
+        #expect(populated > 0)
+        if let list = store.picklists.first {
+            let refs = CurioDestructiveImpact.picklistReferencingFieldCount(picklistID: list.id, in: store.coreStore)
+            #expect(refs >= 1)
+        }
+
+        // 4. Document deletion triggers Undo Delete banner and undoLastDelete restores it
+        store.selectCollection(subsCol.id)
+        let docToDelete = try #require(store.visibleDocuments.first)
+        store.deleteDocuments(ids: [docToDelete.id])
+        #expect(store.showUndoDeleteBanner == true)
+        #expect(store.documentsByID[docToDelete.id] == nil)
+        store.undoLastDelete()
+        #expect(store.showUndoDeleteBanner == false)
+        #expect(store.documentsByID[docToDelete.id] != nil)
+
+        // 5. QuickRecipesSheet honors initial kind and source document
+        store.openQuickRecipesSheet(kind: .cloneCleanTemplate, sourceDocumentID: docToDelete.id)
+        #expect(store.quickRecipesInitialKind == .cloneCleanTemplate)
+        #expect(store.quickRecipesSourceDocumentID == docToDelete.id)
+        let recipeHost = NSHostingView(rootView: QuickRecipesSheet(store: store))
+        recipeHost.frame = NSRect(x: 0, y: 0, width: 520, height: 480)
+        recipeHost.layoutSubtreeIfNeeded()
+        #expect(recipeHost.bounds.width == 520)
+        store.showQuickRecipesSheet = false
+    }
+
+    @Test("WCAG 2.1 AA foreground contrast (>= 4.5:1), human color names, Tab focus in PassiveSearchNSTextField, and RTL layout")
+    func wcagContrastColorNamesKeyboardSearchFocusAndRTLLayout() throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-a11y-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let memSecrets = InMemorySecretStore()
+        let proStore = CurioProStore(channel: .appStore, secretStore: memSecrets, testingOverrideUnlocked: true)
+        let store = try WorkspaceStore(storageRootURL: tempRoot, secretStore: memSecrets, proStore: proStore)
+        defer { store.close() }
+
+        // 1. Every palette swatch (including Yellow #FFCC00 & Teal #00C7BE) achieves >= 4.5:1 WCAG AA contrast in Light & Dark Mode
+        for swatch in CurioColorPalette.collectionSwatches {
+            #expect(!CurioColorAccessibility.colorName(forHex: swatch.hex).hasPrefix("Color #"))
+            let lightRGB = CurioColorAccessibility.accessibleForegroundRGB(forHex: swatch.hex, colorScheme: .light)
+            let lightLum = CurioColorAccessibility.relativeLuminance(r: lightRGB.r, g: lightRGB.g, b: lightRGB.b)
+            let lightContrast = CurioColorAccessibility.contrastRatio(luminanceA: 1.0, luminanceB: lightLum)
+            #expect(lightContrast >= 4.5)
+
+            let darkRGB = CurioColorAccessibility.accessibleForegroundRGB(forHex: swatch.hex, colorScheme: .dark)
+            let darkLum = CurioColorAccessibility.relativeLuminance(r: darkRGB.r, g: darkRGB.g, b: darkRGB.b)
+            let darkBgLum = CurioColorAccessibility.relativeLuminance(r: 28.0 / 255.0, g: 28.0 / 255.0, b: 30.0 / 255.0)
+            let darkContrast = CurioColorAccessibility.contrastRatio(luminanceA: darkLum, luminanceB: darkBgLum)
+            #expect(darkContrast >= 4.5)
+        }
+
+        // 2. PassiveSearchNSTextField does not steal cold-mount focus, yet accepts firstResponder when focused in an NSWindow
+        let testWindow = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 320, height: 80),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        let searchTF = PassiveSearchNSTextField(frame: NSRect(x: 10, y: 10, width: 200, height: 28))
+        testWindow.contentView?.addSubview(searchTF)
+        #expect(searchTF.focusRingType == .default)
+        #expect(searchTF.acceptsFirstResponder == false)
+        searchTF.allowProgrammaticFocus = true
+        #expect(testWindow.makeFirstResponder(searchTF) == true)
+
+        // 3. RTL layoutDirection (.rightToLeft) & Reduce Motion mount MainWorkspaceView cleanly at 740pt & 1280pt
+        for width: CGFloat in [740, 1280] {
+            let rtlHost = NSHostingView(
+                rootView: MainWorkspaceView(store: store)
+                    .environment(\.layoutDirection, .rightToLeft)
+            )
+            rtlHost.frame = NSRect(x: 0, y: 0, width: width, height: 760)
+            rtlHost.layoutSubtreeIfNeeded()
+            #expect(rtlHost.bounds.width == width)
+        }
+    }
+
+    @Test("Gallery cards & masonry grid reflow cleanly on item selection without overflowing horizontally at any split width")
+    func gallerySelectionMasonryReflowStaysStrictlyInBounds() throws {
+        func collectIdentifiedViews(prefix: String, in view: NSView) -> [NSView] {
+            var matches: [NSView] = []
+            if let raw = view.identifier?.rawValue, raw.hasPrefix(prefix) {
+                matches.append(view)
+            }
+            for sub in view.subviews {
+                matches.append(contentsOf: collectIdentifiedViews(prefix: prefix, in: sub))
+            }
+            return matches
+        }
+
+        // 1. Verify CurioAdaptiveCardsGridHost inside a vertical ScrollView shrinks from 920pt -> 372pt -> 260pt -> 212pt
+        //    with 100% of cards staying strictly inside the container width (zero horizontal overflow).
+        let heights: [CGFloat] = [132, 168, 124, 152, 132, 168, 140, 128]
+        for targetW: CGFloat in [920, 372, 260, 212] {
+            let gridHost = NSHostingView(
+                rootView: ScrollView {
+                    CurioAdaptiveCardsGridHost(
+                        minCardWidth: targetW < 500 ? 124 : 154,
+                        minColumns: targetW < 500 ? 1 : 2,
+                        maxColumns: 6,
+                        spacing: targetW < 500 ? 10 : 12,
+                        availableWidth: targetW,
+                        usesMasonryPlacement: true
+                    ) {
+                        ForEach(0..<heights.count, id: \.self) { idx in
+                            RoundedRectangle(cornerRadius: 12)
+                                .frame(height: heights[idx])
+                                .background(CurioToolbarIdentifierProbe(id: "probe.gallery.card.\(idx)"))
+                        }
+                    }
+                }
+                .frame(width: targetW, height: 600)
+            )
+            gridHost.frame = NSRect(x: 0, y: 0, width: targetW, height: 600)
+            gridHost.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+
+            let cardViews = collectIdentifiedViews(prefix: "probe.gallery.card.", in: gridHost)
+            #expect(cardViews.count == heights.count)
+            for card in cardViews {
+                let rectInRoot = card.convert(card.bounds, to: gridHost)
+                #expect(rectInRoot.minX >= -0.5)
+                #expect(rectInRoot.maxX <= targetW + 0.5)
+            }
+        }
+
+        // 2. Verify clicking a gallery item in MainWorkspaceView keeps both Gallery cards and Document Detail visible across compact & wide windows
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-gallery-reflow-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let store = try WorkspaceStore(storageRootURL: tempRoot, secretStore: InMemorySecretStore())
+        defer { store.close() }
+        _ = try store.installExampleCollections(overwriteExisting: false)
+
+        let galleryColID = CurioExampleShowcase.inlineGalleryExampleCollectionID
+        store.selectCollection(galleryColID)
+        let targetDoc = try #require(store.visibleDocuments.last)
+        store.openDocumentFromInlineGallery(targetDoc.id)
+
+        for winW: CGFloat in [860, 980, 1280] {
+            let host = NSHostingView(rootView: MainWorkspaceView(store: store))
+            host.frame = NSRect(x: 0, y: 0, width: winW, height: 740)
+            host.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.03))
+
+            let galleryPanes = collectIdentifiedViews(prefix: "curio.workspace.documentList", in: host)
+            #expect(galleryPanes.count == 1)
+            let editButtons = collectIdentifiedViews(prefix: "curio.toolbar.editButton", in: host)
+            #expect(!editButtons.isEmpty)
+        }
+    }
+
+    @Test("App Store IAP-only channel, exact chart mark hit-testing without padding false positives, and disabled curio://activate license links")
+    func appStoreIAPOnlyAndExactChartMarkHitTesting() throws {
+        // 1. Shipping runtime channel is strictly .appStore (StoreKit 2 IAP only)
+        #expect(CurioDistributionChannel.current == .appStore)
+
+        // 2. Bar hit-testing activates strictly on the painted bar width & height — never in slot padding or empty sky above short bars
+        let bars: [(id: String, centerX: CGFloat, topY: CGFloat, bottomY: CGFloat)] = [
+            (id: "Active", centerX: 100, topY: 40, bottomY: 200),
+            (id: "Paused", centerX: 260, topY: 160, bottomY: 200),
+            (id: "ZeroVal", centerX: 320, topY: 200, bottomY: 200)
+        ]
+        let plotSize = CGSize(width: 360, height: 200)
+        let barWidth: CGFloat = 36
+
+        // Direct hit on bar body
+        #expect(CollectionChartBuilder.hitTestBar(plotLocation: CGPoint(x: 100, y: 120), plotSize: plotSize, barWidth: barWidth, bars: bars) == "Active")
+        #expect(CollectionChartBuilder.hitTestBar(plotLocation: CGPoint(x: 260, y: 180), plotSize: plotSize, barWidth: barWidth, bars: bars) == "Paused")
+        // Hovering in horizontal padding between bars -> nil
+        #expect(CollectionChartBuilder.hitTestBar(plotLocation: CGPoint(x: 180, y: 180), plotSize: plotSize, barWidth: barWidth, bars: bars) == nil)
+        #expect(CollectionChartBuilder.hitTestBar(plotLocation: CGPoint(x: 120, y: 120), plotSize: plotSize, barWidth: barWidth, bars: bars) == nil)
+        // Hovering in empty sky above short "Paused" bar (y=80 < topY=160) or above zero-height "ZeroVal" bar -> nil
+        #expect(CollectionChartBuilder.hitTestBar(plotLocation: CGPoint(x: 260, y: 80), plotSize: plotSize, barWidth: barWidth, bars: bars) == nil)
+        #expect(CollectionChartBuilder.hitTestBar(plotLocation: CGPoint(x: 320, y: 196), plotSize: plotSize, barWidth: barWidth, bars: bars) == nil)
+
+        // 3. Donut hit-testing activates strictly on the 0.62R...R ring — never in the center hole or outer corners
+        let slices = [
+            ChartCategoryAggregatedBucketDatum(bucket: "Streaming", count: 3, value: 30, formattedValue: "$30", colorHex: "#007AFF"),
+            ChartCategoryAggregatedBucketDatum(bucket: "Cloud", count: 1, value: 10, formattedValue: "$10", colorHex: "#34C759")
+        ]
+        let donutRect = CGRect(x: 0, y: 0, width: 200, height: 200) // R = 100, inner = 62
+        // Center hole (100, 100) -> nil
+        #expect(CollectionChartBuilder.hitTestDonutSlice(locationInOverlay: CGPoint(x: 100, y: 100), plotRect: donutRect, slices: slices) == nil)
+        // Outer corner (10, 10) -> nil
+        #expect(CollectionChartBuilder.hitTestDonutSlice(locationInOverlay: CGPoint(x: 10, y: 10), plotRect: donutRect, slices: slices) == nil)
+        // 3 o'clock on painted ring (180, 100), clockwise 25% into Streaming (which spans 0%...75%) -> "Streaming"
+        #expect(CollectionChartBuilder.hitTestDonutSlice(locationInOverlay: CGPoint(x: 180, y: 100), plotRect: donutRect, slices: slices) == "Streaming")
+        // 9 o'clock on painted ring (20, 100), clockwise 75%...100% -> "Cloud"
+        #expect(CollectionChartBuilder.hitTestDonutSlice(locationInOverlay: CGPoint(x: 20, y: 95), plotRect: donutRect, slices: slices) == "Cloud")
+
+        // 4. Trend point hit-testing activates strictly near rendered markers
+        let trendPts: [(id: String, x: CGFloat, y: CGFloat)] = [("Jan", 60, 110), ("Feb", 180, 50)]
+        #expect(CollectionChartBuilder.hitTestTrendPoint(plotLocation: CGPoint(x: 65, y: 114), plotSize: plotSize, points: trendPts) == "Jan")
+        #expect(CollectionChartBuilder.hitTestTrendPoint(plotLocation: CGPoint(x: 120, y: 80), plotSize: plotSize, points: trendPts) == nil)
+    }
+
+    @Test("Collections open natively in List View on launch, 4-way switcher cycles List/Gallery/Table/Board, and Notion-style Document Covers + Card Preview modes work end-to-end")
+    func nativeListDefaultViewModeSwitcherAndDocumentCovers() throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-gallery-persist-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let secrets = InMemorySecretStore()
+        var recipesID: UUID!
+
+        do {
+            let store = try WorkspaceStore(storageRootURL: tempRoot, secretStore: secrets)
+            defer { store.close() }
+            _ = try store.installExampleCollections(overwriteExisting: false)
+
+            let recipes = try #require(store.userCollections.first { $0.name == "Home & Recipes" })
+            recipesID = recipes.id
+            store.selectCollection(recipes.id)
+            #expect(store.activeInlineMode == .list)
+
+            // 1. Switch List -> Gallery -> Table -> Board
+            store.setInlineWorkspaceMode(.gallery, for: recipes.id)
+            #expect(store.activeInlineMode == .gallery)
+            #expect(store.activeGalleryCardStyle == .framed)
+
+            store.setGalleryCardStyle(.pillOverlay, for: recipes.id)
+            #expect(store.activeGalleryCardStyle == .pillOverlay)
+
+            store.setInlineWorkspaceMode(.table, for: recipes.id)
+            #expect(store.activeInlineMode == .table)
+
+            store.setInlineWorkspaceMode(.kanban, for: recipes.id)
+            #expect(store.activeInlineMode == .kanban)
+
+            // 2. Attach a Notion-style cover banner & test Card Preview modes
+            let sampleDoc = try #require(store.visibleDocuments.first)
+            let imgRep = NSBitmapImageRep(
+                bitmapDataPlanes: nil,
+                pixelsWide: 32,
+                pixelsHigh: 20,
+                bitsPerSample: 8,
+                samplesPerPixel: 4,
+                hasAlpha: true,
+                isPlanar: false,
+                colorSpaceName: .deviceRGB,
+                bytesPerRow: 0,
+                bitsPerPixel: 0
+            )!
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: imgRep)
+            NSColor.systemTeal.setFill()
+            NSRect(x: 0, y: 0, width: 32, height: 20).fill()
+            NSGraphicsContext.restoreGraphicsState()
+            let pngData = try #require(imgRep.representation(using: .png, properties: [:]))
+
+            store.attachImageData(
+                pngData,
+                filename: "notion-banner.png",
+                to: sampleDoc.id,
+                fieldID: DocumentRecord.coverBannerEncryptionContextID
+            )
+            let updatedDoc = try #require(store.documentsByID[sampleDoc.id])
+            #expect(updatedDoc.coverBanner != nil)
+
+            store.setCollectionCardPreviewMode(.contentPreview, for: recipes.id)
+            let previewCol = try #require(store.collections.first { $0.id == recipes.id })
+            #expect(previewCol.cardPreviewMode == .contentPreview)
+            #expect(updatedDoc.resolvedCardPreviewMedia(in: previewCol, fields: store.activeFields) == nil)
+
+            store.setCollectionCardPreviewMode(.documentCover, for: recipes.id)
+            let coverPreviewCol = try #require(store.collections.first { $0.id == recipes.id })
+            #expect(updatedDoc.resolvedCardPreviewMedia(in: coverPreviewCol, fields: store.activeFields)?.sha256 == updatedDoc.coverBanner?.sha256)
+        }
+
+        // 3. Re-open a fresh WorkspaceStore on the same SQLite directory -> ALL collections default natively to .list on launch!
+        let reloaded = try WorkspaceStore(storageRootURL: tempRoot, secretStore: secrets)
+        CurioAppEnvironment.shared.setTestingStoreOverride(reloaded)
+        defer {
+            CurioAppEnvironment.shared.setTestingStoreOverride(nil)
+            reloaded.close()
+        }
+        for col in reloaded.userCollections {
+            reloaded.selectCollection(col.id, recordHistory: false)
+            #expect(reloaded.activeInlineMode == .list)
+        }
+        reloaded.selectCollection(recipesID, recordHistory: false)
+        #expect(reloaded.activeGalleryCardStyle == .pillOverlay)
+
+        // 4. Render native List, Table, Board, Gallery, Modal Charts, and Cover Banner views
+        func findIdentifiedViews(prefix: String, in view: NSView) -> [NSView] {
+            var found: [NSView] = []
+            if let raw = view.identifier?.rawValue, raw.hasPrefix(prefix) {
+                found.append(view)
+            }
+            for sub in view.subviews {
+                found.append(contentsOf: findIdentifiedViews(prefix: prefix, in: sub))
+            }
+            return found
+        }
+
+        func renderViewPNG<V: View>(_ root: V, into url: URL?, width: CGFloat = 1240, height: CGFloat = 760, checkToolbar: Bool = true) {
+            let win = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: width, height: height),
+                styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                backing: .buffered,
+                defer: false
+            )
+            win.isReleasedWhenClosed = false
+            win.appearance = NSAppearance(named: .aqua)
+            let host = NSHostingView(
+                rootView: root
+                    .environment(\.curioStaticSnapshotMode, true)
+                    .environment(\.colorScheme, .light)
+            )
+            host.frame = NSRect(x: 0, y: 0, width: width, height: height)
+            host.appearance = NSAppearance(named: .aqua)
+            win.contentView = host
+            host.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.08))
+            host.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            defer {
+                win.contentView = nil
+                win.orderOut(nil)
+            }
+
+            if checkToolbar {
+                let toggles = findIdentifiedViews(prefix: "curio.toolbar.browsingToggle", in: host)
+                #expect(!toggles.isEmpty)
+            }
+
+            guard let url,
+                  let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
+            host.cacheDisplay(in: host.bounds, to: rep)
+            if let png = rep.representation(using: .png, properties: [:]) {
+                try? png.write(to: url, options: .atomic)
+            }
+        }
+
+        let outDir = ProcessInfo.processInfo.environment["CURIO_WALKTHROUGH_ASSET_DIR"].map { URL(fileURLWithPath: $0, isDirectory: true) }
+        if let outDir {
+            try? FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
+        }
+
+        reloaded.navigationHistory.removeAll()
+
+        // 4a. Native 3-column List + Detail with Notion Cover Banner
+        reloaded.selectCollection(recipesID, recordHistory: false)
+        if let docWithCover = reloaded.visibleDocuments.first(where: { $0.coverBanner != nil }) ?? reloaded.visibleDocuments.first {
+            reloaded.selectedDocumentIDs = [docWithCover.id]
+            reloaded.isInspectorVisible = true
+        }
+        renderViewPNG(MainWorkspaceView(store: reloaded), into: outDir?.appendingPathComponent("native_list_and_cover.png"))
+
+        // 4b. Full-width Apple-style Table View with pinned header
+        if let subsCol = reloaded.userCollections.first(where: { $0.name == "Subscriptions & Bills" }) {
+            reloaded.selectCollection(subsCol.id, recordHistory: false)
+            reloaded.setInlineWorkspaceMode(.table, for: subsCol.id)
+            renderViewPNG(MainWorkspaceView(store: reloaded), into: outDir?.appendingPathComponent("clamped_table_view.png"))
+
+            // 4c. Full-width Reminders-style Board View
+            reloaded.setInlineWorkspaceMode(.kanban, for: subsCol.id)
+            renderViewPNG(MainWorkspaceView(store: reloaded), into: outDir?.appendingPathComponent("clamped_board_view.png"))
+
+            // 4d. Dedicated Modal Charts Sheet
+            renderViewPNG(CollectionChartsSheet(store: reloaded), into: outDir?.appendingPathComponent("modal_charts_sheet.png"), width: 960, height: 660, checkToolbar: false)
+        }
+    }
+
+    @Test("HIG labeled form controls, Address / Map detail & collection views, and progressive collection options mount cleanly without network leaks")
+    func higFormsAddressMapAndProgressiveDisclosureLayout() throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-hig-forms-map-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let prevOffline = CurioPrivacyPolicy.shared.isOfflineModeEnabled
+        CurioPrivacyPolicy.shared.isOfflineModeEnabled = true
+        defer { CurioPrivacyPolicy.shared.isOfflineModeEnabled = prevOffline }
+
+        let store = try WorkspaceStore(storageRootURL: tempRoot, secretStore: InMemorySecretStore())
+        defer { store.close() }
+
+        let studioCol = try #require(store.createBlankCollection(name: "Studios", iconName: "building.2", accentHex: "#007AFF"))
+        var addrConfig = FieldConfiguration()
+        addrConfig.documentMapDisplay = .small
+        addrConfig.collectionMapDisplay = .large
+        let locationField = FieldDefinition(
+            collectionID: studioCol.id,
+            name: "Location",
+            kind: .address,
+            sortOrder: 1,
+            isRequired: true,
+            configuration: addrConfig
+        )
+        let budgetField = FieldDefinition(
+            collectionID: studioCol.id,
+            name: "Monthly Rent",
+            kind: .currency,
+            sortOrder: 2,
+            configuration: FieldConfiguration(currencyCode: "USD")
+        )
+        let codeField = FieldDefinition(
+            collectionID: studioCol.id,
+            name: "Door Code",
+            kind: .secret,
+            sortOrder: 3
+        )
+        store.saveField(locationField)
+        store.saveField(budgetField)
+        store.saveField(codeField)
+
+        store.beginNewDocumentSheet(in: studioCol.id)
+        var session = try #require(store.documentEditorSession)
+        let titleField = try #require((store.fieldsByCollection[studioCol.id] ?? []).first { $0.isPrimaryTitle })
+        session.draftDocument.values[titleField.id] = .text("Apple Park Visitor Center")
+        session.draftDocument.values[locationField.id] = .address(
+            AddressFieldValue(
+                address: "10600 N Tantau Ave, Cupertino, CA 95014",
+                label: "Visitor Center",
+                latitude: 37.3327,
+                longitude: -122.0053,
+                mapDisplayOverride: .large
+            )
+        )
+        session.draftDocument.values[budgetField.id] = .currency(Decimal(4200))
+
+        // 1. Mount redesigned HIG EditDocumentSheet (labeled inputs, currency suffix, secret row, and Address / Map editor card)
+        let editorHost = NSHostingView(rootView: EditDocumentSheet(store: store, initialSession: session))
+        editorHost.frame = NSRect(x: 0, y: 0, width: 484, height: 590)
+        editorHost.layoutSubtreeIfNeeded()
+        #expect(editorHost.bounds.width == 484)
+
+        #expect(store.commitDocumentEditorSession(session))
+        let createdDoc = try #require(store.primarySelectedDocument)
+
+        // 2. Mount DocumentDetailColumnView (read-only HIG Address card + inline 320pt narrow edit)
+        store.selectedDocumentIDs = [createdDoc.id]
+        store.isInspectorVisible = true
+        for detailW: CGFloat in [320, 560] {
+            let detailHost = NSHostingView(rootView: DocumentDetailColumnView(store: store).frame(width: detailW, height: 640))
+            detailHost.frame = NSRect(x: 0, y: 0, width: detailW, height: 640)
+            detailHost.layoutSubtreeIfNeeded()
+            #expect(detailHost.bounds.width == detailW)
+        }
+
+        // 3. Mount Collection Map section & Full Collection Map Sheet (Offline Mode air-gap verified)
+        let fields = store.fieldsByCollection[studioCol.id] ?? []
+        let pinEntries = CurioCollectionMapResolver.collectPinEntries(documents: store.visibleDocuments, fields: fields)
+        #expect(pinEntries.count == 1)
+        #expect(pinEntries.first?.addressValue.label == "Visitor Center")
+
+        let fullMapHost = NSHostingView(
+            rootView: CurioCollectionFullMapSheet(
+                collectionName: studioCol.name,
+                accentHex: studioCol.accentHex,
+                entries: pinEntries,
+                onSelectDocument: { _ in }
+            )
+        )
+        fullMapHost.frame = NSRect(x: 0, y: 0, width: 760, height: 560)
+        fullMapHost.layoutSubtreeIfNeeded()
+        #expect(fullMapHost.bounds.width == 760)
+
+        // 4. Mount NewCollectionSheet in Edit mode (verifies progressive disclosure for Auto-Fill & Terminology)
+        let editColHost = NSHostingView(rootView: NewCollectionSheet(store: store, editingCollection: studioCol))
+        editColHost.frame = NSRect(x: 0, y: 0, width: 472, height: 550)
+        editColHost.layoutSubtreeIfNeeded()
+        #expect(editColHost.bounds.width == 472)
     }
 }

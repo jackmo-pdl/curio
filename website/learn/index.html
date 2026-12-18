@@ -1,0 +1,1554 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Learn — Curio</title>
+  <meta name="description" content="User-friendly guide to Curio: collections, all 24 field types with examples, lists, views, summaries, formulas, spreadsheets, device sync, and locked collections.">
+  <link rel="canonical" href="https://curiodb.app/learn/">
+  <link rel="icon" type="image/svg+xml" href="../assets/brand/mark-light.svg">
+  <link rel="alternate icon" type="image/png" href="../assets/favicon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Learn — Curio Help &amp; User Guide">
+  <meta property="og:description" content="Simple step-by-step instructions for every collection option, field type, view, formula, and sync mode in Curio.">
+  <meta property="og:image" content="https://curiodb.app/assets/brand/og-card.png">
+  <script>try{var t=localStorage.getItem("curio-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+  <link rel="stylesheet" href="../assets/styles.css">
+</head>
+<body class="cd-shell">
+  <a class="skip-link" href="#main">Skip to guide</a>
+
+  <header class="site-header">
+    <div class="nav-inner">
+      <a class="brand-link" href="../index.html" aria-label="Curio home">
+        <img class="brand-logotype brand-only-light" src="../assets/brand/logotype-light.svg" alt="curio" width="71" height="23">
+        <img class="brand-logotype brand-only-dark" src="../assets/brand/logotype-dark.svg" alt="curio" width="71" height="23">
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a class="nav-link" href="../index.html#use-cases">Use Cases</a>
+        <a class="nav-link" href="../security.html">Privacy &amp; Security</a>
+        <a class="nav-link" href="../pricing.html">Pricing</a>
+        <a class="nav-link" href="index.html" aria-current="page">Learn</a>
+        <a class="nav-link" href="../docs/index.html">Documentation</a>
+        <a class="btn btn-primary nav-cta" href="../download.html">Download</a>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme" title="Toggle theme">◐</button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="cd-columns">
+    <aside class="cd-column-sidebar" aria-label="Guide topics">
+      <div class="cd-sidebar-filter-wrap">
+        <input class="cd-sidebar-filter" type="search" data-cd-filter placeholder="Filter topics… (/)" aria-label="Filter guide topics">
+      </div>
+      <nav class="cd-menu" aria-label="Learn Topics">
+<div data-cd-group>
+<ul>
+<li><a class="cd-menu-item is-active" href="#get-started">Get started</a></li>
+<li><a class="cd-menu-item" href="#first-collection">First collection</a></li>
+<li><a class="cd-menu-item" href="#workspace">App layout</a></li>
+<li><a class="cd-menu-item" href="#blueprints">Example setups</a></li>
+<li><a class="cd-menu-item" href="#faq">FAQ</a></li>
+<li><a class="cd-menu-item" href="#common-issues">Common issues</a></li>
+</ul></div>
+<div data-cd-group>
+<div class="cd-menu-sep"></div>
+<div class="cd-menu-title">Collections</div>
+<ul>
+<li><a class="cd-menu-item" href="#add-collection">Add collection</a></li>
+<li><a class="cd-menu-item" href="#subcollections">Add sub-collection</a></li>
+<li><a class="cd-menu-item" href="#edit-collection">Edit or move collection</a></li>
+<li><a class="cd-menu-item" href="#delete-collection">Delete collection</a></li>
+<li><a class="cd-menu-item" href="#import-csv">Import CSV file</a></li>
+</ul></div>
+<div data-cd-group>
+<div class="cd-menu-sep"></div>
+<div class="cd-menu-title">Fields</div>
+<ul>
+<li><a class="cd-menu-item" href="#managing-fields">Add, edit & delete field</a></li>
+<li><a class="cd-menu-item" href="#field-options">Field options</a></li>
+<li><a class="cd-menu-item" href="#conditional-fields">Conditional visibility</a></li>
+<li>
+<button type="button" class="cd-menu-expand" data-cd-expand="fields-list" aria-expanded="false"><span class="cd-menu-chevron"><svg width="8" height="12" viewBox="0 0 8 12" fill="none" aria-hidden="true"><path d="M1.5 1.5L6 6L1.5 10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Fields list</span></button>
+<ul class="cd-submenu" data-cd-submenu="fields-list">
+<li><a class="cd-menu-item" href="#field-text">Text</a></li>
+<li><a class="cd-menu-item" href="#field-long-text">Rich / Long Text</a></li>
+<li><a class="cd-menu-item" href="#field-code-block">Code Block</a></li>
+<li><a class="cd-menu-item" href="#field-integer">Integer Number</a></li>
+<li><a class="cd-menu-item" href="#field-decimal">Decimal Number</a></li>
+<li><a class="cd-menu-item" href="#field-currency">Currency</a></li>
+<li><a class="cd-menu-item" href="#field-checkbox">Checkbox</a></li>
+<li><a class="cd-menu-item" href="#field-rating">Rating</a></li>
+<li><a class="cd-menu-item" href="#field-date">Date</a></li>
+<li><a class="cd-menu-item" href="#field-duration">Duration / Time Unit</a></li>
+<li><a class="cd-menu-item" href="#field-single-select">Single-Select</a></li>
+<li><a class="cd-menu-item" href="#field-multi-select">Multi-Select</a></li>
+<li><a class="cd-menu-item" href="#field-url">URL / Link</a></li>
+<li><a class="cd-menu-item" href="#field-email">Email</a></li>
+<li><a class="cd-menu-item" href="#field-phone">Phone</a></li>
+<li><a class="cd-menu-item" href="#field-color">Color Swatch</a></li>
+<li><a class="cd-menu-item" href="#field-image">Image</a></li>
+<li><a class="cd-menu-item" href="#field-password">Encrypted Password</a></li>
+<li><a class="cd-menu-item" href="#field-document">Document</a></li>
+<li><a class="cd-menu-item" href="#field-documents">Documents</a></li>
+<li><a class="cd-menu-item" href="#field-inverse">Inverse Relationship</a></li>
+<li><a class="cd-menu-item" href="#field-group">Group</a></li>
+<li><a class="cd-menu-item" href="#field-formula">Formula</a></li>
+<li><a class="cd-menu-item" href="#field-summary">Summary</a></li>
+</ul></li>
+</ul></div>
+<div data-cd-group>
+<div class="cd-menu-sep"></div>
+<div class="cd-menu-title">Lists</div>
+<ul>
+<li><a class="cd-menu-item" href="#shared-lists">Introduction</a></li>
+<li><a class="cd-menu-item" href="#create-list">Create list</a></li>
+</ul></div>
+<div data-cd-group>
+<div class="cd-menu-sep"></div>
+<div class="cd-menu-title">Documents</div>
+<ul>
+<li><a class="cd-menu-item" href="#documents">Add, edit & pin</a></li>
+<li><a class="cd-menu-item" href="#document-appearance">Document appearance</a></li>
+<li><a class="cd-menu-item" href="#search-documents">Search documents</a></li>
+<li><a class="cd-menu-item" href="#catalog-autofill">Catalog auto-fill</a></li>
+<li><a class="cd-menu-item" href="#web-clips">Web clips</a></li>
+</ul></div>
+<div data-cd-group>
+<div class="cd-menu-sep"></div>
+<div class="cd-menu-title">Views</div>
+<ul>
+<li><a class="cd-menu-item" href="#views-charts">Introduction</a></li>
+<li><a class="cd-menu-item" href="#saved-views">Add saved view</a></li>
+<li><a class="cd-menu-item" href="#charts">Charts</a></li>
+</ul></div>
+<div data-cd-group>
+<div class="cd-menu-sep"></div>
+<div class="cd-menu-title">Summary</div>
+<ul>
+<li><a class="cd-menu-item" href="#summaries">Introduction</a></li>
+<li><a class="cd-menu-item" href="#summary-totals">Total sum & filtered results</a></li>
+</ul></div>
+<div data-cd-group>
+<div class="cd-menu-sep"></div>
+<div class="cd-menu-title">Formulas</div>
+<ul>
+<li><a class="cd-menu-item" href="#formulas-intro">Introduction</a></li>
+<li><a class="cd-menu-item" href="#formulas-math">Add, subtract & multiply</a></li>
+<li><a class="cd-menu-item" href="#formulas-text-dates">Join text & dates</a></li>
+</ul></div>
+<div data-cd-group>
+<div class="cd-menu-sep"></div>
+<div class="cd-menu-title">Sync & Security</div>
+<ul>
+<li><a class="cd-menu-item" href="#spreadsheets-backups">Excel, Numbers & backups</a></li>
+<li><a class="cd-menu-item" href="#device-sync">Device sync</a></li>
+<li><a class="cd-menu-item" href="#widgets">Widgets</a></li>
+<li><a class="cd-menu-item" href="#privacy-controls">Privacy &amp; security controls</a></li>
+<li><a class="cd-menu-item" href="#locked-collections">Locked collections</a></li>
+<li><a class="cd-menu-item" href="#shortcuts-guide">Apple Shortcuts</a></li>
+</ul></div>
+</nav>
+    </aside>
+
+    <div class="cd-column-page">
+      <div class="cd-mobile-bar"><button class="cd-mobile-menu-btn" type="button" data-cd-open-drawer aria-label="Open guide topics">☰ Topics</button></div>
+      <main id="main" class="cd-content-help">
+        <article id="get-started" class="cd-topic is-active" data-aliases="getting-started">
+  <h2 class="cd-page-title">Get started</h2>
+  <div class="cd-body">
+
+<section>
+  <p>Curio is a personal database to organize anything on Mac, iPhone, and iPad.</p>
+  <p>The goal of the app is to give you structured tools inside a simple interface. You can customize each collection using 24 field types including text, numbers, currency, dates, pictures, lists, links, and formulas—stored locally on your devices.</p>
+</section>
+<section>
+  <h3>Structure</h3>
+  <p>Curio is built around two main parts: <b>Collections</b> and <b>Documents</b>.</p>
+  <p>A <b>Collection</b> (similar to a <i>table</i>) is a container defined by a list of fields. A collection holds <b>Documents</b>.</p>
+  <p>A <b>Document</b> (similar to a <i>row</i> or <i>record</i>) is a single item inside a collection that stores one or more values.</p>
+  <p class="cd-tip">If you have never used a database before, picture a <b>Collection</b> as a folder and a <b>Document</b> as a file inside it.</p>
+</section>
+<section>
+  <h3>Fields</h3>
+  <p>A <b>Field</b> (similar to a <i>column</i>) defines the kind of information you want to save—such as text, a price, a calendar date, a picture, or a dropdown choice.</p>
+  <p>Every document in a collection shares the same fields so your items stay consistent and easy to sort or search.</p>
+</section>
+<section class="cd-block">
+  <h3>Example</h3>
+  <p>To organize your home library, <b>Books</b> is a collection containing all of your books. <b>Books</b> is defined by fields such as <i>Title</i>, <i>Author</i>, <i>Cover</i>, <i>Status</i>, and <i>Pages</i>.</p>
+  <p>A single book is a <b>Document</b> that stores <b>Title</b> (<i>Dune</i>), <b>Author</b> (<i>Frank Herbert</i>), <b>Status</b> (<i>Finished</i>), and <b>Pages</b> (<i>412</i>).</p>
+</section>
+
+  </div>
+</article>
+
+<article id="first-collection" class="cd-topic">
+  <h2 class="cd-page-title">First collection</h2>
+  <div class="cd-body">
+
+<section>
+  <p>Follow these five steps to build a working collection from start to finish:</p>
+</section>
+<section class="cd-block">
+  <ol>
+    <li><b>Create a collection:</b> Press <code>⇧⌘N</code> on Mac, or tap <code>+</code> on the <i>Collections</i> screen on iPhone or iPad. Pick a template like <i>Books</i> or <i>Subscriptions</i>, or choose <i>Custom</i> to start blank.</li>
+    <li><b>Open Fields:</b> Choose <code>⋯ → Fields</code> in the collection or document menu (or press <code>⇧⌘F</code> on Mac). Add two <b>Currency</b> fields named <i>Paid</i> and <i>Current Value</i>, and a <b>Formula</b> field named <i>Difference</i> set to <code>{Current Value} - {Paid}</code>.</li>
+    <li><b>Add a document:</b> Click or tap the <b>compose</b> icon (pencil in a square, or <code>⌘N</code> on Mac) in the collection or document toolbar. Type values yourself, or tap the barcode icon on iPhone/iPad (<code>⇧⌘K</code> on Mac) to pull details from an online catalog.</li>
+    <li><b>Save:</b> Enter numbers in <i>Paid</i> and <i>Current Value</i> and click <b>Save</b>. The <i>Difference</i> field calculates right away.</li>
+    <li><b>Switch views:</b> Use the toolbar view buttons (or <code>⋯ → View as</code>) to look at the same items as a <b>List</b>, <b>Gallery</b>, <b>Table</b>, <b>Board</b>, or <b>Chart</b>.</li>
+  </ol>
+</section>
+
+  </div>
+</article>
+
+<article id="workspace" class="cd-topic">
+  <h2 class="cd-page-title">App layout</h2>
+  <div class="cd-body">
+
+<section>
+  <p>Curio shares the same collections, fields, and features across Mac, iPad, and iPhone while adapting the layout to each screen.</p>
+</section>
+<section class="cd-blocks">
+  <div class="cd-block">
+    <h3>Mac &amp; iPad</h3>
+    <p>Uses a three-column window:</p>
+    <ul>
+      <li><b>Sidebar (Column 1):</b> Shows <i>Pinned</i> items, <i>Web Clips</i>, your <i>Collections</i>, and <i>Saved Views</i>.</li>
+      <li><b>Document List (Column 2):</b> Shows items in the active collection as a List or Gallery, with search (<code>⌘F</code>) and optional Summary totals.</li>
+      <li><b>Detail Inspector (Column 3):</b> Displays all fields for the selected document. Press <code>⌥⌘I</code> anytime to hide or show it.</li>
+    </ul>
+  </div>
+  <div class="cd-block">
+    <h3>iPhone</h3>
+    <p>Uses four bottom tabs:</p>
+    <ul>
+      <li><b>Collections:</b> Browse and edit all collections and documents, with a one-tap camera barcode button inside catalog-enabled collections.</li>
+      <li><b>Sync:</b> Pair devices by QR code and check sync status.</li>
+      <li><b>Settings:</b> Manage lists, backups, privacy, and Shortcuts.</li>
+      <li><b>Search:</b> Search across all unlocked collections.</li>
+    </ul>
+  </div>
+</section>
+<section>
+  <p class="cd-tip">Tip: On Mac, open <b>Customize Sidebar</b> to switch the left sidebar between rounded <b>Cards</b> and a flat <b>Classic</b> list, or to hide collection icons and item counts.</p>
+</section>
+
+  </div>
+</article>
+
+<article id="blueprints" class="cd-topic">
+  <h2 class="cd-page-title">Example setups</h2>
+  <div class="cd-body">
+
+<section>
+  <p>Use any of these field combinations as a starting point for your own collections:</p>
+</section>
+<section class="cd-block">
+  <h3>Client Projects &amp; Deliverables</h3>
+  <p>Create a <b>Deliverables</b> collection linked to a <b>Clients</b> collection:</p>
+  <ul>
+    <li><b>Deliverable</b> (Text, Style: <i>Title</i>) and <b>Client</b> (<a href="#field-document">Document</a> → <i>Clients</i>)</li>
+    <li><b>Stage</b> (<a href="#field-single-select">Single-Select</a>: <i>Scoped</i>, <i>Active</i>, <i>In Review</i>, <i>Complete</i>)</li>
+    <li><b>Logged Hours</b> (<a href="#field-decimal">Decimal Number</a>) and <b>Fee</b> (<a href="#field-formula">Formula</a>: <code>{Logged Hours} * {Client.Hourly Rate}</code>)</li>
+    <li><b>Due Date</b> (<a href="#field-date">Date</a>) and <b>Links</b> (<a href="#field-group">Group</a> of URL / Link)</li>
+  </ul>
+</section>
+<section class="cd-block">
+  <h3>Books &amp; Vinyl Records</h3>
+  <p>Turn on <i>Auto fill from online catalog</i> and optionally link to an <b>Authors</b> or <b>Artists</b> collection:</p>
+  <ul>
+    <li><b>Title</b> (Text), <b>Artwork</b> (<a href="#field-image">Image</a>), and <b>Artist</b> (<a href="#field-document">Document</a> → <i>Artists</i>)</li>
+    <li><b>Edition</b> (Text) and <b>Condition</b> (<a href="#field-single-select">Single-Select</a>: <i>M</i>, <i>NM</i>, <i>VG+</i>, <i>VG</i>)</li>
+    <li><b>Paid</b> and <b>Market Value</b> (<a href="#field-currency">Currency</a>), plus <b>Difference</b> (<a href="#field-formula">Formula</a>: <code>{Market Value} - {Paid}</code>)</li>
+    <li><b>Loaned Out</b> (<a href="#field-checkbox">Checkbox</a>) → <b>Borrowed By</b> (Text, shown only when <i>Loaned Out</i> is checked)</li>
+  </ul>
+</section>
+<section class="cd-block">
+  <h3>Home &amp; Equipment Inventory</h3>
+  <ul>
+    <li><b>Item</b> (Text) and <b>Room / Kit</b> (<a href="#field-single-select">Single-Select</a>: <i>Office</i>, <i>Studio</i>, <i>Case A</i>)</li>
+    <li><b>Serial Number</b> (Text) and <b>Receipts</b> (<a href="#field-group">Group</a> of Image)</li>
+    <li><b>Purchase Date</b>, <b>Warranty Expires</b> (<a href="#field-date">Date</a>), and <b>Replacement Cost</b> (<a href="#field-currency">Currency</a>)</li>
+  </ul>
+</section>
+<section class="cd-block">
+  <h3>Watches, Coffee Logs &amp; Subscriptions</h3>
+  <ul>
+    <li><b>Watches &amp; Hobbies:</b> <b>Model</b> (Text), <b>Reference</b> (Text), <b>Movement</b> (Single-Select), <b>Caliber</b> (Text, hidden when Movement is Quartz), <b>Included</b> (<a href="#field-multi-select">Multi-Select</a>: <i>Box</i>, <i>Papers</i>).</li>
+    <li><b>Coffee &amp; Wine Logs:</b> <b>Name</b> (Text), <b>Producer</b> (Document → <i>Producers</i>), <b>Score</b> (<a href="#field-rating">Rating</a>), <b>Dose g</b> &amp; <b>Yield g</b> (Decimal Number), <b>Flavor Notes</b> (Multi-Select).</li>
+    <li><b>Subscriptions &amp; Vaults:</b> <b>Service</b> (Text), <b>Amount</b> (Currency), <b>Cycle</b> (Single-Select), <b>Monthly Cost</b> (Formula: <code>MONTHLY_COST({Amount}, {Cycle})</code>), <b>License Key</b> (<a href="#field-password">Encrypted Password</a>).</li>
+  </ul>
+</section>
+
+  </div>
+</article>
+
+<article id="faq" class="cd-topic">
+  <h2 class="cd-page-title">FAQ</h2>
+  <div class="cd-body">
+<section>
+<div class="cd-faq-item">
+  <button type="button" class="cd-faq-btn" aria-expanded="false">
+    <span>How can I import data from other apps or spreadsheets?</span>
+    <span class="cd-faq-arrow"><svg width="14" height="8" viewBox="0 0 14 8" fill="none" aria-hidden="true"><path d="M1.5 1.5L7 6.5L12.5 1.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+  </button>
+  <div class="cd-faq-sep"></div>
+  <div class="cd-faq-answer"><p>You can import any CSV or TSV file to create a new collection by choosing <b>Import CSV</b> in the New Collection window (or pressing <code>⇧⌘I</code>). See <a href="#import-csv">Import CSV file</a> for step-by-step instructions.</p></div>
+</div>
+<div class="cd-faq-item">
+  <button type="button" class="cd-faq-btn" aria-expanded="false">
+    <span>Can I import or paste rows into an existing collection?</span>
+    <span class="cd-faq-arrow"><svg width="14" height="8" viewBox="0 0 14 8" fill="none" aria-hidden="true"><path d="M1.5 1.5L7 6.5L12.5 1.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+  </button>
+  <div class="cd-faq-sep"></div>
+  <div class="cd-faq-answer"><p>Yes. Press <code>⇧⌘C</code> to copy a collection into Apple Numbers or Excel, edit cells or add new rows, copy the table, and press <code>⌥⌘V</code> in Curio—or use <b>Settings → Spreadsheets, Import &amp; Export → Sync Spreadsheet</b>. Matching rows update in place without duplicates.</p></div>
+</div>
+<div class="cd-faq-item">
+  <button type="button" class="cd-faq-btn" aria-expanded="false">
+    <span>Can I add multiple pictures or multiple phone numbers to one document?</span>
+    <span class="cd-faq-arrow"><svg width="14" height="8" viewBox="0 0 14 8" fill="none" aria-hidden="true"><path d="M1.5 1.5L7 6.5L12.5 1.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+  </button>
+  <div class="cd-faq-sep"></div>
+  <div class="cd-faq-answer"><p>Yes. Add a <a href="#field-group">Group</a> field and set its <b>Item Type</b> to <i>Image</i>, <i>Phone</i>, <i>Text</i>, or any of the 19 supported item types.</p></div>
+</div>
+<div class="cd-faq-item">
+  <button type="button" class="cd-faq-btn" aria-expanded="false">
+    <span>How do I make a full backup of my workspace?</span>
+    <span class="cd-faq-arrow"><svg width="14" height="8" viewBox="0 0 14 8" fill="none" aria-hidden="true"><path d="M1.5 1.5L7 6.5L12.5 1.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+  </button>
+  <div class="cd-faq-sep"></div>
+  <div class="cd-faq-answer"><p>Open <b>Settings → Spreadsheets, Import &amp; Export → Back Up…</b> to export a single encrypted <code>.curioarchive</code> file containing all collections, fields, lists, documents, and attached pictures.</p></div>
+</div>
+<div class="cd-faq-item">
+  <button type="button" class="cd-faq-btn" aria-expanded="false">
+    <span>Where is my database stored?</span>
+    <span class="cd-faq-arrow"><svg width="14" height="8" viewBox="0 0 14 8" fill="none" aria-hidden="true"><path d="M1.5 1.5L7 6.5L12.5 1.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+  </button>
+  <div class="cd-faq-sep"></div>
+  <div class="cd-faq-answer"><p>Your database and pictures are stored locally on your Mac, iPhone, or iPad inside Curio’s private app folder. Curio does not run cloud accounts or store your records on external servers.</p></div>
+</div>
+<div class="cd-faq-item">
+  <button type="button" class="cd-faq-btn" aria-expanded="false">
+    <span>What is included in Free vs. Curio Pro?</span>
+    <span class="cd-faq-arrow"><svg width="14" height="8" viewBox="0 0 14 8" fill="none" aria-hidden="true"><path d="M1.5 1.5L7 6.5L12.5 1.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+  </button>
+  <div class="cd-faq-sep"></div>
+  <div class="cd-faq-answer"><p>The Free version includes all features, field types, views, formulas, encryption, and device sync for unlimited collections up to 100 documents per collection. Curio Pro is a one-time $12.99 App Store purchase that unlocks unlimited documents across Mac, iPhone, and iPad (including Apple Family Sharing).</p></div>
+</div>
+<div class="cd-faq-item">
+  <button type="button" class="cd-faq-btn" aria-expanded="false">
+    <span>Can you recover a lost 28-character Decryption Key or Passphrase?</span>
+    <span class="cd-faq-arrow"><svg width="14" height="8" viewBox="0 0 14 8" fill="none" aria-hidden="true"><path d="M1.5 1.5L7 6.5L12.5 1.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+  </button>
+  <div class="cd-faq-sep"></div>
+  <div class="cd-faq-answer"><p>No. Because Curio never sends or stores your encryption keys on any server, locked collections and encrypted <code>.curioarchive</code> backups cannot be opened if you lose your key or passphrase. Keep your 28-character recovery key somewhere safe offline.</p></div>
+</div>
+</section>
+  </div>
+</article>
+
+<article id="common-issues" class="cd-topic">
+  <h2 class="cd-page-title">Common issues</h2>
+  <div class="cd-body">
+
+<section class="cd-block">
+  <h3>Catalog Auto-Fill or iCloud sync is not connecting</h3>
+  <p>Curio launches with <b>Offline Mode</b> turned on by default, which blocks all internet connections. Open <b>Settings → Privacy &amp; Security</b> and turn off <b>Offline Mode</b>.</p>
+  <p>If you use <i>Encrypted iCloud Relay</i> for device sync, also check Apple System Settings → Apple Account → iCloud → iCloud Drive and verify iCloud Drive is enabled.</p>
+</section>
+<section class="cd-block">
+  <h3>My CSV import stopped at 100 rows</h3>
+  <p>On the Free tier, each collection holds up to 100 documents. After unlocking Curio Pro, run <b>Sync Spreadsheet into Active Collection</b> on the same CSV file—Curio matches the first 100 rows without duplicating them and imports the remaining rows.</p>
+</section>
+<section class="cd-block">
+  <h3>Curio Pro is not active on my second device</h3>
+  <p>Make sure both devices are signed in to the App Store with the same Apple Account (or Family Sharing group), then open <b>Settings → Curio Pro → Restore Purchase</b>.</p>
+</section>
+
+  </div>
+</article>
+
+<article id="add-collection" class="cd-topic" data-aliases="collections">
+  <h2 class="cd-page-title">Add collection</h2>
+  <div class="cd-body">
+
+<section>
+  <p>To create a new collection, click the <code>+</code> button at the top of the sidebar on Mac (<code>⇧⌘N</code>), or tap <code>+</code> on the <i>Collections</i> tab on iPhone and iPad.</p>
+</section>
+<section>
+  <h3>From a template</h3>
+  <p>You can start from one of the 10 included templates: <i>Subscriptions</i>, <i>Books</i>, <i>Contacts</i>, <i>Expenses</i>, <i>Inventory</i>, <i>Credentials Vault</i>, <i>Vinyl</i>, <i>Movies</i>, <i>Video Games</i>, or <i>Notes</i>.</p>
+  <p>Templates come with ready-made fields and options that you can rename, edit, or delete anytime just like a regular collection.</p>
+</section>
+<section>
+  <h3>From scratch</h3>
+  <ol>
+    <li>Select <b>Custom</b> in the New collection window.</li>
+    <li>Enter a name, pick an icon and color, and click <b>Next</b>.</li>
+    <li>Add the fields you need in the <i>Fields</i> window, then click <b>Done</b>.</li>
+  </ol>
+</section>
+
+  </div>
+</article>
+
+<article id="subcollections" class="cd-topic">
+  <h2 class="cd-page-title">Add sub-collection</h2>
+  <div class="cd-body">
+
+<section>
+  <p>A sub-collection is a collection nested inside another collection in the sidebar—for example, placing <i>Deliverables</i> and <i>Clients</i> inside a parent <i>Work</i> collection.</p>
+</section>
+<section class="cd-block">
+  <h3>Steps</h3>
+  <ol>
+    <li>Create a new collection, or open an existing collection and select <code>⋯ → Edit → Edit Collection</code>.</li>
+    <li>Click <b>Location</b> (set to <i>Root</i> by default).</li>
+    <li>Choose the parent collection you want to place it inside and click <b>Save</b>.</li>
+  </ol>
+</section>
+
+  </div>
+</article>
+
+<article id="edit-collection" class="cd-topic">
+  <h2 class="cd-page-title">Edit or move collection</h2>
+  <div class="cd-body">
+
+<section>
+  <p>To change a collection’s settings or move it to a new location, open the collection and choose <code>⋯ → Edit → Edit Collection</code> (or right-click the collection in the Mac sidebar).</p>
+</section>
+<section class="cd-block">
+  <h3>Available options</h3>
+  <ul>
+    <li><b>Name, Icon &amp; Color:</b> Change the collection’s title, badge icon (or choose <i>None</i>), and accent color.</li>
+    <li><b>Location:</b> Move the collection inside another parent collection, or choose <i>Root</i> to move it back to the top level.</li>
+    <li><b>Protect with password / Touch ID:</b> Encrypts the collection’s records and pictures on disk.</li>
+    <li><b>Keep on this device only:</b> Prevents this collection from syncing to other paired devices.</li>
+    <li><b>Shortcuts Access:</b> Set access for Apple Shortcuts and Siri to <i>Allowed</i>, <i>Require Touch ID</i>, or <i>Hidden from Shortcuts</i>.</li>
+    <li><b>Grouping:</b> Choose <i>Dividers</i> (clean cards split by dividers) or <i>Sections</i> (cards with titled section headers).</li>
+  </ul>
+</section>
+
+  </div>
+</article>
+
+<article id="delete-collection" class="cd-topic">
+  <h2 class="cd-page-title">Delete collection</h2>
+  <div class="cd-body">
+
+<section>
+  <p>To delete a collection, open it and select <code>⋯ → Edit → Delete Collection</code> (or right-click it in the sidebar and choose <b>Delete Collection</b>), then confirm.</p>
+  <p class="cd-tip">When you delete a collection, all documents and sub-collections inside it are permanently deleted as well. Export a CSV or backup first if you may need the data later.</p>
+</section>
+
+  </div>
+</article>
+
+<article id="import-csv" class="cd-topic">
+  <h2 class="cd-page-title">Import CSV file</h2>
+  <div class="cd-body">
+
+<section>
+  <p>You can create a new collection automatically from a <code>.csv</code> (comma-separated) or <code>.tsv</code> (tab-separated) spreadsheet file.</p>
+  <p>The first row of the file is used as the field names. Curio automatically detects text, whole numbers, decimals, dates, and checkboxes.</p>
+</section>
+<section class="cd-block">
+  <h3>How to import a CSV file</h3>
+  <ol>
+    <li>Press <code>⇧⌘I</code> on Mac, choose <b>Import CSV</b> in the New collection window, or go to <b>Settings → Spreadsheets, Import &amp; Export</b>.</li>
+    <li>Select your <code>.csv</code> or <code>.tsv</code> file.</li>
+    <li>Curio creates the collection, sets up the detected fields, and imports your rows. You can change any field’s type or options afterward in <code>⋯ → Fields</code>.</li>
+  </ol>
+</section>
+
+  </div>
+</article>
+
+<article id="managing-fields" class="cd-topic">
+  <h2 class="cd-page-title">Add, edit & delete field</h2>
+  <div class="cd-body">
+
+<section>
+  <p>Open any collection or document and choose <code>⋯ → Fields</code> from the ellipsis menu (or press <code>⇧⌘F</code> on Mac) to open the <b>Fields</b> window.</p>
+</section>
+<section class="cd-blocks">
+  <div class="cd-block">
+    <h3>Add a field</h3>
+    <p>Scroll down to <b>All Fields</b>, click the field type you want, enter a name and any options, and click <b>Save</b>.</p>
+  </div>
+  <div class="cd-block">
+    <h3>Edit a field</h3>
+    <p>Click any existing field at the top of the <b>Fields</b> window, change its name or settings, and click <b>Save</b>.</p>
+  </div>
+  <div class="cd-block">
+    <h3>Reorder or delete</h3>
+    <p>Click <b>Edit</b> in the top-right corner of the <b>Fields</b> window to drag fields into a new order or click the red minus icon to delete a field.</p>
+  </div>
+</section>
+
+  </div>
+</article>
+
+<article id="field-options" class="cd-topic">
+  <h2 class="cd-page-title">Field options</h2>
+  <div class="cd-body">
+
+<section>
+  <p>When you add or edit a field, these options control how it looks in the document list and on the document detail page:</p>
+</section>
+<section class="cd-block">
+  <ul>
+    <li><b>Field name:</b> The label shown on forms, table columns, filters, and formulas.</li>
+    <li><b>Show in list:</b> When turned on, this field is shown directly on document rows in the list and in Table view.</li>
+    <li><b>Style (<i>Title</i> or <i>Detail</i>):</b> <i>Title</i> displays the value in a larger bold font as the document’s main heading (the first Text field uses <i>Title</i> by default). <i>Detail</i> displays the value as regular secondary information below the title.</li>
+    <li><b>Add divider:</b> Adds a visual break after this field so the fields below it start in a separate card on the document view and editor. If collection Grouping is set to <i>Sections</i>, you can also type a <b>Section header</b> title.</li>
+    <li><b>Visibility (<i>Visible</i> or <i>Hidden</i>):</b> Controls whether the field is shown in the document detail inspector.</li>
+    <li><b>Hide if empty:</b> Hides this field on list rows when a document has no value in it.</li>
+    <li><b>Show caption:</b> Shows the field name next to its value in the document list (for example, <code>Amount $14.99</code> instead of <code>$14.99</code>).</li>
+    <li><b>Number of lines:</b> Keeps list values on a <i>Single line</i> or lets longer text wrap across <i>Multiple lines</i>.</li>
+  </ul>
+</section>
+
+  </div>
+</article>
+
+<article id="conditional-fields" class="cd-topic">
+  <h2 class="cd-page-title">Conditional visibility</h2>
+  <div class="cd-body">
+
+<section>
+  <p>Conditional visibility hides optional fields on a document until specific conditions are met, keeping forms short and uncluttered.</p>
+</section>
+<section class="cd-block">
+  <h3>How to set it up</h3>
+  <ol>
+    <li>Open <code>⋯ → Fields</code> and select the field you want to show conditionally (any field except the primary Title).</li>
+    <li>Under <b>Visibility</b>, turn on <b>Show Only When Conditions Match</b>.</li>
+    <li>Pick one of two modes:
+      <ul>
+        <li><b>Visual Rules:</b> Pick another field, a comparison (such as <i>is</i>, <i>is not</i>, <i>is checked</i>, <i>&gt;</i>, or <i>includes</i>), and a value. Combine multiple rules with <i>All conditions match (AND)</i> or <i>Any condition matches (OR)</i>.</li>
+        <li><b>Formula:</b> Write a condition expression such as <code>{Value} &gt;= 1000</code>.</li>
+      </ul>
+    </li>
+    <li>Click <b>Save</b>.</li>
+  </ol>
+</section>
+<section>
+  <p class="cd-tip">Example: On a <i>Borrowed By</i> text field, set a rule <b>Loaned Out → is checked</b>. The <i>Borrowed By</i> box will stay hidden until you check <i>Loaned Out</i> on a book.</p>
+</section>
+
+  </div>
+</article>
+
+<article id="field-text" class="cd-topic" data-aliases="fields-text">
+  <h2 class="cd-page-title">Text</h2>
+  <div class="cd-body">
+<section>
+  <p>The <b>Text</b> field stores a single line of plain text.</p>
+  <p>Use it for names, titles, authors, serial numbers, ISBNs, or short labels. By default, the first Text field in a collection uses the <i>Title</i> style and acts as the document’s name.</p><p class='cd-tip'>Every document also automatically gets a built-in 6-character <b>Short ID</b> (such as <code>DN65FH</code>), so you do not need to add an ID field unless you want your own custom SKU or code.</p>
+</section>
+<section class="cd-block">
+  <h3>Example</h3>
+  <p>In a <b>Books</b> collection, add a Text field named <b>Title</b> storing <i>The Left Hand of Darkness</i>.</p>
+</section>
+<section class="cd-block">
+  <h3>Key behaviors</h3>
+  <ul><li>Searchable by text</li><li>Sortable alphabetically (A–Z / Z–A)</li><li>Usable in text formulas like CONCAT() and UPPER()</li></ul>
+</section>
+  </div>
+</article>
+
+<article id="field-long-text" class="cd-topic">
+  <h2 class="cd-page-title">Rich / Long Text</h2>
+  <div class="cd-body">
+<section>
+  <p>The <b>Rich / Long Text</b> field stores multi-line notes, paragraphs, and descriptions.</p>
+  <p>In the document editor, it opens a spacious multi-line text area instead of a single-line input. If you want multiple lines previewed in the document list, open the field’s options and set <b>Number of lines</b> to <i>Multiple lines</i>.</p>
+</section>
+<section class="cd-block">
+  <h3>Example</h3>
+  <p>In a <b>Coffee Log</b> collection, add a Rich / Long Text field named <b>Tasting Notes</b> to write multi-sentence brew notes.</p>
+</section>
+<section class="cd-block">
+  <h3>Key behaviors</h3>
+  <ul><li>Searchable by text</li><li>Preserves both versions if edited offline on two devices at once</li></ul>
+</section>
+  </div>
+</article>
+
+<article id="field-code-block" class="cd-topic">
+  <h2 class="cd-page-title">Code Block</h2>
+  <div class="cd-body">
+<section>
+  <p>The <b>Code Block</b> field stores code snippets, terminal commands, SQL queries, or JSON in a monospaced block with syntax highlighting and a one-click Copy button.</p>
+  <div class='cd-blocks'><div class='cd-block'><h3>Default Language</h3><p>Pick a syntax language such as <i>Auto</i>, <i>Swift</i>, <i>SQL</i>, <i>Shell</i>, <i>JSON</i>, <i>JavaScript</i>, or <i>Python</i>.</p></div><div class='cd-block'><h3>Show line numbers</h3><p>Displays or hides a numbered gutter along the left side of the code block.</p></div></div>
+</section>
+<section class="cd-block">
+  <h3>Example</h3>
+  <p>In a <b>Server Notes</b> collection, add a Code Block field named <b>Health Check</b> storing <code>curl -s https://api.example.com/health</code>.</p>
+</section>
+<section class="cd-block">
+  <h3>Key behaviors</h3>
+  <ul><li>Searchable by text</li><li>One-click copy button in Document Detail</li></ul>
+</section>
+  </div>
+</article>
+
+<article id="field-integer" class="cd-topic" data-aliases="fields-numbers-dates">
+  <h2 class="cd-page-title">Integer Number</h2>
+  <div class="cd-body">
+<section>
+  <p>The <b>Integer Number</b> field stores a whole number without decimal places.</p>
+  <p>Accepts positive numbers, negative numbers, or zero. Because values are stored as numbers rather than text, <code>9</code> sorts cleanly before <code>100</code>.</p>
+</section>
+<section class="cd-block">
+  <h3>Example</h3>
+  <p>In a <b>Books</b> collection, add an Integer Number field named <b>Pages</b> storing <code>412</code>, or in <b>Wine Cellar</b> track <b>Bottles Remaining</b> as <code>6</code>.</p>
+</section>
+<section class="cd-block">
+  <h3>Key behaviors</h3>
+  <ul><li>Sortable numerically</li><li>Can be summed, averaged, or charted</li><li>Works in math formulas</li></ul>
+</section>
+  </div>
+</article>
+
+<article id="field-decimal" class="cd-topic">
+  <h2 class="cd-page-title">Decimal Number</h2>
+  <div class="cd-body">
+<section>
+  <p>The <b>Decimal Number</b> field stores a number with decimal places.</p>
+  <p>Use it whenever whole numbers are not exact enough—such as weights in grams, billable hours, interest rates, or dimensions.</p>
+</section>
+<section class="cd-block">
+  <h3>Example</h3>
+  <p>In a <b>Client Deliverables</b> collection, add a Decimal Number field named <b>Logged Hours</b> storing <code>14.5</code>.</p>
+</section>
+<section class="cd-block">
+  <h3>Key behaviors</h3>
+  <ul><li>Sortable numerically</li><li>Can be summed, averaged, or charted</li><li>Works in math formulas</li></ul>
+</section>
+  </div>
+</article>
+
+<article id="field-currency" class="cd-topic">
+  <h2 class="cd-page-title">Currency</h2>
+  <div class="cd-body">
+<section>
+  <p>The <b>Currency</b> field stores a money amount formatted with a currency symbol.</p>
+  <div class='cd-block'><h3>Currency Code</h3><p>Open the field settings to choose <b>USD</b> ($), <b>EUR</b> (€), <b>GBP</b> (£), <b>CAD</b> ($), <b>AUD</b> ($), or <b>JPY</b> (¥). Amounts use exact decimal math so totals never drift by a penny.</p></div>
+</section>
+<section class="cd-block">
+  <h3>Example</h3>
+  <p>In a <b>Subscriptions</b> collection, add a Currency field named <b>Amount</b> (set to <i>USD</i>) storing <code>$14.99</code>.</p>
+</section>
+<section class="cd-block">
+  <h3>Key behaviors</h3>
+  <ul><li>Sortable from lowest to highest</li><li>Can be summed or averaged in Summary and Charts</li><li>Works in math and finance formulas</li></ul>
+</section>
+  </div>
+</article>
+
+<article id="field-checkbox" class="cd-topic">
+  <h2 class="cd-page-title">Checkbox</h2>
+  <div class="cd-body">
+<section>
+  <p>The <b>Checkbox</b> field stores a simple Yes / No (checked or unchecked) switch.</p>
+  <p>Click or tap the checkbox while editing a document to toggle it. Checkboxes are useful for marking items finished, active, insured, or loaned out.</p>
+</section>
+<section class="cd-block">
+  <h3>Example</h3>
+  <p>In a <b>Tasks</b> collection, add a Checkbox field named <b>Completed</b>, or in <b>Books</b> add <b>Loaned Out</b> to trigger a conditional <i>Borrowed By</i> field.</p>
+</section>
+<section class="cd-block">
+  <h3>Key behaviors</h3>
+  <ul><li>Filterable in Saved Views (is checked / is unchecked)</li><li>Supports % Checked in Summaries</li><li>Counts as 1 (checked) or 0 (unchecked) in math</li></ul>
+</section>
+  </div>
+</article>
+
+<article id="field-rating" class="cd-topic">
+  <h2 class="cd-page-title">Rating</h2>
+  <div class="cd-body">
+<section>
+  <p>The <b>Rating</b> field stores a star score from 0 to 5 stars.</p>
+  <p>Click or tap 1 to 5 stars when editing a document (or clear back to 0). Ratings work like numbers from <code>0</code> to <code>5</code> when sorting, filtering, or calculating averages.</p>
+</section>
+<section class="cd-block">
+  <h3>Example</h3>
+  <p>In a <b>Movies</b> or <b>Restaurants</b> collection, add a Rating field named <b>My Score</b> set to <code>★★★★☆</code> (4).</p>
+</section>
+<section class="cd-block">
+  <h3>Key behaviors</h3>
+  <ul><li>Sortable highest to lowest</li><li>Supports Average in Summary and Charts</li><li>Comparable as 0–5 in formulas</li></ul>
+</section>
+  </div>
+</article>
+
+<article id="field-date" class="cd-topic">
+  <h2 class="cd-page-title">Date</h2>
+  <div class="cd-body">
+<section>
+  <p>The <b>Date</b> field stores a calendar date (year, month, and day).</p>
+  <p>Pick a date from the native calendar picker when editing a document, or import dates directly from a CSV file.</p>
+</section>
+<section class="cd-block">
+  <h3>Example</h3>
+  <p>In an <b>Equipment</b> collection, add a Date field named <b>Warranty Expires</b> storing <i>Nov 19, 2028</i>.</p>
+</section>
+<section class="cd-block">
+  <h3>Key behaviors</h3>
+  <ul><li>Sorts chronologically</li><li>Groups activity by Month, Quarter, or Year on Timeline charts</li><li>Works with date functions like DAYS_UNTIL() and NEXT_RENEWAL()</li></ul>
+</section>
+  </div>
+</article>
+
+<article id="field-duration" class="cd-topic">
+  <h2 class="cd-page-title">Duration / Time Unit</h2>
+  <div class="cd-body">
+<section>
+  <p>The <b>Duration / Time Unit</b> field stores an elapsed span of time in hours, minutes, and seconds.</p>
+  <p>Use it for movie runtimes, album lengths, workout durations, or timed sessions. Curio stores durations in seconds under the hood so you can total or average them across a collection.</p>
+</section>
+<section class="cd-block">
+  <h3>Example</h3>
+  <p>In a <b>Movies</b> collection, add a Duration / Time Unit field named <b>Runtime</b> storing <code>2h 46m 00s</code>.</p>
+</section>
+<section class="cd-block">
+  <h3>Key behaviors</h3>
+  <ul><li>Sortable shortest to longest</li><li>Can be summed or averaged</li><li>Converts to seconds in numeric formulas</li></ul>
+</section>
+  </div>
+</article>
+
+<article id="field-single-select" class="cd-topic" data-aliases="fields-lists-contact,field-list-item">
+  <h2 class="cd-page-title">Single-Select</h2>
+  <div class="cd-body">
+<section>
+  <p>The <b>Single-Select</b> field lets each document pick <b>one</b> option from a dropdown list.</p>
+  <div class='cd-blocks'><div class='cd-block'><h3>Options Source</h3><p>Keep <b>Custom</b> to manage options only for this field, or select a <b>Shared List</b> (from <i>Settings → Lists</i>) to reuse the same choices across several collections.</p></div><div class='cd-block'><h3>Colors &amp; Boards</h3><p>Click the colored dot next to any option to pick its badge color. Single-Select fields also act as the column headers in <b>Board</b> view.</p></div></div>
+</section>
+<section class="cd-block">
+  <h3>Example</h3>
+  <p>In a <b>Books</b> collection, add a Single-Select field named <b>Status</b> with the choices <i>To Read</i>, <i>Reading</i>, and <i>Finished</i>.</p>
+</section>
+<section class="cd-block">
+  <h3>Key behaviors</h3>
+  <ul><li>Single selection per document</li><li>Powers Kanban Board columns and Breakdown charts</li></ul>
+</section>
+  </div>
+</article>
+
+<article id="field-multi-select" class="cd-topic" data-aliases="field-set">
+  <h2 class="cd-page-title">Multi-Select</h2>
+  <div class="cd-body">
+<section>
+  <p>The <b>Multi-Select</b> field lets a document select <b>multiple</b> options or color-coded tags from a list at the same time.</p>
+  <p>Works like <i>Single-Select</i>, except you can toggle as many tags as apply to a single document without duplicates. You can use field-specific <i>Custom</i> options or bind to a workspace-wide <i>Shared List</i>, and switch between <i>Single</i> (Single-Select) and <i>Multiple</i> (Multi-Select) anytime.</p>
+</section>
+<section class="cd-block">
+  <h3>Example</h3>
+  <p>In a <b>Books</b> collection, add a Multi-Select field named <b>Genres</b> so one novel can be tagged with both <i>Sci-Fi</i> and <i>Classic</i>.</p>
+</section>
+<section class="cd-block">
+  <h3>Key behaviors</h3>
+  <ul><li>Multiple options or tags per document</li><li>Testable in filters and formulas with CONTAINS() and COUNT_ITEMS()</li></ul>
+</section>
+  </div>
+</article>
+
+<article id="field-url" class="cd-topic">
+  <h2 class="cd-page-title">URL / Link</h2>
+  <div class="cd-body">
+<section>
+  <p>The <b>URL / Link</b> field stores a clickable website address or app deep link.</p>
+  <p>If you type a bare domain like <code>curiodb.app</code>, Curio automatically saves it as <code>https://curiodb.app</code>. Clicking or tapping the link on a document opens it immediately.</p>
+</section>
+<section class="cd-block">
+  <h3>Example</h3>
+  <p>In a <b>Vendors</b> collection, add a URL / Link field named <b>Portal</b> storing <code>https://billing.example.com</code>.</p>
+</section>
+<section class="cd-block">
+  <h3>Key behaviors</h3>
+  <ul><li>One-click open in browser or target app</li><li>Blocks unsafe script or local-file URI schemes</li></ul>
+</section>
+  </div>
+</article>
+
+<article id="field-email" class="cd-topic">
+  <h2 class="cd-page-title">Email</h2>
+  <div class="cd-body">
+<section>
+  <p>The <b>Email</b> field stores an email address with a one-click compose link.</p>
+  <p>Clicking or tapping the address in the document detail view opens a new message addressed to that recipient in your default email app.</p>
+</section>
+<section class="cd-block">
+  <h3>Example</h3>
+  <p>In a <b>Clients</b> collection, add an Email field named <b>Billing Email</b> storing <code>accounts@northwindpress.com</code>.</p>
+</section>
+<section class="cd-block">
+  <h3>Key behaviors</h3>
+  <ul><li>Searchable and sortable</li><li>One-click mailto: compose action</li></ul>
+</section>
+  </div>
+</article>
+
+<article id="field-phone" class="cd-topic">
+  <h2 class="cd-page-title">Phone</h2>
+  <div class="cd-body">
+<section>
+  <p>The <b>Phone</b> field stores a domestic or international telephone number.</p>
+  <p>Tapping or clicking the phone number in the document detail view starts a phone or FaceTime Audio call on iPhone, iPad, or Mac.</p>
+</section>
+<section class="cd-block">
+  <h3>Example</h3>
+  <p>In a <b>Contacts</b> collection, add a Phone field named <b>Mobile</b> storing <code>+1 (555) 019-2834</code>.</p>
+</section>
+<section class="cd-block">
+  <h3>Key behaviors</h3>
+  <ul><li>Searchable by number</li><li>One-tap call action</li></ul>
+</section>
+  </div>
+</article>
+
+<article id="field-color" class="cd-topic">
+  <h2 class="cd-page-title">Color Swatch</h2>
+  <div class="cd-body">
+<section>
+  <p>The <b>Color Swatch</b> field stores a visual color square alongside its hex code.</p>
+  <p>Choose a color visually from the picker or type a hex code such as <code>#0F4C81</code>.</p>
+</section>
+<section class="cd-block">
+  <h3>Example</h3>
+  <p>In a <b>Fountain Pen Inks</b> or <b>Home Paint</b> collection, add a Color Swatch field named <b>Color</b> storing <code>#1E3A5F</code>.</p>
+</section>
+<section class="cd-block">
+  <h3>Key behaviors</h3>
+  <ul><li>Displays color swatch badge + hex string</li></ul>
+</section>
+  </div>
+</article>
+
+<article id="field-image" class="cd-topic" data-aliases="fields-media-security,field-picture">
+  <h2 class="cd-page-title">Image</h2>
+  <div class="cd-body">
+<section>
+  <p>The <b>Image</b> field stores a photo, artwork, icon, or receipt scan locally on your device.</p>
+  <p>Imported photos have GPS location metadata stripped automatically, and identical images are stored only once on disk.</p><div class='cd-blocks'><div class='cd-block'><h3>Preferred Card Image</h3><p>Prioritizes this image as the thumbnail on Gallery, Board, and List cards.</p></div><div class='cd-block'><h3>Web Image &amp; Logo Search</h3><p>Lets you search product images and brand logos directly in the editor when Offline Mode is turned off.</p></div></div>
+</section>
+<section class="cd-block">
+  <h3>Example</h3>
+  <p>In a <b>Vinyl</b> collection, add an Image field named <b>Sleeve Art</b> with <i>Preferred Card Image</i> turned on.</p>
+</section>
+<section class="cd-block">
+  <h3>Key behaviors</h3>
+  <ul><li>Stored locally outside SQLite for fast scrolling</li><li>Encrypted on disk as .cenc when inside a locked collection</li></ul>
+</section>
+  </div>
+</article>
+
+<article id="field-password" class="cd-topic">
+  <h2 class="cd-page-title">Encrypted Password</h2>
+  <div class="cd-body">
+<section>
+  <p>The <b>Encrypted Password</b> field saves passwords, license keys, API tokens, or recovery codes encrypted on your device.</p>
+  <p>Values stay hidden behind dots (<code>••••••••</code>) on screen until you unlock them with Touch ID, Face ID, or your password. You can use an Encrypted Password field inside a normal unlocked collection without locking the whole collection.</p><p class='cd-tip'>Copied secrets are automatically cleared from your clipboard after 30 seconds, and are never included in plaintext search, Apple Shortcuts, or unauthenticated CSV exports.</p>
+</section>
+<section class="cd-block">
+  <h3>Example</h3>
+  <p>In a <b>Software &amp; Subscriptions</b> collection, add an Encrypted Password field named <b>License Key</b>.</p>
+</section>
+<section class="cd-block">
+  <h3>Key behaviors</h3>
+  <ul><li>Individually encrypted with 256-bit AES-GCM</li><li>30-second automatic clipboard clear</li></ul>
+</section>
+  </div>
+</article>
+
+<article id="field-document" class="cd-topic" data-aliases="fields-links-groups">
+  <h2 class="cd-page-title">Document</h2>
+  <div class="cd-body">
+<section>
+  <p>The <b>Document</b> field links a document to <b>one</b> document in another collection (or the same collection).</p>
+  <p>In the field settings, select a <b>Target Collection</b> and leave <b>Add Inverse Relationship</b> turned on so the target collection automatically shows backlinks in the opposite direction.</p><p>While editing a record, search existing items in the target collection—or type a new name and click <b>Create</b> to add and link it on the spot. Clicking the linked badge in the detail view jumps straight to that record (press <code>⌘[</code> to go back).</p>
+</section>
+<section class="cd-block">
+  <h3>Example</h3>
+  <p>In a <b>Books</b> collection, add a Document field named <b>Author</b> pointing to the <b>Authors</b> collection.</p>
+</section>
+<section class="cd-block">
+  <h3>Key behaviors</h3>
+  <ul><li>One-to-one / many-to-one link</li><li>Linked fields can be read in formulas via {Author.Country}</li></ul>
+</section>
+  </div>
+</article>
+
+<article id="field-documents" class="cd-topic">
+  <h2 class="cd-page-title">Documents</h2>
+  <div class="cd-body">
+<section>
+  <p>The <b>Documents</b> field links a document to <b>many</b> documents in another collection (or the same collection).</p>
+  <p>Set up the same way as a <i>Document</i> field, except you can pick multiple linked records on a single document. You can switch a field between <i>Single</i> (Document) and <i>Multiple</i> (Documents) under <b>Link Type</b> in the field settings.</p>
+</section>
+<section class="cd-block">
+  <h3>Example</h3>
+  <p>In a <b>Projects</b> collection, add a Documents field named <b>Team Members</b> pointing to the <b>Contacts</b> collection.</p>
+</section>
+<section class="cd-block">
+  <h3>Key behaviors</h3>
+  <ul><li>One-to-many / many-to-many link</li><li>Can be counted or totaled with a Summary field</li></ul>
+</section>
+  </div>
+</article>
+
+<article id="field-inverse" class="cd-topic">
+  <h2 class="cd-page-title">Inverse Relationship</h2>
+  <div class="cd-body">
+<section>
+  <p>The <b>Inverse Relationship</b> field automatically lists all documents in another collection that link to the current document.</p>
+  <p>When you add a <i>Document</i> or <i>Documents</i> field (<i>Collection A → Collection B</i>), keeping <b>Add Inverse Relationship</b> checked creates this field in <i>Collection B</i> automatically so you can navigate in both directions without maintaining two lists by hand.</p>
+</section>
+<section class="cd-block">
+  <h3>Example</h3>
+  <p>After linking <b>Books → Author</b> (pointing to <b>Authors</b>), each record in <b>Authors</b> has a <b>Books</b> Inverse Relationship field listing every book by that author.</p>
+</section>
+<section class="cd-block">
+  <h3>Key behaviors</h3>
+  <ul><li>Updated automatically whenever links change</li><li>Works with Summary rollups and LINK_SUM() / LINK_COUNT()</li></ul>
+</section>
+  </div>
+</article>
+
+<article id="field-group" class="cd-topic">
+  <h2 class="cd-page-title">Group</h2>
+  <div class="cd-body">
+<section>
+  <p>The <b>Group</b> field saves multiple values of the same field type inside a single document.</p>
+  <p>In the field settings, choose an <b>Item Type</b> (such as Text, Phone, URL, Decimal Number, Currency, Date, Single-Select, Image, or Encrypted Password) and pick a <b>Repeat Mode</b>:</p><div class='cd-blocks'><div class='cd-block'><h3>User Can Add Any Number</h3><p>Displays an <code>+ Add</code> button so each document can hold as many items as needed (for example, multiple receipt photos or a vinyl tracklist).</p></div><div class='cd-block'><h3>Fixed Number of Fields</h3><p>Shows a fixed count of numbered slots (<code>1</code> to <code>50</code>, labeled <code>#1, #2, #3…</code>) on every document (for example, 3 Decimal slots for Length, Width, and Height).</p></div></div>
+</section>
+<section class="cd-block">
+  <h3>Example</h3>
+  <p>In a <b>Home Inventory</b> collection, add a Group field named <b>Receipts</b> (Item Type: <i>Image</i>, Mode: <i>User Can Add Any Number</i>) to save several receipt images on one item.</p>
+</section>
+<section class="cd-block">
+  <h3>Key behaviors</h3>
+  <ul><li>Supports 19 item types</li><li>Works with COUNT_ITEMS(), ITEM_AT(), and JOIN_ITEMS() in formulas</li></ul>
+</section>
+  </div>
+</article>
+
+<article id="field-formula" class="cd-topic" data-aliases="fields-links-compute">
+  <h2 class="cd-page-title">Formula</h2>
+  <div class="cd-body">
+<section>
+  <p>The <b>Formula</b> field calculates a live value automatically from other fields on the document or across linked documents.</p>
+  <p>Open the field settings to type your formula or click field buttons like <code>{Amount}</code> and <code>{Client.Hourly Rate}</code> to insert them at your cursor. A live preview below the box shows the result before you save, and <b>Display Format</b> lets you format numeric results as <i>Auto</i>, <i>Integer</i>, <i>Percent (%)</i>, or a <i>Currency</i>.</p>
+</section>
+<section class="cd-block">
+  <h3>Example</h3>
+  <p>In a <b>Subscriptions</b> collection, add a Formula field named <b>Monthly Cost</b> set to <code>MONTHLY_COST({Amount}, {Cycle})</code>.</p>
+</section>
+<section class="cd-block">
+  <h3>Key behaviors</h3>
+  <ul><li>Updates automatically whenever input fields change</li><li>62 built-in functions for math, dates, text, logic, and links</li></ul>
+</section>
+  </div>
+</article>
+
+<article id="field-summary" class="cd-topic">
+  <h2 class="cd-page-title">Summary</h2>
+  <div class="cd-body">
+<section>
+  <p>The <b>Summary</b> field totals, averages, or counts values across linked documents—without writing any formula.</p>
+  <p>Requires a <i>Document</i>, <i>Documents</i>, or <i>Inverse Relationship</i> field on the collection. In the field settings, choose the <b>Relationship Field</b>, pick a <b>Function</b> (<i>Count</i>, <i>Filled</i>, <i>Sum</i>, <i>Average</i>, <i>Min</i>, <i>Max</i>, or <i>% Checked</i>), and pick the <b>Target Field</b> on the linked records.</p>
+</section>
+<section class="cd-block">
+  <h3>Example</h3>
+  <p>In a <b>Clients</b> collection linked to <b>Deliverables</b>, add a Summary field named <b>Total Billed</b> set to <i>Sum</i> of <i>Fee</i>.</p>
+</section>
+<section class="cd-block">
+  <h3>Key behaviors</h3>
+  <ul><li>Zero-code rollup across linked collections</li><li>Supports Auto, Integer, Percent, and Currency display formats</li></ul>
+</section>
+  </div>
+</article>
+
+<article id="shared-lists" class="cd-topic">
+  <h2 class="cd-page-title">Lists introduction</h2>
+  <div class="cd-body">
+
+<section>
+  <p>A <b>List</b> is a set of named, color-coded choices used by <a href="#field-single-select">Single-Select</a> and <a href="#field-multi-select">Multi-Select</a> fields. Curio has two kinds of lists:</p>
+</section>
+<section class="cd-blocks">
+  <div class="cd-block">
+    <h3>Shared lists</h3>
+    <p>Managed in <b>Settings → Lists</b> (or <code>⋯ → Lists</code>) and reusable across every collection in your workspace. Renaming or recoloring an option updates it everywhere at once.</p>
+  </div>
+  <div class="cd-block">
+    <h3>Custom field lists</h3>
+    <p>Created directly inside a single <i>Single-Select</i> or <i>Multi-Select</i> field when those choices are only needed in that one collection.</p>
+  </div>
+</section>
+
+  </div>
+</article>
+
+<article id="create-list" class="cd-topic">
+  <h2 class="cd-page-title">Create list</h2>
+  <div class="cd-body">
+
+<section>
+  <p>To create a reusable Shared List that any collection can use:</p>
+</section>
+<section class="cd-block">
+  <ol>
+    <li>Open <b>Settings → Lists</b> (or open a collection and choose <code>⋯ → Lists</code>).</li>
+    <li>Type a name in <b>New shared list name…</b> and click <b>Create</b>.</li>
+    <li>Add each option and click its colored circle to pick a badge color, then click <b>Save</b>.</li>
+    <li>To use the list on a field, edit a <a href="#field-single-select">Single-Select</a> or <a href="#field-multi-select">Multi-Select</a> field and change <b>Options Source</b> from <i>Custom</i> to your Shared List.</li>
+  </ol>
+</section>
+<section>
+  <p class="cd-tip">Tip: You can also click <b>New Shared List from Options…</b> directly inside an existing Single-Select or Multi-Select field to turn its options into a Shared List in one step.</p>
+</section>
+
+  </div>
+</article>
+
+<article id="documents" class="cd-topic">
+  <h2 class="cd-page-title">Add, edit & pin documents</h2>
+  <div class="cd-body">
+
+<section>
+  <p>Once a collection has fields, you can start adding documents to it.</p>
+</section>
+<section class="cd-block">
+  <ul>
+    <li><b>Add a document:</b> Click or tap the <b>compose</b> icon (pencil in a square, or <code>⌘N</code> on Mac) in either the collection or document toolbar, fill in the fields, and click <b>Save</b>.</li>
+    <li><b>Edit a document:</b> Open a document and click or tap the <b>dials</b> icon right next to the compose icon (or press <code>⌘E</code> on Mac) to edit that document.</li>
+    <li><b>Edit collection fields:</b> Open the <code>⋯</code> (ellipsis) menu in the collection or document toolbar and choose <b>Fields</b>.</li>
+    <li><b>Duplicate or undo deletion:</b> Press <code>⌘D</code> (or choose <code>⋯ → Duplicate Document</code>) to duplicate a document, or <code>⌥⌘Z</code> to restore a deleted document.</li>
+    <li><b>Pin important items:</b> Pin any document so it appears in the <b>Pinned</b> view at the top of your sidebar (<code>⇧⌘P</code>) across all collections.</li>
+  </ul>
+</section>
+
+  </div>
+</article>
+
+<article id="document-appearance" class="cd-topic">
+  <h2 class="cd-page-title">Document appearance</h2>
+  <div class="cd-body">
+
+<section>
+  <p>Every field has a <b>Style</b> setting (in <code>⋯ → Fields → Select a field</code>) that controls how documents look in lists and cards:</p>
+</section>
+<section class="cd-blocks">
+  <div class="cd-block">
+    <h3>Title</h3>
+    <p>Used for the main heading of the document and shown in a bolder, larger font. If multiple fields use <i>Title</i>, Curio combines them with a space.</p>
+  </div>
+  <div class="cd-block">
+    <h3>Detail</h3>
+    <p>Used for secondary fields shown beneath the title whenever <b>Show in list</b> is enabled on that field.</p>
+  </div>
+  <div class="cd-block">
+    <h3>Card preview &amp; document cover</h3>
+    <p>Any <a href="#field-image">Image</a> field can be marked as the <b>Preferred Card Image</b> for thumbnails, and every document can also have an optional top cover banner added while editing the document (or via <code>⋯ → Upload Cover…</code> / <code>Search Cover…</code>).</p>
+  </div>
+</section>
+
+  </div>
+</article>
+
+<article id="search-documents" class="cd-topic">
+  <h2 class="cd-page-title">Search documents</h2>
+  <div class="cd-body">
+
+<section>
+  <p>Curio indexes text, notes, tags, numbers, and emails locally so search results appear as you type.</p>
+</section>
+<section class="cd-block">
+  <ul>
+    <li><b>Filter current collection (<code>⌘F</code>):</b> Narrows down the active collection in real time—and updates any visible Summary totals to match.</li>
+    <li><b>Search all collections (<code>⌘K</code>):</b> Searches across every unlocked collection in your workspace at once.</li>
+    <li><b>Exact phrase search:</b> Wrap words in quotation marks (such as <code>"first edition"</code>) to match that exact phrase.</li>
+  </ul>
+</section>
+
+  </div>
+</article>
+
+<article id="catalog-autofill" class="cd-topic">
+  <h2 class="cd-page-title">Catalog auto-fill</h2>
+  <div class="cd-body">
+
+<section>
+  <p>Catalog Auto-Fill looks up books, records, movies, games, or general topics online by barcode or title so you do not have to type details and cover art by hand.</p>
+</section>
+<section class="cd-block">
+  <h3>How to scan or search</h3>
+  <ol>
+    <li>In <code>⋯ → Edit → Edit Collection</code>, make sure <b>Auto fill from online catalog</b> is turned on and pick a source (<i>Books</i>, <i>Movies &amp; TV</i>, <i>Music &amp; Vinyl</i>, <i>Video Games</i>, <i>Wikipedia</i>, or <i>Custom API</i>).</li>
+    <li><b>On iPhone or iPad:</b> Tap the barcode icon in the toolbar and point the camera at an ISBN, UPC, or EAN barcode.</li>
+    <li><b>On Mac:</b> Press <code>⇧⌘K</code> (or choose <code>⋯ → Auto-Fill</code>) and type a title, creator, or barcode number.</li>
+    <li>Pick a match and click <b>Add</b> to fill in the fields and download the cover image into your workspace.</li>
+  </ol>
+</section>
+<section>
+  <p class="cd-tip">OpenLibrary, Apple Books / iTunes, MusicBrainz, and Wikipedia work out of the box. Optional personal API keys for <i>Discogs</i>, <i>TMDB</i>, <i>Google Books</i>, or <i>Brandfetch</i> can be saved in <b>Settings → Catalog API Keys</b>.</p>
+</section>
+
+  </div>
+</article>
+
+<article id="web-clips" class="cd-topic">
+  <h2 class="cd-page-title">Web clips</h2>
+  <div class="cd-body">
+
+<section>
+  <p>The Curio Share Extension lets you save articles, links, highlighted quotes, and quick notes straight from Safari on Mac, iPhone, and iPad into the <b>Web Clips</b> collection in your sidebar.</p>
+</section>
+<section class="cd-block">
+  <h3>How to save a web clip</h3>
+  <ol>
+    <li>Highlight an optional quote on any web page in Safari, click or tap the <b>Share</b> button, and choose <b>Curio</b>.</li>
+    <li>Add an optional note and click <b>Save</b>.</li>
+  </ol>
+  <p>Even if Offline Mode is currently turned on, your clip is saved safely in an encrypted local queue and imported into <i>Web Clips</i> when Offline Mode is turned off.</p>
+</section>
+
+  </div>
+</article>
+
+<article id="views-charts" class="cd-topic">
+  <h2 class="cd-page-title">Views introduction</h2>
+  <div class="cd-body">
+
+<section>
+  <p>Every collection can be viewed in different layouts depending on whether you are reading items, comparing columns, or tracking stages:</p>
+</section>
+<section class="cd-blocks">
+  <div class="cd-block">
+    <h3>List (<code>⇧⌘1</code>)</h3>
+    <p>Clean vertical rows showing each item’s title, fields marked <i>Show in list</i>, and an optional thumbnail.</p>
+  </div>
+  <div class="cd-block">
+    <h3>Gallery (<code>⇧⌘G</code>)</h3>
+    <p>Visual grid of cards—ideal for book covers, vinyl sleeves, gear photos, and web clips (supports <i>Framed</i> or <i>Pill Overlay</i> card styles).</p>
+  </div>
+  <div class="cd-block">
+    <h3>Table (<code>⇧⌘2</code>)</h3>
+    <p>Multi-column spreadsheet view where clicking any column header sorts your collection by that field.</p>
+  </div>
+  <div class="cd-block">
+    <h3>Board (<code>⇧⌘3</code>)</h3>
+    <p>Kanban columns grouped automatically by any <a href="#field-single-select">Single-Select</a> status field in your collection.</p>
+  </div>
+</section>
+
+  </div>
+</article>
+
+<article id="saved-views" class="cd-topic">
+  <h2 class="cd-page-title">Add saved view</h2>
+  <div class="cd-body">
+
+<section>
+  <p>A <b>Saved View</b> filters a collection to show only documents matching conditions you choose—for example, <i>Books published after 2015</i> or <i>Warranties expiring soon</i>—with its own custom sort order.</p>
+</section>
+<section class="cd-block">
+  <h3>Steps</h3>
+  <ol>
+    <li>Open a collection and select <code>⋯ → New view</code>.</li>
+    <li>Enter a <b>View name</b> and optionally pick a custom <b>Sort by</b> field.</li>
+    <li>Click <b>+ Add Condition</b>, then select a <b>Field</b>, an <b>Operator</b> (<i>contains</i>, <i>equals</i>, <i>is not</i>, <i>&gt;</i>, <i>&lt;</i>, <i>is checked</i>, <i>is empty</i>, <i>is not empty</i>), and a value.</li>
+    <li>Choose <b>Match All</b> (every rule must match) or <b>Match Any</b> (at least one rule matches) and click <b>Save</b>.</li>
+  </ol>
+  <p>Your Saved View appears right beneath the collection in the sidebar for one-click access.</p>
+</section>
+
+  </div>
+</article>
+
+<article id="charts" class="cd-topic">
+  <h2 class="cd-page-title">Charts</h2>
+  <div class="cd-body">
+
+<section>
+  <p>Press <code>⇧⌘4</code> (or choose <code>⋯ → Charts</code>) to visualize numbers, categories, and dates in your collection across three chart tabs:</p>
+</section>
+<section class="cd-block">
+  <ul>
+    <li><b>Values:</b> Compares a numeric or formula field across items (Top 10, Top 25, or All) with optional <i>Average</i> and <i>Median</i> reference lines.</li>
+    <li><b>Breakdown:</b> Groups counts, sums, or averages by any category field as vertical <i>Columns</i>, horizontal <i>Bars</i>, or a <i>Donut</i> chart.</li>
+    <li><b>Timeline:</b> Plots item counts or totals over time by <i>Month</i>, <i>Quarter</i>, or <i>Year</i> using any Date field.</li>
+  </ul>
+</section>
+
+  </div>
+</article>
+
+<article id="summaries" class="cd-topic">
+  <h2 class="cd-page-title">Summary introduction</h2>
+  <div class="cd-body">
+
+<section>
+  <p>The <b>Summary</b> feature calculates live totals, averages, or counts across an entire collection and displays them in a card above or pinned below your document list.</p>
+  <p>A collection can have multiple summary rows—for example, showing both <i>Total Monthly Cost</i> (Sum) and <i>Average Cost</i> (Average) on a Subscriptions collection.</p>
+</section>
+
+  </div>
+</article>
+
+<article id="summary-totals" class="cd-topic">
+  <h2 class="cd-page-title">Total sum & filtered results</h2>
+  <div class="cd-body">
+
+<section class="cd-block">
+  <h3>How to add a total or summary row</h3>
+  <ol>
+    <li>Open a collection and select <code>⋯ → Summary</code>.</li>
+    <li>Enter an optional label (such as <i>Total Value</i>), select a <b>Field</b>, and choose a <b>Function</b>: <i>Count</i>, <i>Filled</i>, <i>Sum</i>, <i>Average</i>, <i>Min</i>, <i>Max</i>, or <i>% Checked</i>.</li>
+    <li>Click <b>Add Summary Row</b>. Turn on <b>Pin Summary to Bottom</b> if you want the summary bar always visible while scrolling.</li>
+  </ol>
+</section>
+<section>
+  <h3>Dynamic filtering</h3>
+  <p>Summary rows automatically recalculate to match whichever documents are currently shown. Combine Summary with search (<code>⌘F</code>) or a <a href="#saved-views">Saved View</a> to see the total for a specific category or date range immediately.</p>
+</section>
+
+  </div>
+</article>
+
+<article id="formulas-intro" class="cd-topic">
+  <h2 class="cd-page-title">Formulas introduction</h2>
+  <div class="cd-body">
+
+<section>
+  <p>A formula is an expression that calculates a number, date, or text label from other fields so you never have to update derived values manually.</p>
+  <p>In Curio, formulas are used in <a href="#field-formula">Formula</a> fields (and optionally in advanced <a href="#conditional-fields">Conditional visibility</a> rules). For a full reference of all 62 built-in functions, visit <a href="../docs/index.html#formulas">Formula Functions in Documentation</a>.</p>
+</section>
+
+  </div>
+</article>
+
+<article id="formulas-math" class="cd-topic">
+  <h2 class="cd-page-title">Add, subtract & multiply values</h2>
+  <div class="cd-body">
+
+<section>
+  <p>To calculate with numbers or currency fields on a document:</p>
+</section>
+<section class="cd-block">
+  <ol>
+    <li>Open <code>⋯ → Fields</code> (<code>⇧⌘F</code>) and click <b>Formula</b> under <i>All Fields</i>.</li>
+    <li>Give the field a name (such as <i>Gain</i> or <i>Total</i>).</li>
+    <li>Click the field pills below the editor—or type field names in curly braces—using <code>+</code>, <code>-</code>, <code>*</code>, or <code>/</code>:
+      <ul>
+        <li><code>{Market Value} - {Paid}</code></li>
+        <li><code>ROUND({Price} * 1.0825, 2)</code></li>
+        <li><code>{Logged Hours} * {Client.Hourly Rate}</code> (reads across a linked Document field)</li>
+        <li><code>MONTHLY_COST({Amount}, {Cycle})</code> (normalizes weekly, monthly, or yearly bills)</li>
+      </ul>
+    </li>
+    <li>Pick a <b>Display Format</b> (such as <i>USD</i> or <i>Integer</i>), check the live <b>Preview</b> row, and click <b>Save</b>.</li>
+  </ol>
+</section>
+
+  </div>
+</article>
+
+<article id="formulas-text-dates" class="cd-topic">
+  <h2 class="cd-page-title">Join text & calculate dates</h2>
+  <div class="cd-body">
+
+<section>
+  <p>Formulas can also combine text fields, count days until a deadline, or choose labels with <code>IF()</code>:</p>
+</section>
+<section class="cd-block">
+  <ul>
+    <li><b>Join text values:</b> <code>CONCAT({First Name}, " ", {Last Name})</code> or <code>CONCAT({Title}, " (", {Year}, ")")</code></li>
+    <li><b>Join items in a Group or Set:</b> <code>JOIN_ITEMS({Ingredients}, ", ")</code></li>
+    <li><b>Next billing renewal date:</b> <code>NEXT_RENEWAL({Start Date}, {Cycle})</code></li>
+    <li><b>Days left on a warranty:</b> <code>DAYS_UNTIL({Warranty Expires})</code></li>
+    <li><b>Conditional label:</b> <code>IF({Rating} &gt;= 4, "Favorite", "Standard")</code></li>
+  </ul>
+</section>
+
+  </div>
+</article>
+
+<article id="spreadsheets-backups" class="cd-topic">
+  <h2 class="cd-page-title">Excel, Numbers & backups</h2>
+  <div class="cd-body">
+
+<section class="cd-block">
+  <h3>Two-way copy &amp; paste with Numbers and Excel</h3>
+  <ol>
+    <li>Open a collection and press <code>⇧⌘C</code> to copy its rows (including each document’s 6-character <code>Short ID</code>).</li>
+    <li>Paste into Apple Numbers, Excel, or Google Sheets to edit cells in bulk or add new rows.</li>
+    <li>Copy the table in your spreadsheet and press <code>⌥⌘V</code> back in Curio. Rows matching an existing <code>Short ID</code> or <code>Title</code> update in place without creating duplicates.</li>
+  </ol>
+</section>
+<section class="cd-block">
+  <h3>Export files &amp; encrypted backups</h3>
+  <ul>
+    <li><b>Export collection (<code>⇧⌘E</code>):</b> Save any collection as a CSV, TSV, Markdown table, or JSON file.</li>
+    <li><b>Full workspace backup (<code>.curioarchive</code>):</b> Go to <b>Settings → Spreadsheets, Import &amp; Export → Back Up…</b> to export your entire workspace—including pictures—encrypted with your key or passphrase. Open the file on Mac or iOS to restore.</li>
+  </ul>
+</section>
+
+  </div>
+</article>
+
+<article id="device-sync" class="cd-topic">
+  <h2 class="cd-page-title">Device sync</h2>
+  <div class="cd-body">
+
+<section>
+  <p>Curio syncs your workspace across Mac, iPhone, and iPad without asking you to create an account. Your devices pair face-to-face using a QR code and encrypt every change before it leaves your device.</p>
+</section>
+<section class="cd-block">
+  <h3>Pair two devices</h3>
+  <ol>
+    <li>On Device 1, open <b>Settings → Privacy &amp; Security → Linked Devices &amp; QR Sync</b> (Mac) or the <b>Sync</b> tab (iPhone/iPad) and click <b>Show Pairing Code</b>.</li>
+    <li>On Device 2, open <b>Sync → Scan QR Code</b>, scan the code, and confirm the 6-digit code shown on both screens.</li>
+    <li>Turn on the sync method you prefer:
+      <ul>
+        <li><b>Encrypted iCloud Relay:</b> Syncs automatically in the background over Wi-Fi and cellular using your private iCloud container (requires Offline Mode off).</li>
+        <li><b>Local Wi-Fi / Hotspot P2P:</b> Syncs directly between nearby devices on the same Wi-Fi network or Personal Hotspot with no cloud used (works with Offline Mode on).</li>
+        <li><b>Blind Mailbox Folder:</b> Syncs encrypted files through a local folder backed by Syncthing, Proton Drive, Dropbox, or a NAS (works with Offline Mode on).</li>
+      </ul>
+    </li>
+  </ol>
+</section>
+
+  </div>
+</article>
+
+<article id="widgets" class="cd-topic" data-aliases="widgets-watch">
+  <h2 class="cd-page-title">Widgets</h2>
+  <div class="cd-body">
+
+<section class="cd-block">
+  <h3>Desktop &amp; Home Screen Widgets</h3>
+  <p>Add <b>Collection Summary</b>, <b>Chart Pulse</b>, <b>Gallery Slideshow</b>, or <b>Pinned Items</b> widgets on Mac, iPhone, and iPad, plus quick-add controls in Control Center. Locked collections automatically hide their data from widgets.</p>
+</section>
+
+  </div>
+</article>
+
+<article id="privacy-controls" class="cd-topic">
+  <h2 class="cd-page-title">Privacy &amp; security controls</h2>
+  <div class="cd-body">
+<section>
+  <p>Curio stores your database locally inside its sandboxed app folder and gives you granular controls in <b>Settings → Privacy &amp; Security</b> and per-collection settings.</p>
+</section>
+<section class="cd-block">
+  <h3>Offline Mode &amp; network inspection</h3>
+  <ul>
+    <li><b>Offline Mode (ON by default):</b> Blocks all outbound internet connections at launch. Curio only connects to the internet if you turn Offline Mode off to use online Catalog Auto-Fill, Web Image Search, or Encrypted iCloud Relay.</li>
+    <li><b>Outbound Network Activity log:</b> Records every HTTPS request made during the current session in memory so you can inspect the exact endpoints contacted in <i>Settings → Privacy &amp; Security → Outbound Network Activity</i>.</li>
+  </ul>
+</section>
+<section class="cd-block">
+  <h3>On-disk encryption &amp; key modes</h3>
+  <ul>
+    <li><b>Locked collections (<a href="#locked-collections">Protect with password / Touch ID</a>):</b> Encrypts every field value row in SQLite using <code>AES-256-GCM</code> bound to that collection and field ID, purges all search-index tokens for that collection from SQLite FTS5, and encrypts attached images on disk as <code>.cenc</code> files.</li>
+    <li><b>28-Character Decryption Key vs. RAM-Only Passphrase:</b> Store your 256-bit key in your device’s hardware-backed <code>ThisDeviceOnly</code> Keychain for daily Touch ID / Face ID unlocking, or switch to a RAM-only passphrase (600,000-round <code>PBKDF2-HMAC-SHA256</code>) that wipes the key from memory immediately on lock (<code>⌃⌘L</code>) or quit.</li>
+    <li><b><a href="#field-password">Encrypted Password</a> fields:</b> Encrypts individual secret fields inside unlocked collections, hides them from search and Apple Shortcuts, omits them from unauthenticated CSV exports, and clears copied secrets from your clipboard after 30 seconds.</li>
+    <li><b>Secure SQLite deletion:</b> Enables <code>PRAGMA secure_delete = ON</code> so deleted records and cleared search tokens are overwritten with zeros on disk.</li>
+  </ul>
+</section>
+<section class="cd-block">
+  <h3>Sync isolation, media hygiene &amp; automation boundaries</h3>
+  <ul>
+    <li><b>Keep on this device only:</b> Marks a collection <code>localOnly</code> so its schema, documents, and pictures are excluded from all sync queues.</li>
+    <li><b>QR pairing verification &amp; revocation:</b> Paired devices verify a 6-digit code during pairing (plus a 60-digit Safety Number in Device Details). Unlinking a lost device rotates your sync encryption keys immediately.</li>
+    <li><b>Automatic EXIF &amp; GPS stripping:</b> Every imported photo has location coordinates and camera metadata removed before being saved to disk.</li>
+    <li><b>Shortcuts &amp; URL controls:</b> Set each collection to <i>Allowed</i>, <i>Require Touch ID</i>, or <i>Hidden from Shortcuts</i>; hide real collection names behind opaque <code>CUR-XXXX</code> blind aliases; inspect the RAM-only Shortcuts Activity log; or disable external <code>curio://</code> URL handling globally.</li>
+  </ul>
+</section>
+  </div>
+</article>
+
+<article id="locked-collections" class="cd-topic">
+  <h2 class="cd-page-title">Locked collections</h2>
+  <div class="cd-body">
+
+<section>
+  <p>To lock a sensitive collection with Touch ID, Face ID, or a passphrase, open <code>⋯ → Edit → Edit Collection</code> and turn on <b>Protect with password / Touch ID</b>. Press <code>⌃⌘L</code> anytime to lock all protected collections immediately.</p>
+  <p>While locked, every field value and attached picture in that collection is encrypted on disk and removed from search results.</p>
+</section>
+<section class="cd-blocks">
+  <div class="cd-block">
+    <h3>28-Character Decryption Key</h3>
+    <p>Default mode. Saves your key in your device’s hardware Keychain so you can unlock quickly with Touch ID or Face ID, and gives you a 28-character recovery key to store safely offline.</p>
+  </div>
+  <div class="cd-block">
+    <h3>RAM-Only Passphrase</h3>
+    <p>Optional maximum-isolation mode in <i>Settings → Privacy &amp; Security</i>. Keeps your passphrase-derived key strictly in memory while unlocked and saves no key in Keychain.</p>
+  </div>
+</section>
+
+  </div>
+</article>
+
+<article id="shortcuts-guide" class="cd-topic">
+  <h2 class="cd-page-title">Apple Shortcuts</h2>
+  <div class="cd-body">
+
+<section>
+  <p>Curio provides 12 actions in Apple Shortcuts and Siri on Mac, iPhone, and iPad to add, update, find, auto-fill, summarize, and export records.</p>
+</section>
+<section class="cd-block">
+  <h3>Get started with Shortcuts</h3>
+  <ol>
+    <li>Open <b>Settings → Siri &amp; Apple Shortcuts</b> and turn on <b>Allow Apple Shortcuts &amp; Siri</b>.</li>
+    <li>Set each collection’s access policy to <i>Allowed</i>, <i>Require Touch ID</i>, or <i>Hidden from Shortcuts</i>.</li>
+    <li>Click <b>Add</b> next to any of the 12 actions to install a ready-to-run starter workflow in Apple Shortcuts.</li>
+  </ol>
+  <p>For multi-field <code>Key = Value</code> and JSON input examples or <code>curio://</code> links, see <a href="../docs/index.html#shortcuts">Apple Shortcuts in Documentation</a>.</p>
+</section>
+
+  </div>
+</article>
+        <nav id="cd-topic-pager" class="cd-pager" aria-label="Topic pagination"></nav>
+      </main>
+    </div>
+  </div>
+
+  <div id="cd-mobile-drawer" class="cd-drawer" aria-label="Mobile navigation">
+    <div class="cd-drawer-overlay"></div>
+    <div class="cd-drawer-panel">
+      <div class="cd-drawer-top">
+        <button class="cd-drawer-close" type="button" data-cd-close-drawer aria-label="Close menu">✕</button>
+      </div>
+      <div class="cd-drawer-site-links">
+        <a class="cd-menu-item" href="../index.html#use-cases">Use Cases</a>
+        <a class="cd-menu-item" href="../security.html">Privacy &amp; Security</a>
+        <a class="cd-menu-item" href="../pricing.html">Pricing</a>
+        <a class="cd-menu-item is-active" href="index.html">Learn</a>
+        <a class="cd-menu-item" href="../docs/index.html">Documentation</a>
+        <a class="cd-menu-item" href="../download.html">Download</a>
+      </div>
+      <div class="cd-sidebar-filter-wrap">
+        <input class="cd-sidebar-filter" type="search" data-cd-filter placeholder="Filter topics…" aria-label="Filter guide topics">
+      </div>
+      <nav class="cd-menu" aria-label="Learn Topics">
+<div data-cd-group>
+<ul>
+<li><a class="cd-menu-item is-active" href="#get-started">Get started</a></li>
+<li><a class="cd-menu-item" href="#first-collection">First collection</a></li>
+<li><a class="cd-menu-item" href="#workspace">App layout</a></li>
+<li><a class="cd-menu-item" href="#blueprints">Example setups</a></li>
+<li><a class="cd-menu-item" href="#faq">FAQ</a></li>
+<li><a class="cd-menu-item" href="#common-issues">Common issues</a></li>
+</ul></div>
+<div data-cd-group>
+<div class="cd-menu-sep"></div>
+<div class="cd-menu-title">Collections</div>
+<ul>
+<li><a class="cd-menu-item" href="#add-collection">Add collection</a></li>
+<li><a class="cd-menu-item" href="#subcollections">Add sub-collection</a></li>
+<li><a class="cd-menu-item" href="#edit-collection">Edit or move collection</a></li>
+<li><a class="cd-menu-item" href="#delete-collection">Delete collection</a></li>
+<li><a class="cd-menu-item" href="#import-csv">Import CSV file</a></li>
+</ul></div>
+<div data-cd-group>
+<div class="cd-menu-sep"></div>
+<div class="cd-menu-title">Fields</div>
+<ul>
+<li><a class="cd-menu-item" href="#managing-fields">Add, edit & delete field</a></li>
+<li><a class="cd-menu-item" href="#field-options">Field options</a></li>
+<li><a class="cd-menu-item" href="#conditional-fields">Conditional visibility</a></li>
+<li>
+<button type="button" class="cd-menu-expand" data-cd-expand="fields-list" aria-expanded="false"><span class="cd-menu-chevron"><svg width="8" height="12" viewBox="0 0 8 12" fill="none" aria-hidden="true"><path d="M1.5 1.5L6 6L1.5 10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Fields list</span></button>
+<ul class="cd-submenu" data-cd-submenu="fields-list">
+<li><a class="cd-menu-item" href="#field-text">Text</a></li>
+<li><a class="cd-menu-item" href="#field-long-text">Rich / Long Text</a></li>
+<li><a class="cd-menu-item" href="#field-code-block">Code Block</a></li>
+<li><a class="cd-menu-item" href="#field-integer">Integer Number</a></li>
+<li><a class="cd-menu-item" href="#field-decimal">Decimal Number</a></li>
+<li><a class="cd-menu-item" href="#field-currency">Currency</a></li>
+<li><a class="cd-menu-item" href="#field-checkbox">Checkbox</a></li>
+<li><a class="cd-menu-item" href="#field-rating">Rating</a></li>
+<li><a class="cd-menu-item" href="#field-date">Date</a></li>
+<li><a class="cd-menu-item" href="#field-duration">Duration / Time Unit</a></li>
+<li><a class="cd-menu-item" href="#field-single-select">Single-Select</a></li>
+<li><a class="cd-menu-item" href="#field-multi-select">Multi-Select</a></li>
+<li><a class="cd-menu-item" href="#field-url">URL / Link</a></li>
+<li><a class="cd-menu-item" href="#field-email">Email</a></li>
+<li><a class="cd-menu-item" href="#field-phone">Phone</a></li>
+<li><a class="cd-menu-item" href="#field-color">Color Swatch</a></li>
+<li><a class="cd-menu-item" href="#field-image">Image</a></li>
+<li><a class="cd-menu-item" href="#field-password">Encrypted Password</a></li>
+<li><a class="cd-menu-item" href="#field-document">Document</a></li>
+<li><a class="cd-menu-item" href="#field-documents">Documents</a></li>
+<li><a class="cd-menu-item" href="#field-inverse">Inverse Relationship</a></li>
+<li><a class="cd-menu-item" href="#field-group">Group</a></li>
+<li><a class="cd-menu-item" href="#field-formula">Formula</a></li>
+<li><a class="cd-menu-item" href="#field-summary">Summary</a></li>
+</ul></li>
+</ul></div>
+<div data-cd-group>
+<div class="cd-menu-sep"></div>
+<div class="cd-menu-title">Lists</div>
+<ul>
+<li><a class="cd-menu-item" href="#shared-lists">Introduction</a></li>
+<li><a class="cd-menu-item" href="#create-list">Create list</a></li>
+</ul></div>
+<div data-cd-group>
+<div class="cd-menu-sep"></div>
+<div class="cd-menu-title">Documents</div>
+<ul>
+<li><a class="cd-menu-item" href="#documents">Add, edit & pin</a></li>
+<li><a class="cd-menu-item" href="#document-appearance">Document appearance</a></li>
+<li><a class="cd-menu-item" href="#search-documents">Search documents</a></li>
+<li><a class="cd-menu-item" href="#catalog-autofill">Catalog auto-fill</a></li>
+<li><a class="cd-menu-item" href="#web-clips">Web clips</a></li>
+</ul></div>
+<div data-cd-group>
+<div class="cd-menu-sep"></div>
+<div class="cd-menu-title">Views</div>
+<ul>
+<li><a class="cd-menu-item" href="#views-charts">Introduction</a></li>
+<li><a class="cd-menu-item" href="#saved-views">Add saved view</a></li>
+<li><a class="cd-menu-item" href="#charts">Charts</a></li>
+</ul></div>
+<div data-cd-group>
+<div class="cd-menu-sep"></div>
+<div class="cd-menu-title">Summary</div>
+<ul>
+<li><a class="cd-menu-item" href="#summaries">Introduction</a></li>
+<li><a class="cd-menu-item" href="#summary-totals">Total sum & filtered results</a></li>
+</ul></div>
+<div data-cd-group>
+<div class="cd-menu-sep"></div>
+<div class="cd-menu-title">Formulas</div>
+<ul>
+<li><a class="cd-menu-item" href="#formulas-intro">Introduction</a></li>
+<li><a class="cd-menu-item" href="#formulas-math">Add, subtract & multiply</a></li>
+<li><a class="cd-menu-item" href="#formulas-text-dates">Join text & dates</a></li>
+</ul></div>
+<div data-cd-group>
+<div class="cd-menu-sep"></div>
+<div class="cd-menu-title">Sync & Security</div>
+<ul>
+<li><a class="cd-menu-item" href="#spreadsheets-backups">Excel, Numbers & backups</a></li>
+<li><a class="cd-menu-item" href="#device-sync">Device sync</a></li>
+<li><a class="cd-menu-item" href="#widgets">Widgets</a></li>
+<li><a class="cd-menu-item" href="#privacy-controls">Privacy &amp; security controls</a></li>
+<li><a class="cd-menu-item" href="#locked-collections">Locked collections</a></li>
+<li><a class="cd-menu-item" href="#shortcuts-guide">Apple Shortcuts</a></li>
+</ul></div>
+</nav>
+    </div>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

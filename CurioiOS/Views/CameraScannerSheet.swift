@@ -1,35 +1,35 @@
 import AVFoundation
-import CoreImage.CIFilterBuiltins
+import CurioCore
+import QuartzCore
 import SwiftUI
 import UIKit
 import Vision
 import VisionKit
 
-public extension Color {
-    init(hex: String) {
-        let cleaned = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
-        var int: UInt64 = 0
-        Scanner(string: cleaned).scanHexInt64(&int)
-        let r, g, b: UInt64
-        switch cleaned.count {
-        case 3:
-            (r, g, b) = ((int >> 8) * 17, (int >> 4 & 0xF) * 17, (int & 0xF) * 17)
-        case 6:
-            (r, g, b) = (int >> 16, int >> 8 & 0xFF, int & 0xFF)
-        default:
-            (r, g, b) = (0, 122, 255)
-        }
-        self.init(
-            .sRGB,
-            red: Double(r) / 255.0,
-            green: Double(g) / 255.0,
-            blue: Double(b) / 255.0,
-            opacity: 1.0
-        )
+/// Standard-capitalization section header (never ALL CAPS) matching Mac `CurioSectionHeader`.
+public struct MobileSharePayload: Identifiable {
+    public let id = UUID()
+    public let items: [Any]
+
+    public init(items: [Any]) {
+        self.items = items
     }
 }
 
-/// Standard-capitalization section header (never ALL CAPS) matching Mac `CurioSectionHeader`.
+public struct MobileActivityShareSheet: UIViewControllerRepresentable {
+    public let payload: MobileSharePayload
+
+    public init(payload: MobileSharePayload) {
+        self.payload = payload
+    }
+
+    public func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: payload.items, applicationActivities: nil)
+    }
+
+    public func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
+}
+
 public struct CurioMobileSectionHeader: View {
     public let title: String
 
@@ -45,11 +45,482 @@ public struct CurioMobileSectionHeader: View {
     }
 }
 
+/// Apple Files–style collapsible section header with smooth animated chevron (`chevron.forward` -> `90°`) and pointer/Pencil hover.
+public struct CurioMobileCollapsibleSectionHeader: View {
+    public let title: String
+    @Binding public var isExpanded: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    public init(_ title: String, isExpanded: Binding<Bool>) {
+        self.title = title
+        self._isExpanded = isExpanded
+    }
+
+    public var body: some View {
+        Button {
+            CurioMobileAppleMotion.performSection(reduceMotion: reduceMotion) {
+                isExpanded.toggle()
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.forward")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Color.accentColor)
+                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
+            }
+            .padding(.vertical, 2)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .hoverEffect(.highlight)
+        .textCase(nil)
+        .accessibilityLabel(title)
+        .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
+    }
+}
+
+// MARK: - Apple Files–Style Motion, Toolbar Icons, Disclosure Chevrons & Pencil/Pointer Hover Styles
+
+public enum CurioMobileAppleMotion {
+    /// Swift, zero-overshoot transition (`160ms`) matching folder & document switches in Apple's Files app.
+    public static let selectionSpring = Animation.snappy(duration: 0.16, extraBounce: 0)
+    /// Crisp section disclosure spring (`200ms`) for collapsible sidebar sections.
+    public static let sectionSpring = Animation.snappy(duration: 0.20, extraBounce: 0)
+    /// Immediate press feedback (`130ms`) for tactile buttons, rows, and cards.
+    public static let pressSpring = Animation.spring(duration: 0.13, bounce: 0.0)
+    /// Seamless pointer and Apple Pencil hover illumination (`130ms`).
+    public static let hoverAnimation = Animation.easeOut(duration: 0.13)
+    /// Featherlight crossfade (`190ms`) when moving across top-level tabs and Search.
+    public static let tabFadeAnimation = Animation.easeInOut(duration: 0.19)
+
+    @MainActor
+    public static func performSelection(
+        reduceMotion: Bool = UIAccessibility.isReduceMotionEnabled,
+        _ updates: () -> Void
+    ) {
+        withAnimation(reduceMotion ? .easeOut(duration: 0.10) : selectionSpring, updates)
+    }
+
+    @MainActor
+    public static func performSection(
+        reduceMotion: Bool = UIAccessibility.isReduceMotionEnabled,
+        _ updates: () -> Void
+    ) {
+        withAnimation(reduceMotion ? .easeOut(duration: 0.12) : sectionSpring, updates)
+    }
+}
+
+// MARK: - Native UITabBarController Content Crossfade Bridge (Zero Delegate Override, Preserves Liquid Glass Tab Bar)
+
+@MainActor
+private enum CurioTabTransitionRegistry {
+    private static let lastTabByController = NSMapTable<UITabBarController, NSNumber>.weakToStrongObjects()
+
+    static func recordAndShouldCrossfade(tab: Int, on controller: UITabBarController) -> Bool {
+        let previous = lastTabByController.object(forKey: controller)?.intValue
+        lastTabByController.setObject(NSNumber(value: tab), forKey: controller)
+        guard let previous else { return false }
+        return previous != tab
+    }
+}
+
+private final class CurioTabCrossfadeProbeViewController: UIViewController {
+    var tabValue: Int = 0
+    var selectedTab: Int = 0
+
+    private final class ProbePassThroughView: UIView {
+        var onWindowAttached: (() -> Void)?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if window != nil {
+                onWindowAttached?()
+            }
+        }
+    }
+
+    override func loadView() {
+        let v = ProbePassThroughView(frame: .zero)
+        v.isUserInteractionEnabled = false
+        v.accessibilityElementsHidden = true
+        v.backgroundColor = .clear
+        v.onWindowAttached = { [weak self] in
+            self?.triggerCrossfadeIfBecomingActive()
+        }
+        self.view = v
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        triggerCrossfadeIfBecomingActive()
+    }
+
+    override func didMove(toParent parent: UIViewController?) {
+        super.didMove(toParent: parent)
+        if parent != nil {
+            triggerCrossfadeIfBecomingActive()
+        }
+    }
+
+    func triggerCrossfadeIfBecomingActive() {
+        guard selectedTab == tabValue,
+              let tbc = self.tabBarController,
+              CurioTabTransitionRegistry.recordAndShouldCrossfade(tab: selectedTab, on: tbc) else {
+            return
+        }
+
+        var target: UIView = tbc.selectedViewController?.view ?? self.view
+        while let parent = target.superview,
+              parent !== tbc.view,
+              !tbc.tabBar.isDescendant(of: parent) {
+            target = parent
+        }
+        guard target.window != nil else { return }
+
+        let transition = CATransition()
+        transition.type = .fade
+        transition.duration = UIAccessibility.isReduceMotionEnabled ? 0.12 : 0.19
+        transition.timingFunction = CAMediaTimingFunction(controlPoints: 0.25, 0.1, 0.25, 1.0)
+        transition.isRemovedOnCompletion = true
+        target.layer.add(transition, forKey: kCATransition)
+    }
+}
+
+private struct CurioTabCrossfadeProbeRepresentable: UIViewControllerRepresentable {
+    let tabValue: Int
+    let selectedTab: Int
+
+    func makeUIViewController(context: Context) -> CurioTabCrossfadeProbeViewController {
+        let vc = CurioTabCrossfadeProbeViewController()
+        vc.tabValue = tabValue
+        vc.selectedTab = selectedTab
+        return vc
+    }
+
+    func updateUIViewController(_ uiViewController: CurioTabCrossfadeProbeViewController, context: Context) {
+        uiViewController.tabValue = tabValue
+        uiViewController.selectedTab = selectedTab
+        uiViewController.triggerCrossfadeIfBecomingActive()
+    }
+}
+
+public extension View {
+    /// Smoothly cross-dissolves tab page contents (including transitioning to/from Search) without touching `UITabBar` or its delegate.
+    func curioSmoothTabCrossfade(tabValue: Int, selectedTab: Int) -> some View {
+        self.background(
+            CurioTabCrossfadeProbeRepresentable(tabValue: tabValue, selectedTab: selectedTab)
+                .frame(width: 0, height: 0)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        )
+    }
+}
+
+/// Uniform Apple toolbar SF Symbol matching the native iOS/iPadOS navigation bar & sidebar toggle (`sidebar.left`) symbol configuration.
+public struct CurioAppleToolbarIcon: View {
+    public let systemName: String
+    public var weight: Font.Weight? = nil
+
+    public init(_ systemName: String, weight: Font.Weight? = nil) {
+        self.systemName = systemName
+        self.weight = weight
+    }
+
+    public var body: some View {
+        Image(systemName: systemName)
+            .fontWeight(weight)
+    }
+}
+
+/// Floating Liquid Glass icon-only mode switcher (`Collections`, `Sync`, `Settings`) for the iPad sidebar.
+public struct PadFloatingSidebarModeSwitcher: View {
+    @Binding public var selectedTab: Int
+    public let hasLinkedPeers: Bool
+    public let onSelectCollections: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var activePillNamespace
+
+    public init(
+        selectedTab: Binding<Int>,
+        hasLinkedPeers: Bool,
+        onSelectCollections: @escaping () -> Void
+    ) {
+        self._selectedTab = selectedTab
+        self.hasLinkedPeers = hasLinkedPeers
+        self.onSelectCollections = onSelectCollections
+    }
+
+    private var activeSlot: Int {
+        switch selectedTab {
+        case 2: return 2
+        case 3: return 3
+        default: return 0
+        }
+    }
+
+    public var body: some View {
+        let items: [(slot: Int, symbol: String, label: String, showsDot: Bool)] = [
+            (0, "folder", "Collections", false),
+            (2, "arrow.triangle.2.circlepath", "Sync", hasLinkedPeers),
+            (3, "gearshape", "Settings", false)
+        ]
+
+        let pillRow = HStack(spacing: 4) {
+            ForEach(items, id: \.slot) { item in
+                let isSelected = (activeSlot == item.slot)
+                Button {
+                    CurioMobileAppleMotion.performSelection(reduceMotion: reduceMotion) {
+                        if item.slot == 0 {
+                            onSelectCollections()
+                        } else {
+                            selectedTab = item.slot
+                        }
+                    }
+                } label: {
+                    ZStack {
+                        if isSelected {
+                            Capsule()
+                                .fill(Color.accentColor.opacity(colorScheme == .dark ? 0.24 : 0.14))
+                                .matchedGeometryEffect(id: "padSidebarModeActivePill", in: activePillNamespace)
+                        }
+
+                        Image(systemName: item.symbol)
+                            .font(.body)
+                            .imageScale(.large)
+                            .foregroundStyle(isSelected ? Color.accentColor : .primary)
+                            .overlay(alignment: .topTrailing) {
+                                if item.showsDot {
+                                    Circle()
+                                        .fill(Color(hex: "#34C759"))
+                                        .frame(width: 6, height: 6)
+                                        .offset(x: 4, y: -2)
+                                }
+                            }
+                    }
+                    .frame(width: 52, height: 36)
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .hoverEffect(.highlight)
+                .accessibilityIdentifier(item.label)
+                .accessibilityLabel(item.label)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .padding(4)
+
+        HStack {
+            Spacer(minLength: 0)
+            if #available(iOS 26.0, *) {
+                pillRow
+                    .glassEffect(.regular.interactive(), in: Capsule())
+            } else {
+                pillRow
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .overlay(
+                        Capsule()
+                            .strokeBorder(
+                                Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.08),
+                                lineWidth: 0.75
+                            )
+                    )
+                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.24 : 0.08), radius: 12, y: 4)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 4)
+        .padding(.bottom, 10)
+    }
+}
+
+/// Subtle, crisp trailing disclosure chevron (`>`) matching Apple's Files app list and column rows.
+public struct CurioAppleDisclosureChevron: View {
+    public var isSelected: Bool = false
+
+    public init(isSelected: Bool = false) {
+        self.isSelected = isSelected
+    }
+
+    public var body: some View {
+        Image(systemName: "chevron.forward")
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(isSelected ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(.tertiary))
+            .accessibilityHidden(true)
+    }
+}
+
+/// Swift tactile press + seamless Apple Pencil / trackpad pointer hover style for list & sidebar rows.
+public struct CurioMobileInteractiveRowButtonStyle: ButtonStyle {
+    public var cornerRadius: CGFloat
+    public var showsHoverFill: Bool
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered: Bool = false
+
+    public init(cornerRadius: CGFloat = 10, showsHoverFill: Bool = true) {
+        self.cornerRadius = cornerRadius
+        self.showsHoverFill = showsHoverFill
+    }
+
+    public func makeBody(configuration: Configuration) -> some View {
+        let isDark = colorScheme == .dark
+        let overlayOpacity: Double = {
+            if configuration.isPressed {
+                return isDark ? 0.10 : 0.065
+            }
+            if showsHoverFill && isHovered {
+                return isDark ? 0.055 : 0.035
+            }
+            return 0
+        }()
+
+        configuration.label
+            .contentShape(Rectangle())
+            .background {
+                if overlayOpacity > 0 {
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .fill(Color.primary.opacity(overlayOpacity))
+                }
+            }
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.99 : 1.0)
+            .animation(
+                reduceMotion ? .linear(duration: 0.07) : CurioMobileAppleMotion.pressSpring,
+                value: configuration.isPressed
+            )
+            .animation(CurioMobileAppleMotion.hoverAnimation, value: isHovered)
+            .onHover { hovering in
+                isHovered = hovering
+            }
+            .hoverEffect(.highlight)
+    }
+}
+
+/// Swift tactile press + seamless Apple Pencil / trackpad pointer hover style for Gallery and Kanban cards.
+public struct CurioMobileInteractiveCardButtonStyle: ButtonStyle {
+    public var cornerRadius: CGFloat
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered: Bool = false
+
+    public init(cornerRadius: CGFloat = 14) {
+        self.cornerRadius = cornerRadius
+    }
+
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .brightness(isHovered && !configuration.isPressed ? 0.018 : 0)
+            .scaleEffect(
+                !reduceMotion
+                    ? (configuration.isPressed ? 0.982 : (isHovered ? 1.006 : 1.0))
+                    : 1.0
+            )
+            .animation(
+                reduceMotion ? .linear(duration: 0.07) : CurioMobileAppleMotion.pressSpring,
+                value: configuration.isPressed
+            )
+            .animation(CurioMobileAppleMotion.hoverAnimation, value: isHovered)
+            .onHover { hovering in
+                isHovered = hovering
+            }
+            .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .hoverEffect(.highlight)
+    }
+}
+
+/// Renders each `Show in list` field on its own individual line beneath a document's title (never dot-concatenated).
+public struct CurioMobileDocumentListDetailLinesView: View {
+    @Bindable var store: MobileWorkspaceStore
+    public let document: DocumentRecord
+    public let collection: CollectionSchema
+    public let fields: [FieldDefinition]
+    public var showCollectionSubtitle: Bool = false
+
+    public init(
+        store: MobileWorkspaceStore,
+        document: DocumentRecord,
+        collection: CollectionSchema,
+        fields: [FieldDefinition],
+        showCollectionSubtitle: Bool = false
+    ) {
+        self.store = store
+        self.document = document
+        self.collection = collection
+        self.fields = fields
+        self.showCollectionSubtitle = showCollectionSubtitle
+    }
+
+    private static func isRelatedDocField(_ field: FieldDefinition) -> Bool {
+        switch field.kind {
+        case .documentReference, .documents, .inverseRelationship:
+            return true
+        case .group:
+            return (field.configuration.groupItemKind ?? .text) == .documentReference
+        default:
+            return false
+        }
+    }
+
+    public var body: some View {
+        let visibleListFields = fields.filter {
+            store.coreStore.shouldDisplayFieldInList($0, on: document, collectionFields: fields)
+        }
+
+        if showCollectionSubtitle || !visibleListFields.isEmpty {
+            VStack(alignment: .leading, spacing: 2.5) {
+                if showCollectionSubtitle {
+                    Text(collection.name)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+
+                ForEach(visibleListFields) { field in
+                    let isEmpty = store.coreStore.isFieldValueEmpty(field, on: document)
+                    let rawVal = isEmpty ? "—" : store.displayString(for: field, on: document)
+                    let isLink = !isEmpty && Self.isRelatedDocField(field)
+                    let allowWrap = !isEmpty && (field.configuration.multipleLinesInList || isLink)
+
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        if field.configuration.showCaptionInList {
+                            Text("\(field.name):")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
+                        }
+
+                        if allowWrap {
+                            Text(rawVal)
+                                .font(.footnote)
+                                .foregroundStyle(isEmpty ? AnyShapeStyle(.tertiary) : (isLink ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary)))
+                                .lineLimit(3)
+                        } else {
+                            Text(rawVal)
+                                .font(.footnote)
+                                .foregroundStyle(isEmpty ? AnyShapeStyle(.tertiary) : (isLink ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary)))
+                                .curioSmoothFadeTruncation(fadeLength: 20)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// Crisp Apple System Settings rounded-square badge icon matching Mac `CurioSettingsBadgeIcon`.
 public struct CurioMobileBadgeIcon: View {
     public let systemName: String
     public let colorHex: String
     public var size: CGFloat = 29
+    @ScaledMetric(relativeTo: .body) private var scaleFactor: CGFloat = 1.0
 
     public init(systemName: String, colorHex: String, size: CGFloat = 29) {
         self.systemName = systemName
@@ -58,124 +529,20 @@ public struct CurioMobileBadgeIcon: View {
     }
 
     public var body: some View {
+        let scaledSize = size * min(1.4, max(0.9, scaleFactor))
         Image(systemName: systemName)
-            .font(.system(size: size * 0.48, weight: .semibold))
-            .foregroundStyle(.white)
-            .frame(width: size, height: size)
+            .font(.system(size: scaledSize * 0.48, weight: .semibold))
+            .foregroundStyle(Color.curioBadgeIconForeground(forHex: colorHex))
+            .frame(width: scaledSize, height: scaledSize)
             .background(
                 Color(hex: colorHex).gradient,
-                in: RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
+                in: RoundedRectangle(cornerRadius: scaledSize * 0.25, style: .continuous)
             )
             .accessibilityHidden(true)
     }
 }
 
 // MARK: - iOS / iPadOS Progressive Scroll Edge Fade & Crisp Boundary Bounce System
-
-private struct CurioMobileScrollGeometrySnapshot: Equatable, Sendable {
-    var offsetX: CGFloat = 0
-    var offsetY: CGFloat = 0
-    var contentWidth: CGFloat = 0
-    var contentHeight: CGFloat = 0
-    var containerWidth: CGFloat = 0
-    var containerHeight: CGFloat = 0
-    var rawTopScrolled: CGFloat = 0
-    var rawBottomRemaining: CGFloat = 0
-    var rawLeadingScrolled: CGFloat = 0
-    var rawTrailingRemaining: CGFloat = 0
-
-    private static func quantize(_ value: CGFloat) -> CGFloat {
-        (value * 2.0).rounded() / 2.0
-    }
-
-    init() {}
-
-    init(from geo: ScrollGeometry) {
-        let topScrolled = geo.contentOffset.y + geo.contentInsets.top
-        let bottomRem = (geo.contentSize.height + geo.contentInsets.bottom) - (geo.contentOffset.y + geo.containerSize.height)
-        let leadScrolled = geo.contentOffset.x + geo.contentInsets.leading
-        let trailRem = (geo.contentSize.width + geo.contentInsets.trailing) - (geo.contentOffset.x + geo.containerSize.width)
-
-        self.offsetX = Self.quantize(geo.contentOffset.x)
-        self.offsetY = Self.quantize(geo.contentOffset.y)
-        self.contentWidth = Self.quantize(geo.contentSize.width)
-        self.contentHeight = Self.quantize(geo.contentSize.height)
-        self.containerWidth = Self.quantize(geo.containerSize.width)
-        self.containerHeight = Self.quantize(geo.containerSize.height)
-        self.rawTopScrolled = Self.quantize(topScrolled)
-        self.rawBottomRemaining = Self.quantize(bottomRem)
-        self.rawLeadingScrolled = Self.quantize(leadScrolled)
-        self.rawTrailingRemaining = Self.quantize(trailRem)
-    }
-
-    var topProgress: CGFloat { min(1, max(0, rawTopScrolled / 22.0)) }
-    var bottomProgress: CGFloat { min(1, max(0, rawBottomRemaining / 22.0)) }
-    var leadingProgress: CGFloat { min(1, max(0, rawLeadingScrolled / 20.0)) }
-    var trailingProgress: CGFloat { min(1, max(0, rawTrailingRemaining / 20.0)) }
-}
-
-private struct CurioMobileElasticScrollBridge: UIViewRepresentable {
-    let axes: Axis.Set
-
-    final class ProbeUIView: UIView {
-        var axes: Axis.Set = .vertical
-        override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? { nil }
-
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            configureBackingScrollView()
-        }
-
-        override func layoutSubviews() {
-            super.layoutSubviews()
-            configureBackingScrollView()
-        }
-
-        func configureBackingScrollView() {
-            var cursor: UIView? = superview
-            var depth = 0
-            while let current = cursor, depth <= 5 {
-                if let sv = current as? UIScrollView {
-                    sv.bounces = true
-                    if axes.contains(.vertical) && !sv.alwaysBounceVertical {
-                        sv.alwaysBounceVertical = true
-                    }
-                    if axes.contains(.horizontal) && !sv.alwaysBounceHorizontal {
-                        sv.alwaysBounceHorizontal = true
-                    }
-                    sv.decelerationRate = .normal
-                    return
-                }
-                for sub in current.subviews {
-                    if let sv = sub as? UIScrollView {
-                        sv.bounces = true
-                        if axes.contains(.vertical) && !sv.alwaysBounceVertical {
-                            sv.alwaysBounceVertical = true
-                        }
-                        if axes.contains(.horizontal) && !sv.alwaysBounceHorizontal {
-                            sv.alwaysBounceHorizontal = true
-                        }
-                        return
-                    }
-                }
-                cursor = current.superview
-                depth += 1
-            }
-        }
-    }
-
-    func makeUIView(context: Context) -> ProbeUIView {
-        let v = ProbeUIView(frame: .zero)
-        v.isUserInteractionEnabled = false
-        v.axes = axes
-        return v
-    }
-
-    func updateUIView(_ uiView: ProbeUIView, context: Context) {
-        uiView.axes = axes
-        uiView.configureBackingScrollView()
-    }
-}
 
 /// Non-interactive UIKit `UIVisualEffectView` progressive edge blur masked by a cached 256-step cubic Hermite S-curve `CGImage`.
 /// Never wraps `ScrollView` / `List` / `Form` in `.mask`, preserving native 120Hz ProMotion scrolling and Retina text sharpness.
@@ -361,189 +728,30 @@ public struct CurioMobileProgressiveBlurView: UIViewRepresentable {
     }
 }
 
-private struct CurioMobileScrollEdgeOverlay: View {
-    let activeTop: CGFloat
-    let activeBottom: CGFloat
-    let activeLeading: CGFloat
-    let activeTrailing: CGFloat
-    let edgeBlurLength: CGFloat
+private struct CurioMobileHorizontalFadeState: Equatable {
+    var leadingRamp: CGFloat = 0
+    var trailingRamp: CGFloat = 0
+    var containerWidth: CGFloat = 0
 
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorScheme) private var colorScheme
+    static func make(from geo: ScrollGeometry, fadeLength: CGFloat) -> CurioMobileHorizontalFadeState {
+        let span = max(8, fadeLength)
+        let containerW = max(0, geo.containerSize.width)
+        let contentW = max(0, geo.contentSize.width)
+        let rawOffset = geo.contentOffset.x + geo.contentInsets.leading
+        let maxScroll = max(0, contentW - containerW)
+        let leadingScrolled = max(0, rawOffset)
+        let trailingRemaining = max(0, maxScroll - leadingScrolled)
 
-    private var surfaceTint: Color {
-        Color(.systemGroupedBackground)
-    }
-
-    private var verticalFeather: CGFloat {
-        max(24.0, min(36.0, edgeBlurLength))
-    }
-
-    private var horizontalFeather: CGFloat {
-        max(16.0, min(30.0, edgeBlurLength))
-    }
-
-    var body: some View {
-        GeometryReader { geo in
-            let w = max(1.0, geo.size.width)
-            let h = max(1.0, geo.size.height)
-            let safeTop = max(0.0, geo.safeAreaInsets.top)
-            let safeBottom = max(0.0, geo.safeAreaInsets.bottom)
-
-            ZStack {
-                if activeTop > 0.01, safeTop > 0 {
-                    topPocketStrip(width: w, safeTop: safeTop)
-                        .frame(maxHeight: .infinity, alignment: .top)
-                        .offset(y: -safeTop)
-                }
-
-                if activeBottom > 0.01, safeBottom > 0 {
-                    bottomPocketStrip(width: w, safeBottom: safeBottom)
-                        .frame(maxHeight: .infinity, alignment: .bottom)
-                        .offset(y: safeBottom)
-                }
-
-                if activeLeading > 0.01, !reduceTransparency {
-                    horizontalStrip(direction: .leading, height: h, progress: activeLeading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-
-                if activeTrailing > 0.01, !reduceTransparency {
-                    horizontalStrip(direction: .trailing, height: h, progress: activeTrailing)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                }
-            }
-            .frame(width: w, height: h)
+        func quantize(_ value: CGFloat) -> CGFloat {
+            let clamped = min(1, max(0, value))
+            return (clamped * 50).rounded() / 50
         }
-        .allowsHitTesting(false)
-    }
 
-    @ViewBuilder
-    private func topPocketStrip(width: CGFloat, safeTop: CGFloat) -> some View {
-        let feather = verticalFeather
-        let totalHeight = safeTop + feather
-        let solidRatio = totalHeight > 0 ? min(0.86, max(0.14, (safeTop - 2.0) / totalHeight)) : 0.16
-        let engageOpacity = Double(min(1.0, activeTop * 1.75))
-        let peakTint: Double = safeTop > 0 ? (colorScheme == .dark ? 0.80 : 0.78) : 0.66
-
-        if reduceTransparency {
-            if safeTop > 0 {
-                VStack(spacing: 0) {
-                    Rectangle()
-                        .fill(surfaceTint)
-                        .frame(height: safeTop)
-                    Rectangle()
-                        .fill(Color.primary.opacity(0.12))
-                        .frame(height: 0.5)
-                }
-                .frame(width: width)
-                .opacity(Double(min(1.0, activeTop * 2.4)))
-            }
-        } else {
-            ZStack(alignment: .top) {
-                CurioMobileProgressiveBlurView(
-                    direction: .top,
-                    solidFraction: solidRatio,
-                    blurStyle: .systemChromeMaterial
-                )
-
-                LinearGradient(
-                    stops: [
-                        .init(color: surfaceTint.opacity(peakTint), location: 0.0),
-                        .init(color: surfaceTint.opacity(peakTint * 0.92), location: solidRatio),
-                        .init(color: surfaceTint.opacity(peakTint * 0.62), location: solidRatio + (1.0 - solidRatio) * 0.28),
-                        .init(color: surfaceTint.opacity(peakTint * 0.30), location: solidRatio + (1.0 - solidRatio) * 0.58),
-                        .init(color: surfaceTint.opacity(peakTint * 0.08), location: solidRatio + (1.0 - solidRatio) * 0.84),
-                        .init(color: surfaceTint.opacity(0.0), location: 1.0)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            }
-            .frame(width: width, height: totalHeight)
-            .opacity(engageOpacity)
-        }
-    }
-
-    @ViewBuilder
-    private func bottomPocketStrip(width: CGFloat, safeBottom: CGFloat) -> some View {
-        let feather = verticalFeather
-        let totalHeight = safeBottom + feather
-        let solidRatio = totalHeight > 0 ? min(0.86, max(0.14, (safeBottom - 2.0) / totalHeight)) : 0.16
-        let featherSpan = 1.0 - solidRatio
-        let engageOpacity = Double(min(1.0, activeBottom * 1.75))
-        let peakTint: Double = safeBottom > 0 ? (colorScheme == .dark ? 0.78 : 0.76) : 0.64
-
-        if reduceTransparency {
-            if safeBottom > 0 {
-                VStack(spacing: 0) {
-                    Rectangle()
-                        .fill(Color.primary.opacity(0.12))
-                        .frame(height: 0.5)
-                    Rectangle()
-                        .fill(surfaceTint)
-                        .frame(height: safeBottom)
-                }
-                .frame(width: width)
-                .opacity(Double(min(1.0, activeBottom * 2.4)))
-            }
-        } else {
-            ZStack(alignment: .bottom) {
-                CurioMobileProgressiveBlurView(
-                    direction: .bottom,
-                    solidFraction: solidRatio,
-                    blurStyle: .systemChromeMaterial
-                )
-
-                LinearGradient(
-                    stops: [
-                        .init(color: surfaceTint.opacity(0.0), location: 0.0),
-                        .init(color: surfaceTint.opacity(peakTint * 0.08), location: featherSpan * 0.16),
-                        .init(color: surfaceTint.opacity(peakTint * 0.30), location: featherSpan * 0.42),
-                        .init(color: surfaceTint.opacity(peakTint * 0.62), location: featherSpan * 0.72),
-                        .init(color: surfaceTint.opacity(peakTint * 0.92), location: featherSpan),
-                        .init(color: surfaceTint.opacity(peakTint), location: 1.0)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            }
-            .frame(width: width, height: totalHeight)
-            .opacity(engageOpacity)
-        }
-    }
-
-    private func horizontalStrip(
-        direction: CurioMobileProgressiveBlurView.EdgeDirection,
-        height: CGFloat,
-        progress: CGFloat
-    ) -> some View {
-        let w = horizontalFeather
-        let isLeading = (direction == .leading)
-        return ZStack(alignment: isLeading ? .leading : .trailing) {
-            CurioMobileProgressiveBlurView(
-                direction: direction,
-                solidFraction: 0.12,
-                blurStyle: .systemThinMaterial
-            )
-            LinearGradient(
-                stops: isLeading
-                    ? [
-                        .init(color: surfaceTint.opacity(0.62), location: 0.0),
-                        .init(color: surfaceTint.opacity(0.24), location: 0.55),
-                        .init(color: surfaceTint.opacity(0.0), location: 1.0)
-                    ]
-                    : [
-                        .init(color: surfaceTint.opacity(0.0), location: 0.0),
-                        .init(color: surfaceTint.opacity(0.24), location: 0.45),
-                        .init(color: surfaceTint.opacity(0.62), location: 1.0)
-                    ],
-                startPoint: .leading,
-                endPoint: .trailing
-            )
-        }
-        .frame(width: w, height: height)
-        .opacity(Double(min(1.0, progress * 1.4)))
+        return CurioMobileHorizontalFadeState(
+            leadingRamp: quantize(leadingScrolled / span),
+            trailingRamp: quantize(trailingRemaining / span),
+            containerWidth: (containerW * 2).rounded() / 2
+        )
     }
 }
 
@@ -552,12 +760,7 @@ public struct CurioMobileFluidScrollModifier: ViewModifier {
     public let edges: Edge.Set
     public let edgeFadeLength: CGFloat
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    @State private var snapshot = CurioMobileScrollGeometrySnapshot()
-    @State private var boundaryBumpX: CGFloat = 0
-    @State private var boundaryBumpY: CGFloat = 0
-    @State private var lastHapticTime: TimeInterval = 0
+    @State private var horizontalFade = CurioMobileHorizontalFadeState()
 
     public init(axes: Axis.Set, edges: Edge.Set, edgeFadeLength: CGFloat) {
         self.axes = axes
@@ -565,95 +768,56 @@ public struct CurioMobileFluidScrollModifier: ViewModifier {
         self.edgeFadeLength = edgeFadeLength
     }
 
-    private var activeTop: CGFloat { edges.contains(.top) ? snapshot.topProgress : 0 }
-    private var activeBottom: CGFloat { edges.contains(.bottom) ? snapshot.bottomProgress : 0 }
-    private var activeLeading: CGFloat { edges.contains(.leading) ? snapshot.leadingProgress : 0 }
-    private var activeTrailing: CGFloat { edges.contains(.trailing) ? snapshot.trailingProgress : 0 }
-
     @ViewBuilder
     public func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
+        if axes == .horizontal {
             content
-                .scrollBounceBehavior(.always, axes: axes)
-                .curioMobileSoftScrollEdges(edges)
-                .background(CurioMobileElasticScrollBridge(axes: axes))
+                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+                .onScrollGeometryChange(for: CurioMobileHorizontalFadeState.self) { geo in
+                    CurioMobileHorizontalFadeState.make(from: geo, fadeLength: edgeFadeLength)
+                } action: { _, next in
+                    horizontalFade = next
+                }
+                .mask {
+                    horizontalEdgeFadeMask
+                }
         } else {
             content
-                .scrollBounceBehavior(.always, axes: axes)
-                .curioMobileSoftScrollEdges(edges)
-                .background(CurioMobileElasticScrollBridge(axes: axes))
-                .onScrollGeometryChange(for: CurioMobileScrollGeometrySnapshot.self) { geo in
-                    CurioMobileScrollGeometrySnapshot(from: geo)
-                } action: { oldVal, newVal in
-                    snapshot = newVal
-                    handleBoundaryArrival(from: oldVal, to: newVal)
-                }
-                .offset(x: boundaryBumpX, y: boundaryBumpY)
-                .overlay {
-                    CurioMobileScrollEdgeOverlay(
-                        activeTop: activeTop,
-                        activeBottom: activeBottom,
-                        activeLeading: activeLeading,
-                        activeTrailing: activeTrailing,
-                        edgeBlurLength: edgeFadeLength
-                    )
-                }
+                .scrollBounceBehavior(.basedOnSize, axes: axes)
+                .curioMobileSoftScrollEdges(edges.subtracting(.top))
         }
     }
 
-    private func handleBoundaryArrival(from oldVal: CurioMobileScrollGeometrySnapshot, to newVal: CurioMobileScrollGeometrySnapshot) {
-        guard oldVal.contentHeight > 0 || oldVal.contentWidth > 0,
-              abs(oldVal.contentHeight - newVal.contentHeight) < 1.0,
-              abs(oldVal.contentWidth - newVal.contentWidth) < 1.0 else {
-            return
-        }
+    @ViewBuilder
+    private var horizontalEdgeFadeMask: some View {
+        let width = horizontalFade.containerWidth
+        let lead = edges.contains(.leading) ? horizontalFade.leadingRamp : 0
+        let trail = edges.contains(.trailing) ? horizontalFade.trailingRamp : 0
 
-        if newVal.rawBottomRemaining < -1.5 || newVal.rawTopScrolled < -1.5 {
-            if boundaryBumpY != 0 { boundaryBumpY = 0 }
-        }
-        if newVal.rawTrailingRemaining < -1.5 || newVal.rawLeadingScrolled < -1.5 {
-            if boundaryBumpX != 0 { boundaryBumpX = 0 }
-        }
+        if width <= 1 || (lead <= 0.005 && trail <= 0.005) {
+            Color.black
+        } else {
+            let fadeFraction = min(0.24, max(0.03, edgeFadeLength / width))
+            let leadEnd = fadeFraction
+            let trailStart = max(leadEnd + 0.02, 1.0 - fadeFraction)
+            let leadEdgeAlpha = Double(1.0 - lead)
+            let leadMidAlpha = Double(1.0 - 0.55 * lead)
+            let trailMidAlpha = Double(1.0 - 0.55 * trail)
+            let trailEdgeAlpha = Double(1.0 - trail)
 
-        let now = ProcessInfo.processInfo.systemUptime
-
-        if axes.contains(.vertical) {
-            let dy = newVal.offsetY - oldVal.offsetY
-            let hitBottom = oldVal.rawBottomRemaining > 2.0 && newVal.rawBottomRemaining <= 0.5 && dy > 2.0
-            let hitTop = oldVal.rawTopScrolled > 2.0 && newVal.rawTopScrolled <= 0.5 && dy < -2.0
-            if hitBottom || hitTop {
-                fireSoftBoundaryTick(at: now)
-                if !reduceMotion && newVal.rawBottomRemaining >= -0.5 && newVal.rawTopScrolled >= -0.5 {
-                    let imp = min(4.5, max(2.0, abs(dy) * 0.24)) * (hitBottom ? -1 : 1)
-                    withAnimation(.interpolatingSpring(stiffness: 420, damping: 24)) { boundaryBumpY = imp }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.055) {
-                        withAnimation(.spring(response: 0.28, dampingFraction: 0.74)) { boundaryBumpY = 0 }
-                    }
-                }
-            }
+            LinearGradient(
+                stops: [
+                    .init(color: .black.opacity(leadEdgeAlpha), location: 0.0),
+                    .init(color: .black.opacity(leadMidAlpha), location: leadEnd * 0.45),
+                    .init(color: .black, location: leadEnd),
+                    .init(color: .black, location: trailStart),
+                    .init(color: .black.opacity(trailMidAlpha), location: trailStart + (1.0 - trailStart) * 0.55),
+                    .init(color: .black.opacity(trailEdgeAlpha), location: 1.0)
+                ],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
         }
-
-        if axes.contains(.horizontal) {
-            let dx = newVal.offsetX - oldVal.offsetX
-            let hitTrailing = oldVal.rawTrailingRemaining > 2.0 && newVal.rawTrailingRemaining <= 0.5 && dx > 2.0
-            let hitLeading = oldVal.rawLeadingScrolled > 2.0 && newVal.rawLeadingScrolled <= 0.5 && dx < -2.0
-            if hitTrailing || hitLeading {
-                fireSoftBoundaryTick(at: now)
-                if !reduceMotion && newVal.rawTrailingRemaining >= -0.5 && newVal.rawLeadingScrolled >= -0.5 {
-                    let imp = min(4.5, max(2.0, abs(dx) * 0.24)) * (hitTrailing ? -1 : 1)
-                    withAnimation(.interpolatingSpring(stiffness: 420, damping: 24)) { boundaryBumpX = imp }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.055) {
-                        withAnimation(.spring(response: 0.28, dampingFraction: 0.74)) { boundaryBumpX = 0 }
-                    }
-                }
-            }
-        }
-    }
-
-    private func fireSoftBoundaryTick(at uptime: TimeInterval) {
-        guard uptime - lastHapticTime > 0.35 else { return }
-        lastHapticTime = uptime
-        UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.45)
     }
 }
 
@@ -661,39 +825,18 @@ public struct CurioMobileListEdgeBlurModifier: ViewModifier {
     public let edges: Edge.Set
     public let edgeBlurLength: CGFloat
 
-    @State private var snapshot = CurioMobileScrollGeometrySnapshot()
-
     public init(edges: Edge.Set = [.top, .bottom], edgeBlurLength: CGFloat = 30) {
         self.edges = edges
         self.edgeBlurLength = edgeBlurLength
     }
 
-    private var activeTop: CGFloat { edges.contains(.top) ? snapshot.topProgress : 0 }
-    private var activeBottom: CGFloat { edges.contains(.bottom) ? snapshot.bottomProgress : 0 }
-
     @ViewBuilder
     public func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content
-                .curioMobileSoftScrollEdges(edges)
-        } else {
-            content
-                .curioMobileSoftScrollEdges(edges)
-                .onScrollGeometryChange(for: CurioMobileScrollGeometrySnapshot.self) { geo in
-                    CurioMobileScrollGeometrySnapshot(from: geo)
-                } action: { _, newVal in
-                    snapshot = newVal
-                }
-                .overlay {
-                    CurioMobileScrollEdgeOverlay(
-                        activeTop: activeTop,
-                        activeBottom: activeBottom,
-                        activeLeading: 0,
-                        activeTrailing: 0,
-                        edgeBlurLength: edgeBlurLength
-                    )
-                }
-        }
+        // Let UIKit's native UINavigationBar & UITabBar materials handle top/bottom chrome transitions
+        // without double-stacking top scrollEdgeEffectStyle blurs over Large Titles or jiggering offsets.
+        content
+            .scrollBounceBehavior(.basedOnSize)
+            .curioMobileSoftScrollEdges(edges.subtracting(.top))
     }
 }
 
@@ -722,7 +865,232 @@ private struct CurioPadReadableColumnModifier: ViewModifier {
     }
 }
 
+/// Clamped single-axis `UIScrollView` bridge for Table and Board views on iOS / iPadOS:
+/// disables rubber-band pull-down above row 1 and locks orthogonal gesture axes.
+private struct CurioMobileClampedScrollBridge: UIViewRepresentable {
+    let axes: Axis.Set
+
+    final class ProbeUIView: UIView {
+        var axes: Axis.Set = .vertical
+        override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? { nil }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            configureBackingScrollView()
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            configureBackingScrollView()
+        }
+
+        private func applyClamp(to sv: UIScrollView) {
+            if sv.bounces { sv.bounces = false }
+            if sv.alwaysBounceVertical { sv.alwaysBounceVertical = false }
+            if sv.alwaysBounceHorizontal { sv.alwaysBounceHorizontal = false }
+            if !sv.isDirectionalLockEnabled { sv.isDirectionalLockEnabled = true }
+        }
+
+        func configureBackingScrollView() {
+            var cursor: UIView? = superview
+            var depth = 0
+            while let current = cursor, depth <= 5 {
+                if let sv = current as? UIScrollView {
+                    applyClamp(to: sv)
+                    return
+                }
+                for sub in current.subviews {
+                    if let sv = sub as? UIScrollView {
+                        applyClamp(to: sv)
+                        return
+                    }
+                }
+                cursor = current.superview
+                depth += 1
+            }
+        }
+    }
+
+    func makeUIView(context: Context) -> ProbeUIView {
+        let v = ProbeUIView(frame: .zero)
+        v.isUserInteractionEnabled = false
+        v.axes = axes
+        return v
+    }
+
+    func updateUIView(_ uiView: ProbeUIView, context: Context) {
+        uiView.axes = axes
+        uiView.configureBackingScrollView()
+    }
+}
+
+// MARK: - Compact Adaptive Top Navigation Title Sizing
+
+@MainActor
+public enum CurioMobileNavigationBarTypography {
+    public static let baseLargeTitlePointSize: CGFloat = 21
+
+    public static func largeTitleFont(compatibleWith traitCollection: UITraitCollection? = nil) -> UIFont {
+        let base = UIFont.systemFont(ofSize: baseLargeTitlePointSize, weight: .bold)
+        let metrics = UIFontMetrics(forTextStyle: .title2)
+        if let traitCollection {
+            return metrics.scaledFont(for: base, compatibleWith: traitCollection)
+        }
+        return metrics.scaledFont(for: base)
+    }
+
+    public static func configureGlobalAppearance() {
+        let font = largeTitleFont()
+        UINavigationBar.appearance().largeTitleTextAttributes = [.font: font]
+    }
+
+    public static func apply(to navBar: UINavigationBar) {
+        let targetFont = largeTitleFont(compatibleWith: navBar.traitCollection)
+
+        if !matchesFont(navBar.largeTitleTextAttributes?[.font] as? UIFont, target: targetFont) {
+            var attrs = navBar.largeTitleTextAttributes ?? [:]
+            attrs[.font] = targetFont
+            navBar.largeTitleTextAttributes = attrs
+        }
+
+        let standard = navBar.standardAppearance
+        if !matchesFont(standard.largeTitleTextAttributes[.font] as? UIFont, target: targetFont) {
+            let copy = standard.copy()
+            copy.largeTitleTextAttributes[.font] = targetFont
+            navBar.standardAppearance = copy
+        }
+
+        if let scrollEdge = navBar.scrollEdgeAppearance,
+           !matchesFont(scrollEdge.largeTitleTextAttributes[.font] as? UIFont, target: targetFont) {
+            let copy = scrollEdge.copy()
+            copy.largeTitleTextAttributes[.font] = targetFont
+            navBar.scrollEdgeAppearance = copy
+        }
+
+        if let compact = navBar.compactAppearance,
+           !matchesFont(compact.largeTitleTextAttributes[.font] as? UIFont, target: targetFont) {
+            let copy = compact.copy()
+            copy.largeTitleTextAttributes[.font] = targetFont
+            navBar.compactAppearance = copy
+        }
+
+        configureTitleLabels(in: navBar, insideControl: false)
+    }
+
+    private static func matchesFont(_ candidate: UIFont?, target: UIFont) -> Bool {
+        guard let candidate else { return false }
+        return abs(candidate.pointSize - target.pointSize) < 0.05
+            && candidate.fontName == target.fontName
+    }
+
+    private static func configureTitleLabels(in view: UIView, insideControl: Bool) {
+        let isControl = insideControl || (view is UIControl)
+        if !isControl, let label = view as? UILabel {
+            if !label.adjustsFontSizeToFitWidth {
+                label.adjustsFontSizeToFitWidth = true
+            }
+            if abs(label.minimumScaleFactor - 0.70) > 0.001 {
+                label.minimumScaleFactor = 0.70
+            }
+            if !label.allowsDefaultTighteningForTruncation {
+                label.allowsDefaultTighteningForTruncation = true
+            }
+        }
+        for subview in view.subviews {
+            configureTitleLabels(in: subview, insideControl: isControl)
+        }
+    }
+}
+
+private struct CurioMobileNavigationTitleSizingBridge: UIViewControllerRepresentable {
+    let titleKey: String
+
+    final class ProbeViewController: UIViewController {
+        var lastTitleKey: String = ""
+
+        override func viewDidLoad() {
+            super.viewDidLoad()
+            view.isUserInteractionEnabled = false
+            view.backgroundColor = .clear
+            registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: Self, _) in
+                self.syncNavigationBar()
+            }
+        }
+
+        override func didMove(toParent parent: UIViewController?) {
+            super.didMove(toParent: parent)
+            syncNavigationBar()
+        }
+
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            syncNavigationBar()
+        }
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            syncNavigationBar()
+        }
+
+        override func viewDidLayoutSubviews() {
+            super.viewDidLayoutSubviews()
+            syncNavigationBar()
+        }
+
+        func syncNavigationBar(scheduleFollowUp: Bool = false) {
+            if let navBar = resolveNavigationBar() {
+                CurioMobileNavigationBarTypography.apply(to: navBar)
+            }
+            if scheduleFollowUp {
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, let navBar = self.resolveNavigationBar() else { return }
+                    CurioMobileNavigationBarTypography.apply(to: navBar)
+                }
+            }
+        }
+
+        private func resolveNavigationBar() -> UINavigationBar? {
+            if let navBar = navigationController?.navigationBar {
+                return navBar
+            }
+            var cursor: UIViewController? = parent
+            while let current = cursor {
+                if let nav = current as? UINavigationController {
+                    return nav.navigationBar
+                }
+                if let navBar = current.navigationController?.navigationBar {
+                    return navBar
+                }
+                cursor = current.parent
+            }
+            return nil
+        }
+    }
+
+    func makeUIViewController(context: Context) -> ProbeViewController {
+        let vc = ProbeViewController()
+        vc.lastTitleKey = titleKey
+        return vc
+    }
+
+    func updateUIViewController(_ uiViewController: ProbeViewController, context: Context) {
+        let changed = (uiViewController.lastTitleKey != titleKey)
+        uiViewController.lastTitleKey = titleKey
+        uiViewController.syncNavigationBar(scheduleFollowUp: changed)
+    }
+}
+
 public extension View {
+    /// Applies Curio's compact, Dynamic Type–scaled navigation title typography and automatic shrink-to-fit
+    /// so long document and collection names fit cleanly at the top without oversized large-title truncation.
+    func curioMobileCompactNavigationTitle(_ titleKey: String = "") -> some View {
+        background(
+            CurioMobileNavigationTitleSizingBridge(titleKey: titleKey)
+                .frame(width: 0, height: 0)
+                .allowsHitTesting(false)
+        )
+    }
+
     /// Activates Apple's native Liquid Glass variable scroll-edge blur pocket on iOS 26.0+.
     @ViewBuilder
     func curioMobileSoftScrollEdges(_ edges: Edge.Set = .all) -> some View {
@@ -745,6 +1113,16 @@ public extension View {
     /// Constrains wide iPad `List` / `Form` scroll content to a comfortable readable column width while leaving compact iPhone widths untouched.
     func curioPadReadableColumn(maxWidth: CGFloat = 680) -> some View {
         modifier(CurioPadReadableColumnModifier(maxContentWidth: maxWidth))
+    }
+
+    /// Clamps `ScrollView` elasticity for Table and Board panes so users cannot drag or pull headers/rows into empty space.
+    func curioMobileClampedScroll(axes: Axis.Set = .vertical) -> some View {
+        self
+            .scrollBounceBehavior(.basedOnSize, axes: axes)
+            .background(
+                CurioMobileClampedScrollBridge(axes: axes)
+                    .frame(width: 0, height: 0)
+            )
     }
 
     /// Progressive scroll edge blur (`0% → 100%` S-curve `UIVisualEffectView` backdrop blur + feather) as content enters and leaves the viewable area,
@@ -796,7 +1174,7 @@ public struct MobileInfoGuideButton: View {
         Button {
             showSheet = true
         } label: {
-            Image(systemName: "info.circle")
+            CurioAppleToolbarIcon("info.circle")
         }
         .accessibilityLabel("About \(title)")
         .sheet(isPresented: $showSheet) {
@@ -873,8 +1251,12 @@ public struct MobileInfoGuideSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                        .fontWeight(.semibold)
+                    Button {
+                        dismiss()
+                    } label: {
+                        CurioAppleToolbarIcon("xmark")
+                    }
+                    .accessibilityLabel("Done")
                 }
             }
         }
@@ -906,48 +1288,6 @@ public enum MobileScannerMode {
         case .catalogBarcode:
             return [.ean13, .ean8, .upce, .code128]
         }
-    }
-}
-
-/// Renders a crisp nearest-neighbor QR code on iPhone & iPad using Apple's built-in `CIQRCodeGenerator`.
-public struct MobileQRCodeImageView: View {
-    public let payload: String
-    public var size: CGFloat = 188
-
-    public init(payload: String, size: CGFloat = 188) {
-        self.payload = payload
-        self.size = size
-    }
-
-    public var body: some View {
-        if let uiImg = Self.makeQRImage(from: payload) {
-            Image(uiImage: uiImg)
-                .interpolation(.none)
-                .resizable()
-                .scaledToFit()
-                .frame(width: size, height: size)
-                .padding(14)
-                .background(Color.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(Color.black.opacity(0.08), lineWidth: 1)
-                )
-        } else {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Color.secondary.opacity(0.15))
-                .frame(width: size, height: size)
-        }
-    }
-
-    private static func makeQRImage(from string: String) -> UIImage? {
-        let context = CIContext()
-        let filter = CIFilter.qrCodeGenerator()
-        filter.message = Data(string.utf8)
-        filter.correctionLevel = "M"
-        guard let outputImage = filter.outputImage else { return nil }
-        let scaled = outputImage.transformed(by: CGAffineTransform(scaleX: 10, y: 10))
-        guard let cgImage = context.createCGImage(scaled, from: scaled.extent) else { return nil }
-        return UIImage(cgImage: cgImage)
     }
 }
 
@@ -1105,7 +1445,12 @@ public struct CameraScannerSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button {
+                        dismiss()
+                    } label: {
+                        CurioAppleToolbarIcon("xmark")
+                    }
+                    .accessibilityLabel("Cancel")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -1116,7 +1461,7 @@ public struct CameraScannerSheet: View {
                             showManualEntryAlert = true
                         }
                     } label: {
-                        Image(systemName: "doc.on.clipboard")
+                        CurioAppleToolbarIcon("doc.on.clipboard")
                     }
                     .accessibilityLabel("Paste or Enter Code")
                 }

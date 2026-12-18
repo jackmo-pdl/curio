@@ -1,0 +1,7 @@
+config {
+  type: "declaration",
+  database: "bigquery-public-data",
+  schema: "the_met",
+  name: "images",
+  description: "The Metropolitan Museum of Art public-domain image asset URLs keyed by object_id."
+}

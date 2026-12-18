@@ -1,0 +1,12 @@
+/**
+ * Creates a BigQuery Search Index across all text columns of curio_unified_catalog
+ * to accelerate selective identifier, creator, and keyword queries over multi-million-row expansions.
+ */
+config {
+  type: "operations",
+  dependencies: ["curio_unified_catalog"],
+  description: "Maintains the BigQuery ALL COLUMNS search index on curio_unified_catalog."
+}
+
+CREATE SEARCH INDEX IF NOT EXISTS curio_unified_catalog_search_idx
+ON ${ref("curio_unified_catalog")}(ALL COLUMNS);

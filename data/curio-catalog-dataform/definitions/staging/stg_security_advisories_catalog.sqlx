@@ -1,0 +1,91 @@
+/**
+ * Autocleaned Open Source Insights (deps.dev) CVE & OSV security advisories staging view.
+ * Derives NVD CVSS v3 severity tiers when source Severity is literal 'UNKNOWN' and strips Markdown headings.
+ */
+config {
+  type: "view",
+  description: "Cleaned CVE and OSV security advisories normalized for Curio Tech & Security collections.",
+  columns: {
+    id: "Deterministic advisory catalog identifier (adv-<cve_id>).",
+    category: "Curio CatalogCategory raw value (generalWiki).",
+    provider_name: "Human-readable Curio catalog pack provenance label.",
+    title: "CVE identifier combined with concise advisory headline.",
+    creator: "Up to three deduplicated ecosystem:package identifiers.",
+    year: "Advisory disclosure year.",
+    genre: "Normalized NVD severity tier and CVSS v3 base score.",
+    summary: "Whitespace-normalized plain-text vulnerability summary.",
+    identifier_code: "Canonical CVE identifier.",
+    numeric_metric: "Scaled integer CVSS score (CVSS * 10).",
+    price: "Unused numeric price column (NULL).",
+    external_url: "HTTPS advisory reference URL.",
+    artwork_url: "Unused artwork URL column (NULL).",
+    popularity_score: "CVSS v3 score used for priority ranking."
+  }
+}
+
+WITH cleaned_advisories AS (
+  SELECT
+    SourceID AS source_id,
+    COALESCE(
+      (SELECT alias FROM UNNEST(Aliases) AS alias WHERE STARTS_WITH(alias, 'CVE-') LIMIT 1),
+      SourceID
+    ) AS cve_id,
+    TRIM(Title) AS title,
+    TRIM(
+      REGEXP_REPLACE(
+        REGEXP_REPLACE(
+          SUBSTR(TRIM(COALESCE(Description, '')), 1, 360),
+          r'(?i)^#+\s*(summary|description|overview|impact)\s*',
+          ''
+        ),
+        r'\s+',
+        ' '
+      )
+    ) AS clean_desc,
+    CAST(ROUND(CVSS3Score, 1) AS FLOAT64) AS cvss_score,
+    CASE
+      WHEN UPPER(TRIM(COALESCE(Severity, ''))) IN ('CRITICAL', 'HIGH', 'MEDIUM', 'LOW') THEN UPPER(TRIM(Severity))
+      WHEN UPPER(TRIM(COALESCE(GitHubSeverity, ''))) IN ('CRITICAL', 'HIGH', 'MODERATE', 'LOW') THEN REPLACE(UPPER(TRIM(GitHubSeverity)), 'MODERATE', 'MEDIUM')
+      WHEN CVSS3Score >= 9.0 THEN 'CRITICAL'
+      WHEN CVSS3Score >= 7.0 THEN 'HIGH'
+      WHEN CVSS3Score >= 4.0 THEN 'MEDIUM'
+      ELSE 'LOW'
+    END AS normalized_severity,
+    EXTRACT(YEAR FROM Disclosed) AS disclosed_year,
+    REPLACE(NULLIF(TRIM(SourceURL), ''), 'http://', 'https://') AS external_url,
+    ARRAY_TO_STRING(
+      ARRAY(
+        SELECT DISTINCT CONCAT(TRIM(p.System), ':', TRIM(p.Name))
+        FROM UNNEST(Packages) AS p
+        WHERE p.Name IS NOT NULL AND TRIM(p.Name) != ''
+        LIMIT 3
+      ),
+      ', '
+    ) AS affected_packages
+  FROM ${ref("AdvisoriesLatest")}
+  WHERE Title IS NOT NULL
+    AND LENGTH(TRIM(Title)) >= 8
+    AND CVSS3Score >= 7.5
+    AND Disclosed >= TIMESTAMP('2020-01-01')
+)
+SELECT
+  CONCAT('adv-', cve_id) AS id,
+  'generalWiki' AS category,
+  'Curio Pack · OSV / CVE' AS provider_name,
+  CONCAT(cve_id, ' — ', SUBSTR(title, 1, 110)) AS title,
+  IF(affected_packages != '', affected_packages, 'Open Source Ecosystem') AS creator,
+  SAFE_CAST(disclosed_year AS INT64) AS year,
+  CONCAT(normalized_severity, ' (CVSS ', FORMAT('%.1f', cvss_score), ')') AS genre,
+  clean_desc AS summary,
+  cve_id AS identifier_code,
+  CAST(ROUND(cvss_score * 10) AS INT64) AS numeric_metric,
+  CAST(NULL AS FLOAT64) AS price,
+  COALESCE(external_url, CONCAT('https://osv.dev/vulnerability/', source_id)) AS external_url,
+  CAST(NULL AS STRING) AS artwork_url,
+  cvss_score AS popularity_score
+FROM cleaned_advisories
+WHERE STARTS_WITH(cve_id, 'CVE-')
+QUALIFY ROW_NUMBER() OVER (
+  PARTITION BY cve_id
+  ORDER BY cvss_score DESC, source_id ASC
+) = 1

@@ -1,0 +1,108 @@
+{
+  "manifestVersion": 1,
+  "warehouseRowCount": 29432,
+  "packs": [
+    {
+      "packID": "com.curiodb.catalog.core.v1",
+      "packName": "Curio Core Reference Pack (Bundled Seed)",
+      "description": "655 essential films, series, games, books, audiophile vinyl, Met artworks, and CVEs bundled inside Curio.",
+      "primaryCategory": "moviesAndTV",
+      "objectPath": "packs/v1/curio-core-pack-v1.curiocatalog.json",
+      "filename": "curio-core-pack-v1.curiocatalog.json",
+      "compression": "none",
+      "itemCount": 655,
+      "categoryCounts": {
+        "moviesAndTV": 220,
+        "videoGames": 120,
+        "generalWiki": 200,
+        "musicAndVinyl": 70,
+        "books": 45
+      },
+      "byteCount": 303241,
+      "uncompressedByteCount": 303241,
+      "sha256": "a08cceed7c1c3771b4fe02dc9fec201af2ce93e19dd210d8cd895e7c6ba1bb2e",
+      "bundledResourceSHA256": "a08cceed7c1c3771b4fe02dc9fec201af2ce93e19dd210d8cd895e7c6ba1bb2e",
+      "bundledResourceBytes": 303241
+    },
+    {
+      "packID": "com.curiodb.catalog.cinema-tv.v1",
+      "packName": "Cinema & Television Pack (IMDb 15.6K)",
+      "description": "15,632 Bayesian-ranked films and television series with resolved directors, showrunners, runtimes, and IMDb IDs.",
+      "primaryCategory": "moviesAndTV",
+      "objectPath": "packs/v1/curio-cinema-tv-pack-v1.curiocatalog.json.gz",
+      "filename": "curio-cinema-tv-pack-v1.curiocatalog.json.gz",
+      "compression": "gzip",
+      "itemCount": 15632,
+      "categoryCounts": {
+        "moviesAndTV": 15632
+      },
+      "byteCount": 806025,
+      "uncompressedByteCount": 5698561,
+      "sha256": "78c13157800188a00c4e8a0a28ded1edae779b881b064da58fbf8f0a33e413b0"
+    },
+    {
+      "packID": "com.curiodb.catalog.videogames.v1",
+      "packName": "Video Games Archive Pack (IMDb 900+)",
+      "description": "912 acclaimed console, PC, and indie video games with creators, release years, genres, and ratings.",
+      "primaryCategory": "videoGames",
+      "objectPath": "packs/v1/curio-videogames-pack-v1.curiocatalog.json.gz",
+      "filename": "curio-videogames-pack-v1.curiocatalog.json.gz",
+      "compression": "gzip",
+      "itemCount": 912,
+      "categoryCounts": {
+        "videoGames": 912
+      },
+      "byteCount": 41596,
+      "uncompressedByteCount": 312064,
+      "sha256": "979df2b3e288003c4ff0e939a113961e5f1c652793cf2a1ccab656ac15c516b1"
+    },
+    {
+      "packID": "com.curiodb.catalog.met-art.v1",
+      "packName": "Metropolitan Museum Fine Art Highlights",
+      "description": "1,305 public-domain museum masterpieces, photographs, and decorative arts with verified HTTPS artwork URLs.",
+      "primaryCategory": "generalWiki",
+      "objectPath": "packs/v1/curio-met-fine-art-pack-v1.curiocatalog.json.gz",
+      "filename": "curio-met-fine-art-pack-v1.curiocatalog.json.gz",
+      "compression": "gzip",
+      "itemCount": 1305,
+      "categoryCounts": {
+        "generalWiki": 1305
+      },
+      "byteCount": 116301,
+      "uncompressedByteCount": 688261,
+      "sha256": "2fc7bab2a39bacd1384d612c8c34dd350f835b1f54ef81afdc6fab8dff5aaffe"
+    },
+    {
+      "packID": "com.curiodb.catalog.met-instruments.v1",
+      "packName": "Historical Musical Instruments (The Met)",
+      "description": "904 historical instruments across strings, winds, keyboards, and percussion with public-domain HTTPS photography.",
+      "primaryCategory": "musicAndVinyl",
+      "objectPath": "packs/v1/curio-met-instruments-pack-v1.curiocatalog.json.gz",
+      "filename": "curio-met-instruments-pack-v1.curiocatalog.json.gz",
+      "compression": "gzip",
+      "itemCount": 904,
+      "categoryCounts": {
+        "musicAndVinyl": 904
+      },
+      "byteCount": 73277,
+      "uncompressedByteCount": 499144,
+      "sha256": "6876a84e83a7017603c0765d27bcccfbe0a78dd9c8404e5acc68cc41a7afa7f8"
+    },
+    {
+      "packID": "com.curiodb.catalog.security-cve.v1",
+      "packName": "Cybersecurity & OSV/CVE Advisories (10.6K)",
+      "description": "10,679 High and Critical CVE security advisories (CVSS >= 7.5) with affected ecosystems, scores, and reference links.",
+      "primaryCategory": "generalWiki",
+      "objectPath": "packs/v1/curio-cybersecurity-cve-pack-v1.curiocatalog.json.gz",
+      "filename": "curio-cybersecurity-cve-pack-v1.curiocatalog.json.gz",
+      "compression": "gzip",
+      "itemCount": 10679,
+      "categoryCounts": {
+        "generalWiki": 10679
+      },
+      "byteCount": 1735502,
+      "uncompressedByteCount": 7746379,
+      "sha256": "c1b5c26f2fe04cf0b24a87af70be7c008718a22099c08ccdad426c5338ba5a96"
+    }
+  ]
+}

@@ -2,15 +2,21 @@
 
 ## Local-First & Zero-Telemetry Architecture
 
-Curio is engineered around a strict local-first security model:
+Curio is engineered around a strict local-first security model across **macOS** and **iOS/iPadOS**:
 
-1. **Zero Cloud Storage or Telemetry:** All collections, schemas, FTS5 indexes, and media live locally on your Mac (`SQLite3` in WAL mode with `PRAGMA secure_delete = ON`). Curio embeds zero third-party SDKs, analytics trackers, or crash-reporting frameworks (`NSPrivacyTracking = false`).
+1. **Zero Cloud Accounts or Telemetry:** All collections, schemas, FTS5 indexes, and media live locally on your devices (`SQLite3` in WAL mode with `PRAGMA secure_delete = ON`). Curio embeds zero third-party SDKs, analytics trackers, or crash-reporting frameworks (`NSPrivacyTracking = false`; App Store Privacy Label: **Data Not Collected**). Local diagnostics use Apple `MetricKit` with deterministic on-device PII scrubbing (`DiagnosticSanitizer`).
 2. **Encryption at Rest (`CryptoKit`):**
-   - **Secret Fields & Locked Collections:** Encrypted locally using authenticated **AES-256-GCM** (`CryptoKit.AES.GCM`) with unique 96-bit nonces per encryption operation.
-   - **Key Storage:** Vault master keys are stored strictly in the local macOS Keychain with `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` (never synced off-device), or optionally derived in-memory via a RAM-only passphrase.
-   - **Portable Encrypted Backups (`.curioarchive`):** Derived via **600,000-round `PBKDF2-HMAC-SHA256`** with a random 256-bit salt and authenticated AES-256-GCM payload integrity.
-3. **Media Hygiene:** Imported cover images are SHA-256 deduplicated, stripped of GPS/EXIF metadata, and encrypted on disk whenever their parent collection is locked.
-4. **Outbound Network Boundary:** Offline Mode is enabled by default. Optional user-initiated Catalog Auto-Fill requests run over ephemeral, cookie-free `URLSession` configurations guarded by `NetworkBoundaryGuard` (enforcing HTTPS-only and blocking loopback, link-local, metadata, and RFC 1918 private IP ranges).
+   - **Locked Collections & Secret Fields:** Encrypted locally using authenticated **AES-256-GCM** (`CryptoKit.AES.GCM`) with unique 96-bit nonces and contextual AAD (`collectionID`, `documentID`, `fieldID`). `.secret` and `.group([.secret])` keys are derived via `HKDF-SHA256` from the 256-bit vault DEK.
+   - **Key Storage:** Vault keys and sync keyrings are stored strictly in the local Keychain with `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` (never synced via iCloud Keychain), or optionally derived in-memory via a **600,000-round `PBKDF2-HMAC-SHA256`** RAM-only passphrase.
+   - **App Group & Share Extension Isolation:** Share Extension spools encrypt payloads with AES-256-GCM inside the sandboxed App Group container, using non-destructive post-commit acknowledgement and `FileProtectionType.complete` / `completeUntilFirstUserAuthentication` on iOS.
+   - **Portable Encrypted Backups (`.curioarchive`):** Derived via **600,000-round `PBKDF2-HMAC-SHA256`** with a random 256-bit salt, bounded LZFSE decompression, and authenticated AES-256-GCM payload integrity.
+3. **Post-Quantum Multi-Device Sync (`SignalSyncEngine`):**
+   - **Hybrid Post-Quantum Handshake:** Devices pair optically via QR codes (`60-digit` Safety Numbers over `5,200` SHA-512 rounds) using per-device `Ed25519` signing keys and `XWingMLKEM768X25519` (`ML-KEM-768` + `X25519`) hybrid KEM keys.
+   - **Zero-Knowledge Sealed Envelopes:** Sync deltas travel exclusively inside forward-secret `HKDF-SHA256` ratcheted, fixed-bucket (`4 KB` / `64 KB` / `1 MB`) `AES-256-GCM` envelopes over Local Wi-Fi P2P (`_curiosync._tcp`), a Blind Mailbox folder, or opt-in Zero-Knowledge Encrypted iCloud Relay (`CurioZeroKnowledgeZone`).
+4. **Media & Outbound Network Hygiene:**
+   - **MediaVault:** Imported images are verified against `12,000px` / `100MP` decompression bomb ceilings, stripped of GPS/EXIF/TIFF metadata fail-closed, SHA-256 content-addressed, and partitioned into `.cenc` encrypted storage whenever referenced by a locked collection.
+   - **Fail-Closed Air-Gap Boundary:** Offline Mode is **ON by default**. User-enabled HTTPS requests run over ephemeral, cookie-free `URLSession` configurations guarded by `NetworkBoundaryGuard` (streaming `15 MB` payload enforcement, HTTPS-only validation, redirect credential stripping, and special-use/private IPv4 & IPv6 SSRF blocking).
+5. **Compiler & Process Hardening:** All targets compile under **Swift 6** (`SWIFT_STRICT_CONCURRENCY = complete`) with **Xcode Enhanced Security v2** (`ENABLE_ENHANCED_SECURITY = YES`, `com.apple.security.hardened-process`, `arm64e` Pointer Authentication + `arm64e.x1` checked pointer arithmetic on iOS, ARM MTE checked allocations, and App Sandbox on macOS).
 
 ## Reporting a Vulnerability
 

@@ -5,59 +5,68 @@ import UniformTypeIdentifiers
 
 public struct MainWorkspaceView: View {
     @Bindable var store: WorkspaceStore
-    @State private var isSidebarVisible: Bool = true
-    @State private var sidebarColumnWidth: CGFloat = CurioTopBarMetrics.sidebarWidth
-    @State private var sidebarDragStartWidth: CGFloat?
-    @State private var isHoveringSidebarResizeHandle: Bool = false
-    @State private var listColumnWidth: CGFloat = CurioTopBarMetrics.listColumnDefaultWidth
-    @State private var galleryColumnWidth: CGFloat = 396
-    @State private var isDocumentListCollapsedByUser: Bool = false
-    @State private var reopenEdgeDragActive: Bool = false
-    @State private var compactPreferDocumentList: Bool = false
-    @State private var dragStartWidth: CGFloat?
-    @State private var isHoveringResizeHandle: Bool = false
-    @State private var isPinnedSectionExpanded: Bool = true
-    @State private var expandedParentIDs: Set<UUID> = []
-    @State private var isUnifiedSearchFocused: Bool = false
-    @State private var draggedSidebarContainerID: UUID?
-    @State private var hoveredSidebarDropTargetID: UUID?
-    @State private var isWorkspaceWindowActive: Bool = true
-    @Namespace private var workspaceToolbarGlassNS
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.curioStaticSnapshotMode) private var staticSnapshotMode
+    @State var isSidebarVisible: Bool = true
+    @State var sidebarColumnWidth: CGFloat = CurioTopBarMetrics.sidebarWidth
+    @State var sidebarDragStartWidth: CGFloat?
+    @State var isHoveringSidebarResizeHandle: Bool = false
+    @State var sidebarElasticOffset: CGFloat = 0
+    @State var sidebarBoundaryTension: CGFloat = 0
+    @State var sidebarResizeCursor = CurioResizeCursorController(cursor: { .resizeLeftRight })
+    @State var listColumnWidth: CGFloat = CurioTopBarMetrics.listColumnDefaultWidth
+    @State var galleryColumnWidth: CGFloat = 396
+    @State var isDocumentListCollapsedByUser: Bool = false
+    @State var reopenEdgeDragActive: Bool = false
+    @State var reopenEdgeCursor = CurioResizeCursorController(cursor: { .resizeRight })
+    @State var compactPreferDocumentList: Bool = false
+    @State var dragStartWidth: CGFloat?
+    @State var isHoveringResizeHandle: Bool = false
+    @State var columnElasticOffset: CGFloat = 0
+    @State var columnBoundaryTension: CGFloat = 0
+    @State var columnResizeCursor = CurioResizeCursorController(cursor: { .resizeLeftRight })
+    @State var lastSeparatorBoundaryHapticTime: TimeInterval = 0
+    @State var isPinnedSectionExpanded: Bool = true
+    @State var expandedParentIDs: Set<UUID> = []
+    @State var isUnifiedSearchFocused: Bool = false
+    @State var draggedSidebarContainerID: UUID?
+    @State var hoveredSidebarDropTargetID: UUID?
+    @State var hoveredDocumentCardID: UUID?
+    @State var isWorkspaceWindowActive: Bool = true
+    @Namespace var workspaceToolbarGlassNS
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @Environment(\.colorScheme) var colorScheme
+    @Environment(\.curioStaticSnapshotMode) var staticSnapshotMode
 
-    private var externalSidebarWidthBinding: Binding<CGFloat>?
-    private var externalListWidthBinding: Binding<CGFloat>?
-    private var externalGalleryWidthBinding: Binding<CGFloat>?
+    var externalSidebarWidthBinding: Binding<CGFloat>?
+    var externalListWidthBinding: Binding<CGFloat>?
+    var externalGalleryWidthBinding: Binding<CGFloat>?
 
-    private var showsActiveSidebarSelection: Bool {
+    var showsActiveSidebarSelection: Bool {
         staticSnapshotMode || isWorkspaceWindowActive
     }
 
-    private var activeSidebarWidthState: CGFloat {
+    var activeSidebarWidthState: CGFloat {
         externalSidebarWidthBinding?.wrappedValue ?? sidebarColumnWidth
     }
 
-    private func setSidebarWidthState(_ newValue: CGFloat) {
+    func setSidebarWidthState(_ newValue: CGFloat) {
         sidebarColumnWidth = newValue
         externalSidebarWidthBinding?.wrappedValue = newValue
     }
 
-    private var activeListWidthState: CGFloat {
+    var activeListWidthState: CGFloat {
         externalListWidthBinding?.wrappedValue ?? listColumnWidth
     }
 
-    private func setListWidthState(_ newValue: CGFloat) {
+    func setListWidthState(_ newValue: CGFloat) {
         listColumnWidth = newValue
         externalListWidthBinding?.wrappedValue = newValue
     }
 
-    private var activeGalleryWidthState: CGFloat {
+    var activeGalleryWidthState: CGFloat {
         externalGalleryWidthBinding?.wrappedValue ?? galleryColumnWidth
     }
 
-    private func setGalleryWidthState(_ newValue: CGFloat) {
+    func setGalleryWidthState(_ newValue: CGFloat) {
         galleryColumnWidth = newValue
         externalGalleryWidthBinding?.wrappedValue = newValue
     }
@@ -76,55 +85,94 @@ public struct MainWorkspaceView: View {
         self.externalGalleryWidthBinding = galleryWidthBinding
     }
 
-    private func maxAllowedSidebarWidth(for windowWidth: CGFloat, preservingSplit: Bool) -> CGFloat {
-        let minRightReserve: CGFloat = preservingSplit
-            ? (CurioTopBarMetrics.listColumnMinWidth + 8 + CurioTopBarMetrics.detailColumnMinWidth)
-            : 432
+    func maxAllowedSidebarWidth(for windowWidth: CGFloat, preservingSplit: Bool) -> CGFloat {
+        let standardSplitReserve = CurioTopBarMetrics.listColumnMinWidth + 8 + CurioTopBarMetrics.detailColumnMinWidth
+        let minRightReserve: CGFloat = {
+            guard preservingSplit else { return 432 }
+            if isGallerySplitContext && (windowWidth - CurioTopBarMetrics.sidebarMinWidth) < standardSplitReserve {
+                return 568
+            }
+            return standardSplitReserve
+        }()
         return max(
             CurioTopBarMetrics.sidebarMinWidth,
             min(CurioTopBarMetrics.sidebarMaxWidth, (windowWidth - minRightReserve).rounded(.down))
         )
     }
 
-    private func resolvedSidebarWidth(for windowWidth: CGFloat) -> CGFloat {
+    func resolvedSidebarWidth(for windowWidth: CGFloat) -> CGFloat {
         guard isSidebarVisible else { return 0 }
-        let splitFitsAtMinSidebar = (windowWidth - CurioTopBarMetrics.sidebarMinWidth)
-            >= (CurioTopBarMetrics.listColumnMinWidth + 8 + CurioTopBarMetrics.detailColumnMinWidth)
+        let minSplitRightWidth: CGFloat = isGallerySplitContext
+            ? 568
+            : (CurioTopBarMetrics.listColumnMinWidth + 8 + CurioTopBarMetrics.detailColumnMinWidth)
+        let splitFitsAtMinSidebar = (windowWidth - CurioTopBarMetrics.sidebarMinWidth) >= minSplitRightWidth
         let hasSplitOpen = splitFitsAtMinSidebar
             && store.isInspectorVisible
             && store.primarySelectedDocument != nil
             && !isDocumentListCollapsedByUser
-            && (!store.isActiveCollectionInlineGallery || store.isViewingDocumentFromGallery)
+            && (!store.isActiveCollectionWideInlineMode || (store.activeInlineMode == .gallery && store.isViewingDocumentFromGallery))
         let upper = maxAllowedSidebarWidth(for: windowWidth, preservingSplit: hasSplitOpen)
-        return min(upper, max(CurioTopBarMetrics.sidebarMinWidth, activeSidebarWidthState))
+        let base = min(upper, max(CurioTopBarMetrics.sidebarMinWidth, activeSidebarWidthState))
+        let elastic = reduceMotion ? 0 : sidebarElasticOffset
+        return max(232, min(windowWidth - 360, base + elastic))
     }
 
-    private var isGallerySplitContext: Bool {
-        store.isActiveCollectionInlineGallery && !store.isSearchingWorkspace
+    var isGallerySplitContext: Bool {
+        let isCollectionGallery = store.activeInlineMode == .gallery && !store.showingFavoritesOnly
+        let isPinnedGallery = store.showingFavoritesOnly && store.pinnedLayoutMode == .masonry
+        return (isCollectionGallery || isPinnedGallery) && !store.isSearchingWorkspace
     }
 
-    private var activeListColumnMinWidth: CGFloat {
+    var activeListColumnMinWidth: CGFloat {
         CurioTopBarMetrics.listColumnMinWidth
     }
 
-    private var activeListColumnMaxWidth: CGFloat {
+    var activeListColumnMaxWidth: CGFloat {
         isGallerySplitContext ? 620 : CurioTopBarMetrics.listColumnMaxWidth
     }
 
+    func effectiveListColumnBounds(in rightWidth: CGFloat) -> (minWidth: CGFloat, maxWidth: CGFloat, minDetailWidth: CGFloat) {
+        let standardTotal = CurioTopBarMetrics.listColumnMinWidth + 8 + CurioTopBarMetrics.detailColumnMinWidth
+        let collapsedFloor: CGFloat = isSidebarVisible ? activeListColumnMinWidth : 344
+        let baseMinListW: CGFloat = (isGallerySplitContext && rightWidth < standardTotal)
+            ? (isSidebarVisible ? 248 : 320)
+            : collapsedFloor
+        let minDetailW: CGFloat = (isGallerySplitContext && rightWidth < standardTotal) ? 324 : CurioTopBarMetrics.detailColumnMinWidth
+        let minListW = min(baseMinListW, max(activeListColumnMinWidth, rightWidth - minDetailW - 8))
+        let maxListW = max(minListW, min(activeListColumnMaxWidth, rightWidth - minDetailW - 8))
+        return (minListW, maxListW, minDetailW)
+    }
+
     /// True when `rightWidth` can comfortably fit BOTH Document List/Gallery (`>= 284pt`) and Document Detail (`>= 380pt`) side-by-side without squishing.
-    private func canFitListAndDetail(in rightWidth: CGFloat) -> Bool {
+    func canFitListAndDetail(in rightWidth: CGFloat) -> Bool {
         rightWidth >= (CurioTopBarMetrics.listColumnMinWidth + 8 + CurioTopBarMetrics.detailColumnMinWidth)
     }
 
-    private func resolvedListColumnWidth(in rightWidth: CGFloat) -> CGFloat {
-        let minListW = activeListColumnMinWidth
-        let availableForList = rightWidth - CurioTopBarMetrics.detailColumnMinWidth - 8
-        let dynamicUpperBound = max(
-            minListW,
-            min(activeListColumnMaxWidth, availableForList)
+    /// True strictly when the List pane is visible and active (never in Table, Gallery, Board, Locked, Multi-Select, Modal Sheet, or Full-Width Detail).
+    func isListViewSwipeActive(for rightWidth: CGFloat) -> Bool {
+        guard store.isTrackpadListSwipeAllowed else { return false }
+        let canFitSplit = canFitListAndDetail(in: rightWidth)
+        let hasOpenDocument = store.isInspectorVisible && store.primarySelectedDocument != nil
+        let showOnlyDetail = hasOpenDocument && (
+            isDocumentListCollapsedByUser
+                || (!canFitSplit && !compactPreferDocumentList)
         )
+        return !showOnlyDetail
+    }
+
+    /// Gallery cards scale cleanly down to compact 1–2 column masonry (`>= 236pt`), keeping both collection items and document detail in view on narrower windows.
+    func canFitGalleryAndDetail(in rightWidth: CGFloat) -> Bool {
+        rightWidth >= 568
+    }
+
+    func resolvedListColumnWidth(in rightWidth: CGFloat) -> CGFloat {
+        let bounds = effectiveListColumnBounds(in: rightWidth)
         let desiredWidth = isGallerySplitContext ? activeGalleryWidthState : activeListWidthState
-        return min(dynamicUpperBound, max(minListW, desiredWidth))
+        let base = min(bounds.maxWidth, max(bounds.minWidth, desiredWidth))
+        let elastic = reduceMotion ? 0 : columnElasticOffset
+        let hardMin = max(224, bounds.minWidth - 20)
+        let hardMax = max(hardMin, rightWidth - max(312, bounds.minDetailWidth - 24))
+        return max(hardMin, min(hardMax, base + elastic))
     }
 
     /// Exact width for Column 2's unified toolbar segment locked 1:1 to the split divider center (`listWidth + 4pt`),
@@ -138,7 +186,7 @@ public struct MainWorkspaceView: View {
         min(max(0, rightWidth), listWidth + 4.0)
     }
 
-    private func resolvedColumnTwoToolbarWidth(in rightWidth: CGFloat, listWidth: CGFloat) -> CGFloat {
+    func resolvedColumnTwoToolbarWidth(in rightWidth: CGFloat, listWidth: CGFloat) -> CGFloat {
         Self.continuousColumnTwoToolbarWidth(
             in: rightWidth,
             listWidth: listWidth,
@@ -185,38 +233,56 @@ public struct MainWorkspaceView: View {
                     workspaceMainColumns(rightWidth: rightW)
                         .frame(width: rightW, height: liveWindowH)
                         .clipped()
+                        .background(CurioSwipeWindowModeGate(isListSwipeAllowed: isListViewSwipeActive(for: rightW)))
                 }
                 .frame(width: liveWindowW, height: liveWindowH, alignment: .leading)
                 .coordinateSpace(.named("curioWorkspaceSplit"))
                 .ignoresSafeArea(.container, edges: .top)
 
-                // Floating Liquid Glass Toast / Alert Banner
+                // Floating Liquid Glass Toast / Alert Banner (Supports 1-Click Undo on Document Deletion)
                 if let message = store.alertBannerMessage {
                     HStack(spacing: 10) {
-                        Image(systemName: "info.circle.fill")
+                        Image(systemName: store.showUndoDeleteBanner ? "trash" : "info.circle.fill")
                             .foregroundStyle(Color.accentColor)
                         Text(message)
                             .font(.system(size: 13, weight: .medium))
+                        if store.showUndoDeleteBanner && !store.undoDeletedStack.isEmpty {
+                            Button("Undo") {
+                                store.undoLastDelete()
+                            }
+                            .curioPillButton(prominent: true, compact: true)
+                        }
                         Button {
-                            store.alertBannerMessage = nil
+                            CurioMotion.performStateChange(reduceMotion: reduceMotion) {
+                                store.showUndoDeleteBanner = false
+                                store.alertBannerMessage = nil
+                            }
                         } label: {
                             Image(systemName: "xmark")
                                 .font(.system(size: 10.5, weight: .bold))
                                 .foregroundStyle(.secondary)
+                                .frame(width: 20, height: 20)
+                                .contentShape(Circle())
                         }
-                        .buttonStyle(.plain)
-                        .focusEffectDisabled()
+                        .buttonStyle(CurioToolbarPressButtonStyle(reduceMotion: reduceMotion))
                         .accessibilityLabel("Dismiss notification")
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
                     .curioLiquidGlass(cornerRadius: 22)
                     .padding(.bottom, 18)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(
+                        .scale(scale: 0.96, anchor: .bottom)
+                            .combined(with: .move(edge: .bottom))
+                            .combined(with: .opacity)
+                    )
                     .task(id: message) {
-                        try? await Task.sleep(for: .seconds(3.2))
+                        try? await Task.sleep(for: .seconds(store.showUndoDeleteBanner ? 4.8 : 3.2))
                         if store.alertBannerMessage == message {
-                            store.alertBannerMessage = nil
+                            CurioMotion.performStateChange(reduceMotion: reduceMotion) {
+                                store.showUndoDeleteBanner = false
+                                store.alertBannerMessage = nil
+                            }
                         }
                     }
                 }
@@ -245,6 +311,10 @@ public struct MainWorkspaceView: View {
                 }
             }
             .frame(width: liveWindowW, height: liveWindowH)
+            .animation(
+                reduceMotion ? .easeOut(duration: 0.14) : CurioMotion.stateSpring,
+                value: store.alertBannerMessage
+            )
         }
         .ignoresSafeArea(.container, edges: .top)
         .onAppear {
@@ -263,12 +333,34 @@ public struct MainWorkspaceView: View {
         .background {
             WorkspaceModalSheetsHost(store: store)
         }
+        .alert(
+            store.pendingConfirmationPrompt?.title ?? "Confirm Action",
+            isPresented: Binding(
+                get: { store.pendingConfirmationPrompt != nil },
+                set: { if !$0 { store.pendingConfirmationPrompt = nil } }
+            )
+        ) {
+            Button("Cancel", role: .cancel) {
+                store.pendingConfirmationPrompt = nil
+            }
+            if let prompt = store.pendingConfirmationPrompt {
+                Button(prompt.confirmButtonTitle, role: prompt.isDestructive ? .destructive : nil) {
+                    let action = prompt.onConfirm
+                    store.pendingConfirmationPrompt = nil
+                    action()
+                }
+            }
+        } message: {
+            if let prompt = store.pendingConfirmationPrompt {
+                Text(prompt.message)
+            }
+        }
     }
 
     // MARK: - Workspace Columns Router (Unified 52pt Apple Notes Toolbar Across List, Gallery & Single-Document Views)
 
     @ViewBuilder
-    private func workspaceMainColumns(rightWidth: CGFloat) -> some View {
+    func workspaceMainColumns(rightWidth: CGFloat) -> some View {
         if !store.showingFavoritesOnly,
            !store.isSearchingWorkspace,
            let lockedCol = store.activeCollection,
@@ -279,20 +371,25 @@ public struct MainWorkspaceView: View {
             }
             .frame(width: rightWidth)
             .frame(maxHeight: .infinity)
-        } else if store.isActiveCollectionInlineGallery,
+        } else if store.isActiveCollectionWideInlineMode,
                   !store.isSearchingWorkspace,
                   let col = store.activeCollection {
-            let canFitSplit = canFitListAndDetail(in: rightWidth)
+            let inlineMode = store.activeInlineMode
+            let canFitSplit = inlineMode == .gallery
+                ? canFitGalleryAndDetail(in: rightWidth)
+                : false
             let hasGalleryDetailOpen = store.isViewingDocumentFromGallery
                 && store.isInspectorVisible
                 && store.primarySelectedDocument != nil
             let showOnlyDetail = hasGalleryDetailOpen && (
-                isDocumentListCollapsedByUser
+                inlineMode == .table
+                    || inlineMode == .kanban
+                    || isDocumentListCollapsedByUser
                     || (!canFitSplit && !compactPreferDocumentList)
             )
 
             if showOnlyDetail {
-                // Compact window fallback or user-collapsed gallery barrier: full-width detail with `< Collection` back button
+                // Full-width detail with `< Collection` back button (always used for Table/Board; compact fallback for Gallery)
                 let count = store.visibleDocuments.count
                 DocumentDetailColumnView(
                     store: store,
@@ -324,18 +421,66 @@ public struct MainWorkspaceView: View {
                     }
                 }
             } else {
-                // Unified structural identity for Full-Width Gallery AND Side-by-Side Split Gallery:
-                // Opening/closing a document or resizing never tears down the ScrollView — cards fly swiftly across columns!
                 let showSplitDetail = hasGalleryDetailOpen && canFitSplit && !isDocumentListCollapsedByUser
                 let galleryPaneW = showSplitDetail ? resolvedListColumnWidth(in: rightWidth) : rightWidth
-                let detailW = max(CurioTopBarMetrics.detailColumnMinWidth, rightWidth - galleryPaneW - 8)
+                let detailW = max(324, rightWidth - galleryPaneW - 8)
+                let selectInlineDoc: (UUID) -> Void = { docID in
+                    CurioFocusHelper.resignActiveTextInput()
+                    CurioMotion.perform(reduceMotion: reduceMotion) {
+                        isDocumentListCollapsedByUser = false
+                        compactPreferDocumentList = false
+                        store.openDocumentFromInlineGallery(docID)
+                    }
+                }
+                let editInlineDoc: (UUID) -> Void = { docID in
+                    CurioFocusHelper.resignActiveTextInput()
+                    CurioMotion.performStateChange(reduceMotion: reduceMotion) {
+                        isDocumentListCollapsedByUser = false
+                        compactPreferDocumentList = false
+                        store.beginInlineDocumentEditing(for: docID)
+                    }
+                }
 
                 ZStack(alignment: .topLeading) {
                     HStack(spacing: 0) {
-                        unifiedGalleryPane(
-                            for: col,
-                            isSplitMode: showSplitDetail
-                        )
+                        ZStack {
+                            switch inlineMode {
+                            case .table:
+                                InlineWorkspaceTablePane(
+                                    store: store,
+                                    collection: col,
+                                    isSplitMode: showSplitDetail,
+                                    onSelectDocument: selectInlineDoc,
+                                    onEditDocument: editInlineDoc,
+                                    documentContextMenu: { doc in
+                                        documentRichContextMenuItems(for: doc, showCollectionJump: false)
+                                    }
+                                )
+                                .id("table-\(col.id.uuidString)")
+                                .transition(.curioPageDissolve(reduceMotion: reduceMotion))
+                            case .kanban:
+                                InlineWorkspaceKanbanPane(
+                                    store: store,
+                                    collection: col,
+                                    isSplitMode: showSplitDetail,
+                                    onSelectDocument: selectInlineDoc,
+                                    onEditDocument: editInlineDoc,
+                                    documentContextMenu: { doc in
+                                        documentRichContextMenuItems(for: doc, showCollectionJump: false)
+                                    }
+                                )
+                                .id("kanban-\(col.id.uuidString)")
+                                .transition(.curioPageDissolve(reduceMotion: reduceMotion))
+                            case .list, .gallery:
+                                unifiedGalleryPane(
+                                    for: col,
+                                    isSplitMode: showSplitDetail,
+                                    paneWidth: galleryPaneW
+                                )
+                                .id("gallery-\(col.id.uuidString)")
+                                .transition(.curioPageDissolve(reduceMotion: reduceMotion))
+                            }
+                        }
                         .frame(width: galleryPaneW)
                         .frame(maxHeight: .infinity)
                         .background(CurioToolbarIdentifierProbe(id: "curio.workspace.documentList"))
@@ -417,7 +562,7 @@ public struct MainWorkspaceView: View {
                 // Unified structural identity for Full-Width List AND 3-Column Split List + Detail
                 let showSplitDetail = hasOpenDocument && canFitSplit && !isDocumentListCollapsedByUser
                 let listPaneW = showSplitDetail ? resolvedListColumnWidth(in: rightWidth) : rightWidth
-                let detailW = max(CurioTopBarMetrics.detailColumnMinWidth, rightWidth - listPaneW - 8)
+                let detailW = max(348, rightWidth - listPaneW - 8)
 
                 ZStack(alignment: .topLeading) {
                     HStack(spacing: 0) {
@@ -462,7 +607,7 @@ public struct MainWorkspaceView: View {
 
     /// Unified `52pt` top toolbar spanning Column 2 + Column 3, locked 1:1 to the split divider center (`listWidth + 4pt`)
     /// so `[⋯]`, the page divider, `[New Document]`, and the Document Title always move at the exact same speed with constant spacing.
-    private func unifiedThreeColumnTopBar(rightWidth: CGFloat, listWidth: CGFloat) -> some View {
+    func unifiedThreeColumnTopBar(rightWidth: CGFloat, listWidth: CGFloat) -> some View {
         let col2ToolbarW = resolvedColumnTwoToolbarWidth(in: rightWidth, listWidth: listWidth)
         let detailToolbarW = max(240, rightWidth - col2ToolbarW)
 
@@ -470,7 +615,7 @@ public struct MainWorkspaceView: View {
             CurioToolbarWindowDragArea()
 
             HStack(spacing: 0) {
-                columnTwoHeaderBar
+                columnTwoHeaderBar(availableWidth: col2ToolbarW)
                     .frame(width: col2ToolbarW, height: CurioTopBarMetrics.height)
 
                 DocumentDetailToolbarSegment(
@@ -492,7 +637,7 @@ public struct MainWorkspaceView: View {
     // MARK: - Immutable Fixed-Coordinate Window Control (`[Sidebar]` `36x36pt` at `x = 96pt, centerY = 26pt`)
 
     /// Pinned at `(x = 96..132pt, centerY = 26pt)` whether the sidebar is open or closed — ONLY this button toggles the sidebar!
-    private var windowLeadingControlCluster: some View {
+    var windowLeadingControlCluster: some View {
         CurioToolbarCircleButton(
             systemImage: "sidebar.left",
             helpText: isSidebarVisible ? "Hide Sidebar" : "Show Sidebar",
@@ -507,7 +652,7 @@ public struct MainWorkspaceView: View {
         .layoutPriority(2)
     }
 
-    private func enforceMinimumWorkspaceWindowSize() {
+    func enforceMinimumWorkspaceWindowSize() {
         DispatchQueue.main.async {
             for win in NSApp.windows where win.styleMask.contains(.resizable) && win.sheetParent == nil {
                 let minW = CurioTopBarMetrics.windowMinWidth
@@ -528,7 +673,7 @@ public struct MainWorkspaceView: View {
     }
 
     /// Always displays standalone `36x36pt` circular `[Settings]` and `[+]` buttons alongside `[Sidebar]` (`sidebarMinWidth = 248pt` ensures all 3 circles always fit).
-    private var sidebarTrailingHeaderControls: some View {
+    var sidebarTrailingHeaderControls: some View {
         HStack(spacing: 8) {
             CurioToolbarCircleButton(
                 systemImage: "gearshape",
@@ -543,7 +688,6 @@ public struct MainWorkspaceView: View {
 
             CurioToolbarCircleButton(
                 systemImage: "plus",
-                iconWeight: .medium,
                 helpText: "New Collection (⇧⌘N)",
                 accessibilityTitle: "New Collection"
             ) {
@@ -556,231 +700,24 @@ public struct MainWorkspaceView: View {
         .layoutPriority(2)
     }
 
-    // MARK: - Interactive Sidebar & Column Resize Dividers
+    // Interactive Sidebar & Column Resize Dividers live in MainWorkspaceSubviews.swift
 
-    private func sidebarResizeHandle(windowWidth: CGFloat, currentSidebarWidth: CGFloat) -> some View {
-        ZStack {
-            if isHoveringSidebarResizeHandle || sidebarDragStartWidth != nil {
-                Rectangle()
-                    .fill(Color.accentColor.opacity(0.45))
-                    .frame(width: 2)
-            }
-            Color.clear
-                .frame(width: 8)
-                .contentShape(Rectangle())
-        }
-        .padding(.top, CurioTopBarMetrics.height)
-        .ignoresSafeArea(.container, edges: .bottom)
-        .accessibilityLabel("Resize sidebar column")
-        .onHover { hovering in
-            if hovering && !isHoveringSidebarResizeHandle {
-                isHoveringSidebarResizeHandle = true
-                NSCursor.resizeLeftRight.push()
-            } else if !hovering && isHoveringSidebarResizeHandle {
-                isHoveringSidebarResizeHandle = false
-                NSCursor.pop()
-            }
-        }
-        .onDisappear {
-            if isHoveringSidebarResizeHandle {
-                isHoveringSidebarResizeHandle = false
-                NSCursor.pop()
-            }
-        }
-        .gesture(
-            DragGesture(minimumDistance: 1, coordinateSpace: .named("curioWorkspaceSplit"))
-                .onChanged { value in
-                    let start = sidebarDragStartWidth ?? currentSidebarWidth
-                    // Sidebar slider ONLY grows & shrinks within `248pt ... maxAllowed` — never removes the sidebar!
-                    let splitFitsAtMin = (windowWidth - CurioTopBarMetrics.sidebarMinWidth)
-                        >= (CurioTopBarMetrics.listColumnMinWidth + 8 + CurioTopBarMetrics.detailColumnMinWidth)
-                    let preserveSplit = splitFitsAtMin
-                        && store.isInspectorVisible
-                        && store.primarySelectedDocument != nil
-                        && !isDocumentListCollapsedByUser
-                        && (!store.isActiveCollectionInlineGallery || store.isViewingDocumentFromGallery)
-                    let maxAllowed = maxAllowedSidebarWidth(for: windowWidth, preservingSplit: preserveSplit)
-                    let proposedHalfPt = ((start + value.translation.width) * 2.0).rounded() / 2.0
-                    let clamped = min(
-                        maxAllowed,
-                        max(CurioTopBarMetrics.sidebarMinWidth, proposedHalfPt)
-                    )
-                    var tx = Transaction()
-                    tx.disablesAnimations = true
-                    withTransaction(tx) {
-                        if sidebarDragStartWidth == nil {
-                            sidebarDragStartWidth = start
-                        }
-                        if abs(activeSidebarWidthState - clamped) >= 0.25 {
-                            setSidebarWidthState(clamped)
-                        }
-                    }
-                }
-                .onEnded { _ in
-                    var tx = Transaction()
-                    tx.disablesAnimations = true
-                    withTransaction(tx) {
-                        sidebarDragStartWidth = nil
-                    }
-                }
-        )
-    }
-
-    private var documentListReopenEdgeHandle: some View {
-        ZStack(alignment: .leading) {
-            if reopenEdgeDragActive {
-                Rectangle()
-                    .fill(Color.accentColor.opacity(0.5))
-                    .frame(width: 2)
-            }
-            Color.clear
-                .frame(width: 8)
-                .padding(.top, CurioTopBarMetrics.height)
-                .contentShape(Rectangle())
-        }
-        .ignoresSafeArea()
-        .onHover { hovering in
-            if hovering && !reopenEdgeDragActive {
-                reopenEdgeDragActive = true
-                NSCursor.resizeRight.push()
-            } else if !hovering && reopenEdgeDragActive {
-                reopenEdgeDragActive = false
-                NSCursor.pop()
-            }
-        }
-        .onDisappear {
-            if reopenEdgeDragActive {
-                reopenEdgeDragActive = false
-                NSCursor.pop()
-            }
-        }
-        .gesture(
-            DragGesture(minimumDistance: 12, coordinateSpace: .named("curioWorkspaceSplit"))
-                .onChanged { value in
-                    if value.translation.width > 36 && isDocumentListCollapsedByUser {
-                        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
-                        CurioMotion.perform(reduceMotion: reduceMotion) {
-                            isDocumentListCollapsedByUser = false
-                            setListWidthState(max(CurioTopBarMetrics.listColumnMinWidth, value.translation.width))
-                        }
-                    }
-                }
-        )
-    }
-
-    private func columnResizeHandle(rightWidth: CGFloat, currentListWidth: CGFloat) -> some View {
-        ZStack {
-            Rectangle()
-                .fill(
-                    isHoveringResizeHandle || dragStartWidth != nil
-                        ? Color.accentColor.opacity(0.45)
-                        : Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.08)
-                )
-                .frame(width: isHoveringResizeHandle || dragStartWidth != nil ? 2 : 1)
-                .background(CurioToolbarIdentifierProbe(id: "curio.workspace.splitDivider"))
-            Color.clear
-                .frame(width: 8)
-                .padding(.top, CurioTopBarMetrics.height)
-                .contentShape(Rectangle())
-        }
-        .frame(width: 8)
-        .ignoresSafeArea(.container, edges: [.top, .bottom])
-        .accessibilityLabel("Resize document list column")
-        .onHover { hovering in
-            if hovering && !isHoveringResizeHandle {
-                isHoveringResizeHandle = true
-                NSCursor.resizeLeftRight.push()
-            } else if !hovering && isHoveringResizeHandle {
-                isHoveringResizeHandle = false
-                NSCursor.pop()
-            }
-        }
-        .onDisappear {
-            if isHoveringResizeHandle {
-                isHoveringResizeHandle = false
-                NSCursor.pop()
-            }
-        }
-        .gesture(
-            DragGesture(minimumDistance: 1, coordinateSpace: .named("curioWorkspaceSplit"))
-                .onChanged { value in
-                    let start = dragStartWidth ?? currentListWidth
-                    let rawProposed = start + value.translation.width
-
-                    // Dragging the barrier past the minimum stop snaps the Middle Tab (Document List) closed cleanly
-                    if rawProposed < CurioTopBarMetrics.listColumnSnapCloseThreshold,
-                       store.primarySelectedDocument != nil {
-                        dragStartWidth = nil
-                        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
-                        CurioMotion.perform(reduceMotion: reduceMotion) {
-                            isDocumentListCollapsedByUser = true
-                        }
-                        return
-                    }
-
-                    // Dragging the barrier far right snaps the open Document Detail closed into full-width List / Gallery view
-                    let detailRemaining = rightWidth - rawProposed - 8
-                    if detailRemaining < 236 {
-                        dragStartWidth = nil
-                        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
-                        CurioMotion.perform(reduceMotion: reduceMotion) {
-                            if isGallerySplitContext {
-                                store.returnToInlineGalleryGrid()
-                            } else {
-                                store.closeActiveDocument()
-                            }
-                            compactPreferDocumentList = true
-                        }
-                        return
-                    }
-
-                    let minListW = activeListColumnMinWidth
-                    let dynamicUpper = max(
-                        minListW,
-                        min(
-                            activeListColumnMaxWidth,
-                            rightWidth - CurioTopBarMetrics.detailColumnMinWidth - 8
-                        )
-                    )
-                    let proposedHalfPt = (rawProposed * 2.0).rounded() / 2.0
-                    let clamped = min(
-                        dynamicUpper,
-                        max(minListW, proposedHalfPt)
-                    )
-                    let currentTarget = isGallerySplitContext ? activeGalleryWidthState : activeListWidthState
-                    var tx = Transaction()
-                    tx.disablesAnimations = true
-                    withTransaction(tx) {
-                        if dragStartWidth == nil {
-                            dragStartWidth = start
-                        }
-                        if abs(currentTarget - clamped) >= 0.25 {
-                            if isGallerySplitContext {
-                                setGalleryWidthState(clamped)
-                            } else {
-                                setListWidthState(clamped)
-                            }
-                        }
-                    }
-                }
-                .onEnded { _ in
-                    var tx = Transaction()
-                    tx.disablesAnimations = true
-                    withTransaction(tx) {
-                        dragStartWidth = nil
-                    }
-                }
-        )
-    }
 
     // MARK: - COLUMN 1: Craft-Inspired Customizable Sidebar (Cards / Classic + Pinned & Collections)
 
-    private var sidebarColumn: some View {
+    var sidebarColumn: some View {
+        let _ = store.privacyRefreshRevision
         let isCardStyle = store.sidebarSettings.visualStyle == .cards
         let visibleSections = store.sidebarSettings.sections.filter(\.isVisible)
+        let hasPinnedSection = visibleSections.contains(where: { $0.kind == .pinned })
 
         return ScrollView {
             VStack(alignment: .leading, spacing: isCardStyle ? 10 : 14) {
+                if !hasPinnedSection {
+                    sidebarWebClipsSection
+                        .curioSidebarSectionCard(enabled: isCardStyle)
+                }
+
                 ForEach(visibleSections) { pref in
                     switch pref.kind {
                     case .pinned:
@@ -790,14 +727,17 @@ public struct MainWorkspaceView: View {
                                 .curioSidebarSectionCard(enabled: isCardStyle)
                         }
 
+                        sidebarWebClipsSection
+                            .curioSidebarSectionCard(enabled: isCardStyle)
+
                     case .collections:
                         sidebarCollectionsSection
                             .curioSidebarSectionCard(enabled: isCardStyle)
                     }
                 }
             }
-            .padding(.horizontal, 8)
-            .padding(.top, 8)
+            .padding(.horizontal, 12)
+            .padding(.top, 18)
             .padding(.bottom, 28)
         }
         .contextMenu {
@@ -828,7 +768,7 @@ public struct MainWorkspaceView: View {
         .background(CurioToolbarIdentifierProbe(id: "curio.workspace.sidebar"))
     }
 
-    private func sidebarSectionTitleRow(
+    func sidebarSectionTitleRow(
         _ title: String,
         trailingContent: AnyView? = nil
     ) -> some View {
@@ -841,12 +781,12 @@ public struct MainWorkspaceView: View {
                 trailingContent
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.top, 2)
-        .padding(.bottom, 2)
+        .padding(.horizontal, 13)
+        .padding(.top, 3)
+        .padding(.bottom, 3)
     }
 
-    private func sidebarPinnedSection(pinnedDocs: [DocumentRecord]) -> some View {
+    func sidebarPinnedSection(pinnedDocs: [DocumentRecord]) -> some View {
         let previewLimit = store.sidebarSettings.pinnedPreviewLimit
         let inlinePins = previewLimit > 0 ? Array(pinnedDocs.prefix(previewLimit)) : []
 
@@ -855,18 +795,19 @@ public struct MainWorkspaceView: View {
                 "Pinned",
                 trailingContent: (!pinnedDocs.isEmpty && previewLimit > 0) ? AnyView(
                     Button {
-                        CurioMotion.perform(reduceMotion: reduceMotion) {
+                        CurioMotion.performStateChange(reduceMotion: reduceMotion) {
                             isPinnedSectionExpanded.toggle()
                         }
                     } label: {
-                        Image(systemName: isPinnedSectionExpanded ? "chevron.down" : "chevron.right")
-                            .font(.system(size: 9.5, weight: .semibold))
+                        Image(systemName: "chevron.forward")
+                            .font(.system(size: 9.5, weight: .medium))
+                            .rotationEffect(.degrees(isPinnedSectionExpanded ? 90 : 0))
                             .foregroundStyle(.tertiary)
                             .frame(width: 18, height: 18)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
-                    .focusEffectDisabled()
+                    .buttonStyle(CurioToolbarPressButtonStyle(reduceMotion: reduceMotion))
+                    .animation(CurioMotion.stateSpring, value: isPinnedSectionExpanded)
                     .help(isPinnedSectionExpanded ? "Hide Pinned Preview" : "Show Pinned Preview")
                 ) : nil
             )
@@ -882,7 +823,9 @@ public struct MainWorkspaceView: View {
                     if pinnedDocs.count > previewLimit {
                         Button {
                             CurioFocusHelper.resignActiveTextInput()
-                            store.openPinnedPage()
+                            CurioMotion.performPageTransition(reduceMotion: reduceMotion) {
+                                store.openPinnedPage()
+                            }
                         } label: {
                             HStack(spacing: 6) {
                                 Text("See All Pinned (\(pinnedDocs.count))")
@@ -890,40 +833,22 @@ public struct MainWorkspaceView: View {
                                     .foregroundStyle(.secondary)
                                 Spacer()
                             }
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 4.5)
+                            .padding(.horizontal, 13)
+                            .padding(.vertical, 5)
                             .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                         }
-                        .buttonStyle(.plain)
-                        .focusEffectDisabled()
+                        .curioSidebarRowStyle(isSelected: false, cornerRadius: 8)
                     }
                 }
                 .padding(.top, 1)
+                .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
     }
 
-    private var sidebarCollectionsSection: some View {
+    var sidebarCollectionsSection: some View {
         VStack(alignment: .leading, spacing: 2) {
-            sidebarSectionTitleRow(
-                "Collections",
-                trailingContent: AnyView(
-                    Button {
-                        CurioFocusHelper.resignActiveTextInput()
-                        store.newCollectionDefaultParentID = nil
-                        store.showNewCollectionSheet = true
-                    } label: {
-                        Image(systemName: "plus")
-                            .font(.system(size: 10.5, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 18, height: 18)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .focusEffectDisabled()
-                    .help("New Collection")
-                )
-            )
+            sidebarSectionTitleRow("Collections")
 
             ForEach(store.rootCollections) { rootCol in
                 SidebarContainerTreeBranchView(
@@ -943,7 +868,7 @@ public struct MainWorkspaceView: View {
     }
 
     @ViewBuilder
-    private func sidebarLeadingGlyph(
+    func sidebarLeadingGlyph(
         symbol: String,
         accent: Color,
         isSelectedAndKey: Bool,
@@ -985,20 +910,17 @@ public struct MainWorkspaceView: View {
         }
     }
 
-    private func sidebarPinnedRow(count: Int) -> some View {
+    func sidebarPinnedRow(count: Int) -> some View {
         let isSelected = store.showingFavoritesOnly
         let isKeyWindow = showsActiveSidebarSelection
         let isSelectedAndKey = isSelected && isKeyWindow
-
-        let rowFill: Color = {
-            guard isSelected else { return .clear }
-            return isKeyWindow ? Color.accentColor : Color.primary.opacity(0.12)
-        }()
         let activeFg: Color = isSelectedAndKey ? .white : .primary
 
         return Button {
             CurioFocusHelper.resignActiveTextInput()
-            store.openPinnedPage()
+            CurioMotion.performPageTransition(reduceMotion: reduceMotion) {
+                store.openPinnedPage()
+            }
         } label: {
             HStack(spacing: 8) {
                 sidebarLeadingGlyph(
@@ -1011,32 +933,28 @@ public struct MainWorkspaceView: View {
                 Text("All Pinned")
                     .font(.system(size: 13, weight: isSelected ? .medium : .regular))
                     .foregroundStyle(activeFg)
-                    .lineLimit(1)
+                    .curioSmoothFadeTruncation(fadeLength: 22)
 
                 Spacer(minLength: 4)
 
                 if store.sidebarSettings.showItemCounts {
                     Text("\(count)")
                         .font(.system(size: 12, weight: .regular))
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
                         .foregroundStyle(isSelectedAndKey ? .white.opacity(0.9) : .secondary)
                 }
             }
-            .padding(.leading, 10)
-            .padding(.trailing, 10)
-            .padding(.vertical, 6.5)
-            .background(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(rowFill)
-                    .transaction { $0.animation = nil }
-            )
+            .padding(.leading, 13)
+            .padding(.trailing, 12)
+            .padding(.vertical, 7.5)
             .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
-        .buttonStyle(.plain)
-        .focusEffectDisabled()
-        .accessibilityLabel("Pinned Documents, \(count) items")
+        .curioSidebarRowStyle(isSelected: isSelected, isWindowActive: isKeyWindow, cornerRadius: 9)
+        .accessibilityLabel(String(localized: "Pinned Documents, ^[\(count) item](inflect: true)"))
     }
 
-    private func sidebarQuickDocumentRow(_ doc: DocumentRecord, contextKind: SidebarSectionKind) -> some View {
+    func sidebarQuickDocumentRow(_ doc: DocumentRecord, contextKind: SidebarSectionKind) -> some View {
         let docCol = store.collections.first(where: { $0.id == doc.collectionID })
         let fields = store.fieldsByCollection[doc.collectionID] ?? []
         let title = doc.primaryTitle(fields: fields)
@@ -1046,12 +964,14 @@ public struct MainWorkspaceView: View {
 
         return Button {
             CurioFocusHelper.resignActiveTextInput()
-            if contextKind == .pinned && store.showingFavoritesOnly {
-                store.openPinnedPage(selectingDocumentID: doc.id)
-            } else {
-                store.navigateToDocument(id: doc.id)
+            CurioMotion.performPageTransition(reduceMotion: reduceMotion) {
+                if contextKind == .pinned && store.showingFavoritesOnly {
+                    store.openPinnedPage(selectingDocumentID: doc.id)
+                } else {
+                    store.navigateToDocument(id: doc.id)
+                }
+                compactPreferDocumentList = false
             }
-            compactPreferDocumentList = false
         } label: {
             HStack(spacing: 8) {
                 sidebarLeadingGlyph(
@@ -1064,21 +984,21 @@ public struct MainWorkspaceView: View {
                 Text(title)
                     .font(.system(size: 12.5, weight: isActiveDoc ? .semibold : .regular))
                     .foregroundStyle(isActiveDoc ? Color.primary : Color.primary.opacity(0.86))
-                    .lineLimit(1)
+                    .curioSmoothFadeTruncation(fadeLength: 22)
 
                 Spacer(minLength: 4)
             }
-            .padding(.leading, 10)
-            .padding(.trailing, 10)
-            .padding(.vertical, 5)
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(isActiveDoc ? Color.primary.opacity(colorScheme == .dark ? 0.11 : 0.065) : Color.clear)
-            )
+            .padding(.leading, 13)
+            .padding(.trailing, 12)
+            .padding(.vertical, 5.5)
             .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
-        .buttonStyle(.plain)
-        .focusEffectDisabled()
+        .curioSidebarRowStyle(
+            isSelected: isActiveDoc,
+            isWindowActive: showsActiveSidebarSelection,
+            cornerRadius: 8,
+            usesSubtleActiveSelection: true
+        )
         .help(docCol != nil ? "\(title) — \(docCol!.name)" : title)
         .accessibilityLabel(docCol != nil ? "\(title), in \(docCol!.name)" : title)
         .contextMenu {
@@ -1089,87 +1009,122 @@ public struct MainWorkspaceView: View {
     // MARK: - INLINE GALLERY VIEW (Uniform Proportional Cards w/ Swift Seamless Reflow + Side-by-Side Split)
 
     @ViewBuilder
-    private func masonryGalleryBody(
+    func masonryGalleryBody(
         docs: [DocumentRecord],
-        in col: CollectionSchema
+        in col: CollectionSchema,
+        availableWidth: CGFloat,
+        isSplitMode: Bool
     ) -> some View {
         if docs.isEmpty {
-            VStack(spacing: 12) {
-                Image(systemName: "square.grid.2x2")
-                    .font(.system(size: 30, weight: .regular))
-                    .foregroundStyle(.tertiary)
-                Text("No documents in \(col.name)")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(.secondary)
-                Button("New Document") {
-                    store.beginNewDocumentSheet(in: col.id)
+            if col.containerKind == .webClips {
+                webClipsEmptyGalleryState(for: col)
+            } else {
+                VStack(spacing: 12) {
+                    Image(systemName: "square.grid.2x2")
+                        .font(.system(size: 30, weight: .regular))
+                        .foregroundStyle(.tertiary)
+                    Text("No documents in \(col.name)")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    Button("New Document") {
+                        store.beginNewDocumentSheet(in: col.id)
+                    }
+                    .curioGlassButton(prominent: true)
+                    .controlSize(.small)
                 }
-                .curioGlassButton(prominent: true)
-                .controlSize(.small)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 80)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 80)
         } else {
+            let dataRev = store.coreStore.dataRevision &+ store.privacyRefreshRevision
             CurioAdaptiveCardsGridHost(
-                minCardWidth: 154,
-                minColumns: 2,
+                minCardWidth: isSplitMode ? 150 : 204,
+                minColumns: isSplitMode ? 1 : 2,
                 maxColumns: 6,
-                spacing: 12
+                spacing: isSplitMode ? 10 : 14,
+                availableWidth: availableWidth,
+                usesMasonryPlacement: false
             ) {
                 ForEach(docs) { doc in
-                    inlineGalleryCard(doc, in: col)
+                    inlineGalleryCard(doc, in: col, dataRevision: dataRev)
+                        .id(doc.id)
                 }
             }
         }
     }
 
     /// Unified Gallery pane preserving structural identity (and scroll offset!) across Full-Width and Split modes,
-    /// while isolating card evaluations from per-pixel container width updates during 120Hz resizing.
-    private func unifiedGalleryPane(
+    /// synchronously reorganizing cards/masonry to `paneWidth` and keeping the selected item smoothly in view.
+    func unifiedGalleryPane(
         for col: CollectionSchema,
-        isSplitMode: Bool
+        isSplitMode: Bool,
+        paneWidth: CGFloat
     ) -> some View {
         let docs = store.visibleDocuments
         let horizontalPad: CGFloat = isSplitMode ? 12 : 16
+        let innerGridWidth = max(120, paneWidth - horizontalPad * 2)
 
         return VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: isSplitMode ? 12 : 14) {
-                    if isSplitMode && isUnifiedSearchFocused && !store.isSearchingWorkspace {
-                        suggestedQuickFiltersCard
-                    }
+            ScrollViewReader { scrollProxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: isSplitMode ? 12 : 14) {
+                        if isSplitMode && isUnifiedSearchFocused && !store.isSearchingWorkspace {
+                            suggestedQuickFiltersCard
+                        }
 
-                    if shouldShowSummary(for: col) && !col.summaryPinnedToBottom {
-                        summarySectionView(for: col)
-                    }
+                        if shouldShowSummary(for: col) && !col.summaryPinnedToBottom {
+                            summarySectionView(for: col)
+                        }
 
-                    masonryGalleryBody(docs: docs, in: col)
+                        collectionMapSectionView(for: col)
+
+                        masonryGalleryBody(
+                            docs: docs,
+                            in: col,
+                            availableWidth: innerGridWidth,
+                            isSplitMode: isSplitMode
+                        )
+                    }
+                    .padding(.horizontal, horizontalPad)
+                    .padding(.top, isSplitMode ? 6 : 8)
+                    .padding(.bottom, isSplitMode ? 22 : 26)
                 }
-                .padding(.horizontal, horizontalPad)
-                .padding(.top, isSplitMode ? 6 : 8)
-                .padding(.bottom, isSplitMode ? 22 : 26)
-            }
-            .background {
-                Color.clear
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        CurioFocusHelper.resignActiveTextInput()
-                        if isSplitMode && !store.isMultiSelectMode {
-                            CurioMotion.perform(reduceMotion: reduceMotion) {
-                                store.returnToInlineGalleryGrid()
-                            }
+                .onChange(of: isSplitMode) { _, nowSplit in
+                    guard nowSplit, let selectedID = store.primarySelectedDocument?.id else { return }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) {
+                        CurioMotion.perform(reduceMotion: reduceMotion) {
+                            scrollProxy.scrollTo(selectedID, anchor: nil)
                         }
                     }
-            }
-            .curioFluidScroll {
-                VStack(spacing: 0) {
-                    Color.clear
-                        .frame(height: CurioTopBarMetrics.height)
-                        .allowsHitTesting(false)
-                    activeContextSubbar
                 }
+                .onChange(of: store.primarySelectedDocument?.id) { _, selectedID in
+                    guard isSplitMode, let selectedID else { return }
+                    CurioMotion.perform(reduceMotion: reduceMotion) {
+                        scrollProxy.scrollTo(selectedID, anchor: nil)
+                    }
+                }
+                .background {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            CurioFocusHelper.resignActiveTextInput()
+                            if isSplitMode && !store.isMultiSelectMode {
+                                CurioMotion.perform(reduceMotion: reduceMotion) {
+                                    store.returnToInlineGalleryGrid()
+                                }
+                            }
+                        }
+                }
+                .curioFluidScroll {
+                    VStack(spacing: 0) {
+                        Color.clear
+                            .frame(height: CurioTopBarMetrics.height)
+                            .allowsHitTesting(false)
+                        activeContextSubbar
+                    }
+                }
+                .ignoresSafeArea(.container, edges: .top)
             }
-            .ignoresSafeArea(.container, edges: .top)
 
             if shouldShowSummary(for: col) && col.summaryPinnedToBottom {
                 Divider().opacity(0.45)
@@ -1178,9 +1133,10 @@ public struct MainWorkspaceView: View {
                     .padding(.vertical, 10)
             }
         }
+        .clipped()
     }
 
-    private func fullWidthGalleryTopBar(for col: CollectionSchema, rightWidth: CGFloat) -> some View {
+    func fullWidthGalleryTopBar(for col: CollectionSchema, rightWidth: CGFloat) -> some View {
         let docs = store.visibleDocuments
         let itemCount = docs.count
         let subtitleCount = "\(itemCount) \(itemCount == 1 ? "document" : "documents")"
@@ -1195,14 +1151,14 @@ public struct MainWorkspaceView: View {
 
                 if store.canNavigateBack {
                     CurioToolbarCircleButton(
-                        systemImage: "chevron.left",
-                        iconSize: 14,
-                        iconWeight: .semibold,
+                        systemImage: "chevron.backward",
                         helpText: "Back (⌘[)",
                         accessibilityTitle: "Navigate Back"
                     ) {
                         CurioFocusHelper.resignActiveTextInput()
-                        store.navigateBack()
+                        CurioMotion.performPageTransition(reduceMotion: reduceMotion) {
+                            store.navigateBack()
+                        }
                     }
                     .fixedSize(horizontal: true, vertical: false)
                     .layoutPriority(2)
@@ -1212,39 +1168,20 @@ public struct MainWorkspaceView: View {
                     Text(col.name)
                         .font(.system(size: 14.5, weight: .semibold))
                         .foregroundStyle(.primary)
-                        .lineLimit(1)
+                        .curioSmoothFadeTruncation(fadeLength: 26)
                     Text(subtitleCount)
                         .font(.system(size: 11.5, weight: .regular))
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .curioSmoothFadeTruncation(fadeLength: 22)
                 }
                 .frame(minWidth: 0)
                 .layoutPriority(0)
 
                 Spacer(minLength: 10)
 
-                // Standalone `36x36pt` circular `[⋯]` + `[Compose]` + `[🔍▾ Search]` inside one `GlassEffectContainer`
+                // `[View as]` + `[Add Document]` + `[Share | ⋯]` + `[Search]` inside one `GlassEffectContainer`
                 CurioLiquidGlassToolbarCluster(spacing: CurioTopBarMetrics.interGroupSpacing) {
-                    CurioToolbarCircleMenu(
-                        systemImage: "ellipsis",
-                        helpText: "Collection Actions",
-                        accessibilityTitle: "Collection Actions"
-                    ) {
-                        collectionMenuItems(for: col)
-                    }
-                    .fixedSize(horizontal: true, vertical: false)
-                    .layoutPriority(2)
-
-                    CurioToolbarCircleButton(
-                        systemImage: "square.and.pencil",
-                        helpText: "New Document (⌘N)",
-                        accessibilityTitle: "New Document"
-                    ) {
-                        CurioFocusHelper.resignActiveTextInput()
-                        store.beginNewDocumentSheet(in: col.id)
-                    }
-                    .fixedSize(horizontal: true, vertical: false)
-                    .layoutPriority(2)
+                    collectionToolbarActionControls(for: col)
 
                     CurioGlobalSearchPill(
                         store: store,
@@ -1263,54 +1200,24 @@ public struct MainWorkspaceView: View {
         .frame(height: CurioTopBarMetrics.height)
     }
 
-    private func inlineGalleryCard(
+    func inlineGalleryCard(
         _ doc: DocumentRecord,
-        in col: CollectionSchema
+        in col: CollectionSchema,
+        showCollectionBadge: Bool = false,
+        dataRevision: Int? = nil
     ) -> some View {
-        let fields = store.fieldsByCollection[col.id] ?? []
-        let ctx = store.formulaContext
-        let visibleFields = FormulaAndSummaryEngine.visibleFields(in: fields, on: doc, context: ctx)
-        let title = doc.primaryTitle(fields: fields)
-        let cover = doc.coverMedia(fields: visibleFields)
-        let subtitleText: String? = {
-            guard let subField = fields.first(where: \.isSubtitle),
-                  FormulaAndSummaryEngine.isFieldConditionallyVisible(
-                      subField,
-                      on: doc,
-                      collectionFields: fields,
-                      context: ctx
-                  ) else {
-                return nil
-            }
-            let raw = store.displayString(for: subField, on: doc, context: ctx)
-            return raw.isEmpty ? nil : raw
-        }()
-        let compactSnippets: [String] = {
-            guard cover == nil else { return [] }
-            let candidates = visibleFields.filter {
-                !$0.isPrimaryTitle && !$0.isSubtitle && $0.showInTable && $0.kind != .image && $0.kind != .secret
-            }
-            var lines: [String] = []
-            for pf in candidates {
-                let val = store.displayString(for: pf, on: doc, context: ctx)
-                if !val.isEmpty {
-                    lines.append("\(pf.name): \(val)")
-                }
-                if lines.count >= 2 { break }
-            }
-            return lines
-        }()
+        let resolvedRev = dataRevision ?? (store.coreStore.dataRevision &+ store.privacyRefreshRevision)
         let isSelected = store.selectedDocumentIDs.contains(doc.id)
 
-        return CompactUniformGalleryCardView(
-            title: title,
-            subtitle: subtitleText,
-            snippets: compactSnippets,
-            fallbackSymbol: col.iconName,
-            cover: cover,
-            vault: store.mediaVault,
+        return EquatableInlineGalleryCard(
+            store: store,
+            doc: doc,
+            col: col,
+            showCollectionBadge: showCollectionBadge,
             isSelected: isSelected,
-            isPinned: doc.isFavorite,
+            isMultiSelectMode: store.isMultiSelectMode,
+            pinnedCardStyle: store.pinnedCardStyle,
+            dataRevision: resolvedRev,
             onTap: {
                 CurioFocusHelper.resignActiveTextInput()
                 if store.isMultiSelectMode {
@@ -1320,8 +1227,18 @@ public struct MainWorkspaceView: View {
                         store.selectedDocumentIDs.insert(doc.id)
                     }
                 } else {
+                    let currentlySelected = store.selectedDocumentIDs.contains(doc.id)
                     CurioMotion.perform(reduceMotion: reduceMotion) {
-                        if isSelected && store.isViewingDocumentFromGallery && store.isInspectorVisible {
+                        if showCollectionBadge {
+                            if currentlySelected && store.isInspectorVisible {
+                                store.closeActiveDocument()
+                            } else {
+                                isDocumentListCollapsedByUser = false
+                                compactPreferDocumentList = false
+                                store.selectedDocumentIDs = [doc.id]
+                                store.isInspectorVisible = true
+                            }
+                        } else if currentlySelected && store.isViewingDocumentFromGallery && store.isInspectorVisible {
                             store.returnToInlineGalleryGrid()
                         } else {
                             isDocumentListCollapsedByUser = false
@@ -1331,35 +1248,42 @@ public struct MainWorkspaceView: View {
                     }
                 }
             },
-            menuContent: {
-                documentRichContextMenuItems(for: doc, showCollectionJump: false)
+            menuBuilder: {
+                AnyView(documentRichContextMenuItems(for: doc, showCollectionJump: showCollectionBadge))
             }
         )
+        .equatable()
     }
 
     // MARK: - COLUMN 2: Document List Column (Unified 52pt Top Bar — Zero Redundant Inline Search!)
 
-    private func documentListColumn(
+    func documentListColumn(
         showTrailingSplitBorder: Bool
     ) -> some View {
         let activeCol = store.activeCollection
+
+        let activePageKey = "\(store.showingFavoritesOnly)-\(store.selectedCollectionID?.uuidString ?? "none")-\(store.selectedSavedViewID?.uuidString ?? "all")"
 
         return VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if isUnifiedSearchFocused && !store.isSearchingWorkspace {
                         suggestedQuickFiltersCard
+                            .transition(.opacity.combined(with: .move(edge: .top)))
                     }
 
                     if !store.isSearchingWorkspace,
                        let col = activeCol,
-                       !store.showingFavoritesOnly,
-                       shouldShowSummary(for: col),
-                       !col.summaryPinnedToBottom {
-                        summarySectionView(for: col)
+                       !store.showingFavoritesOnly {
+                        if shouldShowSummary(for: col), !col.summaryPinnedToBottom {
+                            summarySectionView(for: col)
+                        }
+                        collectionMapSectionView(for: col)
                     }
 
                     documentCardsListBody
+                        .id(activePageKey)
+                        .transition(.curioPageDissolve(reduceMotion: reduceMotion))
                 }
                 .padding(.horizontal, 12)
                 .padding(.top, 6)
@@ -1402,7 +1326,7 @@ public struct MainWorkspaceView: View {
 
     // MARK: - Column 2 Unified 52pt Header Segment (`All iCloud / 257 notes` + `36x36pt` `[⋯]`)
 
-    private var columnTwoHeaderBar: some View {
+    func columnTwoHeaderBar(availableWidth: CGFloat = 340) -> some View {
         let currentDocs = store.visibleDocuments
         let crossDocs = store.crossCollectionSearchMatches
         let totalSearchHits = currentDocs.count + crossDocs.count
@@ -1426,23 +1350,22 @@ public struct MainWorkspaceView: View {
             return "\(itemCount) \(itemCount == 1 ? "document" : "documents")"
         }()
 
-        return HStack(spacing: CurioTopBarMetrics.interGroupSpacing) {
+        return HStack(spacing: 8) {
             if !isSidebarVisible {
-                // Exact same `(x = 96..132pt, centerY = 26pt)` coordinate as when the sidebar is open (`topbar_38.png`)!
                 windowLeadingControlCluster
-                    .padding(.trailing, 10)
+                    .padding(.trailing, 8)
             }
 
             if store.canNavigateBack && !store.isSearchingWorkspace {
                 CurioToolbarCircleButton(
-                    systemImage: "chevron.left",
-                    iconSize: 14,
-                    iconWeight: .semibold,
+                    systemImage: "chevron.backward",
                     helpText: "Back (⌘[)",
                     accessibilityTitle: "Navigate Back"
                 ) {
                     CurioFocusHelper.resignActiveTextInput()
-                    store.navigateBack()
+                    CurioMotion.performPageTransition(reduceMotion: reduceMotion) {
+                        store.navigateBack()
+                    }
                 }
                 .fixedSize(horizontal: true, vertical: false)
                 .layoutPriority(2)
@@ -1452,29 +1375,33 @@ public struct MainWorkspaceView: View {
                 Text(title)
                     .font(.system(size: 14.5, weight: .semibold))
                     .foregroundStyle(.primary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
+                    .curioSmoothFadeTruncation(fadeLength: 26)
                 Text(subtitleCount)
                     .font(.system(size: 11.5, weight: .regular))
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
+                    .curioSmoothFadeTruncation(fadeLength: 22)
             }
             .frame(minWidth: 0)
             .layoutPriority(0)
 
-            Spacer(minLength: 8)
+            Spacer(minLength: 6)
 
             if !store.showingFavoritesOnly, let col = store.activeCollection, store.isCollectionUnlocked(col) {
-                collectionMenuButton(for: col)
-                    .background(CurioToolbarIdentifierProbe(id: "curio.toolbar.collectionActionsButton"))
-                    .fixedSize(horizontal: true, vertical: false)
-                    .layoutPriority(2)
+                CurioLiquidGlassToolbarCluster(spacing: 8) {
+                    collectionToolbarActionControls(for: col, includeComposeButton: false)
+                }
+                .fixedSize(horizontal: true, vertical: false)
+                .layoutPriority(2)
             } else if store.showingFavoritesOnly {
-                pinnedHeaderMenuButton
-                    .background(CurioToolbarIdentifierProbe(id: "curio.toolbar.collectionActionsButton"))
-                    .fixedSize(horizontal: true, vertical: false)
-                    .layoutPriority(2)
+                CurioLiquidGlassToolbarCluster(spacing: 8) {
+                    if !store.isSearchingWorkspace {
+                        pinnedBrowsingToggleButton
+                    }
+                    pinnedHeaderShareAndMenuCapsule
+                        .background(CurioToolbarIdentifierProbe(id: "curio.toolbar.collectionActionsButton"))
+                }
+                .fixedSize(horizontal: true, vertical: false)
+                .layoutPriority(2)
             }
         }
         .padding(.leading, isSidebarVisible ? 20 : CurioTopBarMetrics.trafficLightsClearanceWidth)
@@ -1483,34 +1410,8 @@ public struct MainWorkspaceView: View {
         .frame(height: CurioTopBarMetrics.height)
     }
 
-    private var pinnedHeaderMenuButton: some View {
-        CurioToolbarCircleMenu(
-            systemImage: "ellipsis",
-            helpText: "Pinned Actions",
-            accessibilityTitle: "Pinned Actions"
-        ) {
-            Button {
-                store.isMultiSelectMode.toggle()
-            } label: {
-                Label(
-                    store.isMultiSelectMode ? "Done Selecting" : "Select",
-                    systemImage: "checkmark.circle"
-                )
-            }
-
-            if let col = store.activeCollection {
-                Divider()
-                Button {
-                    store.selectCollection(col.id)
-                } label: {
-                    Label("Back to \(col.name)", systemImage: col.iconName)
-                }
-            }
-        }
-    }
-
     /// Unified `52pt` top bar used when the Document List occupies the full right workspace (when no document is open or in compact single-pane mode).
-    private func fullWidthDocumentListTopBar(rightWidth: CGFloat) -> some View {
+    func fullWidthDocumentListTopBar(rightWidth: CGFloat) -> some View {
         let currentDocs = store.visibleDocuments
         let crossDocs = store.crossCollectionSearchMatches
         let totalSearchHits = currentDocs.count + crossDocs.count
@@ -1544,14 +1445,14 @@ public struct MainWorkspaceView: View {
 
                 if store.canNavigateBack && !store.isSearchingWorkspace {
                     CurioToolbarCircleButton(
-                        systemImage: "chevron.left",
-                        iconSize: 14,
-                        iconWeight: .semibold,
+                        systemImage: "chevron.backward",
                         helpText: "Back (⌘[)",
                         accessibilityTitle: "Navigate Back"
                     ) {
                         CurioFocusHelper.resignActiveTextInput()
-                        store.navigateBack()
+                        CurioMotion.performPageTransition(reduceMotion: reduceMotion) {
+                            store.navigateBack()
+                        }
                     }
                     .fixedSize(horizontal: true, vertical: false)
                     .layoutPriority(2)
@@ -1561,11 +1462,11 @@ public struct MainWorkspaceView: View {
                     Text(title)
                         .font(.system(size: 14.5, weight: .semibold))
                         .foregroundStyle(.primary)
-                        .lineLimit(1)
+                        .curioSmoothFadeTruncation(fadeLength: 26)
                     Text(subtitleCount)
                         .font(.system(size: 11.5, weight: .regular))
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .curioSmoothFadeTruncation(fadeLength: 22)
                 }
                 .frame(minWidth: 0)
                 .layoutPriority(0)
@@ -1574,28 +1475,16 @@ public struct MainWorkspaceView: View {
 
                 CurioLiquidGlassToolbarCluster(spacing: CurioTopBarMetrics.interGroupSpacing) {
                     if !store.showingFavoritesOnly, let col = store.activeCollection, store.isCollectionUnlocked(col) {
-                        CurioToolbarCircleMenu(
-                            systemImage: "ellipsis",
-                            helpText: "Collection Actions",
-                            accessibilityTitle: "Collection Actions"
-                        ) {
-                            collectionMenuItems(for: col)
-                        }
-                        .fixedSize(horizontal: true, vertical: false)
-                        .layoutPriority(2)
-
-                        CurioToolbarCircleButton(
-                            systemImage: "square.and.pencil",
-                            helpText: "New Document (⌘N)",
-                            accessibilityTitle: "New Document"
-                        ) {
-                            CurioFocusHelper.resignActiveTextInput()
-                            store.beginNewDocumentSheet(in: col.id)
-                        }
-                        .fixedSize(horizontal: true, vertical: false)
-                        .layoutPriority(2)
+                        collectionToolbarActionControls(for: col)
                     } else if store.showingFavoritesOnly {
-                        pinnedHeaderMenuButton
+                        if !store.isSearchingWorkspace {
+                            pinnedBrowsingToggleButton
+                                .fixedSize(horizontal: true, vertical: false)
+                                .layoutPriority(2)
+                        }
+
+                        pinnedHeaderShareAndMenuCapsule
+                            .background(CurioToolbarIdentifierProbe(id: "curio.toolbar.collectionActionsButton"))
                             .fixedSize(horizontal: true, vertical: false)
                             .layoutPriority(2)
                     }
@@ -1619,7 +1508,7 @@ public struct MainWorkspaceView: View {
 
     // MARK: - Suggested Quick Filters Card (Shown in Column 2 When Unified Search is Focused with Empty Query)
 
-    private var suggestedQuickFiltersCard: some View {
+    var suggestedQuickFiltersCard: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Suggested")
                 .font(.system(size: 11.5, weight: .semibold))
@@ -1629,7 +1518,9 @@ public struct MainWorkspaceView: View {
             VStack(spacing: 0) {
                 ForEach(Array(WorkspaceQuickSearchToken.allCases.enumerated()), id: \.element.id) { idx, token in
                     Button {
-                        store.activeQuickSearchToken = token
+                        CurioMotion.performStateChange(reduceMotion: reduceMotion) {
+                            store.activeQuickSearchToken = token
+                        }
                     } label: {
                         HStack(spacing: 9) {
                             Image(systemName: token.symbolName)
@@ -1645,8 +1536,7 @@ public struct MainWorkspaceView: View {
                         .padding(.vertical, 8)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
-                    .focusEffectDisabled()
+                    .curioInteractiveRowStyle()
 
                     if idx < WorkspaceQuickSearchToken.allCases.count - 1 {
                         Divider().padding(.leading, 38)
@@ -1657,294 +1547,47 @@ public struct MainWorkspaceView: View {
         }
     }
 
-    // MARK: - Column 2 `⋯` Collection Menu (`36x36pt` Liquid Glass Circle & Gallery Shared Capsule Menu)
-
-    private func collectionMenuButton(for col: CollectionSchema) -> some View {
-        CurioToolbarCircleMenu(
-            systemImage: "ellipsis",
-            helpText: "Collection Actions",
-            accessibilityTitle: "Collection Actions"
-        ) {
-            collectionMenuItems(for: col)
-        }
-    }
-
-    @ViewBuilder
-    private func collectionMenuItems(for col: CollectionSchema) -> some View {
-        let fields = store.fieldsByCollection[col.id] ?? []
-        let colViews = store.savedViews.filter { $0.collectionID == col.id }
-        let isGallery = store.inlineGalleryCollectionIDs.contains(col.id)
-
-        // 1. View as Gallery / View as List & Explorer
-        Button {
-            CurioMotion.perform(reduceMotion: reduceMotion) {
-                store.toggleInlineGalleryMode(for: col.id)
-            }
-        } label: {
-            Label(
-                isGallery ? "View as List" : "View as Gallery",
-                systemImage: isGallery ? "list.bullet" : "square.grid.2x2"
-            )
-        }
-
-        Button {
-            if store.activeLayout == .charts {
-                store.activeLayout = .table
-            }
-            store.showExplorerSheet = true
-        } label: {
-            Label("Open Explorer…", systemImage: "binoculars")
-        }
-
-        Button {
-            store.activeLayout = .charts
-            store.showExplorerSheet = true
-        } label: {
-            Label("Charts…", systemImage: "chart.bar.xaxis")
-        }
-
-        Divider()
-
-        // 2. Select / Sort by / Indexes
-        Button {
-            store.isMultiSelectMode.toggle()
-        } label: {
-            Label(
-                store.isMultiSelectMode ? "Done Selecting" : "Select",
-                systemImage: "checkmark.circle"
-            )
-        }
-
-        Menu {
-            Button {
-                store.activeSortFieldID = nil
-            } label: {
-                HStack {
-                    Text("Default Order")
-                    if store.activeSortFieldID == nil { Image(systemName: "checkmark") }
-                }
-            }
-            Divider()
-            ForEach(fields.filter { $0.kind != .image && $0.kind != .secret }) { f in
-                Button {
-                    if store.activeSortFieldID == f.id {
-                        store.sortAscending.toggle()
-                    } else {
-                        store.activeSortFieldID = f.id
-                        store.sortAscending = true
-                    }
-                } label: {
-                    HStack {
-                        Text(f.name)
-                        if store.activeSortFieldID == f.id {
-                            Image(systemName: store.sortAscending ? "arrow.up" : "arrow.down")
-                        }
-                    }
-                }
-            }
-        } label: {
-            Label("Sort By", systemImage: "arrow.up.arrow.down")
-        }
-
-        Menu {
-            if store.activeIndexFilter != nil {
-                Button("Clear Filter") {
-                    store.activeIndexFilter = nil
-                }
-                Divider()
-            }
-            ForEach(fields.filter { $0.kind != .image && $0.kind != .secret }) { f in
-                let buckets = store.availableIndexBuckets(for: f)
-                if !buckets.isEmpty {
-                    Menu(f.name) {
-                        ForEach(buckets, id: \.self) { bucket in
-                            Button(bucket) {
-                                store.activeIndexFilter = (fieldID: f.id, bucket: bucket)
-                            }
-                        }
-                    }
-                }
-            }
-        } label: {
-            Label("Indexes", systemImage: "character.book.closed")
-        }
-
-        Divider()
-
-        // 3. Fields / Summary / Lists / Quick Recipes
-        Button {
-            store.openFieldsInEditMode = false
-            store.showSchemaDesignerSheet = true
-        } label: {
-            Label("Fields…", systemImage: "list.bullet")
-        }
-
-        Button {
-            store.showSummaryConfigSheet = true
-        } label: {
-            Label("Summary…", systemImage: "equal.circle")
-        }
-
-        Button {
-            store.showListsManagerSheet = true
-        } label: {
-            Label("Lists…", systemImage: "list.bullet.rectangle")
-        }
-
-        Button {
-            store.openQuickRecipesSheet()
-        } label: {
-            Label("Quick Recipes…", systemImage: "wand.and.stars")
-        }
-
-        Divider()
-
-        // 4. Views / Spreadsheets / Export
-        Button {
-            store.showNewViewSheet = true
-        } label: {
-            Label("New View…", systemImage: "plus.circle")
-        }
-
-        Menu {
-            Button {
-                store.selectCollection(col.id)
-            } label: {
-                HStack {
-                    Text("All Documents")
-                    if store.selectedSavedViewID == nil { Image(systemName: "checkmark") }
-                }
-            }
-            if !colViews.isEmpty {
-                Divider()
-                ForEach(colViews) { v in
-                    Button {
-                        store.applySavedView(v)
-                    } label: {
-                        HStack {
-                            Text(v.name)
-                            if store.selectedSavedViewID == v.id { Image(systemName: "checkmark") }
-                        }
-                    }
-                }
-                Divider()
-                Menu("Delete View") {
-                    ForEach(colViews) { v in
-                        Button(v.name, role: .destructive) {
-                            store.deleteSavedView(v.id)
-                        }
-                    }
-                }
-            }
-        } label: {
-            Label("Views", systemImage: "eye")
-        }
-
-        Menu {
-            Button("Copy Table") {
-                store.copyActiveCollectionAsTSVToClipboard()
-            }
-            Button("Paste Rows") {
-                store.pasteSpreadsheetRowsFromClipboard()
-            }
-            Button("Sync CSV…") {
-                store.requestSpreadsheetSyncDialog = true
-            }
-            Divider()
-            Button("Spreadsheet Settings…") {
-                store.openSettingsModal(subpage: "spreadsheetsAndExport")
-            }
-        } label: {
-            Label("Spreadsheets", systemImage: "tablecells")
-        }
-
-        Menu {
-            Button("CSV…") {
-                exportFormattedTable(for: col.id, format: .csvExcelBOM)
-            }
-            Button("TSV…") {
-                exportFormattedTable(for: col.id, format: .tsv)
-            }
-            Button("Markdown…") {
-                exportFormattedTable(for: col.id, format: .markdownTable)
-            }
-            Button("JSON…") {
-                exportFormattedTable(for: col.id, format: .jsonRecords)
-            }
-            Divider()
-            Button("Back Up Workspace…") {
-                exportJSONBackup()
-            }
-        } label: {
-            Label("Export Collection…", systemImage: "square.and.arrow.up")
-        }
-
-        Divider()
-
-        // 5. Edit Collection, Sub-collection & Workspace Settings
-        Button {
-            store.editingCollection = col
-        } label: {
-            Label("Edit Collection…", systemImage: "square.and.pencil")
-        }
-
-        Menu {
-            Button("New Sub-collection…") {
-                store.newCollectionDefaultParentID = col.id
-                store.showNewCollectionSheet = true
-            }
-            Button("Auto-Fill…") {
-                store.commandPaletteInitialTab = 1
-                store.showCommandPaletteSheet = true
-            }
-            Button("Customize Sidebar…") {
-                store.showSidebarCustomizeSheet = true
-            }
-            Button("Settings…") {
-                store.openSettingsModal(subpage: nil)
-            }
-            Button("Shortcuts…") {
-                store.openSettingsModal(subpage: "shortcuts")
-            }
-            Divider()
-            if col.isLocked && store.isCollectionUnlocked(col) {
-                Button("Lock Collection") {
-                    store.lockCollectionSession(col.id)
-                }
-            }
-            Button("Delete Collection", role: .destructive) {
-                store.deleteCollection(col.id)
-            }
-        } label: {
-            Label("More", systemImage: "ellipsis.circle")
-        }
-    }
-
     // MARK: - Active Filter / Multi-Select Subbar
 
     @ViewBuilder
-    private var activeContextSubbar: some View {
+    var activeContextSubbar: some View {
         if store.isMultiSelectMode {
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 Text("\(store.selectedDocumentIDs.count) selected")
                     .font(.system(size: 12.5, weight: .medium))
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
                     .foregroundStyle(.secondary)
                 Spacer()
-                Button("Delete", role: .destructive) {
-                    store.deleteSelectedDocuments()
-                    store.isMultiSelectMode = false
+                Button(role: .destructive) {
+                    CurioMotion.performStateChange(reduceMotion: reduceMotion) {
+                        store.deleteSelectedDocuments()
+                        store.isMultiSelectMode = false
+                    }
+                } label: {
+                    CurioMacToolbarIcon("trash")
+                        .frame(width: 24, height: 24)
                 }
+                .curioGlassButton(shape: .circle)
                 .disabled(store.selectedDocumentIDs.isEmpty)
-                .controlSize(.small)
+                .help("Delete Selected")
+                .accessibilityLabel("Delete Selected")
 
-                Button("Done") {
-                    store.isMultiSelectMode = false
+                Button {
+                    CurioMotion.performStateChange(reduceMotion: reduceMotion) {
+                        store.isMultiSelectMode = false
+                    }
+                } label: {
+                    CurioMacToolbarIcon("checkmark")
+                        .frame(width: 24, height: 24)
                 }
-                .curioGlassButton(prominent: true)
-                .controlSize(.small)
+                .curioGlassButton(prominent: true, shape: .circle)
+                .help("Done Selecting")
+                .accessibilityLabel("Done Selecting")
             }
             .padding(.horizontal, 14)
             .padding(.bottom, 8)
+            .transition(.opacity.combined(with: .move(edge: .top)))
         } else if let idxFilter = store.activeIndexFilter,
                   let field = store.activeFields.first(where: { $0.id == idxFilter.fieldID }) {
             HStack(spacing: 6) {
@@ -1953,15 +1596,17 @@ public struct MainWorkspaceView: View {
                     .foregroundStyle(.primary)
                 Spacer()
                 Button("Clear") {
-                    store.activeIndexFilter = nil
+                    CurioMotion.performStateChange(reduceMotion: reduceMotion) {
+                        store.activeIndexFilter = nil
+                    }
                 }
                 .font(.system(size: 12, weight: .medium))
-                .buttonStyle(.plain)
-                .focusEffectDisabled()
+                .buttonStyle(CurioToolbarPressButtonStyle(reduceMotion: reduceMotion))
                 .foregroundStyle(Color.accentColor)
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
+            .transition(.opacity.combined(with: .move(edge: .top)))
         } else if store.selectedSavedViewID != nil, let col = store.activeCollection {
             HStack(spacing: 6) {
                 Text("Filtered View")
@@ -1969,31 +1614,30 @@ public struct MainWorkspaceView: View {
                     .foregroundStyle(.primary)
                 Spacer()
                 Button("Show All") {
-                    store.selectCollection(col.id)
+                    CurioMotion.performPageTransition(reduceMotion: reduceMotion) {
+                        store.selectCollection(col.id)
+                    }
                 }
                 .font(.system(size: 12, weight: .medium))
-                .buttonStyle(.plain)
-                .focusEffectDisabled()
+                .buttonStyle(CurioToolbarPressButtonStyle(reduceMotion: reduceMotion))
                 .foregroundStyle(Color.accentColor)
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
+            .transition(.opacity.combined(with: .move(edge: .top)))
         }
     }
 
     // MARK: - Collapsible & Pinnable `Summary` Section
 
-    private func shouldShowSummary(for col: CollectionSchema) -> Bool {
+    func shouldShowSummary(for col: CollectionSchema) -> Bool {
         col.showSummaryRibbon && (!col.summaryEntries.isEmpty || col.showItemCountInSummary)
     }
 
-    private func summarySectionView(for col: CollectionSchema) -> some View {
-        let fields = store.fieldsByCollection[col.id] ?? []
-        let canChart = CollectionChartBuilder.hasChartableData(fields: fields, documents: store.visibleDocuments)
-
-        return VStack(alignment: .leading, spacing: 6) {
+    func summarySectionView(for col: CollectionSchema) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
             Button {
-                CurioMotion.perform(reduceMotion: reduceMotion) {
+                CurioMotion.performStateChange(reduceMotion: reduceMotion) {
                     store.isSummaryCollapsed.toggle()
                 }
             } label: {
@@ -2002,15 +1646,17 @@ public struct MainWorkspaceView: View {
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Image(systemName: store.isSummaryCollapsed ? "chevron.right" : "chevron.down")
-                        .font(.system(size: 11, weight: .semibold))
+                    Image(systemName: "chevron.forward")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .rotationEffect(.degrees(store.isSummaryCollapsed ? 0 : 90))
                         .foregroundStyle(.secondary)
                 }
                 .padding(.horizontal, 4)
+                .padding(.vertical, 2)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .focusEffectDisabled()
+            .buttonStyle(CurioToolbarPressButtonStyle(reduceMotion: reduceMotion))
+            .animation(CurioMotion.stateSpring, value: store.isSummaryCollapsed)
             .accessibilityLabel(store.isSummaryCollapsed ? "Expand Summary" : "Collapse Summary")
 
             if !store.isSummaryCollapsed {
@@ -2022,6 +1668,8 @@ public struct MainWorkspaceView: View {
                             Spacer()
                             Text("\(store.visibleDocuments.count)")
                                 .font(.system(size: 13.5, weight: .regular))
+                                .monospacedDigit()
+                                .contentTransition(.numericText())
                                 .foregroundStyle(.secondary)
                         }
                         .padding(.horizontal, 14)
@@ -2037,11 +1685,12 @@ public struct MainWorkspaceView: View {
                             Text(entry.title)
                                 .font(.system(size: 13.5, weight: .medium))
                                 .foregroundStyle(.primary)
-                                .lineLimit(1)
-                                .truncationMode(.tail)
+                                .curioSmoothFadeTruncation(fadeLength: 22)
                             Spacer(minLength: 6)
                             Text(store.evaluateSummaryEntry(entry, in: col))
                                 .font(.system(size: 13.5, weight: .regular))
+                                .monospacedDigit()
+                                .contentTransition(.numericText())
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                                 .fixedSize(horizontal: true, vertical: false)
@@ -2055,33 +1704,17 @@ public struct MainWorkspaceView: View {
                     }
                 }
                 .curioGroupedCard(cornerRadius: CurioConcentricMetrics.listCardRadius)
+                .transition(.opacity.combined(with: .scale(scale: 0.985, anchor: .top)))
 
                 HStack(spacing: 10) {
-                    if canChart {
-                        Button {
-                            store.activeLayout = .charts
-                            store.showExplorerSheet = true
-                        } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: "chart.bar.xaxis")
-                                    .font(.system(size: 11))
-                                Text("Explore Charts")
-                                    .font(.system(size: 12, weight: .medium))
-                                    .lineLimit(1)
-                            }
-                            .foregroundStyle(.secondary)
-                        }
-                        .buttonStyle(.plain)
-                        .focusEffectDisabled()
-                        .accessibilityLabel("Explore Charts for \(col.name)")
-                    }
-
                     Spacer(minLength: 6)
 
                     Button {
-                        var updated = col
-                        updated.summaryPinnedToBottom.toggle()
-                        store.updateCollection(updated)
+                        CurioMotion.performStateChange(reduceMotion: reduceMotion) {
+                            var updated = col
+                            updated.summaryPinnedToBottom.toggle()
+                            store.updateCollection(updated)
+                        }
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: col.summaryPinnedToBottom ? "pin.slash.fill" : "pin.fill")
@@ -2092,11 +1725,11 @@ public struct MainWorkspaceView: View {
                         }
                         .foregroundStyle(Color.accentColor)
                     }
-                    .buttonStyle(.plain)
-                    .focusEffectDisabled()
+                    .buttonStyle(CurioToolbarPressButtonStyle(reduceMotion: reduceMotion))
                 }
                 .padding(.top, 2)
                 .padding(.horizontal, 4)
+                .transition(.opacity)
             }
         }
     }
@@ -2104,7 +1737,7 @@ public struct MainWorkspaceView: View {
     // MARK: - Column 2 Document Cards Body (Supports Scoped Current Collection + All Collections Search! `v1_27.png`)
 
     @ViewBuilder
-    private var documentCardsListBody: some View {
+    var documentCardsListBody: some View {
         let docs = store.visibleDocuments
         let crossDocs = store.crossCollectionSearchMatches
 
@@ -2178,6 +1811,22 @@ public struct MainWorkspaceView: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 64)
+        } else if store.showingFavoritesOnly && store.pinnedLayoutMode == .masonry {
+            let dataRev = store.coreStore.dataRevision &+ store.privacyRefreshRevision
+            CurioAdaptiveCardsGridHost(
+                minCardWidth: 196,
+                minColumns: 1,
+                maxColumns: 6,
+                spacing: 14,
+                usesMasonryPlacement: false
+            ) {
+                ForEach(docs) { doc in
+                    if let docCol = store.collections.first(where: { $0.id == doc.collectionID }) {
+                        inlineGalleryCard(doc, in: docCol, showCollectionBadge: true, dataRevision: dataRev)
+                            .id(doc.id)
+                    }
+                }
+            }
         } else {
             LazyVStack(spacing: 9) {
                 ForEach(docs) { doc in
@@ -2189,15 +1838,17 @@ public struct MainWorkspaceView: View {
 
     // MARK: - Individual Document Card Row (Two-Finger Trackpad Swipe + Rich Context Menu! `v4_03.png`, `v4_06.png`, `v5_04.png`)
 
-    private func documentCardRow(_ doc: DocumentRecord, showCollectionBadge: Bool) -> some View {
+    func documentCardRow(_ doc: DocumentRecord, showCollectionBadge: Bool) -> some View {
         let fields = store.fieldsByCollection[doc.collectionID] ?? []
         let ctx = store.formulaContext
         let visibleFields = FormulaAndSummaryEngine.visibleFields(in: fields, on: doc, context: ctx)
         let isSelected = store.selectedDocumentIDs.contains(doc.id)
         let title = doc.primaryTitle(fields: fields)
-        let coverMedia = doc.coverMedia(fields: visibleFields)
-        let detailFields = visibleFields.filter {
-            !$0.isPrimaryTitle && $0.showInTable && $0.kind != .image && $0.kind != .secret
+        let docCol = store.collections.first(where: { $0.id == doc.collectionID })
+        let coverMedia = docCol.map { doc.resolvedCardPreviewMedia(in: $0, fields: visibleFields) }
+            ?? doc.coverMedia(fields: visibleFields)
+        let detailFields = fields.filter {
+            store.coreStore.shouldDisplayFieldInList($0, on: doc, collectionFields: fields, context: ctx)
         }
         let thumbRadius = CurioConcentricMetrics.innerRadius(
             outer: CurioConcentricMetrics.listCardRadius,
@@ -2205,17 +1856,22 @@ public struct MainWorkspaceView: View {
             minimum: 8
         )
 
+        let swipeAllowed = store.isTrackpadListSwipeAllowed
+
         return CurioTrackpadSwipeRow(
             rowID: doc.id,
             isPinned: doc.isFavorite,
-            isEnabled: !store.isMultiSelectMode,
+            isEnabled: swipeAllowed,
             onTogglePin: {
+                guard store.isTrackpadListSwipeAllowed else { return }
                 store.toggleFavorite(docID: doc.id)
             },
             onShare: { anchorView in
+                guard store.isTrackpadListSwipeAllowed else { return }
                 CurioDocumentShareHelper.presentShare(for: doc, in: store, relativeTo: anchorView)
             },
             onDelete: {
+                guard store.isTrackpadListSwipeAllowed else { return }
                 store.deleteDocuments(ids: [doc.id])
             }
         ) {
@@ -2227,16 +1883,22 @@ public struct MainWorkspaceView: View {
                 }
 
                 if let coverMedia {
-                    VaultFittedImagePreview(
-                        mediaRef: coverMedia,
-                        vault: store.mediaVault,
-                        preferOriginal: false,
-                        maxWidth: 46,
-                        maxHeight: 46,
-                        cornerRadius: min(thumbRadius, 9),
-                        uniformContainer: true,
-                        contentPadding: 5
-                    )
+                    let radius = min(thumbRadius, 9)
+                    Color.clear
+                        .frame(width: 46, height: 46)
+                        .overlay {
+                            VaultThumbnailImage(
+                                mediaRef: coverMedia,
+                                vault: store.mediaVault,
+                                preferOriginal: false,
+                                contentMode: .fill
+                            )
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.65)
+                        )
                     .onTapGesture {
                         CurioFocusHelper.resignActiveTextInput()
                         if store.isMultiSelectMode {
@@ -2260,7 +1922,7 @@ public struct MainWorkspaceView: View {
                         Text(title)
                             .font(.system(size: 13.5, weight: .semibold))
                             .foregroundStyle(.primary)
-                            .lineLimit(1)
+                            .curioSmoothFadeTruncation(fadeLength: 24)
 
                         if doc.isFavorite && !store.showingFavoritesOnly {
                             Image(systemName: "pin.fill")
@@ -2269,46 +1931,60 @@ public struct MainWorkspaceView: View {
                         }
                     }
 
-                    ForEach(detailFields.prefix(3)) { df in
-                        let formatted = store.displayString(for: df, on: doc, context: ctx)
-                        if !(df.configuration.hideIfEmptyInList && formatted.isEmpty) && !formatted.isEmpty {
-                            if let linkedItems = store.resolvedLinkedDocumentItems(for: df, on: doc, context: ctx),
-                               !linkedItems.isEmpty {
-                                HStack(alignment: .top, spacing: 5) {
-                                    if df.configuration.showCaptionInList {
-                                        Text(df.name)
-                                            .font(.system(size: 12.5, weight: .regular))
-                                            .foregroundStyle(.primary.opacity(0.84))
-                                            .lineLimit(1)
-                                            .fixedSize()
-                                    }
-                                    CurioRelatedDocumentLinksInlineView(
-                                        items: linkedItems,
-                                        fontSize: 12.5,
-                                        fontWeight: .regular,
-                                        allowMultipleLines: df.configuration.multipleLinesInList || linkedItems.count > 1,
-                                        maxVisibleItems: df.configuration.multipleLinesInList ? 6 : 4,
-                                        isInteractive: !store.isMultiSelectMode
-                                    ) { targetID in
-                                        store.navigateToDocument(id: targetID)
-                                    }
-                                }
-                            } else {
-                                HStack(alignment: .firstTextBaseline, spacing: 5) {
-                                    if df.configuration.showCaptionInList {
-                                        Text(df.name)
-                                            .font(.system(size: 12.5, weight: .regular))
-                                            .foregroundStyle(.primary.opacity(0.84))
-                                            .lineLimit(1)
-                                            .truncationMode(.tail)
-                                            .layoutPriority(0.5)
-                                    }
-                                    Text(formatted)
+                    ForEach(detailFields) { df in
+                        let isEmpty = store.coreStore.isFieldValueEmpty(df, on: doc, context: ctx)
+                        let formatted = isEmpty ? "—" : store.displayString(for: df, on: doc, context: ctx)
+                        if !isEmpty,
+                           let linkedItems = store.resolvedLinkedDocumentItems(for: df, on: doc, context: ctx),
+                           !linkedItems.isEmpty {
+                            HStack(alignment: .top, spacing: 5) {
+                                if df.configuration.showCaptionInList {
+                                    Text("\(df.name):")
                                         .font(.system(size: 12.5, weight: .regular))
                                         .foregroundStyle(.secondary)
-                                        .lineLimit(df.configuration.multipleLinesInList ? 3 : 1)
-                                        .layoutPriority(1)
+                                        .lineLimit(1)
+                                        .fixedSize()
                                 }
+                                CurioRelatedDocumentLinksInlineView(
+                                    items: linkedItems,
+                                    fontSize: 12.5,
+                                    fontWeight: .regular,
+                                    allowMultipleLines: df.configuration.multipleLinesInList || linkedItems.count > 1,
+                                    maxVisibleItems: df.configuration.multipleLinesInList ? 6 : 4,
+                                    isInteractive: !store.isMultiSelectMode
+                                ) { targetID in
+                                    store.navigateToDocument(id: targetID)
+                                }
+                            }
+                        } else if !isEmpty && df.configuration.multipleLinesInList {
+                            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                                if df.configuration.showCaptionInList {
+                                    Text("\(df.name):")
+                                        .font(.system(size: 12.5, weight: .regular))
+                                        .foregroundStyle(.secondary)
+                                        .curioSmoothFadeTruncation(fadeLength: 18)
+                                        .layoutPriority(0.5)
+                                }
+                                Text(formatted)
+                                    .font(.system(size: 12.5, weight: .regular))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(3)
+                                    .layoutPriority(1)
+                            }
+                        } else {
+                            HStack(alignment: .center, spacing: 5) {
+                                if df.configuration.showCaptionInList {
+                                    Text("\(df.name):")
+                                        .font(.system(size: 12.5, weight: .regular))
+                                        .foregroundStyle(.secondary)
+                                        .curioSmoothFadeTruncation(fadeLength: 18)
+                                        .layoutPriority(0.5)
+                                }
+                                Text(formatted)
+                                    .font(.system(size: 12.5, weight: .regular))
+                                    .foregroundStyle(isEmpty ? .tertiary : .secondary)
+                                    .curioSmoothFadeTruncation(fadeLength: 22)
+                                    .layoutPriority(1)
                             }
                         }
                     }
@@ -2320,36 +1996,47 @@ public struct MainWorkspaceView: View {
                                 .font(.system(size: 10, weight: .medium))
                             Text(docCol.name)
                                 .font(.system(size: 11.5, weight: .medium))
-                                .lineLimit(1)
+                                .curioSmoothFadeTruncation(fadeLength: 18)
                         }
-                        .foregroundStyle(Color(hex: docCol.accentHex))
+                        .foregroundStyle(Color.curioAccessibleForeground(hex: docCol.accentHex, colorScheme: colorScheme))
                         .padding(.top, 1)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
-                .onTapGesture(count: 2) {
-                    CurioFocusHelper.resignActiveTextInput()
-                    store.selectedDocumentIDs = [doc.id]
-                    store.isInspectorVisible = true
-                    compactPreferDocumentList = false
-                    store.beginEditDocumentSheet(for: doc.id)
-                }
                 .onTapGesture {
                     CurioFocusHelper.resignActiveTextInput()
-                    if store.isMultiSelectMode {
-                        if store.selectedDocumentIDs.contains(doc.id) {
-                            store.selectedDocumentIDs.remove(doc.id)
-                        } else {
-                            store.selectedDocumentIDs.insert(doc.id)
+                    let isDoubleClick = (NSApp.currentEvent?.clickCount ?? 1) >= 2 && !store.isMultiSelectMode
+                    if isDoubleClick {
+                        CurioMotion.performStateChange(reduceMotion: reduceMotion) {
+                            store.selectedDocumentIDs = [doc.id]
+                            store.isInspectorVisible = true
+                            compactPreferDocumentList = false
+                            store.beginInlineDocumentEditing(for: doc.id)
+                        }
+                    } else if store.isMultiSelectMode {
+                        CurioMotion.performStateChange(reduceMotion: reduceMotion) {
+                            if store.selectedDocumentIDs.contains(doc.id) {
+                                store.selectedDocumentIDs.remove(doc.id)
+                            } else {
+                                store.selectedDocumentIDs.insert(doc.id)
+                            }
                         }
                     } else {
-                        CurioMotion.perform(reduceMotion: reduceMotion) {
+                        CurioMotion.performPageTransition(reduceMotion: reduceMotion) {
                             store.selectedDocumentIDs = [doc.id]
                             store.isInspectorVisible = true
                             compactPreferDocumentList = false
                         }
                     }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+                .accessibilityAction {
+                    CurioFocusHelper.resignActiveTextInput()
+                    store.selectedDocumentIDs = [doc.id]
+                    store.isInspectorVisible = true
+                    compactPreferDocumentList = false
                 }
 
                 CurioCardEllipsisMenu(
@@ -2366,1002 +2053,20 @@ public struct MainWorkspaceView: View {
             .curioGroupedCard(
                 cornerRadius: CurioConcentricMetrics.listCardRadius,
                 isSelected: isSelected,
+                isHovered: hoveredDocumentCardID == doc.id,
                 accentColor: .accentColor
             )
+            .onHover { hovering in
+                if hovering {
+                    hoveredDocumentCardID = doc.id
+                } else if hoveredDocumentCardID == doc.id {
+                    hoveredDocumentCardID = nil
+                }
+            }
             .contextMenu {
                 documentRichContextMenuItems(for: doc, showCollectionJump: showCollectionBadge)
             }
         }
     }
 
-    // MARK: - Rich Document Context Menu (`v5_04.png`)
-
-    @ViewBuilder
-    private func documentRichContextMenuItems(for doc: DocumentRecord, showCollectionJump: Bool) -> some View {
-        let docCol = store.collections.first(where: { $0.id == doc.collectionID })
-        let otherUnlockedCols = store.userCollections.filter {
-            $0.id != doc.collectionID && store.isCollectionUnlocked($0)
-        }
-
-        if showCollectionJump, let docCol {
-            Button {
-                store.selectCollection(docCol.id, selectingDocumentID: doc.id)
-            } label: {
-                Label("Show in \(docCol.name)", systemImage: docCol.iconName)
-            }
-            Divider()
-        }
-
-        Button {
-            store.toggleFavorite(docID: doc.id)
-        } label: {
-            Label(
-                doc.isFavorite ? "Unpin Document" : "Pin Document",
-                systemImage: doc.isFavorite ? "pin.slash" : "pin"
-            )
-        }
-
-        Divider()
-
-        Button {
-            store.beginEditDocumentSheet(for: doc.id)
-        } label: {
-            Label("Edit Document…", systemImage: "square.and.pencil")
-        }
-
-        Button {
-            store.beginNewDocumentSheet(in: doc.collectionID)
-        } label: {
-            Label("New Document…", systemImage: "plus")
-        }
-
-        Button {
-            _ = store.duplicateDocument(docID: doc.id)
-        } label: {
-            Label("Duplicate Document", systemImage: "plus.square.on.square")
-        }
-
-        Menu {
-            Button {
-                _ = store.applyCleanTemplateCloneRecipe(from: doc.id)
-            } label: {
-                Label("Duplicate as Clean Template", systemImage: "doc.on.doc")
-            }
-
-            Divider()
-
-            Button {
-                store.openQuickRecipesSheet(kind: .subscriptionQuickAdd, sourceDocumentID: doc.id)
-            } label: {
-                Label("Quick-Add Subscription…", systemImage: "creditcard.and.123")
-            }
-
-            Button {
-                store.openQuickRecipesSheet(kind: .urlBookmark, sourceDocumentID: doc.id)
-            } label: {
-                Label("Save URL Bookmark…", systemImage: "safari")
-            }
-
-            Button {
-                store.openQuickRecipesSheet(kind: .structuredClipboard, sourceDocumentID: doc.id)
-            } label: {
-                Label("Paste Key-Value / Spreadsheet Rows…", systemImage: "doc.on.clipboard")
-            }
-        } label: {
-            Label("Quick Recipes", systemImage: "wand.and.stars")
-        }
-
-        Divider()
-
-        Button {
-            CurioDocumentShareHelper.presentShare(for: doc, in: store)
-        } label: {
-            Label("Share Document…", systemImage: "square.and.arrow.up")
-        }
-
-        Button {
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(doc.shortID, forType: .string)
-            store.alertBannerMessage = "Copied Short ID \(doc.shortID)."
-        } label: {
-            Label("Copy Short ID", systemImage: "number")
-        }
-
-        Button {
-            let urlStr = "curio://document?id=\(doc.shortID)"
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(urlStr, forType: .string)
-            store.alertBannerMessage = "Copied curio:// deep link."
-        } label: {
-            Label("Copy Deep Link", systemImage: "link")
-        }
-
-        if !otherUnlockedCols.isEmpty {
-            Menu {
-                ForEach(otherUnlockedCols) { targetCol in
-                    Button {
-                        _ = store.moveDocument(doc.id, toCollectionID: targetCol.id)
-                    } label: {
-                        Label(targetCol.name, systemImage: targetCol.iconName)
-                    }
-                }
-            } label: {
-                Label("Move to", systemImage: "folder")
-            }
-        }
-
-        Divider()
-
-        Button(role: .destructive) {
-            store.deleteDocuments(ids: [doc.id])
-        } label: {
-            Label("Delete", systemImage: "trash")
-        }
-    }
-
-    // MARK: - Locked Collection Gate & Top Bar
-
-    private func lockedCollectionTopBar(_ col: CollectionSchema, rightWidth: CGFloat) -> some View {
-        ZStack {
-            CurioToolbarWindowDragArea()
-            HStack(spacing: CurioTopBarMetrics.interGroupSpacing) {
-                if !isSidebarVisible {
-                    windowLeadingControlCluster
-                        .padding(.trailing, 10)
-                }
-
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(col.name)
-                        .font(.system(size: 14.5, weight: .semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                    Text("Encrypted")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(.secondary)
-                }
-                .frame(minWidth: 0)
-
-                Spacer(minLength: 8)
-
-                CurioLiquidGlassToolbarCluster(spacing: CurioTopBarMetrics.interGroupSpacing) {
-                    CurioGlobalSearchPill(
-                        store: store,
-                        isSearchFieldFocused: $isUnifiedSearchFocused,
-                        availableContainerWidth: rightWidth,
-                        glassNamespace: workspaceToolbarGlassNS,
-                        glassMorphID: "curio.toolbar.search"
-                    )
-                }
-                .layoutPriority(1.5)
-            }
-            .padding(.leading, isSidebarVisible ? 20 : CurioTopBarMetrics.trafficLightsClearanceWidth)
-            .padding(.trailing, 14)
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: CurioTopBarMetrics.height)
-    }
-
-    private func lockedCollectionView(_ col: CollectionSchema) -> some View {
-        VStack(spacing: 14) {
-            Spacer()
-            Image(systemName: "lock.fill")
-                .font(.system(size: 32, weight: .regular))
-                .foregroundStyle(.secondary)
-            Text("\(col.name) is Encrypted")
-                .font(.system(size: 15, weight: .semibold))
-            Text(
-                store.vaultKeyManager.isRAMOnlyPassphraseMode
-                    ? "Enter your Vault Passphrase or 28-character Decryption Key to decrypt documents."
-                    : "Authenticate with Touch ID or your Mac password to decrypt documents."
-            )
-            .font(.system(size: 13))
-            .foregroundStyle(.secondary)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 28)
-            Button("Unlock") {
-                Task { await store.unlockCollectionWithBiometrics(col) }
-            }
-            .curioGlassButton(prominent: true)
-            Spacer()
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    // MARK: - Multi-Format Export Helpers
-
-    private func exportFormattedTable(for collectionID: UUID, format: SpreadsheetExportFormat) {
-        guard let payload = store.exportCollectionTable(
-            collectionID: collectionID,
-            format: format,
-            useVisibleFilter: true
-        ) else { return }
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = payload.filename
-        switch format {
-        case .csvUTF8, .csvExcelBOM:
-            panel.allowedContentTypes = [.commaSeparatedText]
-        case .tsv:
-            panel.allowedContentTypes = [.tabSeparatedText, .plainText]
-        case .markdownTable:
-            panel.allowedContentTypes = [.plainText]
-        case .jsonRecords:
-            panel.allowedContentTypes = [.json]
-        }
-        if panel.runModal() == .OK, let dest = panel.url {
-            try? Data(payload.content.utf8).write(to: dest, options: .atomic)
-        }
-    }
-
-    private func exportJSONBackup() {
-        guard let data = try? store.exportFullWorkspaceArchiveData() else { return }
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = "Curio-Workspace-Backup.json"
-        panel.allowedContentTypes = [.json]
-        if panel.runModal() == .OK, let dest = panel.url {
-            try? data.write(to: dest, options: .atomic)
-        }
-    }
-}
-
-private struct SidebarContainerDropDelegate: DropDelegate {
-    let target: CollectionSchema
-    let store: WorkspaceStore
-    @Binding var draggedID: UUID?
-    @Binding var hoveredID: UUID?
-
-    private func isValidSiblingDrag(_ movingID: UUID) -> Bool {
-        guard movingID != target.id,
-              let moving = store.collections.first(where: { $0.id == movingID }) else { return false }
-        let pool = store.userCollections
-        let poolIDs = Set(pool.map(\.id))
-        let movingParent = moving.parentID.flatMap { poolIDs.contains($0) ? $0 : nil }
-        let targetParent = target.parentID.flatMap { poolIDs.contains($0) ? $0 : nil }
-        return movingParent == targetParent
-    }
-
-    func dropEntered(info: DropInfo) {
-        guard let movingID = draggedID, isValidSiblingDrag(movingID) else { return }
-        hoveredID = target.id
-        let pool = store.userCollections
-        let poolIDs = Set(pool.map(\.id))
-        let resolvedParent = target.parentID.flatMap { poolIDs.contains($0) ? $0 : nil }
-        let siblings = pool.filter { item in
-            if let resolvedParent { return item.parentID == resolvedParent }
-            guard let pid = item.parentID else { return true }
-            return !poolIDs.contains(pid)
-        }
-        guard let toIndex = siblings.firstIndex(where: { $0.id == target.id }) else { return }
-        withAnimation(CurioMotion.fluidSpring) {
-            store.reorderSiblingContainers(
-                parentID: resolvedParent,
-                movingID: movingID,
-                toIndex: toIndex
-            )
-        }
-    }
-
-    func dropUpdated(info: DropInfo) -> DropProposal? {
-        DropProposal(operation: .move)
-    }
-
-    func dropExited(info: DropInfo) {
-        if hoveredID == target.id {
-            hoveredID = nil
-        }
-    }
-
-    func performDrop(info: DropInfo) -> Bool {
-        hoveredID = nil
-        draggedID = nil
-        return true
-    }
-}
-
-private struct SidebarContainerTreeBranchView: View {
-    @Bindable var store: WorkspaceStore
-    let col: CollectionSchema
-    let depth: Int
-    let isWindowActive: Bool
-    @Binding var expandedParentIDs: Set<UUID>
-    @Binding var draggedContainerID: UUID?
-    @Binding var hoveredDropTargetID: UUID?
-    var onExportCollection: (UUID, SpreadsheetExportFormat) -> Void
-
-    private var children: [CollectionSchema] {
-        store.childCollections(of: col.id)
-    }
-
-    private var siblings: [CollectionSchema] {
-        let pool = store.userCollections
-        let poolIDs = Set(pool.map(\.id))
-        let resolvedParent = col.parentID.flatMap { poolIDs.contains($0) ? $0 : nil }
-        return pool.filter { item in
-            if let resolvedParent { return item.parentID == resolvedParent }
-            guard let pid = item.parentID else { return true }
-            return !poolIDs.contains(pid)
-        }
-    }
-
-    private func hasSelectedDescendant(in nodes: [CollectionSchema]) -> Bool {
-        for node in nodes {
-            if node.id == store.selectedCollectionID { return true }
-            let grand = store.childCollections(of: node.id)
-            if hasSelectedDescendant(in: grand) { return true }
-        }
-        return false
-    }
-
-    var body: some View {
-        let childItems = children
-        let siblingItems = siblings
-        let siblingIndex = siblingItems.firstIndex(where: { $0.id == col.id }) ?? 0
-        let isSelected = !store.showingFavoritesOnly && store.selectedCollectionID == col.id
-        let isExpanded = expandedParentIDs.contains(col.id) || hasSelectedDescendant(in: childItems)
-        let isKeyWindow = isWindowActive
-        let isSelectedAndKey = isSelected && isKeyWindow
-        let isDropHovered = hoveredDropTargetID == col.id
-
-        let rowFill: Color = {
-            guard isSelected else { return .clear }
-            return isKeyWindow ? Color.accentColor : Color.primary.opacity(0.12)
-        }()
-        let activeTextFg: Color = isSelectedAndKey ? .white : .primary
-        let accent = Color(hex: col.accentHex)
-        let iconMode = store.sidebarSettings.iconMode
-
-        VStack(alignment: .leading, spacing: 2) {
-            // Craft-aligned row: fixed leading indent (`10 + depth * 16`), aligned icon regardless of disclosure chevron,
-            // and disclosure chevron cleanly positioned on the trailing side!
-            HStack(spacing: 6) {
-                Button {
-                    CurioFocusHelper.resignActiveTextInput()
-                    if !childItems.isEmpty {
-                        expandedParentIDs.insert(col.id)
-                    }
-                    store.selectCollection(col.id)
-                } label: {
-                    HStack(spacing: 8) {
-                        switch iconMode {
-                        case .none:
-                            EmptyView()
-                        case .minimalDots:
-                            if col.showsIcon {
-                                Circle()
-                                    .fill(isSelectedAndKey ? Color.white : accent)
-                                    .frame(width: 7, height: 7)
-                                    .frame(width: 16, height: 18)
-                            }
-                        case .containersOnly, .allIcons:
-                            if col.showsIcon && !col.iconName.isEmpty {
-                                Image(systemName: col.iconName)
-                                    .font(.system(size: 13.5, weight: .medium))
-                                    .foregroundStyle(isSelectedAndKey ? Color.white : accent)
-                                    .frame(width: 18, height: 18)
-                            }
-                        }
-
-                        Text(col.name)
-                            .font(.system(size: 13, weight: isSelected ? .medium : .regular))
-                            .foregroundStyle(activeTextFg)
-                            .lineLimit(1)
-
-                        Spacer(minLength: 4)
-
-                        if col.isLocked && !store.isCollectionUnlocked(col) {
-                            Image(systemName: "lock.fill")
-                                .font(.system(size: 10.5))
-                                .foregroundStyle(isSelectedAndKey ? .white.opacity(0.9) : .secondary)
-                        } else if store.sidebarSettings.showItemCounts {
-                            Text("\(store.totalDocumentCount(in: col.id))")
-                                .font(.system(size: 12, weight: .regular))
-                                .foregroundStyle(isSelectedAndKey ? .white.opacity(0.9) : .secondary)
-                        }
-                    }
-                    .padding(.vertical, 6.5)
-                    .padding(.leading, 10 + CGFloat(depth) * 16)
-                    .padding(.trailing, childItems.isEmpty ? 10 : 2)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .focusEffectDisabled()
-
-                if !childItems.isEmpty {
-                    Button {
-                        if expandedParentIDs.contains(col.id) {
-                            expandedParentIDs.remove(col.id)
-                        } else {
-                            expandedParentIDs.insert(col.id)
-                        }
-                    } label: {
-                        Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
-                            .font(.system(size: 9.5, weight: .semibold))
-                            .foregroundStyle(isSelectedAndKey ? .white.opacity(0.88) : .secondary)
-                            .frame(width: 18, height: 22)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .focusEffectDisabled()
-                    .padding(.trailing, 6)
-                    .accessibilityLabel(isExpanded ? "Collapse \(col.name)" : "Expand \(col.name)")
-                }
-            }
-            .background(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(rowFill)
-                    .transaction { $0.animation = nil }
-            )
-            .overlay {
-                if isDropHovered {
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .strokeBorder(Color.accentColor.opacity(0.65), lineWidth: 1.5)
-                }
-            }
-            .onDrag {
-                draggedContainerID = col.id
-                return NSItemProvider(object: col.id.uuidString as NSString)
-            }
-            .onDrop(
-                of: [UTType.text],
-                delegate: SidebarContainerDropDelegate(
-                    target: col,
-                    store: store,
-                    draggedID: $draggedContainerID,
-                    hoveredID: $hoveredDropTargetID
-                )
-            )
-            .contextMenu {
-                containerContextMenu(siblingCount: siblingItems.count, siblingIndex: siblingIndex)
-            }
-
-            if !childItems.isEmpty && isExpanded {
-                ForEach(childItems) { child in
-                    SidebarContainerTreeBranchView(
-                        store: store,
-                        col: child,
-                        depth: depth + 1,
-                        isWindowActive: isWindowActive,
-                        expandedParentIDs: $expandedParentIDs,
-                        draggedContainerID: $draggedContainerID,
-                        hoveredDropTargetID: $hoveredDropTargetID,
-                        onExportCollection: onExportCollection
-                    )
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func containerContextMenu(siblingCount: Int, siblingIndex: Int) -> some View {
-        let pool = store.userCollections
-        let validParents = pool.filter { $0.id != col.id && !store.isDescendantContainer($0.id, of: col.id) }
-
-        if store.isCollectionUnlocked(col) {
-            Button {
-                store.selectCollection(col.id)
-                store.beginNewDocumentSheet(in: col.id)
-            } label: {
-                Label("New Document…", systemImage: "square.and.pencil")
-            }
-        }
-
-        Button {
-            store.newCollectionDefaultParentID = col.id
-            store.showNewCollectionSheet = true
-        } label: {
-            Label("New Sub-collection…", systemImage: "folder.badge.plus")
-        }
-
-        Divider()
-
-        Button {
-            store.editingCollection = col
-        } label: {
-            Label("Edit Collection…", systemImage: "slider.horizontal.3")
-        }
-
-        if store.isCollectionUnlocked(col) {
-            Button {
-                store.selectCollection(col.id)
-                store.openFieldsInEditMode = false
-                store.showSchemaDesignerSheet = true
-            } label: {
-                Label("Fields…", systemImage: "list.bullet")
-            }
-
-            Button {
-                store.selectCollection(col.id)
-                store.openQuickRecipesSheet()
-            } label: {
-                Label("Quick Recipes…", systemImage: "wand.and.stars")
-            }
-        }
-
-        Button {
-            var copy = col
-            copy.showsIcon.toggle()
-            store.updateCollection(copy)
-        } label: {
-            Label(col.showsIcon ? "Hide Icon" : "Show Icon", systemImage: col.showsIcon ? "eye.slash" : "eye")
-        }
-
-        Divider()
-
-        Button {
-            store.moveSiblingContainerByStep(col.id, delta: -1)
-        } label: {
-            Label("Move Up", systemImage: "arrow.up")
-        }
-        .disabled(siblingIndex <= 0)
-
-        Button {
-            store.moveSiblingContainerByStep(col.id, delta: 1)
-        } label: {
-            Label("Move Down", systemImage: "arrow.down")
-        }
-        .disabled(siblingIndex >= siblingCount - 1)
-
-        if col.parentID != nil || !validParents.isEmpty {
-            Menu {
-                if col.parentID != nil {
-                    Button("Top Level (Root)") {
-                        store.reparentContainer(col.id, newParentID: nil)
-                    }
-                    if !validParents.isEmpty {
-                        Divider()
-                    }
-                }
-                ForEach(validParents) { candidate in
-                    Button(candidate.name) {
-                        expandedParentIDs.insert(candidate.id)
-                        store.reparentContainer(col.id, newParentID: candidate.id)
-                    }
-                }
-            } label: {
-                Label("Move Into", systemImage: "arrow.turn.down.right")
-            }
-        }
-
-        Menu {
-            ForEach(CollectionShortcutsPolicy.allCases) { policyOption in
-                Button {
-                    var copy = col
-                    copy.shortcutsPolicy = policyOption
-                    store.updateCollection(copy)
-                } label: {
-                    HStack {
-                        Text(policyOption == .requireBiometrics ? "Require Touch ID" : policyOption.displayName)
-                        if col.shortcutsPolicy == policyOption {
-                            Image(systemName: "checkmark")
-                        }
-                    }
-                }
-            }
-            Divider()
-            Button {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(col.shortcutsAliasCode, forType: .string)
-                store.alertBannerMessage = "Copied Shortcuts Blind Alias \(col.shortcutsAliasCode)."
-            } label: {
-                Label("Copy Blind Alias (\(col.shortcutsAliasCode))", systemImage: "doc.on.doc")
-            }
-        } label: {
-            Label("Shortcuts Access", systemImage: "sparkles.rectangle.stack")
-        }
-
-        Divider()
-
-        if col.isLocked {
-            if store.isCollectionUnlocked(col) {
-                Button {
-                    store.lockCollectionSession(col.id)
-                } label: {
-                    Label("Lock Collection", systemImage: "lock")
-                }
-            } else {
-                Button {
-                    Task { await store.unlockCollectionWithBiometrics(col) }
-                } label: {
-                    Label("Unlock Collection…", systemImage: "lock.open")
-                }
-            }
-        } else {
-            Button {
-                var copy = col
-                copy.isLocked = true
-                store.updateCollection(copy)
-            } label: {
-                Label("Lock with Touch ID", systemImage: "lock.shield")
-            }
-        }
-
-        if store.isCollectionUnlocked(col) {
-            Menu {
-                Button("CSV…") {
-                    onExportCollection(col.id, .csvExcelBOM)
-                }
-                Button("TSV…") {
-                    onExportCollection(col.id, .tsv)
-                }
-                Button("Markdown…") {
-                    onExportCollection(col.id, .markdownTable)
-                }
-                Button("JSON…") {
-                    onExportCollection(col.id, .jsonRecords)
-                }
-            } label: {
-                Label("Export Collection…", systemImage: "square.and.arrow.up")
-            }
-        }
-
-        Divider()
-
-        Button(role: .destructive) {
-            store.deleteCollection(col.id)
-        } label: {
-            Label("Delete Collection", systemImage: "trash")
-        }
-    }
-}
-
-// MARK: - Inline Clickable Related-Document Links for Collection Lists, Gallery Cards & Explorer Tables
-
-public struct CurioRelatedDocumentLinksInlineView: View {
-    public let items: [WorkspaceStore.LinkedDocumentLinkItem]
-    public var fontSize: CGFloat = 12.5
-    public var fontWeight: Font.Weight = .regular
-    public var allowMultipleLines: Bool = true
-    public var maxVisibleItems: Int = 4
-    public var isInteractive: Bool = true
-    public var onSelectDocument: (UUID) -> Void
-
-    public init(
-        items: [WorkspaceStore.LinkedDocumentLinkItem],
-        fontSize: CGFloat = 12.5,
-        fontWeight: Font.Weight = .regular,
-        allowMultipleLines: Bool = true,
-        maxVisibleItems: Int = 4,
-        isInteractive: Bool = true,
-        onSelectDocument: @escaping (UUID) -> Void
-    ) {
-        self.items = items
-        self.fontSize = fontSize
-        self.fontWeight = fontWeight
-        self.allowMultipleLines = allowMultipleLines
-        self.maxVisibleItems = maxVisibleItems
-        self.isInteractive = isInteractive
-        self.onSelectDocument = onSelectDocument
-    }
-
-    public var body: some View {
-        let shown = Array(items.prefix(maxVisibleItems))
-        let overflowCount = max(0, items.count - shown.count)
-
-        if shown.count == 1, let single = shown.first {
-            CurioSingleDocumentLinkToken(
-                item: single,
-                suffix: "",
-                fontSize: fontSize,
-                fontWeight: fontWeight,
-                isInteractive: isInteractive,
-                onSelect: onSelectDocument
-            )
-        } else if allowMultipleLines {
-            CurioWrappingFlowLayout(horizontalSpacing: 4, verticalSpacing: 2) {
-                ForEach(Array(shown.enumerated()), id: \.element.id) { idx, item in
-                    let hasFollowing = (idx < shown.count - 1) || (overflowCount > 0)
-                    CurioSingleDocumentLinkToken(
-                        item: item,
-                        suffix: hasFollowing ? "," : "",
-                        fontSize: fontSize,
-                        fontWeight: fontWeight,
-                        isInteractive: isInteractive,
-                        onSelect: onSelectDocument
-                    )
-                }
-                if overflowCount > 0 {
-                    Text("+\(overflowCount) more")
-                        .font(.system(size: max(11, fontSize - 1), weight: .regular))
-                        .foregroundStyle(.secondary)
-                }
-            }
-        } else {
-            HStack(spacing: 4) {
-                ForEach(Array(shown.enumerated()), id: \.element.id) { idx, item in
-                    let hasFollowing = (idx < shown.count - 1) || (overflowCount > 0)
-                    CurioSingleDocumentLinkToken(
-                        item: item,
-                        suffix: hasFollowing ? "," : "",
-                        fontSize: fontSize,
-                        fontWeight: fontWeight,
-                        isInteractive: isInteractive,
-                        onSelect: onSelectDocument
-                    )
-                }
-                if overflowCount > 0 {
-                    Text("+\(overflowCount)")
-                        .font(.system(size: max(11, fontSize - 1), weight: .regular))
-                        .foregroundStyle(.secondary)
-                        .fixedSize()
-                }
-            }
-            .lineLimit(1)
-        }
-    }
-}
-
-private struct CurioSingleDocumentLinkToken: View {
-    let item: WorkspaceStore.LinkedDocumentLinkItem
-    let suffix: String
-    let fontSize: CGFloat
-    let fontWeight: Font.Weight
-    let isInteractive: Bool
-    let onSelect: (UUID) -> Void
-
-    @State private var isHovering: Bool = false
-
-    var body: some View {
-        if isInteractive {
-            Button {
-                CurioFocusHelper.resignActiveTextInput()
-                onSelect(item.id)
-            } label: {
-                HStack(spacing: 0) {
-                    Text(item.title)
-                        .font(.system(size: fontSize, weight: fontWeight))
-                        .foregroundStyle(Color.accentColor)
-                        .underline(isHovering, color: Color.accentColor.opacity(0.75))
-                        .lineLimit(1)
-                    if !suffix.isEmpty {
-                        Text(suffix)
-                            .font(.system(size: fontSize, weight: .regular))
-                            .foregroundStyle(Color.accentColor.opacity(0.85))
-                    }
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .focusEffectDisabled()
-            .onHover { hovering in
-                isHovering = hovering
-            }
-            .help("Open \(item.title)")
-            .accessibilityLabel("Open \(item.title)")
-        } else {
-            Text(item.title + suffix)
-                .font(.system(size: fontSize, weight: fontWeight))
-                .foregroundStyle(Color.accentColor)
-                .lineLimit(1)
-        }
-    }
-}
-
-// MARK: - Uniform Proportional Gallery Card w/ Padded Image Stage (Full-Width & Side-by-Side Split)
-
-private struct CompactUniformGalleryCardView<MenuContent: View>: View {
-    let title: String
-    let subtitle: String?
-    let snippets: [String]
-    let fallbackSymbol: String
-    let cover: MediaReference?
-    let vault: MediaVault
-    let isSelected: Bool
-    let isPinned: Bool
-    let onTap: () -> Void
-    @ViewBuilder let menuContent: () -> MenuContent
-
-    @Environment(\.colorScheme) private var colorScheme
-    @State private var isHovered: Bool = false
-
-    private let cardRadius: CGFloat = 13
-    private let stageRadius: CGFloat = 9
-    private let stageHeight: CGFloat = 96
-    private let textAreaHeight: CGFloat = 38
-
-    var body: some View {
-        let hasSubtitle = !(subtitle?.isEmpty ?? true)
-
-        VStack(alignment: .leading, spacing: 8) {
-            // Fixed-height padded media stage so every card has identical proportions and images never look oversized
-            ZStack(alignment: .topTrailing) {
-                RoundedRectangle(cornerRadius: stageRadius, style: .continuous)
-                    .fill(Color.primary.opacity(colorScheme == .dark ? 0.055 : 0.034))
-                    .frame(height: stageHeight)
-
-                if let cover {
-                    paddedCoverPreview(cover)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: stageHeight)
-                } else if !snippets.isEmpty {
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(Array(snippets.enumerated()), id: \.offset) { _, line in
-                            Text(line)
-                                .font(.system(size: 10.5, weight: .medium))
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                                .truncationMode(.tail)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .padding(10)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: stageHeight, alignment: .topLeading)
-                } else {
-                    Image(systemName: fallbackSymbol.isEmpty ? "doc.text" : fallbackSymbol)
-                        .font(.system(size: 22, weight: .regular))
-                        .foregroundStyle(.tertiary)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: stageHeight)
-                }
-
-                HStack(alignment: .center, spacing: 4) {
-                    if isPinned {
-                        Image(systemName: "pin.fill")
-                            .font(.system(size: 8.5, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 20, height: 20)
-                            .background(Color(hex: "#FF9500").opacity(0.92), in: Circle())
-                    }
-
-                    Spacer(minLength: 0)
-
-                    CurioCardEllipsisMenu(
-                        size: 22,
-                        iconSize: 10.5,
-                        accessibilityTitle: "Actions for \(title)"
-                    ) {
-                        menuContent()
-                    }
-                    .background(.ultraThinMaterial, in: Circle())
-                    .opacity(isHovered ? 1 : 0)
-                    .allowsHitTesting(isHovered)
-                    .accessibilityHidden(!isHovered)
-                }
-                .frame(maxWidth: .infinity, minHeight: 22, maxHeight: 22)
-                .padding(6)
-            }
-            .frame(height: stageHeight)
-            .frame(maxWidth: .infinity)
-
-            // Fixed-height text slot so 1-line, 2-line, and subtitle cards all match to the exact pixel
-            VStack(alignment: .leading, spacing: 2.5) {
-                Text(title)
-                    .font(.system(size: 12.5, weight: .semibold))
-                    .foregroundStyle(.primary)
-                    .lineLimit(hasSubtitle ? 1 : 2)
-                    .multilineTextAlignment(.leading)
-                    .truncationMode(.tail)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                if let subtitle, !subtitle.isEmpty {
-                    Text(subtitle)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-
-                Spacer(minLength: 0)
-            }
-            .frame(height: textAreaHeight, alignment: .topLeading)
-            .frame(maxWidth: .infinity, alignment: .topLeading)
-            .padding(.horizontal, 2)
-        }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-        .curioGroupedCard(cornerRadius: cardRadius, isSelected: isSelected)
-        .geometryGroup()
-        .contentShape(RoundedRectangle(cornerRadius: cardRadius, style: .continuous))
-        .onHover { hovering in
-            isHovered = hovering
-        }
-        .onTapGesture {
-            onTap()
-        }
-        .contextMenu {
-            menuContent()
-        }
-    }
-
-    @ViewBuilder
-    private func paddedCoverPreview(_ cover: MediaReference) -> some View {
-        if let nsImage = VaultThumbnailImage.cachedOrLoadedNSImage(
-            mediaRef: cover,
-            vault: vault,
-            preferOriginal: false
-        ) {
-            Image(nsImage: nsImage)
-                .resizable()
-                .interpolation(.high)
-                .scaledToFit()
-                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                .padding(.vertical, 12)
-                .padding(.horizontal, 14)
-        } else {
-            Image(systemName: "photo")
-                .font(.system(size: 18))
-                .foregroundStyle(.tertiary)
-        }
-    }
-}
-
-// MARK: - Isolated Modal Sheet Presenter Host
-
-private struct WorkspaceModalSheetsHost: View {
-    @Bindable var store: WorkspaceStore
-
-    var body: some View {
-        Color.clear
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-            .sheet(isPresented: $store.showNewCollectionSheet) {
-                NewCollectionSheet(store: store, editingCollection: nil)
-            }
-            .sheet(item: $store.editingCollection) { colToEdit in
-                NewCollectionSheet(store: store, editingCollection: colToEdit)
-            }
-            .sheet(isPresented: $store.showSidebarCustomizeSheet) {
-                SidebarCustomizeSheet(store: store)
-            }
-            .sheet(isPresented: $store.showSchemaDesignerSheet, onDismiss: {
-                store.openFieldsInEditMode = false
-            }) {
-                FieldsManagerSheet(store: store, initialEditMode: store.openFieldsInEditMode)
-            }
-            .sheet(isPresented: $store.showListsManagerSheet) {
-                ListsManagerSheet(store: store)
-            }
-            .sheet(isPresented: $store.showSummaryConfigSheet) {
-                SummaryConfigSheet(store: store)
-            }
-            .sheet(isPresented: $store.showNewViewSheet) {
-                NewViewBuilderSheet(store: store)
-            }
-            .sheet(isPresented: $store.showExplorerSheet) {
-                CollectionExplorerSheet(store: store)
-            }
-            .sheet(item: $store.documentEditorSession) { session in
-                EditDocumentSheet(store: store, initialSession: session)
-            }
-            .sheet(isPresented: $store.showCommandPaletteSheet) {
-                CommandAndCatalogSheet(store: store, initialTab: store.commandPaletteInitialTab)
-            }
-            .sheet(isPresented: $store.showAppSettingsSheet) {
-                SettingsModalSheet(store: store)
-            }
-            .sheet(isPresented: $store.showQuickRecipesSheet) {
-                QuickRecipesSheet(store: store)
-            }
-            .sheet(item: $store.webImageSearchRequest) { req in
-                WebImageFieldRequestHostSheet(store: store, request: req)
-            }
-            .sheet(isPresented: $store.showProPaywallSheet) {
-                CurioProPaywallSheet(
-                    proStore: store.proStore,
-                    activeCollectionName: store.activeCollection?.name,
-                    activeCollectionDocCount: store.activeCollection.map { store.totalDocumentCount(in: $0.id) },
-                    onOpenActivationKeySettings: {
-                        store.openSettingsModal(subpage: "activationKey")
-                    }
-                )
-            }
-            .sheet(isPresented: $store.showOfflineAutoFillConsentSheet) {
-                OfflineAutoFillConsentSheet(
-                    onKeepOffline: {
-                        store.pendingAutoFillAction = nil
-                        store.showOfflineAutoFillConsentSheet = false
-                    },
-                    onAllowAutoFill: {
-                        store.allowOnlineCatalogAutoFillFromPrompt()
-                    }
-                )
-            }
-            .sheet(isPresented: $store.showVaultPassphraseUnlockSheet) {
-                VaultPassphraseUnlockSheet(store: store)
-            }
-            .sheet(isPresented: $store.showEncryptedRestorePromptSheet) {
-                EncryptedBackupRestoreSheet(store: store)
-            }
-    }
 }

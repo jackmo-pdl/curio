@@ -45,12 +45,16 @@ const untracked = untrackedFiles
   .join('\n');
 const diff = tracked + '\n' + untracked;
 
-const added = [], removed = [], deleted = [];
+const added = [], removed = [], deleted = [], hunks = [];
 const pathOf = (s) => s.replace(/^[ab]\//, '');
-let file = '', oldFile = '', inHeader = false;
+let file = '', oldFile = '', inHeader = false, currentHunk = null;
 for (const line of diff.split('\n')) {
-  if (line.startsWith('diff ')) inHeader = true;
-  else if (line.startsWith('@@')) inHeader = false;
+  if (line.startsWith('diff ')) { inHeader = true; currentHunk = null; }
+  else if (line.startsWith('@@')) {
+    inHeader = false;
+    currentHunk = { file, header: line, added: [], removed: [] };
+    hunks.push(currentHunk);
+  }
   else if (inHeader) {
     if (line.startsWith('--- ')) oldFile = pathOf(line.slice(4));
     else if (line.startsWith('+++ ')) {
@@ -59,8 +63,16 @@ for (const line of diff.split('\n')) {
       if (newFile === '/dev/null') deleted.push(file);
     }
   }
-  else if (line.startsWith('+')) added.push({ file, text: line.slice(1) });
-  else if (line.startsWith('-')) removed.push({ file, text: line.slice(1) });
+  else if (line.startsWith('+')) {
+    const entry = { file, text: line.slice(1) };
+    added.push(entry);
+    if (currentHunk) currentHunk.added.push(entry.text);
+  }
+  else if (line.startsWith('-')) {
+    const entry = { file, text: line.slice(1) };
+    removed.push(entry);
+    if (currentHunk) currentHunk.removed.push(entry.text);
+  }
 }
 
 const findings = [];
@@ -88,10 +100,17 @@ for (const { file, text } of added) {
   if (isConstraints(file) && /^\| *(W|E)\d+ *\|/.test(text)) flag('new-exception', file, text);
 }
 
+const ASSERTION_RE = /(#expect\(|#require\(|XCTAssert|\bexpect\(|\bassert\b)/;
 for (const f of deleted) if (isTest(f)) flag('test-deleted', f, 'file deleted');
-for (const { file, text } of removed) {
-  if (isTest(file) && !deleted.includes(file) && /(#expect\(|#require\(|XCTAssert|\bexpect\(|\bassert\b)/.test(text)) {
-    flag('assertion-removed', file, text);
+for (const h of hunks) {
+  if (!isTest(h.file) || deleted.includes(h.file)) continue;
+  const remAsserts = h.removed.filter((t) => ASSERTION_RE.test(t));
+  if (remAsserts.length === 0) continue;
+  const addAsserts = h.added.filter((t) => ASSERTION_RE.test(t));
+  if (addAsserts.length < remAsserts.length) {
+    for (const text of remAsserts.slice(addAsserts.length)) {
+      flag('assertion-removed', h.file, text);
+    }
   }
 }
 
