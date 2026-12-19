@@ -5,33 +5,26 @@ import Testing
 @Suite("Onboarding Tutorial, First-Launch Gate & Help Resources Suite")
 struct OnboardingTutorialAndHelpTests {
 
-    @Test("Onboarding tutorial contains 6 sequential steps (within 5-7 range) with complete highlights and platform tips")
-    func tutorialStepsAreCompleteAndWellFormed() {
+    @Test("Onboarding tutorial contains 5 live in-app feature destinations with direct instructions")
+    func tutorialStepsCoverAllFiveLiveDestinations() {
         let steps = CurioTutorialStep.allSteps
-        #expect((5...7).contains(steps.count))
-        #expect(steps.count == 6)
+        #expect(steps.count == 5)
+        #expect(steps.map(\.destination) == [
+            .collections,
+            .documentAndFields,
+            .viewsAndCharts,
+            .searchAndPinned,
+            .settingsAndSync
+        ])
 
         var seenIDs = Set<String>()
         for (idx, step) in steps.enumerated() {
             #expect(step.stepNumber == idx + 1)
             #expect(seenIDs.insert(step.id).inserted)
-            #expect(!step.badgeLabel.isEmpty)
             #expect(!step.title.isEmpty)
-            #expect(!step.subtitle.isEmpty)
-            #expect(!step.symbolName.isEmpty)
-            #expect(step.accentHex.hasPrefix("#"))
-            #expect(step.secondaryAccentHex.hasPrefix("#"))
-            #expect(step.highlights.count >= 3)
-            #expect(!step.macTip.isEmpty)
-            #expect(!step.mobileTip.isEmpty)
-
-            var highlightIDs = Set<String>()
-            for h in step.highlights {
-                #expect(highlightIDs.insert(h.id).inserted)
-                #expect(!h.symbolName.isEmpty)
-                #expect(!h.heading.isEmpty)
-                #expect(!h.detail.isEmpty)
-            }
+            #expect(!step.summary.isEmpty)
+            #expect(!step.macHowTo.isEmpty)
+            #expect(!step.mobileHowTo.isEmpty)
         }
     }
 
@@ -53,7 +46,6 @@ struct OnboardingTutorialAndHelpTests {
             #expect(seenFAQIDs.insert(item.id).inserted)
             #expect(!item.question.isEmpty)
             #expect(!item.answer.isEmpty)
-            #expect(!item.symbolName.isEmpty)
         }
     }
 
@@ -65,7 +57,6 @@ struct OnboardingTutorialAndHelpTests {
 
         #expect(!CurioOnboardingState.hasCompletedTutorial(defaults: defaults))
 
-        // Brand-new user opening default app storage root sees the tutorial
         #expect(
             CurioOnboardingState.shouldAutoPresentOnLaunch(
                 isDefaultStorageRoot: true,
@@ -75,7 +66,6 @@ struct OnboardingTutorialAndHelpTests {
             )
         )
 
-        // Non-default sandbox storage roots do not auto-present
         #expect(
             !CurioOnboardingState.shouldAutoPresentOnLaunch(
                 isDefaultStorageRoot: false,
@@ -85,7 +75,6 @@ struct OnboardingTutorialAndHelpTests {
             )
         )
 
-        // XCTest, Fastlane snapshot, and UI test arguments suppress auto-presentation
         #expect(
             !CurioOnboardingState.shouldAutoPresentOnLaunch(
                 isDefaultStorageRoot: true,
@@ -111,7 +100,6 @@ struct OnboardingTutorialAndHelpTests {
             )
         )
 
-        // Completing tutorial suppresses future auto-presentation until explicitly re-run or reset
         CurioOnboardingState.markTutorialCompleted(defaults: defaults)
         #expect(CurioOnboardingState.hasCompletedTutorial(defaults: defaults))
         #expect(
@@ -123,7 +111,6 @@ struct OnboardingTutorialAndHelpTests {
             )
         )
 
-        // Explicit -forceOnboardingTutorial overrides completion flag when requested
         #expect(
             CurioOnboardingState.shouldAutoPresentOnLaunch(
                 isDefaultStorageRoot: true,

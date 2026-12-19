@@ -139,7 +139,7 @@ struct CurioiOSAppTests {
         #expect(store.collectionsNavPath.isEmpty)
     }
 
-    @Test("MobileWorkspaceStore replays onboarding tutorial on demand and exposes Help settings category")
+    @Test("MobileWorkspaceStore walks through all 5 live app destinations and exposes Help settings category")
     func mobileOnboardingTutorialAndHelpSettings() throws {
         let rootURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("curio-ios-onboarding-\(UUID().uuidString)", isDirectory: true)
@@ -147,13 +147,43 @@ struct CurioiOSAppTests {
 
         let store = try MobileWorkspaceStore(storageRootURL: rootURL, secretStore: InMemorySecretStore())
         defer { store.coreStore.close() }
+        store.updateHorizontalSizeClass(isCompact: true)
 
         #expect(!store.isDefaultAppStorageRoot)
         store.presentInitialOnboardingTutorialIfNeeded()
-        #expect(!store.showOnboardingTutorialSheet)
+        #expect(!store.isOnboardingTutorialActive)
 
+        // Step 1: Collections home
         store.openOnboardingTutorial()
-        #expect(store.showOnboardingTutorialSheet)
+        #expect(store.isOnboardingTutorialActive)
+        #expect(store.onboardingTutorialStepIndex == 0)
+        #expect(store.selectedTab == 0)
+        #expect(store.collectionsNavPath.isEmpty)
+
+        // Step 2: Document & Fields
+        store.setOnboardingTutorialStep(1)
+        #expect(store.selectedTab == 0)
+        #expect(store.selectedDocumentID != nil)
+        #expect(store.collectionsNavPath.count == 2)
+
+        // Step 3: Views & Charts (Table mode)
+        store.setOnboardingTutorialStep(2)
+        #expect(store.selectedTab == 0)
+        #expect(store.inlineMode(for: store.selectedCollectionID) == .table)
+
+        // Step 4: Search
+        store.setOnboardingTutorialStep(3)
+        #expect(store.selectedTab == 4)
+
+        // Step 5: Settings
+        store.setOnboardingTutorialStep(4)
+        #expect(store.selectedTab == 3)
+
+        // Finish returns cleanly to Collections
+        store.finishOnboardingTutorial()
+        #expect(!store.isOnboardingTutorialActive)
+        #expect(store.selectedTab == 0)
+        #expect(store.collectionsNavPath.isEmpty)
 
         #expect(PadSettingsCategory.allCases.contains(.quickGuide))
         #expect(PadSettingsCategory.allCases.contains(.help))

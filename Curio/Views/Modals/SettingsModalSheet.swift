@@ -688,17 +688,16 @@ struct CurioSettingsContent: View {
 
                     VStack(spacing: 0) {
                         settingsRow(
-                            icon: "sparkles",
-                            hex: "#007AFF",
-                            title: "Run Tutorial",
-                            trailingSymbol: "play.fill"
+                            icon: "list.number",
+                            hex: "#636366",
+                            title: "Run Tutorial"
                         ) {
                             launchOnboardingTutorialFromSettings()
                         }
                         Divider().padding(.leading, 54)
                         settingsRow(
                             icon: "book.fill",
-                            hex: "#34C759",
+                            hex: "#636366",
                             title: "Quick Guide"
                         ) {
                             selectedGuideTopic = nil
@@ -708,7 +707,7 @@ struct CurioSettingsContent: View {
                         Divider().padding(.leading, 54)
                         settingsRow(
                             icon: "questionmark.circle.fill",
-                            hex: "#5856D6",
+                            hex: "#636366",
                             title: "Help"
                         ) {
                             isNavigatingForward = true
@@ -716,8 +715,8 @@ struct CurioSettingsContent: View {
                         }
                         Divider().padding(.leading, 54)
                         settingsRow(
-                            icon: "graduationcap.fill",
-                            hex: "#FF9500",
+                            icon: "book.closed.fill",
+                            hex: "#636366",
                             title: "Learn",
                             trailingSymbol: "arrow.up.right"
                         ) {
@@ -725,8 +724,8 @@ struct CurioSettingsContent: View {
                         }
                         Divider().padding(.leading, 54)
                         settingsRow(
-                            icon: "doc.text.magnifyingglass",
-                            hex: "#00C7BE",
+                            icon: "doc.text.fill",
+                            hex: "#636366",
                             title: "Documentation",
                             trailingSymbol: "arrow.up.right"
                         ) {
@@ -735,9 +734,8 @@ struct CurioSettingsContent: View {
                         Divider().padding(.leading, 54)
                         settingsRow(
                             icon: "envelope.fill",
-                            hex: "#AF52DE",
+                            hex: "#636366",
                             title: "Contact",
-                            value: CurioHelpResources.supportEmail,
                             trailingSymbol: "arrow.up.right"
                         ) {
                             CurioMacHelpActions.openSupportEmail(store: store)

@@ -236,24 +236,14 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
     public var pendingBarcodeTargetCollectionID: UUID?
     public var barcodeStudioRequest: MobileBarcodeStudioRequest?
     public var isGlobalSearchPresented: Bool = false
-    public var showOnboardingTutorialSheet: Bool = false
-    @ObservationIgnored private var didEvaluateInitialOnboardingTutorial: Bool = false
+    public var isOnboardingTutorialActive: Bool = false
+    public var onboardingTutorialStepIndex: Int = 0
+    @ObservationIgnored internal var didEvaluateInitialOnboardingTutorial: Bool = false
+    @ObservationIgnored internal var preTutorialInlineModes: [UUID: MobileWorkspaceInlineMode]?
+    @ObservationIgnored internal var preTutorialCollectionID: UUID?
 
     public var isDefaultAppStorageRoot: Bool {
         persistPreferencesToUserDefaults
-    }
-
-    public func openOnboardingTutorial() {
-        showOnboardingTutorialSheet = true
-    }
-
-    public func presentInitialOnboardingTutorialIfNeeded() {
-        guard !didEvaluateInitialOnboardingTutorial else { return }
-        guard !isAppLocked else { return }
-        didEvaluateInitialOnboardingTutorial = true
-        if CurioOnboardingState.shouldAutoPresentOnLaunch(isDefaultStorageRoot: isDefaultAppStorageRoot) {
-            showOnboardingTutorialSheet = true
-        }
     }
     @ObservationIgnored private var backgroundAutoLockTask: Task<Void, Never>?
     @ObservationIgnored private var backgroundEnteredAt: TimeInterval?

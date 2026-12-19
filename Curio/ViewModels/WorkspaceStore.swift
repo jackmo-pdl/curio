@@ -330,8 +330,13 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
     public var showNotebookEditorSheet: Bool = false
     public var editingNotebookSheetTarget: CollectionSchema?
     public var barcodeStudioRequest: MacBarcodeStudioRequest?
-    public var showOnboardingTutorialSheet: Bool = false
-    @ObservationIgnored private var didEvaluateInitialOnboardingTutorial: Bool = false
+    public var isOnboardingTutorialActive: Bool = false
+    public var onboardingTutorialStepIndex: Int = 0
+    public var isShowingTutorialInlineSettings: Bool = false
+    @ObservationIgnored internal var didEvaluateInitialOnboardingTutorial: Bool = false
+    @ObservationIgnored internal var preTutorialInlineModes: [UUID: WorkspaceInlineMode]?
+    @ObservationIgnored internal var preTutorialInlineGalleryIDs: Set<UUID>?
+    @ObservationIgnored internal var preTutorialCollectionID: UUID?
 
     public var isDefaultAppStorageRoot: Bool {
         persistSidebarToUserDefaults
@@ -366,49 +371,12 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
             || webImageSearchRequest != nil
             || showNotebookEditorSheet
             || barcodeStudioRequest != nil
-            || showOnboardingTutorialSheet
-    }
-
-    public func openOnboardingTutorial() {
-        if showOnboardingTutorialSheet { return }
-        if hasActiveModalSheet {
-            showNewCollectionSheet = false
-            editingCollection = nil
-            showSidebarCustomizeSheet = false
-            showSchemaDesignerSheet = false
-            showListsManagerSheet = false
-            showSummaryConfigSheet = false
-            showChartsSheet = false
-            showNewViewSheet = false
-            documentEditorSession = nil
-            showCommandPaletteSheet = false
-            showAppSettingsSheet = false
-            showProPaywallSheet = false
-            showOfflineAutoFillConsentSheet = false
-            showVaultPassphraseUnlockSheet = false
-            showEncryptedRestorePromptSheet = false
-            showQuickRecipesSheet = false
-            webImageSearchRequest = nil
-            showNotebookEditorSheet = false
-            barcodeStudioRequest = nil
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) { [weak self] in
-                self?.showOnboardingTutorialSheet = true
-            }
-        } else {
-            showOnboardingTutorialSheet = true
-        }
-    }
-
-    public func presentInitialOnboardingTutorialIfNeeded() {
-        guard !didEvaluateInitialOnboardingTutorial else { return }
-        guard !isAppLocked else { return }
-        didEvaluateInitialOnboardingTutorial = true
-        if CurioOnboardingState.shouldAutoPresentOnLaunch(isDefaultStorageRoot: isDefaultAppStorageRoot) {
-            showOnboardingTutorialSheet = true
-        }
     }
 
     public func openSettingsModal(subpage: String? = nil) {
+        if isShowingTutorialInlineSettings {
+            isShowingTutorialInlineSettings = false
+        }
         settingsInitialSubpage = subpage
         if showAppSettingsSheet { return }
         if hasActiveModalSheet {
@@ -430,7 +398,6 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
             webImageSearchRequest = nil
             showNotebookEditorSheet = false
             barcodeStudioRequest = nil
-            showOnboardingTutorialSheet = false
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) { [weak self] in
                 self?.showAppSettingsSheet = true
             }

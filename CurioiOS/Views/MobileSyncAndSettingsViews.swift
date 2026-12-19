@@ -67,8 +67,8 @@ public enum PadSettingsCategory: String, CaseIterable, Identifiable, Hashable {
         case .privacyAndSecurity: return "#007AFF"
         case .storageUsage: return "#FF9500"
         case .curioPro: return "#5856D6"
-        case .quickGuide: return "#34C759"
-        case .help: return "#5856D6"
+        case .quickGuide: return "#636366"
+        case .help: return "#636366"
         }
     }
 }
@@ -839,10 +839,10 @@ public struct PadSettingsContentColumnView: View {
 
             Section {
                 padHelpActionRow(
-                    icon: "sparkles",
-                    hex: "#007AFF",
+                    icon: "list.number",
+                    hex: "#636366",
                     title: "Run Tutorial",
-                    trailingSymbol: "play.fill"
+                    trailingSymbol: "chevron.forward"
                 ) {
                     store.openOnboardingTutorial()
                 }
@@ -851,8 +851,8 @@ public struct PadSettingsContentColumnView: View {
                 categoryButton(.help)
 
                 padHelpActionRow(
-                    icon: "graduationcap.fill",
-                    hex: "#FF9500",
+                    icon: "book.closed.fill",
+                    hex: "#636366",
                     title: "Learn",
                     trailingSymbol: "arrow.up.right"
                 ) {
@@ -860,8 +860,8 @@ public struct PadSettingsContentColumnView: View {
                 }
 
                 padHelpActionRow(
-                    icon: "doc.text.magnifyingglass",
-                    hex: "#00C7BE",
+                    icon: "doc.text.fill",
+                    hex: "#636366",
                     title: "Documentation",
                     trailingSymbol: "arrow.up.right"
                 ) {
@@ -870,9 +870,8 @@ public struct PadSettingsContentColumnView: View {
 
                 padHelpActionRow(
                     icon: "envelope.fill",
-                    hex: "#AF52DE",
+                    hex: "#636366",
                     title: "Contact",
-                    value: CurioHelpResources.supportEmail,
                     trailingSymbol: "arrow.up.right"
                 ) {
                     CurioMobileHelpActions.openSupportEmail(store: store)
@@ -1119,13 +1118,11 @@ public struct MobileSettingsView: View {
                     } label: {
                         HStack(spacing: 12) {
                             settingsRootRow(
-                                icon: "sparkles",
-                                hex: "#007AFF",
+                                icon: "list.number",
+                                hex: "#636366",
                                 title: "Run Tutorial"
                             )
-                            Image(systemName: "play.fill")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.tertiary)
+                            CurioAppleDisclosureChevron()
                         }
                     }
                     .buttonStyle(CurioMobileInteractiveRowButtonStyle())
@@ -1135,7 +1132,7 @@ public struct MobileSettingsView: View {
                     } label: {
                         settingsRootRow(
                             icon: "book.fill",
-                            hex: "#34C759",
+                            hex: "#636366",
                             title: "Quick Guide"
                         )
                     }
@@ -1145,7 +1142,7 @@ public struct MobileSettingsView: View {
                     } label: {
                         settingsRootRow(
                             icon: "questionmark.circle.fill",
-                            hex: "#5856D6",
+                            hex: "#636366",
                             title: "Help"
                         )
                     }
@@ -1155,8 +1152,8 @@ public struct MobileSettingsView: View {
                     } label: {
                         HStack(spacing: 12) {
                             settingsRootRow(
-                                icon: "graduationcap.fill",
-                                hex: "#FF9500",
+                                icon: "book.closed.fill",
+                                hex: "#636366",
                                 title: "Learn"
                             )
                             Image(systemName: "arrow.up.right")
@@ -1171,8 +1168,8 @@ public struct MobileSettingsView: View {
                     } label: {
                         HStack(spacing: 12) {
                             settingsRootRow(
-                                icon: "doc.text.magnifyingglass",
-                                hex: "#00C7BE",
+                                icon: "doc.text.fill",
+                                hex: "#636366",
                                 title: "Documentation"
                             )
                             Image(systemName: "arrow.up.right")
@@ -1188,9 +1185,8 @@ public struct MobileSettingsView: View {
                         HStack(spacing: 12) {
                             settingsRootRow(
                                 icon: "envelope.fill",
-                                hex: "#AF52DE",
-                                title: "Contact",
-                                value: CurioHelpResources.supportEmail
+                                hex: "#636366",
+                                title: "Contact"
                             )
                             Image(systemName: "arrow.up.right")
                                 .font(.caption.weight(.semibold))

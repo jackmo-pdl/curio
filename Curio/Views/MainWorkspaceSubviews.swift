@@ -1466,11 +1466,6 @@ struct WorkspaceModalSheetsHost: View {
             .sheet(isPresented: $store.showEncryptedRestorePromptSheet) {
                 EncryptedBackupRestoreSheet(store: store)
             }
-            .sheet(isPresented: $store.showOnboardingTutorialSheet, onDismiss: {
-                CurioOnboardingState.markTutorialCompleted()
-            }) {
-                MacOnboardingTutorialSheet(store: store)
-            }
     }
 }
 

@@ -288,6 +288,16 @@ public struct MainWorkspaceView: View {
                     }
                 }
 
+                // Non-blocking Live Feature Walkthrough Card
+                if store.isOnboardingTutorialActive && !store.isAppLocked && !staticSnapshotMode {
+                    MacOnboardingTutorialFloatingCard(store: store)
+                        .padding(.trailing, 20)
+                        .padding(.bottom, 20)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                        .transition(.opacity)
+                        .zIndex(75)
+                }
+
                 // Full-Window App Lock Shield (Touch ID / Login Password) or Inactive-Window Privacy Shield
                 if store.isAppLocked {
                     MacAppLockOverlayView(store: store)
@@ -383,7 +393,12 @@ public struct MainWorkspaceView: View {
 
     @ViewBuilder
     func workspaceMainColumns(rightWidth: CGFloat) -> some View {
-        if !store.showingFavoritesOnly,
+        if store.isShowingTutorialInlineSettings {
+            CurioSettingsContent(store: store, onClose: nil)
+                .frame(maxWidth: 520)
+                .frame(width: rightWidth, alignment: .center)
+                .frame(maxHeight: .infinity)
+        } else if !store.showingFavoritesOnly,
            !store.isSearchingWorkspace,
            let lockedCol = store.activeCollection,
            !store.isCollectionUnlocked(lockedCol) {
