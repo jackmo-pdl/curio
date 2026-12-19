@@ -583,7 +583,7 @@ public struct CurioColumnBackground: View {
     }
 }
 
-/// Subtle badge icon used in the Settings modal (`Lists`, `Password`, `Import`, `Export`, `Storage usage`, etc.).
+/// Clean Apple-style colored SF Symbol icon (no surrounding box) used across Settings and pickers.
 public struct CurioSettingsBadgeIcon: View {
     public let systemName: String
     public let colorHex: String
@@ -594,14 +594,11 @@ public struct CurioSettingsBadgeIcon: View {
     }
 
     public var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(Color(hex: colorHex).gradient)
-                .frame(width: 28, height: 28)
-            Image(systemName: systemName)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Color.curioBadgeIconForeground(forHex: colorHex))
-        }
+        Image(systemName: systemName)
+            .font(.system(size: 16, weight: .medium))
+            .foregroundStyle(Color(hex: colorHex))
+            .frame(width: 24, height: 24)
+            .accessibilityHidden(true)
     }
 }
 

@@ -32,6 +32,7 @@ public final class CurioPrivacyPolicy: @unchecked Sendable {
         static let blurWhenInactive = "curio.privacy.blurWhenInactive"
         static let appLockEnabled = "curio.privacy.isAppLockEnabled"
         static let autoLockSeconds = "curio.privacy.autoLockTimeoutSeconds"
+        static let decryptionKeyBackupAcknowledged = "curio.privacy.hasAcknowledgedDecryptionKeyBackup"
         static let disabledProviders = "curio.privacy.disabledCatalogProviders"
     }
 
@@ -212,6 +213,35 @@ public final class CurioPrivacyPolicy: @unchecked Sendable {
             defaults.set(newValue, forKey: Keys.autoLockSeconds)
             lock.unlock()
         }
+    }
+
+    /// Tracks whether the user has been prompted to save and copy their 28-character Decryption Key
+    /// when configuring App Lock or Auto-Lock for the first time.
+    public var hasAcknowledgedDecryptionKeyBackup: Bool {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return defaults.bool(forKey: Keys.decryptionKeyBackupAcknowledged)
+        }
+        set {
+            lock.lock()
+            defaults.set(newValue, forKey: Keys.decryptionKeyBackupAcknowledged)
+            lock.unlock()
+        }
+    }
+
+    /// Builds a plain-text recovery document containing the user's 28-character Decryption Key and zero-knowledge reminder.
+    public static func formattedRecoveryKeyDocument(recoveryKey: String) -> String {
+        """
+        Curio Decryption Key
+        ====================
+
+        \(recoveryKey)
+
+        Save and copy this 28-character Decryption Key to a safe place (such as a password manager or offline backup).
+
+        Important: Curio encrypts your content locally on your device and has no servers or accounts. Curio cannot access your content or recover your data if you lose this Decryption Key.
+        """
     }
 
     public func isProviderEnabled(_ provider: CatalogProviderID) -> Bool {

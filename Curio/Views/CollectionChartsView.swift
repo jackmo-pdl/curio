@@ -78,7 +78,7 @@ public struct CollectionChartsView: View {
         let col = store.activeCollection
         let fields = store.activeFields.filter { $0.kind != .secret && !$0.configuration.isHiddenInDetail }
         let docs = store.visibleDocuments
-        let accentHex = col?.accentHex ?? "#007AFF"
+        let accentHex = "#007AFF"
         let accent = Color(hex: accentHex)
         let accessibleAccent = Color.curioAccessibleForeground(hex: accentHex, colorScheme: colorScheme)
 

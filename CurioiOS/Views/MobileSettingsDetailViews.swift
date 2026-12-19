@@ -135,8 +135,9 @@ struct PrivacyAndSecuritySettingsPage: View {
                     Picker("", selection: Binding(
                         get: { policy.autoLockTimeoutSeconds },
                         set: { val in
-                            policy.autoLockTimeoutSeconds = val
-                            store.privacyRefreshRevision &+= 1
+                            Task { @MainActor in
+                                await store.configureAutoLockTimeout(val)
+                            }
                         }
                     )) {
                         Text("Immediately").tag(1)
@@ -288,6 +289,114 @@ struct PrivacyAndSecuritySettingsPage: View {
                 )
             }
         }
+        .sheet(
+            isPresented: Binding(
+                get: { store.pendingFirstTimeDecryptionKey != nil },
+                set: { if !$0 { store.pendingFirstTimeDecryptionKey = nil } }
+            )
+        ) {
+            if let key = store.pendingFirstTimeDecryptionKey {
+                MobileFirstTimeDecryptionKeySheet(store: store, decryptionKey: key)
+            }
+        }
+    }
+}
+
+struct MobileFirstTimeDecryptionKeySheet: View {
+    @Bindable var store: MobileWorkspaceStore
+    let decryptionKey: String
+
+    @State private var didCopyKey: Bool = false
+    @State private var hasConfirmedSaved: Bool = false
+
+    private var canFinish: Bool {
+        didCopyKey || hasConfirmedSaved
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Save and Copy Your Decryption Key")
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(.primary)
+
+                        Text("Curio encrypts your content on your device and has no servers or accounts. Save and copy this 28-character Decryption Key somewhere safe — Curio cannot access or recover your content if you lose this key.")
+                            .font(.body)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    Text(decryptionKey)
+                        .font(.system(.body, design: .monospaced).weight(.medium))
+                        .foregroundStyle(.primary)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(16)
+                        .background(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(Color(.tertiarySystemFill))
+                        )
+
+                    VStack(spacing: 12) {
+                        Button {
+                            store.copySensitiveSecret(decryptionKey)
+                            didCopyKey = true
+                            hasConfirmedSaved = true
+                        } label: {
+                            Label(
+                                didCopyKey ? "Copied Decryption Key" : "Copy Decryption Key",
+                                systemImage: didCopyKey ? "checkmark" : "doc.on.doc"
+                            )
+                            .font(.body.weight(.semibold))
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.blue)
+                        .controlSize(.large)
+
+                        ShareLink(
+                            item: CurioPrivacyPolicy.formattedRecoveryKeyDocument(recoveryKey: decryptionKey),
+                            preview: SharePreview("Curio Decryption Key")
+                        ) {
+                            Label("Save Recovery Key…", systemImage: "square.and.arrow.up")
+                                .font(.body)
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(.blue)
+                        .controlSize(.large)
+                    }
+
+                    Toggle("I saved my Decryption Key in a safe place", isOn: $hasConfirmedSaved)
+                        .font(.body)
+                        .tint(.blue)
+                        .padding(.top, 4)
+                }
+                .padding(20)
+            }
+            .navigationTitle("Decryption Key")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        CurioPrivacyPolicy.shared.hasAcknowledgedDecryptionKeyBackup = true
+                        store.pendingFirstTimeDecryptionKey = nil
+                    }
+                    .fontWeight(.semibold)
+                    .disabled(!canFinish)
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .interactiveDismissDisabled(!canFinish)
+        .onDisappear {
+            if canFinish {
+                CurioPrivacyPolicy.shared.hasAcknowledgedDecryptionKeyBackup = true
+            }
+        }
     }
 }
 
@@ -386,6 +495,7 @@ struct VaultDecryptionKeyPage: View {
 
                     Button {
                         store.copySensitiveSecret(key)
+                        CurioPrivacyPolicy.shared.hasAcknowledgedDecryptionKeyBackup = true
                     } label: {
                         Label("Copy Key (Clears in 30s)", systemImage: "doc.on.doc")
                     }
@@ -444,6 +554,7 @@ struct VaultDecryptionKeyPage: View {
                             do {
                                 _ = try store.vaultKeyManager.ensureProvisionedAndReadRecoveryKey()
                                 try store.vaultKeyManager.enableRAMOnlyPassphrase(newPassphrase)
+                                CurioPrivacyPolicy.shared.hasAcknowledgedDecryptionKeyBackup = true
                                 newPassphrase = ""
                                 revealedKey = nil
                                 store.privacyRefreshRevision &+= 1

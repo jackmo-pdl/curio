@@ -291,6 +291,16 @@ struct CurioSettingsContent: View {
         .sheet(isPresented: $showDecryptionKeySheet) {
             VaultDecryptionKeySheet(store: store)
         }
+        .sheet(
+            isPresented: Binding(
+                get: { store.pendingFirstTimeDecryptionKey != nil },
+                set: { if !$0 { store.pendingFirstTimeDecryptionKey = nil } }
+            )
+        ) {
+            if let key = store.pendingFirstTimeDecryptionKey {
+                MacFirstTimeDecryptionKeySheet(store: store, decryptionKey: key)
+            }
+        }
         .sheet(isPresented: $showSecurityAuditSheet) {
             PrivacyAuditProofSheet(store: store)
         }
@@ -766,7 +776,7 @@ struct CurioSettingsContent: View {
     ) -> some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                CurioSettingsBadgeIcon(systemName: icon, colorHex: hex)
+                CurioSettingsBadgeIcon(systemName: icon, colorHex: "#007AFF")
                 Text(title)
                     .font(.system(size: 13.5, weight: .regular))
                     .foregroundStyle(.primary)
@@ -1481,8 +1491,9 @@ struct CurioSettingsContent: View {
                             selection: Binding(
                                 get: { policy.autoLockTimeoutSeconds },
                                 set: { newVal in
-                                    policy.autoLockTimeoutSeconds = newVal
-                                    store.privacyRefreshRevision &+= 1
+                                    Task { @MainActor in
+                                        await store.configureAutoLockTimeout(newVal)
+                                    }
                                 }
                             )
                         ) {

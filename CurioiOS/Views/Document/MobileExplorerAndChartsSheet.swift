@@ -58,20 +58,65 @@ struct MobileInlineTableView: View {
 
     @Environment(\.colorScheme) private var colorScheme
 
-    private func defaultColumnWidth(for f: FieldDefinition) -> CGFloat {
-        if f.isPrimaryTitle { return 216 }
-        switch f.kind {
-        case .image:
-            return 96
-        case .checkbox, .rating:
-            return 108
-        case .integer, .decimal, .currency, .date:
-            return 132
-        case .select:
-            return 146
-        default:
-            return 162
+    private func fittedColumnWidths(for cols: [FieldDefinition]) -> [UUID: CGFloat] {
+        let sampleDocs = Array(docs.prefix(40))
+        let hasInlineTitleThumb = !cols.contains(where: { $0.kind == .image })
+            && sampleDocs.contains(where: { $0.resolvedCardPreviewMedia(in: collection, fields: fields) != nil })
+        let titleFont = UIFont.preferredFont(forTextStyle: .body)
+        let cellFont = UIFont.preferredFont(forTextStyle: .subheadline)
+        let headerFont = UIFont.preferredFont(forTextStyle: .caption1)
+
+        var out: [UUID: CGFloat] = [:]
+        out.reserveCapacity(cols.count)
+
+        for f in cols {
+            if f.kind == .image {
+                out[f.id] = 84
+                continue
+            }
+            if f.kind == .checkbox || f.kind == .rating {
+                out[f.id] = 112
+                continue
+            }
+
+            let headerW = ceil((f.name as NSString).size(withAttributes: [.font: headerFont]).width) + 42
+            var maxContentW = headerW
+            let measureFont = f.isPrimaryTitle ? titleFont : cellFont
+
+            for doc in sampleDocs {
+                let raw = store.displayString(for: f, on: doc)
+                    .replacingOccurrences(of: "\n", with: " ")
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !raw.isEmpty else { continue }
+                var w = ceil((raw as NSString).size(withAttributes: [.font: measureFont]).width) + 34
+                if f.isPrimaryTitle {
+                    if hasInlineTitleThumb { w += 54 }
+                    if doc.isFavorite { w += 20 }
+                    w += 8
+                } else if f.kind == .select {
+                    w += 20
+                }
+                if w > maxContentW {
+                    maxContentW = w
+                }
+            }
+
+            if f.isPrimaryTitle {
+                out[f.id] = min(460, max(296, maxContentW))
+            } else {
+                switch f.kind {
+                case .integer, .decimal, .currency, .date:
+                    out[f.id] = min(260, max(136, maxContentW))
+                case .select:
+                    out[f.id] = min(280, max(156, maxContentW))
+                case .multiSelect, .address, .multilineText, .url, .email:
+                    out[f.id] = min(420, max(216, maxContentW))
+                default:
+                    out[f.id] = min(360, max(172, maxContentW))
+                }
+            }
         }
+        return out
     }
 
     var body: some View {
@@ -82,11 +127,12 @@ struct MobileInlineTableView: View {
             }
             return $0.isPrimaryTitle || $0.showInList || $0.showInDocument
         }
+        let colWidths = fittedColumnWidths(for: cols)
 
         GeometryReader { geo in
             let viewportW = max(240, geo.size.width)
             let viewportH = max(120, geo.size.height)
-            let naturalW = cols.reduce(CGFloat(0)) { $0 + defaultColumnWidth(for: $1) }
+            let naturalW = cols.reduce(CGFloat(0)) { $0 + (colWidths[$1.id] ?? 180) }
             let canvasWidth = max(viewportW, naturalW)
             let trailingFill = max(0, viewportW - naturalW)
 
@@ -96,7 +142,7 @@ struct MobileInlineTableView: View {
                     HStack(spacing: 0) {
                         ForEach(Array(cols.enumerated()), id: \.element.id) { idx, f in
                             let isLast = (idx == cols.count - 1)
-                            let colW = defaultColumnWidth(for: f) + (isLast ? trailingFill : 0)
+                            let colW = (colWidths[f.id] ?? 180) + (isLast ? trailingFill : 0)
                             let isNumeric = (f.kind == .integer || f.kind == .decimal || f.kind == .currency)
 
                             Button {
@@ -156,7 +202,7 @@ struct MobileInlineTableView: View {
                                                 store.selectedDocumentID = doc.id
                                             }
                                         } label: {
-                                            tableRowContent(doc: doc, cols: cols, trailingFill: trailingFill, canvasWidth: canvasWidth)
+                                            tableRowContent(doc: doc, cols: cols, colWidths: colWidths, trailingFill: trailingFill, canvasWidth: canvasWidth)
                                                 .background(rowBg)
                                         }
                                         .buttonStyle(.plain)
@@ -165,7 +211,7 @@ struct MobileInlineTableView: View {
                                         NavigationLink {
                                             MobileDocumentDetailView(store: store, documentID: doc.id)
                                         } label: {
-                                            tableRowContent(doc: doc, cols: cols, trailingFill: trailingFill, canvasWidth: canvasWidth)
+                                            tableRowContent(doc: doc, cols: cols, colWidths: colWidths, trailingFill: trailingFill, canvasWidth: canvasWidth)
                                                 .background(rowBg)
                                         }
                                         .buttonStyle(.plain)
@@ -214,13 +260,14 @@ struct MobileInlineTableView: View {
     private func tableRowContent(
         doc: DocumentRecord,
         cols: [FieldDefinition],
+        colWidths: [UUID: CGFloat],
         trailingFill: CGFloat,
         canvasWidth: CGFloat
     ) -> some View {
         HStack(spacing: 0) {
             ForEach(Array(cols.enumerated()), id: \.element.id) { idx, f in
                 let isLast = (idx == cols.count - 1)
-                let colW = defaultColumnWidth(for: f) + (isLast ? trailingFill : 0)
+                let colW = (colWidths[f.id] ?? 180) + (isLast ? trailingFill : 0)
                 let isNumeric = (f.kind == .integer || f.kind == .decimal || f.kind == .currency)
                 let isVis = store.isFieldConditionallyVisible(f, on: doc)
                 let isEmpty = !isVis || store.coreStore.isFieldValueEmpty(f, on: doc)
@@ -235,7 +282,7 @@ struct MobileInlineTableView: View {
                     }
                 }()
 
-                HStack(spacing: 5) {
+                HStack(spacing: 10) {
                     if !isVis || (f.kind == .checkbox && hideEmptyCell) {
                         EmptyView()
                     } else if f.kind == .image {
@@ -245,17 +292,17 @@ struct MobileInlineTableView: View {
                                 mediaRef: mediaRef,
                                 collectionID: collection.id,
                                 preferOriginal: false,
-                                maxPixelDimension: 120
+                                maxPixelDimension: 180
                             ) { uiImg in
                                 Image(uiImage: uiImg)
                                     .resizable()
                                     .scaledToFill()
-                                    .frame(width: 26, height: 26)
-                                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                    .frame(width: 44, height: 44)
+                                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                             } placeholder: {
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
                                     .fill(Color(.tertiarySystemGroupedBackground))
-                                    .frame(width: 26, height: 26)
+                                    .frame(width: 44, height: 44)
                             }
                         } else if case .text(let rawSrc) = doc.values[f.id],
                                   FieldValue.normalizedRemoteImageURL(from: rawSrc) != nil {
@@ -278,15 +325,15 @@ struct MobileInlineTableView: View {
                             return false
                         }()
                         Image(systemName: checked ? "checkmark.circle.fill" : "circle")
-                            .font(.subheadline)
-                            .foregroundStyle(checked ? Color.accentColor : Color.secondary.opacity(0.4))
+                            .font(.body)
+                            .foregroundStyle(checked ? Color.blue : Color.secondary.opacity(0.4))
                     } else if f.kind == .select && !val.isEmpty {
-                        let hex = store.resolvedOptions(for: f).first(where: { $0.name == val })?.colorHex ?? collection.accentHex
+                        let hex = store.resolvedOptions(for: f).first(where: { $0.name == val })?.colorHex ?? "#007AFF"
                         Text(val)
-                            .font(.caption.weight(.medium))
+                            .font(.footnote.weight(.medium))
                             .foregroundStyle(Color.curioAccessibleForeground(hex: hex, colorScheme: colorScheme))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 3.5)
                             .background(Color(hex: hex).opacity(colorScheme == .dark ? 0.22 : 0.13), in: Capsule())
                             .lineLimit(1)
                     } else if isNumeric {
@@ -304,33 +351,33 @@ struct MobileInlineTableView: View {
                                 mediaRef: previewMedia,
                                 collectionID: collection.id,
                                 preferOriginal: false,
-                                maxPixelDimension: 96
+                                maxPixelDimension: 180
                             ) { uiImg in
                                 Image(uiImage: uiImg)
                                     .resizable()
                                     .scaledToFill()
-                                    .frame(width: 22, height: 22)
-                                    .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                                    .frame(width: 44, height: 44)
+                                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                             } placeholder: {
-                                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
                                     .fill(Color(.tertiarySystemGroupedBackground))
-                                    .frame(width: 22, height: 22)
+                                    .frame(width: 44, height: 44)
                             }
                         }
                         Text(val.isEmpty ? emptyPlaceholder : val)
-                            .font(f.isPrimaryTitle ? .subheadline.weight(.semibold) : .subheadline)
-                            .foregroundStyle(val.isEmpty ? Color.secondary.opacity(0.45) : (isLink ? Color.accentColor : Color.primary))
+                            .font(f.isPrimaryTitle ? .body.weight(.medium) : .subheadline)
+                            .foregroundStyle(val.isEmpty ? Color.secondary.opacity(0.45) : (isLink ? Color.blue : Color.primary))
                             .lineLimit(1)
                         if f.isPrimaryTitle && doc.isFavorite {
                             Image(systemName: "pin.fill")
                                 .font(.caption2)
-                                .foregroundStyle(Color(hex: "#FF9500"))
+                                .foregroundStyle(Color.blue)
                         }
                     }
                 }
                 .padding(.horizontal, 14)
-                .padding(.vertical, 11)
-                .frame(minHeight: 42)
+                .padding(.vertical, 8)
+                .frame(minHeight: 56)
                 .frame(width: colW, alignment: isNumeric ? .trailing : .leading)
                 .overlay(alignment: .trailing) {
                     Rectangle()
@@ -361,10 +408,10 @@ struct MobileInlineBoardView: View {
         let boardCandidates = fields.filter { $0.kind == .select || $0.kind == .checkbox }
         let activeBoardField = boardCandidates.first(where: { $0.id == boardFieldID }) ?? boardCandidates.first
         let lanes: [(title: String, colorHex: String?)] = {
-            guard let bf = activeBoardField else { return [("All Documents", collection.accentHex)] }
+            guard let bf = activeBoardField else { return [("All Documents", "#007AFF")] }
             if bf.kind == .checkbox { return [("Checked", "#34C759"), ("Unchecked", "#8E8E93")] }
             let opts = store.resolvedOptions(for: bf).map { ($0.name, Optional($0.colorHex)) }
-            return opts.isEmpty ? [("All Documents", collection.accentHex)] : opts + [("Uncategorized", nil)]
+            return opts.isEmpty ? [("All Documents", "#007AFF")] : opts + [("Uncategorized", nil)]
         }()
 
         GeometryReader { boardGeo in
@@ -682,8 +729,8 @@ struct MobileInlineChartsView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let accent = Color(hex: collection.accentHex)
-        let accessibleAccent = Color.curioAccessibleForeground(hex: collection.accentHex, colorScheme: colorScheme)
+        let accent = Color.blue
+        let accessibleAccent = Color.curioAccessibleForeground(hex: "#007AFF", colorScheme: colorScheme)
         let baseProfile = ChartFieldIntelligence.analyzeCollection(
             collection: collection,
             fields: fields,

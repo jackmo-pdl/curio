@@ -18,7 +18,8 @@ let package = Package(
             name: "CurioCore",
             resources: [
                 .process("PrivacyInfo.xcprivacy"),
-                .process("Resources/CurioSeedCatalogPack.json")
+                .process("Resources/CurioSeedCatalogPack.json"),
+                .process("Resources/ShowcasePhotos")
             ],
             linkerSettings: [
                 .linkedLibrary("sqlite3"),

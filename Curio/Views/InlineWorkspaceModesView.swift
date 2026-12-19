@@ -206,32 +206,74 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
     @State private var hoveredRowID: UUID?
     @State private var tableResizeCursor = CurioResizeCursorController(cursor: { .resizeLeftRight })
 
-    private func defaultColumnWidth(for field: FieldDefinition) -> CGFloat {
-        if field.isPrimaryTitle { return 236 }
+    private func defaultColumnWidth(
+        for field: FieldDefinition,
+        docs: [DocumentRecord],
+        allFields: [FieldDefinition],
+        tableFields: [FieldDefinition]
+    ) -> CGFloat {
+        if field.kind == .image { return 84 }
+        if field.kind == .checkbox || field.kind == .rating { return 112 }
+
+        let sampleDocs = Array(docs.prefix(40))
+        let hasInlineTitleThumb = !tableFields.contains(where: { $0.kind == .image })
+            && sampleDocs.contains(where: { $0.resolvedCardPreviewMedia(in: collection, fields: allFields) != nil })
+        let headerFont = NSFont.systemFont(ofSize: 11.5, weight: .semibold)
+        let cellFont = NSFont.systemFont(ofSize: 13, weight: field.isPrimaryTitle ? .semibold : .regular)
+        let ctx = store.formulaContext
+
+        var maxW = ceil((field.name as NSString).size(withAttributes: [.font: headerFont]).width) + 44
+        for doc in sampleDocs {
+            let raw = store.displayString(for: field, on: doc, context: ctx)
+                .replacingOccurrences(of: "\n", with: " ")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !raw.isEmpty else { continue }
+            var w = ceil((raw as NSString).size(withAttributes: [.font: cellFont]).width) + 34
+            if field.isPrimaryTitle {
+                if hasInlineTitleThumb { w += 48 }
+                if doc.isFavorite { w += 18 }
+                w += 8
+            } else if field.kind == .select {
+                w += 20
+            }
+            if w > maxW {
+                maxW = w
+            }
+        }
+
+        if field.isPrimaryTitle {
+            return min(460, max(296, maxW))
+        }
         switch field.kind {
-        case .image:
-            return 96
-        case .checkbox, .rating:
-            return 112
         case .integer, .decimal, .currency, .date:
-            return 136
+            return min(240, max(136, maxW))
         case .select:
-            return 148
-        case .url, .email, .multilineText, .codeBlock, .address:
-            return 210
+            return min(260, max(152, maxW))
+        case .url, .email, .multilineText, .codeBlock, .address, .multiSelect:
+            return min(420, max(224, maxW))
         default:
-            return 164
+            return min(360, max(172, maxW))
         }
     }
 
-    private func baseColumnWidth(for field: FieldDefinition) -> CGFloat {
-        customColumnWidths[field.id] ?? defaultColumnWidth(for: field)
+    private func baseColumnWidth(
+        for field: FieldDefinition,
+        docs: [DocumentRecord],
+        allFields: [FieldDefinition],
+        tableFields: [FieldDefinition]
+    ) -> CGFloat {
+        customColumnWidths[field.id] ?? defaultColumnWidth(for: field, docs: docs, allFields: allFields, tableFields: tableFields)
     }
 
-    private func resolvedColumnWidth(for field: FieldDefinition) -> CGFloat {
-        let base = baseColumnWidth(for: field)
+    private func resolvedColumnWidth(
+        for field: FieldDefinition,
+        docs: [DocumentRecord],
+        allFields: [FieldDefinition],
+        tableFields: [FieldDefinition]
+    ) -> CGFloat {
+        let base = baseColumnWidth(for: field, docs: docs, allFields: allFields, tableFields: tableFields)
         let elastic = reduceMotion ? 0 : (columnElasticOffsets[field.id] ?? 0)
-        return max(92, base + elastic)
+        return max(84, base + elastic)
     }
 
     var body: some View {
@@ -271,7 +313,7 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
                 GeometryReader { geo in
                     let viewportW = max(240, geo.size.width)
                     let viewportH = max(120, geo.size.height)
-                    let naturalTotalW = tableFields.reduce(CGFloat(0)) { $0 + resolvedColumnWidth(for: $1) }
+                    let naturalTotalW = tableFields.reduce(CGFloat(0)) { $0 + resolvedColumnWidth(for: $1, docs: docs, allFields: allFields, tableFields: tableFields) }
                     let canvasWidth = max(viewportW, naturalTotalW)
                     let trailingFillWidth = max(0, viewportW - naturalTotalW)
                     let ctx = store.formulaContext
@@ -304,8 +346,8 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
                                 HStack(spacing: 0) {
                                     ForEach(Array(tableFields.enumerated()), id: \.element.id) { idx, f in
                                         let isLast = (idx == tableFields.count - 1)
-                                        let width = resolvedColumnWidth(for: f) + (isLast ? trailingFillWidth : 0)
-                                        tableColumnHeaderCell(field: f, displayWidth: width)
+                                        let width = resolvedColumnWidth(for: f, docs: docs, allFields: allFields, tableFields: tableFields) + (isLast ? trailingFillWidth : 0)
+                                        tableColumnHeaderCell(field: f, displayWidth: width, docs: docs, allFields: allFields, tableFields: tableFields)
                                     }
                                 }
                                 .frame(width: canvasWidth, height: 35, alignment: .leading)
@@ -355,7 +397,7 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
         HStack(spacing: 0) {
             ForEach(Array(tableFields.enumerated()), id: \.element.id) { idx, f in
                 let isLast = (idx == tableFields.count - 1)
-                let colW = resolvedColumnWidth(for: f) + (isLast ? trailingFillWidth : 0)
+                let colW = resolvedColumnWidth(for: f, docs: store.visibleDocuments, allFields: allFields, tableFields: tableFields) + (isLast ? trailingFillWidth : 0)
                 tableBodyCell(
                     field: f,
                     document: doc,
@@ -365,7 +407,7 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
                 )
             }
         }
-        .frame(minHeight: 38)
+        .frame(minHeight: 48)
         .frame(width: canvasWidth, alignment: .leading)
         .background(rowFill)
         .animation(CurioMotion.hoverAnimation, value: isHovered)
@@ -400,7 +442,13 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
     }
 
     @ViewBuilder
-    private func tableColumnHeaderCell(field f: FieldDefinition, displayWidth: CGFloat) -> some View {
+    private func tableColumnHeaderCell(
+        field f: FieldDefinition,
+        displayWidth: CGFloat,
+        docs: [DocumentRecord],
+        allFields: [FieldDefinition],
+        tableFields: [FieldDefinition]
+    ) -> some View {
         let isSorted = (store.activeSortFieldID == f.id)
         let isNumericAligned = (f.kind == .integer || f.kind == .decimal || f.kind == .currency)
 
@@ -475,12 +523,12 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
                 DragGesture(minimumDistance: 0.5, coordinateSpace: .global)
                     .onChanged { val in
                         tableResizeCursor.updateDrag()
-                        let curBase = baseColumnWidth(for: f)
+                        let curBase = baseColumnWidth(for: f, docs: docs, allFields: allFields, tableFields: tableFields)
                         let start = resizeDragStartWidth ?? curBase
                         let rubber = CurioSplitRubberBand.resolve(
                             proposed: start + val.translation.width,
-                            minBound: 96,
-                            maxBound: 460,
+                            minBound: 84,
+                            maxBound: 560,
                             maxOvershoot: 8.0,
                             resistanceScale: 50.0
                         )
@@ -498,7 +546,7 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
                     }
                     .onEnded { _ in
                         tableResizeCursor.endDrag()
-                        let settled = (baseColumnWidth(for: f) * 2.0).rounded() / 2.0
+                        let settled = (baseColumnWidth(for: f, docs: docs, allFields: allFields, tableFields: tableFields) * 2.0).rounded() / 2.0
                         var tx = Transaction()
                         tx.disablesAnimations = true
                         withTransaction(tx) {
@@ -539,7 +587,7 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
         let hideEmptyCell = !f.isPrimaryTitle && f.configuration.hideIfEmpty && isEmpty
         let isNumericAligned = (f.kind == .integer || f.kind == .decimal || f.kind == .currency)
 
-        HStack(spacing: 5) {
+        HStack(spacing: 9) {
             if !isVis || hideEmptyCell {
                 EmptyView()
             } else if !isEmpty,
@@ -560,13 +608,13 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
                     return false
                 }()
                 Image(systemName: checked ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 13.5, weight: .medium))
-                    .foregroundStyle(checked ? Color.accentColor : Color.secondary.opacity(0.45))
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(checked ? Color.blue : Color.secondary.opacity(0.45))
             } else if f.kind == .select {
                 let text = store.displayString(for: f, on: doc, context: ctx)
                 if !text.isEmpty {
                     let matchedHex = store.resolvedOptions(for: f)
-                        .first(where: { $0.name == text })?.colorHex ?? collection.accentHex
+                        .first(where: { $0.name == text })?.colorHex ?? "#007AFF"
                     Text(text)
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(Color.curioAccessibleForeground(hex: matchedHex, colorScheme: colorScheme))
@@ -586,10 +634,10 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
                         preferOriginal: false,
                         contentMode: .fill
                     )
-                    .frame(width: 26, height: 26)
-                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .frame(width: 38, height: 38)
+                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
                             .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.65)
                     )
                 } else if case .text(let rawSource) = doc.values[f.id],
@@ -641,28 +689,28 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
                             preferOriginal: false,
                             contentMode: .fill
                         )
-                        .frame(width: 22, height: 22)
-                        .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                        .frame(width: 38, height: 38)
+                        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                         .overlay(
-                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
                                 .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
                         )
                     }
                     Text(display)
                         .font(.system(size: 13, weight: f.isPrimaryTitle ? .semibold : .regular))
                         .foregroundStyle(isPlaceholder ? Color.secondary.opacity(0.45) : (f.isPrimaryTitle ? Color.primary : Color.primary.opacity(0.86)))
-                        .curioSmoothFadeTruncation(fadeLength: 20)
+                        .lineLimit(1)
                     if f.isPrimaryTitle && doc.isFavorite {
                         Image(systemName: "pin.fill")
                             .font(.system(size: 9.5))
-                            .foregroundStyle(Color(hex: "#FF9500"))
+                            .foregroundStyle(Color.blue)
                     }
                 }
             }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .frame(minHeight: 38)
+        .padding(.vertical, 6)
+        .frame(minHeight: 48)
         .frame(width: width, alignment: isNumericAligned ? .trailing : .leading)
         .overlay(alignment: .trailing) {
             Rectangle()

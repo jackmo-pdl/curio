@@ -1097,4 +1097,84 @@ struct NotesAndBarcodeEngineTests {
         #expect(persistedPO.values[multiRefFieldID] == .documentRefs([keepDocID]))
         #expect(persistedPO.values[groupFieldID] != nil)
     }
+
+    @MainActor
+    @Test("ShowcasePhotoLibrary bundles real JPEG photographs, upgrades legacy synthetic .png artwork, and defaults Note containers to Apple Blue")
+    func realShowcasePhotographsLegacyUpgradeAndAppleBlueDefaults() throws {
+        // 1. Every mapped showcase photo resolves to a real bundled JPEG (SOI 0xFF 0xD8 0xFF)
+        let uniqueFilenames = Set(ShowcasePhotoLibrary.filenameToSlug.keys)
+        #expect(!uniqueFilenames.isEmpty)
+        for fname in uniqueFilenames {
+            let loaded = try #require(ShowcasePhotoLibrary.loadRealPhoto(forFilename: fname), "Missing real photo for \(fname)")
+            #expect(loaded.resolvedFilename.hasSuffix(".jpg"))
+            #expect(loaded.data.count > 8_000)
+            #expect(Array(loaded.data.prefix(3)) == [0xFF, 0xD8, 0xFF])
+        }
+
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-real-photos-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let store = try CurioVaultSessionStore(storageRootURL: tempDir, secretStore: InMemorySecretStore())
+        defer { store.close() }
+
+        // 2. Quick Notes and new Notebooks default to Apple Blue (#007AFF)
+        let qn = try store.ensureQuickNotesInitialized(seedStarterNoteIfFirstTime: false, scheduleSync: false)
+        #expect(qn.accentHex == "#007AFF")
+        let nb = try store.createNotebook(name: "Field Notes", scheduleSync: false)
+        #expect(nb.accentHex == "#007AFF")
+
+        // 3. Legacy synthetic .png showcase media upgrades automatically to real .jpg photograph
+        let col = try store.createBlankCollection(name: "Places", isLocked: false, scheduleSync: false)
+        let titleF = try #require(store.fieldsByCollection[col.id]?.first(where: { $0.isPrimaryTitle }))
+        let photoF = FieldDefinition(collectionID: col.id, name: "Photo", kind: .image, sortOrder: 1, isCoverImage: true)
+        try store.saveField(photoF, scheduleSync: false)
+
+        let tinyPNG = try #require(BarcodeEngine.renderPNGData(payload: "LEGACY", symbology: .code128, targetPixelWidth: 160))
+        let legacyRef = try store.mediaVault.ingestImageData(tinyPNG, originalFilename: "starter-place-ceres.png", stripMetadata: false)
+        let doc = try #require(
+            try store.createDocument(
+                in: col.id,
+                initialValues: [titleF.id: .text("Ceres Pizza"), photoF.id: .media(legacyRef)],
+                scheduleSync: false
+            )
+        )
+
+        let upgraded = store.upgradeLegacySyntheticShowcasePhotosIfNeeded(scheduleSync: false)
+        #expect(upgraded == 1)
+        let refreshedDoc = try #require(store.documentsByID[doc.id])
+        if case .media(let newRef) = refreshedDoc.values[photoF.id] {
+            #expect(newRef.originalFilename == "starter-place-ceres.jpg")
+            #expect(newRef.sha256 != legacyRef.sha256)
+        } else {
+            Issue.record("Expected upgraded .media reference")
+        }
+        #expect(store.upgradeLegacySyntheticShowcasePhotosIfNeeded(scheduleSync: false) == 0)
+    }
+
+    @Test("First-time Decryption Key backup state and formatted recovery document remind user Curio cannot access lost content")
+    func firstTimeDecryptionKeyBackupStateAndRecoveryDocument() throws {
+        let suiteName = "curio-decryption-key-backup-test-\(UUID().uuidString)"
+        let isolatedDefaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { isolatedDefaults.removePersistentDomain(forName: suiteName) }
+
+        let policy = CurioPrivacyPolicy(defaults: isolatedDefaults)
+        #expect(policy.hasAcknowledgedDecryptionKeyBackup == false)
+
+        let vaultManager = CurioVaultKeyManager(store: InMemorySecretStore())
+        #expect(vaultManager.hasKeychainProvisionedKey == false)
+
+        let provisionedKey = try #require(try vaultManager.ensureProvisionedAndReadRecoveryKey())
+        #expect(vaultManager.hasKeychainProvisionedKey == true)
+        #expect(try vaultManager.ensureProvisionedAndReadRecoveryKey() == provisionedKey)
+
+        let recoveryDoc = CurioPrivacyPolicy.formattedRecoveryKeyDocument(recoveryKey: provisionedKey)
+        #expect(recoveryDoc.contains(provisionedKey))
+        #expect(recoveryDoc.localizedCaseInsensitiveContains("cannot access"))
+        #expect(recoveryDoc.localizedCaseInsensitiveContains("lose this Decryption Key"))
+
+        policy.hasAcknowledgedDecryptionKeyBackup = true
+        let reloadedPolicy = CurioPrivacyPolicy(defaults: isolatedDefaults)
+        #expect(reloadedPolicy.hasAcknowledgedDecryptionKeyBackup == true)
+    }
 }

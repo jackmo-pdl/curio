@@ -650,76 +650,78 @@ public struct CurioPendingRemoteImageStatusCard: View {
         return "Load Image"
     }
 
+    private var statusTextFont: Font {
+        #if os(macOS)
+        .system(size: compact ? 12.5 : 13.5)
+        #else
+        compact ? .subheadline : .body
+        #endif
+    }
+
+    private var surfaceFill: Color {
+        #if os(macOS)
+        Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.048)
+        #else
+        Color(.tertiarySystemFill)
+        #endif
+    }
+
     public var body: some View {
-        let accent = Color(hex: accentHex)
-        let cornerRadius: CGFloat = compact ? 9 : 11
+        let cornerRadius: CGFloat = compact ? 10 : 12
 
-        HStack(spacing: compact ? 8 : 11) {
-            ZStack {
-                Circle()
-                    .fill(accent.opacity(0.14))
-                    .frame(width: compact ? 26 : 32, height: compact ? 26 : 32)
-
-                if isHydrating {
-                    ProgressView()
-                        .controlSize(.small)
-                } else {
-                    Image(systemName: isOfflineMode ? "wifi.slash" : (failureMessage != nil ? "exclamationmark.triangle" : "photo.badge.arrow.down"))
-                        .font(.system(size: compact ? 11.5 : 13.5, weight: .semibold))
-                        .foregroundStyle(accent)
-                }
+        HStack(spacing: 12) {
+            if isHydrating {
+                ProgressView()
+                    .controlSize(.small)
             }
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(statusTitle)
-                    .font(.system(size: compact ? 11.5 : 12.5, weight: .semibold))
+                    .font(statusTextFont)
                     .foregroundStyle(.primary)
-                    .lineLimit(1)
+                    .lineLimit(2)
 
-                Text(hostOrFilenameSummary)
-                    .font(.system(size: compact ? 10.5 : 11.5))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                if !isOfflineMode {
+                    Text(hostOrFilenameSummary)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
             }
 
-            Spacer(minLength: 6)
+            Spacer(minLength: 10)
 
             if !isHydrating {
-                HStack(spacing: 6) {
+                HStack(spacing: 12) {
                     Button(actionButtonTitle) {
                         onLoadOrRetry()
                     }
-                    .font(.system(size: compact ? 11 : 12, weight: .semibold))
-                    .buttonStyle(.bordered)
-                    .tint(accent)
-                    .controlSize(.small)
+                    .buttonStyle(.plain)
+                    .font(statusTextFont)
+                    .foregroundStyle(Color.blue)
 
                     if !compact, failureMessage != nil, let onSearchReplacement {
                         Button {
                             onSearchReplacement()
                         } label: {
                             Image(systemName: "magnifyingglass")
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(statusTextFont)
+                                .foregroundStyle(Color.blue)
                         }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
+                        .buttonStyle(.plain)
                         .help("Search Replacement Image")
                         .accessibilityLabel("Search Replacement Image")
                     }
                 }
             }
         }
-        .padding(.horizontal, compact ? 9 : 12)
-        .padding(.vertical, compact ? 7 : 10)
+        .padding(.horizontal, compact ? 12 : 16)
+        .padding(.vertical, compact ? 10 : 14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            Color.primary.opacity(colorScheme == .dark ? 0.06 : 0.035),
+            surfaceFill,
             in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.075), lineWidth: 0.75)
         )
     }
 }

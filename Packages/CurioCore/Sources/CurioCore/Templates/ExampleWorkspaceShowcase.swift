@@ -1,13 +1,9 @@
-import CoreGraphics
-import CoreText
 import Foundation
-import ImageIO
-import UniformTypeIdentifiers
 
 /// Comprehensive, deterministic example collections and documents spanning Basic/Personal to Business/Advanced
 /// workflows and demonstrating all 23 `FieldKind` types, Shared Lists, Sub-collections, Sections vs. Dividers,
 /// Conditional Visibility (visual rules & formulas), Group fields (dynamic & fixed-count), Encrypted Secrets,
-/// MediaVault artwork, Saved Smart Views, Summary Rollups, and Live AST Formulas.
+/// MediaVault photographs, Saved Smart Views, Summary Rollups, and Live AST Formulas.
 public enum CurioExampleShowcase {
     public static let seedDefaultsKey = "curio.examples.showcaseSeeded.v1"
 
@@ -26,168 +22,11 @@ public enum CurioExampleShowcase {
         return comps.date ?? Date()
     }
 
-    // MARK: - Cross-Platform CoreGraphics Artwork Generator for MediaVault
-
     private enum ArtworkMotif: Sendable {
         case plate
         case badge
         case vinyl
         case monogram
-    }
-
-    private static func parseHexRGB(_ hex: String) -> (CGFloat, CGFloat, CGFloat) {
-        let cleaned = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
-        var raw: UInt64 = 0
-        Scanner(string: cleaned).scanHexInt64(&raw)
-        let r = CGFloat((raw >> 16) & 0xFF) / 255.0
-        let g = CGFloat((raw >> 8) & 0xFF) / 255.0
-        let b = CGFloat(raw & 0xFF) / 255.0
-        return (r, g, b)
-    }
-
-    private static func renderCardArtworkPNG(
-        primaryHex: String,
-        secondaryHex: String,
-        badgeText: String,
-        captionText: String,
-        motif: ArtworkMotif,
-        width: Int = 360,
-        height: Int = 270
-    ) -> Data? {
-        let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
-        guard let ctx = CGContext(
-            data: nil,
-            width: width,
-            height: height,
-            bitsPerComponent: 8,
-            bytesPerRow: width * 4,
-            space: colorSpace,
-            bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
-        ) else {
-            return nil
-        }
-
-        let w = CGFloat(width)
-        let h = CGFloat(height)
-        let (r1, g1, b1) = parseHexRGB(primaryHex)
-        let (r2, g2, b2) = parseHexRGB(secondaryHex)
-
-        // Smooth studio gradient background
-        let colors = [
-            CGColor(srgbRed: r1, green: g1, blue: b1, alpha: 1.0),
-            CGColor(srgbRed: r2, green: g2, blue: b2, alpha: 1.0)
-        ] as CFArray
-        if let grad = CGGradient(colorsSpace: colorSpace, colors: colors, locations: [0.0, 1.0]) {
-            ctx.drawLinearGradient(
-                grad,
-                start: CGPoint(x: 0, y: h),
-                end: CGPoint(x: w, y: 0),
-                options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
-            )
-        }
-
-        // Ambient soft highlight orb
-        ctx.saveGState()
-        ctx.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.14))
-        ctx.fillEllipse(in: CGRect(x: w * 0.52, y: h * 0.34, width: w * 0.62, height: w * 0.62))
-        ctx.restoreGState()
-
-        let safeInsetX: CGFloat = 48
-        let rightMotifInset: CGFloat = 44
-
-        switch motif {
-        case .vinyl:
-            let discSize = min(w, h) * 0.56
-            let discRect = CGRect(x: w - discSize - rightMotifInset, y: (h - discRectOffset(h, discSize)), width: discSize, height: discSize)
-            ctx.setFillColor(CGColor(srgbRed: 0.08, green: 0.09, blue: 0.12, alpha: 0.82))
-            ctx.fillEllipse(in: discRect)
-            ctx.setStrokeColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.16))
-            ctx.setLineWidth(1.5)
-            ctx.strokeEllipse(in: discRect.insetBy(dx: 12, dy: 12))
-            ctx.strokeEllipse(in: discRect.insetBy(dx: 24, dy: 24))
-            let labelRect = discRect.insetBy(dx: discSize * 0.33, dy: discSize * 0.33)
-            ctx.setFillColor(CGColor(srgbRed: r1, green: g1, blue: b1, alpha: 0.95))
-            ctx.fillEllipse(in: labelRect)
-            let holeRect = discRect.insetBy(dx: discSize * 0.46, dy: discSize * 0.46)
-            ctx.setFillColor(CGColor(srgbRed: 0.96, green: 0.97, blue: 0.98, alpha: 1.0))
-            ctx.fillEllipse(in: holeRect)
-
-        case .plate:
-            let plateSize = min(w, h) * 0.52
-            let plateRect = CGRect(x: w - plateSize - rightMotifInset, y: (h - plateSize) * 0.5, width: plateSize, height: plateSize)
-            ctx.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.22))
-            ctx.fillEllipse(in: plateRect)
-            ctx.setStrokeColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.48))
-            ctx.setLineWidth(2.0)
-            ctx.strokeEllipse(in: plateRect.insetBy(dx: 10, dy: 10))
-
-        case .badge, .monogram:
-            let boxSize = min(w, h) * 0.40
-            let boxRect = CGRect(x: safeInsetX, y: h - boxSize - 26, width: boxSize, height: boxSize)
-            let path = CGPath(roundedRect: boxRect, cornerWidth: 24, cornerHeight: 24, transform: nil)
-            ctx.addPath(path)
-            ctx.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.20))
-            ctx.fillPath()
-            ctx.addPath(path)
-            ctx.setStrokeColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.38))
-            ctx.setLineWidth(1.5)
-            ctx.strokePath()
-        }
-
-        // Draw crisp CoreText typography within square/portrait safe margins
-        drawText(
-            badgeText,
-            in: ctx,
-            fontSize: motif == .badge || motif == .monogram ? 32 : 26,
-            bold: true,
-            alpha: 0.98,
-            origin: CGPoint(x: safeInsetX, y: motif == .badge || motif == .monogram ? 64 : h - 68)
-        )
-        drawText(
-            captionText.uppercased(),
-            in: ctx,
-            fontSize: 12.5,
-            bold: true,
-            alpha: 0.82,
-            origin: CGPoint(x: safeInsetX, y: 28)
-        )
-
-        guard let cgImage = ctx.makeImage() else { return nil }
-        let out = NSMutableData()
-        guard let dest = CGImageDestinationCreateWithData(out, UTType.png.identifier as CFString, 1, nil) else {
-            return nil
-        }
-        CGImageDestinationAddImage(dest, cgImage, nil)
-        guard CGImageDestinationFinalize(dest) else { return nil }
-        return out as Data
-    }
-
-    private static func discRectOffset(_ h: CGFloat, _ size: CGFloat) -> CGFloat {
-        (h + size) * 0.5
-    }
-
-    private static func drawText(
-        _ string: String,
-        in ctx: CGContext,
-        fontSize: CGFloat,
-        bold: Bool,
-        alpha: CGFloat,
-        origin: CGPoint
-    ) {
-        let fontName = bold ? "HelveticaNeue-Bold" : "HelveticaNeue-Medium"
-        let font = CTFontCreateWithName(fontName as CFString, fontSize, nil)
-        let color = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: alpha)
-        let attrs: [NSAttributedString.Key: Any] = [
-            NSAttributedString.Key(kCTFontAttributeName as String): font,
-            NSAttributedString.Key(kCTForegroundColorAttributeName as String): color
-        ]
-        let attrStr = NSAttributedString(string: string, attributes: attrs)
-        let line = CTLineCreateWithAttributedString(attrStr)
-        ctx.saveGState()
-        ctx.textMatrix = .identity
-        ctx.textPosition = origin
-        CTLineDraw(line, ctx)
-        ctx.restoreGState()
     }
 
     private static func makeMedia(
@@ -200,16 +39,10 @@ public enum CurioExampleShowcase {
         motif: ArtworkMotif
     ) -> MediaReference? {
         guard let vault,
-              let png = renderCardArtworkPNG(
-                  primaryHex: primaryHex,
-                  secondaryHex: secondaryHex,
-                  badgeText: badgeText,
-                  captionText: captionText,
-                  motif: motif
-              ) else {
+              let photo = ShowcasePhotoLibrary.loadRealPhoto(forFilename: filename) else {
             return nil
         }
-        return try? vault.ingestImageData(png, originalFilename: filename, stripMetadata: false)
+        return try? vault.ingestImageData(photo.data, originalFilename: photo.resolvedFilename, stripMetadata: false)
     }
 
     // MARK: - Build Complete Showcase Payload

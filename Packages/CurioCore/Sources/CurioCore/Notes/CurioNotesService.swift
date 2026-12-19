@@ -30,7 +30,7 @@ public enum NotesCollectionSpec {
             subtitle: "Fast Markdown scratchpad, checklists, and [[Document]] links",
             iconName: "note.text",
             showsIcon: true,
-            accentHex: "#FF9500",
+            accentHex: "#007AFF",
             isLocked: false,
             localOnly: false,
             defaultLayout: .table,
@@ -1142,7 +1142,7 @@ extension CurioVaultSessionStore {
         name: String,
         subtitle: String = "",
         iconName: String = "book.pages",
-        accentHex: String = "#FF9500",
+        accentHex: String = "#007AFF",
         isLocked: Bool = false,
         scheduleSync: Bool = true
     ) throws -> CollectionSchema {

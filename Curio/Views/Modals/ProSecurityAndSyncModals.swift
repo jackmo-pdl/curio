@@ -593,6 +593,7 @@ struct VaultDecryptionKeySheet: View {
 
                                     Button {
                                         ConcealedClipboard.copySecret(key)
+                                        CurioPrivacyPolicy.shared.hasAcknowledgedDecryptionKeyBackup = true
                                         setFeedback("Copied Decryption Key (concealed, expires in 30s).", error: false)
                                     } label: {
                                         Label("Copy", systemImage: "doc.on.doc")
@@ -726,6 +727,7 @@ struct VaultDecryptionKeySheet: View {
                                 Button("Import") {
                                     do {
                                         let canonical = try store.vaultKeyManager.importRecoveryKey(recoveryKeyInput)
+                                        CurioPrivacyPolicy.shared.hasAcknowledgedDecryptionKeyBackup = true
                                         recoveryKeyInput = ""
                                         revealedRecoveryKey = canonical
                                         try? store.reloadFromDatabase()
@@ -792,6 +794,7 @@ struct VaultDecryptionKeySheet: View {
                 // Ensure the user has provisioned a recovery key before removing it from Keychain
                 _ = try store.vaultKeyManager.ensureProvisionedAndReadRecoveryKey()
                 try store.vaultKeyManager.enableRAMOnlyPassphrase(newPassphrase)
+                CurioPrivacyPolicy.shared.hasAcknowledgedDecryptionKeyBackup = true
                 newPassphrase = ""
                 confirmPassphrase = ""
                 revealedRecoveryKey = nil
@@ -806,6 +809,128 @@ struct VaultDecryptionKeySheet: View {
     private func setFeedback(_ text: String, error: Bool) {
         statusMessage = text
         isError = error
+    }
+}
+
+struct MacFirstTimeDecryptionKeySheet: View {
+    @Bindable var store: WorkspaceStore
+    let decryptionKey: String
+
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var didCopyKey: Bool = false
+    @State private var didSaveFile: Bool = false
+    @State private var hasConfirmedSaved: Bool = false
+    @State private var saveErrorMessage: String?
+
+    private var canFinish: Bool {
+        didCopyKey || didSaveFile || hasConfirmedSaved
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Save and Copy Your Decryption Key")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(.primary)
+
+                Text("Curio encrypts your content on your Mac and has no servers or accounts. Save and copy this 28-character Decryption Key somewhere safe — Curio cannot access or recover your content if you lose this key.")
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Text(decryptionKey)
+                .font(.system(size: 14, weight: .medium, design: .monospaced))
+                .foregroundStyle(.primary)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(14)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.05))
+                )
+
+            HStack(spacing: 10) {
+                Button {
+                    ConcealedClipboard.copySecret(decryptionKey)
+                    didCopyKey = true
+                    hasConfirmedSaved = true
+                    saveErrorMessage = nil
+                } label: {
+                    Label(
+                        didCopyKey ? "Copied Decryption Key" : "Copy Decryption Key",
+                        systemImage: didCopyKey ? "checkmark" : "doc.on.doc"
+                    )
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.blue)
+                .controlSize(.large)
+
+                Button {
+                    saveRecoveryKeyFile()
+                } label: {
+                    Label(
+                        didSaveFile ? "Saved Recovery Key" : "Save Recovery Key…",
+                        systemImage: didSaveFile ? "checkmark" : "square.and.arrow.down"
+                    )
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+            }
+
+            if let saveErrorMessage {
+                Text(saveErrorMessage)
+                    .font(.subheadline)
+                    .foregroundStyle(.red)
+            }
+
+            Toggle("I saved my Decryption Key in a safe place", isOn: $hasConfirmedSaved)
+                .toggleStyle(.checkbox)
+                .font(.body)
+                .tint(.blue)
+
+            Divider()
+
+            HStack {
+                Spacer()
+                Button("Done") {
+                    CurioPrivacyPolicy.shared.hasAcknowledgedDecryptionKeyBackup = true
+                    store.pendingFirstTimeDecryptionKey = nil
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.blue)
+                .keyboardShortcut(.defaultAction)
+                .disabled(!canFinish)
+            }
+        }
+        .padding(24)
+        .frame(width: 460)
+        .interactiveDismissDisabled(!canFinish)
+        .onDisappear {
+            if canFinish {
+                CurioPrivacyPolicy.shared.hasAcknowledgedDecryptionKeyBackup = true
+            }
+        }
+    }
+
+    private func saveRecoveryKeyFile() {
+        let panel = NSSavePanel()
+        panel.title = "Save Curio Decryption Key"
+        panel.nameFieldStringValue = "Curio-Decryption-Key.txt"
+        panel.allowedContentTypes = [.plainText]
+        panel.canCreateDirectories = true
+        guard panel.runModal() == .OK, let targetURL = panel.url else { return }
+        let contents = CurioPrivacyPolicy.formattedRecoveryKeyDocument(recoveryKey: decryptionKey)
+        do {
+            try Data(contents.utf8).write(to: targetURL, options: .atomic)
+            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: targetURL.path)
+            didSaveFile = true
+            hasConfirmedSaved = true
+            saveErrorMessage = nil
+        } catch {
+            saveErrorMessage = error.localizedDescription
+        }
     }
 }
 

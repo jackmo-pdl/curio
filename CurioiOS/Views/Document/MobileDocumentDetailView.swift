@@ -64,7 +64,7 @@ public struct MobileDocumentDetailView: View {
                     VStack(spacing: 16) {
                         Image(systemName: "lock.shield.fill")
                             .font(.system(size: 48))
-                            .foregroundStyle(Color(hex: col.accentHex))
+                            .foregroundStyle(Color.blue)
                         Text("\(col.name) Is Protected")
                             .font(.title3.weight(.semibold))
                         Text("Authenticate with Face ID or your passphrase to view this \(col.containerKind.isNoteContainer ? "note" : "document").")

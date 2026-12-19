@@ -58,18 +58,7 @@ public enum PadSettingsCategory: String, CaseIterable, Identifiable, Hashable {
     }
 
     public var accentHex: String {
-        switch self {
-        case .spreadsheets: return "#34C759"
-        case .shortcuts: return "#5856D6"
-        case .urlAutomation: return "#00C7BE"
-        case .catalogAPIKeys: return "#007AFF"
-        case .lists: return "#32ADE6"
-        case .privacyAndSecurity: return "#007AFF"
-        case .storageUsage: return "#FF9500"
-        case .curioPro: return "#5856D6"
-        case .quickGuide: return "#636366"
-        case .help: return "#636366"
-        }
+        "#007AFF"
     }
 }
 
@@ -134,7 +123,7 @@ public struct LinkedDevicesSyncView: View {
                         }
                     } label: {
                         HStack(spacing: 12) {
-                            CurioMobileBadgeIcon(systemName: "qrcode", colorHex: "#5856D6")
+                            CurioMobileBadgeIcon(systemName: "qrcode", colorHex: "#007AFF")
                             Text("Show Pairing Code")
                                 .fontWeight(isSelected ? .semibold : .regular)
                                 .foregroundStyle(.primary)
@@ -151,7 +140,7 @@ public struct LinkedDevicesSyncView: View {
                         ShowPairingCodePage(store: store)
                     } label: {
                         HStack(spacing: 12) {
-                            CurioMobileBadgeIcon(systemName: "qrcode", colorHex: "#5856D6")
+                            CurioMobileBadgeIcon(systemName: "qrcode", colorHex: "#007AFF")
                             Text("Show Pairing Code")
                         }
                     }
@@ -165,7 +154,7 @@ public struct LinkedDevicesSyncView: View {
                 HStack(spacing: 12) {
                     CurioMobileBadgeIcon(
                         systemName: UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone",
-                        colorHex: "#34C759"
+                        colorHex: "#007AFF"
                     )
                     Text(localDesc.deviceName)
                         .lineLimit(1)
@@ -233,7 +222,7 @@ public struct LinkedDevicesSyncView: View {
                     }
                 } label: {
                     HStack(spacing: 12) {
-                        CurioMobileBadgeIcon(systemName: "arrow.triangle.2.circlepath", colorHex: "#00C7BE")
+                        CurioMobileBadgeIcon(systemName: "arrow.triangle.2.circlepath", colorHex: "#007AFF")
                         Text(isSyncingNow ? "Syncing…" : "Sync Now")
                             .foregroundStyle(peers.isEmpty ? .secondary : .primary)
                         Spacer()
@@ -258,7 +247,7 @@ public struct LinkedDevicesSyncView: View {
                         }
                     } label: {
                         HStack(spacing: 12) {
-                            CurioMobileBadgeIcon(systemName: "antenna.radiowaves.left.and.right", colorHex: "#FF9500")
+                            CurioMobileBadgeIcon(systemName: "antenna.radiowaves.left.and.right", colorHex: "#007AFF")
                             Text("Sync Transport & Options")
                                 .fontWeight(isSelected ? .semibold : .regular)
                                 .foregroundStyle(.primary)
@@ -275,7 +264,7 @@ public struct LinkedDevicesSyncView: View {
                         SyncTransportOptionsPage(store: store)
                     } label: {
                         HStack(spacing: 12) {
-                            CurioMobileBadgeIcon(systemName: "antenna.radiowaves.left.and.right", colorHex: "#FF9500")
+                            CurioMobileBadgeIcon(systemName: "antenna.radiowaves.left.and.right", colorHex: "#007AFF")
                             Text("Sync Transport & Options")
                         }
                     }
@@ -933,7 +922,7 @@ public struct PadSettingsContentColumnView: View {
     ) -> some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                CurioMobileBadgeIcon(systemName: icon, colorHex: hex)
+                CurioMobileBadgeIcon(systemName: icon, colorHex: "#007AFF")
                 Text(title)
                     .font(.body)
                     .foregroundStyle(.primary)
@@ -1220,7 +1209,7 @@ public struct MobileSettingsView: View {
         value: String? = nil
     ) -> some View {
         HStack(spacing: 12) {
-            CurioMobileBadgeIcon(systemName: icon, colorHex: hex)
+            CurioMobileBadgeIcon(systemName: icon, colorHex: "#007AFF")
             Text(title)
                 .foregroundStyle(.primary)
             Spacer()

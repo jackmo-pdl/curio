@@ -515,7 +515,7 @@ public struct CurioMobileDocumentListDetailLinesView: View {
     }
 }
 
-/// Crisp Apple System Settings rounded-square badge icon matching Mac `CurioSettingsBadgeIcon`.
+/// Clean Apple-style colored SF Symbol icon (no surrounding box), matching Apple Notes / Files / Mail HIG.
 public struct CurioMobileBadgeIcon: View {
     public let systemName: String
     public let colorHex: String
@@ -529,15 +529,11 @@ public struct CurioMobileBadgeIcon: View {
     }
 
     public var body: some View {
-        let scaledSize = size * min(1.4, max(0.9, scaleFactor))
+        let scaledSize = size * min(1.35, max(0.92, scaleFactor))
         Image(systemName: systemName)
-            .font(.system(size: scaledSize * 0.48, weight: .semibold))
-            .foregroundStyle(Color.curioBadgeIconForeground(forHex: colorHex))
+            .font(.system(size: scaledSize * 0.62, weight: .medium))
+            .foregroundStyle(Color(hex: colorHex))
             .frame(width: scaledSize, height: scaledSize)
-            .background(
-                Color(hex: colorHex).gradient,
-                in: RoundedRectangle(cornerRadius: scaledSize * 0.25, style: .continuous)
-            )
             .accessibilityHidden(true)
     }
 }

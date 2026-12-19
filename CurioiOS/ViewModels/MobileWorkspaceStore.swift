@@ -227,6 +227,7 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
     // MARK: - Prompts & Modals
     public var showPassphraseUnlockSheet: Bool = false
     public var pendingUnlockCollectionID: UUID?
+    public var pendingFirstTimeDecryptionKey: String?
     public var showOfflineAutoFillConsentSheet: Bool = false
     @ObservationIgnored public var pendingAutoFillContinuation: (() -> Void)?
     public var showProPaywallSheet: Bool = false
@@ -313,6 +314,8 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
 
         if collections.isEmpty {
             try seedInitialStarterWorkspace()
+        } else {
+            _ = coreStore.upgradeLegacySyntheticShowcasePhotosIfNeeded()
         }
         UserDefaults.standard.set(true, forKey: CurioExampleShowcase.seedDefaultsKey)
         applyBackupExclusionPolicy()
@@ -903,7 +906,11 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
                     CurioPrivacyPolicy.shared.autoLockTimeoutSeconds = 1
                 }
                 if !vaultKeyManager.isRAMOnlyPassphraseMode {
-                    _ = try? vaultKeyManager.ensureProvisionedAndReadRecoveryKey()
+                    let key = try? vaultKeyManager.ensureProvisionedAndReadRecoveryKey()
+                    if !CurioPrivacyPolicy.shared.hasAcknowledgedDecryptionKeyBackup,
+                       let key, !key.isEmpty {
+                        pendingFirstTimeDecryptionKey = key
+                    }
                 }
                 showToast("Enabled \(bioName) App Lock")
             } else {
@@ -920,6 +927,26 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
             privacyRefreshRevision &+= 1
             showToast(message)
             return false
+        }
+    }
+
+    public func configureAutoLockTimeout(_ seconds: Int) async {
+        CurioPrivacyPolicy.shared.autoLockTimeoutSeconds = seconds
+        privacyRefreshRevision &+= 1
+        guard !CurioPrivacyPolicy.shared.hasAcknowledgedDecryptionKeyBackup,
+              !vaultKeyManager.isRAMOnlyPassphraseMode else {
+            return
+        }
+        if vaultKeyManager.hasKeychainProvisionedKey {
+            let status = await BiometricGate.authenticateWithStatus(
+                reason: "View your 28-character Decryption Key for Auto-Lock"
+            )
+            if case .cancelled = status {
+                return
+            }
+        }
+        if let key = try? vaultKeyManager.ensureProvisionedAndReadRecoveryKey(), !key.isEmpty {
+            pendingFirstTimeDecryptionKey = key
         }
     }
 

@@ -1,8 +1,128 @@
-import CoreGraphics
-import CoreText
 import Foundation
-import ImageIO
-import UniformTypeIdentifiers
+
+/// Resolves curated, real camera photographs bundled inside `CurioCore` (`Resources/ShowcasePhotos/*.jpg`)
+/// for starter and example workspace documents, and upgrades legacy synthetic `.png` placeholders on existing installs.
+public enum ShowcasePhotoLibrary {
+    public static let filenameToSlug: [String: String] = [
+        // Starter Workspace (16 photos)
+        "starter-place-ceres.png": "starter-place-ceres",
+        "starter-place-ceres.jpg": "starter-place-ceres",
+        "starter-place-maru.png": "starter-place-maru",
+        "starter-place-maru.jpg": "starter-place-maru",
+        "starter-place-shiru.png": "starter-place-shiru",
+        "starter-place-shiru.jpg": "starter-place-shiru",
+        "starter-place-tacos.png": "starter-place-tacos",
+        "starter-place-tacos.jpg": "starter-place-tacos",
+        "starter-wish-ode.png": "starter-wish-ode",
+        "starter-wish-ode.jpg": "starter-wish-ode",
+        "starter-wish-santal.png": "starter-wish-santal",
+        "starter-wish-santal.jpg": "starter-wish-santal",
+        "starter-wish-technics.png": "starter-wish-technics",
+        "starter-wish-technics.jpg": "starter-wish-technics",
+        "starter-wish-duffel.png": "starter-wish-duffel",
+        "starter-wish-duffel.jpg": "starter-wish-duffel",
+        "starter-recipe-rigatoni.png": "starter-recipe-rigatoni",
+        "starter-recipe-rigatoni.jpg": "starter-recipe-rigatoni",
+        "starter-recipe-smash.png": "starter-recipe-smash",
+        "starter-recipe-smash.jpg": "starter-recipe-smash",
+        "starter-recipe-matcha.png": "starter-recipe-matcha",
+        "starter-recipe-matcha.jpg": "starter-recipe-matcha",
+        "starter-recipe-cookies.png": "starter-recipe-cookies",
+        "starter-recipe-cookies.jpg": "starter-recipe-cookies",
+        "starter-sub-spotify.png": "starter-sub-spotify",
+        "starter-sub-spotify.jpg": "starter-sub-spotify",
+        "starter-sub-icloud.png": "starter-sub-icloud",
+        "starter-sub-icloud.jpg": "starter-sub-icloud",
+        "starter-sub-classpass.png": "starter-sub-classpass",
+        "starter-sub-classpass.jpg": "starter-sub-classpass",
+        "starter-sub-masterclass.png": "starter-sub-masterclass",
+        "starter-sub-masterclass.jpg": "starter-sub-masterclass",
+
+        // Example Showcase (19 photos)
+        "recipe-gnocchi.png": "recipe-gnocchi",
+        "recipe-gnocchi.jpg": "recipe-gnocchi",
+        "recipe-salmon.png": "recipe-salmon",
+        "recipe-salmon.jpg": "recipe-salmon",
+        "recipe-sourdough.png": "recipe-sourdough",
+        "recipe-sourdough.jpg": "recipe-sourdough",
+        "recipe-shakshuka.png": "recipe-shakshuka",
+        "recipe-shakshuka.jpg": "recipe-shakshuka",
+        "recipe-matcha.png": "starter-recipe-matcha",
+        "recipe-matcha.jpg": "starter-recipe-matcha",
+        "sub-apple-one.png": "starter-sub-icloud",
+        "sub-apple-one.jpg": "starter-sub-icloud",
+        "sub-equinox.png": "starter-sub-classpass",
+        "sub-equinox.jpg": "starter-sub-classpass",
+        "sub-raycast.png": "starter-sub-icloud",
+        "sub-raycast.jpg": "starter-sub-icloud",
+        "sub-cloudflare.png": "client-solar",
+        "sub-cloudflare.jpg": "client-solar",
+        "sub-nyt.png": "sub-newspaper",
+        "sub-nyt.jpg": "sub-newspaper",
+        "sub-figma.png": "client-architecture",
+        "sub-figma.jpg": "client-architecture",
+        "obj-in-rainbows.png": "starter-wish-technics",
+        "obj-in-rainbows.jpg": "starter-wish-technics",
+        "obj-braun-tp1.png": "obj-braun-audio",
+        "obj-braun-tp1.jpg": "obj-braun-audio",
+        "obj-kind-of-blue.png": "obj-jazz-vinyl",
+        "obj-kind-of-blue.jpg": "obj-jazz-vinyl",
+        "obj-akari-1a.png": "obj-paper-lantern",
+        "obj-akari-1a.jpg": "obj-paper-lantern",
+        "client-meridian.png": "client-architecture",
+        "client-meridian.jpg": "client-architecture",
+        "client-vespera.png": "client-biolabs",
+        "client-vespera.jpg": "client-biolabs",
+        "client-kanso.png": "client-interiors",
+        "client-kanso.jpg": "client-interiors",
+        "client-solstice.png": "client-solar",
+        "client-solstice.jpg": "client-solar"
+    ]
+
+    public static func loadRealPhoto(forFilename filename: String) -> (data: Data, resolvedFilename: String)? {
+        guard let slug = filenameToSlug[filename] else { return nil }
+        let url = Bundle.module.url(forResource: slug, withExtension: "jpg")
+            ?? Bundle.module.url(forResource: slug, withExtension: "jpg", subdirectory: "ShowcasePhotos")
+        guard let url, let data = try? Data(contentsOf: url), !data.isEmpty else {
+            return nil
+        }
+        return (data, "\(slug).jpg")
+    }
+}
+
+extension CurioVaultSessionStore {
+    /// Automatically upgrades any legacy synthetic `.png` showcase artwork on unlocked collections to real photographs.
+    @discardableResult
+    public func upgradeLegacySyntheticShowcasePhotosIfNeeded(scheduleSync: Bool = false) -> Int {
+        var upgradedCount = 0
+        for col in collections where !col.isLocked && isCollectionUnlocked(col) {
+            let imageFields = (fieldsByCollection[col.id] ?? []).filter { $0.kind == .image }
+            guard !imageFields.isEmpty else { continue }
+            for var doc in documents(in: col.id) {
+                var editedFieldIDs = Set<UUID>()
+                for field in imageFields {
+                    guard case .media(let ref) = doc.values[field.id],
+                          ref.originalFilename.lowercased().hasSuffix(".png"),
+                          let photo = ShowcasePhotoLibrary.loadRealPhoto(forFilename: ref.originalFilename),
+                          let newRef = try? mediaVault.ingestImageData(
+                              photo.data,
+                              originalFilename: photo.resolvedFilename,
+                              stripMetadata: false
+                          ) else {
+                        continue
+                    }
+                    doc.values[field.id] = .media(newRef)
+                    editedFieldIDs.insert(field.id)
+                    upgradedCount += 1
+                }
+                if !editedFieldIDs.isEmpty {
+                    _ = try? upsertDocument(doc, editedFieldIDs: editedFieldIDs, scheduleSync: scheduleSync)
+                }
+            }
+        }
+        return upgradedCount
+    }
+}
 
 /// Builds Curio's engaging first-launch starter workspace spanning the four everyday & enthusiast hooks:
 /// 1. `Places to Try` — Restaurants, coffee bars & listening rooms with live multi-pin Apple Maps & go-to orders
@@ -32,161 +152,6 @@ public enum StarterWorkspaceShowcase {
         return comps.date ?? Date(timeIntervalSince1970: 1_764_000_000)
     }
 
-    private static func parseHexRGB(_ hex: String) -> (CGFloat, CGFloat, CGFloat) {
-        let cleaned = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
-        var raw: UInt64 = 0
-        Scanner(string: cleaned).scanHexInt64(&raw)
-        let r = CGFloat((raw >> 16) & 0xFF) / 255.0
-        let g = CGFloat((raw >> 8) & 0xFF) / 255.0
-        let b = CGFloat(raw & 0xFF) / 255.0
-        return (r, g, b)
-    }
-
-    private static func drawText(
-        _ string: String,
-        in ctx: CGContext,
-        fontSize: CGFloat,
-        bold: Bool,
-        alpha: CGFloat,
-        origin: CGPoint
-    ) {
-        let fontName = bold ? "HelveticaNeue-Bold" : "HelveticaNeue-Medium"
-        let font = CTFontCreateWithName(fontName as CFString, fontSize, nil)
-        let color = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: alpha)
-        let attrs: [NSAttributedString.Key: Any] = [
-            NSAttributedString.Key(kCTFontAttributeName as String): font,
-            NSAttributedString.Key(kCTForegroundColorAttributeName as String): color
-        ]
-        let attrStr = NSAttributedString(string: string, attributes: attrs)
-        let line = CTLineCreateWithAttributedString(attrStr)
-        ctx.saveGState()
-        ctx.textMatrix = .identity
-        ctx.textPosition = origin
-        CTLineDraw(line, ctx)
-        ctx.restoreGState()
-    }
-
-    private static func renderStarterArtworkPNG(
-        primaryHex: String,
-        secondaryHex: String,
-        badgeText: String,
-        captionText: String,
-        motif: ArtworkMotif,
-        width: Int = 360,
-        height: Int = 270
-    ) -> Data? {
-        let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
-        guard let ctx = CGContext(
-            data: nil,
-            width: width,
-            height: height,
-            bitsPerComponent: 8,
-            bytesPerRow: width * 4,
-            space: colorSpace,
-            bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
-        ) else {
-            return nil
-        }
-
-        let w = CGFloat(width)
-        let h = CGFloat(height)
-        let (r1, g1, b1) = parseHexRGB(primaryHex)
-        let (r2, g2, b2) = parseHexRGB(secondaryHex)
-
-        let colors = [
-            CGColor(srgbRed: r1, green: g1, blue: b1, alpha: 1.0),
-            CGColor(srgbRed: r2, green: g2, blue: b2, alpha: 1.0)
-        ] as CFArray
-        if let grad = CGGradient(colorsSpace: colorSpace, colors: colors, locations: [0.0, 1.0]) {
-            ctx.drawLinearGradient(
-                grad,
-                start: CGPoint(x: 0, y: h),
-                end: CGPoint(x: w, y: 0),
-                options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
-            )
-        }
-
-        ctx.saveGState()
-        ctx.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.14))
-        ctx.fillEllipse(in: CGRect(x: w * 0.50, y: h * 0.34, width: w * 0.64, height: w * 0.64))
-        ctx.restoreGState()
-
-        let safeInsetX: CGFloat = 48
-        let rightMotifInset: CGFloat = 44
-
-        switch motif {
-        case .mapPin:
-            let ringSize = min(w, h) * 0.50
-            let ringRect = CGRect(x: w - ringSize - rightMotifInset, y: (h - ringSize) * 0.5, width: ringSize, height: ringSize)
-            ctx.setStrokeColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.28))
-            ctx.setLineWidth(1.5)
-            ctx.strokeEllipse(in: ringRect)
-            ctx.strokeEllipse(in: ringRect.insetBy(dx: 20, dy: 20))
-            let dotRect = ringRect.insetBy(dx: ringSize * 0.38, dy: ringSize * 0.38)
-            ctx.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.88))
-            ctx.fillEllipse(in: dotRect)
-
-        case .showcaseFrame:
-            let cardW = min(w, h) * 0.48
-            let cardRect = CGRect(x: w - cardW - rightMotifInset, y: (h - cardW) * 0.5, width: cardW, height: cardW)
-            let path = CGPath(roundedRect: cardRect, cornerWidth: 24, cornerHeight: 24, transform: nil)
-            ctx.addPath(path)
-            ctx.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.18))
-            ctx.fillPath()
-            ctx.addPath(path)
-            ctx.setStrokeColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.42))
-            ctx.setLineWidth(1.75)
-            ctx.strokePath()
-
-        case .culinaryPlate:
-            let plateSize = min(w, h) * 0.52
-            let plateRect = CGRect(x: w - plateSize - rightMotifInset, y: (h - plateSize) * 0.5, width: plateSize, height: plateSize)
-            ctx.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.20))
-            ctx.fillEllipse(in: plateRect)
-            ctx.setStrokeColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.48))
-            ctx.setLineWidth(2.0)
-            ctx.strokeEllipse(in: plateRect.insetBy(dx: 10, dy: 10))
-
-        case .appBadge:
-            let boxSize = min(w, h) * 0.40
-            let boxRect = CGRect(x: safeInsetX, y: h - boxSize - 26, width: boxSize, height: boxSize)
-            let path = CGPath(roundedRect: boxRect, cornerWidth: 24, cornerHeight: 24, transform: nil)
-            ctx.addPath(path)
-            ctx.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.22))
-            ctx.fillPath()
-            ctx.addPath(path)
-            ctx.setStrokeColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.38))
-            ctx.setLineWidth(1.5)
-            ctx.strokePath()
-        }
-
-        drawText(
-            badgeText,
-            in: ctx,
-            fontSize: motif == .appBadge ? 32 : 26,
-            bold: true,
-            alpha: 0.98,
-            origin: CGPoint(x: safeInsetX, y: motif == .appBadge ? 64 : h - 68)
-        )
-        drawText(
-            captionText.uppercased(),
-            in: ctx,
-            fontSize: 12.5,
-            bold: true,
-            alpha: 0.84,
-            origin: CGPoint(x: safeInsetX, y: 28)
-        )
-
-        guard let cgImage = ctx.makeImage() else { return nil }
-        let out = NSMutableData()
-        guard let dest = CGImageDestinationCreateWithData(out, UTType.png.identifier as CFString, 1, nil) else {
-            return nil
-        }
-        CGImageDestinationAddImage(dest, cgImage, nil)
-        guard CGImageDestinationFinalize(dest) else { return nil }
-        return out as Data
-    }
-
     private static func makeMedia(
         vault: MediaVault?,
         filename: String,
@@ -197,14 +162,8 @@ public enum StarterWorkspaceShowcase {
         motif: ArtworkMotif
     ) -> FieldValue {
         guard let vault,
-              let png = renderStarterArtworkPNG(
-                  primaryHex: primaryHex,
-                  secondaryHex: secondaryHex,
-                  badgeText: badgeText,
-                  captionText: captionText,
-                  motif: motif
-              ),
-              let ref = try? vault.ingestImageData(png, originalFilename: filename, stripMetadata: false) else {
+              let photo = ShowcasePhotoLibrary.loadRealPhoto(forFilename: filename),
+              let ref = try? vault.ingestImageData(photo.data, originalFilename: photo.resolvedFilename, stripMetadata: false) else {
             return .empty
         }
         return .media(ref)

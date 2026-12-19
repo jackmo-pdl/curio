@@ -539,7 +539,7 @@ struct PadSidebarToolsSectionView: View {
                     store.openBarcodeStudio(tab: .scan)
                 } label: {
                     HStack(spacing: 11) {
-                        CurioMobileBadgeIcon(systemName: "qrcode.viewfinder", colorHex: "#5856D6", size: 26)
+                        CurioMobileBadgeIcon(systemName: "qrcode.viewfinder", colorHex: "#007AFF", size: 26)
                         Text("Barcode Studio")
                             .font(.subheadline)
                             .foregroundStyle(.primary)
@@ -572,7 +572,7 @@ struct PhoneToolsSectionView: View {
                     store.openBarcodeStudio(tab: .scan)
                 } label: {
                     HStack(spacing: 12) {
-                        CurioMobileBadgeIcon(systemName: "qrcode.viewfinder", colorHex: "#5856D6", size: 30)
+                        CurioMobileBadgeIcon(systemName: "qrcode.viewfinder", colorHex: "#007AFF", size: 30)
                         Text("Barcode Studio")
                             .font(.body)
                             .foregroundStyle(.primary)
@@ -683,7 +683,7 @@ public struct MobileNotebookEditorSheet: View {
     @State private var isLocked: Bool
 
     private let icons = ["book.pages", "note.text", "checklist", "lightbulb", "bookmark", "graduationcap", "terminal", "archivebox"]
-    private let colors = ["#FF9500", "#007AFF", "#34C759", "#5856D6", "#FF2D55", "#AF52DE", "#00C7BE", "#64748B"]
+    private let colors = ["#007AFF", "#FF9500", "#34C759", "#5856D6", "#FF2D55", "#AF52DE", "#00C7BE", "#64748B"]
 
     public init(store: MobileWorkspaceStore, existingNotebook: CollectionSchema?) {
         self.store = store
@@ -691,7 +691,7 @@ public struct MobileNotebookEditorSheet: View {
         self._name = State(initialValue: existingNotebook?.name ?? "")
         self._subtitle = State(initialValue: existingNotebook?.subtitle ?? "")
         self._iconName = State(initialValue: existingNotebook?.iconName ?? "book.pages")
-        self._accentHex = State(initialValue: existingNotebook?.accentHex ?? "#FF9500")
+        self._accentHex = State(initialValue: existingNotebook?.accentHex ?? "#007AFF")
         self._isLocked = State(initialValue: existingNotebook?.isLocked ?? false)
     }
 

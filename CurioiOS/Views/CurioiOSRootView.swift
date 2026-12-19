@@ -459,77 +459,12 @@ struct PadWorkspaceRootView: View {
     private var padSidebarColumn: some View {
         let _ = store.syncStatusRevision
         let trimmedQuery = globalSearchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let ftsMatches: [DocumentRecord] = {
-            guard !trimmedQuery.isEmpty else { return [] }
-            let ftsIDs = Set((try? store.database.searchDocumentIDsFTS(query: trimmedQuery)) ?? [])
-            return store.orderedDocumentIDs.compactMap { id in
-                guard let doc = store.documentsByID[id],
-                      let col = store.collections.first(where: { $0.id == doc.collectionID }),
-                      store.isCollectionAccessible(col) else { return nil }
-                if ftsIDs.contains(id) { return doc }
-                let fields = store.fields(for: col.id)
-                if doc.primaryTitle(fields: fields).localizedCaseInsensitiveContains(trimmedQuery) {
-                    return doc
-                }
-                if fields.contains(where: { store.displayString(for: $0, on: doc).localizedCaseInsensitiveContains(trimmedQuery) }) {
-                    return doc
-                }
-                return nil
-            }
-        }()
-
         let pinnedDocs = store.pinnedDocuments
         let peers = store.syncKeyring.trustedPeers
 
         return List {
             if !trimmedQuery.isEmpty {
-                Section {
-                    if ftsMatches.isEmpty {
-                        Text("No unlocked documents match \"\(trimmedQuery)\".")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    } else {
-                        ForEach(ftsMatches) { doc in
-                            let col = store.collections.first(where: { $0.id == doc.collectionID })
-                            let isSelected = (store.selectedTab == 0 && store.selectedDocumentID == doc.id)
-                            Button {
-                                CurioMobileAppleMotion.performSelection(reduceMotion: reduceMotion) {
-                                    store.selectedTab = 0
-                                    store.selectedCollectionID = doc.collectionID
-                                    store.selectedDocumentID = doc.id
-                                }
-                            } label: {
-                                HStack(spacing: 11) {
-                                    if let col {
-                                        CurioMobileBadgeIcon(systemName: col.iconName, colorHex: col.accentHex, size: 26)
-                                    }
-                                    VStack(alignment: .leading, spacing: 1.5) {
-                                        Text(doc.primaryTitle(fields: store.fields(for: doc.collectionID)))
-                                            .font(.subheadline.weight(isSelected ? .semibold : .regular))
-                                            .foregroundStyle(.primary)
-                                            .lineLimit(1)
-                                        if let col {
-                                            Text(col.name)
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
-                                                .lineLimit(1)
-                                        }
-                                    }
-                                    Spacer(minLength: 4)
-                                    CurioAppleDisclosureChevron(isSelected: isSelected)
-                                }
-                                .padding(.leading, 6)
-                                .padding(.trailing, 4)
-                                .padding(.vertical, 3.5)
-                            }
-                            .buttonStyle(CurioMobileInteractiveRowButtonStyle(cornerRadius: 11, showsHoverFill: !isSelected))
-                            .listRowBackground(padSidebarRowBackground(isSelected: isSelected))
-                        }
-                    }
-                } header: {
-                    CurioMobileSectionHeader("Documents (\(ftsMatches.count))")
-                }
-                .textCase(nil)
+                PadSidebarGlobalSearchSectionsView(store: store, trimmedQuery: trimmedQuery)
             } else {
                 // Section 1: Pinned
                 Section {
@@ -547,7 +482,7 @@ struct PadWorkspaceRootView: View {
                             }
                         } label: {
                             HStack(spacing: 11) {
-                                CurioMobileBadgeIcon(systemName: "pin.fill", colorHex: "#FF9500", size: 26)
+                                CurioMobileBadgeIcon(systemName: "pin.fill", colorHex: "#007AFF", size: 26)
                                 Text("All Pinned")
                                     .font(.subheadline.weight(isAllPinnedSelected ? .semibold : .regular))
                                     .foregroundStyle(.primary)
@@ -582,7 +517,7 @@ struct PadWorkspaceRootView: View {
                                 HStack(spacing: 11) {
                                     Image(systemName: "pin.fill")
                                         .font(.caption.weight(.medium))
-                                        .foregroundStyle(Color(hex: "#FF9500"))
+                                        .foregroundStyle(Color.blue)
                                         .frame(width: 26)
                                     Text(doc.primaryTitle(fields: store.fields(for: doc.collectionID)))
                                         .font(.subheadline.weight(isSelectedDoc ? .semibold : .regular))
@@ -976,7 +911,7 @@ struct PadPinnedContentColumnView: View {
                         } label: {
                             Label("Unpin", systemImage: "pin.slash.fill")
                         }
-                        .tint(Color(hex: "#FF9500"))
+                        .tint(.blue)
                     }
                     .contextMenu {
                         MobileDocumentContextMenuActions(
@@ -1265,7 +1200,7 @@ struct MobileCollectionsRootView: View {
         HStack(spacing: 12) {
             Image(systemName: "pin.fill")
                 .font(.footnote.weight(.medium))
-                .foregroundStyle(Color(hex: "#FF9500"))
+                .foregroundStyle(Color.blue)
                 .frame(width: 24)
             Text(doc.primaryTitle(fields: store.fields(for: doc.collectionID)))
                 .font(.body)
@@ -1492,7 +1427,7 @@ struct MobileCollectionDetailScreen: View {
                 VStack(spacing: 16) {
                     Image(systemName: "lock.shield.fill")
                         .font(.system(size: 48))
-                        .foregroundStyle(Color(hex: col.accentHex))
+                        .foregroundStyle(Color.blue)
 
                     Text("\(col.name) Is Protected")
                         .font(.title3.weight(.semibold))
@@ -2426,7 +2361,7 @@ struct MobileCollectionDetailScreen: View {
                     if doc.isFavorite {
                         Image(systemName: "pin.fill")
                             .font(.caption2)
-                            .foregroundStyle(Color(hex: "#FF9500"))
+                            .foregroundStyle(Color.blue)
                     }
                 }
 

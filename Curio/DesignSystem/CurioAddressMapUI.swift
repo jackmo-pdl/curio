@@ -290,11 +290,21 @@ public enum CurioAddressPlatformBridge {
 }
 
 private enum CurioAddressTypography {
+    static let linkBlue: Color = .blue
+
+    static func greySurfaceFill(colorScheme: ColorScheme) -> Color {
+        #if os(macOS)
+        return Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.048)
+        #else
+        return Color(.tertiarySystemFill)
+        #endif
+    }
+
     static var primaryTitle: Font {
         #if os(macOS)
-        .system(size: 14, weight: .semibold)
+        .system(size: 14.5, weight: .semibold)
         #else
-        .subheadline.weight(.semibold)
+        .body.weight(.semibold)
         #endif
     }
 
@@ -302,7 +312,7 @@ private enum CurioAddressTypography {
         #if os(macOS)
         .system(size: 13.5, weight: emphasized ? .medium : .regular)
         #else
-        emphasized ? .subheadline.weight(.medium) : .subheadline
+        emphasized ? .body.weight(.medium) : .body
         #endif
     }
 
@@ -316,25 +326,17 @@ private enum CurioAddressTypography {
 
     static var caption: Font {
         #if os(macOS)
-        .system(size: 12)
+        .system(size: 13)
         #else
-        .footnote
+        .subheadline
         #endif
     }
 
     static var captionSemibold: Font {
         #if os(macOS)
-        .system(size: 12, weight: .semibold)
+        .system(size: 13, weight: .medium)
         #else
-        .footnote.weight(.semibold)
-        #endif
-    }
-
-    static var monospacedCaption: Font {
-        #if os(macOS)
-        .system(size: 11, weight: .medium, design: .monospaced)
-        #else
-        .system(.caption, design: .monospaced).weight(.medium)
+        .subheadline.weight(.medium)
         #endif
     }
 }
@@ -540,70 +542,74 @@ public struct CurioDocumentAddressMapCardView: View {
         )
     }
 
+    private var actionButtonDiameter: CGFloat {
+        #if os(macOS)
+        32
+        #else
+        36
+        #endif
+    }
+
+    private var actionIconFontSize: CGFloat {
+        #if os(macOS)
+        14.5
+        #else
+        16.5
+        #endif
+    }
+
     public var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            // Content-first HIG Address Header + Compact Trailing Action Controls
-            HStack(alignment: .top, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
+            // Content-first HIG Address Header + Readable Trailing Action Controls
+            HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     if let label = addressValue.label, !label.isEmpty {
-                        HStack(spacing: 5) {
-                            Image(systemName: "mappin.circle.fill")
-                                .font(CurioAddressTypography.body(emphasized: true))
-                                .foregroundStyle(Color(hex: accentHex))
-                            Text(label)
-                                .font(CurioAddressTypography.primaryTitle)
-                                .foregroundStyle(.primary)
-                                .textSelection(.enabled)
-                        }
+                        Text(label)
+                            .font(CurioAddressTypography.primaryTitle)
+                            .foregroundStyle(.primary)
+                            .textSelection(.enabled)
                     }
 
                     if !addressValue.displayAddressBody.isEmpty {
                         Text(addressValue.displayAddressBody)
-                            .font(CurioAddressTypography.body(emphasized: addressValue.label == nil))
+                            .font(CurioAddressTypography.body(emphasized: false))
                             .foregroundStyle(addressValue.label == nil ? .primary : .secondary)
                             .textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-
-                    if let coordText = formattedActiveCoordinates {
-                        Text(coordText)
-                            .font(CurioAddressTypography.monospacedCaption)
-                            .foregroundStyle(.secondary)
-                            .textSelection(.enabled)
-                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                // Subtle HIG Trailing Action Cluster: Direct Directions + Compact More Menu
-                HStack(spacing: 6) {
-                    if let dirURL = addressValue.appleMapsDirectionsURL {
+                // Apple HIG Trailing Action Cluster: Open Maps, Copy, and More Menu
+                HStack(spacing: 8) {
+                    if let dirURL = addressValue.appleMapsDirectionsURL ?? addressValue.appleMapsURL {
                         Button {
                             CurioAddressPlatformBridge.openExternalURL(dirURL)
                         } label: {
                             Image(systemName: "arrow.triangle.turn.up.right.diamond.fill")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(Color(hex: accentHex))
-                                .frame(width: 28, height: 28)
+                                .font(.system(size: actionIconFontSize, weight: .medium))
+                                .foregroundStyle(CurioAddressTypography.linkBlue)
+                                .frame(width: actionButtonDiameter, height: actionButtonDiameter)
                                 .background(
-                                    Color(hex: accentHex).opacity(colorScheme == .dark ? 0.18 : 0.11),
+                                    CurioAddressTypography.greySurfaceFill(colorScheme: colorScheme),
                                     in: Circle()
                                 )
                         }
                         .buttonStyle(.plain)
-                        .help("Directions in Apple Maps")
-                        .accessibilityLabel("Get directions in Apple Maps")
+                        .help("Open in Apple Maps")
+                        .accessibilityLabel("Open in Apple Maps")
                     }
 
                     Button {
                         copyAddressSummary()
                     } label: {
                         Image(systemName: didCopy ? "checkmark" : "doc.on.doc")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.system(size: actionIconFontSize - 0.5, weight: .medium))
                             .foregroundStyle(didCopy ? Color.green : Color.secondary)
                             .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
-                            .frame(width: 28, height: 28)
+                            .frame(width: actionButtonDiameter, height: actionButtonDiameter)
                             .background(
-                                Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.055),
+                                CurioAddressTypography.greySurfaceFill(colorScheme: colorScheme),
                                 in: Circle()
                             )
                     }
@@ -613,8 +619,8 @@ public struct CurioDocumentAddressMapCardView: View {
 
                     #if os(macOS)
                     CurioCardEllipsisMenu(
-                        size: 28,
-                        iconSize: 12,
+                        size: actionButtonDiameter,
+                        iconSize: actionIconFontSize - 0.5,
                         showsRestingBackground: true,
                         accessibilityTitle: "Address and map options",
                         helpText: "Address & Map Options"
@@ -626,11 +632,11 @@ public struct CurioDocumentAddressMapCardView: View {
                         addressMenuContent
                     } label: {
                         Image(systemName: "ellipsis")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.system(size: actionIconFontSize, weight: .medium))
                             .foregroundStyle(.secondary)
-                            .frame(width: 28, height: 28)
+                            .frame(width: actionButtonDiameter, height: actionButtonDiameter)
                             .background(
-                                Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.055),
+                                CurioAddressTypography.greySurfaceFill(colorScheme: colorScheme),
                                 in: Circle()
                             )
                     }
@@ -695,14 +701,6 @@ public struct CurioDocumentAddressMapCardView: View {
             } label: {
                 Label("Copy Address", systemImage: "doc.on.doc")
             }
-
-            if let coordText = formattedActiveCoordinates {
-                Button {
-                    CurioAddressPlatformBridge.copyToClipboard(coordText)
-                } label: {
-                    Label("Copy Coordinates", systemImage: "location")
-                }
-            }
         }
 
         if onUpdateAddressValue != nil {
@@ -741,43 +739,26 @@ public struct CurioDocumentAddressMapCardView: View {
 
         if isOfflineMode {
             HStack(spacing: 12) {
-                Image(systemName: "map")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Color(hex: accentHex))
-                    .frame(width: 34, height: 34)
-                    .background(Color(hex: accentHex).opacity(0.14), in: Circle())
+                Text("Map Paused in Offline Mode")
+                    .font(CurioAddressTypography.body())
+                    .foregroundStyle(.primary)
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Map Paused in Offline Mode")
-                        .font(CurioAddressTypography.captionSemibold)
-                        .foregroundStyle(.primary)
-                    Text("Zero network requests are sent while Offline Mode is enabled.")
-                        .font(CurioAddressTypography.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                }
-
-                Spacer(minLength: 6)
+                Spacer(minLength: 12)
 
                 Button("Load Map") {
                     showOfflineUnlockAlert = true
                 }
-                .font(CurioAddressTypography.captionSemibold)
-                .buttonStyle(.bordered)
-                .tint(Color(hex: accentHex))
-                .controlSize(.small)
+                .buttonStyle(.plain)
+                .font(CurioAddressTypography.body())
+                .foregroundStyle(CurioAddressTypography.linkBlue)
                 .accessibilityLabel("Turn off Offline Mode and load map")
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, effectiveMapSize == .large ? 16 : 11)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
-                Color.primary.opacity(colorScheme == .dark ? 0.06 : 0.035),
+                CurioAddressTypography.greySurfaceFill(colorScheme: colorScheme),
                 in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(borderOpacity), lineWidth: 1)
             )
         } else if let coord = activeCoordinate {
             let markerTitle = addressValue.label ?? (addressValue.displayAddressBody.isEmpty ? "Pinned Location" : addressValue.displayAddressBody)
@@ -795,7 +776,7 @@ public struct CurioDocumentAddressMapCardView: View {
                         } label: {
                             Image(systemName: "mappin.circle.fill")
                                 .font(.system(size: 24, weight: .bold))
-                                .foregroundStyle(Color(hex: accentHex), Color.white)
+                                .foregroundStyle(CurioAddressTypography.linkBlue, Color.white)
                                 .shadow(color: .black.opacity(0.24), radius: 3, y: 1.5)
                         }
                         .buttonStyle(.plain)
@@ -823,10 +804,10 @@ public struct CurioDocumentAddressMapCardView: View {
                         CurioAddressPlatformBridge.openExternalURL(mapsURL)
                     } label: {
                         Label("Maps", systemImage: "arrow.up.right")
-                            .font(.caption2.weight(.semibold))
+                            .font(.caption.weight(.semibold))
                             .foregroundStyle(.primary)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 5)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
                             .background(.ultraThinMaterial, in: Capsule())
                     }
                     .buttonStyle(.plain)
@@ -839,39 +820,38 @@ public struct CurioDocumentAddressMapCardView: View {
                 syncCameraRegion()
             }
         } else if isGeocoding {
-            HStack(spacing: 8) {
+            HStack(spacing: 10) {
                 ProgressView()
                     .controlSize(.small)
                 Text("Locating on Apple Maps…")
                     .font(CurioAddressTypography.caption)
                     .foregroundStyle(.secondary)
             }
-            .frame(maxWidth: .infinity, minHeight: 64)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .background(
-                Color.primary.opacity(colorScheme == .dark ? 0.05 : 0.03),
+                CurioAddressTypography.greySurfaceFill(colorScheme: colorScheme),
                 in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
             )
         } else if geocodeFailed {
-            HStack(spacing: 8) {
-                Image(systemName: "mappin.slash")
-                    .font(CurioAddressTypography.captionSemibold)
-                    .foregroundStyle(.secondary)
-                Text("Could not locate exact pin on map.")
+            HStack(spacing: 10) {
+                Text("Could not locate pin on map")
                     .font(CurioAddressTypography.caption)
                     .foregroundStyle(.secondary)
-                Spacer()
+                Spacer(minLength: 10)
                 Button("Retry") {
                     CurioAddressGeocoderCache.shared.clearFailure(for: addressValue.geocodingQueryString)
                     Task { await resolveCoordinateIfNeeded() }
                 }
-                .font(CurioAddressTypography.captionSemibold)
+                .font(CurioAddressTypography.caption)
                 .buttonStyle(.plain)
-                .foregroundStyle(Color(hex: accentHex))
+                .foregroundStyle(CurioAddressTypography.linkBlue)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
             .background(
-                Color.primary.opacity(colorScheme == .dark ? 0.05 : 0.03),
+                CurioAddressTypography.greySurfaceFill(colorScheme: colorScheme),
                 in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
             )
         }
@@ -1054,66 +1034,31 @@ public struct CurioAddressEditorCardView: View {
                 }
             }
 
-            // Progressive Disclosure Row: Map Display Menu & Manual Coordinates
-            Divider()
-                .opacity(0.45)
-
-            HStack(alignment: .center, spacing: 10) {
-                Button {
-                    syncCoordinateDraftsFromValue()
-                    withAnimation(reduceMotion ? .easeOut(duration: 0.12) : .snappy(duration: 0.22, extraBounce: 0)) {
-                        showAdvancedDetails.toggle()
-                    }
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: showAdvancedDetails ? "chevron.down" : "chevron.forward")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                        if let formatted = addr.formattedCoordinates {
-                            Text(formatted)
-                                .font(CurioAddressTypography.monospacedCaption)
-                                .foregroundStyle(.secondary)
-                        } else {
-                            Text("Coordinates")
-                                .font(CurioAddressTypography.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(showAdvancedDetails ? "Hide coordinates" : "Edit coordinates")
-
-                if addr.hasValidCoordinates {
-                    Button {
-                        var next = currentAddress
-                        next.latitude = nil
-                        next.longitude = nil
-                        latDraft = ""
-                        lonDraft = ""
-                        commitAddress(next)
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                    .help("Clear pinned coordinates")
-                    .accessibilityLabel("Clear pinned coordinates")
-                }
-
-                Spacer(minLength: 6)
-
-                if isCompactGroupItem {
+            // Map Display Menu (clean HIG row, no raw coordinate numbers)
+            if isCompactGroupItem {
+                HStack {
+                    Spacer(minLength: 6)
                     Button {
                         triggerPinLookup()
                     } label: {
-                        Label(addr.hasValidCoordinates ? "Update Pin" : "Locate", systemImage: "location.magnifyingglass")
-                            .font(CurioAddressTypography.captionSemibold)
+                        Text(addr.hasValidCoordinates ? "Update Pin" : "Locate Pin")
+                            .font(CurioAddressTypography.caption)
                     }
                     .buttonStyle(.borderless)
+                    .foregroundStyle(addr.geocodingQueryString.isEmpty ? Color.secondary : CurioAddressTypography.linkBlue)
                     .disabled(addr.geocodingQueryString.isEmpty || isLookingUp)
-                } else {
+                }
+            } else {
+                Divider()
+                    .opacity(0.45)
+
+                HStack(alignment: .center, spacing: 10) {
+                    Text("Map Display")
+                        .font(CurioAddressTypography.caption)
+                        .foregroundStyle(.secondary)
+
+                    Spacer(minLength: 6)
+
                     Menu {
                         Picker(
                             "Map Size",
@@ -1134,13 +1079,12 @@ public struct CurioAddressEditorCardView: View {
                         }
                     } label: {
                         HStack(spacing: 4) {
-                            Image(systemName: effectiveMap.symbolName)
-                            Text("Map: \(addr.mapDisplayOverride == nil ? "Default (\(fieldDefaultMapDisplay.shortName))" : effectiveMap.shortName)")
+                            Text(addr.mapDisplayOverride == nil ? "Default (\(fieldDefaultMapDisplay.shortName))" : effectiveMap.shortName)
                             Image(systemName: "chevron.up.chevron.down")
                                 .font(.caption2)
                         }
                         .font(CurioAddressTypography.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(CurioAddressTypography.linkBlue)
                     }
                     #if os(macOS)
                     .menuStyle(.borderlessButton)
@@ -1155,21 +1099,6 @@ public struct CurioAddressEditorCardView: View {
                 Text(msg)
                     .font(CurioAddressTypography.caption)
                     .foregroundStyle(.secondary)
-            }
-
-            if showAdvancedDetails {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 10) {
-                        coordinateField(label: "Lat", prompt: "37.3349", text: $latDraft)
-                        coordinateField(label: "Lon", prompt: "-122.0090", text: $lonDraft)
-                    }
-                    if let warning = coordinateValidationMessage {
-                        Label(warning, systemImage: "exclamationmark.circle.fill")
-                            .font(CurioAddressTypography.caption)
-                            .foregroundStyle(.orange)
-                    }
-                }
-                .padding(.top, 2)
             }
 
             if !isOfflineMode,
@@ -1225,7 +1154,7 @@ public struct CurioAddressEditorCardView: View {
                 .font(CurioAddressTypography.caption)
                 .foregroundStyle(.secondary)
             let tf = TextField("", text: text, prompt: Text(prompt).foregroundStyle(.secondary.opacity(0.45)))
-                .font(CurioAddressTypography.monospacedCaption)
+                .font(CurioAddressTypography.caption)
                 .onChange(of: text.wrappedValue) { _, _ in
                     applyManualCoordinatesDraft()
                 }
@@ -1452,7 +1381,7 @@ public struct CurioCollectionMultiPinMapCardView: View {
                         HStack(spacing: 5) {
                             Image(systemName: "map.fill")
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(Color(hex: accentHex))
+                                .foregroundStyle(CurioAddressTypography.linkBlue)
                             Text("Map")
                                 .font(CurioAddressTypography.captionSemibold)
                                 .foregroundStyle(.secondary)
@@ -1555,60 +1484,27 @@ public struct CurioCollectionMultiPinMapCardView: View {
         let borderOpacity: Double = colorScheme == .dark ? 0.14 : 0.08
 
         if isOfflineMode {
-            VStack(alignment: .leading, spacing: 9) {
-                HStack(spacing: 10) {
-                    Image(systemName: "map")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Color(hex: accentHex))
-                    VStack(alignment: .leading, spacing: 1.5) {
-                        Text("\(entries.count) \(entries.count == 1 ? "Location" : "Locations") (Offline Mode)")
-                            .font(CurioAddressTypography.captionSemibold)
-                        Text("Turn off Offline Mode to render live collection map tiles.")
-                            .font(CurioAddressTypography.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 6)
-                    Button("Load Map") {
-                        showOfflineUnlockAlert = true
-                    }
-                    .font(CurioAddressTypography.captionSemibold)
-                    .buttonStyle(.bordered)
-                    .tint(Color(hex: accentHex))
-                    .controlSize(.small)
-                }
+            HStack(spacing: 12) {
+                Text("Map Paused in Offline Mode")
+                    .font(CurioAddressTypography.body())
+                    .foregroundStyle(.primary)
 
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach(entries.prefix(12)) { item in
-                            Button {
-                                onSelectDocument(item.documentID)
-                            } label: {
-                                HStack(spacing: 4) {
-                                    Image(systemName: "mappin")
-                                        .font(.caption2.weight(.bold))
-                                        .foregroundStyle(Color(hex: accentHex))
-                                    Text(item.documentTitle)
-                                        .font(CurioAddressTypography.caption)
-                                        .lineLimit(1)
-                                }
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
-                                .background(Color.primary.opacity(0.06), in: Capsule())
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
+                Spacer(minLength: 12)
+
+                Button("Load Map") {
+                    showOfflineUnlockAlert = true
                 }
-                .curioSmoothScrollFade(axes: .horizontal, fadeLength: 20)
+                .buttonStyle(.plain)
+                .font(CurioAddressTypography.body())
+                .foregroundStyle(CurioAddressTypography.linkBlue)
+                .accessibilityLabel("Turn off Offline Mode and load map")
             }
-            .padding(12)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .background(
-                Color.primary.opacity(colorScheme == .dark ? 0.06 : 0.035),
+                CurioAddressTypography.greySurfaceFill(colorScheme: colorScheme),
                 in: RoundedRectangle(cornerRadius: radius, style: .continuous)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(borderOpacity), lineWidth: 1)
             )
         } else {
             let plotted = plottedEntries
@@ -1620,7 +1516,7 @@ public struct CurioCollectionMultiPinMapCardView: View {
                             Image(systemName: "mappin.circle.fill")
                                 .font(.system(size: isSelected ? 25 : 21, weight: .bold))
                                 .foregroundStyle(
-                                    isSelected ? Color.orange : Color(hex: accentHex),
+                                    CurioAddressTypography.linkBlue,
                                     Color.white
                                 )
                                 .shadow(color: .black.opacity(0.24), radius: 3, y: 1.5)
@@ -1823,7 +1719,7 @@ public struct CurioCollectionFullMapSheet: View {
 
             Image(systemName: "map.fill")
                 .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(Color(hex: accentHex))
+                .foregroundStyle(CurioAddressTypography.linkBlue)
             VStack(alignment: .leading, spacing: 1) {
                 Text("\(collectionName) Map")
                     .font(.system(size: 15, weight: .semibold))
@@ -1856,16 +1752,16 @@ public struct CurioCollectionFullMapSheet: View {
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if isOfflineMode {
-                ContentUnavailableView {
-                    Label("Offline Mode Is Active", systemImage: "map")
-                } description: {
-                    Text("Curio pauses Apple Maps tile loading and geocoding while Offline Mode is enabled.")
-                } actions: {
-                    Button("Turn Off Offline Mode & Load Map") {
+                VStack(spacing: 12) {
+                    Text("Map Paused in Offline Mode")
+                        .font(CurioAddressTypography.body(emphasized: true))
+                        .foregroundStyle(.primary)
+                    Button("Load Map") {
                         showOfflineUnlockAlert = true
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(Color(hex: accentHex))
+                    .buttonStyle(.plain)
+                    .font(CurioAddressTypography.body())
+                    .foregroundStyle(CurioAddressTypography.linkBlue)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -1876,7 +1772,7 @@ public struct CurioCollectionFullMapSheet: View {
                             Image(systemName: "mappin.circle.fill")
                                 .font(.system(size: isFocused ? 28 : 22, weight: .bold))
                                 .foregroundStyle(
-                                    isFocused ? Color.orange : Color(hex: accentHex),
+                                    CurioAddressTypography.linkBlue,
                                     Color.white
                                 )
                                 .shadow(color: .black.opacity(0.26), radius: 3, y: 1.5)
@@ -1940,7 +1836,7 @@ public struct CurioCollectionFullMapSheet: View {
                                 } label: {
                                     Image(systemName: "arrow.up.forward.circle.fill")
                                         .font(.title3)
-                                        .foregroundStyle(Color(hex: accentHex))
+                                        .foregroundStyle(CurioAddressTypography.linkBlue)
                                 }
                                 .buttonStyle(.plain)
                                 .help("Open \(entry.documentTitle)")
@@ -1956,7 +1852,7 @@ public struct CurioCollectionFullMapSheet: View {
                             .overlay(
                                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                                     .strokeBorder(
-                                        isFocused ? Color(hex: accentHex).opacity(0.6) : Color.clear,
+                                        isFocused ? CurioAddressTypography.linkBlue.opacity(0.6) : Color.clear,
                                         lineWidth: 1.5
                                     )
                             )
@@ -2038,7 +1934,7 @@ public struct CurioCardMapPreviewStage: View {
     public var body: some View {
         let w = max(1, stageSize.width)
         let h = max(1, stageSize.height)
-        let accent = Color(hex: accentHex)
+        let accent = CurioAddressTypography.linkBlue
 
         ZStack {
             if !isOfflineMode, let coord = activeCoordinate {
