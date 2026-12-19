@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Testing
 @testable import CurioCore
@@ -335,7 +336,7 @@ struct NotesAndBarcodeEngineTests {
         #expect(blocks.contains { if case .textBlock(let t) = $0.kind { return t.contains("Callout text block line 1") } else { return false } })
         #expect(blocks.contains { if case .quoteBlock(let q) = $0.kind { return q.contains("Important architectural quote") } else { return false } })
         #expect(blocks.contains { if case .codeBlock(let lang, let code) = $0.kind { return lang == "swift" && code.contains("Liquid Glass") } else { return false } })
-        #expect(blocks.contains { if case .barcode(let sym, let payload) = $0.kind { return sym == .code128 && payload == "CURIO-NOTE-42" } else { return false } })
+        #expect(blocks.contains { if case .barcode(let sym, let payload, _) = $0.kind { return sym == .code128 && payload == "CURIO-NOTE-42" } else { return false } })
 
         let reserializedCanvas = CurioNoteBlockEngine.serialize(blocks)
         let reparsedBlocks = CurioNoteBlockEngine.parse(reserializedCanvas)
@@ -699,5 +700,401 @@ struct NotesAndBarcodeEngineTests {
         #expect(createdDoc.values[addressField.id]?.stringValue.contains("Chicago") == true)
         let notesField = try #require(colFields.first(where: { $0.kind == .multilineText }))
         #expect(createdDoc.values[notesField.id]?.stringValue.contains("A56442901201") == true)
+    }
+
+    @MainActor
+    @Test("Apple Notes title derivation ('New Note' default, first-line/words auto-title, manual override), empty-note exit cleanup, and Share-to-Note spooling")
+    func appleNotesAutoTitleEmptyExitCleanupAndShareToNoteSpooling() throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-sharenote-autotitle-\(UUID().uuidString)", isDirectory: true)
+        let spoolDir = tempRoot.appendingPathComponent("SpoolGroup", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let spoolKey = SymmetricKey(size: .bits256)
+        let queue = WebClipSpoolQueue(overrideDirectoryURL: spoolDir, overrideSymmetricKey: spoolKey)
+
+        let store = try CurioVaultSessionStore(
+            storageRootURL: tempRoot.appendingPathComponent("Vault", isDirectory: true),
+            secretStore: InMemorySecretStore()
+        )
+        defer { store.close() }
+        _ = try store.vaultKeyManager.resolveOrCreateActiveKey()
+
+        // 1. Brand-new blank note starts with "New Note" until text is written, and auto-deletes on exit if left empty
+        let blankNote = try store.createNote(scheduleSync: false)
+        #expect(store.readNotePayload(for: blankNote).title == "New Note")
+        #expect(store.isNoteCompletelyEmpty(blankNote.id) == true)
+        store.registerEphemeralNewNote(blankNote.id)
+        let undoCountBefore = store.undoDeletedStack.count
+        #expect(store.discardEphemeralNoteIfEmpty(blankNote.id, scheduleSync: false) == true)
+        #expect(store.documentsByID[blankNote.id] == nil)
+        #expect(store.undoDeletedStack.count == undoCountBefore)
+
+        // 2. First line or first few words automatically becomes the title unless manually changed
+        let activeNote = try store.createNote(scheduleSync: false)
+        store.registerEphemeralNewNote(activeNote.id)
+        #expect(store.readNotePayload(for: activeNote).title == "New Note")
+
+        _ = try store.updateNoteContent(
+            noteID: activeNote.id,
+            bodyMarkdown: "# Grocery List\n- Oat milk\n- Espresso beans",
+            scheduleSync: false
+        )
+        var hydrated = try #require(store.documentsByID[activeNote.id])
+        #expect(store.readNotePayload(for: hydrated).title == "Grocery List")
+        #expect(store.isNoteCompletelyEmpty(activeNote.id) == false)
+        #expect(store.discardEphemeralNoteIfEmpty(activeNote.id, scheduleSync: false) == false)
+        #expect(store.documentsByID[activeNote.id] != nil)
+
+        // Editing line 1 updates the auto-derived title; long single-line paragraphs clamp cleanly at a word boundary
+        let longParagraph = "We met with the industrial design team this morning to review the aluminum enclosure tolerances and thermal dissipation results for revision B"
+        _ = try store.updateNoteContent(
+            noteID: activeNote.id,
+            bodyMarkdown: longParagraph,
+            scheduleSync: false
+        )
+        hydrated = try #require(store.documentsByID[activeNote.id])
+        let clampedTitle = store.readNotePayload(for: hydrated).title
+        #expect(clampedTitle == "We met with the industrial design team this morning to")
+        #expect(clampedTitle.count <= 64)
+
+        // Deleting all body text reverts an auto-titled note back to "New Note"
+        _ = try store.updateNoteContent(
+            noteID: activeNote.id,
+            bodyMarkdown: "",
+            scheduleSync: false
+        )
+        hydrated = try #require(store.documentsByID[activeNote.id])
+        #expect(store.readNotePayload(for: hydrated).title == "New Note")
+
+        // Manually changing the title locks it in across subsequent body edits
+        _ = try store.updateNoteContent(
+            noteID: activeNote.id,
+            title: "Hardware Sync Summary",
+            bodyMarkdown: "First body line that should not overwrite manual title",
+            isTitleManuallyCustomized: true,
+            scheduleSync: false
+        )
+        _ = try store.updateNoteContent(
+            noteID: activeNote.id,
+            bodyMarkdown: "Updated first body line after manual title",
+            scheduleSync: false
+        )
+        hydrated = try #require(store.documentsByID[activeNote.id])
+        #expect(store.readNotePayload(for: hydrated).title == "Hardware Sync Summary")
+
+        // Clearing manual title resumes deriving from the first line of the body
+        _ = try store.updateNoteContent(
+            noteID: activeNote.id,
+            title: "",
+            bodyMarkdown: "Resumed First Line Title\nSecond detail line",
+            isTitleManuallyCustomized: false,
+            scheduleSync: false
+        )
+        hydrated = try #require(store.documentsByID[activeNote.id])
+        #expect(store.readNotePayload(for: hydrated).title == "Resumed First Line Title")
+
+        // 3. ShareTargetCatalog mirrors Quick Notes + unlocked Notebooks & existing notes while excluding locked notebooks
+        let readingNotebook = try store.createNotebook(name: "Reading Notes", scheduleSync: false)
+        let lockedNotebook = try store.createNotebook(name: "Private Diary Vault", isLocked: true, scheduleSync: false)
+        let lockedNote = try store.createNote(
+            in: lockedNotebook.id,
+            bodyMarkdown: "Top secret entry\nConfidential body",
+            scheduleSync: false
+        )
+
+        store.syncShareTargetCatalogToSpool(queue: queue)
+        let catalogFile = spoolDir.appendingPathComponent("curio_share_catalog_v1.sealed")
+        let rawCatalogASCII = String(decoding: try Data(contentsOf: catalogFile), as: UTF8.self)
+        #expect(!rawCatalogASCII.contains("Reading Notes"))
+        #expect(!rawCatalogASCII.contains("Private Diary Vault"))
+        #expect(!rawCatalogASCII.contains("Top secret entry"))
+
+        let catalog = try #require(queue.loadShareTargetCatalog())
+        #expect(catalog.noteContainers.map(\.name) == ["Quick Notes", "Reading Notes"])
+        #expect(!catalog.noteContainers.contains(where: { $0.id == lockedNotebook.id }))
+        #expect(catalog.existingNotes.contains(where: { $0.id == activeNote.id && $0.previewSnippet == "Second detail line" }))
+        #expect(!catalog.existingNotes.contains(where: { $0.id == lockedNote.id }))
+
+        // 4. Encrypted ShareNoteDraftPayload spool round-trip for New Note + Append to Existing Note (works offline too!)
+        queue.syncOfflineModeFlag(isOffline: true)
+        let samplePNG = try #require(
+            BarcodeEngine.renderPNGData(payload: "https://curiodb.app/notes", symbology: .qr, targetPixelWidth: 360)
+        )
+
+        let newNoteDraft = ShareNoteDraftPayload(
+            destination: .newNote(containerID: readingNotebook.id),
+            bodyMarkdown: "Craft & Keep Research\n- Export markdown cleanly\n- Preserve checklist lines",
+            imageDatas: [samplePNG]
+        )
+        try queue.enqueueNoteDraft(newNoteDraft)
+
+        let noteSpoolDir = spoolDir.appendingPathComponent("PendingShareNotes", isDirectory: true)
+        let spooledFiles = try FileManager.default.contentsOfDirectory(at: noteSpoolDir, includingPropertiesForKeys: nil)
+        #expect(spooledFiles.count == 1)
+        let rawSpooledASCII = String(decoding: try Data(contentsOf: spooledFiles[0]), as: UTF8.self)
+        #expect(!rawSpooledASCII.contains("Craft & Keep Research"))
+
+        let createdOutcomes = try store.drainPendingShareNoteSpool(queue: queue)
+        #expect(createdOutcomes.count == 1)
+        let createdOutcome = try #require(createdOutcomes.first)
+        #expect(createdOutcome.appendedToExistingNote == false)
+        #expect(createdOutcome.container.id == readingNotebook.id)
+        let createdPayload = store.readNotePayload(for: createdOutcome.note)
+        #expect(createdPayload.title == "Craft & Keep Research")
+        #expect(createdPayload.bodyMarkdown.contains("- Export markdown cleanly"))
+        #expect(store.noteAttachedImages(for: createdOutcome.note).count == 1)
+
+        // Append a website link + quote + second image to that existing note
+        let secondPNG = try #require(
+            BarcodeEngine.renderPNGData(payload: "https://curiodb.app/learn", symbology: .qr, targetPixelWidth: 360)
+        )
+        let appendDraft = ShareNoteDraftPayload(
+            destination: .existingNote(noteID: createdOutcome.note.id),
+            bodyMarkdown: "> Simplicity is about subtracting the obvious.",
+            sourceURLString: "https://curiodb.app/learn/",
+            sourceTitle: "Curio Learning Guide",
+            imageDatas: [secondPNG]
+        )
+        try queue.enqueueNoteDraft(appendDraft)
+
+        // Attempt to target a locked note -> must refuse mutating locked note and fall back to Quick Notes
+        let lockedFallbackDraft = ShareNoteDraftPayload(
+            destination: .existingNote(noteID: lockedNote.id),
+            bodyMarkdown: "Fallback Quick Note Line\nSafe capture"
+        )
+        try queue.enqueueNoteDraft(lockedFallbackDraft)
+
+        let secondOutcomes = try store.drainPendingShareNoteSpool(queue: queue)
+        #expect(secondOutcomes.count == 2)
+
+        let appendedNote = try #require(store.documentsByID[createdOutcome.note.id])
+        let appendedPayload = store.readNotePayload(for: appendedNote)
+        #expect(appendedPayload.title == "Craft & Keep Research")
+        #expect(appendedPayload.bodyMarkdown.contains("[Curio Learning Guide](https://curiodb.app/learn/)"))
+        #expect(appendedPayload.bodyMarkdown.contains("> Simplicity is about subtracting the obvious."))
+        #expect(store.noteAttachedImages(for: appendedNote).count == 2)
+
+        let untouchedLocked = try #require(store.documentsByID[lockedNote.id])
+        #expect(!store.readNotePayload(for: untouchedLocked).bodyMarkdown.contains("Fallback Quick Note Line"))
+        let fallbackOutcome = try #require(secondOutcomes.last)
+        #expect(fallbackOutcome.appendedToExistingNote == false)
+        #expect(fallbackOutcome.container.containerKind == .quickNotesInbox)
+        #expect(store.readNotePayload(for: fallbackOutcome.note).title == "Fallback Quick Note Line")
+    }
+
+    @MainActor
+    @Test("Note barcode display modes (Image Only / Data Only / Image & Data), document .barcode field creation, and deleteCollection cascade safety")
+    func noteBarcodeDisplayModesDocumentBarcodeFieldAndCollectionDeleteCascade() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-barcode-modes-delete-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let secrets = InMemorySecretStore()
+        var targetColID = UUID()
+        var survivorColID = UUID()
+        var survivorDocID = UUID()
+        var keepDocID = UUID()
+        var singleRefFieldID = UUID()
+        var multiRefFieldID = UUID()
+        var groupFieldID = UUID()
+
+        do {
+            let store = try CurioVaultSessionStore(storageRootURL: tempDir, secretStore: secrets)
+            defer { store.close() }
+
+            // 1. Barcode display modes round-trip through Markdown tokens and visual canvas blocks
+            let imgToken = CurioNoteMarkdownEngine.makeBarcodeEmbedToken(
+                payload: "9780441172719",
+                symbology: .ean13,
+                displayMode: .imageOnly
+            )
+            let dataToken = CurioNoteMarkdownEngine.makeBarcodeEmbedToken(
+                payload: "CURIO-DATA-77",
+                symbology: .code128,
+                displayMode: .dataOnly
+            )
+            let bothToken = CurioNoteMarkdownEngine.makeBarcodeEmbedToken(
+                payload: "https://curiodb.app/studio",
+                symbology: .qr,
+                displayMode: .imageAndData
+            )
+            #expect(imgToken == "[[barcode:ean13|9780441172719]]")
+            #expect(dataToken == "[[barcode:code128:data|CURIO-DATA-77]]")
+            #expect(bothToken == "[[barcode:qr:both|https://curiodb.app/studio]]")
+
+            let combinedMarkdown = [imgToken, dataToken, bothToken].joined(separator: "\n\n")
+            let extracted = CurioNoteMarkdownEngine.extractEmbeddedBarcodes(from: combinedMarkdown)
+            #expect(extracted.count == 3)
+            #expect(extracted.map(\.displayMode) == [.imageOnly, .dataOnly, .imageAndData])
+            #expect(extracted.map(\.symbology) == [.ean13, .code128, .qr])
+            #expect(extracted.map(\.payload) == ["9780441172719", "CURIO-DATA-77", "https://curiodb.app/studio"])
+
+            var parsedBlocks = CurioNoteBlockEngine.parse(combinedMarkdown)
+            let barcodeBlocks = parsedBlocks.filter {
+                if case .barcode = $0.kind { return true }
+                return false
+            }
+            #expect(barcodeBlocks.count == 3)
+            // Switch first block from .imageOnly -> .imageAndData (simulating holding on barcode image in Note)
+            if let firstIdx = parsedBlocks.firstIndex(where: {
+                if case .barcode(let sym, _, _) = $0.kind { return sym == .ean13 }
+                return false
+            }) {
+                parsedBlocks[firstIdx].kind = .barcode(
+                    symbology: .ean13,
+                    payload: "9780441172719",
+                    displayMode: .imageAndData
+                )
+            }
+            let reserialized = CurioNoteBlockEngine.serialize(parsedBlocks)
+            #expect(reserialized.contains("[[barcode:ean13:both|9780441172719]]"))
+            let reparsed = CurioNoteMarkdownEngine.extractEmbeddedBarcodes(from: reserialized)
+            #expect(reparsed.first?.displayMode == .imageAndData)
+
+            // 2. createNoteWithBarcode creates a clean note with embedded barcode image token
+            let notebook = try store.createNotebook(name: "Warehouse Scans", scheduleSync: false)
+            let barcodeNote = try store.createNoteWithBarcode(
+                in: notebook.id,
+                payload: "850015648472",
+                notesMarkdown: "Rack 4 · Box 12",
+                symbology: .upca,
+                scheduleSync: false
+            )
+            let barcodeNotePayload = store.readNotePayload(for: barcodeNote)
+            #expect(barcodeNotePayload.title == "Rack 4 · Box 12")
+            #expect(barcodeNotePayload.bodyMarkdown.contains("[[barcode:upca|850015648472]]"))
+            #expect(barcodeNotePayload.bodyMarkdown.contains("Rack 4 · Box 12"))
+
+            // 3. applyBarcodeToDocument always creates/populates a .barcode field (even when a .text ISBN field exists)
+            let booksCol = try store.createBlankCollection(name: "Rare Books", isLocked: false, scheduleSync: false)
+            let bookTitleF = try #require(store.fieldsByCollection[booksCol.id]?.first(where: { $0.isPrimaryTitle }))
+            let isbnTextField = FieldDefinition(collectionID: booksCol.id, name: "ISBN", kind: .text, sortOrder: 1)
+            try store.saveField(isbnTextField, scheduleSync: false)
+
+            let bookDoc = try #require(
+                try store.createDocument(
+                    in: booksCol.id,
+                    initialValues: [bookTitleF.id: .text("Dune First Edition")],
+                    scheduleSync: false
+                )
+            )
+            let updatedBookDoc = try store.applyBarcodeToDocument(
+                documentID: bookDoc.id,
+                payload: "9780441172719",
+                symbology: .ean13,
+                scheduleSync: false
+            )
+            let updatedBookFields = store.fieldsByCollection[booksCol.id] ?? []
+            let createdBarcodeField = try #require(updatedBookFields.first(where: { $0.kind == .barcode }))
+            #expect(updatedBookDoc.values[createdBarcodeField.id]?.stringValue == "9780441172719")
+            #expect(updatedBookDoc.values[isbnTextField.id]?.stringValue == "9780441172719")
+
+            // 4. deleteCollection cascades cleanly across documents, saved views, sub-collections, ephemeral notes, and inbound links
+            var doomedCol = try store.createBlankCollection(name: "Vendors", isLocked: false, scheduleSync: false)
+            targetColID = doomedCol.id
+            let doomedTitle = try #require(store.fieldsByCollection[doomedCol.id]?.first(where: { $0.isPrimaryTitle }))
+            var childCol = try store.createBlankCollection(name: "Sub-Vendors", isLocked: false, scheduleSync: false)
+            childCol.parentID = doomedCol.id
+            try store.updateCollection(childCol, scheduleSync: false)
+            doomedCol = try #require(store.collections.first(where: { $0.id == targetColID }))
+
+            let savedView = SavedViewDefinition(collectionID: doomedCol.id, name: "All Vendors", layout: .table)
+            try store.saveSavedView(savedView, scheduleSync: false)
+            #expect(store.savedViews.contains(where: { $0.id == savedView.id }))
+
+            let vendorA = try #require(
+                try store.createDocument(
+                    in: doomedCol.id,
+                    initialValues: [doomedTitle.id: .text("Vendor Alpha")],
+                    scheduleSync: false
+                )
+            )
+            let vendorB = try #require(
+                try store.createDocument(
+                    in: doomedCol.id,
+                    initialValues: [doomedTitle.id: .text("Vendor Beta")],
+                    scheduleSync: false
+                )
+            )
+            store.registerEphemeralNewNote(vendorB.id)
+
+            let survivorCol = try store.createBlankCollection(name: "Purchase Orders", isLocked: false, scheduleSync: false)
+            survivorColID = survivorCol.id
+            let poTitle = try #require(store.fieldsByCollection[survivorCol.id]?.first(where: { $0.isPrimaryTitle }))
+            let singleRef = FieldDefinition(
+                collectionID: survivorCol.id,
+                name: "Primary Vendor",
+                kind: .documentReference,
+                sortOrder: 1,
+                configuration: FieldConfiguration(targetCollectionID: doomedCol.id)
+            )
+            let multiRef = FieldDefinition(
+                collectionID: survivorCol.id,
+                name: "Backup Vendors",
+                kind: .documents,
+                sortOrder: 2,
+                configuration: FieldConfiguration(targetCollectionID: doomedCol.id)
+            )
+            let groupRef = FieldDefinition(
+                collectionID: survivorCol.id,
+                name: "Line Links",
+                kind: .group,
+                sortOrder: 3
+            )
+            singleRefFieldID = singleRef.id
+            multiRefFieldID = multiRef.id
+            groupFieldID = groupRef.id
+            try store.saveField(singleRef, scheduleSync: false)
+            try store.saveField(multiRef, scheduleSync: false)
+            try store.saveField(groupRef, scheduleSync: false)
+
+            let keepDoc = try #require(
+                try store.createDocument(
+                    in: booksCol.id,
+                    initialValues: [bookTitleF.id: .text("Reference Manual")],
+                    scheduleSync: false
+                )
+            )
+            keepDocID = keepDoc.id
+            let poDoc = try #require(
+                try store.createDocument(
+                    in: survivorCol.id,
+                    initialValues: [
+                        poTitle.id: .text("PO-2026-104"),
+                        singleRef.id: .documentRef(vendorA.id),
+                        multiRef.id: .documentRefs([vendorA.id, keepDoc.id]),
+                        groupRef.id: .group([.documentRef(vendorB.id), .text("Retained Group Note")])
+                    ],
+                    scheduleSync: false
+                )
+            )
+            survivorDocID = poDoc.id
+
+            try store.deleteCollection(doomedCol.id, scheduleSync: false)
+
+            #expect(!store.collections.contains(where: { $0.id == doomedCol.id }))
+            #expect(store.collections.first(where: { $0.id == childCol.id })?.parentID == nil)
+            #expect(store.fieldsByCollection[doomedCol.id] == nil)
+            #expect(!store.savedViews.contains(where: { $0.collectionID == doomedCol.id }))
+            #expect(store.documentsByID[vendorA.id] == nil)
+            #expect(store.documentsByID[vendorB.id] == nil)
+            #expect(!store.ephemeralNewNoteIDs.contains(vendorB.id))
+
+            let cleanedPO = try #require(store.documentsByID[poDoc.id])
+            #expect(cleanedPO.values[singleRef.id] == nil)
+            #expect(cleanedPO.values[multiRef.id] == .documentRefs([keepDoc.id]))
+            #expect(cleanedPO.values[groupRef.id] == .group([.text("Retained Group Note")]))
+        }
+
+        // Reopen store to confirm deleted collection & documents stay cleanly absent from SQLite
+        let reopened = try CurioVaultSessionStore(storageRootURL: tempDir, secretStore: secrets)
+        defer { reopened.close() }
+        #expect(!reopened.collections.contains(where: { $0.id == targetColID }))
+        #expect(reopened.collections.contains(where: { $0.id == survivorColID }))
+        let persistedPO = try #require(reopened.documentsByID[survivorDocID])
+        #expect(persistedPO.values[singleRefFieldID] == nil)
+        #expect(persistedPO.values[multiRefFieldID] == .documentRefs([keepDocID]))
+        #expect(persistedPO.values[groupFieldID] != nil)
     }
 }

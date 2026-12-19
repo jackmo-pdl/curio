@@ -1261,11 +1261,39 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
     }
 
     public func deleteCollection(_ id: UUID) {
+        let wasSelected = (selectedCollectionID == id)
+        let deletedDocIDs = Set(documentsByID.values.filter { $0.collectionID == id }.map(\.id))
+
+        collectionsNavPath.removeAll { route in
+            switch route {
+            case .collection(let cid):
+                return cid == id
+            case .document(let did):
+                return deletedDocIDs.contains(did)
+            case .allPinned:
+                return false
+            }
+        }
+        if let editingID = inlineEditingDocumentID, (wasSelected || deletedDocIDs.contains(editingID)) {
+            inlineEditingDocumentID = nil
+        }
+        if let selDoc = selectedDocumentID, (wasSelected || deletedDocIDs.contains(selDoc)) {
+            selectedDocumentID = nil
+        }
+        activeSavedViewByCollectionID.removeValue(forKey: id)
+        inlineModeByCollectionID.removeValue(forKey: id)
+
         do {
             try coreStore.deleteCollection(id)
-            if selectedCollectionID == id {
-                selectedCollectionID = collections.first?.id
+            if wasSelected {
+                let fallbackID = rootCollections.first?.id ?? quickNotesCollection?.id
+                selectedCollectionID = fallbackID
+                if let fallbackID {
+                    selectedDocumentID = documents(in: fallbackID).first?.id
+                }
             }
+            privacyRefreshRevision &+= 1
+            scheduleWidgetSnapshotRefresh()
         } catch {
             showToast(error.localizedDescription)
         }

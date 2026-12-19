@@ -58,6 +58,22 @@ extension MobileWorkspaceStore {
         coreStore.syncShareTargetCatalogToSpool()
         var didImportSharedItems = false
 
+        if let noteOutcomes = try? coreStore.drainPendingShareNoteSpool(), !noteOutcomes.isEmpty {
+            didImportSharedItems = true
+            if !silent, let last = noteOutcomes.last {
+                if noteOutcomes.count == 1 {
+                    if last.appendedToExistingNote {
+                        let noteTitle = coreStore.readNotePayload(for: last.note).title
+                        showToast("Added to “\(noteTitle)”")
+                    } else {
+                        showToast("Saved to “\(last.container.name)”")
+                    }
+                } else {
+                    showToast("Saved \(noteOutcomes.count) shared notes")
+                }
+            }
+        }
+
         if let docOutcomes = try? coreStore.drainPendingShareDocumentSpool(), !docOutcomes.isEmpty {
             didImportSharedItems = true
             if !silent, let last = docOutcomes.last {

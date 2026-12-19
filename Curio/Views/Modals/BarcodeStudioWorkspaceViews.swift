@@ -78,35 +78,27 @@ struct MacBarcodeNotesEditorView: View {
                     prompt: Text("Barcode Title").foregroundStyle(.secondary.opacity(0.5))
                 )
                 .textFieldStyle(.plain)
-                .font(.system(size: 21, weight: .semibold))
+                .font(.system(size: 20, weight: .semibold))
                 .foregroundStyle(.primary)
                 .padding(.top, 2)
 
-                // Whole-Button Clickable Destination & Save Pills
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        MacBarcodeWholeActionPillButton(
-                            icon: isSavedInStudio ? "checkmark.circle.fill" : "bookmark.fill",
-                            title: isSavedInStudio ? "Saved in Studio" : "Save to Studio",
-                            tint: isSavedInStudio ? Color(hex: "#34C759") : Color(hex: "#007AFF")
+                // Uniform Minimal 3-Action Save List (`Save to Barcode` · `Save to Note` · `Save to Document`)
+                CurioFormCard {
+                    VStack(spacing: 0) {
+                        macEditorActionRow(
+                            icon: isSavedInStudio ? "checkmark" : "barcode",
+                            title: isSavedInStudio ? "Saved in Studio" : "Save to Barcode",
+                            showsChevron: false
                         ) {
                             onSaveToStudio()
                         }
 
-                        if parsedDoc.isStructured {
-                            MacBarcodeWholeActionPillButton(
-                                icon: parsedDoc.kind.symbolName,
-                                title: "Parsed (\(parsedDoc.totalFieldCount))",
-                                tint: Color(hex: "#0A84FF")
-                            ) {
-                                showParsedDetailsSheet = true
-                            }
-                        }
+                        Divider().padding(.leading, 40)
 
-                        MacBarcodeWholeActionPillButton(
-                            icon: "note.text.badge.plus",
-                            title: "Add to Note…",
-                            tint: Color(hex: "#FF9500")
+                        macEditorActionRow(
+                            icon: "note.text",
+                            title: "Save to Note",
+                            showsChevron: true
                         ) {
                             onChooseDestination(
                                 .note(
@@ -118,10 +110,12 @@ struct MacBarcodeNotesEditorView: View {
                             )
                         }
 
-                        MacBarcodeWholeActionPillButton(
-                            icon: "folder.badge.plus",
-                            title: "Add to Document…",
-                            tint: Color(hex: "#5856D6")
+                        Divider().padding(.leading, 40)
+
+                        macEditorActionRow(
+                            icon: "doc.text",
+                            title: "Save to Document",
+                            showsChevron: true
                         ) {
                             onChooseDestination(
                                 .document(
@@ -132,49 +126,42 @@ struct MacBarcodeNotesEditorView: View {
                                 )
                             )
                         }
+
+                        if parsedDoc.isStructured {
+                            Divider().padding(.leading, 40)
+                            macEditorActionRow(
+                                icon: parsedDoc.kind.symbolName,
+                                title: "Decoded Details (\(parsedDoc.totalFieldCount))",
+                                showsChevron: true
+                            ) {
+                                showParsedDetailsSheet = true
+                            }
+                        }
                     }
-                    .padding(.vertical, 2)
                 }
-                .curioSmoothScrollFade(axes: .horizontal, fadeLength: 18)
 
                 // Clean Editable Multi-Line Barcode Content Box
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 8) {
-                        Text("BARCODE CONTENT")
-                            .font(.system(size: 10.5, weight: .semibold))
+                        Text("Content")
+                            .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(.secondary)
 
                         Spacer(minLength: 6)
 
-                        if !payload.isEmpty {
-                            let lineCount = max(1, payload.components(separatedBy: .newlines).count)
-                            Text(lineCount > 1 ? "\(lineCount) lines · \(payload.count) chars" : "\(payload.count) chars")
-                                .font(.system(size: 10.5, design: .monospaced))
-                                .foregroundStyle(.tertiary)
-                        }
-
-                        Button {
+                        Button(isPayloadExpanded ? "Compact" : "Expand") {
                             CurioMotion.performStateChange(reduceMotion: reduceMotion) {
                                 isPayloadExpanded.toggle()
                             }
-                        } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: isPayloadExpanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
-                                    .font(.system(size: 9.5, weight: .semibold))
-                                Text(isPayloadExpanded ? "Compact" : "Larger")
-                                    .font(.system(size: 10.5, weight: .semibold))
-                            }
-                            .foregroundStyle(Color(hex: "#007AFF"))
-                            .padding(.horizontal, 8)
-                            .frame(height: 21)
-                            .background(Color(hex: "#007AFF").opacity(0.12), in: Capsule())
                         }
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
                         .buttonStyle(.plain)
                     }
 
                     ZStack(alignment: .topLeading) {
                         if payload.isEmpty {
-                            Text("Type or paste barcode data, links, or multi-line text (Return adds a new line)…")
+                            Text("Barcode data, link, or text…")
                                 .font(.system(size: 13, design: .monospaced))
                                 .foregroundStyle(.secondary.opacity(0.5))
                                 .padding(.horizontal, 13)
@@ -188,7 +175,7 @@ struct MacBarcodeNotesEditorView: View {
                             .scrollContentBackground(.hidden)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 5)
-                            .frame(minHeight: isPayloadExpanded ? 196 : 96)
+                            .frame(minHeight: isPayloadExpanded ? 196 : 92)
                             .onChange(of: payload) { _, next in
                                 if next.contains("\n"), symbology != .auto, !symbology.isTwoDimensional {
                                     symbology = .qr
@@ -197,39 +184,45 @@ struct MacBarcodeNotesEditorView: View {
                     }
                     .background(
                         RoundedRectangle(cornerRadius: 11, style: .continuous)
-                            .fill(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.045))
+                            .fill(Color.primary.opacity(colorScheme == .dark ? 0.07 : 0.04))
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: 11, style: .continuous)
-                            .strokeBorder(
-                                isPayloadFocused
-                                    ? Color(hex: "#007AFF").opacity(0.45)
-                                    : Color.primary.opacity(0.08),
-                                lineWidth: isPayloadFocused ? 1.15 : 0.75
-                            )
+                            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75)
                     )
                 }
 
-                Rectangle()
-                    .fill(Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.09))
-                    .frame(height: 1)
-                    .padding(.vertical, 2)
+                // Clean Notes Area
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Notes")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.secondary)
 
-                // Seamless Apple Notes Writing Canvas
-                ZStack(alignment: .topLeading) {
-                    if notes.isEmpty {
-                        Text("Write notes, serial details, links, or checklists for this barcode…")
-                            .font(.system(size: 14.5))
-                            .foregroundStyle(.tertiary)
-                            .padding(.top, 6)
-                            .padding(.leading, 5)
-                            .allowsHitTesting(false)
+                    ZStack(alignment: .topLeading) {
+                        if notes.isEmpty {
+                            Text("Add notes…")
+                                .font(.system(size: 14))
+                                .foregroundStyle(.tertiary)
+                                .padding(.horizontal, 13)
+                                .padding(.vertical, 10)
+                                .allowsHitTesting(false)
+                        }
+
+                        TextEditor(text: $notes)
+                            .font(.system(size: 14))
+                            .scrollContentBackground(.hidden)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 5)
+                            .frame(minHeight: 164)
                     }
-
-                    TextEditor(text: $notes)
-                        .font(.system(size: 14.5))
-                        .scrollContentBackground(.hidden)
-                        .frame(minHeight: 196)
+                    .background(
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .fill(Color.primary.opacity(colorScheme == .dark ? 0.07 : 0.04))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75)
+                    )
                 }
             }
             .padding(.horizontal, 24)
@@ -336,6 +329,35 @@ struct MacBarcodeNotesEditorView: View {
             .frame(height: 52)
         }
         .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    private func macEditorActionRow(
+        icon: String,
+        title: String,
+        showsChevron: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: icon)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.primary)
+                    .frame(width: 18)
+                Text(title)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.primary)
+                Spacer()
+                if showsChevron {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.tertiary)
+                }
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 38)
+            .contentShape(Rectangle())
+        }
+        .curioInteractiveRowStyle()
     }
 }
 
@@ -531,7 +553,7 @@ struct MacBarcodeSavedLibraryView: View {
     }
 }
 
-// MARK: - 5. Destination Picker Sheet (`Add to Note…` / `Add to Document…`)
+// MARK: - 5. Two-Step Destination Picker Sheet (`Save to Note` -> New / Existing Note, `Save to Document` -> Collection -> Document)
 
 struct MacBarcodeDestinationPickerSheet: View {
     @Bindable var store: WorkspaceStore
@@ -540,6 +562,8 @@ struct MacBarcodeDestinationPickerSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var searchText: String = ""
+    @State private var isSelectingExistingNote: Bool = false
+    @State private var selectedCollectionID: UUID?
 
     private var isChoosingNote: Bool {
         if case .note = destination { return true }
@@ -550,49 +574,59 @@ struct MacBarcodeDestinationPickerSheet: View {
         switch destination {
         case .note(let t, let p, let n, let s),
              .document(let t, let p, let n, let s):
-            let cleanPayload = p.trimmingCharacters(in: .whitespacesAndNewlines)
-            let cleanTitle = t.trimmingCharacters(in: .whitespacesAndNewlines)
-            return (
-                cleanTitle.isEmpty ? SavedBarcodeItem.suggestedTitle(for: cleanPayload, symbology: s) : cleanTitle,
-                cleanPayload,
-                n,
-                s
-            )
+            return (t, p.trimmingCharacters(in: .whitespacesAndNewlines), n, s)
         }
+    }
+
+    private var unlockedCollections: [CollectionSchema] {
+        store.collections.filter { $0.containerKind == .collection && store.isCollectionUnlocked($0) }
+    }
+
+    private var selectedCollection: CollectionSchema? {
+        guard let selectedCollectionID else { return nil }
+        return unlockedCollections.first(where: { $0.id == selectedCollectionID })
     }
 
     private var candidateNotes: [(doc: DocumentRecord, title: String, notebookName: String)] {
         let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return store.orderedDocumentIDs.compactMap { id -> (DocumentRecord, String, String)? in
             guard let doc = store.documentsByID[id],
+                  !store.coreStore.isNoteCompletelyEmpty(doc.id),
                   let col = store.collections.first(where: { $0.id == doc.collectionID }),
                   col.containerKind.isNoteContainer,
                   store.isCollectionUnlocked(col) else { return nil }
             let payload = store.coreStore.readNotePayload(for: doc)
-            if !q.isEmpty
-                && !payload.title.lowercased().contains(q)
-                && !col.name.lowercased().contains(q) {
+            if !q.isEmpty && !payload.title.lowercased().contains(q) && !col.name.lowercased().contains(q) {
                 return nil
             }
             return (doc, payload.title, col.name)
         }
     }
 
-    private var candidateDocuments: [(doc: DocumentRecord, title: String, col: CollectionSchema)] {
+    private func documents(in col: CollectionSchema) -> [(doc: DocumentRecord, title: String)] {
         let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return store.orderedDocumentIDs.compactMap { id -> (DocumentRecord, String, CollectionSchema)? in
-            guard let doc = store.documentsByID[id],
-                  let col = store.collections.first(where: { $0.id == doc.collectionID }),
-                  col.containerKind == .collection,
-                  store.isCollectionUnlocked(col) else { return nil }
-            let title = doc.primaryTitle(fields: store.fieldsByCollection[col.id] ?? [])
-            if !q.isEmpty
-                && !title.lowercased().contains(q)
-                && !col.name.lowercased().contains(q) {
+        let fields = store.fieldsByCollection[col.id] ?? []
+        return store.documents(in: col.id).compactMap { doc in
+            let t = doc.primaryTitle(fields: fields)
+            if !q.isEmpty && !t.lowercased().contains(q) && !doc.shortID.lowercased().contains(q) {
                 return nil
             }
-            return (doc, title, col)
+            return (doc, t)
         }
+    }
+
+    private var sheetHeaderTitle: String {
+        if isChoosingNote {
+            return isSelectingExistingNote ? "Select Note" : "Save to Note"
+        }
+        if let col = selectedCollection {
+            return col.name
+        }
+        return "Select Collection"
+    }
+
+    private var canStepBack: Bool {
+        (isChoosingNote && isSelectingExistingNote) || (!isChoosingNote && selectedCollection != nil)
     }
 
     var body: some View {
@@ -600,79 +634,66 @@ struct MacBarcodeDestinationPickerSheet: View {
 
         ScrollView {
             VStack(alignment: .leading, spacing: CurioFormMetrics.cardSpacing) {
-                CurioFormCard {
-                    HStack(spacing: 10) {
-                        Image(systemName: "magnifyingglass")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(.secondary)
-                        TextField(
-                            "",
-                            text: $searchText,
-                            prompt: Text(isChoosingNote ? "Search notes…" : "Search documents…")
-                                .foregroundStyle(.secondary.opacity(0.55))
-                        )
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 13.5))
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                }
-
                 if isChoosingNote {
-                    CurioFormCard {
-                        Button {
-                            let qn = try? store.coreStore.ensureQuickNotesInitialized(scheduleSync: false)
-                            var bodyLines: [String] = [
-                                "# \(vals.title)",
-                                "",
-                                "[[barcode:\(vals.symbology.rawValue)|\(vals.payload)]]"
-                            ]
-                            let trimmedNotes = vals.notes.trimmingCharacters(in: .whitespacesAndNewlines)
-                            if !trimmedNotes.isEmpty {
-                                bodyLines.append("")
-                                bodyLines.append(trimmedNotes)
-                            }
-                            if let created = try? store.coreStore.createNote(
-                                in: qn?.id,
-                                title: vals.title,
-                                bodyMarkdown: bodyLines.joined(separator: "\n")
-                            ) {
-                                _ = created
-                                try? store.reloadFromDatabase()
-                                store.invalidateCachedSidebarDocumentSnapshots()
-                                onCompleted("Saved as new Note in Quick Notes.")
-                            }
-                            dismiss()
-                        } label: {
-                            HStack(spacing: 12) {
-                                CurioSettingsBadgeIcon(systemName: "plus.circle.fill", colorHex: "#FF9500")
-                                VStack(alignment: .leading, spacing: 1.5) {
-                                    Text("New Note in Quick Notes")
-                                        .font(.system(size: 13.5, weight: .semibold))
-                                        .foregroundStyle(.primary)
-                                    Text("Creates \"\(vals.title)\" with embedded barcode")
-                                        .font(.system(size: 11.5))
-                                        .foregroundStyle(.secondary)
+                    if !isSelectingExistingNote {
+                        let unlockedNotebooks = store.userNotebooks.filter { store.isCollectionUnlocked($0) }
+                        CurioFormCard {
+                            VStack(spacing: 0) {
+                                Button {
+                                    saveToNewNote(containerID: nil, containerLabel: "Quick Notes", vals: vals)
+                                } label: {
+                                    macPickerRow(
+                                        icon: "square.and.pencil",
+                                        title: "New Note",
+                                        subtitle: "Creates a new note in Quick Notes with the barcode image",
+                                        showsChevron: false
+                                    )
                                 }
-                                Spacer()
-                            }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 10)
-                            .contentShape(Rectangle())
-                        }
-                        .curioInteractiveRowStyle()
-                    }
+                                .curioInteractiveRowStyle()
 
-                    VStack(alignment: .leading, spacing: 6) {
-                        CurioSectionHeader("Existing Notes")
+                                ForEach(unlockedNotebooks) { nb in
+                                    Divider().padding(.leading, 42)
+                                    Button {
+                                        saveToNewNote(containerID: nb.id, containerLabel: nb.name, vals: vals)
+                                    } label: {
+                                        macPickerRow(
+                                            icon: nb.iconName,
+                                            title: "New Note in \(nb.name)",
+                                            subtitle: "Creates a new note with the barcode image",
+                                            showsChevron: false
+                                        )
+                                    }
+                                    .curioInteractiveRowStyle()
+                                }
+                            }
+                        }
+
+                        CurioFormCard {
+                            Button {
+                                searchText = ""
+                                isSelectingExistingNote = true
+                            } label: {
+                                macPickerRow(
+                                    icon: "note.text",
+                                    title: "Existing Note",
+                                    subtitle: candidateNotes.isEmpty ? "No existing notes yet" : "Select an existing note to add the barcode image",
+                                    showsChevron: true
+                                )
+                            }
+                            .curioInteractiveRowStyle()
+                            .disabled(candidateNotes.isEmpty)
+                        }
+                    } else {
+                        searchBar(prompt: "Search notes…")
+
                         CurioFormCard {
                             if candidateNotes.isEmpty {
-                                Text("No matching notes found.")
+                                Text("No matching notes.")
                                     .font(.system(size: 13))
                                     .foregroundStyle(.secondary)
                                     .padding(14)
                             } else {
-                                ForEach(Array(candidateNotes.prefix(40).enumerated()), id: \.element.doc.id) { idx, item in
+                                ForEach(Array(candidateNotes.prefix(50).enumerated()), id: \.element.doc.id) { idx, item in
                                     Button {
                                         _ = try? store.coreStore.appendBarcodeAndNotesToNote(
                                             noteID: item.doc.id,
@@ -681,90 +702,124 @@ struct MacBarcodeDestinationPickerSheet: View {
                                             notesMarkdown: vals.notes,
                                             symbology: vals.symbology
                                         )
-                                        try? store.reloadFromDatabase()
                                         store.invalidateCachedSidebarDocumentSnapshots()
-                                        onCompleted("Added to \"\(item.title)\".")
+                                        store.scheduleWidgetSnapshotRefresh()
+                                        onCompleted("Added barcode to “\(item.title)”.")
                                         dismiss()
                                     } label: {
-                                        HStack(spacing: 12) {
-                                            CurioSettingsBadgeIcon(systemName: "note.text", colorHex: "#FF9500")
-                                            VStack(alignment: .leading, spacing: 1.5) {
-                                                Text(item.title)
-                                                    .font(.system(size: 13.5, weight: .medium))
-                                                    .foregroundStyle(.primary)
-                                                    .lineLimit(1)
-                                                Text(item.notebookName)
-                                                    .font(.system(size: 11.5))
-                                                    .foregroundStyle(.secondary)
-                                                    .lineLimit(1)
-                                            }
-                                            Spacer()
-                                            Image(systemName: "plus.circle")
-                                                .font(.system(size: 13, weight: .semibold))
-                                                .foregroundStyle(Color.accentColor)
-                                        }
-                                        .padding(.horizontal, 14)
-                                        .padding(.vertical, 9.5)
-                                        .contentShape(Rectangle())
+                                        macPickerRow(
+                                            icon: "note.text",
+                                            title: item.title,
+                                            subtitle: item.notebookName,
+                                            showsChevron: false
+                                        )
                                     }
                                     .curioInteractiveRowStyle()
 
-                                    if idx < min(40, candidateNotes.count) - 1 {
-                                        Divider().padding(.leading, 54)
+                                    if idx < min(50, candidateNotes.count) - 1 {
+                                        Divider().padding(.leading, 42)
                                     }
                                 }
                             }
                         }
                     }
-                } else {
-                    VStack(alignment: .leading, spacing: 6) {
-                        CurioSectionHeader("Collection Documents")
-                        CurioFormCard {
-                            if candidateDocuments.isEmpty {
-                                Text("No matching documents found.")
-                                    .font(.system(size: 13))
-                                    .foregroundStyle(.secondary)
-                                    .padding(14)
-                            } else {
-                                ForEach(Array(candidateDocuments.prefix(50).enumerated()), id: \.element.doc.id) { idx, item in
-                                    Button {
-                                        _ = try? store.coreStore.applyBarcodeToDocument(
-                                            documentID: item.doc.id,
-                                            payload: vals.payload,
-                                            symbology: vals.symbology,
-                                            additionalNoteText: vals.notes
-                                        )
-                                        try? store.reloadFromDatabase()
-                                        store.invalidateCachedSidebarDocumentSnapshots()
-                                        onCompleted("Saved barcode to \"\(item.title)\".")
-                                        dismiss()
-                                    } label: {
-                                        HStack(spacing: 12) {
-                                            CurioSettingsBadgeIcon(systemName: item.col.iconName, colorHex: item.col.accentHex)
-                                            VStack(alignment: .leading, spacing: 1.5) {
-                                                Text(item.title)
-                                                    .font(.system(size: 13.5, weight: .medium))
-                                                    .foregroundStyle(.primary)
-                                                    .lineLimit(1)
-                                                Text(item.col.name)
-                                                    .font(.system(size: 11.5))
-                                                    .foregroundStyle(.secondary)
-                                                    .lineLimit(1)
-                                            }
-                                            Spacer()
-                                            Image(systemName: "plus.circle")
-                                                .font(.system(size: 13, weight: .semibold))
-                                                .foregroundStyle(Color.accentColor)
-                                        }
-                                        .padding(.horizontal, 14)
-                                        .padding(.vertical, 9.5)
-                                        .contentShape(Rectangle())
-                                    }
-                                    .curioInteractiveRowStyle()
+                } else if let col = selectedCollection {
+                    searchBar(prompt: "Search \(col.name)…")
 
-                                    if idx < min(50, candidateDocuments.count) - 1 {
-                                        Divider().padding(.leading, 54)
-                                    }
+                    let colDocs = documents(in: col)
+                    CurioFormCard {
+                        if colDocs.isEmpty {
+                            Text("No documents in \(col.name) yet.")
+                                .font(.system(size: 13))
+                                .foregroundStyle(.secondary)
+                                .padding(14)
+                        } else {
+                            ForEach(Array(colDocs.enumerated()), id: \.element.doc.id) { idx, item in
+                                Button {
+                                    _ = try? store.coreStore.applyBarcodeToDocument(
+                                        documentID: item.doc.id,
+                                        payload: vals.payload,
+                                        symbology: vals.symbology,
+                                        additionalNoteText: vals.notes
+                                    )
+                                    store.invalidateCachedSidebarDocumentSnapshots()
+                                    onCompleted("Saved barcode to “\(item.title)”.")
+                                    dismiss()
+                                } label: {
+                                    macPickerRow(
+                                        icon: "doc.text",
+                                        title: item.title,
+                                        subtitle: nil,
+                                        showsChevron: false
+                                    )
+                                }
+                                .curioInteractiveRowStyle()
+
+                                if idx < colDocs.count - 1 {
+                                    Divider().padding(.leading, 42)
+                                }
+                            }
+                        }
+                    }
+
+                    CurioFormCard {
+                        Button {
+                            let fields = store.fieldsByCollection[col.id] ?? []
+                            var values: [UUID: FieldValue] = [:]
+                            let cleanTitle = vals.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                ? SavedBarcodeItem.suggestedTitle(for: vals.payload, symbology: vals.symbology)
+                                : vals.title
+                            if let titleField = fields.first(where: \.isPrimaryTitle) ?? fields.first(where: { $0.kind == .text }) {
+                                values[titleField.id] = .text(cleanTitle)
+                            }
+                            if let created = try? store.coreStore.upsertDocument(
+                                DocumentRecord(collectionID: col.id, values: values),
+                                editedFieldIDs: Set(values.keys)
+                            ) {
+                                _ = try? store.coreStore.applyBarcodeToDocument(
+                                    documentID: created.id,
+                                    payload: vals.payload,
+                                    symbology: vals.symbology,
+                                    additionalNoteText: vals.notes
+                                )
+                                store.invalidateCachedSidebarDocumentSnapshots()
+                                onCompleted("Saved barcode to new document in \(col.name).")
+                                dismiss()
+                            }
+                        } label: {
+                            macPickerRow(
+                                icon: "plus",
+                                title: "New Document in \(col.name)",
+                                subtitle: nil,
+                                showsChevron: false
+                            )
+                        }
+                        .curioInteractiveRowStyle()
+                    }
+                } else {
+                    CurioFormCard {
+                        if unlockedCollections.isEmpty {
+                            Text("Create or unlock a collection first to save this barcode to a document.")
+                                .font(.system(size: 13))
+                                .foregroundStyle(.secondary)
+                                .padding(14)
+                        } else {
+                            ForEach(Array(unlockedCollections.enumerated()), id: \.element.id) { idx, col in
+                                Button {
+                                    searchText = ""
+                                    selectedCollectionID = col.id
+                                } label: {
+                                    macPickerRow(
+                                        icon: col.iconName,
+                                        title: col.name,
+                                        subtitle: col.formattedItemCount(store.totalDocumentCount(in: col.id)),
+                                        showsChevron: true
+                                    )
+                                }
+                                .curioInteractiveRowStyle()
+
+                                if idx < unlockedCollections.count - 1 {
+                                    Divider().padding(.leading, 42)
                                 }
                             }
                         }
@@ -778,15 +833,21 @@ struct MacBarcodeDestinationPickerSheet: View {
         .curioFluidScroll {
             HStack(spacing: 10) {
                 Button {
-                    dismiss()
+                    if canStepBack {
+                        searchText = ""
+                        isSelectingExistingNote = false
+                        selectedCollectionID = nil
+                    } else {
+                        dismiss()
+                    }
                 } label: {
-                    CurioMacToolbarIcon("xmark")
+                    CurioMacToolbarIcon(canStepBack ? "chevron.backward" : "xmark")
                         .frame(width: 24, height: 24)
                 }
                 .curioGlassButton(shape: .circle)
                 .keyboardShortcut(.cancelAction)
 
-                Text(isChoosingNote ? "Add Barcode to Note" : "Add Barcode to Document")
+                Text(sheetHeaderTitle)
                     .font(.system(size: 14, weight: .semibold))
 
                 Spacer()
@@ -794,7 +855,80 @@ struct MacBarcodeDestinationPickerSheet: View {
             .padding(.horizontal, 20)
             .frame(height: 52)
         }
-        .frame(width: 456, height: 488)
+        .frame(width: 440, height: 460)
+    }
+
+    private func saveToNewNote(
+        containerID: UUID?,
+        containerLabel: String,
+        vals: (title: String, payload: String, notes: String, symbology: BarcodeSymbologyKind)
+    ) {
+        if (try? store.coreStore.createNoteWithBarcode(
+            in: containerID,
+            title: vals.title,
+            payload: vals.payload,
+            notesMarkdown: vals.notes,
+            symbology: vals.symbology
+        )) != nil {
+            store.invalidateCachedSidebarDocumentSnapshots()
+            store.scheduleWidgetSnapshotRefresh()
+            onCompleted("Saved barcode to \(containerLabel).")
+        }
+        dismiss()
+    }
+
+    private func searchBar(prompt: String) -> some View {
+        CurioFormCard {
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.secondary)
+                TextField(
+                    "",
+                    text: $searchText,
+                    prompt: Text(prompt).foregroundStyle(.secondary.opacity(0.55))
+                )
+                .textFieldStyle(.plain)
+                .font(.system(size: 13.5))
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+        }
+    }
+
+    private func macPickerRow(
+        icon: String,
+        title: String,
+        subtitle: String?,
+        showsChevron: Bool
+    ) -> some View {
+        HStack(spacing: 11) {
+            Image(systemName: icon)
+                .font(.system(size: 13.5, weight: .medium))
+                .foregroundStyle(.primary)
+                .frame(width: 19)
+            VStack(alignment: .leading, spacing: 1.5) {
+                Text(title)
+                    .font(.system(size: 13.5, weight: .medium))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            Spacer()
+            if showsChevron {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9.5)
+        .contentShape(Rectangle())
     }
 }
 

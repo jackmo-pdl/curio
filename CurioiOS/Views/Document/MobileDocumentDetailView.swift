@@ -1285,7 +1285,7 @@ public struct MobileDocumentDetailView: View {
                 if rawCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     Text("—").font(.body).foregroundStyle(.tertiary)
                 } else {
-                    CurioBarcodePreviewCard(
+                    CurioDocumentBarcodeFieldCard(
                         payload: rawCode,
                         symbology: field.configuration.barcodeSymbology,
                         displaySize: field.configuration.barcodeDisplaySize,
@@ -1820,7 +1820,7 @@ public struct MobileDocumentDetailView: View {
                 if rawCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     Text("—").font(.body).foregroundStyle(.tertiary)
                 } else {
-                    CurioBarcodePreviewCard(
+                    CurioDocumentBarcodeFieldCard(
                         payload: rawCode,
                         symbology: field.configuration.barcodeSymbology,
                         displaySize: field.configuration.barcodeDisplaySize,
@@ -2068,7 +2068,7 @@ public struct MobileDocumentDetailView: View {
                                 )
 
                             case .barcode:
-                                CurioBarcodePreviewCard(
+                                CurioDocumentBarcodeFieldCard(
                                     payload: item.stringValue,
                                     symbology: itemField.configuration.barcodeSymbology,
                                     displaySize: .compact

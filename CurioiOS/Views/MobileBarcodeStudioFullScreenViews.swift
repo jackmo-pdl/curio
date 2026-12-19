@@ -27,18 +27,6 @@ public struct MobileBarcodeStudioSheet: View {
         }
     }
 
-    fileprivate enum DestinationPickerKind: Identifiable {
-        case note(title: String, payload: String, notes: String, symbology: BarcodeSymbologyKind)
-        case document(title: String, payload: String, notes: String, symbology: BarcodeSymbologyKind)
-
-        var id: String {
-            switch self {
-            case .note(_, let p, _, _): return "note-\(p)"
-            case .document(_, let p, _, _): return "doc-\(p)"
-            }
-        }
-    }
-
     @Bindable var store: MobileWorkspaceStore
     public let request: MobileBarcodeStudioRequest
 
@@ -92,7 +80,7 @@ public struct MobileBarcodeStudioSheet: View {
     @State private var showFormatPickerSheet: Bool = false
     @State private var formatInfoPopoverKind: BarcodeSymbologyKind?
     @State private var showDocDeepLinkPickerSheet: Bool = false
-    @State private var destinationPicker: DestinationPickerKind?
+    @State private var destinationPicker: MobileBarcodeDestinationKind?
     @State private var parsedDetailsRequest: MobileParsedBarcodeRequest?
     @State private var sharePayload: MobileSharePayload?
     @State private var toastBannerText: String?
@@ -611,7 +599,7 @@ public struct MobileBarcodeStudioSheet: View {
         .frame(maxWidth: .infinity)
     }
 
-    // MARK: - Slide-Up Frosted Scan Result Card (Modeled Directly After Right Screen of Example)
+    // MARK: - Slide-Up Minimal Scan Result Card
 
     private var slideUpScannedResultCard: some View {
         let cleanCode = scannedCode.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -626,29 +614,27 @@ public struct MobileBarcodeStudioSheet: View {
             return SavedBarcodeItem.suggestedTitle(for: cleanCode, symbology: diag.resolvedSymbology)
         }()
         let subtitle: String = {
+            let formatName = CurioBarcodeFriendlyCopy.shortTitle(for: diag.resolvedSymbology)
             if let doc = matchedDoc,
                let col = store.collections.first(where: { $0.id == doc.collectionID }) {
-                return "Matched in \(col.name) · Tap card to edit"
+                return "\(formatName) · Matched in \(col.name)"
             }
             if parsed.isStructured {
-                return "\(parsed.kind.displayName) · Tap card to open editor"
+                return "\(formatName) · \(parsed.kind.displayName)"
             }
-            return "\(CurioBarcodeFriendlyCopy.friendlyTitle(for: diag.resolvedSymbology)) · Tap card to open editor"
+            return formatName
         }()
 
-        return VStack(alignment: .leading, spacing: 14) {
-            // Subtle top grabber bar indicating slide-up expansion
+        return VStack(alignment: .leading, spacing: 12) {
             Capsule()
                 .fill(Color.primary.opacity(0.18))
-                .frame(width: 38, height: 4.5)
+                .frame(width: 36, height: 4)
                 .frame(maxWidth: .infinity, alignment: .center)
-                .padding(.top, -2)
 
-            // Header Row: Bold Title + Subtitle + `Scan Again` pill
-            HStack(alignment: .top, spacing: 10) {
-                VStack(alignment: .leading, spacing: 3) {
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text(cardTitle)
-                        .font(.system(size: 21, weight: .bold))
+                        .font(.system(size: 19, weight: .semibold))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
 
@@ -669,94 +655,61 @@ public struct MobileBarcodeStudioSheet: View {
                         activeSavedScanID = nil
                     }
                 } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "arrow.counterclockwise")
-                            .font(.caption.weight(.bold))
-                        Text("Rescan")
-                            .font(.caption.weight(.semibold))
-                    }
-                    .foregroundStyle(.primary)
-                    .padding(.horizontal, 12)
-                    .frame(height: 32)
-                    .background(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.86), in: Capsule())
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-            }
-
-            // Inset Summary Bar (`Code` · Monospaced Payload)
-            HStack(spacing: 8) {
-                Text("Code:")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondary)
-
-                Spacer(minLength: 6)
-
-                Text(cleanCode)
-                    .font(.system(.footnote, design: .monospaced).weight(.semibold))
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-            }
-            .padding(.horizontal, 14)
-            .frame(height: 38)
-            .background(
-                Capsule()
-                    .fill(Color.white.opacity(colorScheme == .dark ? 0.10 : 0.72))
-            )
-
-            // Progressive-Disclosure Parsed Fields Row (AAMVA ID, ISBN, GS1, Boarding Pass, vCard, Wi-Fi, etc.)
-            if parsed.isStructured {
-                MobileParsedBarcodeDisclosureRow(parsed: parsed) {
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    parsedDetailsRequest = MobileParsedBarcodeRequest(
-                        payload: cleanCode,
-                        symbology: diag.resolvedSymbology,
-                        canInsertIntoActiveEditor: false
-                    )
-                }
-            }
-
-            // 3 Vibrant Pill Badges (Matching the 3 colorful metric pills in the example)
-            HStack(spacing: 9) {
-                studioMetricPill(
-                    caption: "Format",
-                    value: CurioBarcodeFriendlyCopy.shortTitle(for: diag.resolvedSymbology),
-                    colors: [Color(hex: "#FF5E7E"), Color(hex: "#FF2D55")]
-                )
-
-                studioMetricPill(
-                    caption: "Type",
-                    value: parsed.kind.shortBadgeTitle,
-                    colors: [Color(hex: "#5AC8FA"), Color(hex: "#5856D6")]
-                )
-
-                studioMetricPill(
-                    caption: "Workspace",
-                    value: matches.isEmpty ? "New" : "\(matches.count) Found",
-                    colors: [Color(hex: "#C76BFF"), Color(hex: "#AF52DE")]
-                )
-            }
-
-            // 2 Large, Clear Bottom Capsule Buttons (`Open & Edit` + `Save Barcode` / `Use Barcode`)
-            HStack(spacing: 10) {
-                Button {
-                    openNotesEditorForCurrentScan()
-                } label: {
-                    Text("Open & Edit")
-                        .font(.subheadline.weight(.semibold))
+                    Text("Rescan")
+                        .font(.footnote.weight(.medium))
                         .foregroundStyle(.primary)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 46)
-                        .background(
-                            Capsule()
-                                .fill(Color.white.opacity(colorScheme == .dark ? 0.16 : 0.92))
-                        )
+                        .padding(.horizontal, 12)
+                        .frame(height: 30)
+                        .background(Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.07), in: Capsule())
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
+            }
 
-                if let onApply = request.onApplyPayload {
+            Button {
+                openNotesEditorForCurrentScan()
+            } label: {
+                HStack(spacing: 8) {
+                    Text(cleanCode)
+                        .font(.system(.footnote, design: .monospaced))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Spacer(minLength: 6)
+                    Text("Notes & Details")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    Image(systemName: "chevron.right")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
+                .padding(.horizontal, 13)
+                .frame(height: 38)
+                .background(
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .fill(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.05))
+                )
+                .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+            }
+            .buttonStyle(.plain)
+
+            if let onApply = request.onApplyPayload {
+                HStack(spacing: 10) {
+                    Button {
+                        openNotesEditorForCurrentScan()
+                    } label: {
+                        Text("Edit")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 42)
+                            .background(
+                                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                    .fill(Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.06))
+                            )
+                    }
+                    .buttonStyle(.plain)
+
                     Button {
                         UINotificationFeedbackGenerator().notificationOccurred(.success)
                         onApply(cleanCode, diag.resolvedSymbology)
@@ -766,84 +719,51 @@ public struct MobileBarcodeStudioSheet: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
-                            .frame(height: 46)
-                            .background(Capsule().fill(Color(hex: "#007AFF")))
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                } else {
-                    Button {
-                        quickSaveCurrentScanToStudio()
-                    } label: {
-                        HStack(spacing: 5) {
-                            if didSaveCurrentScanToStudio {
-                                Image(systemName: "checkmark")
-                                    .font(.caption.weight(.bold))
-                            }
-                            Text(didSaveCurrentScanToStudio ? "Saved in Studio" : "Save Barcode")
-                                .font(.subheadline.weight(.semibold))
-                        }
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 46)
-                        .background(
-                            Capsule().fill(didSaveCurrentScanToStudio ? Color(hex: "#34C759") : Color(hex: "#007AFF"))
-                        )
-                        .contentShape(Capsule())
+                            .frame(height: 42)
+                            .background(
+                                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                    .fill(Color.accentColor)
+                            )
                     }
                     .buttonStyle(.plain)
                 }
+            } else {
+                minimalThreeActionList(
+                    isSavedInStudio: didSaveCurrentScanToStudio,
+                    onSaveToStudio: {
+                        quickSaveCurrentScanToStudio()
+                    },
+                    onSaveToNote: {
+                        destinationPicker = .note(
+                            title: cardTitle,
+                            payload: cleanCode,
+                            notes: "",
+                            symbology: diag.resolvedSymbology
+                        )
+                    },
+                    onSaveToDocument: {
+                        destinationPicker = .document(
+                            title: cardTitle,
+                            payload: cleanCode,
+                            notes: "",
+                            symbology: diag.resolvedSymbology
+                        )
+                    }
+                )
             }
         }
-        .padding(.horizontal, 18)
-        .padding(.top, 14)
+        .padding(.horizontal, 16)
+        .padding(.top, 12)
         .padding(.bottom, 16)
         .background {
-            RoundedRectangle(cornerRadius: 30, style: .continuous)
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .fill(.regularMaterial)
         }
         .overlay(
-            RoundedRectangle(cornerRadius: 30, style: .continuous)
-                .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.18 : 0.65), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.09), lineWidth: 0.75)
         )
-        .shadow(color: .black.opacity(0.26), radius: 22, y: 10)
-        .contentShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
-        .onTapGesture {
-            openNotesEditorForCurrentScan()
-        }
-        .gesture(
-            DragGesture(minimumDistance: 18)
-                .onEnded { value in
-                    if value.translation.height < -24 {
-                        openNotesEditorForCurrentScan()
-                    } else if value.translation.height > 48 {
-                        withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
-                            scannedCode = ""
-                            capturedPhotoBackdrop = nil
-                        }
-                    }
-                }
-        )
-    }
-
-    private func studioMetricPill(caption: String, value: String, colors: [Color]) -> some View {
-        VStack(spacing: 2) {
-            Text(caption)
-                .font(.caption2.weight(.medium))
-                .foregroundStyle(.white.opacity(0.86))
-            Text(value)
-                .font(.subheadline.weight(.bold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-        }
-        .padding(.horizontal, 8)
-        .frame(maxWidth: .infinity)
-        .frame(height: 54)
-        .background(
-            Capsule()
-                .fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
-        )
+        .shadow(color: .black.opacity(0.22), radius: 18, y: 8)
     }
 
     // MARK: - Slide-Up Full-Screen Notes-Style Barcode Text Editor
@@ -857,14 +777,12 @@ public struct MobileBarcodeStudioSheet: View {
         return NavigationStack {
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 14) {
-                    // Apple Notes Centered Timestamp & Format Line
                     Text(headerLine)
                         .font(.footnote)
                         .foregroundStyle(.tertiary)
                         .frame(maxWidth: .infinity, alignment: .center)
                         .padding(.top, 6)
 
-                    // Live Scannable Barcode Stage Card
                     if !editorPayload.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         CurioBarcodePreviewCard(
                             payload: editorPayload,
@@ -875,110 +793,93 @@ public struct MobileBarcodeStudioSheet: View {
                         )
                     }
 
-                    // Apple Notes Large Seamless Title
                     TextField("Barcode Title", text: $editorTitle)
-                        .font(.system(size: 22, weight: .semibold))
+                        .font(.system(size: 21, weight: .semibold))
                         .foregroundStyle(.primary)
-                        .padding(.top, 4)
+                        .padding(.top, 2)
 
-                    // Whole-Button Clickable Destination & Save Pills (Just Like Notes Attachment Pills)
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            editorActionPill(
-                                icon: editorIsSavedInStudio ? "checkmark.circle.fill" : "bookmark.fill",
-                                title: editorIsSavedInStudio ? "Saved in Studio" : "Save to Studio",
-                                tint: editorIsSavedInStudio ? Color(hex: "#34C759") : Color(hex: "#007AFF")
-                            ) {
-                                persistEditorBarcodeToStudio()
-                            }
-
-                            if parsedEditorDoc.isStructured {
-                                editorActionPill(
-                                    icon: parsedEditorDoc.kind.symbolName,
-                                    title: "Parsed (\(parsedEditorDoc.totalFieldCount))",
-                                    tint: Color(hex: "#0A84FF")
-                                ) {
-                                    parsedDetailsRequest = MobileParsedBarcodeRequest(
-                                        payload: editorPayload,
-                                        symbology: diag.resolvedSymbology,
-                                        canInsertIntoActiveEditor: true
-                                    )
-                                }
-                            }
-
-                            editorActionPill(
-                                icon: "note.text.badge.plus",
-                                title: "Add to Note…",
-                                tint: Color(hex: "#FF9500")
-                            ) {
-                                destinationPicker = .note(
-                                    title: editorTitle,
-                                    payload: editorPayload,
-                                    notes: editorNotes,
-                                    symbology: diag.resolvedSymbology
-                                )
-                            }
-
-                            editorActionPill(
-                                icon: "folder.badge.plus",
-                                title: "Add to Document…",
-                                tint: Color(hex: "#5856D6")
-                            ) {
-                                destinationPicker = .document(
-                                    title: editorTitle,
-                                    payload: editorPayload,
-                                    notes: editorNotes,
-                                    symbology: diag.resolvedSymbology
-                                )
-                            }
+                    minimalThreeActionList(
+                        isSavedInStudio: editorIsSavedInStudio,
+                        onSaveToStudio: {
+                            persistEditorBarcodeToStudio()
+                        },
+                        onSaveToNote: {
+                            destinationPicker = .note(
+                                title: editorTitle,
+                                payload: editorPayload,
+                                notes: editorNotes,
+                                symbology: diag.resolvedSymbology
+                            )
+                        },
+                        onSaveToDocument: {
+                            destinationPicker = .document(
+                                title: editorTitle,
+                                payload: editorPayload,
+                                notes: editorNotes,
+                                symbology: diag.resolvedSymbology
+                            )
                         }
-                        .padding(.vertical, 2)
-                    }
-                    .curioSmoothScrollFade(axes: .horizontal, fadeLength: 20)
+                    )
 
-                    // Clean Multi-Line Barcode Value Box
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(spacing: 8) {
-                            Text("BARCODE CONTENT")
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(.secondary)
-
-                            Spacer(minLength: 6)
-
-                            if !editorPayload.isEmpty {
-                                Text(barcodeDocumentMetricsLabel(for: editorPayload))
-                                    .font(.caption2.monospacedDigit())
+                    if parsedEditorDoc.isStructured {
+                        Button {
+                            parsedDetailsRequest = MobileParsedBarcodeRequest(
+                                payload: editorPayload,
+                                symbology: diag.resolvedSymbology,
+                                canInsertIntoActiveEditor: true
+                            )
+                        } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: parsedEditorDoc.kind.symbolName)
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 20)
+                                Text("Decoded Details (\(parsedEditorDoc.totalFieldCount))")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.primary)
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.caption.weight(.semibold))
                                     .foregroundStyle(.tertiary)
                             }
+                            .padding(.horizontal, 14)
+                            .frame(height: 42)
+                            .background(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .fill(Color.primary.opacity(colorScheme == .dark ? 0.07 : 0.04))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.07), lineWidth: 0.75)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
 
-                            Button {
-                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text("Content")
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Button(isEditorPayloadExpanded ? "Compact" : "Expand") {
+                                withAnimation(.snappy(duration: 0.2, extraBounce: 0)) {
                                     isEditorPayloadExpanded.toggle()
                                 }
-                            } label: {
-                                HStack(spacing: 4) {
-                                    Image(systemName: isEditorPayloadExpanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
-                                        .font(.system(size: 10, weight: .semibold))
-                                    Text(isEditorPayloadExpanded ? "Compact" : "Larger")
-                                        .font(.caption2.weight(.semibold))
-                                }
-                                .foregroundStyle(Color(hex: "#007AFF"))
-                                .padding(.horizontal, 9)
-                                .frame(height: 24)
-                                .background(Color(hex: "#007AFF").opacity(0.12), in: Capsule())
                             }
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
                             .buttonStyle(.plain)
                             .curioKeepKeyboardOpenRegion()
                         }
 
                         ZStack(alignment: .topLeading) {
                             if editorPayload.isEmpty {
-                                Text("Type or paste barcode data, links, or multi-line text (Return adds a new line)…")
+                                Text("Barcode data, link, or text…")
                                     .font(.system(.subheadline, design: .monospaced))
                                     .foregroundStyle(.tertiary)
                                     .padding(.horizontal, 14)
-                                    .padding(.vertical, 13)
+                                    .padding(.vertical, 12)
                                     .allowsHitTesting(false)
                             }
 
@@ -990,7 +891,7 @@ public struct MobileBarcodeStudioSheet: View {
                                 .scrollContentBackground(.hidden)
                                 .padding(.horizontal, 9)
                                 .padding(.vertical, 6)
-                                .frame(minHeight: isEditorPayloadExpanded ? 236 : 116)
+                                .frame(minHeight: isEditorPayloadExpanded ? 220 : 96)
                                 .onChange(of: editorPayload) { _, next in
                                     if next.contains("\n"), editorSymbology != .auto, !editorSymbology.isTwoDimensional {
                                         editorSymbology = .qr
@@ -998,75 +899,57 @@ public struct MobileBarcodeStudioSheet: View {
                                 }
                         }
                         .background(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.045))
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(Color.primary.opacity(colorScheme == .dark ? 0.07 : 0.04))
                         )
                         .overlay(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .strokeBorder(
-                                    isEditorPayloadFocused
-                                        ? Color(hex: "#007AFF").opacity(0.45)
-                                        : Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.08),
-                                    lineWidth: isEditorPayloadFocused ? 1.2 : 0.8
-                                )
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.13 : 0.075), lineWidth: 0.75)
                         )
-                        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                         .onTapGesture {
                             isEditorPayloadFocused = true
                         }
                         .curioKeepKeyboardOpenRegion()
                     }
 
-                    Rectangle()
-                        .fill(Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.09))
-                        .frame(height: 1)
-                        .padding(.vertical, 2)
-
-                    // Seamless Apple Notes Writing Canvas for Notes & Context
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("NOTES")
-                            .font(.caption2.weight(.semibold))
+                        Text("Notes")
+                            .font(.footnote.weight(.medium))
                             .foregroundStyle(.secondary)
 
                         ZStack(alignment: .topLeading) {
                             if editorNotes.isEmpty {
-                                Text("Write notes, serial details, links, or checklists for this barcode…")
-                                    .font(.system(size: 16))
+                                Text("Add notes…")
+                                    .font(.body)
                                     .foregroundStyle(.tertiary)
                                     .padding(.horizontal, 14)
-                                    .padding(.vertical, 13)
+                                    .padding(.vertical, 12)
                                     .allowsHitTesting(false)
                             }
 
                             TextEditor(text: $editorNotes)
                                 .focused($isEditorNotesFocused)
-                                .font(.system(size: 16))
+                                .font(.body)
                                 .scrollContentBackground(.hidden)
                                 .padding(.horizontal, 9)
                                 .padding(.vertical, 6)
-                                .frame(minHeight: 210)
+                                .frame(minHeight: 180)
                         }
                         .background(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(Color.primary.opacity(colorScheme == .dark ? 0.06 : 0.03))
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(Color.primary.opacity(colorScheme == .dark ? 0.07 : 0.04))
                         )
                         .overlay(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .strokeBorder(
-                                    isEditorNotesFocused
-                                        ? Color(hex: "#007AFF").opacity(0.45)
-                                        : Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.07),
-                                    lineWidth: isEditorNotesFocused ? 1.2 : 0.8
-                                )
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.13 : 0.075), lineWidth: 0.75)
                         )
-                        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                         .onTapGesture {
                             isEditorNotesFocused = true
                         }
                         .curioKeepKeyboardOpenRegion()
                     }
 
-                    Spacer().frame(height: 72)
+                    Spacer().frame(height: 60)
                 }
                 .padding(.horizontal, horizontalSizeClass == .regular ? 32 : 20)
                 .padding(.bottom, 48)
@@ -1141,32 +1024,78 @@ public struct MobileBarcodeStudioSheet: View {
         }
     }
 
-    private func editorActionPill(icon: String, title: String, tint: Color, action: @escaping () -> Void) -> some View {
+    private func minimalThreeActionList(
+        isSavedInStudio: Bool,
+        onSaveToStudio: @escaping () -> Void,
+        onSaveToNote: @escaping () -> Void,
+        onSaveToDocument: @escaping () -> Void
+    ) -> some View {
+        VStack(spacing: 0) {
+            minimalActionRow(
+                icon: isSavedInStudio ? "checkmark" : "barcode",
+                title: isSavedInStudio ? "Saved in Studio" : "Save to Barcode",
+                showsChevron: false,
+                action: onSaveToStudio
+            )
+
+            Divider().padding(.leading, 40)
+
+            minimalActionRow(
+                icon: "note.text",
+                title: "Save to Note",
+                showsChevron: true,
+                action: onSaveToNote
+            )
+
+            Divider().padding(.leading, 40)
+
+            minimalActionRow(
+                icon: "doc.text",
+                title: "Save to Document",
+                showsChevron: true,
+                action: onSaveToDocument
+            )
+        }
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.045))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.13 : 0.075), lineWidth: 0.75)
+        )
+    }
+
+    private func minimalActionRow(
+        icon: String,
+        title: String,
+        showsChevron: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
         Button {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             action()
         } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: 10) {
                 Image(systemName: icon)
-                    .font(.caption.weight(.semibold))
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.primary)
+                    .frame(width: 20)
                 Text(title)
-                    .font(.footnote.weight(.semibold))
-                    .lineLimit(1)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.primary)
+                Spacer()
+                if showsChevron {
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
             }
-            .allowsHitTesting(false)
-            .foregroundStyle(tint)
             .padding(.horizontal, 13)
-            .frame(height: 34)
-            .background(
-                Capsule().fill(tint.opacity(colorScheme == .dark ? 0.18 : 0.11))
-            )
-            .overlay(
-                Capsule().strokeBorder(tint.opacity(0.24), lineWidth: 0.85)
-            )
-            .contentShape(Capsule())
+            .frame(height: 41)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(CurioMobileInteractiveRowButtonStyle(cornerRadius: 17, showsHoverFill: false))
-        .contentShape(Capsule())
+        .buttonStyle(.plain)
     }
 
     // MARK: - Mode 2: Refined Card-Based Barcode Generator (`Create` — Inspired by Provided Example)
@@ -2212,223 +2141,6 @@ public struct MobileBarcodeStudioSheet: View {
             if toastBannerText == message {
                 withAnimation(.easeOut(duration: 0.2)) {
                     toastBannerText = nil
-                }
-            }
-        }
-    }
-}
-
-// MARK: - Destination Picker Sheet (`Add to Note…` or `Add to Document…`)
-
-private struct MobileBarcodeDestinationPickerSheet: View {
-    @Bindable var store: MobileWorkspaceStore
-    let destination: MobileBarcodeStudioSheet.DestinationPickerKind
-    var onCompleted: (String) -> Void
-
-    @Environment(\.dismiss) private var dismiss
-    @State private var searchText: String = ""
-
-    var body: some View {
-        NavigationStack {
-            switch destination {
-            case .note(let title, let payload, let notes, let symbology):
-                noteDestinationList(title: title, payload: payload, notes: notes, symbology: symbology)
-                    .navigationTitle("Add to Note")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .scrollDismissesKeyboard(.interactively)
-                    .curioDismissKeyboardOnTapOutside()
-                    .searchable(text: $searchText, prompt: "Search notes…")
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("Cancel") { dismiss() }
-                        }
-                    }
-
-            case .document(let title, let payload, let notes, let symbology):
-                documentDestinationList(title: title, payload: payload, notes: notes, symbology: symbology)
-                    .navigationTitle("Add to Document")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .scrollDismissesKeyboard(.interactively)
-                    .curioDismissKeyboardOnTapOutside()
-                    .searchable(text: $searchText, prompt: "Search documents…")
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("Cancel") { dismiss() }
-                        }
-                    }
-            }
-        }
-    }
-
-    private func noteDestinationList(title: String, payload: String, notes: String, symbology: BarcodeSymbologyKind) -> some View {
-        let unlockedNoteCols = store.coreStore.allNoteContainers.filter { store.coreStore.isCollectionUnlocked($0) }
-        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let existingNotes: [(doc: DocumentRecord, col: CollectionSchema, noteTitle: String)] = unlockedNoteCols.flatMap { col in
-            store.documents(in: col.id).compactMap { doc in
-                let t = store.coreStore.readNotePayload(for: doc).title
-                guard q.isEmpty || t.lowercased().contains(q) || col.name.lowercased().contains(q) else { return nil }
-                return (doc, col, t)
-            }
-        }
-
-        return List {
-            Section("Create New Note") {
-                Button {
-                    let qn = try? store.coreStore.ensureQuickNotesInitialized(scheduleSync: false)
-                    let embed = CurioNoteMarkdownEngine.makeBarcodeEmbedToken(payload: payload, symbology: symbology)
-                    let body = notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                        ? embed
-                        : "\(embed)\n\n\(notes)"
-                    let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                        ? SavedBarcodeItem.suggestedTitle(for: payload, symbology: symbology)
-                        : title
-                    if (try? store.coreStore.createNote(in: qn?.id, title: cleanTitle, bodyMarkdown: body)) != nil {
-                        UINotificationFeedbackGenerator().notificationOccurred(.success)
-                        onCompleted("Saved as new Quick Note")
-                        dismiss()
-                    }
-                } label: {
-                    HStack(spacing: 12) {
-                        CurioMobileBadgeIcon(systemName: "square.and.pencil", colorHex: "#FF9500")
-                        Text("New Quick Note")
-                            .foregroundStyle(.primary)
-                    }
-                }
-
-                ForEach(store.userNotebooks.filter { store.coreStore.isCollectionUnlocked($0) }) { nb in
-                    Button {
-                        let embed = CurioNoteMarkdownEngine.makeBarcodeEmbedToken(payload: payload, symbology: symbology)
-                        let body = notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                            ? embed
-                            : "\(embed)\n\n\(notes)"
-                        let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                            ? SavedBarcodeItem.suggestedTitle(for: payload, symbology: symbology)
-                            : title
-                        if (try? store.coreStore.createNote(in: nb.id, title: cleanTitle, bodyMarkdown: body)) != nil {
-                            UINotificationFeedbackGenerator().notificationOccurred(.success)
-                            onCompleted("Created note in \(nb.name)")
-                            dismiss()
-                        }
-                    } label: {
-                        HStack(spacing: 12) {
-                            CurioMobileBadgeIcon(systemName: nb.iconName, colorHex: nb.accentHex)
-                            Text("New Note in \(nb.name)")
-                                .foregroundStyle(.primary)
-                        }
-                    }
-                }
-            }
-
-            if !existingNotes.isEmpty {
-                Section("Append to Existing Note") {
-                    ForEach(existingNotes, id: \.doc.id) { item in
-                        Button {
-                            if (try? store.coreStore.appendBarcodeAndNotesToNote(
-                                noteID: item.doc.id,
-                                title: title,
-                                payload: payload,
-                                notesMarkdown: notes,
-                                symbology: symbology
-                            )) != nil {
-                                UINotificationFeedbackGenerator().notificationOccurred(.success)
-                                onCompleted("Added to \"\(item.noteTitle)\"")
-                                dismiss()
-                            }
-                        } label: {
-                            HStack(spacing: 12) {
-                                CurioMobileBadgeIcon(systemName: "note.text", colorHex: item.col.accentHex)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(item.noteTitle)
-                                        .foregroundStyle(.primary)
-                                    Text(item.col.name)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private func documentDestinationList(title: String, payload: String, notes: String, symbology: BarcodeSymbologyKind) -> some View {
-        let unlockedCols = store.collections.filter { $0.containerKind == .collection && store.coreStore.isCollectionUnlocked($0) }
-        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let docs: [(doc: DocumentRecord, col: CollectionSchema, docTitle: String)] = store.orderedDocumentIDs.prefix(80).compactMap { id in
-            guard let d = store.documentsByID[id],
-                  let col = unlockedCols.first(where: { $0.id == d.collectionID }) else { return nil }
-            let t = d.primaryTitle(fields: store.fields(for: col.id))
-            guard q.isEmpty || t.lowercased().contains(q) || col.name.lowercased().contains(q) else { return nil }
-            return (d, col, t)
-        }
-
-        return List {
-            if !unlockedCols.isEmpty {
-                Section("Create New Document") {
-                    ForEach(unlockedCols) { col in
-                        Button {
-                            let fields = store.fields(for: col.id)
-                            var values: [UUID: FieldValue] = [:]
-                            let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                                ? SavedBarcodeItem.suggestedTitle(for: payload, symbology: symbology)
-                                : title
-                            if let titleField = fields.first(where: \.isPrimaryTitle) ?? fields.first(where: { $0.kind == .text }) {
-                                values[titleField.id] = .text(cleanTitle)
-                            }
-                            let created = try? store.coreStore.upsertDocument(
-                                DocumentRecord(collectionID: col.id, values: values),
-                                editedFieldIDs: Set(values.keys)
-                            )
-                            if let created {
-                                _ = try? store.coreStore.applyBarcodeToDocument(
-                                    documentID: created.id,
-                                    payload: payload,
-                                    symbology: symbology,
-                                    additionalNoteText: notes
-                                )
-                                UINotificationFeedbackGenerator().notificationOccurred(.success)
-                                onCompleted("Created document in \(col.name)")
-                                dismiss()
-                            }
-                        } label: {
-                            HStack(spacing: 12) {
-                                CurioMobileBadgeIcon(systemName: col.iconName, colorHex: col.accentHex)
-                                Text("New Document in \(col.name)")
-                                    .foregroundStyle(.primary)
-                            }
-                        }
-                    }
-                }
-            }
-
-            if !docs.isEmpty {
-                Section("Attach to Existing Document") {
-                    ForEach(docs, id: \.doc.id) { item in
-                        Button {
-                            if (try? store.coreStore.applyBarcodeToDocument(
-                                documentID: item.doc.id,
-                                payload: payload,
-                                symbology: symbology,
-                                additionalNoteText: notes
-                            )) != nil {
-                                UINotificationFeedbackGenerator().notificationOccurred(.success)
-                                onCompleted("Saved barcode to \"\(item.docTitle)\"")
-                                dismiss()
-                            }
-                        } label: {
-                            HStack(spacing: 12) {
-                                CurioMobileBadgeIcon(systemName: item.col.iconName, colorHex: item.col.accentHex)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(item.docTitle)
-                                        .foregroundStyle(.primary)
-                                    Text(item.col.name)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                    }
                 }
             }
         }

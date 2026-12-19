@@ -1804,7 +1804,7 @@ public struct DocumentDetailColumnView: View {
                     .font(.system(size: 14.5, weight: .medium))
                     .foregroundStyle(.tertiary)
             } else {
-                CurioBarcodePreviewCard(
+                CurioDocumentBarcodeFieldCard(
                     payload: rawBarcode,
                     symbology: field.configuration.barcodeSymbology,
                     displaySize: field.configuration.barcodeDisplaySize,
@@ -2196,7 +2196,7 @@ public struct DocumentDetailColumnView: View {
                         .font(.system(size: 13.5, weight: .medium))
                         .foregroundStyle(.tertiary)
                 } else {
-                    CurioBarcodePreviewCard(
+                    CurioDocumentBarcodeFieldCard(
                         payload: rawBarcode,
                         symbology: field.configuration.barcodeSymbology,
                         displaySize: .compact

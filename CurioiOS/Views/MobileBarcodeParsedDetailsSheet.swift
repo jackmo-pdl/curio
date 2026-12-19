@@ -382,3 +382,388 @@ struct MobileBarcodeParsedDetailsSheet: View {
         }
     }
 }
+
+// MARK: - Two-Step Barcode Destination Picker (`Save to Note` -> New / Existing Note, `Save to Document` -> Collection -> Document)
+
+enum MobileBarcodeDestinationKind: Identifiable {
+    case note(title: String, payload: String, notes: String, symbology: BarcodeSymbologyKind)
+    case document(title: String, payload: String, notes: String, symbology: BarcodeSymbologyKind)
+
+    var id: String {
+        switch self {
+        case .note(_, let p, _, _): return "note-\(p)"
+        case .document(_, let p, _, _): return "doc-\(p)"
+        }
+    }
+}
+
+struct MobileBarcodeDestinationPickerSheet: View {
+    @Bindable var store: MobileWorkspaceStore
+    let destination: MobileBarcodeDestinationKind
+    var onCompleted: (String) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            switch destination {
+            case .note(let title, let payload, let notes, let symbology):
+                noteModeRootList(title: title, payload: payload, notes: notes, symbology: symbology)
+                    .navigationTitle("Save to Note")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Cancel") { dismiss() }
+                        }
+                    }
+
+            case .document(let title, let payload, let notes, let symbology):
+                collectionSelectionList(title: title, payload: payload, notes: notes, symbology: symbology)
+                    .navigationTitle("Select Collection")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Cancel") { dismiss() }
+                        }
+                    }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func noteModeRootList(
+        title: String,
+        payload: String,
+        notes: String,
+        symbology: BarcodeSymbologyKind
+    ) -> some View {
+        let unlockedNotebooks = store.userNotebooks.filter { store.coreStore.isCollectionUnlocked($0) }
+        let unlockedNoteCols = store.coreStore.allNoteContainers.filter { store.coreStore.isCollectionUnlocked($0) }
+        let totalExistingNotes = unlockedNoteCols.reduce(0) { acc, col in
+            acc + store.documents(in: col.id).filter { !store.coreStore.isNoteCompletelyEmpty($0.id) }.count
+        }
+
+        return List {
+            Section {
+                Button {
+                    saveBarcodeToNewNote(
+                        containerID: nil,
+                        containerLabel: "Quick Notes",
+                        title: title,
+                        payload: payload,
+                        notes: notes,
+                        symbology: symbology
+                    )
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "square.and.pencil")
+                            .font(.body.weight(.medium))
+                            .foregroundStyle(.primary)
+                            .frame(width: 24)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("New Note")
+                                .font(.body)
+                                .foregroundStyle(.primary)
+                            Text("Creates a new note in Quick Notes with the barcode image")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+
+                ForEach(unlockedNotebooks) { nb in
+                    Button {
+                        saveBarcodeToNewNote(
+                            containerID: nb.id,
+                            containerLabel: nb.name,
+                            title: title,
+                            payload: payload,
+                            notes: notes,
+                            symbology: symbology
+                        )
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: nb.iconName)
+                                .font(.body.weight(.medium))
+                                .foregroundStyle(.primary)
+                                .frame(width: 24)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("New Note in \(nb.name)")
+                                    .font(.body)
+                                    .foregroundStyle(.primary)
+                                Text("Creates a new note with the barcode image")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+            }
+
+            Section {
+                NavigationLink {
+                    MobileBarcodeExistingNoteListScreen(
+                        store: store,
+                        title: title,
+                        payload: payload,
+                        notes: notes,
+                        symbology: symbology,
+                        onCompleted: { msg in
+                            onCompleted(msg)
+                            dismiss()
+                        }
+                    )
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "note.text")
+                            .font(.body.weight(.medium))
+                            .foregroundStyle(.primary)
+                            .frame(width: 24)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Existing Note")
+                                .font(.body)
+                                .foregroundStyle(.primary)
+                            Text(totalExistingNotes == 0 ? "No existing notes yet" : "Choose from \(totalExistingNotes) \(totalExistingNotes == 1 ? "note" : "notes")")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+                .disabled(totalExistingNotes == 0)
+            }
+        }
+        .listStyle(.insetGrouped)
+    }
+
+    private func saveBarcodeToNewNote(
+        containerID: UUID?,
+        containerLabel: String,
+        title: String,
+        payload: String,
+        notes: String,
+        symbology: BarcodeSymbologyKind
+    ) {
+        if (try? store.coreStore.createNoteWithBarcode(
+            in: containerID,
+            title: title,
+            payload: payload,
+            notesMarkdown: notes,
+            symbology: symbology
+        )) != nil {
+            store.privacyRefreshRevision &+= 1
+            store.scheduleWidgetSnapshotRefresh()
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            onCompleted("Saved barcode to \(containerLabel)")
+            dismiss()
+        }
+    }
+
+    private func collectionSelectionList(
+        title: String,
+        payload: String,
+        notes: String,
+        symbology: BarcodeSymbologyKind
+    ) -> some View {
+        let unlockedCols = store.collections.filter {
+            $0.containerKind == .collection && store.coreStore.isCollectionUnlocked($0)
+        }
+
+        return List {
+            if unlockedCols.isEmpty {
+                ContentUnavailableView(
+                    "No Unlocked Collections",
+                    systemImage: "folder",
+                    description: Text("Create or unlock a collection first to save this barcode to a document.")
+                )
+            } else {
+                Section {
+                    ForEach(unlockedCols) { col in
+                        let docCount = store.documents(in: col.id).count
+                        NavigationLink {
+                            MobileBarcodeCollectionDocumentListScreen(
+                                store: store,
+                                collection: col,
+                                title: title,
+                                payload: payload,
+                                notes: notes,
+                                symbology: symbology,
+                                onCompleted: { msg in
+                                    onCompleted(msg)
+                                    dismiss()
+                                }
+                            )
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: col.iconName)
+                                    .font(.body.weight(.medium))
+                                    .foregroundStyle(.primary)
+                                    .frame(width: 24)
+                                Text(col.name)
+                                    .font(.body)
+                                    .foregroundStyle(.primary)
+                                Spacer()
+                                Text("\(docCount)")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                    .monospacedDigit()
+                            }
+                            .padding(.vertical, 2)
+                        }
+                    }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+    }
+}
+
+private struct MobileBarcodeExistingNoteListScreen: View {
+    @Bindable var store: MobileWorkspaceStore
+    let title: String
+    let payload: String
+    let notes: String
+    let symbology: BarcodeSymbologyKind
+    var onCompleted: (String) -> Void
+
+    @State private var searchText: String = ""
+
+    var body: some View {
+        let unlockedNoteCols = store.coreStore.allNoteContainers.filter { store.coreStore.isCollectionUnlocked($0) }
+        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let items: [(doc: DocumentRecord, col: CollectionSchema, noteTitle: String)] = unlockedNoteCols
+            .flatMap { col in
+                store.documents(in: col.id).compactMap { doc -> (DocumentRecord, CollectionSchema, String)? in
+                    guard !store.coreStore.isNoteCompletelyEmpty(doc.id) else { return nil }
+                    let t = store.coreStore.readNotePayload(for: doc).title
+                    guard q.isEmpty || t.lowercased().contains(q) || col.name.lowercased().contains(q) else { return nil }
+                    return (doc, col, t)
+                }
+            }
+            .sorted { $0.0.updatedAt > $1.0.updatedAt }
+
+        List {
+            ForEach(items, id: \.doc.id) { item in
+                Button {
+                    if (try? store.coreStore.appendBarcodeAndNotesToNote(
+                        noteID: item.doc.id,
+                        title: title,
+                        payload: payload,
+                        notesMarkdown: notes,
+                        symbology: symbology
+                    )) != nil {
+                        store.privacyRefreshRevision &+= 1
+                        store.scheduleWidgetSnapshotRefresh()
+                        UINotificationFeedbackGenerator().notificationOccurred(.success)
+                        onCompleted("Added barcode to “\(item.noteTitle)”")
+                    }
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "note.text")
+                            .foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.noteTitle)
+                                .font(.body)
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                            Text(item.col.name)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .searchable(text: $searchText, prompt: "Search notes…")
+        .navigationTitle("Select Note")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct MobileBarcodeCollectionDocumentListScreen: View {
+    @Bindable var store: MobileWorkspaceStore
+    let collection: CollectionSchema
+    let title: String
+    let payload: String
+    let notes: String
+    let symbology: BarcodeSymbologyKind
+    var onCompleted: (String) -> Void
+
+    @State private var searchText: String = ""
+
+    var body: some View {
+        let fields = store.fields(for: collection.id)
+        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let docs: [(doc: DocumentRecord, docTitle: String)] = store.documents(in: collection.id).compactMap { doc in
+            let t = doc.primaryTitle(fields: fields)
+            guard q.isEmpty || t.lowercased().contains(q) || doc.shortID.lowercased().contains(q) else { return nil }
+            return (doc, t)
+        }
+
+        List {
+            if !docs.isEmpty {
+                Section {
+                    ForEach(docs, id: \.doc.id) { item in
+                        Button {
+                            if (try? store.coreStore.applyBarcodeToDocument(
+                                documentID: item.doc.id,
+                                payload: payload,
+                                symbology: symbology,
+                                additionalNoteText: notes
+                            )) != nil {
+                                store.privacyRefreshRevision &+= 1
+                                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                                onCompleted("Saved barcode to “\(item.docTitle)”")
+                            }
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "doc.text")
+                                    .foregroundStyle(.secondary)
+                                Text(item.docTitle)
+                                    .font(.body)
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(1)
+                            }
+                        }
+                    }
+                }
+            }
+
+            Section {
+                Button {
+                    var values: [UUID: FieldValue] = [:]
+                    let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        ? SavedBarcodeItem.suggestedTitle(for: payload, symbology: symbology)
+                        : title
+                    if let titleField = fields.first(where: \.isPrimaryTitle) ?? fields.first(where: { $0.kind == .text }) {
+                        values[titleField.id] = .text(cleanTitle)
+                    }
+                    if let created = try? store.coreStore.upsertDocument(
+                        DocumentRecord(collectionID: collection.id, values: values),
+                        editedFieldIDs: Set(values.keys)
+                    ) {
+                        _ = try? store.coreStore.applyBarcodeToDocument(
+                            documentID: created.id,
+                            payload: payload,
+                            symbology: symbology,
+                            additionalNoteText: notes
+                        )
+                        store.privacyRefreshRevision &+= 1
+                        UINotificationFeedbackGenerator().notificationOccurred(.success)
+                        onCompleted("Saved to new document in \(collection.name)")
+                    }
+                } label: {
+                    Label("New Document in \(collection.name)", systemImage: "plus")
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .searchable(text: $searchText, prompt: "Search \(collection.name)…")
+        .navigationTitle(collection.name)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}

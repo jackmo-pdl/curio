@@ -116,6 +116,8 @@ public final class CurioVaultSessionStore: CurioShortcutsHostStore {
     public private(set) var inverseLinksIndex: [FormulaEvaluationContext.InverseLinkKey: [UUID]] = [:]
 
     public var unlockedCollectionIDs: Set<UUID> = []
+    /// Tracks newly created blank notes that should be auto-discarded if the user exits without adding text or attachments.
+    @ObservationIgnored public var ephemeralNewNoteIDs: Set<UUID> = []
     /// Tracks collections unlocked ephemerally via headless Apple Shortcuts biometric auth (`CURIO-010`).
     @ObservationIgnored public var ephemeralShortcutsUnlockedCollectionIDs: Set<UUID> = []
     @ObservationIgnored internal var ephemeralShortcutsAuthorizedCollectionIDs: Set<UUID> = []
@@ -853,6 +855,21 @@ public final class CurioVaultSessionStore: CurioShortcutsHostStore {
                             sourceDoc.values[fid] = .documentRefs(rem)
                         }
                         docChanged = true
+                    case .group(let items):
+                        let remItems = items.filter { item in
+                            if case .documentRef(let t) = item {
+                                return !deletedIDs.contains(t)
+                            }
+                            return true
+                        }
+                        if remItems.count != items.count {
+                            if remItems.isEmpty {
+                                sourceDoc.values.removeValue(forKey: fid)
+                            } else {
+                                sourceDoc.values[fid] = .group(remItems)
+                            }
+                            docChanged = true
+                        }
                     default:
                         break
                     }
@@ -1063,15 +1080,20 @@ public final class CurioVaultSessionStore: CurioShortcutsHostStore {
     }
 
     public func deleteCollection(_ id: UUID, scheduleSync: Bool = true) throws {
+        activeRemoteImageHydrationTasks.removeValue(forKey: id)?.cancel()
+        activeRemoteImageHydrationCollectionIDs.remove(id)
         try database.deleteCollection(id: id)
         unlockedCollectionIDs.remove(id)
+        ephemeralShortcutsUnlockedCollectionIDs.remove(id)
+        ephemeralShortcutsAuthorizedCollectionIDs.remove(id)
         undoDeletedStack = undoDeletedStack.compactMap { batch in
             let rem = batch.filter { $0.collectionID != id }
             return rem.isEmpty ? nil : rem
         }
-        let docIDsInCol = documentsByID.values.filter { $0.collectionID == id }.map(\.id)
+        let docIDsInCol = Set(documentsByID.values.filter { $0.collectionID == id }.map(\.id))
         if !docIDsInCol.isEmpty {
-            applyIncrementalDocumentDeletesInMemory(deletedIDs: Set(docIDsInCol))
+            ephemeralNewNoteIDs.subtract(docIDsInCol)
+            applyIncrementalDocumentDeletesInMemory(deletedIDs: docIDsInCol)
         }
         collections.removeAll { $0.id == id }
         for idx in collections.indices where collections[idx].parentID == id {
@@ -1081,6 +1103,7 @@ public final class CurioVaultSessionStore: CurioShortcutsHostStore {
         savedViews.removeAll { $0.collectionID == id }
         documentCountByCollection.removeValue(forKey: id)
         invalidateFormulaContextAndBumpRevision()
+        syncShareTargetCatalogToSpool()
         if scheduleSync {
             hostDelegate?.vaultSessionScheduleAutomaticSync()
         }

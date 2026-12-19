@@ -1717,13 +1717,52 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
     }
 
     public func deleteCollection(_ id: UUID) {
+        let wasSelected = (selectedCollectionID == id)
+        let deletedDocIDs = Set(documentsByID.values.filter { $0.collectionID == id }.map(\.id))
+
+        CurioTrackpadSwipeManager.shared.cancelAndCloseAllRows()
+        if editingCollection?.id == id { editingCollection = nil }
+        if editingNotebookSheetTarget?.id == id {
+            editingNotebookSheetTarget = nil
+            showNotebookEditorSheet = false
+        }
+        if documentEditorSession?.collectionID == id { documentEditorSession = nil }
+        if let inlineSession = inlineDocumentEditSession,
+           (inlineSession.collectionID == id || (inlineSession.existingDocumentID.map { deletedDocIDs.contains($0) } ?? false)) {
+            inlineDocumentEditSession = nil
+        }
+        if wasSelected {
+            showSchemaDesignerSheet = false
+            showSummaryConfigSheet = false
+            showChartsSheet = false
+            showNewViewSheet = false
+        }
+        if let svID = selectedSavedViewID,
+           savedViews.first(where: { $0.id == svID })?.collectionID == id {
+            selectedSavedViewID = nil
+        }
+        selectedDocumentIDs.subtract(deletedDocIDs)
+        if selectedDocumentIDs.isEmpty && !wasSelected {
+            isInspectorVisible = false
+            isViewingDocumentFromGallery = false
+        }
+        navigationHistory.removeAll { $0.selectedCollectionID == id }
+        for idx in navigationHistory.indices {
+            navigationHistory[idx].selectedDocumentIDs.subtract(deletedDocIDs)
+        }
+
         do {
             try coreStore.deleteCollection(id)
-            if selectedCollectionID == id {
-                selectedCollectionID = collections.first?.id
-                selectedDocumentIDs = []
-                isInspectorVisible = false
+            invalidateCachedSidebarDocumentSnapshots()
+            if wasSelected {
+                if let fallbackID = rootCollections.first?.id ?? quickNotesCollection?.id {
+                    selectCollection(fallbackID, recordHistory: false)
+                } else {
+                    selectedCollectionID = nil
+                    closeActiveDocument()
+                }
             }
+            scheduleWidgetSnapshotRefresh()
         } catch {
             alertBannerMessage = error.localizedDescription
         }

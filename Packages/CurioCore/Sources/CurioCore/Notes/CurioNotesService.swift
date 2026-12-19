@@ -159,17 +159,48 @@ public struct CurioNoteDocumentMention: Hashable, Sendable, Identifiable {
     }
 }
 
+public enum CurioNoteBarcodeDisplayMode: String, Codable, CaseIterable, Hashable, Sendable, Identifiable {
+    case imageOnly = "image"
+    case dataOnly = "data"
+    case imageAndData = "both"
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .imageOnly: return "Image Only"
+        case .dataOnly: return "Data Only"
+        case .imageAndData: return "Image & Data"
+        }
+    }
+
+    public var symbolName: String {
+        switch self {
+        case .imageOnly: return "barcode"
+        case .dataOnly: return "text.alignleft"
+        case .imageAndData: return "rectangle.and.text.magnifyingglass"
+        }
+    }
+}
+
 public struct CurioNoteEmbeddedBarcode: Hashable, Sendable, Identifiable {
     public let id: String
     public let rawToken: String
     public let payload: String
     public let symbology: BarcodeSymbologyKind
+    public let displayMode: CurioNoteBarcodeDisplayMode
 
-    public init(rawToken: String, payload: String, symbology: BarcodeSymbologyKind) {
-        self.id = "\(symbology.rawValue)|\(payload)"
+    public init(
+        rawToken: String,
+        payload: String,
+        symbology: BarcodeSymbologyKind,
+        displayMode: CurioNoteBarcodeDisplayMode = .imageOnly
+    ) {
+        self.id = "\(symbology.rawValue)|\(displayMode.rawValue)|\(payload)"
         self.rawToken = rawToken
         self.payload = payload
         self.symbology = symbology
+        self.displayMode = displayMode
     }
 }
 
@@ -305,20 +336,27 @@ public enum CurioNoteMarkdownEngine {
         return "[[\(safeTitle)]]"
     }
 
-    public static func makeBarcodeEmbedToken(payload: String, symbology: BarcodeSymbologyKind) -> String {
+    public static func makeBarcodeEmbedToken(
+        payload: String,
+        symbology: BarcodeSymbologyKind,
+        displayMode: CurioNoteBarcodeDisplayMode = .imageOnly
+    ) -> String {
         let cleaned = payload
             .replacingOccurrences(of: "\n", with: " ")
             .replacingOccurrences(of: "]]", with: "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let resolved = symbology == .auto ? BarcodeEngine.inferSymbology(for: cleaned) : symbology
-        return "[[barcode:\(resolved.rawValue)|\(cleaned)]]"
+        if displayMode == .imageOnly {
+            return "[[barcode:\(resolved.rawValue)|\(cleaned)]]"
+        }
+        return "[[barcode:\(resolved.rawValue):\(displayMode.rawValue)|\(cleaned)]]"
     }
 
     public static func extractEmbeddedBarcodes(from markdown: String) -> [CurioNoteEmbeddedBarcode] {
         var found: [CurioNoteEmbeddedBarcode] = []
         var seen = Set<String>()
 
-        // 1. Structured `[[barcode:<symbology>|<payload>]]` embed tokens
+        // 1. Structured `[[barcode:<symbology>|<payload>]]` or `[[barcode:<symbology>:<mode>|<payload>]]` embed tokens
         var cursor = markdown.startIndex
         while let openRange = markdown.range(of: "[[barcode:", range: cursor..<markdown.endIndex),
               let closeRange = markdown.range(of: "]]", range: openRange.upperBound..<markdown.endIndex) {
@@ -326,11 +364,16 @@ public enum CurioNoteMarkdownEngine {
             let fullToken = String(markdown[openRange.lowerBound..<closeRange.upperBound])
             let parts = inner.split(separator: "|", maxSplits: 1).map(String.init)
             if parts.count == 2 {
-                let symRaw = parts[0].trimmingCharacters(in: .whitespacesAndNewlines)
+                let specParts = parts[0].split(separator: ":", maxSplits: 1).map {
+                    String($0).trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+                let symRaw = specParts.first ?? ""
+                let modeRaw = specParts.count > 1 ? specParts[1].lowercased() : ""
+                let mode = CurioNoteBarcodeDisplayMode(rawValue: modeRaw) ?? .imageOnly
                 let code = parts[1].trimmingCharacters(in: .whitespacesAndNewlines)
                 if !code.isEmpty {
                     let sym = BarcodeSymbologyKind(rawValue: symRaw) ?? BarcodeEngine.inferSymbology(for: code)
-                    let item = CurioNoteEmbeddedBarcode(rawToken: fullToken, payload: code, symbology: sym)
+                    let item = CurioNoteEmbeddedBarcode(rawToken: fullToken, payload: code, symbology: sym, displayMode: mode)
                     if seen.insert(item.id).inserted {
                         found.append(item)
                     }
@@ -457,6 +500,102 @@ public enum CurioNoteMarkdownEngine {
             .components(separatedBy: .whitespacesAndNewlines)
             .filter { !$0.isEmpty }
             .count
+    }
+}
+
+// MARK: - 2A. Apple Notes Automatic Title Derivation Engine
+
+public enum CurioNoteTitleEngine {
+    public static let defaultBlankTitle = "New Note"
+
+    public static func isPlaceholderTitle(_ raw: String) -> Bool {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty
+            || trimmed == defaultBlankTitle
+            || trimmed == "Untitled Note"
+    }
+
+    /// Derives an Apple Notes–style title from the first non-empty display line (or first few words when a single paragraph is long).
+    /// Returns `""` when the note body contains no visible text yet.
+    public static func deriveTitle(
+        fromBodyMarkdown markdown: String,
+        maxCharacters: Int = 64,
+        maxWords: Int = 10
+    ) -> String {
+        let firstDisplayLine = CurioNoteMarkdownEngine
+            .cleanListDisplayPreview(from: markdown, maxLines: 1)
+            .components(separatedBy: .newlines)
+            .first?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !firstDisplayLine.isEmpty else { return "" }
+
+        let words = firstDisplayLine
+            .split(whereSeparator: \.isWhitespace)
+            .map(String.init)
+        guard !words.isEmpty else { return "" }
+
+        let normalizedFull = words.joined(separator: " ")
+        if words.count <= maxWords && normalizedFull.count <= maxCharacters {
+            return normalizedFull
+        }
+
+        var chosen: [String] = []
+        var totalLength = 0
+        for word in words.prefix(maxWords) {
+            if chosen.isEmpty {
+                if word.count > maxCharacters {
+                    return String(word.prefix(maxCharacters))
+                }
+                chosen.append(word)
+                totalLength = word.count
+            } else {
+                let candidateLength = totalLength + 1 + word.count
+                if candidateLength > maxCharacters {
+                    break
+                }
+                chosen.append(word)
+                totalLength = candidateLength
+            }
+        }
+
+        var clamped = chosen.joined(separator: " ")
+        while let last = clamped.last, [",", ";", ":", "—", "-"].contains(String(last)) {
+            clamped.removeLast()
+            clamped = clamped.trimmingCharacters(in: .whitespaces)
+        }
+        return clamped
+    }
+
+    /// Returns `true` when `storedTitle` has not been manually customized away from the note's default or auto-derived title.
+    public static func isTitleAutoDerived(storedTitle: String, bodyMarkdown: String) -> Bool {
+        let cleanStored = storedTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        let derived = deriveTitle(fromBodyMarkdown: bodyMarkdown)
+        if derived.isEmpty {
+            return isPlaceholderTitle(cleanStored)
+        }
+        return cleanStored.isEmpty || cleanStored == derived
+    }
+
+    /// Resolves the persisted title string for storage (`"New Note"` until text is written, derived first line/words unless manually changed).
+    public static func resolvedStoredTitle(
+        explicitTitle: String?,
+        bodyMarkdown: String,
+        isManuallyCustomized: Bool? = nil
+    ) -> String {
+        let derived = deriveTitle(fromBodyMarkdown: bodyMarkdown)
+        let cleanExplicit = explicitTitle?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+
+        if let isManuallyCustomized {
+            if isManuallyCustomized && !cleanExplicit.isEmpty {
+                return cleanExplicit
+            }
+            return derived.isEmpty ? defaultBlankTitle : derived
+        }
+
+        if !cleanExplicit.isEmpty && !isPlaceholderTitle(cleanExplicit) {
+            return cleanExplicit
+        }
+        return derived.isEmpty ? defaultBlankTitle : derived
     }
 }
 
@@ -645,7 +784,11 @@ public struct CurioNoteCanvasBlock: Identifiable, Hashable, Sendable {
         case textBlock(String)
         case quoteBlock(String)
         case codeBlock(language: String, code: String)
-        case barcode(symbology: BarcodeSymbologyKind, payload: String)
+        case barcode(
+            symbology: BarcodeSymbologyKind,
+            payload: String,
+            displayMode: CurioNoteBarcodeDisplayMode = .imageOnly
+        )
     }
 
     public var id: UUID
@@ -773,14 +916,22 @@ public enum CurioNoteBlockEngine {
                 continue
             }
 
-            // 5. Standalone Barcode Embed Line (`[[barcode:sym|payload]]`)
+            // 5. Standalone Barcode Embed Line (`[[barcode:sym|payload]]` or `[[barcode:sym:mode|payload]]`)
             if trimmed.hasPrefix("[[barcode:") && trimmed.hasSuffix("]]"),
                let bc = CurioNoteMarkdownEngine.extractEmbeddedBarcodes(from: trimmed).first {
                 if paraLines.last?.trimmingCharacters(in: .whitespaces).isEmpty == true {
                     paraLines.removeLast()
                 }
                 flushParagraph()
-                blocks.append(CurioNoteCanvasBlock(kind: .barcode(symbology: bc.symbology, payload: bc.payload)))
+                blocks.append(
+                    CurioNoteCanvasBlock(
+                        kind: .barcode(
+                            symbology: bc.symbology,
+                            payload: bc.payload,
+                            displayMode: bc.displayMode
+                        )
+                    )
+                )
                 i += 1
                 if i < lines.count && lines[i].trimmingCharacters(in: .whitespaces).isEmpty {
                     i += 1
@@ -820,8 +971,14 @@ public enum CurioNoteBlockEngine {
                 chunks.append(prefixed)
             case .codeBlock(let lang, let code):
                 chunks.append("```\(lang)\n\(code)\n```")
-            case .barcode(let sym, let payload):
-                chunks.append(CurioNoteMarkdownEngine.makeBarcodeEmbedToken(payload: payload, symbology: sym))
+            case .barcode(let sym, let payload, let displayMode):
+                chunks.append(
+                    CurioNoteMarkdownEngine.makeBarcodeEmbedToken(
+                        payload: payload,
+                        symbology: sym,
+                        displayMode: displayMode
+                    )
+                )
             }
         }
         return chunks.joined(separator: "\n\n")
@@ -1028,7 +1185,7 @@ extension CurioVaultSessionStore {
     @discardableResult
     public func createNote(
         in notebookOrInboxID: UUID? = nil,
-        title: String = "Untitled Note",
+        title: String = "",
         bodyMarkdown: String = "",
         tags: [String] = [],
         explicitLinkedDocumentIDs: [UUID] = [],
@@ -1060,9 +1217,12 @@ extension CurioVaultSessionStore {
             mergedLinkIDs.append(id)
         }
 
-        let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let finalTitle = CurioNoteTitleEngine.resolvedStoredTitle(
+            explicitTitle: title,
+            bodyMarkdown: bodyMarkdown
+        )
         var values: [UUID: FieldValue] = [
-            nf.titleFieldID: .text(cleanTitle.isEmpty ? "Untitled Note" : cleanTitle),
+            nf.titleFieldID: .text(finalTitle),
             nf.bodyFieldID: .text(bodyMarkdown)
         ]
         if let tagsID = nf.tagsFieldID, !tags.isEmpty {
@@ -1087,6 +1247,7 @@ extension CurioVaultSessionStore {
         bodyMarkdown: String? = nil,
         tags: [String]? = nil,
         additionalLinkedDocumentIDs: [UUID] = [],
+        isTitleManuallyCustomized: Bool? = nil,
         scheduleSync: Bool = true
     ) throws -> DocumentRecord? {
         guard var doc = documentsByID[noteID],
@@ -1094,22 +1255,59 @@ extension CurioVaultSessionStore {
             return nil
         }
 
-        var edited = Set<UUID>()
-        if let title {
-            let cleaned = title.trimmingCharacters(in: .whitespacesAndNewlines)
-            doc.values[nf.titleFieldID] = .text(cleaned.isEmpty ? "Untitled Note" : cleaned)
-            edited.insert(nf.titleFieldID)
-        }
+        let previousTitle: String = {
+            if case .text(let s) = doc.values[nf.titleFieldID] { return s }
+            return ""
+        }()
+        let previousBody: String = {
+            if case .text(let s) = doc.values[nf.bodyFieldID] { return s }
+            return ""
+        }()
+        let wasAutoDerived = CurioNoteTitleEngine.isTitleAutoDerived(
+            storedTitle: previousTitle,
+            bodyMarkdown: previousBody
+        )
 
+        var edited = Set<UUID>()
         let effectiveBody: String
         if let bodyMarkdown {
             doc.values[nf.bodyFieldID] = .text(bodyMarkdown)
             edited.insert(nf.bodyFieldID)
             effectiveBody = bodyMarkdown
-        } else if case .text(let existingBody) = doc.values[nf.bodyFieldID] {
-            effectiveBody = existingBody
         } else {
-            effectiveBody = ""
+            effectiveBody = previousBody
+        }
+
+        if let title {
+            let cleaned = title.trimmingCharacters(in: .whitespacesAndNewlines)
+            let resolvedTitle: String
+            if let isTitleManuallyCustomized {
+                resolvedTitle = CurioNoteTitleEngine.resolvedStoredTitle(
+                    explicitTitle: cleaned,
+                    bodyMarkdown: effectiveBody,
+                    isManuallyCustomized: isTitleManuallyCustomized
+                )
+            } else if cleaned.isEmpty || (CurioNoteTitleEngine.isPlaceholderTitle(cleaned) && wasAutoDerived) {
+                resolvedTitle = CurioNoteTitleEngine.resolvedStoredTitle(
+                    explicitTitle: nil,
+                    bodyMarkdown: effectiveBody,
+                    isManuallyCustomized: false
+                )
+            } else {
+                resolvedTitle = cleaned
+            }
+            doc.values[nf.titleFieldID] = .text(resolvedTitle)
+            edited.insert(nf.titleFieldID)
+        } else if bodyMarkdown != nil && wasAutoDerived {
+            let resolvedTitle = CurioNoteTitleEngine.resolvedStoredTitle(
+                explicitTitle: nil,
+                bodyMarkdown: effectiveBody,
+                isManuallyCustomized: false
+            )
+            if resolvedTitle != previousTitle {
+                doc.values[nf.titleFieldID] = .text(resolvedTitle)
+                edited.insert(nf.titleFieldID)
+            }
         }
 
         if let tags, let tagsID = nf.tagsFieldID {
@@ -1164,6 +1362,47 @@ extension CurioVaultSessionStore {
             return []
         }()
         return (title, body, tags, links)
+    }
+
+    /// Returns `true` when a note has no custom title, no body text, no attached images, no cover banner, and no tags.
+    public func isNoteCompletelyEmpty(_ noteID: UUID) -> Bool {
+        guard let doc = documentsByID[noteID],
+              let col = collections.first(where: { $0.id == doc.collectionID }),
+              col.containerKind.isNoteContainer else {
+            return false
+        }
+        guard doc.coverBanner == nil, noteAttachedImages(for: doc).isEmpty else {
+            return false
+        }
+        let payload = readNotePayload(for: doc)
+        guard payload.tags.isEmpty else {
+            return false
+        }
+        let hasBodyText = !payload.bodyMarkdown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if hasBodyText {
+            return false
+        }
+        return CurioNoteTitleEngine.isPlaceholderTitle(payload.title)
+    }
+
+    public func registerEphemeralNewNote(_ noteID: UUID) {
+        if isNoteCompletelyEmpty(noteID) {
+            ephemeralNewNoteIDs.insert(noteID)
+        }
+    }
+
+    /// Auto-deletes a newly created blank note when the user exits it without writing text, setting a custom title, or adding tags/images.
+    @discardableResult
+    public func discardEphemeralNoteIfEmpty(
+        _ noteID: UUID,
+        scheduleSync: Bool = true
+    ) -> Bool {
+        guard ephemeralNewNoteIDs.contains(noteID) else { return false }
+        ephemeralNewNoteIDs.remove(noteID)
+        guard isNoteCompletelyEmpty(noteID) else { return false }
+        try? deleteDocuments(ids: [noteID], recordUndo: false, scheduleSync: scheduleSync)
+        syncShareTargetCatalogToSpool()
+        return true
     }
 
     public func resolveNoteMentions(in markdown: String) -> [CurioNoteDocumentMention] {
@@ -1563,12 +1802,51 @@ extension CurioVaultSessionStore {
     }
 
     @discardableResult
+    public func createNoteWithBarcode(
+        in containerID: UUID? = nil,
+        title: String = "",
+        payload: String,
+        notesMarkdown: String = "",
+        symbology: BarcodeSymbologyKind = .auto,
+        displayMode: CurioNoteBarcodeDisplayMode = .imageOnly,
+        scheduleSync: Bool = true
+    ) throws -> DocumentRecord {
+        let resolvedSym = symbology == .auto ? BarcodeEngine.inferSymbology(for: payload) : symbology
+        let embedToken = CurioNoteMarkdownEngine.makeBarcodeEmbedToken(
+            payload: payload,
+            symbology: resolvedSym,
+            displayMode: displayMode
+        )
+        let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedNotes = notesMarkdown.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        var sections: [String] = [embedToken]
+        if !trimmedNotes.isEmpty {
+            sections.append(trimmedNotes)
+        }
+        let body = sections.joined(separator: "\n\n")
+        let effectiveTitle: String = {
+            if !trimmedTitle.isEmpty { return trimmedTitle }
+            let derived = CurioNoteTitleEngine.deriveTitle(fromBodyMarkdown: trimmedNotes)
+            return derived.isEmpty ? SavedBarcodeItem.suggestedTitle(for: payload, symbology: resolvedSym) : derived
+        }()
+
+        return try createNote(
+            in: containerID,
+            title: effectiveTitle,
+            bodyMarkdown: body,
+            scheduleSync: scheduleSync
+        )
+    }
+
+    @discardableResult
     public func appendBarcodeAndNotesToNote(
         noteID: UUID,
         title: String,
         payload: String,
         notesMarkdown: String = "",
         symbology: BarcodeSymbologyKind = .auto,
+        displayMode: CurioNoteBarcodeDisplayMode = .imageOnly,
         scheduleSync: Bool = true
     ) throws -> DocumentRecord {
         guard let existingDoc = documentsByID[noteID] else {
@@ -1576,15 +1854,14 @@ extension CurioVaultSessionStore {
         }
         let current = readNotePayload(for: existingDoc)
         let resolvedSym = symbology == .auto ? BarcodeEngine.inferSymbology(for: payload) : symbology
-        let embedToken = CurioNoteMarkdownEngine.makeBarcodeEmbedToken(payload: payload, symbology: resolvedSym)
-        let trimmedHeading = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let embedToken = CurioNoteMarkdownEngine.makeBarcodeEmbedToken(
+            payload: payload,
+            symbology: resolvedSym,
+            displayMode: displayMode
+        )
         let trimmedNotes = notesMarkdown.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        var sectionLines: [String] = []
-        if !trimmedHeading.isEmpty && trimmedHeading != payload.trimmingCharacters(in: .whitespacesAndNewlines) {
-            sectionLines.append("## \(trimmedHeading)")
-        }
-        sectionLines.append(embedToken)
+        var sectionLines: [String] = [embedToken]
         if !trimmedNotes.isEmpty && trimmedNotes != payload.trimmingCharacters(in: .whitespacesAndNewlines) {
             sectionLines.append(trimmedNotes)
         }
@@ -1617,15 +1894,10 @@ extension CurioVaultSessionStore {
         var colFields = fieldsByCollection[doc.collectionID] ?? []
         var editedFieldIDs = Set<UUID>()
 
+        // Always store in a `.barcode` field so the document displays the scannable barcode image card.
         let targetField: FieldDefinition
         if let existingBarcodeField = colFields.first(where: { $0.kind == .barcode }) {
             targetField = existingBarcodeField
-        } else if let identifierField = colFields.first(where: { f in
-            guard !f.isPrimaryTitle && f.kind == .text else { return false }
-            let n = f.name.lowercased()
-            return n.contains("barcode") || n.contains("isbn") || n.contains("upc") || n.contains("ean") || n.contains("sku") || n.contains("serial")
-        }) {
-            targetField = identifierField
         } else {
             let nextSort = (colFields.map(\.sortOrder).max() ?? 0) + 1
             let createdField = FieldDefinition(
@@ -1642,6 +1914,16 @@ extension CurioVaultSessionStore {
 
         doc.values[targetField.id] = .text(trimmedPayload)
         editedFieldIDs.insert(targetField.id)
+
+        // If the collection also has an empty text identifier field (ISBN / UPC / EAN / SKU), populate it too.
+        if let identifierField = colFields.first(where: { f in
+            guard !f.isPrimaryTitle && f.kind == .text else { return false }
+            let n = f.name.lowercased()
+            return n.contains("barcode") || n.contains("isbn") || n.contains("upc") || n.contains("ean") || n.contains("sku") || n.contains("serial")
+        }), (doc.values[identifierField.id]?.stringValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true) {
+            doc.values[identifierField.id] = .text(trimmedPayload)
+            editedFieldIDs.insert(identifierField.id)
+        }
 
         let cleanNotes = additionalNoteText.trimmingCharacters(in: .whitespacesAndNewlines)
         if !cleanNotes.isEmpty && cleanNotes != trimmedPayload {

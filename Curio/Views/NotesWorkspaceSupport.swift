@@ -91,7 +91,7 @@ extension WorkspaceStore {
     @discardableResult
     public func createAndSelectNewNote(
         in containerID: UUID? = nil,
-        title: String = "New Note",
+        title: String = "",
         bodyMarkdown: String = "",
         tags: [String] = [],
         linkedDocumentIDs: [UUID] = []
@@ -115,6 +115,7 @@ extension WorkspaceStore {
                 tags: tags,
                 explicitLinkedDocumentIDs: linkedDocumentIDs
             )
+            coreStore.registerEphemeralNewNote(created.id)
             invalidateCachedSidebarDocumentSnapshots()
             scheduleWidgetSnapshotRefresh()
             selectCollection(created.collectionID, selectingDocumentID: created.id)
@@ -122,6 +123,14 @@ extension WorkspaceStore {
         } catch {
             alertBannerMessage = error.localizedDescription
             return nil
+        }
+    }
+
+    public func cleanupExitedEphemeralNoteIfNeeded(_ noteID: UUID) {
+        guard !selectedDocumentIDs.contains(noteID) else { return }
+        if coreStore.discardEphemeralNoteIfEmpty(noteID) {
+            invalidateCachedSidebarDocumentSnapshots()
+            scheduleWidgetSnapshotRefresh()
         }
     }
 
@@ -963,7 +972,9 @@ public struct MacNoteCanvasDetailView: View {
 
     @FocusState private var isTitleFocused: Bool
     @State private var titleDraft: String = ""
+    @State private var isTitleManuallyCustomized: Bool = false
     @State private var bodyDraft: String = ""
+    @State private var lastPersistedBody: String = ""
     @State private var canvasBlocks: [CurioNoteCanvasBlock] = [CurioNoteCanvasBlock(kind: .paragraph(""))]
     @State private var paragraphHeights: [UUID: CGFloat] = [:]
     @State private var focusedParagraphBlockID: UUID?
@@ -1026,8 +1037,8 @@ public struct MacNoteCanvasDetailView: View {
                     .padding(.top, 10)
                     .padding(.bottom, 16)
 
-                // Apple Notes Seamless Large Title
-                TextField("Title", text: $titleDraft)
+                // Apple Notes Seamless Large Title ("New Note" until written; auto-derived from first line unless manually changed)
+                TextField("New Note", text: $titleDraft)
                     .textFieldStyle(.plain)
                     .font(.system(size: 22, weight: .semibold))
                     .foregroundStyle(.primary)
@@ -1039,8 +1050,20 @@ public struct MacNoteCanvasDetailView: View {
                             focusRequestByBlockID[firstPara, default: 0] &+= 1
                         }
                     }
-                    .onChange(of: titleDraft) { _, _ in
+                    .onChange(of: titleDraft) { _, newValue in
+                        let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let derived = CurioNoteTitleEngine.deriveTitle(fromBodyMarkdown: bodyDraft)
+                        if trimmed.isEmpty {
+                            isTitleManuallyCustomized = false
+                        } else if trimmed != derived {
+                            isTitleManuallyCustomized = true
+                        }
                         scheduleDebouncedSave()
+                    }
+                    .onChange(of: isTitleFocused) { _, focused in
+                        if !focused && !isTitleManuallyCustomized && titleDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            titleDraft = CurioNoteTitleEngine.deriveTitle(fromBodyMarkdown: bodyDraft)
+                        }
                     }
                     .padding(.bottom, (!tagsDraft.isEmpty || !mentions.isEmpty) ? 10 : 12)
 
@@ -1087,12 +1110,23 @@ public struct MacNoteCanvasDetailView: View {
         .onAppear {
             hydrateDraftIfNeeded(force: true)
         }
-        .onChange(of: note.id) { _, _ in
+        .onChange(of: note.id) { oldID, _ in
             persistImmediately()
+            store.cleanupExitedEphemeralNoteIfNeeded(oldID)
             hydrateDraftIfNeeded(force: true)
+        }
+        .onChange(of: latestDoc.updatedAt) { _, _ in
+            let externalBody = store.coreStore.readNotePayload(for: latestDoc).bodyMarkdown
+            if externalBody != bodyDraft && bodyDraft == lastPersistedBody {
+                hydrateDraftIfNeeded(force: true)
+            }
         }
         .onDisappear {
             persistImmediately()
+            let exitedID = note.id
+            Task { @MainActor in
+                store.cleanupExitedEphemeralNoteIfNeeded(exitedID)
+            }
         }
         .onDrop(of: [.image, .fileURL], isTargeted: $isDropTargeted) { providers in
             handleDroppedNoteImageProviders(providers)
@@ -1127,6 +1161,9 @@ public struct MacNoteCanvasDetailView: View {
 
     private func syncMarkdownFromBlocks() {
         bodyDraft = CurioNoteBlockEngine.serialize(canvasBlocks)
+        if !isTitleManuallyCustomized && !isTitleFocused {
+            titleDraft = CurioNoteTitleEngine.deriveTitle(fromBodyMarkdown: bodyDraft)
+        }
         scheduleDebouncedSave()
     }
 
@@ -1478,29 +1515,24 @@ public struct MacNoteCanvasDetailView: View {
             )
             .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
 
-        case .barcode(let sym, let payload):
-            CurioBarcodePreviewCard(
+        case .barcode(let sym, let payload, let displayMode):
+            CurioNoteEmbeddedBarcodeCard(
                 payload: payload,
                 symbology: sym,
-                displaySize: .compact,
-                showsActionRow: true,
+                displayMode: displayMode,
+                onSelectDisplayMode: { nextMode in
+                    if let idx = canvasBlocks.firstIndex(where: { $0.id == block.id }) {
+                        canvasBlocks[idx].kind = .barcode(symbology: sym, payload: payload, displayMode: nextMode)
+                        syncMarkdownFromBlocks()
+                    }
+                },
                 onOpenInStudio: {
                     store.openBarcodeStudio(tab: .generate, payload: payload, symbology: sym)
+                },
+                onRemove: {
+                    removeCanvasBlock(block.id)
                 }
             )
-            .contextMenu {
-                Button {
-                    store.openBarcodeStudio(tab: .generate, payload: payload, symbology: sym)
-                } label: {
-                    Label("Open in Barcode Studio…", systemImage: "qrcode.viewfinder")
-                }
-                Divider()
-                Button(role: .destructive) {
-                    removeCanvasBlock(block.id)
-                } label: {
-                    Label("Remove Barcode", systemImage: "trash")
-                }
-            }
         }
     }
 
@@ -1800,19 +1832,33 @@ public struct MacNoteCanvasDetailView: View {
         saveDebounceTask?.cancel()
         let currentDoc = store.documentsByID[note.id] ?? note
         let payload = store.coreStore.readNotePayload(for: currentDoc)
+        let autoDerived = CurioNoteTitleEngine.isTitleAutoDerived(
+            storedTitle: payload.title,
+            bodyMarkdown: payload.bodyMarkdown
+        )
+        let derived = CurioNoteTitleEngine.deriveTitle(fromBodyMarkdown: payload.bodyMarkdown)
         loadedNoteID = currentDoc.id
-        titleDraft = payload.title
+        isTitleManuallyCustomized = !autoDerived
+        titleDraft = autoDerived ? derived : payload.title
         bodyDraft = payload.bodyMarkdown
+        lastPersistedBody = payload.bodyMarkdown
         canvasBlocks = CurioNoteBlockEngine.parse(payload.bodyMarkdown)
         paragraphHeights.removeAll()
-        focusedParagraphBlockID = canvasBlocks.first(where: \.isParagraph)?.id
+        let firstParaID = canvasBlocks.first(where: \.isParagraph)?.id
+        focusedParagraphBlockID = firstParaID
         tagsDraft = payload.tags
+        if store.coreStore.ephemeralNewNoteIDs.contains(currentDoc.id),
+           payload.bodyMarkdown.isEmpty,
+           let firstParaID {
+            focusRequestByBlockID[firstParaID, default: 0] &+= 1
+        }
     }
 
     private func scheduleDebouncedSave() {
         let targetID = note.id
         guard loadedNoteID == targetID else { return }
         let titleSnap = titleDraft
+        let manualSnap = isTitleManuallyCustomized
         let bodySnap = bodyDraft
         let tagsSnap = tagsDraft
         saveDebounceTask?.cancel()
@@ -1823,9 +1869,12 @@ public struct MacNoteCanvasDetailView: View {
                 noteID: targetID,
                 title: titleSnap,
                 bodyMarkdown: bodySnap,
-                tags: tagsSnap
+                tags: tagsSnap,
+                isTitleManuallyCustomized: manualSnap
             )
+            lastPersistedBody = bodySnap
             store.invalidateCachedSidebarDocumentSnapshots()
+            store.scheduleWidgetSnapshotRefresh()
         }
     }
 
@@ -1836,9 +1885,12 @@ public struct MacNoteCanvasDetailView: View {
             noteID: activeID,
             title: titleDraft,
             bodyMarkdown: bodyDraft,
-            tags: tagsDraft
+            tags: tagsDraft,
+            isTitleManuallyCustomized: isTitleManuallyCustomized
         )
+        lastPersistedBody = bodyDraft
         store.invalidateCachedSidebarDocumentSnapshots()
+        store.scheduleWidgetSnapshotRefresh()
     }
 }
 

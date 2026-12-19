@@ -149,7 +149,7 @@ public struct CurioiOSRootView: View {
                 Button(prompt.confirmButtonTitle, role: prompt.isDestructive ? .destructive : nil) {
                     let action = prompt.onConfirm
                     store.pendingConfirmationPrompt = nil
-                    action()
+                    DispatchQueue.main.async { action() }
                 }
             }
         } message: {
@@ -836,11 +836,10 @@ struct PadWorkspaceRootView: View {
             }
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            Button(role: .destructive) {
-                store.requestDeleteCollectionConfirmation(col.id)
-            } label: {
+            Button { store.requestDeleteCollectionConfirmation(col.id) } label: {
                 Label("Delete", systemImage: "trash")
             }
+            .tint(.red)
             Button {
                 editingCollection = col
             } label: {
@@ -1431,11 +1430,10 @@ struct MobileCollectionsRootView: View {
             }
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            Button(role: .destructive) {
-                store.requestDeleteCollectionConfirmation(col.id)
-            } label: {
+            Button { store.requestDeleteCollectionConfirmation(col.id) } label: {
                 Label("Delete", systemImage: "trash")
             }
+            .tint(.red)
             Button {
                 editingCollection = col
             } label: {

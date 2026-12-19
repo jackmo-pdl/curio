@@ -379,7 +379,7 @@ public struct MainWorkspaceView: View {
                 Button(prompt.confirmButtonTitle, role: prompt.isDestructive ? .destructive : nil) {
                     let action = prompt.onConfirm
                     store.pendingConfirmationPrompt = nil
-                    action()
+                    DispatchQueue.main.async { action() }
                 }
             }
         } message: {

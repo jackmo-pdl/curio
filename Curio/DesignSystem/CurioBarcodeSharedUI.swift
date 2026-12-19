@@ -328,6 +328,314 @@ public struct CurioBarcodePreviewCard: View {
     }
 }
 
+// MARK: - 3B. Note Embedded Barcode Card (Hold/Right-Click Menu for Image / Data / Both) & Document Barcode Field Card (`i` Button Disclosure)
+
+public struct CurioNoteEmbeddedBarcodeCard: View {
+    public let payload: String
+    public let symbology: BarcodeSymbologyKind
+    public let displayMode: CurioNoteBarcodeDisplayMode
+    public var onSelectDisplayMode: (CurioNoteBarcodeDisplayMode) -> Void
+    public var onOpenInStudio: () -> Void
+    public var onRemove: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    public init(
+        payload: String,
+        symbology: BarcodeSymbologyKind,
+        displayMode: CurioNoteBarcodeDisplayMode = .imageOnly,
+        onSelectDisplayMode: @escaping (CurioNoteBarcodeDisplayMode) -> Void,
+        onOpenInStudio: @escaping () -> Void,
+        onRemove: @escaping () -> Void
+    ) {
+        self.payload = payload
+        self.symbology = symbology
+        self.displayMode = displayMode
+        self.onSelectDisplayMode = onSelectDisplayMode
+        self.onOpenInStudio = onOpenInStudio
+        self.onRemove = onRemove
+    }
+
+    private var diagnosis: BarcodeValidationDiagnosis {
+        BarcodeEngine.validate(payload: payload, symbology: symbology)
+    }
+
+    public var body: some View {
+        let diag = diagnosis
+        let is2D = diag.resolvedSymbology.isTwoDimensional
+        let maxImgH: CGFloat = is2D ? 118 : 68
+
+        VStack(alignment: .leading, spacing: 10) {
+            if displayMode != .dataOnly {
+                if diag.isValid,
+                   let cgImg = BarcodeEngine.renderCGImage(
+                       payload: diag.normalizedPayload,
+                       symbology: diag.resolvedSymbology,
+                       targetPixelWidth: 880
+                   ) {
+                    Image(decorative: cgImg, scale: 1.0)
+                        .interpolation(.none)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxHeight: maxImgH)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                        .frame(maxWidth: .infinity)
+                        .background(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(Color.white)
+                        )
+                }
+            }
+
+            if displayMode != .imageOnly {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(CurioBarcodeFriendlyCopy.friendlyTitle(for: diag.resolvedSymbology))
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+
+                    Text(diag.normalizedPayload.isEmpty ? payload : diag.normalizedPayload)
+                        .font(.system(size: 13, weight: .regular, design: .monospaced))
+                        .foregroundStyle(.primary)
+                        .textSelection(.enabled)
+                }
+                .padding(.horizontal, 4)
+            }
+        }
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(colorScheme == .dark ? Color.white.opacity(0.06) : Color.primary.opacity(0.03))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(
+                    colorScheme == .dark ? Color.white.opacity(0.11) : Color.black.opacity(0.075),
+                    lineWidth: 0.75
+                )
+        )
+        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .contextMenu {
+            Menu("Display in Note") {
+                ForEach(CurioNoteBarcodeDisplayMode.allCases) { mode in
+                    Button {
+                        onSelectDisplayMode(mode)
+                    } label: {
+                        if displayMode == mode {
+                            Label(mode.displayName, systemImage: "checkmark")
+                        } else {
+                            Label(mode.displayName, systemImage: mode.symbolName)
+                        }
+                    }
+                }
+            }
+
+            Divider()
+
+            if diag.isValid {
+                Button {
+                    CurioBarcodeClipboardHelper.copyPNG(
+                        payload: diag.normalizedPayload,
+                        symbology: diag.resolvedSymbology
+                    )
+                } label: {
+                    Label("Copy Barcode Image", systemImage: "photo.on.rectangle")
+                }
+            }
+
+            Button {
+                CurioBarcodeClipboardHelper.copyText(diag.normalizedPayload.isEmpty ? payload : diag.normalizedPayload)
+            } label: {
+                Label("Copy Barcode Data", systemImage: "doc.on.doc")
+            }
+
+            Button {
+                onOpenInStudio()
+            } label: {
+                Label("Open in Barcode Studio", systemImage: "qrcode.viewfinder")
+            }
+
+            Divider()
+
+            Button(role: .destructive) {
+                onRemove()
+            } label: {
+                Label("Remove Barcode", systemImage: "trash")
+            }
+        }
+    }
+}
+
+public struct CurioDocumentBarcodeFieldCard: View {
+    public let payload: String
+    public var symbology: BarcodeSymbologyKind
+    public var displaySize: BarcodeDisplaySize
+    public var onOpenInStudio: (() -> Void)?
+
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var showDataDetails: Bool = false
+    @State private var didCopyData: Bool = false
+
+    public init(
+        payload: String,
+        symbology: BarcodeSymbologyKind = .auto,
+        displaySize: BarcodeDisplaySize = .standard,
+        onOpenInStudio: (() -> Void)? = nil
+    ) {
+        self.payload = payload
+        self.symbology = symbology
+        self.displaySize = displaySize
+        self.onOpenInStudio = onOpenInStudio
+    }
+
+    private var diagnosis: BarcodeValidationDiagnosis {
+        BarcodeEngine.validate(payload: payload, symbology: symbology)
+    }
+
+    private var imageMaxHeight: CGFloat {
+        let is2D = diagnosis.resolvedSymbology.isTwoDimensional
+        switch displaySize {
+        case .compact: return is2D ? 92 : 56
+        case .standard: return is2D ? 124 : 74
+        case .large: return is2D ? 148 : 88
+        }
+    }
+
+    public var body: some View {
+        let diag = diagnosis
+        let parsed = BarcodePayloadParser.parse(payload, symbology: diag.resolvedSymbology)
+        let codeString = diag.normalizedPayload.isEmpty ? payload : diag.normalizedPayload
+
+        HStack(spacing: 10) {
+            if diag.isValid,
+               let cgImg = BarcodeEngine.renderCGImage(
+                   payload: diag.normalizedPayload,
+                   symbology: diag.resolvedSymbology,
+                   targetPixelWidth: 880
+               ) {
+                Image(decorative: cgImg, scale: 1.0)
+                    .interpolation(.none)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxHeight: imageMaxHeight)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity)
+                    .background(
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .fill(Color.white)
+                    )
+            } else {
+                HStack(spacing: 6) {
+                    Image(systemName: "barcode")
+                        .foregroundStyle(.secondary)
+                    Text("Barcode")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, minHeight: 52)
+            }
+
+            Button {
+                showDataDetails = true
+            } label: {
+                Image(systemName: "info.circle")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 32, height: 32)
+                    .background(
+                        Circle()
+                            .fill(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.05))
+                    )
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Show Barcode Data")
+            .popover(isPresented: $showDataDetails) {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Text(CurioBarcodeFriendlyCopy.friendlyTitle(for: diag.resolvedSymbology))
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.primary)
+                        Spacer()
+                        Button {
+                            CurioBarcodeClipboardHelper.copyText(codeString)
+                            didCopyData = true
+                            Task { @MainActor in
+                                try? await Task.sleep(nanoseconds: 1_300_000_000)
+                                didCopyData = false
+                            }
+                        } label: {
+                            Label(didCopyData ? "Copied" : "Copy", systemImage: didCopyData ? "checkmark" : "doc.on.doc")
+                                .font(.system(size: 12, weight: .medium))
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+
+                    Text(codeString)
+                        .font(.system(size: 13, design: .monospaced))
+                        .foregroundStyle(.primary)
+                        .textSelection(.enabled)
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .fill(Color.primary.opacity(0.05))
+                        )
+
+                    if parsed.isStructured && !parsed.allFields.isEmpty {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(parsed.allFields.prefix(6)) { item in
+                                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                    Text(item.label)
+                                        .font(.system(size: 11.5))
+                                        .foregroundStyle(.secondary)
+                                    Spacer(minLength: 8)
+                                    Text(item.isSensitive ? "••••••••" : item.value)
+                                        .font(.system(size: 12, weight: .medium))
+                                        .foregroundStyle(.primary)
+                                        .lineLimit(1)
+                                }
+                            }
+                        }
+                    }
+
+                    if let onOpenInStudio {
+                        Button {
+                            showDataDetails = false
+                            onOpenInStudio()
+                        } label: {
+                            Label("Open in Barcode Studio", systemImage: "qrcode.viewfinder")
+                                .font(.system(size: 12.5, weight: .medium))
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+                }
+                .padding(14)
+                .frame(minWidth: 270, idealWidth: 300, maxWidth: 340)
+                #if canImport(UIKit)
+                .presentationCompactAdaptation(.popover)
+                #endif
+            }
+        }
+        .padding(10)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(colorScheme == .dark ? Color.white.opacity(0.06) : Color.white)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(
+                    colorScheme == .dark ? Color.white.opacity(0.11) : Color.black.opacity(0.075),
+                    lineWidth: 0.75
+                )
+        )
+    }
+}
+
 // MARK: - 4. Cross-Platform Clipboard Helper
 
 public enum CurioBarcodeClipboardHelper {

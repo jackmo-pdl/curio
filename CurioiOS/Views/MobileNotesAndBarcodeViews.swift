@@ -275,7 +275,7 @@ extension MobileWorkspaceStore {
     public func createAndOpenNewNote(
         in containerID: UUID? = nil,
         isSplitView: Bool,
-        title: String = "Untitled Note",
+        title: String = "",
         bodyMarkdown: String = "",
         tags: [String] = [],
         linkedDocumentIDs: [UUID] = []
@@ -299,6 +299,7 @@ extension MobileWorkspaceStore {
                 tags: tags,
                 explicitLinkedDocumentIDs: linkedDocumentIDs
             )
+            coreStore.registerEphemeralNewNote(note.id)
             privacyRefreshRevision &+= 1
             scheduleWidgetSnapshotRefresh()
             selectedTab = 0
@@ -311,6 +312,28 @@ extension MobileWorkspaceStore {
         } catch {
             showToast(error.localizedDescription)
             return nil
+        }
+    }
+
+    public func cleanupExitedEphemeralNoteIfNeeded(
+        _ noteID: UUID,
+        collectionID: UUID,
+        isRegularWidth: Bool
+    ) {
+        let stillOpenInNavStack = collectionsNavPath.contains(.document(noteID))
+        let stillOpenInSplitDetail = isRegularWidth
+            && collectionsNavPath.isEmpty
+            && (selectedTab == 0 || selectedTab == 1)
+            && selectedCollectionID == collectionID
+            && selectedDocumentID == noteID
+        guard !stillOpenInNavStack && !stillOpenInSplitDetail else { return }
+
+        if coreStore.discardEphemeralNoteIfEmpty(noteID) {
+            if selectedDocumentID == noteID {
+                selectedDocumentID = isRegularWidth ? documents(in: collectionID).first?.id : nil
+            }
+            privacyRefreshRevision &+= 1
+            scheduleWidgetSnapshotRefresh()
         }
     }
 
@@ -396,8 +419,7 @@ struct MobileSidebarPlusCreateMenu: View {
             Button {
                 _ = store.createAndOpenNewNote(
                     in: store.quickNotesCollection?.id,
-                    isSplitView: isSplitView,
-                    title: "New Note"
+                    isSplitView: isSplitView
                 )
             } label: {
                 Label("New Quick Note", systemImage: "square.and.pencil")
@@ -493,11 +515,12 @@ struct PadSidebarNotesSectionView: View {
                 } label: {
                     Label("Edit Notebook", systemImage: "pencil")
                 }
-                Button(role: .destructive) {
-                    store.deleteCollection(container.id)
+                Button {
+                    store.requestDeleteCollectionConfirmation(container.id)
                 } label: {
                     Label("Delete Notebook", systemImage: "trash")
                 }
+                .tint(.red)
             }
         }
     }
@@ -635,11 +658,12 @@ struct PhoneNotesAndToolsSectionView: View {
                 } label: {
                     Label("Edit Notebook", systemImage: "pencil")
                 }
-                Button(role: .destructive) {
-                    store.deleteCollection(container.id)
+                Button {
+                    store.requestDeleteCollectionConfirmation(container.id)
                 } label: {
                     Label("Delete Notebook", systemImage: "trash")
                 }
+                .tint(.red)
             }
         }
     }
@@ -780,7 +804,9 @@ public struct MobileNoteCanvasDetailView: View {
     @Environment(\.openURL) private var openURL
     @FocusState private var isTitleFocused: Bool
     @State private var titleDraft: String = ""
+    @State private var isTitleManuallyCustomized: Bool = false
     @State private var bodyDraft: String = ""
+    @State private var lastPersistedBody: String = ""
     @State private var canvasBlocks: [CurioNoteCanvasBlock] = [CurioNoteCanvasBlock(kind: .paragraph(""))]
     @State private var paragraphHeights: [UUID: CGFloat] = [:]
     @State private var focusedParagraphBlockID: UUID?
@@ -850,7 +876,7 @@ public struct MobileNoteCanvasDetailView: View {
                         .padding(.top, 6)
                         .padding(.bottom, 14)
 
-                    TextField("Title", text: $titleDraft, axis: .vertical)
+                    TextField("New Note", text: $titleDraft, axis: .vertical)
                         .font(.system(size: 22, weight: .semibold))
                         .foregroundStyle(.primary)
                         .focused($isTitleFocused)
@@ -864,7 +890,19 @@ public struct MobileNoteCanvasDetailView: View {
                                     focusRequestByBlockID[firstPara, default: 0] &+= 1
                                 }
                             }
+                            let trimmed = titleDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                            let derived = CurioNoteTitleEngine.deriveTitle(fromBodyMarkdown: bodyDraft)
+                            if trimmed.isEmpty {
+                                isTitleManuallyCustomized = false
+                            } else if trimmed != derived {
+                                isTitleManuallyCustomized = true
+                            }
                             scheduleSave()
+                        }
+                        .onChange(of: isTitleFocused) { _, focused in
+                            if !focused && !isTitleManuallyCustomized && titleDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                titleDraft = CurioNoteTitleEngine.deriveTitle(fromBodyMarkdown: bodyDraft)
+                            }
                         }
                         .frame(width: innerContentWidth, alignment: .leading)
                         .padding(.bottom, (!tagsDraft.isEmpty || !mentions.isEmpty) ? 10 : 12)
@@ -961,11 +999,29 @@ public struct MobileNoteCanvasDetailView: View {
             }
         }
         .onAppear { loadFromStore(force: true) }
-        .onChange(of: note.id) { _, _ in
+        .onChange(of: note.id) { oldID, _ in
+            let oldColID = store.documentsByID[oldID]?.collectionID ?? container.id
+            let wasRegular = horizontalSizeClass == .regular
             persistNow()
+            store.cleanupExitedEphemeralNoteIfNeeded(oldID, collectionID: oldColID, isRegularWidth: wasRegular)
             loadFromStore(force: true)
         }
-        .onDisappear { persistNow() }
+        .onChange(of: (store.documentsByID[note.id] ?? note).updatedAt) { _, _ in
+            let latest = store.documentsByID[note.id] ?? note
+            let externalBody = store.coreStore.readNotePayload(for: latest).bodyMarkdown
+            if externalBody != bodyDraft && bodyDraft == lastPersistedBody {
+                loadFromStore(force: true)
+            }
+        }
+        .onDisappear {
+            persistNow()
+            let exitedID = note.id
+            let exitedColID = note.collectionID
+            let wasRegular = horizontalSizeClass == .regular
+            Task { @MainActor in
+                store.cleanupExitedEphemeralNoteIfNeeded(exitedID, collectionID: exitedColID, isRegularWidth: wasRegular)
+            }
+        }
         .photosPicker(isPresented: $showNoteImagePicker, selection: $pickedNoteImageItem, matching: .images)
         .photosPicker(isPresented: $showNoteCoverPicker, selection: $pickedNoteCoverItem, matching: .images)
         .onChange(of: pickedNoteImageItem) { _, newItem in
@@ -1320,6 +1376,9 @@ public struct MobileNoteCanvasDetailView: View {
 
     private func syncMarkdownFromBlocks() {
         bodyDraft = CurioNoteBlockEngine.serialize(canvasBlocks)
+        if !isTitleManuallyCustomized && !isTitleFocused {
+            titleDraft = CurioNoteTitleEngine.deriveTitle(fromBodyMarkdown: bodyDraft)
+        }
         scheduleSave()
     }
 
@@ -1544,19 +1603,20 @@ public struct MobileNoteCanvasDetailView: View {
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.095), lineWidth: 1))
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 
-        case .barcode(let sym, let payload):
-            CurioBarcodePreviewCard(
+        case .barcode(let sym, let payload, let displayMode):
+            CurioNoteEmbeddedBarcodeCard(
                 payload: payload,
                 symbology: sym,
-                displaySize: .compact,
-                showsActionRow: true,
-                onOpenInStudio: { store.openBarcodeStudio(tab: .generate, payload: payload, symbology: sym) }
+                displayMode: displayMode,
+                onSelectDisplayMode: { nextMode in
+                    if let idx = canvasBlocks.firstIndex(where: { $0.id == block.id }) {
+                        canvasBlocks[idx].kind = .barcode(symbology: sym, payload: payload, displayMode: nextMode)
+                        syncMarkdownFromBlocks()
+                    }
+                },
+                onOpenInStudio: { store.openBarcodeStudio(tab: .generate, payload: payload, symbology: sym) },
+                onRemove: { removeCanvasBlock(block.id) }
             )
-            .contextMenu {
-                Button(role: .destructive) { removeCanvasBlock(block.id) } label: {
-                    Label("Remove Barcode", systemImage: "trash")
-                }
-            }
         }
     }
 
@@ -1745,31 +1805,60 @@ public struct MobileNoteCanvasDetailView: View {
         debounceTask?.cancel()
         let latest = store.documentsByID[note.id] ?? note
         let payload = store.coreStore.readNotePayload(for: latest)
+        let autoDerived = CurioNoteTitleEngine.isTitleAutoDerived(
+            storedTitle: payload.title,
+            bodyMarkdown: payload.bodyMarkdown
+        )
+        let derived = CurioNoteTitleEngine.deriveTitle(fromBodyMarkdown: payload.bodyMarkdown)
         loadedNoteID = latest.id
-        titleDraft = payload.title
+        isTitleManuallyCustomized = !autoDerived
+        titleDraft = autoDerived ? derived : payload.title
         bodyDraft = payload.bodyMarkdown
+        lastPersistedBody = payload.bodyMarkdown
         canvasBlocks = CurioNoteBlockEngine.parse(payload.bodyMarkdown)
         paragraphHeights.removeAll()
-        focusedParagraphBlockID = canvasBlocks.first(where: \.isParagraph)?.id
+        let firstParaID = canvasBlocks.first(where: \.isParagraph)?.id
+        focusedParagraphBlockID = firstParaID
         tagsDraft = payload.tags
+        if store.coreStore.ephemeralNewNoteIDs.contains(latest.id),
+           payload.bodyMarkdown.isEmpty,
+           let firstParaID {
+            focusRequestByBlockID[firstParaID, default: 0] &+= 1
+        }
     }
 
     private func scheduleSave() {
         let targetID = note.id
         guard loadedNoteID == targetID else { return }
-        let t = titleDraft, b = bodyDraft, g = tagsDraft
+        let t = titleDraft, b = bodyDraft, g = tagsDraft, manual = isTitleManuallyCustomized
         debounceTask?.cancel()
         debounceTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 280_000_000)
             guard !Task.isCancelled else { return }
-            _ = try? store.coreStore.updateNoteContent(noteID: targetID, title: t, bodyMarkdown: b, tags: g)
+            _ = try? store.coreStore.updateNoteContent(
+                noteID: targetID,
+                title: t,
+                bodyMarkdown: b,
+                tags: g,
+                isTitleManuallyCustomized: manual
+            )
+            lastPersistedBody = b
+            store.scheduleWidgetSnapshotRefresh()
         }
     }
 
     private func persistNow() {
         debounceTask?.cancel()
         guard let id = loadedNoteID, store.documentsByID[id] != nil else { return }
-        _ = try? store.coreStore.updateNoteContent(noteID: id, title: titleDraft, bodyMarkdown: bodyDraft, tags: tagsDraft)
+        _ = try? store.coreStore.updateNoteContent(
+            noteID: id,
+            title: titleDraft,
+            bodyMarkdown: bodyDraft,
+            tags: tagsDraft,
+            isTitleManuallyCustomized: isTitleManuallyCustomized
+        )
+        lastPersistedBody = bodyDraft
+        store.scheduleWidgetSnapshotRefresh()
     }
 }
 

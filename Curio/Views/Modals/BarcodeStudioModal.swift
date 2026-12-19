@@ -629,27 +629,22 @@ public struct MacBarcodeStudioSheet: View {
         }()
         let parsed = BarcodePayloadParser.parse(activeCode, symbology: diag.resolvedSymbology)
         let subtitle: String = {
+            let formatName = CurioBarcodeFriendlyCopy.shortTitle(for: diag.resolvedSymbology)
             if let doc = matchedDoc,
                let col = store.collections.first(where: { $0.id == doc.collectionID }) {
-                return "Matched in \(col.name) · Click card to open editor"
+                return "\(formatName) · Matched in \(col.name)"
             }
             if parsed.isStructured {
-                return "\(parsed.kind.displayName) · Click card to open editor"
+                return "\(formatName) · \(parsed.kind.displayName)"
             }
-            return "\(CurioBarcodeFriendlyCopy.friendlyTitle(for: diag.resolvedSymbology)) · Click card to open editor"
+            return formatName
         }()
 
-        return VStack(alignment: .leading, spacing: 12) {
-            Capsule()
-                .fill(Color.primary.opacity(0.18))
-                .frame(width: 36, height: 4)
-                .frame(maxWidth: .infinity, alignment: .center)
-                .padding(.top, -2)
-
-            HStack(alignment: .top, spacing: 10) {
-                VStack(alignment: .leading, spacing: 2.5) {
+        return VStack(alignment: .leading, spacing: 11) {
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text(cardTitle)
-                        .font(.system(size: 19, weight: .bold))
+                        .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
 
@@ -669,158 +664,155 @@ public struct MacBarcodeStudioSheet: View {
                         activeSavedScanID = nil
                     }
                 } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "arrow.counterclockwise")
-                            .font(.system(size: 11, weight: .bold))
-                        Text("Rescan")
-                            .font(.system(size: 12, weight: .semibold))
-                    }
-                    .foregroundStyle(.primary)
-                    .padding(.horizontal, 11)
-                    .frame(height: 28)
-                    .background(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.86), in: Capsule())
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-            }
-
-            HStack(spacing: 8) {
-                Text("Code:")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.secondary)
-
-                Spacer(minLength: 6)
-
-                Text(activeCode)
-                    .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-            }
-            .padding(.horizontal, 13)
-            .frame(height: 34)
-            .background(
-                Capsule()
-                    .fill(Color.white.opacity(colorScheme == .dark ? 0.10 : 0.72))
-            )
-
-            if parsed.isStructured {
-                MacParsedBarcodeDisclosureRow(parsed: parsed) {
-                    pushSubpage(.parsedDetails(payload: activeCode, symbology: diag.resolvedSymbology))
-                }
-            }
-
-            HStack(spacing: 8) {
-                macMetricPill(
-                    caption: "Format",
-                    value: CurioBarcodeFriendlyCopy.shortTitle(for: diag.resolvedSymbology),
-                    colors: [Color(hex: "#FF5E7E"), Color(hex: "#FF2D55")]
-                )
-
-                macMetricPill(
-                    caption: "Type",
-                    value: parsed.kind.shortBadgeTitle,
-                    colors: [Color(hex: "#5AC8FA"), Color(hex: "#5856D6")]
-                )
-
-                macMetricPill(
-                    caption: "Workspace",
-                    value: matches.isEmpty ? "New" : "\(matches.count) Found",
-                    colors: [Color(hex: "#C76BFF"), Color(hex: "#AF52DE")]
-                )
-            }
-
-            HStack(spacing: 10) {
-                Button {
-                    openNotesEditorForCurrentScan()
-                } label: {
-                    Text("Open & Edit")
-                        .font(.system(size: 13.5, weight: .semibold))
+                    Text("Rescan")
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.primary)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 40)
-                        .background(
-                            Capsule()
-                                .fill(Color.white.opacity(colorScheme == .dark ? 0.16 : 0.92))
-                        )
+                        .padding(.horizontal, 11)
+                        .frame(height: 27)
+                        .background(Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.07), in: Capsule())
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
+            }
 
-                if let onApply = request.onApplyPayload {
+            Button {
+                openNotesEditorForCurrentScan()
+            } label: {
+                HStack(spacing: 8) {
+                    Text(activeCode)
+                        .font(.system(size: 12.5, design: .monospaced))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Spacer(minLength: 6)
+                    Text("Notes & Details")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(.tertiary)
+                }
+                .padding(.horizontal, 12)
+                .frame(height: 34)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.05))
+                )
+                .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+            .buttonStyle(.plain)
+
+            if let onApply = request.onApplyPayload {
+                HStack(spacing: 10) {
+                    Button {
+                        openNotesEditorForCurrentScan()
+                    } label: {
+                        Text("Edit")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(.primary)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 36)
+                            .background(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.06))
+                            )
+                    }
+                    .buttonStyle(.plain)
+
                     Button {
                         onApply(activeCode, diag.resolvedSymbology)
                         dismiss()
                     } label: {
                         Text("Use Barcode")
-                            .font(.system(size: 13.5, weight: .semibold))
+                            .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
-                            .frame(height: 40)
-                            .background(Capsule().fill(Color(hex: "#007AFF")))
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                } else {
-                    Button {
-                        quickSaveCurrentScanToStudio()
-                    } label: {
-                        HStack(spacing: 5) {
-                            if didSaveCurrentScanToStudio {
-                                Image(systemName: "checkmark")
-                                    .font(.system(size: 11.5, weight: .bold))
-                            }
-                            Text(didSaveCurrentScanToStudio ? "Saved in Studio" : "Save Barcode")
-                                .font(.system(size: 13.5, weight: .semibold))
-                        }
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 40)
-                        .background(
-                            Capsule().fill(didSaveCurrentScanToStudio ? Color(hex: "#34C759") : Color(hex: "#007AFF"))
-                        )
-                        .contentShape(Capsule())
+                            .frame(height: 36)
+                            .background(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(Color.accentColor)
+                            )
                     }
                     .buttonStyle(.plain)
                 }
+            } else {
+                VStack(spacing: 0) {
+                    macScanActionRow(
+                        icon: didSaveCurrentScanToStudio ? "checkmark" : "barcode",
+                        title: didSaveCurrentScanToStudio ? "Saved in Studio" : "Save to Barcode",
+                        showsChevron: false
+                    ) {
+                        quickSaveCurrentScanToStudio()
+                    }
+                    Divider().padding(.leading, 36)
+                    macScanActionRow(icon: "note.text", title: "Save to Note", showsChevron: true) {
+                        destinationPicker = .note(
+                            title: cardTitle,
+                            payload: activeCode,
+                            notes: "",
+                            symbology: diag.resolvedSymbology
+                        )
+                    }
+                    Divider().padding(.leading, 36)
+                    macScanActionRow(icon: "doc.text", title: "Save to Document", showsChevron: true) {
+                        destinationPicker = .document(
+                            title: cardTitle,
+                            payload: activeCode,
+                            notes: "",
+                            symbology: diag.resolvedSymbology
+                        )
+                    }
+                }
+                .background(
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .fill(Color.primary.opacity(colorScheme == .dark ? 0.09 : 0.045))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.13 : 0.075), lineWidth: 0.75)
+                )
             }
         }
         .padding(.horizontal, 16)
-        .padding(.top, 12)
-        .padding(.bottom, 14)
+        .padding(.vertical, 14)
         .background {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .fill(.regularMaterial)
         }
         .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.18 : 0.65), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.09), lineWidth: 0.75)
         )
-        .shadow(color: .black.opacity(0.24), radius: 18, y: 8)
-        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .onTapGesture {
-            openNotesEditorForCurrentScan()
-        }
+        .shadow(color: .black.opacity(0.20), radius: 16, y: 6)
     }
 
-    private func macMetricPill(caption: String, value: String, colors: [Color]) -> some View {
-        VStack(spacing: 1.5) {
-            Text(caption)
-                .font(.system(size: 10.5, weight: .medium))
-                .foregroundStyle(.white.opacity(0.86))
-            Text(value)
-                .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
+    private func macScanActionRow(
+        icon: String,
+        title: String,
+        showsChevron: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: icon)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(.primary)
+                    .frame(width: 18)
+                Text(title)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.primary)
+                Spacer()
+                if showsChevron {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.tertiary)
+                }
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 36)
+            .contentShape(Rectangle())
         }
-        .padding(.horizontal, 8)
-        .frame(maxWidth: .infinity)
-        .frame(height: 46)
-        .background(
-            Capsule()
-                .fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
-        )
+        .buttonStyle(.plain)
     }
 
     // MARK: - Root Tab 2: Refined Card-Based Barcode Generator (`Create`)

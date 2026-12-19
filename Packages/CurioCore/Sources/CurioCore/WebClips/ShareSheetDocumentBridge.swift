@@ -245,13 +245,90 @@ public struct ShareTargetCollectionDescriptor: Codable, Hashable, Sendable, Iden
     }
 }
 
+public struct ShareTargetNoteContainerDescriptor: Codable, Hashable, Sendable, Identifiable {
+    public var id: UUID
+    public var name: String
+    public var iconName: String
+    public var accentHex: String
+    public var isQuickNotesInbox: Bool
+    public var sortOrder: Int
+
+    public init(
+        id: UUID,
+        name: String,
+        iconName: String = "note.text",
+        accentHex: String = "#FF9500",
+        isQuickNotesInbox: Bool = false,
+        sortOrder: Int = 0
+    ) {
+        self.id = id
+        self.name = name
+        self.iconName = iconName
+        self.accentHex = accentHex
+        self.isQuickNotesInbox = isQuickNotesInbox
+        self.sortOrder = sortOrder
+    }
+}
+
+public struct ShareTargetExistingNoteDescriptor: Codable, Hashable, Sendable, Identifiable {
+    public var id: UUID
+    public var containerID: UUID
+    public var containerName: String
+    public var containerIconName: String
+    public var title: String
+    public var previewSnippet: String
+    public var updatedAt: Date
+
+    public init(
+        id: UUID,
+        containerID: UUID,
+        containerName: String,
+        containerIconName: String = "note.text",
+        title: String,
+        previewSnippet: String = "",
+        updatedAt: Date = Date()
+    ) {
+        self.id = id
+        self.containerID = containerID
+        self.containerName = containerName
+        self.containerIconName = containerIconName
+        self.title = title
+        self.previewSnippet = previewSnippet
+        self.updatedAt = updatedAt
+    }
+}
+
 public struct ShareTargetCatalog: Codable, Hashable, Sendable {
     public var generatedAt: Date
     public var collections: [ShareTargetCollectionDescriptor]
+    public var noteContainers: [ShareTargetNoteContainerDescriptor]
+    public var existingNotes: [ShareTargetExistingNoteDescriptor]
 
-    public init(generatedAt: Date = Date(), collections: [ShareTargetCollectionDescriptor] = []) {
+    public init(
+        generatedAt: Date = Date(),
+        collections: [ShareTargetCollectionDescriptor] = [],
+        noteContainers: [ShareTargetNoteContainerDescriptor] = [],
+        existingNotes: [ShareTargetExistingNoteDescriptor] = []
+    ) {
         self.generatedAt = generatedAt
         self.collections = collections
+        self.noteContainers = noteContainers
+        self.existingNotes = existingNotes
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case generatedAt
+        case collections
+        case noteContainers
+        case existingNotes
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.generatedAt = try c.decodeIfPresent(Date.self, forKey: .generatedAt) ?? Date()
+        self.collections = try c.decodeIfPresent([ShareTargetCollectionDescriptor].self, forKey: .collections) ?? []
+        self.noteContainers = try c.decodeIfPresent([ShareTargetNoteContainerDescriptor].self, forKey: .noteContainers) ?? []
+        self.existingNotes = try c.decodeIfPresent([ShareTargetExistingNoteDescriptor].self, forKey: .existingNotes) ?? []
     }
 }
 
@@ -1024,7 +1101,13 @@ extension CurioVaultSessionStore {
             )
         }
 
-        return ShareTargetCatalog(generatedAt: now, collections: descriptors)
+        let noteCatalog = buildShareTargetNoteCatalogEntries()
+        return ShareTargetCatalog(
+            generatedAt: now,
+            collections: descriptors,
+            noteContainers: noteCatalog.containers,
+            existingNotes: noteCatalog.existingNotes
+        )
     }
 
     /// Encrypts and mirrors the latest unlocked schema catalog into the App Group spool directory.

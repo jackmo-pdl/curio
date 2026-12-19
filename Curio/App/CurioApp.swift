@@ -20,6 +20,13 @@ final class CurioMacAppDelegate: NSObject, NSApplicationDelegate {
               !CurioPrivacyPolicy.shared.isOfflineModeEnabled else { return }
         CurioAppEnvironment.shared.activeStore.scheduleAutomaticSyncIfEnabled(delayNanoseconds: 250_000_000)
     }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        let core = CurioAppEnvironment.shared.activeStore.coreStore
+        for noteID in Array(core.ephemeralNewNoteIDs) {
+            _ = core.discardEphemeralNoteIfEmpty(noteID, scheduleSync: false)
+        }
+    }
 }
 
 @main

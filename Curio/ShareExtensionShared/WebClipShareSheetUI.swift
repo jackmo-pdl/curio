@@ -11,12 +11,19 @@ import AppKit
 import UIKit
 #endif
 
-// MARK: - 1. Unified Share Capture Mode & ViewModel (Files, Images, Spreadsheets & Web Clips)
+// MARK: - 1. Unified Share Capture Mode & ViewModel (Notes, Web Clips & Spreadsheets)
 
 enum ShareCaptureMode: String, CaseIterable, Identifiable {
-    case collectionDocument = "Collection"
+    case note = "Note"
     case webClip = "Web Clip"
     case spreadsheetImport = "Spreadsheet"
+
+    var id: String { rawValue }
+}
+
+enum ShareNoteSaveAction: String, CaseIterable, Identifiable {
+    case newNote = "New Note"
+    case existingNote = "Existing Note"
 
     var id: String { rawValue }
 }
@@ -29,45 +36,91 @@ final class WebClipShareViewModel {
     var isSaving: Bool = false
     var errorMessage: String?
 
-    var captureMode: ShareCaptureMode = .collectionDocument
-    var availableModes: [ShareCaptureMode] = [.collectionDocument]
+    var captureMode: ShareCaptureMode = .note
+    var availableModes: [ShareCaptureMode] = [.note]
 
+    // Shared webpage / attachment metadata
     var title: String = ""
     var urlString: String = ""
     var siteName: String = ""
     var excerpt: String = ""
     var note: String = ""
+    var noteBodyText: String = ""
     var previewImageData: Data?
     var sharedImageDatas: [Data] = []
     var sharedFileSummary: String = ""
     var sharedFileIconName: String = "doc.fill"
 
-    // Spreadsheet (.csv / .tsv) import state
+    // Spreadsheet (.csv / .tsv) import state — the only share flow that creates a new Collection
     var sharedCSVData: Data?
     var spreadsheetCollectionName: String = ""
     var spreadsheetRowSummary: String = ""
 
-    // Target collection catalog state for `.collectionDocument`
-    var targetCollections: [ShareTargetCollectionDescriptor] = []
-    var selectedCollectionID: UUID?
-    var createsNewCollection: Bool = false
-    var newCollectionName: String = ""
+    // Note destination state (`New Note` vs `Existing Note`)
+    var noteSaveAction: ShareNoteSaveAction = .newNote
+    var noteContainers: [ShareTargetNoteContainerDescriptor] = []
+    var selectedNoteContainerID: UUID = NotesCollectionSpec.quickNotesCollectionID
+    var existingNotes: [ShareTargetExistingNoteDescriptor] = []
+    var selectedExistingNoteID: UUID?
+    var existingNoteSearchQuery: String = ""
 
     private let spoolQueue: WebClipSpoolQueue
     private var loadTask: Task<Void, Never>?
 
+    private static let fallbackQuickNotesDescriptor = ShareTargetNoteContainerDescriptor(
+        id: NotesCollectionSpec.quickNotesCollectionID,
+        name: "Quick Notes",
+        iconName: "note.text",
+        accentHex: "#FF9500",
+        isQuickNotesInbox: true,
+        sortOrder: -1000
+    )
+
     init(spoolQueue: WebClipSpoolQueue = .shared) {
         self.spoolQueue = spoolQueue
         self.isOfflineMode = spoolQueue.isOfflineModeEnabledInSharedContainer()
-        let loaded = spoolQueue.loadShareTargetCatalog()?.collections ?? []
-        self.targetCollections = loaded
-        self.selectedCollectionID = loaded.first?.id
-        self.createsNewCollection = loaded.isEmpty
+        reloadNoteTargetsFromCatalog()
     }
 
-    var selectedTargetCollection: ShareTargetCollectionDescriptor? {
-        guard !createsNewCollection, let selectedCollectionID else { return nil }
-        return targetCollections.first(where: { $0.id == selectedCollectionID })
+    private func reloadNoteTargetsFromCatalog() {
+        let catalog = spoolQueue.loadShareTargetCatalog()
+        let containers = catalog?.noteContainers ?? []
+        self.noteContainers = containers.isEmpty ? [Self.fallbackQuickNotesDescriptor] : containers
+        if !self.noteContainers.contains(where: { $0.id == selectedNoteContainerID }) {
+            self.selectedNoteContainerID = self.noteContainers.first?.id ?? NotesCollectionSpec.quickNotesCollectionID
+        }
+
+        let notes = catalog?.existingNotes ?? []
+        self.existingNotes = notes
+        if let currentID = selectedExistingNoteID, notes.contains(where: { $0.id == currentID }) {
+            // Keep selection
+        } else {
+            self.selectedExistingNoteID = notes.first?.id
+        }
+        if notes.isEmpty && noteSaveAction == .existingNote {
+            noteSaveAction = .newNote
+        }
+    }
+
+    var selectedNoteContainer: ShareTargetNoteContainerDescriptor {
+        noteContainers.first(where: { $0.id == selectedNoteContainerID })
+            ?? noteContainers.first
+            ?? Self.fallbackQuickNotesDescriptor
+    }
+
+    var selectedExistingNote: ShareTargetExistingNoteDescriptor? {
+        guard let selectedExistingNoteID else { return existingNotes.first }
+        return existingNotes.first(where: { $0.id == selectedExistingNoteID }) ?? existingNotes.first
+    }
+
+    var filteredExistingNotes: [ShareTargetExistingNoteDescriptor] {
+        let q = existingNoteSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !q.isEmpty else { return existingNotes }
+        return existingNotes.filter { item in
+            item.title.lowercased().contains(q)
+                || item.previewSnippet.lowercased().contains(q)
+                || item.containerName.lowercased().contains(q)
+        }
     }
 
     var displayDomain: String {
@@ -83,17 +136,43 @@ final class WebClipShareViewModel {
         urlString.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    var hasPreviewHeaderContext: Bool {
+        switch captureMode {
+        case .webClip, .spreadsheetImport:
+            return true
+        case .note:
+            return previewImageData != nil
+                || !sharedImageDatas.isEmpty
+                || !displayURLSubtitle.isEmpty
+                || !sharedFileSummary.isEmpty
+        }
+    }
+
     var navigationHeaderTitle: String {
         switch captureMode {
-        case .collectionDocument: return "Save to Curio"
-        case .webClip: return "Web Clip"
-        case .spreadsheetImport: return "Import Spreadsheet"
+        case .note:
+            return noteSaveAction == .existingNote ? "Add to Note" : "New Note"
+        case .webClip:
+            return "Web Clip"
+        case .spreadsheetImport:
+            return "Import Spreadsheet"
         }
     }
 
     var canSave: Bool {
         guard !isSaving else { return false }
         switch captureMode {
+        case .note:
+            let hasContent = !noteBodyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                || !urlString.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                || !sharedImageDatas.isEmpty
+                || previewImageData != nil
+            guard hasContent else { return false }
+            if noteSaveAction == .existingNote {
+                return selectedExistingNote != nil
+            }
+            return true
+
         case .webClip:
             guard !isOfflineMode else { return false }
             let hasURL = !urlString.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -102,38 +181,15 @@ final class WebClipShareViewModel {
             let hasNote = !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             return hasURL || hasTitle || hasExcerpt || hasNote
 
-        case .collectionDocument:
-            let hasAnyInput = !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                || !urlString.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                || !excerpt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                || !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                || !sharedImageDatas.isEmpty
-                || previewImageData != nil
-                || !sharedFileSummary.isEmpty
-            if createsNewCollection {
-                return hasAnyInput && !effectiveNewCollectionName.isEmpty
-            }
-            return hasAnyInput && selectedTargetCollection != nil
-
         case .spreadsheetImport:
-            return sharedCSVData != nil && !spreadsheetCollectionName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            return sharedCSVData != nil
+                && !spreadsheetCollectionName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
-    }
-
-    private var effectiveNewCollectionName: String {
-        let trimmed = newCollectionName.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmed.isEmpty { return trimmed }
-        return !sharedImageDatas.isEmpty ? "Shared Photos" : "Shared Items"
     }
 
     func loadFromExtensionItems(_ inputItems: [NSExtensionItem]) {
         isOfflineMode = spoolQueue.isOfflineModeEnabledInSharedContainer()
-        let loaded = spoolQueue.loadShareTargetCatalog()?.collections ?? []
-        targetCollections = loaded
-        if selectedCollectionID == nil || !loaded.contains(where: { $0.id == selectedCollectionID }) {
-            selectedCollectionID = loaded.first?.id
-        }
-        createsNewCollection = loaded.isEmpty
+        reloadNoteTargetsFromCatalog()
 
         loadTask?.cancel()
         isLoadingMetadata = true
@@ -185,37 +241,38 @@ final class WebClipShareViewModel {
                 self.excerpt = resolvedExcerpt
             }
 
-            // Decide capture mode cleanly: files, images, and offline shares NEVER misroute to Web Clips.
-            let hasWebURL = !self.urlString.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            let hasWebsiteURL = !self.urlString.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                && !extracted.hasStandaloneFileOrImage
+
+            self.noteBodyText = Self.buildInitialNoteBody(from: extracted, hasWebsiteURL: hasWebsiteURL)
+
+            // Routing rule:
+            // 1. Spreadsheet (.csv / .tsv) -> Spreadsheet (new collection) or Note
+            // 2. Website URL -> Web Clip or Note (defaulting to Note if multi-line note text was shared, or if Offline Mode is on)
+            // 3. Everything else (notes from Apple Notes / Google Keep / Craft / Word, text, images, files) -> Note ONLY
             if self.sharedCSVData != nil {
-                self.availableModes = [.spreadsheetImport, .collectionDocument]
+                self.availableModes = [.spreadsheetImport, .note]
                 self.captureMode = .spreadsheetImport
-            } else if extracted.hasStandaloneFileOrImage || !hasWebURL {
-                if hasWebURL && !self.isOfflineMode {
-                    self.availableModes = [.collectionDocument, .webClip]
-                } else {
-                    self.availableModes = [.collectionDocument]
-                }
-                self.captureMode = .collectionDocument
-                if self.newCollectionName.isEmpty {
-                    self.newCollectionName = !self.sharedImageDatas.isEmpty ? "Shared Photos" : "Shared Items"
-                }
-            } else {
-                // Genuine web link / Safari webpage share
+            } else if hasWebsiteURL {
+                let isLongNoteWithEmbeddedURL = !extracted.hasWebPagePreprocessing
+                    && extracted.plainText.contains(where: \.isNewline)
                 if self.isOfflineMode {
-                    self.availableModes = [.collectionDocument, .webClip]
-                    self.captureMode = .collectionDocument
+                    self.availableModes = [.note, .webClip]
+                    self.captureMode = .note
+                } else if isLongNoteWithEmbeddedURL {
+                    self.availableModes = [.note, .webClip]
+                    self.captureMode = .note
                 } else {
-                    self.availableModes = [.webClip, .collectionDocument]
+                    self.availableModes = [.webClip, .note]
                     self.captureMode = .webClip
                 }
-                if self.newCollectionName.isEmpty {
-                    self.newCollectionName = "Saved Links"
-                }
+            } else {
+                self.availableModes = [.note]
+                self.captureMode = .note
             }
 
             // Remote OpenGraph / preview enrichment runs strictly for genuine web URLs when Offline Mode is OFF
-            if hasWebURL && !extracted.hasStandaloneFileOrImage && !self.spoolQueue.isOfflineModeEnabledInSharedContainer() {
+            if hasWebsiteURL && !self.spoolQueue.isOfflineModeEnabledInSharedContainer() {
                 let sharedDefaults = UserDefaults(suiteName: WebClipSpoolQueue.appGroupIdentifier) ?? .standard
                 let onlinePolicy = CurioPrivacyPolicy(defaults: sharedDefaults)
                 onlinePolicy.isOfflineModeEnabled = false
@@ -247,20 +304,10 @@ final class WebClipShareViewModel {
                 }
             }
 
-            if self.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if hasWebsiteURL && self.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 let domain = WebClipDraftPayload.cleanDomain(from: self.urlString)
                 if !domain.isEmpty {
                     self.title = domain
-                } else if !self.excerpt.isEmpty {
-                    let firstLine = self.excerpt
-                        .components(separatedBy: .newlines)
-                        .first?
-                        .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                    self.title = String((firstLine.isEmpty ? self.excerpt : firstLine).prefix(80))
-                } else if !self.sharedImageDatas.isEmpty {
-                    self.title = self.sharedImageDatas.count == 1 ? "Shared Image" : "Shared Images (\(self.sharedImageDatas.count))"
-                } else if !self.sharedFileSummary.isEmpty {
-                    self.title = "Shared File"
                 }
             }
 
@@ -268,15 +315,118 @@ final class WebClipShareViewModel {
         }
     }
 
+    private static func buildInitialNoteBody(
+        from extracted: ExtractedShareContent,
+        hasWebsiteURL: Bool
+    ) -> String {
+        let cleanTitle = extracted.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanPlain = extracted.plainText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanSelected = extracted.selectedText.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if hasWebsiteURL {
+            var blocks: [String] = []
+            if !cleanSelected.isEmpty {
+                let quoted = cleanSelected
+                    .components(separatedBy: .newlines)
+                    .map { $0.trimmingCharacters(in: .whitespaces) }
+                    .filter { !$0.isEmpty }
+                    .map { "> \($0)" }
+                    .joined(separator: "\n")
+                if !quoted.isEmpty {
+                    blocks.append(quoted)
+                }
+            }
+            if !cleanPlain.isEmpty
+                && cleanPlain != extracted.urlString
+                && cleanPlain != cleanSelected
+                && cleanPlain != cleanTitle {
+                blocks.append(cleanPlain)
+            }
+            return blocks.joined(separator: "\n\n")
+        }
+
+        // Non-URL share (Apple Notes, Google Keep, Craft, Pages, Word, Markdown/text files, images)
+        let primaryBody = !cleanPlain.isEmpty ? cleanPlain : cleanSelected
+        if !primaryBody.isEmpty {
+            if !cleanTitle.isEmpty {
+                let lowerBody = primaryBody.lowercased()
+                let lowerTitle = cleanTitle.lowercased()
+                let alreadyStartsWithTitle = lowerBody == lowerTitle
+                    || lowerBody.hasPrefix(lowerTitle + "\n")
+                    || lowerBody.hasPrefix("# " + lowerTitle)
+                    || lowerBody.hasPrefix("## " + lowerTitle)
+                if !alreadyStartsWithTitle {
+                    return cleanTitle + "\n\n" + primaryBody
+                }
+            }
+            return primaryBody
+        }
+
+        if !cleanTitle.isEmpty {
+            return cleanTitle
+        }
+        if !extracted.fileSummary.isEmpty && extracted.imageDatas.isEmpty {
+            return extracted.fileSummary
+        }
+        return ""
+    }
+
     func save(onComplete: @escaping () -> Void) {
         guard canSave else { return }
         switch captureMode {
+        case .note:
+            saveNoteDraft(onComplete: onComplete)
         case .webClip:
             saveWebClip(onComplete: onComplete)
-        case .collectionDocument:
-            saveCollectionDocument(onComplete: onComplete)
         case .spreadsheetImport:
             saveSpreadsheetImport(onComplete: onComplete)
+        }
+    }
+
+    private func saveNoteDraft(onComplete: @escaping () -> Void) {
+        isSaving = true
+        errorMessage = nil
+        loadTask?.cancel()
+
+        let destination: ShareNoteTargetDestination
+        if noteSaveAction == .existingNote, let target = selectedExistingNote {
+            destination = .existingNote(noteID: target.id)
+        } else {
+            destination = .newNote(containerID: selectedNoteContainer.id)
+        }
+
+        let imagesToAttach: [Data] = {
+            if !sharedImageDatas.isEmpty {
+                return sharedImageDatas
+            }
+            // Only attach `previewImageData` when it came from a direct shared image/PDF, not an OpenGraph webpage thumbnail.
+            if urlString.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+               let previewImageData {
+                return [previewImageData]
+            }
+            return []
+        }()
+
+        let userExtraNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        var finalBody = noteBodyText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !userExtraNote.isEmpty && !finalBody.contains(userExtraNote) {
+            finalBody = finalBody.isEmpty ? userExtraNote : (finalBody + "\n\n" + userExtraNote)
+        }
+
+        let draft = ShareNoteDraftPayload(
+            destination: destination,
+            bodyMarkdown: finalBody,
+            sourceURLString: urlString.trimmingCharacters(in: .whitespacesAndNewlines),
+            sourceTitle: title.trimmingCharacters(in: .whitespacesAndNewlines),
+            imageDatas: imagesToAttach
+        )
+
+        do {
+            try spoolQueue.enqueueNoteDraft(draft)
+            onComplete()
+        } catch {
+            isSaving = false
+            errorMessage = error.localizedDescription
         }
     }
 
@@ -318,60 +468,6 @@ final class WebClipShareViewModel {
         }
     }
 
-    private func saveCollectionDocument(onComplete: @escaping () -> Void) {
-        isSaving = true
-        errorMessage = nil
-        loadTask?.cancel()
-
-        let allImages: [Data] = {
-            if !sharedImageDatas.isEmpty { return sharedImageDatas }
-            if let previewImageData { return [previewImageData] }
-            return []
-        }()
-
-        let combinedText: String = {
-            var parts: [String] = []
-            let cleanNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
-            let cleanFile = sharedFileSummary.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !cleanNote.isEmpty { parts.append(cleanNote) }
-            if !cleanFile.isEmpty && !cleanNote.contains(cleanFile) { parts.append(cleanFile) }
-            return parts.joined(separator: "\n\n")
-        }()
-
-        let inputs = ShareIncomingInputBundle(
-            title: title,
-            urlString: urlString,
-            siteName: siteName,
-            selectedText: excerpt,
-            text: combinedText,
-            imageDatas: allImages
-        )
-
-        let destination: ShareDocumentTargetDestination
-        if let targetCol = selectedTargetCollection {
-            let proposedMap = ShareFieldAutoMapper.proposeMappings(inputs: inputs, for: targetCol)
-            destination = .existingCollection(collectionID: targetCol.id, slotToFieldID: proposedMap)
-        } else {
-            let blueprints = ShareFieldAutoMapper.proposeNewCollectionFields(for: inputs)
-            let icon = !allImages.isEmpty ? "photo.on.rectangle.angled" : "folder.fill"
-            destination = .newCollection(
-                name: effectiveNewCollectionName,
-                iconName: icon,
-                accentHex: "#007AFF",
-                fields: blueprints
-            )
-        }
-
-        let payload = ShareDocumentDraftPayload(destination: destination, inputs: inputs)
-        do {
-            try spoolQueue.enqueueDocumentDraft(payload)
-            onComplete()
-        } catch {
-            isSaving = false
-            errorMessage = error.localizedDescription
-        }
-    }
-
     private func saveSpreadsheetImport(onComplete: @escaping () -> Void) {
         guard let csvData = sharedCSVData else { return }
         isSaving = true
@@ -392,7 +488,7 @@ final class WebClipShareViewModel {
         }
     }
 
-    // MARK: - Attachment Extraction (Files, Images, CSVs, Safari JS Preprocessing & URLs)
+    // MARK: - Attachment Extraction (Notes, Rich Text, Markdown, Files, Images, CSVs & Safari URLs)
 
     private struct ExtractedShareContent: Sendable {
         var title: String = ""
@@ -417,10 +513,16 @@ final class WebClipShareViewModel {
     ]
 
     private static let textFileExtensions: Set<String> = [
-        "txt", "md", "markdown", "json", "yaml", "yml", "xml", "log"
+        "txt", "md", "markdown", "rtf", "json", "yaml", "yml", "xml", "log"
+    ]
+
+    private static let markdownTypeIdentifiers: [String] = [
+        "net.daringfireball.markdown",
+        "public.markdown"
     ]
 
     nonisolated private static let maxSharedImageAttachments = 8
+    nonisolated private static let maxSharedNoteTextBytes = 256_000
 
     private struct EnrichmentSnapshot: Sendable {
         var fetchedTitle: String?
@@ -531,8 +633,12 @@ final class WebClipShareViewModel {
                     }
                     let types = provider.registeredTypeIdentifiers
                     let hasNonWebFileUTI = types.contains { rawID in
+                        if Self.markdownTypeIdentifiers.contains(rawID) {
+                            return false
+                        }
                         guard let ut = UTType(rawID) else { return false }
-                        if ut == .url || ut == .plainText || ut == .utf8PlainText || ut == .utf16PlainText || ut == .rtf || ut == .html {
+                        if ut == .url || ut == .plainText || ut == .utf8PlainText || ut == .utf16PlainText
+                            || ut == .rtf || ut == .rtfd || ut == .flatRTFD || ut == .html || ut.conforms(to: .text) {
                             return false
                         }
                         return ut.conforms(to: .fileURL)
@@ -567,7 +673,7 @@ final class WebClipShareViewModel {
                     }
                 }
 
-                // 3. Shared File (`file://`, CSV/TSV, PDF, or arbitrary document/file data)
+                // 3. Shared File (`file://`, CSV/TSV, PDF, `.md`/`.txt`/`.rtf`, or arbitrary document/file data)
                 if !isPureWebURLOrTextOnly,
                    let filePayload = await loadSharedFilePayload(
                        from: provider,
@@ -611,23 +717,21 @@ final class WebClipShareViewModel {
                             }
                         }
                         result.fileSummary = filePayload.summaryLine
+                    } else if Self.textFileExtensions.contains(lowerExt),
+                              let raw = filePayload.data,
+                              raw.count <= maxSharedNoteTextBytes,
+                              let decodedText = decodeNoteFileText(raw, fileExtension: lowerExt),
+                              !decodedText.isEmpty {
+                        result.fileIconName = "note.text"
+                        appendExtractedNoteText(decodedText, into: &result.plainText)
                     } else {
                         result.fileIconName = "doc.fill"
                         result.fileSummary = filePayload.summaryLine
-                        if Self.textFileExtensions.contains(lowerExt),
-                           let raw = filePayload.data,
-                           raw.count <= 65_536,
-                           let textStr = String(data: raw, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
-                           !textStr.isEmpty {
-                            if result.plainText.isEmpty {
-                                result.plainText = String(textStr.prefix(4_000))
-                            }
-                        }
                     }
                     continue
                 }
 
-                // 4. Genuine Web URL (`http://` or `https://` only — never `file://`)
+                // 4. Genuine Website URL (`http://` or `https://` only — never `file://`)
                 if result.urlString.isEmpty,
                    isPureWebURLOrTextOnly,
                    provider.hasItemConformingToTypeIdentifier(UTType.url.identifier),
@@ -638,9 +742,8 @@ final class WebClipShareViewModel {
                     result.urlString = sharedURL.absoluteString
                 }
 
-                // 5. Plain text snippet or URL pasted as text
-                if provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier),
-                   let rawText = await loadPlainText(from: provider) {
+                // 5. Markdown, Plain Text, or Rich Text (`public.rtf` / `com.apple.flat-rtfd`) from note & word processor apps
+                if let rawText = await loadBestTextRepresentation(from: provider) {
                     let trimmed = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
                     if !result.hasStandaloneFileOrImage,
                        let detectedURL = URL(string: trimmed),
@@ -651,11 +754,7 @@ final class WebClipShareViewModel {
                             result.urlString = trimmed
                         }
                     } else if !trimmed.isEmpty && trimmed != result.selectedText {
-                        if result.plainText.isEmpty {
-                            result.plainText = trimmed
-                        } else if !result.plainText.contains(trimmed) {
-                            result.plainText += "\n\n" + trimmed
-                        }
+                        appendExtractedNoteText(trimmed, into: &result.plainText)
                     }
                 }
             }
@@ -672,6 +771,121 @@ final class WebClipShareViewModel {
             result.siteName = WebClipDraftPayload.cleanDomain(from: result.urlString)
         }
         return result
+    }
+
+    private static func appendExtractedNoteText(_ addition: String, into existing: inout String) {
+        let clamped = addition.count > 64_000 ? String(addition.prefix(64_000)) : addition
+        if existing.isEmpty {
+            existing = clamped
+        } else if !existing.contains(clamped) {
+            existing += "\n\n" + clamped
+        }
+    }
+
+    private static func decodeNoteFileText(_ data: Data, fileExtension: String) -> String? {
+        if fileExtension == "rtf" {
+            if let attr = try? NSAttributedString(
+                data: data,
+                options: [.documentType: NSAttributedString.DocumentType.rtf],
+                documentAttributes: nil
+            ) {
+                let text = attr.string.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !text.isEmpty { return text }
+            }
+        }
+        for enc: String.Encoding in [.utf8, .utf16, .isoLatin1] {
+            if let decoded = String(data: data, encoding: enc)?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !decoded.isEmpty {
+                return decoded
+            }
+        }
+        return nil
+    }
+
+    private static func loadBestTextRepresentation(from provider: NSItemProvider) async -> String? {
+        // 1. Prefer Markdown when shared by Craft, Bear, Obsidian, Ulysses, or iA Writer
+        for mdUTI in markdownTypeIdentifiers where provider.hasItemConformingToTypeIdentifier(mdUTI) {
+            if let md = await loadTextItem(from: provider, typeIdentifier: mdUTI), !md.isEmpty {
+                return md
+            }
+        }
+
+        // 2. Standard plain text (Apple Notes, Google Keep, Safari, Drafts, Notion)
+        if provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier),
+           let plain = await loadTextItem(from: provider, typeIdentifier: UTType.plainText.identifier),
+           !plain.isEmpty {
+            return plain
+        }
+
+        // 3. Rich Text (`public.rtf` / `com.apple.flat-rtfd`) from Pages, Word, TextEdit
+        for rtfType in [UTType.rtf, UTType.flatRTFD, UTType.rtfd] where provider.hasItemConformingToTypeIdentifier(rtfType.identifier) {
+            if let rtfText = await loadRTFTextItem(from: provider, typeIdentifier: rtfType.identifier), !rtfText.isEmpty {
+                return rtfText
+            }
+        }
+
+        return nil
+    }
+
+    private static func loadTextItem(from provider: NSItemProvider, typeIdentifier: String) async -> String? {
+        if let direct: String = await withCheckedContinuation({ continuation in
+            provider.loadItem(forTypeIdentifier: typeIdentifier, options: nil) { item, _ in
+                if let str = item as? String {
+                    continuation.resume(returning: str)
+                } else if let attr = item as? NSAttributedString {
+                    continuation.resume(returning: attr.string)
+                } else if let data = item as? Data, data.count <= maxSharedNoteTextBytes {
+                    let decoded = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .utf16)
+                    continuation.resume(returning: decoded)
+                } else if let url = item as? URL, url.isFileURL {
+                    let accessed = url.startAccessingSecurityScopedResource()
+                    defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+                    if let data = try? Data(contentsOf: url), data.count <= maxSharedNoteTextBytes {
+                        continuation.resume(returning: String(data: data, encoding: .utf8))
+                    } else {
+                        continuation.resume(returning: nil)
+                    }
+                } else {
+                    continuation.resume(returning: nil)
+                }
+            }
+        }), !direct.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return direct
+        }
+
+        return await withCheckedContinuation { continuation in
+            _ = provider.loadDataRepresentation(forTypeIdentifier: typeIdentifier) { data, _ in
+                guard let data, data.count <= maxSharedNoteTextBytes else {
+                    continuation.resume(returning: nil)
+                    return
+                }
+                continuation.resume(returning: String(data: data, encoding: .utf8) ?? String(data: data, encoding: .utf16))
+            }
+        }
+    }
+
+    private static func loadRTFTextItem(from provider: NSItemProvider, typeIdentifier: String) async -> String? {
+        let rawData: Data? = await withCheckedContinuation { continuation in
+            _ = provider.loadDataRepresentation(forTypeIdentifier: typeIdentifier) { data, _ in
+                guard let data, data.count <= maxSharedNoteTextBytes else {
+                    continuation.resume(returning: nil)
+                    return
+                }
+                continuation.resume(returning: data)
+            }
+        }
+        guard let rawData else { return nil }
+        for docType: NSAttributedString.DocumentType in [.rtf, .rtfd] {
+            if let attr = try? NSAttributedString(
+                data: rawData,
+                options: [.documentType: docType],
+                documentAttributes: nil
+            ) {
+                let text = attr.string.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !text.isEmpty { return text }
+            }
+        }
+        return nil
     }
 
     private struct LoadedFilePayload: Sendable {
@@ -872,20 +1086,6 @@ final class WebClipShareViewModel {
         }
     }
 
-    private static func loadPlainText(from provider: NSItemProvider) async -> String? {
-        await withCheckedContinuation { continuation in
-            provider.loadItem(forTypeIdentifier: UTType.plainText.identifier, options: nil) { item, _ in
-                if let str = item as? String {
-                    continuation.resume(returning: str)
-                } else if let data = item as? Data, let str = String(data: data, encoding: .utf8) {
-                    continuation.resume(returning: str)
-                } else {
-                    continuation.resume(returning: nil)
-                }
-            }
-        }
-    }
-
     private static func loadSanitizedImagePayload(from provider: NSItemProvider) async -> (data: Data, fileName: String)? {
         if let copied = await loadFileRepresentationCopy(
             from: provider,
@@ -963,7 +1163,7 @@ final class WebClipShareViewModel {
     }
 }
 
-// MARK: - 2. Adaptive Share Sheet View (Collection Document, Spreadsheet Import & Web Clip)
+// MARK: - 2. Adaptive Share Sheet View (Notes, Web Clips & Spreadsheets)
 
 struct WebClipShareSheetView: View {
     @Bindable var model: WebClipShareViewModel
@@ -1005,40 +1205,16 @@ struct WebClipShareSheetView: View {
                             .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                         }
 
-                        Section {
-                            previewHeaderRow
+                        if model.hasPreviewHeaderContext {
+                            Section {
+                                previewHeaderRow
+                            }
                         }
 
                         switch model.captureMode {
-                        case .spreadsheetImport:
-                            Section {
-                                TextField("Collection name", text: $model.spreadsheetCollectionName)
-                            } header: {
-                                sectionHeader("New Collection Name")
-                            } footer: {
-                                Text("Imports all rows into a new Curio collection with the first 3 fields shown in the list by default.")
-                                    .font(.footnote)
-                                    .foregroundStyle(.secondary)
-                            }
-                            .textCase(nil)
-
-                        case .collectionDocument:
-                            iosCollectionDestinationSection
-
-                            Section {
-                                TextField("Title", text: $model.title, axis: .vertical)
-                                    .font(.body)
-                                    .lineLimit(1...4)
-                            } header: {
-                                sectionHeader("Title")
-                            }
-                            .textCase(nil)
-
-                            if !model.excerpt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                                excerptSection
-                            }
-
-                            noteSection(footerText: collectionFooterDescription)
+                        case .note:
+                            iosNoteDestinationSection
+                            iosNoteContentSection
 
                         case .webClip:
                             Section {
@@ -1054,7 +1230,19 @@ struct WebClipShareSheetView: View {
                                 excerptSection
                             }
 
-                            noteSection(footerText: "Saves directly to Web Clips in Curio.")
+                            webClipNoteSection
+
+                        case .spreadsheetImport:
+                            Section {
+                                TextField("Collection name", text: $model.spreadsheetCollectionName)
+                            } header: {
+                                sectionHeader("New Collection Name")
+                            } footer: {
+                                Text("Imports all rows into a new Curio collection with the first 3 fields shown in the list by default.")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .textCase(nil)
                         }
                     }
                     .scrollDismissesKeyboard(.interactively)
@@ -1088,41 +1276,73 @@ struct WebClipShareSheetView: View {
     }
 
     @ViewBuilder
-    private var iosCollectionDestinationSection: some View {
+    private var iosNoteDestinationSection: some View {
         Section {
-            if !model.targetCollections.isEmpty {
-                Picker(
-                    "Collection",
-                    selection: Binding<String>(
-                        get: {
-                            if model.createsNewCollection { return "__new__" }
-                            return model.selectedCollectionID?.uuidString ?? "__new__"
-                        },
-                        set: { raw in
-                            if raw == "__new__" {
-                                model.createsNewCollection = true
-                            } else if let id = UUID(uuidString: raw) {
-                                model.createsNewCollection = false
-                                model.selectedCollectionID = id
-                            }
-                        }
-                    )
-                ) {
-                    ForEach(model.targetCollections) { col in
-                        Label(col.name, systemImage: col.iconName)
-                            .tag(col.id.uuidString)
+            if !model.existingNotes.isEmpty {
+                Picker("Save To", selection: $model.noteSaveAction) {
+                    ForEach(ShareNoteSaveAction.allCases) { action in
+                        Text(action.rawValue).tag(action)
                     }
-                    Divider()
-                    Label("New Collection…", systemImage: "folder.badge.plus")
-                        .tag("__new__")
                 }
+                .pickerStyle(.segmented)
             }
 
-            if model.createsNewCollection {
-                TextField("New collection name", text: $model.newCollectionName)
+            if model.noteSaveAction == .existingNote, !model.existingNotes.isEmpty {
+                NavigationLink {
+                    iOSExistingNotePickerView(model: model)
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "note.text")
+                            .foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(model.selectedExistingNote?.title ?? "Choose Note")
+                                .font(.body)
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                            if let selected = model.selectedExistingNote {
+                                Text(selected.containerName)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                        }
+                    }
+                }
+            } else if model.noteContainers.count > 1 {
+                Picker("Notebook", selection: $model.selectedNoteContainerID) {
+                    ForEach(model.noteContainers) { container in
+                        Label(container.name, systemImage: container.iconName)
+                            .tag(container.id)
+                    }
+                }
+            } else {
+                HStack {
+                    Text("Notebook")
+                        .foregroundStyle(.primary)
+                    Spacer()
+                    Text(model.selectedNoteContainer.name)
+                        .foregroundStyle(.secondary)
+                }
             }
-        } header: {
-            sectionHeader("Destination")
+        }
+        .textCase(nil)
+    }
+
+    private var iosNoteContentSection: some View {
+        Section {
+            TextField("Write a note…", text: $model.noteBodyText, axis: .vertical)
+                .font(.body)
+                .lineLimit(6...16)
+        } footer: {
+            if let errorMessage = model.errorMessage {
+                Text(errorMessage)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+            } else {
+                Text(noteFooterDescription)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
         }
         .textCase(nil)
     }
@@ -1135,14 +1355,14 @@ struct WebClipShareSheetView: View {
                     .frame(width: 3)
                     .padding(.vertical, 2)
 
-                TextField("Content", text: $model.excerpt, axis: .vertical)
+                TextField("Excerpt", text: $model.excerpt, axis: .vertical)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(2...6)
             }
         } header: {
             HStack {
-                sectionHeader(model.captureMode == .webClip ? "Excerpt" : "Content")
+                sectionHeader("Excerpt")
                 Spacer()
                 Button("Clear") {
                     if reduceMotion {
@@ -1159,7 +1379,7 @@ struct WebClipShareSheetView: View {
         .textCase(nil)
     }
 
-    private func noteSection(footerText: String) -> some View {
+    private var webClipNoteSection: some View {
         Section {
             TextField("Add a note…", text: $model.note, axis: .vertical)
                 .font(.body)
@@ -1172,7 +1392,7 @@ struct WebClipShareSheetView: View {
                     .font(.footnote)
                     .foregroundStyle(.red)
             } else {
-                Text(footerText)
+                Text("Saves directly to Web Clips in Curio.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -1197,7 +1417,7 @@ struct WebClipShareSheetView: View {
                 offlineUnavailableView
             } else {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 12) {
                         if model.availableModes.count > 1 {
                             Picker("Save As", selection: $model.captureMode) {
                                 ForEach(model.availableModes) { mode in
@@ -1208,12 +1428,66 @@ struct WebClipShareSheetView: View {
                             .labelsHidden()
                         }
 
-                        macGroupedCard {
-                            previewHeaderRow
-                                .padding(12)
+                        if model.hasPreviewHeaderContext {
+                            macGroupedCard {
+                                previewHeaderRow
+                                    .padding(12)
+                            }
                         }
 
-                        if model.captureMode == .spreadsheetImport {
+                        switch model.captureMode {
+                        case .note:
+                            macNoteDestinationCard
+                            macGroupedCard {
+                                TextField("Write a note…", text: $model.noteBodyText, axis: .vertical)
+                                    .textFieldStyle(.plain)
+                                    .font(.system(size: 13.5))
+                                    .lineLimit(6...13)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 10)
+                            }
+
+                        case .webClip:
+                            macGroupedCard {
+                                VStack(alignment: .leading, spacing: 0) {
+                                    TextField("Page title", text: $model.title, axis: .vertical)
+                                        .textFieldStyle(.plain)
+                                        .font(.system(size: 13.5, weight: .medium))
+                                        .lineLimit(1...3)
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 10)
+
+                                    if !model.excerpt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                        Divider().padding(.leading, 12)
+
+                                        HStack(alignment: .top, spacing: 9) {
+                                            Capsule(style: .continuous)
+                                                .fill(Color.accentColor.opacity(0.75))
+                                                .frame(width: 2.5)
+                                                .padding(.vertical, 2)
+
+                                            TextField("Excerpt", text: $model.excerpt, axis: .vertical)
+                                                .textFieldStyle(.plain)
+                                                .font(.system(size: 12.5))
+                                                .foregroundStyle(.secondary)
+                                                .lineLimit(2...4)
+                                        }
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 10)
+                                    }
+
+                                    Divider().padding(.leading, 12)
+
+                                    TextField("Add a note…", text: $model.note, axis: .vertical)
+                                        .textFieldStyle(.plain)
+                                        .font(.system(size: 13))
+                                        .lineLimit(3...6)
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 10)
+                                }
+                            }
+
+                        case .spreadsheetImport:
                             VStack(alignment: .leading, spacing: 6) {
                                 sectionHeader("New Collection Name")
                                     .padding(.horizontal, 4)
@@ -1223,58 +1497,6 @@ struct WebClipShareSheetView: View {
                                         .font(.system(size: 13.5, weight: .medium))
                                         .padding(.horizontal, 12)
                                         .padding(.vertical, 10)
-                                }
-                            }
-                        } else {
-                            if model.captureMode == .collectionDocument {
-                                macCollectionDestinationCard
-                            }
-
-                            VStack(alignment: .leading, spacing: 6) {
-                                sectionHeader("Details")
-                                    .padding(.horizontal, 4)
-
-                                macGroupedCard {
-                                    VStack(alignment: .leading, spacing: 0) {
-                                        TextField(
-                                            model.captureMode == .webClip ? "Page title" : "Title",
-                                            text: $model.title,
-                                            axis: .vertical
-                                        )
-                                        .textFieldStyle(.plain)
-                                        .font(.system(size: 13.5, weight: .medium))
-                                        .lineLimit(1...3)
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 10)
-
-                                        if !model.excerpt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                                            Divider().padding(.leading, 12)
-
-                                            HStack(alignment: .top, spacing: 9) {
-                                                Capsule(style: .continuous)
-                                                    .fill(Color.accentColor.opacity(0.75))
-                                                    .frame(width: 2.5)
-                                                    .padding(.vertical, 2)
-
-                                                TextField("Content", text: $model.excerpt, axis: .vertical)
-                                                    .textFieldStyle(.plain)
-                                                    .font(.system(size: 12.5))
-                                                    .foregroundStyle(.secondary)
-                                                    .lineLimit(2...4)
-                                            }
-                                            .padding(.horizontal, 12)
-                                            .padding(.vertical, 10)
-                                        }
-
-                                        Divider().padding(.leading, 12)
-
-                                        TextField("Add a note…", text: $model.note, axis: .vertical)
-                                            .textFieldStyle(.plain)
-                                            .font(.system(size: 13))
-                                            .lineLimit(3...6)
-                                            .padding(.horizontal, 12)
-                                            .padding(.vertical, 10)
-                                    }
                                 }
                             }
                         }
@@ -1295,90 +1517,115 @@ struct WebClipShareSheetView: View {
                     .padding(.top, 14)
                     .padding(.bottom, 18)
                 }
-                .mask(
-                    VStack(spacing: 0) {
-                        LinearGradient(
-                            stops: [
-                                .init(color: .clear, location: 0),
-                                .init(color: .black.opacity(0.45), location: 0.45),
-                                .init(color: .black, location: 1)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                        .frame(height: 14)
-                        Color.black
-                        LinearGradient(
-                            stops: [
-                                .init(color: .black, location: 0),
-                                .init(color: .black.opacity(0.45), location: 0.55),
-                                .init(color: .clear, location: 1)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                        .frame(height: 16)
-                    }
-                )
             }
         }
         .background(Color(nsColor: .windowBackgroundColor))
     }
 
     @ViewBuilder
-    private var macCollectionDestinationCard: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            sectionHeader("Destination")
-                .padding(.horizontal, 4)
-
-            macGroupedCard {
-                VStack(alignment: .leading, spacing: 0) {
-                    if !model.targetCollections.isEmpty {
-                        HStack {
-                            Text("Collection")
-                                .font(.system(size: 13))
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            Picker(
-                                "",
-                                selection: Binding<String>(
-                                    get: {
-                                        if model.createsNewCollection { return "__new__" }
-                                        return model.selectedCollectionID?.uuidString ?? "__new__"
-                                    },
-                                    set: { raw in
-                                        if raw == "__new__" {
-                                            model.createsNewCollection = true
-                                        } else if let id = UUID(uuidString: raw) {
-                                            model.createsNewCollection = false
-                                            model.selectedCollectionID = id
-                                        }
-                                    }
-                                )
-                            ) {
-                                ForEach(model.targetCollections) { col in
-                                    Text(col.name).tag(col.id.uuidString)
-                                }
-                                Divider()
-                                Text("New Collection…").tag("__new__")
+    private var macNoteDestinationCard: some View {
+        macGroupedCard {
+            VStack(alignment: .leading, spacing: 0) {
+                if !model.existingNotes.isEmpty {
+                    HStack {
+                        Text("Save To")
+                            .font(.system(size: 13))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Picker("", selection: $model.noteSaveAction) {
+                            ForEach(ShareNoteSaveAction.allCases) { action in
+                                Text(action.rawValue).tag(action)
                             }
-                            .labelsHidden()
-                            .frame(maxWidth: 220)
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .frame(width: 210)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 9)
+
+                    Divider().padding(.leading, 12)
+                }
+
+                if model.noteSaveAction == .existingNote, !model.existingNotes.isEmpty {
+                    if model.existingNotes.count > 6 {
+                        HStack(spacing: 6) {
+                            Image(systemName: "magnifyingglass")
+                                .font(.system(size: 11.5, weight: .medium))
+                                .foregroundStyle(.secondary)
+                            TextField("Filter notes…", text: $model.existingNoteSearchQuery)
+                                .textFieldStyle(.plain)
+                                .font(.system(size: 12.5))
                         }
                         .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
+                        .padding(.vertical, 7)
+
+                        Divider().padding(.leading, 12)
                     }
 
-                    if model.createsNewCollection {
-                        if !model.targetCollections.isEmpty {
-                            Divider().padding(.leading, 12)
-                        }
-                        TextField("New collection name", text: $model.newCollectionName)
-                            .textFieldStyle(.plain)
-                            .font(.system(size: 13))
+                    let notes = model.filteredExistingNotes
+                    if notes.isEmpty {
+                        Text("No matching notes")
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(.secondary)
                             .padding(.horizontal, 12)
-                            .padding(.vertical, 9)
+                            .padding(.vertical, 10)
+                    } else {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 0) {
+                                ForEach(notes) { item in
+                                    let isSelected = model.selectedExistingNote?.id == item.id
+                                    Button {
+                                        model.selectedExistingNoteID = item.id
+                                    } label: {
+                                        HStack(spacing: 8) {
+                                            Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                                                .font(.system(size: 13, weight: .medium))
+                                                .foregroundStyle(isSelected ? Color.accentColor : Color.secondary.opacity(0.45))
+                                            VStack(alignment: .leading, spacing: 1) {
+                                                Text(item.title)
+                                                    .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
+                                                    .foregroundStyle(.primary)
+                                                    .lineLimit(1)
+                                                Text(item.previewSnippet.isEmpty ? item.containerName : "\(item.containerName) · \(item.previewSnippet)")
+                                                    .font(.system(size: 11.5))
+                                                    .foregroundStyle(.secondary)
+                                                    .lineLimit(1)
+                                            }
+                                            Spacer(minLength: 0)
+                                        }
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 6.5)
+                                        .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                        .frame(maxHeight: 132)
                     }
+                } else {
+                    HStack {
+                        Text("Notebook")
+                            .font(.system(size: 13))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        if model.noteContainers.count > 1 {
+                            Picker("", selection: $model.selectedNoteContainerID) {
+                                ForEach(model.noteContainers) { container in
+                                    Text(container.name).tag(container.id)
+                                }
+                            }
+                            .labelsHidden()
+                            .frame(maxWidth: 210)
+                        } else {
+                            Text(model.selectedNoteContainer.name)
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(.primary)
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 9)
                 }
             }
         }
@@ -1488,23 +1735,19 @@ struct WebClipShareSheetView: View {
 
     // MARK: - Shared Subviews
 
-    private var collectionFooterDescription: String {
-        if model.createsNewCollection {
-            let name = model.newCollectionName.trimmingCharacters(in: .whitespacesAndNewlines)
-            return name.isEmpty ? "Creates a new collection in Curio." : "Creates “\(name)” in Curio."
+    private var noteFooterDescription: String {
+        if model.noteSaveAction == .existingNote, let target = model.selectedExistingNote {
+            return "Appends to “\(target.title)” in \(target.containerName)."
         }
-        if let col = model.selectedTargetCollection {
-            return "Saves as a new document in “\(col.name)”."
-        }
-        return "Saves as a new document in Curio."
+        return "Saves to “\(model.selectedNoteContainer.name)”. The first line becomes the title."
     }
 
     private var footerMessageForCurrentMode: String {
         switch model.captureMode {
+        case .note:
+            return noteFooterDescription
         case .webClip:
             return "Saves directly to Web Clips in Curio."
-        case .collectionDocument:
-            return collectionFooterDescription
         case .spreadsheetImport:
             return "Imports all rows into a new Curio collection (first 3 fields shown in list)."
         }
@@ -1548,7 +1791,7 @@ struct WebClipShareSheetView: View {
             return "globe"
         case .spreadsheetImport:
             return "tablecells.fill"
-        case .collectionDocument:
+        case .note:
             if !model.sharedImageDatas.isEmpty {
                 return "photo.fill"
             }
@@ -1558,7 +1801,7 @@ struct WebClipShareSheetView: View {
             if !model.displayURLSubtitle.isEmpty {
                 return "link"
             }
-            return "doc.text.fill"
+            return "note.text"
         }
     }
 
@@ -1568,18 +1811,19 @@ struct WebClipShareSheetView: View {
             return model.displayDomain
         case .spreadsheetImport:
             return "Spreadsheet Import"
-        case .collectionDocument:
+        case .note:
+            if !model.displayURLSubtitle.isEmpty {
+                let cleanTitle = model.title.trimmingCharacters(in: .whitespacesAndNewlines)
+                return cleanTitle.isEmpty ? model.displayDomain : cleanTitle
+            }
             if !model.sharedImageDatas.isEmpty {
                 let count = model.sharedImageDatas.count
-                return count == 1 ? "Shared Image" : "\(count) Shared Images"
+                return count == 1 ? "1 Photo Attached" : "\(count) Photos Attached"
             }
             if !model.sharedFileSummary.isEmpty {
-                return "Shared File"
+                return "Attachment"
             }
-            if !model.displayURLSubtitle.isEmpty {
-                return model.displayDomain
-            }
-            return "Text Note"
+            return "Note"
         }
     }
 
@@ -1589,17 +1833,17 @@ struct WebClipShareSheetView: View {
             return model.displayURLSubtitle.isEmpty ? "Shared web snippet" : model.displayURLSubtitle
         case .spreadsheetImport:
             return model.spreadsheetRowSummary.isEmpty ? model.sharedFileSummary : model.spreadsheetRowSummary
-        case .collectionDocument:
+        case .note:
+            if !model.displayURLSubtitle.isEmpty {
+                return model.displayURLSubtitle
+            }
             if !model.sharedFileSummary.isEmpty {
                 return model.sharedFileSummary
             }
             if !model.sharedImageDatas.isEmpty {
-                return "Metadata & GPS stripped automatically before saving"
+                return "Included with your note"
             }
-            if !model.displayURLSubtitle.isEmpty {
-                return model.displayURLSubtitle
-            }
-            return "Local encrypted capture"
+            return ""
         }
     }
 
@@ -1611,7 +1855,7 @@ struct WebClipShareSheetView: View {
             previewImg
                 .resizable()
                 .scaledToFill()
-                .frame(width: 56, height: 56)
+                .frame(width: 48, height: 48)
                 .clipShape(thumbShape)
                 .overlay(
                     thumbShape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75)
@@ -1622,10 +1866,10 @@ struct WebClipShareSheetView: View {
                 thumbShape
                     .fill(Color.accentColor.opacity(colorScheme == .dark ? 0.18 : 0.11))
                 Image(systemName: model.captureMode == .webClip ? "safari" : headerBadgeSymbol)
-                    .font(.system(size: 22, weight: .medium))
+                    .font(.system(size: 20, weight: .medium))
                     .foregroundStyle(Color.accentColor)
             }
-            .frame(width: 56, height: 56)
+            .frame(width: 48, height: 48)
             .accessibilityHidden(true)
         }
     }
@@ -1635,10 +1879,10 @@ struct WebClipShareSheetView: View {
             ContentUnavailableView(
                 "Offline Mode Is On",
                 systemImage: "wifi.slash",
-                description: Text("Web Clips are paused while Offline Mode is enabled, or save this item offline directly to a Collection.")
+                description: Text("Web Clips are paused while Offline Mode is enabled. You can save this link offline directly to a Note instead.")
             )
-            Button("Save to Collection Offline") {
-                model.captureMode = .collectionDocument
+            Button("Save to Note Offline") {
+                model.captureMode = .note
             }
             .buttonStyle(.borderedProminent)
             .padding(.bottom, 20)
@@ -1664,6 +1908,49 @@ struct WebClipShareSheetView: View {
         #endif
     }
 }
+
+#if canImport(UIKit)
+private struct iOSExistingNotePickerView: View {
+    @Bindable var model: WebClipShareViewModel
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        List {
+            ForEach(model.filteredExistingNotes) { item in
+                let isSelected = model.selectedExistingNote?.id == item.id
+                Button {
+                    model.selectedExistingNoteID = item.id
+                    dismiss()
+                } label: {
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(item.title)
+                                .font(.body.weight(isSelected ? .semibold : .regular))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                            Text(item.previewSnippet.isEmpty ? item.containerName : "\(item.containerName) · \(item.previewSnippet)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                        Spacer()
+                        if isSelected {
+                            Image(systemName: "checkmark")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(Color.accentColor)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .searchable(text: $model.existingNoteSearchQuery, prompt: "Search notes…")
+        .navigationTitle("Choose Note")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+#endif
 
 #if canImport(AppKit)
 private struct ShareCirclePressStyle: ButtonStyle {
