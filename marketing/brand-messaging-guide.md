@@ -4,11 +4,11 @@ This guide is the single source of truth for **Curio** across **GitHub**, the **
 
 ---
 
-## 1. Canonical Product & Release Facts (`v2.9.1`, Build `26`)
+## 1. Canonical Product & Release Facts (`v2.9.1`, Build `34`)
 
 | Attribute | Canonical Value |
 |---|---|
-| **Product Name** | **Curio** (`Curio 2.9.1` / `v2.9.1`, Build `26`) |
+| **Product Name** | **Curio** (`Curio 2.9.1` / `v2.9.1`, Build `34`) |
 | **App Store Title** | `Curio: Database & Organizer` (`27 / 30` chars) |
 | **App Store Subtitle (Universal)** | `Projects, Lists, Maps & Sync` (`28 / 30` chars — shared across Mac, iPhone, and iPad) |
 | **App Store URL** | `https://apps.apple.com/app/curio/id6834726486` |
@@ -16,12 +16,13 @@ This guide is the single source of truth for **Curio** across **GitHub**, the **
 | **Supported Platforms** | **Mac** (`macOS 15.0+`) · **iPhone** (`iOS 18.0+`) · **iPad** (`iPadOS 18.0+`) |
 | **Design Language** | Native macOS, iOS, and iPadOS **Liquid Glass** (three-column workspace on Mac and iPad; four-tab workspace on iPhone) |
 | **Core Engine** | Local on-device **SQLite** database with instant **FTS5** full-text search (`100%` native Apple frameworks, zero third-party SDKs) |
-| **Field Types** | **25 field types** (including `Address / Map`, `Code Block`, `Group` repeating fields, `Encrypted Password`, links, rollups, and `Formula`) + **conditional field visibility** |
+| **Field Types** | **26 field types** (including `Barcode / QR Code`, `Address / Map`, `Code Block`, `Group` repeating fields, `Encrypted Password`, links, rollups, and `Formula`) + **conditional field visibility** |
+| **Notes & Notebooks** | Built-in **Quick Notes** (`⌥⌘N`) and custom **Notebooks** with Markdown, checklists, tags, photos, embedded barcodes, note moving, two-way `[[Document]]` links, and **Share to Note** |
 | **Formula Engine** | **62 built-in formula functions** across math & finance, dates, text, logic & groups, and linked lookups |
 | **Collection Views** | **6 inline views**: **List**, **Gallery**, **Map** (Apple Maps), **Table**, **Board**, and **Charts** (Swift Charts) |
-| **Catalog & Capture** | **Camera barcode scanner** (`ISBN`, `UPC`, `EAN`, `Code-128`) on iPhone & iPad · **Offline catalog packs** (under 2 ms local FTS5 lookup) · Optional online catalog & web image lookup · **Save to Curio** Share Sheet (**Web Clips**, images, and CSVs) |
-| **Automation & Widgets** | **52 Apple Shortcuts actions** (`35` bundled starter shortcuts) + `curio://` links + interactive **Widgets** (`Collection Summary`, `Chart Pulse`, `Gallery Slideshow`, `Pinned Items`) & Control Center controls |
-| **Free Plan** | **Curio Free (`$0` forever)** — unlimited collections and sub-collections, up to **100 items per collection**, with **every feature unlocked** |
+| **Catalog, Barcodes & Capture** | Full-screen **Barcode Studio** (`⌥⌘B`: 2-stage Apple Vision + CoreML scanner across 24 formats, **14 ISO 1D/2D encoders**, and **20-standard offline decoder**) · **Offline catalog packs** (under 2 ms local FTS5 lookup) · Optional online catalog & web image lookup · **Save to Curio** Share Sheet (**Web Clips**, **Share to Note**, images, and CSVs) |
+| **Automation & Widgets** | **53 Apple Shortcuts actions** (`35` bundled starter shortcuts) + `curio://` links + interactive **Widgets** (`Collection Summary`, `Chart Pulse`, `Gallery Slideshow`, `Pinned Items`) & Control Center controls |
+| **Free Plan** | **Curio Free (`$0` forever)** — unlimited collections, sub-collections, and notebooks, up to **100 items per collection**, with **every feature unlocked** |
 | **Pro Upgrade** | **Curio Pro (`$12.99` one-time)** · `com.curiodb.app.pro.lifetime` (App Store IAP display name: `Curio Pro - Lifetime`) — unlocks **unlimited items in every collection** and **unlimited CSV & spreadsheet row imports** across **Mac, iPhone, and iPad** with **Apple Family Sharing** |
 | **Subscriptions** | **Zero** recurring subscriptions, cloud accounts, or usage meters |
 | **Default Network Posture** | **Offline Mode ON by default** (`0` outbound connections on launch; App Store Privacy Label: **Data Not Collected**) |
@@ -39,14 +40,14 @@ Use the **Standardized Phrase** column across all marketing, App Store listings,
 | **Records in a collection** | `items` (`up to 100 items per collection`, `unlimited items in every collection`, `link items across collections`) | Mixing `documents`, `records`, `rows`, and `entries` in marketing/pricing limits *(reserve `Document` / `Documents` strictly for the two relational field type names and `curio://document` technical URLs)* |
 | **Saved favorites** | `Pinned` (`Pin`, `Unpin`, `Pinned items`) | `Favorites`, `Starred`, `Bookmarks` |
 | **Plan names** | `Curio Free` (`$0 forever`) and `Curio Pro` (`$12.99 one-time`, Universal Purchase with Family Sharing; App Store IAP title: `Curio Pro - Lifetime`) | Direct `.dmg` sales, Stripe checkout, or `CURIO1.` offline license keys |
-| **Field count** | `25 field types` | `22 field types`, `23 field types`, `23+ field types`, `24 field types` |
-| **Field names** | `Text`, `Rich / Long Text`, `Code Block`, `Integer Number`, `Decimal Number`, `Currency`, `Checkbox`, `Rating`, `Date`, `Duration / Time Unit`, `Single-Select`, `Multi-Select`, `URL / Link`, `Email`, `Phone`, `Address / Map`, `Color Swatch`, `Image`, `Encrypted Password`, `Document`, `Documents`, `Inverse Relationship`, `Group`, `Formula`, `Summary` | Calling `Single-Select` `"List Item"` or `Multi-Select` `"Set"` in marketing lists (use the exact UI display names) |
+| **Field count** | `26 field types` | `22 field types`, `23 field types`, `23+ field types`, `24 field types`, `25 field types` |
+| **Field names** | `Text`, `Rich / Long Text`, `Code Block`, `Barcode / QR Code`, `Integer Number`, `Decimal Number`, `Currency`, `Checkbox`, `Rating`, `Date`, `Duration / Time Unit`, `Single-Select`, `Multi-Select`, `URL / Link`, `Email`, `Phone`, `Address / Map`, `Color Swatch`, `Image`, `Encrypted Password`, `Document`, `Documents`, `Inverse Relationship`, `Group`, `Formula`, `Summary` | Calling `Single-Select` `"List Item"` or `Multi-Select` `"Set"` in marketing lists (use the exact UI display names) |
 | **Formula count** | `62 built-in formula functions` (or `62 formula functions`) | `18+ functions`, `59 functions`, `61 functions` |
 | **Views** | `List`, `Gallery`, `Map`, `Table`, `Board`, and `Charts` (all inline in the main window) | `Four views`, modal `Explorer sheet` |
-| **Shortcuts & API** | `52 Apple Shortcuts actions` (`35 starter shortcuts`) and `curio://` links | `12 Siri & Apple Shortcuts`, `127.0.0.1 Local Data Bridge`, `Local REST API` |
-| **Share Sheet** | `Web Clips` via the `Save to Curio` Share Sheet | Unspecified browser extensions |
+| **Shortcuts & API** | `53 Apple Shortcuts actions` (`35 starter shortcuts`) and `curio://` links | `12 Siri & Apple Shortcuts`, `52 Apple Shortcuts actions`, `127.0.0.1 Local Data Bridge`, `Local REST API` |
+| **Share Sheet** | `Web Clips` and `Share to Note` via the `Save to Curio` Share Sheet | Unspecified browser extensions |
 | **Widgets** | `Desktop, Home Screen, and Lock Screen widgets` (`Collection Summary`, `Chart Pulse`, `Gallery Slideshow`, `Pinned Items`) + `Control Center` | Watch face or Smart Stack complications |
-| **Vault locks** | `Touch ID and Face ID collection locks` (`AES-256-GCM` encryption on disk, `28-character decryption key` or `memory-only passphrase`) | Vague claims like `"military-grade encryption"` |
+| **Vault & App locks** | `Touch ID and Face ID App Lock & collection locks` (`AES-256-GCM` encryption on disk, `28-character decryption key` or `memory-only passphrase`) | Vague claims like `"military-grade encryption"` |
 | **Device sync** | `Encrypted QR device sync` across `Local Wi-Fi & Hotspot Peer Sync`, `Encrypted iCloud Relay`, or a `Blind Mailbox Folder` (verified by `60-digit Safety Number`, post-quantum `XWingMLKEM768X25519` + `AES-256-GCM`) | Implying Curio runs a cloud account or central sync server |
 | **Backups** | `Encrypted .curioarchive backups` (bundling photos and vault keys) + open `CSV`, `TSV`, `Markdown`, and `JSON` import/export | Claiming backups omit attached photos |
 
@@ -63,10 +64,10 @@ Use the **Standardized Phrase** column across all marketing, App Store listings,
 > A personal database to organize collections, projects, and private items locally on Mac, iPhone, and iPad.
 
 ### Short Summary (`48` words — Product Directories, Release Blurbs, Meta Summaries)
-> Curio is a local-first personal database for Mac, iPhone, and iPad. Organize projects, inventories, places, and collections offline with 25 field types, 62 formula functions, Apple Maps, Swift Charts, barcode scanning, Touch ID and Face ID locks, and encrypted QR sync. Free up to 100 items per collection.
+> Curio is a local-first personal database for Mac, iPhone, and iPad. Organize projects, inventories, notes, places, and collections offline with 26 field types, Barcode Studio, 62 formula functions, Apple Maps, Swift Charts, Touch ID and Face ID locks, and encrypted QR sync. Free up to 100 items per collection.
 
-### Standard Overview (`96` words — Press Kit, GitHub Overview, Storefront Lead)
-> Curio is a fast, local-first personal database and organizer built natively in Liquid Glass for Mac, iPhone, and iPad. Keep client projects, home and studio inventories, places, tasting logs, media libraries, and private vaults structured in one local SQLite workspace—with 25 field types, conditional field visibility, 62 formula functions, two-way Numbers and Excel sync, Web Clips, interactive widgets, and six inline views: List, Gallery, Map, Table, Board, and Charts. Offline Mode is on by default with zero accounts, zero telemetry, Touch ID and Face ID locks, encrypted QR sync, and zero subscriptions.
+### Standard Overview (`104` words — Press Kit, GitHub Overview, Storefront Lead)
+> Curio is a fast, local-first personal database and organizer built natively in Liquid Glass for Mac, iPhone, and iPad. Keep client projects, home and studio inventories, notes and notebooks, places, tasting logs, media libraries, and private vaults structured in one local SQLite workspace—with 26 field types, Barcode Studio, conditional field visibility, 62 formula functions, two-way Numbers and Excel sync, Web Clips, Share to Note, interactive widgets, and six inline views: List, Gallery, Map, Table, Board, and Charts. Offline Mode is on by default with zero accounts, zero telemetry, Touch ID and Face ID locks, encrypted QR sync, and zero subscriptions.
 
 ---
 
@@ -74,15 +75,15 @@ Use the **Standardized Phrase** column across all marketing, App Store listings,
 
 | Capability | Curio for Mac (`macOS 15.0+`) | Curio for iPhone (`iOS 18.0+`) | Curio for iPad (`iPadOS 18.0+`) |
 |---|---|---|---|
-| **Workspace Layout** | Three-column Liquid Glass workspace (`Sidebar`, `Item List`, in-place `Detail Inspector` via `⌘E`) | Four-tab Liquid Glass workspace (`Collections`, `Sync`, `Settings`, separated `Search`) | Three-column `NavigationSplitView` workspace in Regular width; adaptive tabs in Compact width |
-| **6 Inline Views** | `List`, `Gallery` (`⇧⌘G`), `Map` (Apple Maps), `Table`, `Board`, and `Charts` (Swift Charts) | `List`, `Gallery`, `Map` (Apple Maps), `Table`, `Board`, and `Charts` (Swift Charts) | `List`, `Gallery`, `Map` (Apple Maps), `Table`, `Board`, and `Charts` (Swift Charts) |
-| **25 Field Types & Rules** | All 25 field types, repeating `Group` fields, and live conditional visibility rules | All 25 field types, repeating `Group` fields, and live conditional visibility rules | All 25 field types, repeating `Group` fields, and live conditional visibility rules |
+| **Workspace Layout** | Three-column Liquid Glass workspace (`Sidebar`, `Item List`, in-place `Detail Inspector` via `⌘E`) + `Quick Notes` & `Notebooks` | Four-tab Liquid Glass workspace (`Collections` with `Notes` & `Barcode Studio`, `Sync`, `Settings`, sectioned `Search`) | Three-column `NavigationSplitView` workspace in Regular width; adaptive tabs in Compact width |
+| **6 Inline Views** | `List`, `Gallery` (`⇧⌘G`), `Map` (`⇧⌘M`, Apple Maps), `Table`, `Board`, and `Charts` (Swift Charts) | `List`, `Gallery`, `Map` (Apple Maps), `Table`, `Board`, and `Charts` (Swift Charts) | `List`, `Gallery`, `Map` (Apple Maps), `Table`, `Board`, and `Charts` (Swift Charts) |
+| **26 Field Types & Rules** | All 26 field types, repeating `Group` fields, and live conditional visibility rules | All 26 field types, repeating `Group` fields, and live conditional visibility rules | All 26 field types, repeating `Group` fields, and live conditional visibility rules |
 | **62 Formula Functions** | Cursor-aware formula editor, `{Link.Field}` lookups, rollups, and exact base-10 `Currency` math | Cursor-aware formula editor, `{Link.Field}` lookups, rollups, and exact base-10 `Currency` math | Cursor-aware formula editor, `{Link.Field}` lookups, rollups, and exact base-10 `Currency` math |
-| **Catalog & Barcode Capture** | Sub-2 ms **Offline Catalog Packs** + `⇧⌘K` online catalog & web image lookup | Live **`VisionKit` camera barcode scanner** (`ISBN`, `UPC`, `EAN`, `Code-128`) + **Offline Catalog Packs** + online lookup | Live **`VisionKit` camera barcode scanner** (`ISBN`, `UPC`, `EAN`, `Code-128`) + **Offline Catalog Packs** + online lookup |
-| **Web Clips & Media** | **Save to Curio** Share Sheet (web pages, images, CSVs) + automatic GPS/EXIF photo stripping | **Save to Curio** Share Sheet + `PhotosPicker` import with automatic GPS/EXIF stripping | **Save to Curio** Share Sheet + `PhotosPicker` import with automatic GPS/EXIF stripping |
-| **Widgets & Shortcuts** | Interactive Desktop widgets + **52 Apple Shortcuts actions** (`35` starter shortcuts) + `curio://` | Home Screen & Lock Screen widgets, Control Center controls + **52 Apple Shortcuts actions** + `curio://` | Home Screen & Lock Screen widgets, Control Center controls + **52 Apple Shortcuts actions** + `curio://` |
+| **Barcode Studio & Catalogs** | Full-screen **Barcode Studio** (`⌥⌘B`: 14 ISO encoders, Vision+CoreML scanner & 20-standard decoder) + **Offline Catalog Packs** + `⇧⌘K` lookup | Full-screen **Barcode Studio** (live camera + Vision/CoreML scanner, 14 encoders & 20-standard decoder) + **Offline Catalog Packs** + online lookup | Full-screen **Barcode Studio** (live camera + Vision/CoreML scanner, 14 encoders & 20-standard decoder) + **Offline Catalog Packs** + online lookup |
+| **Notes, Web Clips & Media** | `Quick Notes` (`⌥⌘N`), `Notebooks`, `[[Document]]` links, **Save to Curio** Share Sheet (Web Clips & Share to Note) + GPS/EXIF photo stripping | `Quick Notes`, `Notebooks`, `[[Document]]` links, **Save to Curio** Share Sheet (Web Clips & Share to Note) + GPS/EXIF-scrubbed `PhotosPicker` | `Quick Notes`, `Notebooks`, `[[Document]]` links, **Save to Curio** Share Sheet (Web Clips & Share to Note) + GPS/EXIF-scrubbed `PhotosPicker` |
+| **Widgets & Shortcuts** | Interactive Desktop widgets + **53 Apple Shortcuts actions** (`35` starter shortcuts) + `curio://` | Home Screen & Lock Screen widgets, Control Center controls + **53 Apple Shortcuts actions** + `curio://` | Home Screen & Lock Screen widgets, Control Center controls + **53 Apple Shortcuts actions** + `curio://` |
 | **Spreadsheets & Backups** | Two-way copy/paste upsert with Numbers & Excel (`⇧⌘C` / `⌥⌘V`), CSV/TSV/Markdown/JSON, encrypted `.curioarchive` | Spreadsheet sync, CSV/TSV/Markdown/JSON import & export, encrypted `.curioarchive` backup & restore | Spreadsheet sync, CSV/TSV/Markdown/JSON import & export, encrypted `.curioarchive` backup & restore |
-| **Vaults & Privacy** | Offline Mode ON by default, Touch ID `AES-256-GCM` locked collections (`⌃⌘L`), 30s expiring clipboard, screen-capture shield | Offline Mode ON by default, Face ID `AES-256-GCM` locked collections, App Switcher blur shield, 30s `localOnly` clipboard | Offline Mode ON by default, Face ID / Touch ID `AES-256-GCM` locked collections, App Switcher blur shield, 30s `localOnly` clipboard |
+| **App Lock, Vaults & Privacy** | Offline Mode ON by default, Touch ID App Lock (`⌃⇧⌘L`) & `AES-256-GCM` locked collections (`⌃⌘L`), 30s expiring clipboard, screen-capture shield | Offline Mode ON by default, Face ID App Lock & `AES-256-GCM` locked collections, App Switcher blur shield, 30s `localOnly` clipboard | Offline Mode ON by default, Face ID / Touch ID App Lock & `AES-256-GCM` locked collections, App Switcher blur shield, 30s `localOnly` clipboard |
 | **Encrypted Device Sync** | QR pairing (`60-digit Safety Number`) via Local Wi-Fi P2P, Encrypted iCloud Relay, or Blind Mailbox Folder | QR camera scanner & pairing code via Local Wi-Fi P2P, Encrypted iCloud Relay, or Blind Mailbox Folder | QR camera scanner & pairing code via Local Wi-Fi P2P, Encrypted iCloud Relay, or Blind Mailbox Folder |
 | **Pricing** | **Curio Free** (up to 100 items/collection) · **Curio Pro** (`$12.99` one-time Universal Purchase + Family Sharing) | Included in **Curio Free** & the single `$12.99` **Curio Pro** Universal Purchase (+ Family Sharing) | Included in **Curio Free** & the single `$12.99` **Curio Pro** Universal Purchase (+ Family Sharing) |
 

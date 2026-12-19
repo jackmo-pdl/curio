@@ -1,43 +1,55 @@
 # Curio for iPhone & iPad — Official Changelog & Release Notes (`v2.9.1`)
 
 > **Product:** Curio for iPhone & iPad (`com.curiodb.app`, Universal `TARGETED_DEVICE_FAMILY: "1,2"` · `https://apps.apple.com/app/curio/id6834726486`)  
-> **Latest Version:** `v2.9.1` (Build `26` — synced with Curio 2.9.1 for Mac)  
-> **Release Date:** `2026-12-17`  
+> **Latest Version:** `v2.9.1` (Build `34` — synced with Curio 2.9.1 for Mac)  
+> **Release Date:** `2026-12-19`  
 > **Compatibility:** `iOS 18.0+` & `iPadOS 18.0+` (styled natively in Liquid Glass)  
-> **Pricing:** **Curio Free** (`$0` forever — unlimited collections, up to 100 items per collection, all **25 field types** and every feature unlocked) + **Curio Pro** (`$12.99 USD one-time` Universal Purchase `com.curiodb.app.pro.lifetime` — unlocks unlimited items across iPhone, iPad, and Mac with Apple Family Sharing; zero subscriptions)  
+> **Pricing:** **Curio Free** (`$0` forever — unlimited collections & notebooks, up to 100 items per collection, all **26 field types** and every feature unlocked) + **Curio Pro** (`$12.99 USD one-time` Universal Purchase `com.curiodb.app.pro.lifetime` — unlocks unlimited items across iPhone, iPad, and Mac with Apple Family Sharing; zero subscriptions)  
 > **Companion Changelog:** [Curio for Mac (`marketing/changelog-macos.md`)](changelog-macos.md) · [Unified Index (`../CHANGELOG.md`)](../CHANGELOG.md)
 
 ---
 
 ## 1. iOS App Store Connect — "What's New in This Version" (`v2.9.1`)
 
-> **Validation:** Plain-text copy-paste block strictly under Apple App Store Connect's `4,000`-character limit (**`1,396 / 4,000` characters** · `1,406` UTF-8 bytes).
+> **Validation:** Plain-text copy-paste block strictly under Apple App Store Connect's `4,000`-character limit (**`1,748 / 4,000` characters** · `1,756` UTF-8 bytes).
 
 ```text
-Curio 2.9.1 expands Curio on iPhone and iPad to 25 field types with interactive Apple Maps and Code Blocks, adds the Save to Curio Share Sheet for Web Clips, introduces interactive Home Screen and Control Center Widgets plus sub-2 ms Offline Catalog Packs, and hardens backups, sync, Shortcuts, and spreadsheet imports.
+Curio 2.9.1 introduces Notes & Notebooks, a full-screen Barcode Studio with 14 precision 1D/2D encoders and an offline 20-standard decoder, expands Curio on iPhone and iPad to 26 field types with Barcode / QR Code, Apple Maps, and Code Blocks, adds Full-App Face ID Lock and a live 8-step interactive tour, and ships Save to Curio Web Clips, Widgets, Offline Catalog Packs, and 53 Apple Shortcuts actions.
 
-• 25 Field Types, Apple Maps & Six Inline Views: Pin locations with the new Address / Map field, store syntax-styled Code Blocks, nest Repeating Group fields with conditional visibility, and switch inline between List, Gallery, Map, Table, Board, and Swift Charts—with 1-tap inline checkboxes, ratings, and in-place editing.
-• Web Clips & Interactive Widgets: Clip web pages, images, and CSVs from anywhere in iOS via the Save to Curio Share Sheet, and pin Collection Summary, Chart Pulse, Gallery Slideshow, and Pinned Items widgets to your Home Screen, Lock Screen, and Control Center.
-• Offline Catalog Packs: Auto-fill books, films, vinyl, games, artworks, and reference records in under 2 ms completely offline alongside live camera barcode scanning.
-• 52 Apple Shortcuts Actions, 62 Formula Functions & Hardened Backups: Automate workflows with blind CUR-XXXX aliases (35 starter shortcuts included), compute exact base-10 Currency totals across 62 built-in formula functions, and restore cross-device encrypted .curioarchive backups with bundled photos and vault keys.
+• Notes & Notebooks + Share to Note: Write Quick Notes and custom Notebooks alongside your collections with Markdown, checklists, tags, photos, embedded barcodes, note moving, two-way [[Document]] links, and direct Share-to-Note clipping from Safari or any app.
+• Barcode Studio & 26 Field Types: Add the new Barcode / QR Code, Address / Map, and Code Block fields, or open Barcode Studio to scan with live camera, Apple Vision + CoreML, decode 20 standards offline (AAMVA IDs, ISBN/ISSN, GS1, FDA UDI/HIBC, boarding passes, Wi-Fi, vCard, 2FA), generate single or batch codes across 14 formats (QR, DataMatrix ECC 200, PDF417, Aztec, Code 128, GS1-128, EAN/UPC, ITF-14, Code 39/93, Codabar), and match or save directly to documents and notes.
+• Six Inline Views, Web Clips & Widgets: Switch inline between List, Gallery, Map, Table, Board, and Swift Charts with 1-tap checkboxes, ratings, and in-place editing, clip web pages via the Save to Curio Share Sheet, and pin Home Screen, Lock Screen, and Control Center widgets.
+• Full-App Face ID Lock, Guided Tour & 53 Shortcuts Actions: Shield the entire app with Face ID or Touch ID, back up your 28-character Decryption Key, auto-fill from sub-2 ms Offline Catalog Packs, explore the live 8-step interactive tour in Help, and automate with 53 Apple Shortcuts actions and 62 formula functions.
 ```
 
 ---
 
 ## 2. Complete iOS & iPadOS Version History
 
-### [2.9.1] — 2026-12-17 (Build 26)
+### [2.9.1] — 2026-12-19 (Build 34)
 
-#### Added & Hardened
-- **25 Field Types (`Address / Map` + `Code Block`), Six Inline Views & Separated Search Tab:**
+#### Added & Refined (Builds 27–34)
+- **Full-Screen Barcode Studio, `Barcode / QR Code` Field Type & Vision/CoreML Scanner:**
+  - Added `Barcode / QR Code` (`FieldKind.barcode`, **26 field types** total) rendering scannable 1D/2D codes on items with configurable format, card display size (`Compact`, `Standard`, `Large`), live camera/photo scanning, and 1-tap PNG share/export.
+  - Added full-screen **Barcode Studio** (`Scan`, `Create`, `Saved`) with **14 concrete ISO 1D/2D precision encoders** (pure-Swift `DataMatrix ECC 200` across all 30 symbol sizes, pure-Swift `PDF417` & Compact PDF417 with column/row/EC/compaction controls, `QR Code`, `Aztec`, `Code 128` Auto A/B/C, `GS1-128`, `EAN-13` + 2/5-digit add-ons, `EAN-8`, `UPC-A`, `UPC-E`, `ITF-14`, `Code 39`, `Code 93`, `Codabar`), batch multi-line generation, and a byte-exact **AAMVA Driver's License / ID** credential builder.
+  - Upgraded live camera and photo barcode detection with 2-stage `BarcodeVisionDetector` (`VNDetectBarcodesRequestRevision4` across 24 symbologies + on-device `CurioBarcodeRegionDetector` CoreML pre-detector with rectangle crop enhancement + multi-frame consensus), **20-standard offline structured payload decoding**, instant workspace document/deep-link matching, minimalist destination pickers for saving to Documents or Notes, and the `Open Barcode Studio` Apple Shortcut (**53 Apple Shortcuts actions** total).
+- **Notes & Notebooks, Two-Way `[[Document]]` Links, Share-to-Note & Note Moving:**
+  - Added **Quick Notes** and custom **Notebooks** in `Collections` with Apple Notes–style first-line titles, automatic empty-note discard on exit, Markdown, checklists, tags, cover banners & `PhotosPicker` attachments, inline embedded barcodes (`Image Only`, `Data Only`, `Image & Data`), **Move Note** across notebooks, and live `@` / `[[Document]]` links with reciprocal backlinks on referenced items.
+  - Upgraded `CurioiOSShareExtension` (**Save to Curio**) to clip links, quotes, text, and photos directly into a **New Note** or **Existing Note** (`ShareSheetNoteBridge` binary v2 `AES-256-GCM` spooling) alongside Web Clips and collection items.
+- **Full-App Face ID / Touch ID Lock, First-Time Decryption Key Prompt, Live 8-Step Walkthrough & HIG Polish:**
+  - Added optional workspace-wide **Face ID / Touch ID App Lock** (`MobileAppLockOverlayView`) on launch and background auto-lock timeout, plus a guided first-time **28-character Decryption Key** copy/save prompt.
+  - Replaced static onboarding modal with a live, directional **8-step interactive workspace walkthrough** (`Make a Collection` through `How It All Connects`) adapted to compact iPhone and regular iPad layouts and replayable anytime in `Settings → Help`, added sectioned Search across Collections, Notes, and Web Clips, bundled real showcase photos, and fixed collection-deletion state cleanup.
+
+#### Added & Hardened (Build 26 · 2026-12-17)
+- **Address / Map, Code Block, Six Inline Views & Separated Search Tab:**
   - Added geocoded `Address / Map` fields with interactive Apple Maps previews and collection maps, plus line-numbered syntax-tokenized `Code Block` fields.
-  - Promoted `List`, `Gallery`, `Map`, `Table`, `Board`, and `Charts` to inline workspace modes, added Apple Contacts–style in-place item editing with 1-tap inline checkboxes/ratings and `"Deleted • Undo"` recovery toasts, and organized iPhone navigation into `Collections` (housing `Pinned`, `Web Clips`, and `Collections`), `Sync`, `Settings`, and a separated `Search` tab.
+  - Promoted `List`, `Gallery`, `Map`, `Table`, `Board`, and `Charts` to inline workspace modes, added Apple Contacts–style in-place item editing with 1-tap inline checkboxes/ratings and `"Deleted • Undo"` recovery toasts, and organized iPhone navigation into `Collections`, `Sync`, `Settings`, and a separated `Search` tab.
 - **Save to Curio Share Sheet (`Web Clips`) & Interactive Widgets:**
   - Added `CurioiOSShareExtension` with `AES-256-GCM` App Group spooling, pixel-bomb guards, and post-commit acknowledgement for clipping web pages, images, and CSVs.
   - Added `CurioiOSWidgets` (`Collection Summary`, `Chart Pulse`, `Gallery Slideshow`, `Pinned Items`) and Control Center controls with automatic `.privacySensitive()` redaction for locked collections.
-- **Offline Catalog Packs (`LocalCatalogIndex`), 62 Formula Functions & 52 Apple Shortcuts Actions:**
+- **Offline Catalog Packs (`LocalCatalogIndex`), 62 Formula Functions & Apple Shortcuts Suite:**
   - Added sub-2 ms offline SQLite FTS5 catalog search backed by SHA-256-verified `.curiocatalog.json.gz` reference packs alongside live `VisionKit` camera barcode scanning.
-  - Expanded automation to **52 Apple Shortcuts actions** (`35` bundled starter shortcuts) with blind `CUR-XXXX` aliases and ephemeral headless Face ID auto-relock, paired with **62 built-in formula functions** and exact base-10 `Currency` math.
+  - Expanded automation with `35` bundled starter shortcuts, blind `CUR-XXXX` aliases, and ephemeral headless Face ID auto-relock, paired with **62 built-in formula functions** and exact base-10 `Currency` math.
 - **Security, Backup, Sync & Codec Hardening:**
   - Cross-device `.curioarchive` vault DEK rebinding, bounded LZFSE restore (`>25 MB` archives supported), cold-launch StoreKit 2 Pro entitlement verification, revealed secret `@State` scrubbing on auto-lock, streaming `15 MB` `NetworkBoundaryGuard` enforcement, post-delivery CloudKit and per-peer LAN sync cursors, lossless RFC-4180 CSV/TSV/Markdown/Unicode round-trips, and Xcode Enhanced Security v2 (`arm64e` + checked pointer arithmetic) under Swift 6 strict concurrency.
 

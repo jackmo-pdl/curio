@@ -5,8 +5,8 @@
 <h1 align="center">Curio</h1>
 
 <p align="center">
-  <strong>A personal database to organize collections, projects, and private items locally on Mac, iPhone, and iPad.</strong><br>
-  25 field types · 62 formula functions · List, Gallery, Map, Table, Board &amp; Charts · Two-way Numbers &amp; Excel sync · Touch ID &amp; Face ID vaults · Encrypted QR sync · 52 Apple Shortcuts actions &amp; Widgets
+  <strong>A personal database to organize collections, projects, notes, and private items locally on Mac, iPhone, and iPad.</strong><br>
+  26 field types · Notes &amp; Notebooks · Barcode Studio · 62 formula functions · List, Gallery, Map, Table, Board &amp; Charts · Two-way Numbers &amp; Excel sync · Touch ID &amp; Face ID locks · Encrypted QR sync · 53 Apple Shortcuts actions &amp; Widgets
 </p>
 
 <p align="center">
@@ -28,15 +28,16 @@
 
 ### Key Capabilities
 
-- **25 Field Types &amp; Conditional Visibility:** `Text`, `Rich / Long Text`, `Code Block`, `Integer Number`, `Decimal Number`, exact base-10 `Currency`, `Checkbox`, `Rating`, `Date`, `Duration / Time Unit`, `Single-Select`, `Multi-Select`, `URL / Link`, `Email`, `Phone`, `Address / Map` (Apple Maps), `Color Swatch`, `Image`, `Encrypted Password` (`AES-256-GCM`), `Document`, `Documents`, `Inverse Relationship`, `Group` (repeating groups across 18 item types), `Formula`, and `Summary`—plus live `AND`/`OR` visual rules and formula conditions to show or hide dependent fields automatically.
+- **26 Field Types &amp; Conditional Visibility:** `Text`, `Rich / Long Text`, `Code Block`, `Barcode / QR Code`, `Integer Number`, `Decimal Number`, exact base-10 `Currency`, `Checkbox`, `Rating`, `Date`, `Duration / Time Unit`, `Single-Select`, `Multi-Select`, `URL / Link`, `Email`, `Phone`, `Address / Map` (Apple Maps), `Color Swatch`, `Image`, `Encrypted Password` (`AES-256-GCM`), `Document`, `Documents`, `Inverse Relationship`, `Group` (repeating groups across 21 item types), `Formula`, and `Summary`—plus live `AND`/`OR` visual rules and formula conditions to show or hide dependent fields automatically.
+- **Notes &amp; Notebooks + Share to Note:** Built-in **Quick Notes** (`⌥⌘N`) and custom **Notebooks** alongside structured collections with Apple Notes–style automatic titles and empty-note cleanup, Markdown &amp; interactive checklists, tags, photos, inline embedded barcodes, cross-notebook note moving, live two-way `[[Document]]` links with reciprocal backlinks, and direct **Share to Note** clipping from the **Save to Curio** Share Sheet.
 - **62 Built-In Formula Functions &amp; Rollups:** Pure Swift AST formula engine supporting math and finance (`MONTHLY_COST`, `ANNUAL_COST`, `PMT`, `COMPOUND`), date and renewal math (`NEXT_RENEWAL`, `DAYS_UNTIL`, `DATE_DIFF`), text and regex transforms, group functions (`ITEM_AT`, `COUNT_ITEMS`, `JOIN_ITEMS`), cross-collection `{Link.Field}` lookups, and `Summary` rollups (`LINK_SUM`, `LINK_AVG`, `LINK_MIN`, `LINK_MAX`).
 - **Six Inline Views:** Switch any collection directly inside the main window between **List**, **Gallery**, interactive **Apple Map**, sortable **Table**, **Board**, and native **Swift Charts**—with in-place item editing (`⌘E`) and instant SQLite FTS5 search.
-- **Camera Barcode Scanner &amp; Offline Catalog Packs:** Scan book `ISBN`, vinyl `EAN`, and product `UPC` / `Code-128` barcodes on iPhone and iPad, search built-in and downloadable **Offline Catalog Packs** in under 2 ms completely offline, or query optional HTTPS catalog and web image providers on demand.
-- **Web Clips, Spreadsheets, Widgets &amp; 52 Apple Shortcuts Actions:** Save web pages, images, and CSVs from the **Save to Curio** Share Sheet, copy and paste two-way with **Apple Numbers**, **Excel**, and **Google Sheets** (`⇧⌘C` / `⌥⌘V`, updating rows by Short ID without duplicates), pin interactive **Desktop, Home Screen, and Lock Screen widgets** (`Collection Summary`, `Chart Pulse`, `Gallery Slideshow`, `Pinned Items`) plus Control Center controls, and automate workflows with **52 privacy-gated Apple Shortcuts actions** (`35` starter shortcuts included, protected by blind `CUR-XXXX` aliases) and `curio://` links.
+- **Full-Screen Barcode Studio, Vision/CoreML Scanner &amp; Offline Catalog Packs:** Open **Barcode Studio** (`⌥⌘B`) to scan across 24 formats via a 2-stage Apple Vision Revision 4 + on-device CoreML region detector, decode **20 structured standards offline** (AAMVA Driver's Licenses &amp; IDs, ISBN/ISSN, GS1-128 &amp; GS1 Digital Link, FDA UDI/HIBC/ISBT 128, IATA boarding passes, EMVCo/SEPA payment QRs, Matter/HomeKit, Wi-Fi, vCard, iCalendar, `otpauth://`, and `curio://` workspace deep links), generate single or batch codes across **14 precision ISO 1D/2D encoders** (`QR`, `DataMatrix ECC 200`, `PDF417`, `Aztec`, `Code 128`, `GS1-128`, `EAN-13/8`, `UPC-A/E`, `ITF-14`, `Code 39/93`, `Codabar`), and search **Offline Catalog Packs** in under 2 ms completely offline.
+- **Web Clips, Spreadsheets, Widgets &amp; 53 Apple Shortcuts Actions:** Save web pages, images, notes, and CSVs from the **Save to Curio** Share Sheet, copy and paste two-way with **Apple Numbers**, **Excel**, and **Google Sheets** (`⇧⌘C` / `⌥⌘V`, updating rows by Short ID without duplicates), pin interactive **Desktop, Home Screen, and Lock Screen widgets** (`Collection Summary`, `Chart Pulse`, `Gallery Slideshow`, `Pinned Items`) plus Control Center controls, and automate workflows with **53 privacy-gated Apple Shortcuts actions** (`35` starter shortcuts included, protected by blind `CUR-XXXX` aliases) and `curio://` links.
 - **Encrypted QR Device Sync:** Pair your Mac, iPhone, and iPad by scanning a QR code (verified with a **60-digit Safety Number**) using hybrid post-quantum keys (`XWingMLKEM768X25519` + `Ed25519`), forward-secret `AES-256-GCM` padded envelopes, and per-field HLC Smart Merge over **Local Wi-Fi &amp; Hotspot Peer Sync** (`_curiosync._tcp`), opt-in **Encrypted iCloud Relay**, or a **Blind Mailbox Folder**—or mark any collection **"Keep on this device only"**.
-- **Offline by Default &amp; Touch ID / Face ID Vaults:**
+- **Offline by Default, Full-App Biometric Lock &amp; Touch ID / Face ID Vaults:**
   - **Offline Mode ON by default** (`0` outbound connections on launch; `NSPrivacyTracking = false`; App Store Privacy Label: **Data Not Collected**).
-  - **Touch ID &amp; Face ID Locked Collections:** Encrypts items and `MediaVault` photos at rest with **AES-256-GCM**, removes locked items from FTS5 search, strips photo GPS/EXIF metadata on import, clears copied secrets after 30 seconds, and saves portable **600,000-round `PBKDF2-HMAC-SHA256`** `.curioarchive` backups (bundling photos and vault keys).
+  - **Touch ID &amp; Face ID App Lock &amp; Locked Collections:** Shield the entire app behind Touch ID or Face ID (`⌃⇧⌘L`), encrypt locked collection items and `MediaVault` photos at rest with **AES-256-GCM**, purge locked items from FTS5 search, verify your 28-character recovery key on first lock, strip photo GPS/EXIF metadata on import, clear copied secrets after 30 seconds, and save portable **600,000-round `PBKDF2-HMAC-SHA256`** `.curioarchive` backups (bundling photos and vault keys).
 
 ---
 
@@ -44,7 +45,7 @@
 
 ### 1. Apple App Store (Universal Purchase)
 - **Download:** [Curio: Database &amp; Organizer on the App Store](https://apps.apple.com/app/curio/id6834726486)
-- **Curio Free (\$0 forever):** Unlimited collections and sub-collections with up to **100 items per collection**, with **every feature unlocked** (all 25 field types, 62 formula functions, maps, charts, barcode scanning, Touch ID &amp; Face ID locks, encrypted QR sync, widgets, and Shortcuts).
+- **Curio Free (\$0 forever):** Unlimited collections, sub-collections, and notebooks with up to **100 items per collection**, with **every feature unlocked** (all 26 field types, Notes &amp; Notebooks, Barcode Studio, 62 formula functions, maps, charts, Touch ID &amp; Face ID App Lock &amp; collection vaults, encrypted QR sync, widgets, and Shortcuts).
 - **Curio Pro (\$12.99 one-time):** Single Universal Purchase (`com.curiodb.app.pro.lifetime`) unlocking **unlimited items in every collection** and **unlimited CSV &amp; spreadsheet row imports** across **Mac, iPhone, and iPad**, with **Apple Family Sharing** included—zero subscriptions.
 
 ### 2. Build from Source
@@ -83,17 +84,20 @@ xcodebuild -project Curio.xcodeproj \
 ├── CurioiOSWidgets/             # iOS & iPadOS WidgetKit & Control Center extension
 ├── Packages/CurioCore/          # Zero-UI-import, zero-dependency Swift 6 core package
 │   ├── Sources/CurioCore/
-│   │   ├── Automation/          # 52 privacy-gated Apple Shortcuts actions & Quick Recipes
+│   │   ├── Automation/          # 53 privacy-gated Apple Shortcuts actions & Quick Recipes
+│   │   ├── Barcodes/            # 14 ISO 1D/2D encoders, Vision+CoreML detector & 20-standard parser
 │   │   ├── Catalog/             # Sub-2 ms Offline Catalog Packs (FTS5) & HTTPS providers
 │   │   ├── Codecs/              # RFC-4180 CSV/TSV/Markdown/JSON & .curioarchive codecs
 │   │   ├── Database/            # SQLite3 WAL + FTS5 + HLC tombstone engine
 │   │   ├── Diagnostics/         # Local-only PII-scrubbed MetricKit diagnostics
 │   │   ├── Engine/              # 62-function AST formula, chart & rollup engine
-│   │   ├── Models/              # Typed schemas, 25 FieldKind definitions & Widget snapshots
-│   │   ├── Security/            # AES-256-GCM vault, MediaVault, EXIF stripper & SSRF guard
+│   │   ├── Models/              # Typed schemas, 26 FieldKind definitions & Widget snapshots
+│   │   ├── Notes/               # Quick Notes, Notebooks, [[Document]] links & embedded barcodes
+│   │   ├── Onboarding/          # Live 8-step interactive guided tour & Help resources
+│   │   ├── Security/            # AES-256-GCM vault, App Lock, MediaVault, EXIF stripper & SSRF guard
 │   │   ├── Store/               # Unified @Observable CurioVaultSessionStore (<2 ms edits)
 │   │   ├── Sync/                # XWingMLKEM768X25519 ratcheted P2P, iCloud & Mailbox sync
-│   │   └── WebClips/            # App Group AES-GCM spool queue & HTML metadata parser
+│   │   └── WebClips/            # App Group AES-GCM spool queue (Web Clips & Share-to-Note)
 │   └── Tests/CurioCoreTests/    # Core unit, stress, sync & audit regression suites
 ├── CurioTests/                  # macOS app-layer, layout geometry & Shortcuts tests
 ├── CurioiOSTests/               # iOS & iPadOS unit tests

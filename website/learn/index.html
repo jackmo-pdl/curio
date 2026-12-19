@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Learn — Curio</title>
-  <meta name="description" content="User-friendly guide to Curio: collections, all 25 field types with examples, lists, 6 inline views, summaries, 62 formula functions, spreadsheets, encrypted QR sync, and locked collections.">
+  <meta name="description" content="User-friendly guide to Curio: collections, all 26 field types with examples, Notes &amp; Notebooks, Barcode Studio, lists, 6 inline views, summaries, 62 formula functions, spreadsheets, encrypted QR sync, and locked collections.">
   <link rel="canonical" href="https://curiodb.app/learn/">
   <link rel="icon" type="image/svg+xml" href="../assets/brand/mark-light.svg">
   <link rel="alternate icon" type="image/png" href="../assets/favicon.png">
@@ -74,6 +74,7 @@
 <li><a class="cd-menu-item" href="#field-text">Text</a></li>
 <li><a class="cd-menu-item" href="#field-long-text">Rich / Long Text</a></li>
 <li><a class="cd-menu-item" href="#field-code-block">Code Block</a></li>
+<li><a class="cd-menu-item" href="#field-barcode">Barcode / QR Code</a></li>
 <li><a class="cd-menu-item" href="#field-integer">Integer Number</a></li>
 <li><a class="cd-menu-item" href="#field-decimal">Decimal Number</a></li>
 <li><a class="cd-menu-item" href="#field-currency">Currency</a></li>
@@ -117,6 +118,20 @@
 </ul></div>
 <div data-cd-group>
 <div class="cd-menu-sep"></div>
+<div class="cd-menu-title">Notes</div>
+<ul>
+<li><a class="cd-menu-item" href="#notes-notebooks">Quick Notes &amp; notebooks</a></li>
+<li><a class="cd-menu-item" href="#note-links-share">Document links &amp; Share to Note</a></li>
+</ul></div>
+<div data-cd-group>
+<div class="cd-menu-sep"></div>
+<div class="cd-menu-title">Barcodes</div>
+<ul>
+<li><a class="cd-menu-item" href="#barcode-studio">Barcode Studio</a></li>
+<li><a class="cd-menu-item" href="#barcode-decoding">Structured barcode decoding</a></li>
+</ul></div>
+<div data-cd-group>
+<div class="cd-menu-sep"></div>
 <div class="cd-menu-title">Views</div>
 <ul>
 <li><a class="cd-menu-item" href="#views-charts">Introduction</a></li>
@@ -146,7 +161,7 @@
 <li><a class="cd-menu-item" href="#device-sync">Device sync</a></li>
 <li><a class="cd-menu-item" href="#widgets">Widgets</a></li>
 <li><a class="cd-menu-item" href="#privacy-controls">Privacy &amp; security controls</a></li>
-<li><a class="cd-menu-item" href="#locked-collections">Locked collections</a></li>
+<li><a class="cd-menu-item" href="#locked-collections">Locked collections &amp; App Lock</a></li>
 <li><a class="cd-menu-item" href="#shortcuts-guide">Apple Shortcuts</a></li>
 </ul></div>
 </nav>
@@ -160,8 +175,9 @@
   <div class="cd-body">
 
 <section>
-  <p>Curio is a personal database to organize collections, projects, and private items locally on Mac, iPhone, and iPad.</p>
-  <p>The goal of the app is to give you structured tools inside a simple interface. You can customize each collection using 25 field types—including text, code blocks, numbers, currency, dates, addresses and maps, images, lists, links, repeating groups, and formulas—stored locally on your devices.</p>
+  <p>Curio is a personal database to organize collections, projects, notes, and private items locally on Mac, iPhone, and iPad.</p>
+  <p>The goal of the app is to give you structured tools inside a simple interface. You can customize each collection using 26 field types—including text, code blocks, barcodes and QR codes, numbers, currency, dates, addresses and maps, images, lists, links, repeating groups, and formulas—alongside freeform Notes &amp; Notebooks stored locally on your devices.</p>
+  <p class="cd-tip">Want a live tour inside the app? Open <b>Settings → Help</b> (or press <code>⌘?</code> on Mac) anytime to start the interactive 8-step walkthrough.</p>
 </section>
 <section>
   <h3>Structure</h3>
@@ -216,19 +232,19 @@
     <h3>Mac &amp; iPad</h3>
     <p>Uses a three-column window:</p>
     <ul>
-      <li><b>Sidebar (Column 1):</b> Shows <i>Pinned</i> items, <i>Web Clips</i>, your <i>Collections</i>, and <i>Saved Views</i>.</li>
-      <li><b>Document List (Column 2):</b> Shows items in the active collection as a List or Gallery, with search (<code>⌘F</code>) and optional Summary totals.</li>
-      <li><b>Detail Inspector (Column 3):</b> Displays all fields for the selected document. Press <code>⌥⌘I</code> anytime to hide or show it.</li>
+      <li><b>Sidebar (Column 1):</b> Shows <i>Pinned</i> items, <i>Web Clips</i>, <i>Notes</i> (<i>Quick Notes</i> and custom <i>Notebooks</i>), your <i>Collections</i>, and <i>Saved Views</i>.</li>
+      <li><b>Document List (Column 2):</b> Shows items in the active collection or notebook as a List or Gallery, with search (<code>⌘F</code>) and optional Summary totals.</li>
+      <li><b>Detail Inspector (Column 3):</b> Displays all fields for the selected document (or the full Markdown editor for the selected note). Press <code>⌥⌘I</code> anytime to hide or show it.</li>
     </ul>
   </div>
   <div class="cd-block">
     <h3>iPhone</h3>
     <p>Uses four bottom tabs:</p>
     <ul>
-      <li><b>Collections:</b> Browse and edit all collections and documents, with a one-tap camera barcode button inside catalog-enabled collections.</li>
+      <li><b>Collections:</b> Browse and edit all collections, <i>Quick Notes</i>, and <i>Notebooks</i>, or open full-screen <i>Barcode Studio</i>.</li>
       <li><b>Sync:</b> Pair devices by QR code and check sync status.</li>
-      <li><b>Settings:</b> Manage lists, backups, privacy, and Shortcuts.</li>
-      <li><b>Search:</b> Search across all unlocked collections.</li>
+      <li><b>Settings:</b> Manage lists, Barcode Studio, backups, privacy, App Lock, and Shortcuts.</li>
+      <li><b>Search:</b> Search across all unlocked collections, notes, and web clips with results grouped cleanly by section.</li>
     </ul>
   </div>
 </section>
@@ -270,7 +286,7 @@
   <h3>Home &amp; Equipment Inventory</h3>
   <ul>
     <li><b>Item</b> (Text) and <b>Room / Kit</b> (<a href="#field-single-select">Single-Select</a>: <i>Office</i>, <i>Studio</i>, <i>Case A</i>)</li>
-    <li><b>Serial Number</b> (Text) and <b>Receipts</b> (<a href="#field-group">Group</a> of Image)</li>
+    <li><b>Serial Number</b> (Text), <b>Asset Tag</b> (<a href="#field-barcode">Barcode / QR Code</a>), and <b>Receipts</b> (<a href="#field-group">Group</a> of Image)</li>
     <li><b>Purchase Date</b>, <b>Warranty Expires</b> (<a href="#field-date">Date</a>), and <b>Replacement Cost</b> (<a href="#field-currency">Currency</a>)</li>
   </ul>
 </section>
@@ -312,7 +328,7 @@
     <span class="cd-faq-arrow"><svg width="14" height="8" viewBox="0 0 14 8" fill="none" aria-hidden="true"><path d="M1.5 1.5L7 6.5L12.5 1.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
   </button>
   <div class="cd-faq-sep"></div>
-  <div class="cd-faq-answer"><p>Yes. Add a <a href="#field-group">Group</a> field and set its <b>Item Type</b> to <i>Image</i>, <i>Phone</i>, <i>Text</i>, or any of the 19 supported item types.</p></div>
+  <div class="cd-faq-answer"><p>Yes. Add a <a href="#field-group">Group</a> field and set its <b>Item Type</b> to <i>Image</i>, <i>Phone</i>, <i>Barcode / QR Code</i>, <i>Text</i>, or any of the 21 supported item types.</p></div>
 </div>
 <div class="cd-faq-item">
   <button type="button" class="cd-faq-btn" aria-expanded="false">
@@ -336,7 +352,7 @@
     <span class="cd-faq-arrow"><svg width="14" height="8" viewBox="0 0 14 8" fill="none" aria-hidden="true"><path d="M1.5 1.5L7 6.5L12.5 1.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
   </button>
   <div class="cd-faq-sep"></div>
-  <div class="cd-faq-answer"><p><b>Curio Free</b> ($0 forever) includes every feature—all 25 field types, 6 inline views, 62 formula functions, barcode scanning, Offline Catalog Packs, Touch ID and Face ID locks, encrypted QR sync, widgets, and 52 Apple Shortcuts actions—for unlimited collections up to 100 items per collection. <b>Curio Pro</b> is a one-time $12.99 Universal App Store purchase that unlocks unlimited items in every collection across Mac, iPhone, and iPad (including Apple Family Sharing).</p></div>
+  <div class="cd-faq-answer"><p><b>Curio Free</b> ($0 forever) includes every feature—all 26 field types, Notes &amp; Notebooks, Barcode Studio, 6 inline views, 62 formula functions, barcode scanning, Offline Catalog Packs, Touch ID and Face ID App Lock and collection locks, encrypted QR sync, widgets, and 53 Apple Shortcuts actions—for unlimited collections and notebooks up to 100 items per collection. <b>Curio Pro</b> is a one-time $12.99 Universal App Store purchase that unlocks unlimited items in every collection across Mac, iPhone, and iPad (including Apple Family Sharing).</p></div>
 </div>
 <div class="cd-faq-item">
   <button type="button" class="cd-faq-btn" aria-expanded="false">
@@ -344,7 +360,7 @@
     <span class="cd-faq-arrow"><svg width="14" height="8" viewBox="0 0 14 8" fill="none" aria-hidden="true"><path d="M1.5 1.5L7 6.5L12.5 1.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
   </button>
   <div class="cd-faq-sep"></div>
-  <div class="cd-faq-answer"><p>No. Because Curio never sends or stores your encryption keys on any server, locked collections and encrypted <code>.curioarchive</code> backups cannot be opened if you lose your key or passphrase. Keep your 28-character recovery key somewhere safe offline.</p></div>
+  <div class="cd-faq-answer"><p>No. Because Curio never sends or stores your encryption keys on any server, locked collections and encrypted <code>.curioarchive</code> backups cannot be opened if you lose your key or passphrase. Curio prompts you to copy or export your 28-character Decryption Key the first time you lock data—keep it somewhere safe offline.</p></div>
 </div>
 </section>
   </div>
@@ -594,6 +610,24 @@
 <section class="cd-block">
   <h3>Key behaviors</h3>
   <ul><li>Searchable by text</li><li>One-click copy button in Document Detail</li></ul>
+</section>
+  </div>
+</article>
+
+<article id="field-barcode" class="cd-topic" data-aliases="field-qr,field-qrcode">
+  <h2 class="cd-page-title">Barcode / QR Code</h2>
+  <div class="cd-body">
+<section>
+  <p>The <b>Barcode / QR Code</b> field displays a crisp, scannable 1D barcode or 2D QR / matrix code directly on the document—ideal for ISBNs, product UPCs, serial numbers, equipment tags, or deep links.</p>
+  <div class='cd-blocks'><div class='cd-block'><h3>Barcode Format</h3><p>Leave on <b>Auto-Detect</b> (automatically picks ISBN/EAN, UPC, GS1-128, QR, PDF417, or Code 128) or choose any of 14 specific formats including <i>QR Code</i>, <i>DataMatrix (ECC 200)</i>, <i>PDF417</i>, <i>Aztec</i>, <i>Code 128</i>, <i>GS1-128</i>, <i>EAN-13 / ISBN</i>, <i>UPC-A</i>, <i>UPC-E</i>, <i>EAN-8</i>, <i>ITF-14</i>, <i>Code 39</i>, <i>Code 93</i>, or <i>Codabar</i>.</p></div><div class='cd-block'><h3>Card Size &amp; Scanning</h3><p>Choose a <i>Compact</i>, <i>Standard</i>, or <i>Large</i> card display size, fill values from your camera or an image file, and export a high-resolution PNG label in one click.</p></div></div>
+</section>
+<section class="cd-block">
+  <h3>Example</h3>
+  <p>In an <b>Equipment Inventory</b> collection, add a Barcode / QR Code field named <b>Asset Tag</b> storing <code>STUDIO-CAM-014</code>, or in <b>Books</b> store <code>9780441172719</code> as an EAN-13 / ISBN barcode.</p>
+</section>
+<section class="cd-block">
+  <h3>Key behaviors</h3>
+  <ul><li>Searchable and sortable by code value</li><li>Scannable in <a href="#barcode-studio">Barcode Studio</a> to match and open the document in one tap</li><li>One-click value copy, decoded details inspection, and PNG label export</li></ul>
 </section>
   </div>
 </article>
@@ -953,7 +987,7 @@
 </section>
 <section class="cd-block">
   <h3>Key behaviors</h3>
-  <ul><li>Supports 19 item types</li><li>Works with COUNT_ITEMS(), ITEM_AT(), and JOIN_ITEMS() in formulas</li></ul>
+  <ul><li>Supports 21 item types (including Image, Barcode / QR Code, Code Block, Address / Map, and Encrypted Password)</li><li>Works with COUNT_ITEMS(), ITEM_AT(), and JOIN_ITEMS() in formulas</li></ul>
 </section>
   </div>
 </article>
@@ -1091,8 +1125,8 @@
 </section>
 <section class="cd-block">
   <ul>
-    <li><b>Filter current collection (<code>⌘F</code>):</b> Narrows down the active collection in real time—and updates any visible Summary totals to match.</li>
-    <li><b>Search all collections (<code>⌘K</code>):</b> Searches across every unlocked collection in your workspace at once.</li>
+    <li><b>Filter current collection (<code>⌘F</code>):</b> Narrows down the active collection or notebook in real time—and updates any visible Summary totals to match.</li>
+    <li><b>Search all collections (<code>⌘K</code>):</b> Searches across every unlocked collection, notebook, and web clip in your workspace at once, grouping results cleanly by section.</li>
     <li><b>Exact phrase search:</b> Wrap words in quotation marks (such as <code>"first edition"</code>) to match that exact phrase.</li>
   </ul>
 </section>
@@ -1128,15 +1162,118 @@
   <div class="cd-body">
 
 <section>
-  <p>The <b>Save to Curio</b> Share Sheet lets you save articles, links, highlighted quotes, images, and CSV files straight from Safari, Finder, or Files on Mac, iPhone, and iPad into the <b>Web Clips</b> collection in your sidebar.</p>
+  <p>The <b>Save to Curio</b> Share Sheet lets you save articles, links, highlighted quotes, images, and CSV files straight from Safari, Finder, Photos, or Files on Mac, iPhone, and iPad into the <b>Web Clips</b> collection in your sidebar—or send them directly into a collection document or note.</p>
 </section>
 <section class="cd-block">
   <h3>How to save a web clip</h3>
   <ol>
     <li>Highlight an optional quote on any web page in Safari, click or tap the <b>Share</b> button, and choose <b>Curio</b>.</li>
-    <li>Add an optional note and click <b>Save</b>.</li>
+    <li>Keep <b>Web Clips</b> selected (or pick a collection or <a href="#note-links-share">Note</a>), add an optional note, and click <b>Save</b>.</li>
   </ol>
   <p>Even if Offline Mode is currently turned on, your clip is saved safely in an encrypted local queue and imported into <i>Web Clips</i> when Offline Mode is turned off.</p>
+</section>
+
+  </div>
+</article>
+
+<article id="notes-notebooks" class="cd-topic" data-aliases="notes,quick-notes,notebooks">
+  <h2 class="cd-page-title">Quick Notes &amp; notebooks</h2>
+  <div class="cd-body">
+
+<section>
+  <p>Alongside structured collections, Curio includes built-in <b>Quick Notes</b> and custom <b>Notebooks</b> so you can write freeform Markdown notes, checklists, research logs, and meeting notes in the same local workspace.</p>
+</section>
+<section class="cd-blocks">
+  <div class="cd-block">
+    <h3>Quick Notes (<code>⌥⌘N</code>)</h3>
+    <p>Always available in your sidebar (and at the top of <i>Collections</i> on iPhone and iPad) for instant scratchpads and checklists. Just start typing—like Apple Notes, Curio uses your first line as the note’s title automatically, and discards untouched blank notes when you leave so your inbox stays clean.</p>
+  </div>
+  <div class="cd-block">
+    <h3>Custom notebooks &amp; moving notes</h3>
+    <p>Create dedicated <b>Notebooks</b> for specific projects, trips, or collections. To file a note later, choose <code>⋯ → Move Note…</code> (or right-click the note) to move it between <i>Quick Notes</i> and any <i>Notebook</i> while preserving all attachments and links.</p>
+  </div>
+</section>
+<section class="cd-block">
+  <h3>Formatting, tags, photos &amp; inline barcodes</h3>
+  <ul>
+    <li><b>Markdown &amp; checklists:</b> Write headings, bold and italic text, bullet lists, code blocks, and interactive checklists you can check off with a click or tap.</li>
+    <li><b>Tags &amp; photos:</b> Categorize notes with color-coded tags (such as <i>Idea</i>, <i>Checklist</i>, <i>Reference</i>, <i>Inventory</i>, or <i>Follow-Up</i>), add an optional top cover banner, and attach GPS/EXIF-scrubbed photos stored locally in your workspace.</li>
+    <li><b>Embedded barcodes:</b> Insert scannable barcodes or QR codes right inside a note—displayed as <i>Image Only</i>, <i>Data Only</i>, or <i>Image &amp; Data</i>.</li>
+  </ul>
+</section>
+
+  </div>
+</article>
+
+<article id="note-links-share" class="cd-topic" data-aliases="share-to-note,note-links">
+  <h2 class="cd-page-title">Document links &amp; Share to Note</h2>
+  <div class="cd-body">
+
+<section>
+  <p>Notes connect directly to the items in your collections and web clips so freeform context and structured records stay linked in both directions.</p>
+</section>
+<section class="cd-block">
+  <h3>Link any document inside a note</h3>
+  <ol>
+    <li>While editing a note, type <code>@</code>, click or tap the <b>Link Document</b> button in the note toolbar, or type <code>[[Document Title]]</code>.</li>
+    <li>Pick any document or web clip from the search popover to insert an interactive link pill.</li>
+    <li>Click or tap the pill anytime to jump straight to that document—and view every note that mentions a document in the <b>Linked Notes</b> section on that document’s detail page.</li>
+  </ol>
+</section>
+<section class="cd-block">
+  <h3>Clip straight into a note (Share to Note)</h3>
+  <ol>
+    <li>Select text, a web page, or photos in Safari, Photos, Finder, or Files, click or tap <b>Share</b>, and choose <b>Curio</b>.</li>
+    <li>Switch the destination to <b>Note</b>, then choose <b>New Note</b> (in <i>Quick Notes</i> or any <i>Notebook</i>) or <b>Append to Existing Note</b>.</li>
+    <li>Click <b>Save</b>. Curio encrypts the shared text, source link, and images into its local App Group queue and adds them directly to your note—even while Offline Mode remains on.</li>
+  </ol>
+</section>
+
+  </div>
+</article>
+
+<article id="barcode-studio" class="cd-topic" data-aliases="barcodes">
+  <h2 class="cd-page-title">Barcode Studio</h2>
+  <div class="cd-body">
+
+<section>
+  <p><b>Barcode Studio</b> is Curio’s built-in workspace for scanning, decoding, creating, and organizing 1D barcodes and 2D matrix codes completely offline. Press <code>⌥⌘B</code> on Mac (or open <b>Settings → Barcode Studio</b>), or tap <b>Barcode Studio</b> in <i>Collections</i> on iPhone and iPad.</p>
+</section>
+<section class="cd-blocks">
+  <div class="cd-block">
+    <h3>Scan</h3>
+    <p>Scan with your live camera or drop in any photo or screenshot. Curio’s 2-stage Apple Vision + on-device CoreML region detector reads 24 barcode formats—even angled, dense, or low-contrast labels—without sending images off your device.</p>
+  </div>
+  <div class="cd-block">
+    <h3>Create &amp; Batch</h3>
+    <p>Generate single codes or paste multiple lines to batch-create codes across 14 precision formats: <i>QR Code</i>, <i>DataMatrix (ECC 200)</i>, <i>PDF417</i>, <i>Aztec</i>, <i>Code 128</i>, <i>GS1-128</i>, <i>EAN-13 / ISBN</i> (with 2- or 5-digit add-ons), <i>EAN-8</i>, <i>UPC-A</i>, <i>UPC-E</i>, <i>ITF-14</i>, <i>Code 39</i>, <i>Code 93</i>, and <i>Codabar</i>—with fine-grained controls for error correction, PDF417 rows/columns, checksums, and structured builders.</p>
+  </div>
+  <div class="cd-block">
+    <h3>Match &amp; Save</h3>
+    <p>When a scanned code or <code>curio://</code> QR label matches an existing document in your workspace, Curio highlights it for one-tap opening—or lets you save any scanned or created code directly to a <b>Document</b>, a <b>Note</b>, or your <b>Saved</b> barcode library.</p>
+  </div>
+</section>
+
+  </div>
+</article>
+
+<article id="barcode-decoding" class="cd-topic" data-aliases="barcode-parser,aamva">
+  <h2 class="cd-page-title">Structured barcode decoding</h2>
+  <div class="cd-body">
+
+<section>
+  <p>Instead of showing only raw barcode strings, Curio automatically recognizes and decodes 20 structured barcode standards completely offline into labeled fields you can inspect, copy, or save straight into a document or note:</p>
+</section>
+<section class="cd-block">
+  <ul>
+    <li><b>Books, periodicals &amp; retail:</b> <i>ISBN-13 / ISBN-10</i> books (with 5-digit price add-ons), <i>ISSN</i> magazines, and <i>UPC-A / UPC-E / EAN-13 / EAN-8</i> retail products—ready for instant Offline Catalog Pack or online auto-fill.</li>
+    <li><b>Supply chain, GS1 &amp; medical devices:</b> <i>GS1-128</i> and <i>GS1 Digital Link</i> URIs (GTIN, lot/batch, serial number, expiration date, weight) plus <i>FDA UDI</i>, <i>HIBC</i> (Mod-43 verified), and <i>ISBT 128</i> medical labels.</li>
+    <li><b>IDs, travel &amp; payment codes:</b> North American <i>AAMVA Driver’s Licenses &amp; IDs</i> (PDF417 across US states and Canadian provinces, plus an interactive AAMVA builder in Create mode), <i>IATA</i> airline boarding passes, and <i>EMVCo / SEPA EPC</i> payment QR codes.</li>
+    <li><b>Everyday &amp; workspace QR codes:</b> <i>Wi-Fi</i> credentials, <i>vCard / MeCard</i> contacts, <i>iCalendar</i> events, <i>Matter &amp; Apple HomeKit</i> smart-home setup codes, <i>2FA Authenticator</i> (<code>otpauth://</code>, with secrets masked until revealed), <i>Geographic coordinates</i>, and <i><code>curio://</code> workspace deep links</i>.</li>
+  </ul>
+</section>
+<section>
+  <p class="cd-tip">Tip: Tap <b>Save to Document</b> on any decoded barcode to create a pre-filled item in a collection (or attach the code to an existing item), or tap <b>Save to Note</b> to embed the scannable image and decoded summary directly inside Quick Notes or a Notebook.</p>
 </section>
 
   </div>
@@ -1378,10 +1515,11 @@
   </ul>
 </section>
 <section class="cd-block">
-  <h3>On-disk encryption &amp; key modes</h3>
+  <h3>On-disk encryption, App Lock &amp; key modes</h3>
   <ul>
+    <li><b>Full-App Touch ID / Face ID Lock:</b> Turn on <b>App Lock</b> in <i>Settings → Privacy &amp; Security</i> to shield the entire Curio window and workspace behind Touch ID, Face ID, or your device password on launch, after your auto-lock timeout, or anytime you press <code>⌃⇧⌘L</code> on Mac.</li>
     <li><b>Locked collections (<a href="#locked-collections">Protect with password / Touch ID</a>):</b> Encrypts every field value row in SQLite using <code>AES-256-GCM</code> bound to that collection and field ID, purges all search-index tokens for that collection from SQLite FTS5, and encrypts attached images on disk as <code>.cenc</code> files.</li>
-    <li><b>28-Character Decryption Key vs. RAM-Only Passphrase:</b> Store your 256-bit key in your device’s hardware-backed <code>ThisDeviceOnly</code> Keychain for daily Touch ID / Face ID unlocking, or switch to a RAM-only passphrase (600,000-round <code>PBKDF2-HMAC-SHA256</code>) that wipes the key from memory immediately on lock (<code>⌃⌘L</code>) or quit.</li>
+    <li><b>28-Character Decryption Key vs. RAM-Only Passphrase:</b> Store your 256-bit key in your device’s hardware-backed <code>ThisDeviceOnly</code> Keychain for daily Touch ID / Face ID unlocking (Curio prompts you to copy or save your 28-character recovery key offline the first time you lock content), or switch to a RAM-only passphrase (600,000-round <code>PBKDF2-HMAC-SHA256</code>) that wipes the key from memory immediately on lock (<code>⌃⌘L</code>) or quit.</li>
     <li><b><a href="#field-password">Encrypted Password</a> fields:</b> Encrypts individual secret fields inside unlocked collections, hides them from search and Apple Shortcuts, omits them from unauthenticated CSV exports, and clears copied secrets from your clipboard after 30 seconds.</li>
     <li><b>Secure SQLite deletion:</b> Enables <code>PRAGMA secure_delete = ON</code> so deleted records and cleared search tokens are overwritten with zeros on disk.</li>
   </ul>
@@ -1398,13 +1536,21 @@
   </div>
 </article>
 
-<article id="locked-collections" class="cd-topic">
-  <h2 class="cd-page-title">Locked collections</h2>
+<article id="locked-collections" class="cd-topic" data-aliases="app-lock">
+  <h2 class="cd-page-title">Locked collections &amp; App Lock</h2>
   <div class="cd-body">
 
 <section>
-  <p>To lock a sensitive collection with Touch ID, Face ID, or a passphrase, open <code>⋯ → Edit → Edit Collection</code> and turn on <b>Protect with password / Touch ID</b>. Press <code>⌃⌘L</code> anytime to lock all protected collections immediately.</p>
-  <p>While locked, every field value and attached picture in that collection is encrypted on disk and removed from search results.</p>
+  <p>Curio lets you protect specific sensitive collections on disk with encryption, shield the entire app window with Touch ID or Face ID, or combine both.</p>
+</section>
+<section class="cd-block">
+  <h3>Full-app Touch ID &amp; Face ID lock</h3>
+  <p>Open <b>Settings → Privacy &amp; Security</b> and turn on <b>App Lock</b> to require Touch ID, Face ID, or your device passcode whenever Curio opens or returns after your auto-lock timeout. On Mac, press <code>⌃⇧⌘L</code> anytime to lock the entire app immediately.</p>
+</section>
+<section>
+  <h3>Per-collection on-disk encryption</h3>
+  <p>To encrypt a specific collection on disk, open <code>⋯ → Edit → Edit Collection</code> and turn on <b>Protect with password / Touch ID</b>. Press <code>⌃⌘L</code> anytime to lock all protected collections immediately. The first time you lock data, Curio prompts you to copy or export your 28-character Decryption Key so you always have an offline backup.</p>
+  <p>While locked, every field value and attached picture in that collection is encrypted on disk and removed from search results and widgets.</p>
 </section>
 <section class="cd-blocks">
   <div class="cd-block">
@@ -1425,7 +1571,7 @@
   <div class="cd-body">
 
 <section>
-  <p>Curio provides 52 actions in Apple Shortcuts and Siri on Mac, iPhone, and iPad (with 35 ready-to-run starter shortcuts bundled in the app) to add, update, find, auto-fill, summarize, manage fields and lists, and export items.</p>
+  <p>Curio provides 53 actions in Apple Shortcuts and Siri on Mac, iPhone, and iPad (with 35 ready-to-run starter shortcuts bundled in the app) to add, update, find, auto-fill, summarize, manage fields and lists, open Barcode Studio, and export items.</p>
 </section>
 <section class="cd-block">
   <h3>Get started with Shortcuts</h3>
@@ -1494,6 +1640,7 @@
 <li><a class="cd-menu-item" href="#field-text">Text</a></li>
 <li><a class="cd-menu-item" href="#field-long-text">Rich / Long Text</a></li>
 <li><a class="cd-menu-item" href="#field-code-block">Code Block</a></li>
+<li><a class="cd-menu-item" href="#field-barcode">Barcode / QR Code</a></li>
 <li><a class="cd-menu-item" href="#field-integer">Integer Number</a></li>
 <li><a class="cd-menu-item" href="#field-decimal">Decimal Number</a></li>
 <li><a class="cd-menu-item" href="#field-currency">Currency</a></li>
@@ -1537,6 +1684,20 @@
 </ul></div>
 <div data-cd-group>
 <div class="cd-menu-sep"></div>
+<div class="cd-menu-title">Notes</div>
+<ul>
+<li><a class="cd-menu-item" href="#notes-notebooks">Quick Notes &amp; notebooks</a></li>
+<li><a class="cd-menu-item" href="#note-links-share">Document links &amp; Share to Note</a></li>
+</ul></div>
+<div data-cd-group>
+<div class="cd-menu-sep"></div>
+<div class="cd-menu-title">Barcodes</div>
+<ul>
+<li><a class="cd-menu-item" href="#barcode-studio">Barcode Studio</a></li>
+<li><a class="cd-menu-item" href="#barcode-decoding">Structured barcode decoding</a></li>
+</ul></div>
+<div data-cd-group>
+<div class="cd-menu-sep"></div>
 <div class="cd-menu-title">Views</div>
 <ul>
 <li><a class="cd-menu-item" href="#views-charts">Introduction</a></li>
@@ -1566,7 +1727,7 @@
 <li><a class="cd-menu-item" href="#device-sync">Device sync</a></li>
 <li><a class="cd-menu-item" href="#widgets">Widgets</a></li>
 <li><a class="cd-menu-item" href="#privacy-controls">Privacy &amp; security controls</a></li>
-<li><a class="cd-menu-item" href="#locked-collections">Locked collections</a></li>
+<li><a class="cd-menu-item" href="#locked-collections">Locked collections &amp; App Lock</a></li>
 <li><a class="cd-menu-item" href="#shortcuts-guide">Apple Shortcuts</a></li>
 </ul></div>
 </nav>

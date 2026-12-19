@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Documentation — Curio</title>
-  <meta name="description" content="Curio technical documentation: value protocols, field storage types, formula syntax and all 62 built-in functions, custom HTTPS JSON catalog endpoints, curio:// URL scheme, Apple Shortcuts payloads, and security architecture.">
+  <meta name="description" content="Curio technical documentation: value protocols, all 26 field storage types, Notes &amp; bidirectional markdown links, Barcode Studio ISO encoders &amp; Vision/CoreML pipeline, formula syntax and all 62 built-in functions, custom HTTPS JSON catalog endpoints, curio:// URL scheme, 53 Apple Shortcuts actions, and security architecture.">
   <link rel="canonical" href="https://curiodb.app/docs/">
   <link rel="icon" type="image/svg+xml" href="../assets/brand/mark-light.svg">
   <link rel="alternate icon" type="image/png" href="../assets/favicon.png">
@@ -47,6 +47,7 @@
 <li><a class="cd-menu-item is-active" href="#get-started">Get started</a></li>
 <li><a class="cd-menu-item" href="#protocols">Protocols</a></li>
 <li><a class="cd-menu-item" href="#fields">Field types & storage</a></li>
+<li><a class="cd-menu-item" href="#notes-engine">Notes &amp; markdown links</a></li>
 </ul></div>
 <div data-cd-group>
 <div class="cd-menu-sep"></div>
@@ -62,6 +63,13 @@
 <li><a class="cd-menu-item" href="#fn-logic">Logic & containers</a></li>
 <li><a class="cd-menu-item" href="#fn-links">Linked lookups</a></li>
 </ul></li>
+</ul></div>
+<div data-cd-group>
+<div class="cd-menu-sep"></div>
+<div class="cd-menu-title">Barcodes &amp; Vision</div>
+<ul>
+<li><a class="cd-menu-item" href="#barcode-encoders">Symbologies &amp; ISO encoders</a></li>
+<li><a class="cd-menu-item" href="#barcode-parsers">Vision, CoreML &amp; payload parsers</a></li>
 </ul></div>
 <div data-cd-group>
 <div class="cd-menu-sep"></div>
@@ -83,7 +91,7 @@
 <div class="cd-menu-sep"></div>
 <div class="cd-menu-title">Security & Storage</div>
 <ul>
-<li><a class="cd-menu-item" href="#security">Vault encryption</a></li>
+<li><a class="cd-menu-item" href="#security">Vault encryption &amp; App Lock</a></li>
 <li><a class="cd-menu-item" href="#architecture">Storage, sync & CLI audit</a></li>
 </ul></div>
 </nav>
@@ -102,20 +110,20 @@
 </section>
 <section class="cd-blocks">
   <div class="cd-block">
-    <h3><a href="#protocols">Protocols &amp; Field Types</a></h3>
-    <p>How values compare, convert, index, and behave inside views and formulas.</p>
+    <h3><a href="#protocols">Protocols, 26 Fields &amp; Notes</a></h3>
+    <p>How values compare, convert, index, and link across collections and Markdown notes.</p>
   </div>
   <div class="cd-block">
     <h3><a href="#formulas">Formula Functions</a></h3>
     <p>Syntax rules, operators, and all 62 built-in functions with parameters and examples.</p>
   </div>
   <div class="cd-block">
-    <h3><a href="#catalog-apis">APIs &amp; Automation</a></h3>
-    <p>Custom HTTPS JSON sources, <code>curio://</code> URL routes, and Apple Shortcuts JSON.</p>
+    <h3><a href="#barcode-encoders">Barcodes, Vision &amp; APIs</a></h3>
+    <p>14 ISO 1D/2D encoders, Vision + CoreML scanner, 20 offline standards, and 53 Shortcuts actions.</p>
   </div>
   <div class="cd-block">
     <h3><a href="#architecture">Security &amp; Audit CLI</a></h3>
-    <p>On-disk AES-256-GCM encryption, QR sync protocol, and macOS Terminal checks.</p>
+    <p>On-disk AES-256-GCM encryption, Biometric App Lock, QR sync protocol, and Terminal checks.</p>
   </div>
 </section>
 
@@ -185,6 +193,11 @@
 </div><div class="cd-api-item">
   <div class="cd-api-sig"><span class="cd-api-prop">codeBlock</span> <span class="cd-api-tag">string</span></div>
   <div class="cd-api-desc">Syntax-tokenized monospaced text paired with codeLanguage and showCodeLineNumbers. Conforms to Equatable, String.</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-prop">barcode</span> <span class="cd-api-tag">string (1D/2D payload)</span></div>
+  <div class="cd-api-desc">UTF-8 barcode or QR payload rendered offline across 14 concrete 1D/2D symbologies (configured via barcodeSymbology and barcodeDisplaySize), indexed in SQLite FTS5 when unlocked, and matchable via Barcode Studio workspace lookup. Conforms to Equatable, Comparable, String.</div>
   
   
 </div><div class="cd-api-item">
@@ -284,7 +297,7 @@
   
 </div><div class="cd-api-item">
   <div class="cd-api-sig"><span class="cd-api-prop">group</span> <span class="cd-api-tag">array of FieldValue</span></div>
-  <div class="cd-api-desc">Dynamic or fixed-count (1..50) repeating array of any of 18 scalar/link item kinds. Conforms to Equatable, Container, String, Number.</div>
+  <div class="cd-api-desc">Dynamic or fixed-count (1..50) repeating array of any of 21 scalar/link item kinds (including barcode, codeBlock, address, image, documentReference, and secret). Conforms to Equatable, Container, String, Number.</div>
   
   
 </div><div class="cd-api-item">
@@ -297,6 +310,37 @@
   <div class="cd-api-desc">Aggregates count, countNotEmpty, sum, average, minimum, maximum, or percentTrue across a relationship field.</div>
   
   
+</div>
+  </div>
+</section>
+
+  </div>
+</article>
+
+<article id="notes-engine" class="cd-topic" data-aliases="notes,notebooks">
+  <h2 class="cd-page-title">Notes &amp; markdown links</h2>
+  <div class="cd-body">
+
+<section>
+  <p>Curio stores <b>Quick Notes</b> and custom <b>Notebooks</b> inside the same normalized SQLite + FTS5 + HLC database as structured collections (<code>CurioNotesService</code>), so notes inherit per-container Touch ID / Face ID encryption, post-quantum QR sync, <code>.curioarchive</code> backups, and graph backlinks without maintaining a second storage engine.</p>
+</section>
+<section>
+  <div class="cd-api-list">
+    <div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">CollectionContainerKind</span> <span class="cd-api-tag">collection | notebook | quickNotesInbox | webClips</span></div>
+  <div class="cd-api-desc">Distinguishes structured collections from note containers (<code>quickNotesInbox</code> deterministic UUID <code>C010A000-0000-4000-8000-000000000A01</code> and user-created <code>notebook</code> containers) and system <code>webClips</code>.</div>
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">NotesCollectionSpec</span> <span class="cd-api-tag">Title · Body · Tags · Linked Documents · Attachments</span></div>
+  <div class="cd-api-desc">Canonical 5-field schema backing every note container: <code>Title</code> (<code>.text</code>, automatically derived from the first non-empty body line when untitled), <code>Body</code> (<code>.multilineText</code> Markdown &amp; interactive task checklists), <code>Tags</code> (<code>.multiSelect</code>), <code>Linked Documents</code> (<code>.documents</code> graph index), and <code>Attachments</code> (dynamic <code>.group</code> of <code>MediaVault</code> <code>.image</code> references). Untouched ephemeral notes are discarded automatically on exit (<code>discardEphemeralNoteIfEmpty</code>), and <code>moveNote</code> re-parents notes losslessly across Quick Notes and Notebooks.</div>
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">[[Document]] &amp; @ Mentions</span> <span class="cd-api-tag">CurioNoteDocumentMention</span></div>
+  <div class="cd-api-desc">Inline document tokens resolve against unlocked documents and Web Clips by UUID, 6-character <code>Short ID</code>, or title and synchronize automatically into <code>document_links</code>, exposing O(1) reciprocal backlinks (<code>notesMentioningDocument</code>) on referenced documents.</div>
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-fn">Embedded Barcodes</span> <span class="cd-api-tag">CurioNoteEmbeddedBarcode (image | data | both)</span></div>
+  <div class="cd-api-desc">Embeds live offline-rendered 1D/2D barcode blocks directly in note Markdown using display modes <code>Image Only</code>, <code>Data Only</code>, or <code>Image &amp; Data</code>.</div>
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">ShareSheetNoteBridge</span> <span class="cd-api-tag">PendingShareNotes · Binary v2 (CNOT2)</span></div>
+  <div class="cd-api-desc">Encrypts Share Sheet note captures (<code>newNote</code> or <code>existingNote</code> append, Markdown text, source URL attribution, and raw image bytes without Base64 amplification) using <code>AES-256-GCM</code> with <code>curio.sharenote.v1.&lt;UUID&gt;</code> AAD inside the App Group spool until committed by the host store.</div>
 </div>
   </div>
 </section>
@@ -807,6 +851,77 @@ IF(EMPTY({Warranty Expires}), &quot;None&quot;,
   </div>
 </article>
 
+<article id="barcode-encoders" class="cd-topic" data-aliases="barcodes,barcode-studio">
+  <h2 class="cd-page-title">Symbologies &amp; ISO encoders</h2>
+  <div class="cd-body">
+
+<section>
+  <p>Curio’s <code>BarcodeEngine</code> renders 14 concrete 1D and 2D symbologies (plus <code>auto</code> format inference and multi-line batch generation) 100% offline in pure Swift 6 without third-party barcode libraries—combining CoreImage matrix filters with custom bit-exact ISO encoders for formats Apple’s built-in generators do not cover or expose at full specification fidelity.</p>
+</section>
+<section>
+  <div class="cd-api-list">
+    <div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">qr</span> &amp; <span class="cd-api-obj">aztec</span> <span class="cd-api-tag">2D Matrix</span></div>
+  <div class="cd-api-desc">ISO/IEC 18004 QR Code with selectable Reed-Solomon error correction (<code>L</code> 7%, <code>M</code> 15%, <code>Q</code> 25%, <code>H</code> 30%) and ISO/IEC 24778 Aztec center-bullseye matrix codes.</div>
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">dataMatrix</span> <span class="cd-api-tag">BarcodeDataMatrixEncoder · ISO/IEC 16022 ECC 200</span></div>
+  <div class="cd-api-desc">Pure-Swift ECC 200 encoder supporting all 30 ISO symbol sizes (24 square up to 144×144 and 6 rectangular layouts via <code>dataMatrixPreferRectangular</code>), GF(256) Reed-Solomon interleaved blocks, and Utah module placement.</div>
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">pdf417</span> <span class="cd-api-tag">BarcodePDF417Encoder · ISO/IEC 15438</span></div>
+  <div class="cd-api-desc">Pure-Swift stacked 2D encoder supporting standard and Compact PDF417, configurable data columns (<code>1..30</code>), rows (<code>3..90</code>), error-correction levels (<code>0..8</code>), compaction modes (<code>auto</code>, <code>text</code>, <code>byte</code>, <code>numeric</code>), raw control-character preservation, module height ratio (<code>2.0..6.0</code>), and an <code>aamvaDefault</code> (13-column, EC 5) credential profile.</div>
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">code128</span> &amp; <span class="cd-api-obj">gs1_128</span> <span class="cd-api-tag">BarcodeLinearEncoders · 1D High-Density</span></div>
+  <div class="cd-api-desc">Dynamic-programming Code 128 encoder automatically switching across Code Sets A, B, and double-density numeric Set C with Mod-103 check symbol, plus FNC1-prefixed GS1-128 encoding Application Identifiers (GTIN, Lot, Serial, Expiry).</div>
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">ean13</span>, <span class="cd-api-obj">ean8</span>, <span class="cd-api-obj">upca</span>, <span class="cd-api-obj">upce</span>, <span class="cd-api-obj">itf14</span> <span class="cd-api-tag">GS1 Retail &amp; Carton 1D</span></div>
+  <div class="cd-api-desc">GS1 Mod-10 verified retail and logistics encoders, including optional 2-digit and 5-digit EAN/ISBN supplemental price/issue add-ons (<code>9780441172719+50999</code>), bidirectional UPC-E zero-suppression expansion, and ITF-14 outer-carton bearer frame bars.</div>
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">code39</span>, <span class="cd-api-obj">code93</span>, <span class="cd-api-obj">codabar</span> <span class="cd-api-tag">Industrial, Healthcare &amp; Library 1D</span></div>
+  <div class="cd-api-desc">ISO/IEC 16388 Code 39 (with optional Mod-43 check character), high-density Code 93 (dual Mod-47 C &amp; K check characters), and Codabar with configurable <code>A–D</code> start/stop guard bars.</div>
+</div>
+  </div>
+</section>
+
+  </div>
+</article>
+
+<article id="barcode-parsers" class="cd-topic" data-aliases="vision-pipeline,barcode-standards">
+  <h2 class="cd-page-title">Vision, CoreML &amp; payload parsers</h2>
+  <div class="cd-body">
+
+<section>
+  <p><code>BarcodeVisionPipeline</code> pairs Apple’s Vision framework with a bundled on-device CoreML region pre-detector and a 100% offline 20-standard semantic parser (<code>BarcodePayloadParser</code>, <code>BarcodeExtendedStandardsParser</code>, and <code>BarcodeAAMVACodec</code>).</p>
+</section>
+<section class="cd-block">
+  <h3>2-Stage Vision Revision 4 + CoreML Detection Pipeline</h3>
+  <ul>
+    <li><b>Stage 1 (Full-Frame Revision 4):</b> Executes <code>VNDetectBarcodesRequestRevision4</code> with <code>coalesceCompositeSymbologies = true</code> across 24 symbologies (including <code>MicroQR</code>, <code>MicroPDF417</code>, <code>GS1 DataBar</code> / Expanded / Limited, <code>Code 39 Full ASCII</code>, <code>Interleaved 2 of 5</code>, and <code>MSI Plessey</code>).</li>
+    <li><b>Stage 2 (CoreML Region Pre-Detector + Crop Enhancement):</b> On difficult, angled, or small targets that miss Stage 1, runs the bundled <code>CurioBarcodeRegionDetector.mlmodelc</code> CoreML model alongside Vision rectangle localization and hardware-accelerated CoreImage perspective &amp; contrast crop enhancement before re-decoding.</li>
+    <li><b>Multi-frame consensus (<code>BarcodeMultiFrameConsensusTracker</code>):</b> Reed-Solomon 2D codes and checksum-verified 1D formats lock in 1 frame, whereas checksum-free 1D symbologies (<code>Code 39</code>, <code>Codabar</code>) or low-confidence frames require 2 matching votes inside a sliding window—preventing motion-blur misreads while preserving the true detected symbology.</li>
+  </ul>
+</section>
+<section>
+  <h3>20 Offline Structured Payload Standards</h3>
+  <div class="cd-api-list">
+    <div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">AAMVA Driver’s License / ID</span> <span class="cd-api-tag">BarcodeAAMVACodec · CDS v01–v10+</span></div>
+  <div class="cd-api-desc">Parses and builds byte-exact ANSI/AAMVA PDF417 credentials across 60+ US state and Canadian provincial IINs (<code>636014</code> CA, <code>636001</code> NY, <code>636015</code> TX, <code>636012</code> ON, etc.), normalizing names, DOB/expiry dates, addresses, vehicle classes, and Real ID indicators.</div>
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">GS1-128, GS1 Digital Link &amp; Retail</span> <span class="cd-api-tag">GTIN · ISBN · ISSN · UPC/EAN</span></div>
+  <div class="cd-api-desc">Decodes FNC1 and parenthesized Application Identifiers (GTIN-14, SSCC-18, Lot/Batch, Serial, Expiry, Net Weight), <code>https://.../01/{gtin}/10/{lot}/21/{serial}</code> GS1 Digital Link URIs, ISBN-10/13 books (routing straight to Offline Catalog Packs), and ISSN periodicals.</div>
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">FDA UDI, HIBC &amp; ISBT 128</span> <span class="cd-api-tag">Medical &amp; Clinical Standards</span></div>
+  <div class="cd-api-desc">Parses ANSI/HIBC 2.6 Supplier Labeling (<code>+LIC...</code>) with Mod-43 check-character verification, GS1 medical device UDI DI/PI segments, and ISBT 128 blood/tissue donation and product identifiers.</div>
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">IATA BCBP, EMVCo / SEPA, Matter &amp; Everyday QRs</span> <span class="cd-api-tag">Travel · Payments · Smart Home · Auth</span></div>
+  <div class="cd-api-desc">Offline decoders for IATA Bar Coded Boarding Passes, EMVCo TLV (<code>000201...6304</code>) and European EPC/SEPA (<code>BCD/SCT</code>) payment QRs, Matter (<code>MT:</code>) and HomeKit (<code>X-HM://</code>) setup payloads, <code>WIFI:</code> credentials, vCard/MeCard, iCalendar <code>VEVENT</code>, <code>otpauth://</code> TOTP/HOTP (marked <code>isSensitive = true</code>), <code>geo:</code> coordinates, and <code>curio://</code> workspace deep links (matching existing workspace records via <code>resolveBarcodeOrDeepLinkMatchingDocuments</code>).</div>
+</div>
+  </div>
+</section>
+
+  </div>
+</article>
+
 <article id="catalog-apis" class="cd-topic">
   <h2 class="cd-page-title">Custom JSON sources</h2>
   <div class="cd-body">
@@ -929,8 +1044,8 @@ IF(EMPTY({Warranty Expires}), &quot;None&quot;,
   <div class="cd-api-example">curio://add?collection=Subscriptions&amp;title=Linear&amp;Amount=10.00&amp;Duration=Month</div>
   
 </div><div class="cd-api-item">
-  <div class="cd-api-sig"><span class="cd-api-fn">curio://search</span>, <span class="cd-api-fn">curio://scan</span>, <span class="cd-api-fn">curio://new-sheet</span>, <span class="cd-api-fn">curio://pinned</span></div>
-  <div class="cd-api-desc">Opens global/scoped search, launches the iOS/iPadOS barcode scanner, opens a blank New Document sheet, or jumps to Pinned items.</div>
+  <div class="cd-api-sig"><span class="cd-api-fn">curio://search</span>, <span class="cd-api-fn">curio://scan</span>, <span class="cd-api-fn">curio://new-sheet</span>, <span class="cd-api-fn">curio://pinned</span>, <span class="cd-api-fn">curio://webclips</span></div>
+  <div class="cd-api-desc">Opens global/scoped search, launches barcode scanning, opens a blank New Document sheet, jumps to Pinned items, or opens Web Clips. Scanning any <code>curio://document?id=...</code> QR or 1D barcode inside Barcode Studio also resolves and highlights the matching workspace item immediately.</div>
   <div class="cd-api-example">curio://scan?collection=Books</div>
   
 </div>
@@ -951,7 +1066,7 @@ curio://add?collection=Subscriptions&amp;title=Apple%20Music&amp;Amount=10.99&am
   <div class="cd-body">
 
 <section>
-  <p>Curio exposes 52 native Swift <code>AppIntents</code> for Apple Shortcuts across Mac, iPhone, and iPad (plus 7 interactive Widget and Control Center intents and 35 bundled starter shortcuts). Each collection can be set independently to <i>Allowed</i>, <i>Require Touch ID / Face ID</i>, or <i>Hidden from Shortcuts</i>, and Blind Shortcut Aliases (<code>CUR-XXXX</code>) prevent real collection names from leaking into iCloud-synced shortcut files.</p>
+  <p>Curio exposes 53 native Swift <code>AppIntents</code> for Apple Shortcuts across Mac, iPhone, and iPad (plus 7 interactive Widget and Control Center intents and 35 bundled starter shortcuts). Each collection can be set independently to <i>Allowed</i>, <i>Require Touch ID / Face ID</i>, or <i>Hidden from Shortcuts</i>, and Blind Shortcut Aliases (<code>CUR-XXXX</code>) prevent real collection names from leaking into iCloud-synced shortcut files.</p>
 </section>
 <section>
   <div class="cd-api-list">
@@ -966,8 +1081,8 @@ curio://add?collection=Subscriptions&amp;title=Apple%20Music&amp;Amount=10.99&am
   
   
 </div><div class="cd-api-item">
-  <div class="cd-api-sig"><span class="cd-api-fn">Collections, Fields, Shared Lists &amp; Views</span> <span class="cd-api-tag">AppIntent</span></div>
-  <div class="cd-api-desc">Finds, creates, configures, or deletes collections, schema fields, Shared Lists, list options, and Saved Views, or opens specific collections, items, charts, and maps directly.</div>
+  <div class="cd-api-sig"><span class="cd-api-fn">Collections, Fields, Shared Lists, Views &amp; Barcode Studio</span> <span class="cd-api-tag">AppIntent</span></div>
+  <div class="cd-api-desc">Finds, creates, configures, or deletes collections, schema fields, Shared Lists, list options, and Saved Views, or opens specific collections, items, charts, maps, and Barcode Studio (<code>Scan</code>, <code>Create</code>, or <code>Saved</code> mode with an optional initial payload) directly.</div>
   
   
 </div><div class="cd-api-item">
@@ -1028,8 +1143,13 @@ Logged Hours = 12.5
   <p>Hardware keyboard shortcuts available on Mac and iPad:</p>
   <div class="cd-api-list">
     <div class="cd-api-item">
-  <div class="cd-api-sig"><span class="cd-api-obj">⌘N / ⇧⌘N</span></div>
-  <div class="cd-api-desc">New Document / New Collection</div>
+  <div class="cd-api-sig"><span class="cd-api-obj">⌘N / ⇧⌘N / ⌥⌘N</span></div>
+  <div class="cd-api-desc">New Document / New Collection / New Quick Note</div>
+  
+  
+</div><div class="cd-api-item">
+  <div class="cd-api-sig"><span class="cd-api-obj">⌥⌘B / ⌥⌘R</span></div>
+  <div class="cd-api-desc">Open Barcode Studio / Open Quick Recipes</div>
   
   
 </div><div class="cd-api-item">
@@ -1063,8 +1183,8 @@ Logged Hours = 12.5
   
   
 </div><div class="cd-api-item">
-  <div class="cd-api-sig"><span class="cd-api-obj">⇧⌘2 / ⇧⌘3 / ⇧⌘4</span></div>
-  <div class="cd-api-desc">Table View / Board View / Charts</div>
+  <div class="cd-api-sig"><span class="cd-api-obj">⇧⌘2 / ⇧⌘3 / ⇧⌘4 / ⇧⌘M</span></div>
+  <div class="cd-api-desc">Table View / Board View / Charts / Collection Map</div>
   
   
 </div><div class="cd-api-item">
@@ -1088,13 +1208,13 @@ Logged Hours = 12.5
   
   
 </div><div class="cd-api-item">
-  <div class="cd-api-sig"><span class="cd-api-obj">⌃⌘L</span></div>
-  <div class="cd-api-desc">Lock All Protected Collections Immediately</div>
+  <div class="cd-api-sig"><span class="cd-api-obj">⌃⌘L / ⌃⇧⌘L</span></div>
+  <div class="cd-api-desc">Lock All Protected Collections / Lock Entire App (Biometric App Lock)</div>
   
   
 </div><div class="cd-api-item">
-  <div class="cd-api-sig"><span class="cd-api-obj">⌘,</span></div>
-  <div class="cd-api-desc">Open Settings</div>
+  <div class="cd-api-sig"><span class="cd-api-obj">⌘, / ⌘?</span></div>
+  <div class="cd-api-desc">Open Settings / Open Help &amp; Interactive Walkthrough</div>
   
   
 </div>
@@ -1104,18 +1224,20 @@ Logged Hours = 12.5
   </div>
 </article>
 
-<article id="security" class="cd-topic">
-  <h2 class="cd-page-title">Vault encryption</h2>
+<article id="security" class="cd-topic" data-aliases="app-lock">
+  <h2 class="cd-page-title">Vault encryption &amp; App Lock</h2>
   <div class="cd-body">
 
 <section>
-  <p>Locking a collection in Curio encrypts underlying database rows and media files on disk rather than placing a prompt in front of a plaintext SQLite file (for our plain-English privacy policy, see <a href="../security.html">Privacy &amp; Security</a>).</p>
+  <p>Locking a collection in Curio encrypts underlying database rows and media files on disk rather than placing a prompt in front of a plaintext SQLite file, and can be paired with workspace-wide biometric App Lock (for our plain-English privacy policy, see <a href="../security.html">Privacy &amp; Security</a>).</p>
 </section>
 <section class="cd-block">
-  <h3>On-disk cryptographic protections</h3>
+  <h3>On-disk cryptographic &amp; biometric protections</h3>
   <ul>
     <li><b>Row-level authenticated encryption:</b> Every value row in <code>document_values</code> is sealed with <code>AES-256-GCM</code> using <code>collectionID:fieldID</code> as Additional Authenticated Data (AAD), blocking cross-field ciphertext transplant.</li>
     <li><b>FTS5 index purge &amp; encrypted media:</b> Locking a collection deletes all plaintext search tokens for that collection from SQLite FTS5 and encrypts attached images and thumbnails on disk as <code>.cenc</code> files.</li>
+    <li><b>Full-App Biometric Lock (<code>isAppLockEnabled</code>):</b> Optional workspace-wide Touch ID / Face ID / LocalAuthentication shield guarding the entire application window on cold launch, scene backgrounding / auto-lock timeout, and manual lock (<code>⌃⇧⌘L</code> on Mac).</li>
+    <li><b>First-time key backup &amp; encrypted Share Extension spools:</b> Guided first-lock verification ensures users copy or export their 28-character recovery key offline, and both Web Clips and Share-to-Note payloads spool exclusively as authenticated <code>AES-256-GCM</code> ciphertexts inside the App Group container.</li>
   </ul>
 </section>
 <section class="cd-blocks">
@@ -1193,6 +1315,7 @@ sqlite3 &quot;$HOME/Library/Containers/com.curiodb.app/Data/Library/Application 
 <li><a class="cd-menu-item is-active" href="#get-started">Get started</a></li>
 <li><a class="cd-menu-item" href="#protocols">Protocols</a></li>
 <li><a class="cd-menu-item" href="#fields">Field types & storage</a></li>
+<li><a class="cd-menu-item" href="#notes-engine">Notes &amp; markdown links</a></li>
 </ul></div>
 <div data-cd-group>
 <div class="cd-menu-sep"></div>
@@ -1208,6 +1331,13 @@ sqlite3 &quot;$HOME/Library/Containers/com.curiodb.app/Data/Library/Application 
 <li><a class="cd-menu-item" href="#fn-logic">Logic & containers</a></li>
 <li><a class="cd-menu-item" href="#fn-links">Linked lookups</a></li>
 </ul></li>
+</ul></div>
+<div data-cd-group>
+<div class="cd-menu-sep"></div>
+<div class="cd-menu-title">Barcodes &amp; Vision</div>
+<ul>
+<li><a class="cd-menu-item" href="#barcode-encoders">Symbologies &amp; ISO encoders</a></li>
+<li><a class="cd-menu-item" href="#barcode-parsers">Vision, CoreML &amp; payload parsers</a></li>
 </ul></div>
 <div data-cd-group>
 <div class="cd-menu-sep"></div>
@@ -1229,7 +1359,7 @@ sqlite3 &quot;$HOME/Library/Containers/com.curiodb.app/Data/Library/Application 
 <div class="cd-menu-sep"></div>
 <div class="cd-menu-title">Security & Storage</div>
 <ul>
-<li><a class="cd-menu-item" href="#security">Vault encryption</a></li>
+<li><a class="cd-menu-item" href="#security">Vault encryption &amp; App Lock</a></li>
 <li><a class="cd-menu-item" href="#architecture">Storage, sync & CLI audit</a></li>
 </ul></div>
 </nav>
