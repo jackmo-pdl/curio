@@ -1283,11 +1283,11 @@ public enum MobileScannerMode {
     var symbologies: [VNBarcodeSymbology] {
         switch self {
         case .qrDevicePairing:
-            return [.qr]
+            return [.qr, .microQR]
         case .catalogBarcode:
-            return [.ean13, .ean8, .upce, .code128]
+            return [.ean13, .ean8, .upce, .itf14, .code128, .gs1DataBar, .gs1DataBarExpanded, .gs1DataBarLimited]
         case .universalBarcode:
-            return [.qr, .ean13, .ean8, .upce, .code128, .code39, .code93, .itf14, .pdf417, .aztec, .dataMatrix]
+            return BarcodeVisionDetector.allSupportedSymbologies
         }
     }
 }

@@ -48,6 +48,7 @@ extension WorkspaceStore {
     }
 
     public func openOnboardingTutorial() {
+        CurioFocusHelper.resignActiveTextInput()
         if hasActiveModalSheet {
             showNewCollectionSheet = false
             editingCollection = nil
@@ -69,41 +70,67 @@ extension WorkspaceStore {
             showNotebookEditorSheet = false
             barcodeStudioRequest = nil
         }
+        pendingFirstTimeDecryptionKey = nil
+
+        // Pre-warm Quick Notes once upfront so Step 6 performs zero mid-step SQLite writes.
+        _ = try? coreStore.ensureQuickNotesInitialized(scheduleSync: false)
+
         if !isOnboardingTutorialActive {
             preTutorialInlineModes = inlineModeByCollectionID
             preTutorialInlineGalleryIDs = inlineGalleryCollectionIDs
             preTutorialCollectionID = selectedCollectionID
         }
-        isOnboardingTutorialActive = true
-        setOnboardingTutorialStep(0)
+
+        var tx = Transaction()
+        tx.disablesAnimations = true
+        withTransaction(tx) {
+            isOnboardingTutorialActive = true
+            setOnboardingTutorialStep(0)
+        }
     }
 
     public func setOnboardingTutorialStep(_ index: Int) {
+        guard !isApplyingTutorialStepTransition else { return }
         let steps = CurioTutorialStep.allSteps
         guard !steps.isEmpty else { return }
+        isApplyingTutorialStepTransition = true
+        defer { isApplyingTutorialStepTransition = false }
+
+        CurioFocusHelper.resignActiveTextInput()
         let clamped = min(max(0, index), steps.count - 1)
-        onboardingTutorialStepIndex = clamped
-        applyOnboardingTutorialDestination(steps[clamped].destination)
+
+        var tx = Transaction()
+        tx.disablesAnimations = true
+        withTransaction(tx) {
+            onboardingTutorialStepIndex = clamped
+            applyOnboardingTutorialDestination(steps[clamped].destination)
+        }
     }
 
     public func finishOnboardingTutorial() {
+        CurioFocusHelper.resignActiveTextInput()
         CurioOnboardingState.markTutorialCompleted()
-        restorePreTutorialInlineModes()
-        let returnColID = preTutorialCollectionID
-        preTutorialInlineModes = nil
-        preTutorialInlineGalleryIDs = nil
-        preTutorialCollectionID = nil
-        activeTutorialInlineStage = nil
-        isOnboardingTutorialActive = false
 
-        showingFavoritesOnly = false
-        if let colID = returnColID,
-           let col = collections.first(where: { $0.id == colID }),
-           isCollectionUnlocked(col),
-           !(col.containerKind == .webClips && CurioPrivacyPolicy.shared.isOfflineModeEnabled) {
-            selectCollection(colID, selectingDocumentID: nil, recordHistory: false)
-        } else if let fallback = preferredTutorialCollection() {
-            selectCollection(fallback.id, selectingDocumentID: nil, recordHistory: false)
+        var tx = Transaction()
+        tx.disablesAnimations = true
+        withTransaction(tx) {
+            restorePreTutorialInlineModes()
+            let returnColID = preTutorialCollectionID
+            preTutorialInlineModes = nil
+            preTutorialInlineGalleryIDs = nil
+            preTutorialCollectionID = nil
+            activeTutorialInlineStage = nil
+            isOnboardingTutorialActive = false
+
+            showingFavoritesOnly = false
+            if let colID = returnColID,
+               let col = collections.first(where: { $0.id == colID }),
+               isCollectionUnlocked(col),
+               !(col.containerKind == .webClips && CurioPrivacyPolicy.shared.isOfflineModeEnabled) {
+                selectCollection(colID, selectingDocumentID: nil, recordHistory: false)
+            } else if let fallback = preferredTutorialCollection() {
+                selectCollection(fallback.id, selectingDocumentID: nil, recordHistory: false)
+            }
         }
     }
 
@@ -141,7 +168,6 @@ extension WorkspaceStore {
     }
 
     private func applyOnboardingTutorialDestination(_ destination: CurioTutorialDestination) {
-        restorePreTutorialInlineModes()
         inlineDocumentEditSession = nil
         isSidebarVisible = true
         searchQuery = ""
@@ -150,16 +176,14 @@ extension WorkspaceStore {
         switch destination {
         case .newCollectionPreview:
             newCollectionDefaultParentID = nil
-            if let col = preferredTutorialCollection() {
+            if let col = preferredTutorialCollection(), selectedCollectionID != col.id {
                 selectCollection(col.id, selectingDocumentID: nil, recordHistory: false)
-                closeActiveDocument()
             }
             activeTutorialInlineStage = .newCollection
 
         case .fieldsDesignerPreview:
-            if let col = preferredTutorialCollection() {
+            if let col = preferredTutorialCollection(), selectedCollectionID != col.id {
                 selectCollection(col.id, selectingDocumentID: nil, recordHistory: false)
-                closeActiveDocument()
             }
             activeTutorialInlineStage = .fieldsDesigner
 
@@ -187,7 +211,8 @@ extension WorkspaceStore {
 
         case .notesPreview:
             activeTutorialInlineStage = nil
-            if let qn = (try? coreStore.ensureQuickNotesInitialized(scheduleSync: false)) ?? quickNotesCollection {
+            if let qn = quickNotesCollection ?? (try? coreStore.ensureQuickNotesInitialized(scheduleSync: false)) {
+                setInlineWorkspaceMode(.list, for: qn.id)
                 let firstNoteID = documents(in: qn.id).first?.id
                 selectCollection(qn.id, selectingDocumentID: firstNoteID, recordHistory: false)
                 if firstNoteID != nil {
@@ -197,7 +222,7 @@ extension WorkspaceStore {
 
         case .webClipsPreview:
             if !CurioPrivacyPolicy.shared.isOfflineModeEnabled,
-               let wc = (try? coreStore.ensureWebClipsCollection(scheduleSync: false)) ?? webClipsCollection {
+               let wc = webClipsCollection ?? (try? coreStore.ensureWebClipsCollection(scheduleSync: false)) {
                 activeTutorialInlineStage = nil
                 let firstClipID = documents(in: wc.id).first?.id
                 selectCollection(wc.id, selectingDocumentID: firstClipID, recordHistory: false)
@@ -215,7 +240,7 @@ extension WorkspaceStore {
     }
 }
 
-// MARK: - Inline Workspace Stage Host for Live Feature Previews (`MainWorkspaceView`)
+// MARK: - Lightweight, Zero-Lag Non-Interactive Stage Host for Live Previews (`MainWorkspaceView`)
 
 public struct MacTutorialInlineStageHostView: View {
     @Bindable var store: WorkspaceStore
@@ -224,75 +249,392 @@ public struct MacTutorialInlineStageHostView: View {
 
     @Environment(\.colorScheme) private var colorScheme
 
-    public var body: some View {
-        let sideBySideFits = availableWidth >= 900
+    public init(store: WorkspaceStore, stage: MacTutorialInlineStage, availableWidth: CGFloat) {
+        self.store = store
+        self.stage = stage
+        self.availableWidth = availableWidth
+    }
 
-        Group {
-            switch stage {
-            case .settings:
-                CurioSettingsContent(store: store, onClose: nil)
-                    .frame(maxWidth: 520)
-                    .padding(.trailing, sideBySideFits ? 360 : 0)
-                    .frame(width: availableWidth, alignment: .center)
-
-            case .newCollection:
-                inlineCardScrollContainer(sideBySideFits: sideBySideFits) {
-                    NewCollectionSheet(store: store, editingCollection: nil)
-                }
-
-            case .fieldsDesigner:
-                inlineCardScrollContainer(sideBySideFits: sideBySideFits) {
-                    FieldsManagerSheet(store: store, initialEditMode: false)
-                }
-
-            case .barcodeStudio(let payload):
-                inlineCardScrollContainer(sideBySideFits: sideBySideFits) {
-                    MacBarcodeStudioSheet(
-                        store: store,
-                        request: MacBarcodeStudioRequest(
-                            initialTab: .generate,
-                            initialPayload: payload
-                        )
-                    )
-                }
-
-            case .webClipsOfflinePreview:
-                inlineCardScrollContainer(sideBySideFits: sideBySideFits) {
-                    MacTutorialWebClipsPreviewCard(store: store)
-                }
-            }
+    private var stageCalloutOnLeading: Bool {
+        switch stage {
+        case .newCollection, .barcodeStudio, .webClipsOfflinePreview:
+            return true
+        case .fieldsDesigner, .settings:
+            return false
         }
     }
 
-    private func inlineCardScrollContainer<Content: View>(
-        sideBySideFits: Bool,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        ScrollView(.vertical, showsIndicators: false) {
-            VStack {
-                content()
-                    .background(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(Color(nsColor: .windowBackgroundColor))
-                    )
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.08), lineWidth: 1)
-                    )
-                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.28 : 0.08), radius: 16, x: 0, y: 6)
+    public var body: some View {
+        let sideBySideFits = availableWidth >= 812
+
+        ZStack {
+            Group {
+                switch stage {
+                case .newCollection:
+                    stageCardChrome {
+                        MacTutorialNewCollectionPreviewCard()
+                    }
+                case .fieldsDesigner:
+                    stageCardChrome {
+                        MacTutorialFieldsPreviewCard(store: store)
+                    }
+                case .barcodeStudio(let payload):
+                    stageCardChrome {
+                        MacTutorialBarcodeStudioPreviewCard(payload: payload)
+                    }
+                case .webClipsOfflinePreview:
+                    stageCardChrome {
+                        MacTutorialWebClipsPreviewCard()
+                    }
+                case .settings:
+                    stageCardChrome {
+                        MacTutorialSettingsPreviewCard(store: store)
+                    }
+                }
             }
-            .padding(.top, CurioTopBarMetrics.height - 20)
-            .padding(.bottom, sideBySideFits ? 28 : 210)
-            .padding(.trailing, sideBySideFits ? 364 : 0)
-            .frame(width: availableWidth)
+            .padding(.top, CurioTopBarMetrics.height - 16)
+            .padding(.bottom, sideBySideFits ? 24 : 210)
+            .padding(.leading, (sideBySideFits && stageCalloutOnLeading) ? 148 : 16)
+            .padding(.trailing, (sideBySideFits && !stageCalloutOnLeading) ? 378 : 16)
+            .frame(width: availableWidth, alignment: .center)
+        }
+        .allowsHitTesting(false)
+    }
+
+    private func stageCardChrome<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        content()
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(Color(nsColor: .windowBackgroundColor))
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(Color.blue.opacity(colorScheme == .dark ? 0.45 : 0.32), lineWidth: 1.5)
+            )
+            .shadow(color: .black.opacity(colorScheme == .dark ? 0.28 : 0.08), radius: 16, x: 0, y: 6)
+    }
+}
+
+private struct MacTutorialStageHeaderBar: View {
+    let title: String
+    var trailingSymbol: String? = nil
+
+    var body: some View {
+        HStack {
+            Image(systemName: "xmark")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: 24, height: 24)
+                .background(Color.primary.opacity(0.06), in: Circle())
+
+            Spacer()
+
+            Text(title)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.primary)
+
+            Spacer()
+
+            if let trailingSymbol {
+                Image(systemName: trailingSymbol)
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(Color.blue)
+                    .frame(width: 24, height: 24)
+                    .background(Color.blue.opacity(0.12), in: Circle())
+            } else {
+                Color.clear.frame(width: 24, height: 24)
+            }
         }
     }
 }
 
-private struct MacTutorialWebClipsPreviewCard: View {
+private struct MacTutorialNewCollectionPreviewCard: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            MacTutorialStageHeaderBar(title: "New collection")
+
+            HStack(spacing: 10) {
+                topActionTile(icon: "plus", title: "Custom", subtitle: "Start with Title field")
+                topActionTile(icon: "tablecells.fill", title: "Import CSV", subtitle: "Create from spreadsheet")
+            }
+
+            Text("Templates")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.secondary)
+
+            let templates = Array(BuiltInTemplates.all.prefix(4))
+            CurioFormCard {
+                ForEach(Array(templates.enumerated()), id: \.element.id) { idx, bp in
+                    HStack(spacing: 11) {
+                        Image(systemName: bp.iconName)
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(Color(hex: bp.accentHex))
+                            .frame(width: 22)
+                        Text(bp.name)
+                            .font(.system(size: 13.5, weight: .medium))
+                            .foregroundStyle(.primary)
+                        Spacer()
+                        Image(systemName: "chevron.forward")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
+                    .frame(height: 38)
+
+                    if idx < templates.count - 1 {
+                        CurioFormDivider()
+                    }
+                }
+            }
+        }
+        .padding(18)
+        .frame(width: 448)
+    }
+
+    private func topActionTile(icon: String, title: String, subtitle: String) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Image(systemName: icon)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Color.blue)
+            Text(title)
+                .font(.system(size: 13.5, weight: .semibold))
+                .foregroundStyle(.primary)
+            Text(subtitle)
+                .font(.system(size: 11.5))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .curioGroupedCard(cornerRadius: 12)
+    }
+}
+
+private struct MacTutorialFieldsPreviewCard: View {
     @Bindable var store: WorkspaceStore
 
+    private static let sampleKinds: [FieldKind] = [
+        .text, .currency, .image, .barcode, .address, .documentReference, .formula
+    ]
+
+    var body: some View {
+        let existing = Array(store.activeFields.prefix(4))
+
+        VStack(alignment: .leading, spacing: 14) {
+            MacTutorialStageHeaderBar(title: "Fields", trailingSymbol: "slider.horizontal.3")
+
+            if !existing.isEmpty {
+                CurioFormCard {
+                    ForEach(Array(existing.enumerated()), id: \.element.id) { idx, field in
+                        HStack(spacing: 10) {
+                            Image(systemName: field.kind.symbolName)
+                                .font(.system(size: 13))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 20)
+                            Text(field.name)
+                                .font(.system(size: 13.5))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                            Spacer()
+                            Text(field.isPrimaryTitle ? "\(field.kind.displayName) · Title" : field.kind.displayName)
+                                .font(.system(size: 12))
+                                .foregroundStyle(field.isPrimaryTitle ? Color.blue : .secondary)
+                        }
+                        .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
+                        .frame(height: 36)
+
+                        if idx < existing.count - 1 {
+                            CurioFormDivider()
+                        }
+                    }
+                }
+            }
+
+            Text("All Fields")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.secondary)
+
+            CurioFormCard {
+                ForEach(Array(Self.sampleKinds.enumerated()), id: \.element.id) { idx, kind in
+                    HStack(spacing: 10) {
+                        Image(systemName: kind.symbolName)
+                            .font(.system(size: 13))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 20)
+                        Text(kind.displayName)
+                            .font(.system(size: 13))
+                            .foregroundStyle(.primary)
+                        Spacer()
+                    }
+                    .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
+                    .frame(height: 33)
+
+                    if idx < Self.sampleKinds.count - 1 {
+                        CurioFormDivider()
+                    }
+                }
+            }
+        }
+        .padding(18)
+        .frame(width: 440)
+    }
+}
+
+private struct MacTutorialBarcodeStudioPreviewCard: View {
+    let payload: String
+    @Environment(\.colorScheme) private var colorScheme
+
+    private static let presets: [(title: String, icon: String, active: Bool)] = [
+        ("Text or Link", "link", true),
+        ("Wi-Fi", "wifi", false),
+        ("Asset Label", "number", false),
+        ("Document Link", "doc.badge.arrow.up", false)
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            HStack(spacing: 10) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 24, height: 24)
+                    .background(Color.primary.opacity(0.06), in: Circle())
+
+                Text("Barcode Studio")
+                    .font(.system(size: 14, weight: .semibold))
+
+                Spacer()
+
+                HStack(spacing: 2) {
+                    ForEach(["Scan", "Create", "Saved"], id: \.self) { tab in
+                        let active = (tab == "Create")
+                        Text(tab)
+                            .font(.system(size: 12, weight: active ? .semibold : .regular))
+                            .foregroundStyle(active ? Color.blue : .primary.opacity(0.82))
+                            .padding(.horizontal, 10)
+                            .frame(height: 23)
+                            .background {
+                                if active {
+                                    Capsule().fill(Color.blue.opacity(colorScheme == .dark ? 0.22 : 0.14))
+                                }
+                            }
+                    }
+                }
+                .padding(2.5)
+                .background(Color.primary.opacity(0.06), in: Capsule())
+            }
+
+            // QR Code Preview Card
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Document Link")
+                            .font(.system(size: 14, weight: .semibold))
+                        Text("QR Code")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Text("Auto · QR")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .padding(.horizontal, 10)
+                        .frame(height: 25)
+                        .background(Color.primary.opacity(0.07), in: Capsule())
+                }
+
+                ZStack {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(Color.white)
+
+                    if let cgImg = BarcodeEngine.renderCGImage(
+                        payload: payload,
+                        symbology: .qr,
+                        qrCorrectionLevel: .medium,
+                        targetPixelWidth: 320
+                    ) {
+                        Image(decorative: cgImg, scale: 1.0)
+                            .interpolation(.none)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 98, height: 98)
+                            .padding(.vertical, 10)
+                    }
+                }
+                .frame(height: 118)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(Color.black.opacity(0.06), lineWidth: 1)
+                )
+            }
+            .padding(13)
+            .curioGroupedCard(cornerRadius: 14)
+
+            // Presets & Deep-Link Content Card
+            VStack(alignment: .leading, spacing: 9) {
+                HStack(spacing: 6) {
+                    ForEach(Self.presets, id: \.title) { preset in
+                        HStack(spacing: 4) {
+                            Image(systemName: preset.icon)
+                                .font(.system(size: 10.5, weight: .semibold))
+                            Text(preset.title)
+                                .font(.system(size: 11.5, weight: .semibold))
+                        }
+                        .foregroundStyle(preset.active ? .white : .primary)
+                        .padding(.horizontal, 10)
+                        .frame(height: 26)
+                        .background(
+                            Capsule().fill(preset.active ? Color.blue : Color.primary.opacity(0.06))
+                        )
+                    }
+                }
+
+                Text(payload)
+                    .font(.system(size: 12.5, design: .monospaced))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .padding(.horizontal, 11)
+                    .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
+                    .background(
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .fill(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.048))
+                    )
+            }
+            .padding(13)
+            .curioGroupedCard(cornerRadius: 14)
+
+            // Bottom Action Row inside Barcode Studio card (completely separate from the tutorial callout card)
+            HStack(spacing: 10) {
+                HStack(spacing: 6) {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.system(size: 12.5, weight: .semibold))
+                    Text("Share & Send")
+                        .font(.system(size: 13, weight: .semibold))
+                }
+                .foregroundStyle(.primary)
+                .frame(maxWidth: .infinity)
+                .frame(height: 38)
+                .background(Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.07), in: Capsule())
+
+                HStack(spacing: 6) {
+                    Image(systemName: "bookmark.fill")
+                        .font(.system(size: 11.5, weight: .bold))
+                    Text("Save Barcode")
+                        .font(.system(size: 13, weight: .semibold))
+                }
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .frame(height: 38)
+                .background(Color.blue, in: Capsule())
+            }
+        }
+        .padding(18)
+        .frame(width: 456)
+    }
+}
+
+private struct MacTutorialWebClipsPreviewCard: View {
     private static let sampleClips: [(title: String, domain: String, linkedTo: String)] = [
         ("Dieter Rams: Ten Principles for Good Design", "vitsoe.com", "Linked to: Design Library"),
         ("Sourdough Hydration & Fermentation Timing", "kingarthurbaking.com", "Linked to: Home & Recipes"),
@@ -300,17 +642,17 @@ private struct MacTutorialWebClipsPreviewCard: View {
     ]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text("Web Clips")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold))
                 Spacer()
                 Text(CurioPrivacyPolicy.shared.isOfflineModeEnabled ? "Offline Mode Active" : "Online")
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.secondary)
             }
 
-            Text("Pages saved via Safari’s Save to Curio Share Sheet appear in Web Clips and can link straight to your collection documents and notes.")
+            Text("Pages saved via Safari’s Save to Curio Share Sheet appear in Web Clips and link straight to your collection documents and notes.")
                 .font(.system(size: 13))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -321,16 +663,9 @@ private struct MacTutorialWebClipsPreviewCard: View {
                         Text(clip.title)
                             .font(.system(size: 13.5, weight: .medium))
                             .foregroundStyle(.primary)
-                        HStack(spacing: 8) {
-                            Text(clip.domain)
-                                .font(.system(size: 12))
-                                .foregroundStyle(.secondary)
-                            Text("·")
-                                .foregroundStyle(.tertiary)
-                            Text(clip.linkedTo)
-                                .font(.system(size: 12))
-                                .foregroundStyle(.secondary)
-                        }
+                        Text("\(clip.domain)  ·  \(clip.linkedTo)")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
@@ -343,28 +678,211 @@ private struct MacTutorialWebClipsPreviewCard: View {
             }
 
             if CurioPrivacyPolicy.shared.isOfflineModeEnabled {
-                Text("Web Clips stays hidden while Offline Mode is on so zero network traffic occurs without your consent.")
+                Text("Web Clips stays paused while Offline Mode is on so zero network traffic occurs without your consent.")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(22)
-        .frame(width: 476)
+        .padding(20)
+        .frame(width: 456)
     }
 }
 
-// MARK: - macOS Non-Blocking Floating Walkthrough Card
-
-public struct MacOnboardingTutorialFloatingCard: View {
+private struct MacTutorialSettingsPreviewCard: View {
     @Bindable var store: WorkspaceStore
+
+    private static let rows: [(icon: String, hex: String, title: String, value: String?)] = [
+        ("tablecells.fill", "#34C759", "Spreadsheets, Import & Export", "CSV · JSON · Archive"),
+        ("lock.shield.fill", "#007AFF", "Privacy & Security", "App Lock · QR Sync"),
+        ("qrcode.viewfinder", "#007AFF", "Barcode Studio", "⌥⌘B"),
+        ("questionmark.circle.fill", "#636366", "Help & Tutorial", "Replay Anytime")
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            MacTutorialStageHeaderBar(title: "Settings")
+
+            CurioFormCard {
+                ForEach(Array(Self.rows.enumerated()), id: \.offset) { idx, row in
+                    HStack(spacing: 11) {
+                        Image(systemName: row.icon)
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(Color(hex: row.hex))
+                            .frame(width: 22)
+                        Text(row.title)
+                            .font(.system(size: 13.5))
+                            .foregroundStyle(.primary)
+                        Spacer()
+                        if let val = row.value {
+                            Text(val)
+                                .font(.system(size: 12))
+                                .foregroundStyle(.secondary)
+                        }
+                        Image(systemName: "chevron.forward")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
+                    .frame(height: 40)
+
+                    if idx < Self.rows.count - 1 {
+                        CurioFormDivider()
+                    }
+                }
+            }
+        }
+        .padding(18)
+        .frame(width: 444)
+    }
+}
+
+// MARK: - macOS Moving Callout Overlay + Pointer Caret + Spotlight Highlight
+
+private struct MacTutorialPointerCaret: Shape {
+    let edge: CurioTutorialPointerEdge
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        switch edge {
+        case .top:
+            path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        case .bottom:
+            path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+        case .leading:
+            path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        case .trailing:
+            path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+            path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        }
+        path.closeSubpath()
+        return path
+    }
+}
+
+public struct MacOnboardingTutorialCalloutOverlay: View {
+    @Bindable var store: WorkspaceStore
+    public let sidebarWidth: CGFloat
+
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
 
     private let steps = CurioTutorialStep.allSteps
 
-    public init(store: WorkspaceStore) {
+    public init(store: WorkspaceStore, sidebarWidth: CGFloat = 256) {
         self.store = store
+        self.sidebarWidth = sidebarWidth
+    }
+
+    private var currentIndex: Int {
+        min(max(0, store.onboardingTutorialStepIndex), max(0, steps.count - 1))
+    }
+
+    private var currentStep: CurioTutorialStep {
+        steps[currentIndex]
+    }
+
+    private func resolvedAlignment(for zone: CurioTutorialCalloutZone) -> Alignment {
+        switch zone {
+        case .top:
+            return .top
+        case .bottom:
+            return .bottom
+        case .topLeading:
+            return .topLeading
+        case .topTrailing:
+            return .topTrailing
+        case .bottomLeading:
+            return .bottomLeading
+        case .bottomTrailing:
+            return .bottomTrailing
+        }
+    }
+
+    public var body: some View {
+        let dest = currentStep.destination
+        let zone = dest.wideCalloutZone
+        let pointer = dest.widePointerEdge
+
+        ZStack(alignment: resolvedAlignment(for: zone)) {
+            // Full-window click/scroll shield so the underlying app UI is non-interactive during the walkthrough.
+            Color.black.opacity(colorScheme == .dark ? 0.14 : 0.04)
+                .ignoresSafeArea()
+                .contentShape(Rectangle())
+
+            // Subtle Apple-Blue spotlight frame emphasizing the toolbar View Switcher on Slide 4
+            if dest == .viewsAndCharts {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(Color.blue.opacity(0.70), lineWidth: 1.75)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(Color.blue.opacity(0.07))
+                    )
+                    .frame(width: 176, height: 34)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    .padding(.top, 12)
+                    .padding(.trailing, 14)
+                    .allowsHitTesting(false)
+            }
+
+            MacOnboardingTutorialFloatingCard(
+                store: store,
+                pointerEdge: pointer
+            )
+            .padding(.leading, leadingPadding(for: zone))
+            .padding(.trailing, 20)
+            .padding(.top, topPadding(for: zone, destination: dest))
+            .padding(.bottom, 20)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(
+            reduceMotion ? nil : .snappy(duration: 0.26, extraBounce: 0),
+            value: currentIndex
+        )
+    }
+
+    private func leadingPadding(for zone: CurioTutorialCalloutZone) -> CGFloat {
+        switch zone {
+        case .topLeading, .bottomLeading:
+            return max(20, min(sidebarWidth - 28, 224))
+        default:
+            return 20
+        }
+    }
+
+    private func topPadding(for zone: CurioTutorialCalloutZone, destination: CurioTutorialDestination) -> CGFloat {
+        switch zone {
+        case .top, .topLeading, .topTrailing:
+            return destination == .viewsAndCharts ? (CurioTopBarMetrics.height + 2) : (CurioTopBarMetrics.height + 10)
+        case .bottom, .bottomLeading, .bottomTrailing:
+            return 20
+        }
+    }
+}
+
+// MARK: - macOS Moving Callout Card (`Skip`, `✕`, `Previous`, `Next` / `Done`)
+
+public struct MacOnboardingTutorialFloatingCard: View {
+    @Bindable var store: WorkspaceStore
+    public var pointerEdge: CurioTutorialPointerEdge = .top
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    private let steps = CurioTutorialStep.allSteps
+
+    public init(
+        store: WorkspaceStore,
+        pointerEdge: CurioTutorialPointerEdge = .top
+    ) {
+        self.store = store
+        self.pointerEdge = pointerEdge
     }
 
     private var currentIndex: Int {
@@ -382,51 +900,94 @@ public struct MacOnboardingTutorialFloatingCard: View {
     public var body: some View {
         let step = currentStep
 
+        VStack(spacing: 0) {
+            if pointerEdge == .top {
+                MacTutorialPointerCaret(edge: .top)
+                    .fill(Color.blue)
+                    .frame(width: 15, height: 7.5)
+            }
+
+            HStack(spacing: 0) {
+                if pointerEdge == .leading {
+                    MacTutorialPointerCaret(edge: .leading)
+                        .fill(Color.blue)
+                        .frame(width: 7.5, height: 15)
+                }
+
+                cardContent(step: step)
+
+                if pointerEdge == .trailing {
+                    MacTutorialPointerCaret(edge: .trailing)
+                        .fill(Color.blue)
+                        .frame(width: 7.5, height: 15)
+                }
+            }
+
+            if pointerEdge == .bottom {
+                MacTutorialPointerCaret(edge: .bottom)
+                    .fill(Color.blue)
+                    .frame(width: 15, height: 7.5)
+            }
+        }
+    }
+
+    private func cardContent(step: CurioTutorialStep) -> some View {
         VStack(alignment: .leading, spacing: 11) {
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 Text("\(step.stepNumber) of \(steps.count)")
-                    .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Color.blue)
                     .monospacedDigit()
 
-                Spacer()
+                Text("·")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.tertiary)
+
+                Text(step.destination.focusTargetLabel)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+
+                Spacer(minLength: 6)
 
                 if !isLastStep {
                     Button("Skip") {
-                        closeTour()
+                        store.finishOnboardingTutorial()
                     }
                     .buttonStyle(.plain)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(Color.blue)
                 }
 
                 Button {
-                    closeTour()
+                    store.finishOnboardingTutorial()
                 } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 10.5, weight: .bold))
                         .foregroundStyle(.secondary)
-                        .frame(width: 22, height: 22)
+                        .frame(width: 24, height: 24)
+                        .background(Color.primary.opacity(0.06), in: Circle())
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
+                .keyboardShortcut(.cancelAction)
                 .help("Close Tutorial")
                 .accessibilityLabel("Close Tutorial")
             }
 
             VStack(alignment: .leading, spacing: 6) {
                 Text(step.title)
-                    .font(.system(size: 15.5, weight: .semibold))
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(.primary)
 
                 Text(step.summary)
-                    .font(.system(size: 12.5))
+                    .font(.system(size: 13))
                     .foregroundStyle(.primary)
                     .lineSpacing(1.5)
                     .fixedSize(horizontal: false, vertical: true)
 
                 Text(step.macHowTo)
-                    .font(.system(size: 12))
+                    .font(.system(size: 12.5))
                     .foregroundStyle(.secondary)
                     .lineSpacing(1.5)
                     .fixedSize(horizontal: false, vertical: true)
@@ -438,81 +999,64 @@ public struct MacOnboardingTutorialFloatingCard: View {
 
             HStack(spacing: 10) {
                 if currentIndex > 0 {
-                    Button("Back") {
-                        goTo(currentIndex - 1)
+                    Button("Previous") {
+                        store.setOnboardingTutorialStep(currentIndex - 1)
                     }
                     .curioPillButton(compact: true)
                 } else {
                     Color.clear
-                        .frame(width: 48, height: 24)
+                        .frame(width: 64, height: 26)
                 }
 
-                Spacer()
+                Spacer(minLength: 4)
 
                 HStack(spacing: 5) {
-                    ForEach(Array(steps.enumerated()), id: \.element.id) { idx, item in
+                    ForEach(Array(steps.enumerated()), id: \.element.id) { idx, _ in
                         let isActive = (idx == currentIndex)
-                        Button {
-                            goTo(idx)
-                        } label: {
-                            Circle()
-                                .fill(Color.primary.opacity(isActive ? 0.80 : 0.18))
-                                .frame(width: 5.5, height: 5.5)
-                                .contentShape(Rectangle().inset(by: -3))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Step \(item.stepNumber) of \(steps.count): \(item.title)")
+                        Circle()
+                            .fill(isActive ? Color.blue : Color.primary.opacity(0.18))
+                            .frame(width: 5.5, height: 5.5)
                     }
                 }
+                .accessibilityHidden(true)
 
-                Spacer()
+                Spacer(minLength: 4)
 
-                Button(isLastStep ? "Done" : "Next") {
+                Button {
                     if isLastStep {
-                        closeTour()
+                        store.finishOnboardingTutorial()
                     } else {
-                        goTo(currentIndex + 1)
+                        store.setOnboardingTutorialStep(currentIndex + 1)
                     }
+                } label: {
+                    Text(isLastStep ? "Done" : "Next")
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 14)
+                        .frame(height: 28)
+                        .background(Color.blue, in: Capsule(style: .continuous))
+                        .contentShape(Capsule(style: .continuous))
                 }
-                .curioPillButton(prominent: true, compact: true)
+                .buttonStyle(.plain)
+                .keyboardShortcut(.defaultAction)
             }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
-        .frame(width: 348)
+        .frame(width: 356)
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(.regularMaterial)
                 .background(
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(Color(nsColor: .windowBackgroundColor).opacity(colorScheme == .dark ? 0.82 : 0.88))
+                        .fill(Color(nsColor: .windowBackgroundColor).opacity(colorScheme == .dark ? 0.88 : 0.92))
                 )
         )
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.10), lineWidth: 1)
+                .strokeBorder(Color.blue.opacity(colorScheme == .dark ? 0.45 : 0.30), lineWidth: 1.25)
         )
-        .shadow(color: .black.opacity(colorScheme == .dark ? 0.36 : 0.14), radius: 18, x: 0, y: 6)
-    }
-
-    private func goTo(_ nextIndex: Int) {
-        if reduceMotion {
-            store.setOnboardingTutorialStep(nextIndex)
-        } else {
-            withAnimation(.easeInOut(duration: 0.18)) {
-                store.setOnboardingTutorialStep(nextIndex)
-            }
-        }
-    }
-
-    private func closeTour() {
-        if reduceMotion {
-            store.finishOnboardingTutorial()
-        } else {
-            withAnimation(.easeInOut(duration: 0.16)) {
-                store.finishOnboardingTutorial()
-            }
-        }
+        .shadow(color: .black.opacity(colorScheme == .dark ? 0.40 : 0.16), radius: 18, x: 0, y: 6)
     }
 }
 
@@ -608,7 +1152,9 @@ extension CurioSettingsContent {
                 store.openOnboardingTutorial()
             }
         } else {
-            store.openOnboardingTutorial()
+            DispatchQueue.main.async {
+                store.openOnboardingTutorial()
+            }
         }
     }
 }

@@ -231,7 +231,12 @@ struct MobileBarcodeParsedDetailsSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                    Button {
+                        dismiss()
+                    } label: {
+                        CurioAppleToolbarIcon("checkmark")
+                    }
+                    .accessibilityLabel("Done")
                 }
             }
             .onAppear {
@@ -243,17 +248,13 @@ struct MobileBarcodeParsedDetailsSheet: View {
                     ).first
                 }
             }
-            .confirmationDialog(
-                "Choose Collection",
-                isPresented: $showCollectionPicker,
-                titleVisibility: .visible
-            ) {
-                ForEach(unlockedCollections) { col in
-                    Button(col.name) {
-                        createCollectionDocument(in: col)
-                    }
+            .sheet(isPresented: $showCollectionPicker) {
+                MobileCollectionDestinationSheet(
+                    store: store,
+                    navigationTitle: "Select Collection"
+                ) { col in
+                    createCollectionDocument(in: col)
                 }
-                Button("Cancel", role: .cancel) {}
             }
         }
         .presentationDetents([.medium, .large])
@@ -455,22 +456,13 @@ struct MobileBarcodeDestinationPickerSheet: View {
                         symbology: symbology
                     )
                 } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: "square.and.pencil")
-                            .font(.body.weight(.medium))
-                            .foregroundStyle(.primary)
-                            .frame(width: 24)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("New Note")
-                                .font(.body)
-                                .foregroundStyle(.primary)
-                            Text("Creates a new note in Quick Notes with the barcode image")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .padding(.vertical, 2)
+                    CurioMobileSlideUpPickerRow(
+                        iconName: "square.and.pencil",
+                        title: "New Note",
+                        tintBlue: true
+                    )
                 }
+                .buttonStyle(.plain)
 
                 ForEach(unlockedNotebooks) { nb in
                     Button {
@@ -483,22 +475,13 @@ struct MobileBarcodeDestinationPickerSheet: View {
                             symbology: symbology
                         )
                     } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: nb.iconName)
-                                .font(.body.weight(.medium))
-                                .foregroundStyle(.primary)
-                                .frame(width: 24)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("New Note in \(nb.name)")
-                                    .font(.body)
-                                    .foregroundStyle(.primary)
-                                Text("Creates a new note with the barcode image")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .padding(.vertical, 2)
+                        CurioMobileSlideUpPickerRow(
+                            iconName: nb.iconName,
+                            title: "New Note in \(nb.name)",
+                            tintBlue: true
+                        )
                     }
+                    .buttonStyle(.plain)
                 }
             }
 
@@ -516,21 +499,11 @@ struct MobileBarcodeDestinationPickerSheet: View {
                         }
                     )
                 } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: "note.text")
-                            .font(.body.weight(.medium))
-                            .foregroundStyle(.primary)
-                            .frame(width: 24)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Existing Note")
-                                .font(.body)
-                                .foregroundStyle(.primary)
-                            Text(totalExistingNotes == 0 ? "No existing notes yet" : "Choose from \(totalExistingNotes) \(totalExistingNotes == 1 ? "note" : "notes")")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .padding(.vertical, 2)
+                    CurioMobileSlideUpPickerRow(
+                        iconName: "note.text",
+                        title: "Existing Note",
+                        trailingCount: totalExistingNotes
+                    )
                 }
                 .disabled(totalExistingNotes == 0)
             }
@@ -633,47 +606,46 @@ private struct MobileBarcodeExistingNoteListScreen: View {
     var body: some View {
         let unlockedNoteCols = store.coreStore.allNoteContainers.filter { store.coreStore.isCollectionUnlocked($0) }
         let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let items: [(doc: DocumentRecord, col: CollectionSchema, noteTitle: String)] = unlockedNoteCols
-            .flatMap { col in
-                store.documents(in: col.id).compactMap { doc -> (DocumentRecord, CollectionSchema, String)? in
-                    guard !store.coreStore.isNoteCompletelyEmpty(doc.id) else { return nil }
-                    let t = store.coreStore.readNotePayload(for: doc).title
-                    guard q.isEmpty || t.lowercased().contains(q) || col.name.lowercased().contains(q) else { return nil }
-                    return (doc, col, t)
-                }
-            }
-            .sorted { $0.0.updatedAt > $1.0.updatedAt }
 
         List {
-            ForEach(items, id: \.doc.id) { item in
-                Button {
-                    if (try? store.coreStore.appendBarcodeAndNotesToNote(
-                        noteID: item.doc.id,
-                        title: title,
-                        payload: payload,
-                        notesMarkdown: notes,
-                        symbology: symbology
-                    )) != nil {
-                        store.privacyRefreshRevision &+= 1
-                        store.scheduleWidgetSnapshotRefresh()
-                        UINotificationFeedbackGenerator().notificationOccurred(.success)
-                        onCompleted("Added barcode to “\(item.noteTitle)”")
+            ForEach(unlockedNoteCols) { col in
+                let colNotes: [(doc: DocumentRecord, noteTitle: String)] = store.documents(in: col.id)
+                    .compactMap { doc in
+                        guard !store.coreStore.isNoteCompletelyEmpty(doc.id) else { return nil }
+                        let t = store.coreStore.readNotePayload(for: doc).title
+                        guard q.isEmpty || t.lowercased().contains(q) || col.name.lowercased().contains(q) else { return nil }
+                        return (doc, t)
                     }
-                } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: "note.text")
-                            .foregroundStyle(.secondary)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(item.noteTitle)
-                                .font(.body)
-                                .foregroundStyle(.primary)
-                                .lineLimit(1)
-                            Text(item.col.name)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
+                    .sorted { $0.doc.updatedAt > $1.doc.updatedAt }
+
+                if !colNotes.isEmpty {
+                    Section {
+                        ForEach(colNotes, id: \.doc.id) { item in
+                            Button {
+                                if (try? store.coreStore.appendBarcodeAndNotesToNote(
+                                    noteID: item.doc.id,
+                                    title: title,
+                                    payload: payload,
+                                    notesMarkdown: notes,
+                                    symbology: symbology
+                                )) != nil {
+                                    store.privacyRefreshRevision &+= 1
+                                    store.scheduleWidgetSnapshotRefresh()
+                                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                                    onCompleted("Added barcode to “\(item.noteTitle)”")
+                                }
+                            } label: {
+                                CurioMobileSlideUpPickerRow(
+                                    iconName: "note.text",
+                                    title: item.noteTitle
+                                )
+                            }
+                            .buttonStyle(.plain)
                         }
+                    } header: {
+                        CurioMobileSectionHeader(col.name)
                     }
+                    .textCase(nil)
                 }
             }
         }
@@ -735,6 +707,39 @@ private struct MobileBarcodeCollectionDocumentListScreen: View {
 
             Section {
                 Button {
+                    let parsed = BarcodePayloadParser.parse(payload, symbology: symbology)
+                    let instantCatalog: CatalogSearchItem? = {
+                        if let isbn = parsed.isbn13ForCatalogLookup {
+                            return store.coreStore.searchInstantCatalog(query: isbn, category: .books, limit: 1).first
+                        }
+                        if let retail = parsed.retailCodeForCatalogLookup {
+                            return store.coreStore.searchInstantCatalog(query: retail, category: .generalWiki, limit: 1).first
+                        }
+                        return nil
+                    }()
+
+                    if (parsed.isStructured || instantCatalog != nil),
+                       let created = try? store.coreStore.createDocumentFromParsedBarcode(
+                           in: collection.id,
+                           payload: payload,
+                           symbology: symbology,
+                           catalogItem: instantCatalog
+                       ) {
+                        let cleanNotes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !cleanNotes.isEmpty {
+                            _ = try? store.coreStore.applyBarcodeToDocument(
+                                documentID: created.id,
+                                payload: payload,
+                                symbology: symbology,
+                                additionalNoteText: cleanNotes
+                            )
+                        }
+                        store.privacyRefreshRevision &+= 1
+                        UINotificationFeedbackGenerator().notificationOccurred(.success)
+                        onCompleted("Saved to new document in \(collection.name)")
+                        return
+                    }
+
                     var values: [UUID: FieldValue] = [:]
                     let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                         ? SavedBarcodeItem.suggestedTitle(for: payload, symbology: symbology)
@@ -757,8 +762,13 @@ private struct MobileBarcodeCollectionDocumentListScreen: View {
                         onCompleted("Saved to new document in \(collection.name)")
                     }
                 } label: {
-                    Label("New Document in \(collection.name)", systemImage: "plus")
+                    CurioMobileSlideUpPickerRow(
+                        iconName: "square.and.pencil",
+                        title: "New Document in \(collection.name)",
+                        tintBlue: true
+                    )
                 }
+                .buttonStyle(.plain)
             }
         }
         .listStyle(.insetGrouped)

@@ -645,7 +645,7 @@ struct MacBarcodeDestinationPickerSheet: View {
                                     macPickerRow(
                                         icon: "square.and.pencil",
                                         title: "New Note",
-                                        subtitle: "Creates a new note in Quick Notes with the barcode image",
+                                        subtitle: nil,
                                         showsChevron: false
                                     )
                                 }
@@ -659,7 +659,7 @@ struct MacBarcodeDestinationPickerSheet: View {
                                         macPickerRow(
                                             icon: nb.iconName,
                                             title: "New Note in \(nb.name)",
-                                            subtitle: "Creates a new note with the barcode image",
+                                            subtitle: nil,
                                             showsChevron: false
                                         )
                                     }
@@ -676,7 +676,7 @@ struct MacBarcodeDestinationPickerSheet: View {
                                 macPickerRow(
                                     icon: "note.text",
                                     title: "Existing Note",
-                                    subtitle: candidateNotes.isEmpty ? "No existing notes yet" : "Select an existing note to add the barcode image",
+                                    subtitle: nil,
                                     showsChevron: true
                                 )
                             }
@@ -710,7 +710,7 @@ struct MacBarcodeDestinationPickerSheet: View {
                                         macPickerRow(
                                             icon: "note.text",
                                             title: item.title,
-                                            subtitle: item.notebookName,
+                                            subtitle: nil,
                                             showsChevron: false
                                         )
                                     }

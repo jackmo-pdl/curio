@@ -1656,8 +1656,13 @@ public struct SavedBarcodeItem: Codable, Identifiable, Hashable, Sendable {
     public var notesMarkdown: String
     public var symbology: BarcodeSymbologyKind
     public var qrCorrectionLevel: BarcodeQRCorrectionLevel
+    public var generationOptions: BarcodeGenerationOptions
     public var createdAt: Date
     public var updatedAt: Date
+
+    private enum CodingKeys: String, CodingKey {
+        case id, title, payload, notesMarkdown, symbology, qrCorrectionLevel, generationOptions, createdAt, updatedAt
+    }
 
     public init(
         id: UUID = UUID(),
@@ -1666,29 +1671,54 @@ public struct SavedBarcodeItem: Codable, Identifiable, Hashable, Sendable {
         notesMarkdown: String = "",
         symbology: BarcodeSymbologyKind = .auto,
         qrCorrectionLevel: BarcodeQRCorrectionLevel = .medium,
+        generationOptions: BarcodeGenerationOptions? = nil,
         createdAt: Date = Date(),
         updatedAt: Date = Date()
     ) {
-        let trimmedPayload = payload.trimmingCharacters(in: .whitespacesAndNewlines)
-        let resolvedSym = symbology == .auto ? BarcodeEngine.inferSymbology(for: trimmedPayload) : symbology
+        let resolvedOpts = generationOptions ?? BarcodeGenerationOptions(qrCorrectionLevel: qrCorrectionLevel)
+        let resolvedSym = symbology == .auto ? BarcodeEngine.inferSymbology(for: payload) : symbology
+        let normalizedPayload = BarcodeEngine.normalizePreservingControlStructureIfNeeded(
+            payload,
+            symbology: resolvedSym,
+            options: resolvedOpts
+        )
         let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         self.id = id
-        self.title = cleanTitle.isEmpty ? Self.suggestedTitle(for: trimmedPayload, symbology: resolvedSym) : cleanTitle
-        self.payload = trimmedPayload
+        self.title = cleanTitle.isEmpty ? Self.suggestedTitle(for: normalizedPayload, symbology: resolvedSym) : cleanTitle
+        self.payload = normalizedPayload
         self.notesMarkdown = notesMarkdown
         self.symbology = resolvedSym
-        self.qrCorrectionLevel = qrCorrectionLevel
+        self.qrCorrectionLevel = resolvedOpts.qrCorrectionLevel
+        self.generationOptions = resolvedOpts
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try c.decode(UUID.self, forKey: .id)
+        self.title = try c.decode(String.self, forKey: .title)
+        self.payload = try c.decode(String.self, forKey: .payload)
+        self.notesMarkdown = try c.decodeIfPresent(String.self, forKey: .notesMarkdown) ?? ""
+        self.symbology = try c.decodeIfPresent(BarcodeSymbologyKind.self, forKey: .symbology) ?? .auto
+        let qrLevel = try c.decodeIfPresent(BarcodeQRCorrectionLevel.self, forKey: .qrCorrectionLevel) ?? .medium
+        self.qrCorrectionLevel = qrLevel
+        self.generationOptions = try c.decodeIfPresent(BarcodeGenerationOptions.self, forKey: .generationOptions)
+            ?? BarcodeGenerationOptions(qrCorrectionLevel: qrLevel)
+        self.createdAt = try c.decode(Date.self, forKey: .createdAt)
+        self.updatedAt = try c.decode(Date.self, forKey: .updatedAt)
     }
 
     public static func suggestedTitle(for payload: String, symbology: BarcodeSymbologyKind = .auto) -> String {
         let trimmed = payload.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return "Untitled Barcode" }
-        let diag = BarcodeEngine.validate(payload: trimmed, symbology: symbology)
+        let diag = BarcodeEngine.validate(payload: payload, symbology: symbology)
         switch diag.semanticKind {
         case .wifiNetwork(let ssid, _):
             return ssid.isEmpty ? "Wi-Fi Network" : ssid
+        case .gs1DigitalLink:
+            let parsed = BarcodePayloadParser.parse(payload, symbology: symbology)
+            return parsed.isStructured ? parsed.title : "GS1 Digital Link"
         case .webURL(let rawURL):
             if let host = URL(string: rawURL)?.host?.replacingOccurrences(of: "www.", with: ""), !host.isEmpty {
                 return host
@@ -1698,6 +1728,9 @@ public struct SavedBarcodeItem: Codable, Identifiable, Hashable, Sendable {
             return "Book · \(isbn)"
         case .gs1Retail(let code):
             return "Product · \(code)"
+        case .medicalUDI, .paymentQR, .smartHomeSetup, .aamvaID:
+            let parsed = BarcodePayloadParser.parse(payload, symbology: symbology)
+            return parsed.isStructured ? parsed.title : diag.semanticKind.badgeLabel
         case .curioDeepLink:
             return "Curio Document Link"
         case .email(let email):
@@ -1757,23 +1790,30 @@ extension CurioVaultSessionStore {
         payload: String,
         notesMarkdown: String = "",
         symbology: BarcodeSymbologyKind = .auto,
-        qrCorrectionLevel: BarcodeQRCorrectionLevel = .medium
+        qrCorrectionLevel: BarcodeQRCorrectionLevel = .medium,
+        generationOptions: BarcodeGenerationOptions? = nil
     ) throws -> SavedBarcodeItem {
-        let trimmedPayload = payload.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedPayload.isEmpty else {
+        guard !payload.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw NSError(domain: "CurioBarcodes", code: 400, userInfo: [NSLocalizedDescriptionKey: "Barcode content cannot be empty."])
         }
         var current = loadSavedBarcodes()
         let now = Date()
-        let resolvedSym = symbology == .auto ? BarcodeEngine.inferSymbology(for: trimmedPayload) : symbology
+        let resolvedOpts = generationOptions ?? BarcodeGenerationOptions(qrCorrectionLevel: qrCorrectionLevel)
+        let resolvedSym = symbology == .auto ? BarcodeEngine.inferSymbology(for: payload) : symbology
+        let storedPayload = BarcodeEngine.normalizePreservingControlStructureIfNeeded(
+            payload,
+            symbology: resolvedSym,
+            options: resolvedOpts
+        )
 
         if let existingID = id, let idx = current.firstIndex(where: { $0.id == existingID }) {
             let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
-            current[idx].title = cleanTitle.isEmpty ? SavedBarcodeItem.suggestedTitle(for: trimmedPayload, symbology: resolvedSym) : cleanTitle
-            current[idx].payload = trimmedPayload
+            current[idx].title = cleanTitle.isEmpty ? SavedBarcodeItem.suggestedTitle(for: storedPayload, symbology: resolvedSym) : cleanTitle
+            current[idx].payload = storedPayload
             current[idx].notesMarkdown = notesMarkdown
             current[idx].symbology = resolvedSym
-            current[idx].qrCorrectionLevel = qrCorrectionLevel
+            current[idx].qrCorrectionLevel = resolvedOpts.qrCorrectionLevel
+            current[idx].generationOptions = resolvedOpts
             current[idx].updatedAt = now
             let updated = current[idx]
             try writeSavedBarcodes(current)
@@ -1782,10 +1822,11 @@ extension CurioVaultSessionStore {
             let created = SavedBarcodeItem(
                 id: id ?? UUID(),
                 title: title,
-                payload: trimmedPayload,
+                payload: storedPayload,
                 notesMarkdown: notesMarkdown,
                 symbology: resolvedSym,
-                qrCorrectionLevel: qrCorrectionLevel,
+                qrCorrectionLevel: resolvedOpts.qrCorrectionLevel,
+                generationOptions: resolvedOpts,
                 createdAt: now,
                 updatedAt: now
             )
@@ -1948,5 +1989,183 @@ extension CurioVaultSessionStore {
 
         doc.updatedAt = Date()
         return try upsertDocument(doc, editedFieldIDs: editedFieldIDs, scheduleSync: scheduleSync)
+    }
+
+    // MARK: - Note Container Relocation & Unified Document/Web-Clip Note Linking
+
+    @discardableResult
+    public func moveNote(
+        _ noteID: UUID,
+        toContainerID targetContainerID: UUID,
+        scheduleSync: Bool = true
+    ) throws -> DocumentRecord {
+        guard var doc = documentsByID[noteID],
+              let sourceCol = collections.first(where: { $0.id == doc.collectionID }),
+              let targetCol = collections.first(where: { $0.id == targetContainerID }) else {
+            throw NSError(domain: "CurioNotes", code: 404, userInfo: [NSLocalizedDescriptionKey: "Note or target notebook not found."])
+        }
+        guard sourceCol.containerKind.isNoteContainer && targetCol.containerKind.isNoteContainer else {
+            throw NSError(domain: "CurioNotes", code: 400, userInfo: [NSLocalizedDescriptionKey: "Destination must be Quick Notes or a Notebook."])
+        }
+        guard isCollectionUnlocked(sourceCol) && isCollectionUnlocked(targetCol) else {
+            throw CurioSecurityError.vaultLocked
+        }
+        if doc.collectionID == targetContainerID {
+            return doc
+        }
+
+        let payload = readNotePayload(for: doc)
+        let attachments = noteAttachedImages(for: doc)
+        guard let targetFields = resolvedNoteFields(for: targetContainerID) else {
+            throw NSError(domain: "CurioNotes", code: 500, userInfo: [NSLocalizedDescriptionKey: "Target notebook schema is incomplete."])
+        }
+
+        var remapped: [UUID: FieldValue] = [
+            targetFields.titleFieldID: .text(payload.title),
+            targetFields.bodyFieldID: .text(payload.bodyMarkdown)
+        ]
+        if let tagsID = targetFields.tagsFieldID, !payload.tags.isEmpty {
+            remapped[tagsID] = .multiSelect(payload.tags)
+        }
+        if let linksID = targetFields.linkedDocumentsFieldID, !payload.linkedDocumentIDs.isEmpty {
+            remapped[linksID] = .documentRefs(payload.linkedDocumentIDs)
+        }
+        if !attachments.isEmpty {
+            let targetAttachmentsID = try ensureNoteAttachmentsField(for: targetContainerID)
+            remapped[targetAttachmentsID] = .group(attachments.map(FieldValue.media))
+        }
+
+        doc.collectionID = targetContainerID
+        doc.values = remapped
+        doc.updatedAt = Date()
+        let moved = try upsertDocument(doc, editedFieldIDs: Set(remapped.keys), scheduleSync: scheduleSync)
+
+        if sourceCol.isLocked != targetCol.isLocked, (moved.coverBanner != nil || !attachments.isEmpty) {
+            let key = try vaultKeyManager.resolveOrCreateActiveKey()
+            mediaVault.reconcileEncryptionDomains(
+                collections: collections,
+                documents: Array(documentsByID.values),
+                key: key,
+                removeOrphanedFiles: false
+            )
+        }
+
+        return moved
+    }
+
+    @discardableResult
+    public func createLinkedNote(
+        for targetDocumentID: UUID,
+        in containerID: UUID? = nil,
+        scheduleSync: Bool = true
+    ) throws -> DocumentRecord {
+        guard let targetDoc = documentsByID[targetDocumentID],
+              let targetCol = collections.first(where: { $0.id == targetDoc.collectionID }) else {
+            throw NSError(domain: "CurioNotes", code: 404, userInfo: [NSLocalizedDescriptionKey: "Source document not found."])
+        }
+        guard isCollectionUnlocked(targetCol) else {
+            throw CurioSecurityError.vaultLocked
+        }
+        let colFields = fieldsByCollection[targetDoc.collectionID] ?? []
+        let docTitle = targetDoc.primaryTitle(fields: colFields)
+        let token = CurioNoteMarkdownEngine.makeWikiLinkToken(title: docTitle, shortID: targetDoc.shortID)
+        let body = """
+        Linked to \(token)
+
+        ○ Add notes or action items…
+        """
+        return try createNote(
+            in: containerID,
+            title: "Notes: \(docTitle)",
+            bodyMarkdown: body,
+            tags: ["Reference"],
+            explicitLinkedDocumentIDs: [targetDoc.id],
+            scheduleSync: scheduleSync
+        )
+    }
+
+    @discardableResult
+    public func appendDocumentLinkToNote(
+        noteID: UUID,
+        targetDocumentID: UUID,
+        scheduleSync: Bool = true
+    ) throws -> DocumentRecord {
+        guard let existingNote = documentsByID[noteID],
+              let noteCol = collections.first(where: { $0.id == existingNote.collectionID }),
+              let targetDoc = documentsByID[targetDocumentID],
+              let targetCol = collections.first(where: { $0.id == targetDoc.collectionID }) else {
+            throw NSError(domain: "CurioNotes", code: 404, userInfo: [NSLocalizedDescriptionKey: "Note or target document not found."])
+        }
+        guard isCollectionUnlocked(noteCol) && isCollectionUnlocked(targetCol) else {
+            throw CurioSecurityError.vaultLocked
+        }
+        let current = readNotePayload(for: existingNote)
+        let docTitle = targetDoc.primaryTitle(fields: fieldsByCollection[targetDoc.collectionID] ?? [])
+        let token = CurioNoteMarkdownEngine.makeWikiLinkToken(title: docTitle, shortID: targetDoc.shortID)
+        let linkLine = "Linked to \(token)"
+        let nextBody: String
+        if current.bodyMarkdown.contains(targetDoc.shortID) {
+            nextBody = current.bodyMarkdown
+        } else if current.bodyMarkdown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            nextBody = linkLine
+        } else {
+            nextBody = current.bodyMarkdown + "\n\n" + linkLine
+        }
+        return try updateNoteContent(
+            noteID: noteID,
+            bodyMarkdown: nextBody,
+            additionalLinkedDocumentIDs: [targetDoc.id],
+            scheduleSync: scheduleSync
+        ) ?? existingNote
+    }
+
+    /// Resolves either a `curio://open?...` document deep link (`?document=<UUID>` or `?id=<UUID-or-shortID>`)
+    /// or any matching barcode/identifier field across unlocked collections.
+    public func resolveBarcodeOrDeepLinkMatchingDocuments(_ scannedCode: String) -> [DocumentRecord] {
+        let cleaned = scannedCode.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty else { return [] }
+
+        let isOffline = CurioPrivacyPolicy.shared.isOfflineModeEnabled
+        let unlockedCols = Set(
+            collections
+                .filter { isCollectionUnlocked($0) && !(isOffline && $0.containerKind == .webClips) }
+                .map(\.id)
+        )
+
+        var results: [DocumentRecord] = []
+        var seen = Set<UUID>()
+
+        if cleaned.lowercased().hasPrefix("curio://"),
+           let comps = URLComponents(string: cleaned),
+           let host = comps.host?.lowercased(),
+           (host == "open" || host == "document") {
+            for item in comps.queryItems ?? [] {
+                let name = item.name.lowercased()
+                guard (name == "document" || name == "id" || name == "doc"),
+                      let token = item.value?.trimmingCharacters(in: .whitespacesAndNewlines),
+                      !token.isEmpty else { continue }
+                if let uuid = UUID(uuidString: token),
+                   let doc = documentsByID[uuid],
+                   unlockedCols.contains(doc.collectionID),
+                   seen.insert(doc.id).inserted {
+                    results.append(doc)
+                } else {
+                    for docID in orderedDocumentIDs {
+                        guard let doc = documentsByID[docID],
+                              unlockedCols.contains(doc.collectionID),
+                              doc.shortID.caseInsensitiveCompare(token) == .orderedSame else { continue }
+                        if seen.insert(doc.id).inserted {
+                            results.append(doc)
+                        }
+                        break
+                    }
+                }
+            }
+        }
+
+        for doc in findDocumentsMatchingBarcode(cleaned) where seen.insert(doc.id).inserted {
+            results.append(doc)
+        }
+        return results
     }
 }

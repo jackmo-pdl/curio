@@ -6,8 +6,12 @@ public enum ParsedBarcodeStandardKind: String, Codable, Sendable, CaseIterable {
     case aamvaDriverLicense
     case isbnBook
     case issnPeriodical
+    case gs1DigitalLink
     case gs1ApplicationIdentifiers
     case gs1RetailProduct
+    case medicalDeviceUDI
+    case paymentQR
+    case smartHomeSetup
     case iataBoardingPass
     case contactCard
     case calendarEvent
@@ -25,8 +29,12 @@ public enum ParsedBarcodeStandardKind: String, Codable, Sendable, CaseIterable {
         case .aamvaDriverLicense: return "AAMVA Driver's License / ID"
         case .isbnBook: return "ISBN Book"
         case .issnPeriodical: return "ISSN Periodical"
+        case .gs1DigitalLink: return "GS1 Digital Link"
         case .gs1ApplicationIdentifiers: return "GS1-128 / Logistics & Medical"
         case .gs1RetailProduct: return "Retail Product (UPC / EAN)"
+        case .medicalDeviceUDI: return "FDA UDI / HIBC Medical Device"
+        case .paymentQR: return "Payment QR (EMVCo / SEPA)"
+        case .smartHomeSetup: return "Smart-Home Setup (Matter / HomeKit)"
         case .iataBoardingPass: return "Airline Boarding Pass (IATA)"
         case .contactCard: return "Contact Card"
         case .calendarEvent: return "Calendar Event"
@@ -46,8 +54,12 @@ public enum ParsedBarcodeStandardKind: String, Codable, Sendable, CaseIterable {
         case .aamvaDriverLicense: return "ID / DL"
         case .isbnBook: return "ISBN"
         case .issnPeriodical: return "ISSN"
+        case .gs1DigitalLink: return "GS1 Link"
         case .gs1ApplicationIdentifiers: return "GS1-128"
         case .gs1RetailProduct: return "Retail"
+        case .medicalDeviceUDI: return "UDI / HIBC"
+        case .paymentQR: return "Payment"
+        case .smartHomeSetup: return "Smart Home"
         case .iataBoardingPass: return "Flight"
         case .contactCard: return "Contact"
         case .calendarEvent: return "Event"
@@ -67,8 +79,12 @@ public enum ParsedBarcodeStandardKind: String, Codable, Sendable, CaseIterable {
         case .aamvaDriverLicense: return "person.text.rectangle"
         case .isbnBook: return "book.closed"
         case .issnPeriodical: return "newspaper"
+        case .gs1DigitalLink: return "qrcode.viewfinder"
         case .gs1ApplicationIdentifiers: return "shippingbox"
         case .gs1RetailProduct: return "tag"
+        case .medicalDeviceUDI: return "cross.case"
+        case .paymentQR: return "creditcard"
+        case .smartHomeSetup: return "homekit"
         case .iataBoardingPass: return "airplane"
         case .contactCard: return "person.crop.circle"
         case .calendarEvent: return "calendar"
@@ -219,7 +235,7 @@ public enum BarcodePayloadParser {
         }
 
         // 1. AAMVA North American Driver's License & Government ID (PDF417, v01–v10+)
-        if let aamva = parseAAMVA(rawPayload) {
+        if let aamva = BarcodeAAMVACodec.parse(rawPayload) {
             return aamva
         }
 
@@ -228,67 +244,87 @@ public enum BarcodePayloadParser {
             return boardingPass
         }
 
-        // 3. vCard & MECARD Contact Cards
+        // 3. EMVCo Merchant-Presented QR (CRC-16) & European EPC SEPA Credit Transfer QR
+        if let payment = BarcodeExtendedStandardsParser.parsePaymentQR(trimmed) {
+            return payment
+        }
+
+        // 4. Matter (MT: Base-38) & Apple HomeKit (X-HM:// Base-36) Smart-Home Setup QRs
+        if let smartHome = BarcodeExtendedStandardsParser.parseSmartHomeSetup(trimmed) {
+            return smartHome
+        }
+
+        // 5. FDA UDI / HIBC (ANSI/HIBC 2.6 Mod-43) / ISBT 128 Medical Device Barcodes
+        if let medicalUDI = BarcodeExtendedStandardsParser.parseMedicalDeviceUDI(trimmed) {
+            return medicalUDI
+        }
+
+        // 6. vCard & MECARD Contact Cards
         if let contact = parseContactCard(trimmed) {
             return contact
         }
 
-        // 4. iCalendar Event (VEVENT / VCALENDAR)
+        // 7. iCalendar Event (VEVENT / VCALENDAR)
         if let event = parseCalendarEvent(trimmed) {
             return event
         }
 
-        // 5. Wi-Fi Network Credentials (WIFI:...)
+        // 8. Wi-Fi Network Credentials (WIFI:...)
         if let wifi = parseWiFi(trimmed) {
             return wifi
         }
 
-        // 6. 2FA Authenticator URI (otpauth://...)
+        // 9. 2FA Authenticator URI (otpauth://...)
         if let otp = parseOTPAuth(trimmed) {
             return otp
         }
 
-        // 7. Geographic Coordinates (geo:lat,lon)
+        // 10. Geographic Coordinates (geo:lat,lon)
         if let geo = parseGeoURI(trimmed) {
             return geo
         }
 
-        // 8. Curio Workspace Deep Link (curio:// or curio-pair://)
+        // 11. Curio Workspace Deep Link (curio:// or curio-pair://)
         if let curio = parseCurioDeepLink(trimmed) {
             return curio
         }
 
-        // 9. Web URL (http:// or https://)
+        // 12. GS1 Digital Link URI (https://.../01/{gtin}/10/{lot}/21/{serial}?17=YYMMDD...)
+        if let digitalLink = BarcodeExtendedStandardsParser.parseGS1DigitalLink(trimmed) {
+            return digitalLink
+        }
+
+        // 13. Web URL (http:// or https://)
         if let web = parseWebURL(trimmed) {
             return web
         }
 
-        // 10. Email / Phone / SMS Communication URIs
+        // 14. Email / Phone / SMS Communication URIs
         if let comm = parseCommunicationURI(trimmed) {
             return comm
         }
 
-        // 11. ISBN-13 (with optional 2/5-digit add-on) & ISBN-10 Books / ISMN Music
+        // 15. ISBN-13 (with optional 2/5-digit add-on) & ISBN-10 Books / ISMN Music
         if let isbn = parseISBN(trimmed) {
             return isbn
         }
 
-        // 12. ISSN Periodicals (977 EAN-13 or 8-char ISSN)
+        // 16. ISSN Periodicals (977 EAN-13 or 8-char ISSN)
         if let issn = parseISSN(trimmed) {
             return issn
         }
 
-        // 13. GS1-128 / GS1 Element Strings ((01)...(17)...(10)... or FNC1-delimited)
+        // 17. GS1-128 / GS1 Element Strings ((01)...(17)...(10)... or FNC1-delimited)
         if let gs1AI = parseGS1ApplicationIdentifiers(rawPayload) {
             return gs1AI
         }
 
-        // 14. UPC-A / EAN-13 / EAN-8 / GTIN-14 Retail Product Codes
+        // 18. UPC-E / UPC-A / EAN-13 / EAN-8 / GTIN-14 Retail Product Codes
         if let retail = parseGS1Retail(trimmed, symbology: symbology) {
             return retail
         }
 
-        // 15. Multi-line Key: Value or JSON Object Structured Payloads
+        // 19. Multi-line Key: Value or JSON Object Structured Payloads
         if let structured = parseStructuredKeyValueOrJSON(trimmed) {
             return structured
         }
@@ -301,479 +337,6 @@ public enum BarcodePayloadParser {
             subtitle: "\(trimmed.count) characters",
             sections: []
         )
-    }
-
-    // MARK: - AAMVA Driver's License & State/Provincial ID Parser (CDS v01–v10+)
-
-    private static let aamvaIINJurisdictions: [String: String] = [
-        "604426": "Prince Edward Island", "604427": "American Samoa", "604428": "Yukon",
-        "604429": "Yukon", "604430": "Northern Mariana Islands", "604431": "Puerto Rico",
-        "604432": "Alberta", "604433": "Nunavut", "604434": "Northwest Territories",
-        "636000": "Virginia", "636001": "New York", "636002": "Massachusetts",
-        "636003": "Maryland", "636004": "North Carolina", "636005": "South Carolina",
-        "636006": "Connecticut", "636007": "Louisiana", "636008": "Montana",
-        "636009": "New Mexico", "636010": "Florida", "636011": "Delaware",
-        "636012": "Ontario", "636013": "Nova Scotia", "636014": "California",
-        "636015": "Texas", "636016": "Newfoundland and Labrador", "636017": "New Brunswick",
-        "636018": "Iowa", "636019": "Guam", "636020": "Colorado",
-        "636021": "Arkansas", "636022": "Kansas", "636023": "Ohio",
-        "636024": "Vermont", "636025": "Pennsylvania", "636026": "Arizona",
-        "636027": "State Dept. (USA)", "636028": "British Columbia", "636029": "Oregon",
-        "636030": "Missouri", "636031": "Wisconsin", "636032": "Michigan",
-        "636033": "Alabama", "636034": "North Dakota", "636035": "Illinois",
-        "636036": "New Jersey", "636037": "Indiana", "636038": "Minnesota",
-        "636039": "New Hampshire", "636040": "Utah", "636041": "Maine",
-        "636042": "South Dakota", "636043": "District of Columbia", "636044": "Saskatchewan",
-        "636045": "Washington", "636046": "Kentucky", "636047": "Hawaii",
-        "636048": "Manitoba", "636049": "Nevada", "636050": "Idaho",
-        "636051": "Mississippi", "636052": "Rhode Island", "636053": "Tennessee",
-        "636054": "Nebraska", "636055": "Georgia", "636056": "Alaska",
-        "636057": "West Virginia", "636058": "Oklahoma", "636059": "Alaska",
-        "636060": "Wyoming", "636061": "Quebec", "636062": "U.S. Virgin Islands"
-    ]
-
-    private static let knownCoreAAMVATags: Set<String> = [
-        "DAA", "DAB", "DAC", "DAD", "DAE", "DAF", "DAG", "DAH", "DAI", "DAJ", "DAK", "DAL", "DAM", "DAN", "DAO", "DAP", "DAQ", "DAR", "DAS", "DAT", "DAU", "DAV", "DAW", "DAX", "DAY", "DAZ",
-        "DBA", "DBB", "DBC", "DBD", "DBE", "DBF", "DBG", "DBH", "DBI", "DBJ", "DBK", "DBL", "DBM", "DBN", "DBO", "DBP", "DBQ", "DBR", "DBS",
-        "DCA", "DCB", "DCC", "DCD", "DCE", "DCF", "DCG", "DCH", "DCI", "DCJ", "DCK", "DCL", "DCM", "DCN", "DCO", "DCP", "DCQ", "DCR", "DCS", "DCT", "DCU",
-        "DDA", "DDB", "DDC", "DDD", "DDE", "DDF", "DDG", "DDH", "DDI", "DDJ", "DDK", "DDL"
-    ]
-
-    private static func parseAAMVA(_ raw: String) -> ParsedBarcodeDocument? {
-        let normalizedSeparators = raw
-            .replacingOccurrences(of: "\u{1E}", with: "\n")
-            .replacingOccurrences(of: "\u{1C}", with: "\n")
-            .replacingOccurrences(of: "\r\n", with: "\n")
-            .replacingOccurrences(of: "\r", with: "\n")
-
-        let rawLines = normalizedSeparators
-            .components(separatedBy: "\n")
-            .map { $0.trimmingCharacters(in: .controlCharacters) }
-            .filter { !$0.isEmpty }
-
-        var hasANSIHeader = false
-        var hasSubfileHeader = false
-        var iin: String?
-        var aamvaVersion: Int?
-        var subfileType: String = "DL"
-        var elements: [String: String] = [:]
-
-        func recordElement(tag: String, rawValue: String) {
-            let cleanVal = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !cleanVal.isEmpty, cleanVal.uppercased() != "NONE", cleanVal.uppercased() != "UNAVL" else { return }
-            if elements[tag] == nil {
-                elements[tag] = cleanVal
-            }
-        }
-
-        for line in rawLines {
-            let trimmedLine = line.trimmingCharacters(in: .whitespaces)
-            if trimmedLine == "@" { continue }
-
-            // Match full ANSI / AAMVA header line (e.g., "ANSI 636015100102DL00410278ZI03190021DLDAQA5644290")
-            if let ansiRange = trimmedLine.range(of: "ANSI ") ?? trimmedLine.range(of: "AAMVA") {
-                hasANSIHeader = true
-                let afterPrefix = String(trimmedLine[ansiRange.upperBound...])
-                if afterPrefix.count >= 8 {
-                    let candidateIIN = String(afterPrefix.prefix(6))
-                    if candidateIIN.allSatisfy(\.isWholeNumber) {
-                        iin = candidateIIN
-                    }
-                    let verStr = String(afterPrefix.dropFirst(6).prefix(2))
-                    aamvaVersion = Int(verStr)
-                }
-                extractGluedSubfileFirstElement(from: trimmedLine, subfileTypeOut: &subfileType, record: recordElement)
-                continue
-            }
-
-            // Also match clipped subfile designator header line (e.g., "002DL00410278ZI03190021DLDAQA56442901201")
-            if !hasSubfileHeader,
-               trimmedLine.range(of: #"(?:DL|ID|EN)\d{8}"#, options: .regularExpression) != nil {
-                hasSubfileHeader = true
-                extractGluedSubfileFirstElement(from: trimmedLine, subfileTypeOut: &subfileType, record: recordElement)
-                continue
-            }
-
-            // Standard 3-letter AAMVA Data Element line (e.g. "DCSDOE", "DACJOHN", "DBB06151994")
-            // Also handles leading "DL" or "ID" subfile prefix when subfile starts on its own line ("DLDAQA1234567")
-            var working = trimmedLine
-            if working.count > 5,
-               (working.hasPrefix("DL") || working.hasPrefix("ID") || working.hasPrefix("EN")) {
-                let nextThree = String(working.dropFirst(2).prefix(3))
-                if knownCoreAAMVATags.contains(nextThree) {
-                    subfileType = String(working.prefix(2))
-                    working = String(working.dropFirst(2))
-                }
-            }
-
-            if working.count >= 3 {
-                let tag = String(working.prefix(3))
-                if knownCoreAAMVATags.contains(tag) {
-                    let val = String(working.dropFirst(3))
-                    recordElement(tag: tag, rawValue: val)
-                }
-            }
-        }
-
-        let coreMatchCount = elements.keys.filter { knownCoreAAMVATags.contains($0) }.count
-        guard (hasANSIHeader && coreMatchCount >= 1) || (hasSubfileHeader && coreMatchCount >= 1) || coreMatchCount >= 4 else {
-            return nil
-        }
-
-        // Parse Name (v02+ DCS/DAC/DCT/DAD/DCU or v01 DAA/DAB)
-        var lastName = elements["DCS"] ?? elements["DAB"] ?? ""
-        var firstName = elements["DAC"] ?? elements["DCT"] ?? ""
-        var middleName = elements["DAD"] ?? ""
-        let suffix = elements["DCU"] ?? elements["DAE"] ?? ""
-
-        if lastName.isEmpty && firstName.isEmpty, let daa = elements["DAA"] {
-            let separator: Character = daa.contains(",") ? "," : (daa.contains("$") ? "$" : " ")
-            let parts = daa.split(separator: separator).map { String($0).trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-            if separator == "," || separator == "$" {
-                if parts.count >= 1 { lastName = parts[0] }
-                if parts.count >= 2 { firstName = parts[1] }
-                if parts.count >= 3 { middleName = parts.dropFirst(2).joined(separator: " ") }
-            } else {
-                firstName = parts.first ?? daa
-                if parts.count >= 2 { lastName = parts.last ?? "" }
-            }
-        }
-
-        let cleanFirst = formatAAMVANameComponent(firstName)
-        let cleanMiddle = formatAAMVANameComponent(middleName)
-        let cleanLast = formatAAMVANameComponent(lastName)
-        let fullName = [cleanFirst, cleanMiddle, cleanLast, suffix.uppercased()]
-            .filter { !$0.isEmpty }
-            .joined(separator: " ")
-
-        let licenseNumber = elements["DAQ"] ?? ""
-        let stateCode = elements["DAJ"] ?? elements["DAN"] ?? ""
-        let jurisdictionName = iin.flatMap { aamvaIINJurisdictions[$0] } ?? (stateCode.isEmpty ? nil : stateCode)
-        let docTypeLabel: String = {
-            switch subfileType {
-            case "ID": return "Identification Card"
-            case "EN": return "Enhanced Driver's License"
-            default: return "Driver's License"
-            }
-        }()
-
-        // Identity Section
-        var identityFields: [ParsedBarcodeField] = []
-        if !fullName.isEmpty {
-            identityFields.append(ParsedBarcodeField(label: "Full Name", value: fullName, role: .personName))
-        }
-        if !cleanFirst.isEmpty {
-            identityFields.append(ParsedBarcodeField(label: "First Name", value: cleanFirst, codeTag: "DAC"))
-        }
-        if !cleanMiddle.isEmpty {
-            identityFields.append(ParsedBarcodeField(label: "Middle Name", value: cleanMiddle, codeTag: "DAD"))
-        }
-        if !cleanLast.isEmpty {
-            identityFields.append(ParsedBarcodeField(label: "Last Name", value: cleanLast, codeTag: "DCS"))
-        }
-        if let rawDOB = elements["DBB"], let dob = parseAAMVADate(rawDOB) {
-            identityFields.append(ParsedBarcodeField(label: "Date of Birth", value: dob.isoString, codeTag: "DBB", role: .date))
-            if let age = computeAgeYears(from: dob.components) {
-                identityFields.append(ParsedBarcodeField(label: "Age", value: "\(age) years"))
-            }
-        }
-
-        // License & Dates Section
-        var credentialFields: [ParsedBarcodeField] = [
-            ParsedBarcodeField(label: "Credential Type", value: docTypeLabel)
-        ]
-        if let jurisdictionName {
-            let jurisValue = (iin != nil && !stateCode.isEmpty && jurisdictionName != stateCode)
-                ? "\(jurisdictionName) (\(stateCode))"
-                : jurisdictionName
-            credentialFields.append(ParsedBarcodeField(label: "Issuing Jurisdiction", value: jurisValue))
-        }
-        if !licenseNumber.isEmpty {
-            credentialFields.append(ParsedBarcodeField(label: "License / ID Number", value: licenseNumber, codeTag: "DAQ", role: .identifier))
-        }
-        if let rawIssue = elements["DBD"], let issued = parseAAMVADate(rawIssue) {
-            credentialFields.append(ParsedBarcodeField(label: "Issue Date", value: issued.isoString, codeTag: "DBD", role: .date))
-        }
-        if let rawExp = elements["DBA"], let exp = parseAAMVADate(rawExp) {
-            let statusSuffix = isDateExpired(exp.components) ? " (Expired)" : ""
-            credentialFields.append(ParsedBarcodeField(label: "Expiration Date", value: exp.isoString + statusSuffix, codeTag: "DBA", role: .date))
-        }
-        if let vehicleClass = elements["DCA"] ?? elements["DAR"] {
-            credentialFields.append(ParsedBarcodeField(label: "Class", value: vehicleClass, codeTag: "DCA"))
-        }
-        if let restrictions = elements["DCB"] ?? elements["DAS"] {
-            credentialFields.append(ParsedBarcodeField(label: "Restrictions", value: restrictions, codeTag: "DCB"))
-        }
-        if let endorsements = elements["DCD"] ?? elements["DAT"] {
-            credentialFields.append(ParsedBarcodeField(label: "Endorsements", value: endorsements, codeTag: "DCD"))
-        }
-        if let compliance = elements["DDA"] {
-            let label: String
-            switch compliance.uppercased() {
-            case "F": label = "REAL ID Compliant"
-            case "N": label = "Non-Compliant"
-            default: label = compliance
-            }
-            credentialFields.append(ParsedBarcodeField(label: "Compliance", value: label, codeTag: "DDA"))
-        }
-        if let discriminator = elements["DCF"] {
-            credentialFields.append(ParsedBarcodeField(label: "Document Discriminator", value: discriminator, codeTag: "DCF"))
-        }
-        if let aamvaVersion {
-            credentialFields.append(ParsedBarcodeField(label: "AAMVA Standard", value: String(format: "CDS v%02d", aamvaVersion)))
-        }
-
-        // Address Section
-        var addressFields: [ParsedBarcodeField] = []
-        let street1 = formatAAMVAStreet(elements["DAG"] ?? elements["DAL"] ?? "")
-        let street2 = formatAAMVAStreet(elements["DAH"] ?? elements["DAM"] ?? "")
-        let city = formatAAMVANameComponent(elements["DAI"] ?? elements["DAN"] ?? "")
-        let postal = formatAAMVAPostalCode(elements["DAK"] ?? elements["DAP"] ?? "")
-        let country = elements["DCG"] ?? ""
-
-        let combinedCityLine = [
-            city,
-            [stateCode, postal].filter { !$0.isEmpty }.joined(separator: " ")
-        ].filter { !$0.isEmpty }.joined(separator: ", ")
-        let fullAddress = [street1, street2, combinedCityLine, country == "USA" ? "" : country]
-            .filter { !$0.isEmpty }
-            .joined(separator: ", ")
-
-        if !fullAddress.isEmpty {
-            addressFields.append(ParsedBarcodeField(label: "Full Address", value: fullAddress, role: .address))
-        }
-        if !street1.isEmpty {
-            addressFields.append(ParsedBarcodeField(label: "Street", value: street2.isEmpty ? street1 : "\(street1), \(street2)", codeTag: "DAG"))
-        }
-        if !city.isEmpty {
-            addressFields.append(ParsedBarcodeField(label: "City", value: city, codeTag: "DAI"))
-        }
-        if !stateCode.isEmpty {
-            addressFields.append(ParsedBarcodeField(label: "State / Province", value: stateCode, codeTag: "DAJ"))
-        }
-        if !postal.isEmpty {
-            addressFields.append(ParsedBarcodeField(label: "Postal Code", value: postal, codeTag: "DAK"))
-        }
-        if !country.isEmpty {
-            addressFields.append(ParsedBarcodeField(label: "Country", value: country, codeTag: "DCG"))
-        }
-
-        // Physical & Donor Attributes Section
-        var physicalFields: [ParsedBarcodeField] = []
-        if let sexCode = elements["DBC"] {
-            let sexLabel: String
-            switch sexCode.uppercased() {
-            case "1", "M": sexLabel = "Male"
-            case "2", "F": sexLabel = "Female"
-            case "9", "X": sexLabel = "Unspecified"
-            default: sexLabel = sexCode
-            }
-            physicalFields.append(ParsedBarcodeField(label: "Sex", value: sexLabel, codeTag: "DBC"))
-        }
-        if let eye = elements["DAY"] {
-            physicalFields.append(ParsedBarcodeField(label: "Eye Color", value: decodeAAMVAColor(eye), codeTag: "DAY"))
-        }
-        if let hair = elements["DAZ"] {
-            physicalFields.append(ParsedBarcodeField(label: "Hair Color", value: decodeAAMVAColor(hair), codeTag: "DAZ"))
-        }
-        if let height = elements["DAU"] {
-            physicalFields.append(ParsedBarcodeField(label: "Height", value: formatAAMVAHeight(height), codeTag: "DAU"))
-        }
-        if let weightLbs = elements["DAW"], !weightLbs.isEmpty {
-            let trimmedW = weightLbs.trimmingCharacters(in: CharacterSet(charactersIn: "0"))
-            if !trimmedW.isEmpty {
-                physicalFields.append(ParsedBarcodeField(label: "Weight", value: "\(trimmedW) lb", codeTag: "DAW"))
-            }
-        } else if let weightKg = elements["DAX"], !weightKg.isEmpty {
-            let trimmedW = weightKg.trimmingCharacters(in: CharacterSet(charactersIn: "0"))
-            if !trimmedW.isEmpty {
-                physicalFields.append(ParsedBarcodeField(label: "Weight", value: "\(trimmedW) kg", codeTag: "DAX"))
-            }
-        }
-        if let donor = elements["DDK"] ?? elements["DBH"], donor == "1" || donor.uppercased() == "Y" {
-            physicalFields.append(ParsedBarcodeField(label: "Organ Donor", value: "Yes", codeTag: "DDK"))
-        }
-        if let veteran = elements["DDL"], veteran == "1" || veteran.uppercased() == "Y" {
-            physicalFields.append(ParsedBarcodeField(label: "Veteran", value: "Yes", codeTag: "DDL"))
-        }
-
-        let sections = [
-            ParsedBarcodeSection(title: "Identity", fields: identityFields),
-            ParsedBarcodeSection(title: "License & Dates", fields: credentialFields),
-            ParsedBarcodeSection(title: "Address", fields: addressFields),
-            ParsedBarcodeSection(title: "Physical Description", fields: physicalFields)
-        ]
-
-        let resolvedTitle: String = {
-            if !fullName.isEmpty {
-                return stateCode.isEmpty ? fullName : "\(fullName) · \(stateCode) ID"
-            }
-            if !licenseNumber.isEmpty {
-                return "\(jurisdictionName ?? "AAMVA") ID · \(licenseNumber)"
-            }
-            return "\(jurisdictionName ?? "AAMVA") \(docTypeLabel)"
-        }()
-
-        let subtitleParts = [
-            jurisdictionName.map { "\($0) \(docTypeLabel)" } ?? docTypeLabel,
-            licenseNumber.isEmpty ? nil : "ID \(licenseNumber)"
-        ].compactMap { $0 }
-
-        return ParsedBarcodeDocument(
-            kind: .aamvaDriverLicense,
-            title: resolvedTitle,
-            subtitle: subtitleParts.joined(separator: " · "),
-            sections: sections
-        )
-    }
-
-    private static func extractGluedSubfileFirstElement(
-        from headerLine: String,
-        subfileTypeOut: inout String,
-        record: (String, String) -> Void
-    ) {
-        // Matches designator table "(DL|ID|EN)\d{8}(?:[A-Z0-9]{2}\d{8})*" followed immediately by "(DL|ID|EN)([A-Z]{3})(.*)"
-        let pattern = #"(?:DL|ID|EN)\d{8}(?:[A-Z0-9]{2}\d{8})*(DL|ID|EN)([A-Z]{3})(.*)$"#
-        guard let regex = try? NSRegularExpression(pattern: pattern),
-              let match = regex.firstMatch(in: headerLine, range: NSRange(headerLine.startIndex..., in: headerLine)),
-              match.numberOfRanges == 4,
-              let subRange = Range(match.range(at: 1), in: headerLine),
-              let tagRange = Range(match.range(at: 2), in: headerLine),
-              let valRange = Range(match.range(at: 3), in: headerLine) else {
-            return
-        }
-        subfileTypeOut = String(headerLine[subRange])
-        let tag = String(headerLine[tagRange])
-        let val = String(headerLine[valRange])
-        if knownCoreAAMVATags.contains(tag) {
-            record(tag, val)
-        }
-    }
-
-    private static func parseAAMVADate(_ raw: String) -> (isoString: String, components: DateComponents)? {
-        let digits = raw.filter(\.isWholeNumber)
-        guard digits.count == 8 else { return nil }
-
-        let p4 = Int(digits.prefix(4)) ?? 0
-        let mFromYYYY = Int(digits.dropFirst(4).prefix(2)) ?? 0
-        let dFromYYYY = Int(digits.suffix(2)) ?? 0
-
-        let mFromMMDD = Int(digits.prefix(2)) ?? 0
-        let dFromMMDD = Int(digits.dropFirst(2).prefix(2)) ?? 0
-        let yFromMMDD = Int(digits.suffix(4)) ?? 0
-
-        let year: Int
-        let month: Int
-        let day: Int
-        if (1900...2100).contains(p4), (1...12).contains(mFromYYYY), (1...31).contains(dFromYYYY) {
-            year = p4
-            month = mFromYYYY
-            day = dFromYYYY
-        } else if (1900...2100).contains(yFromMMDD), (1...12).contains(mFromMMDD), (1...31).contains(dFromMMDD) {
-            year = yFromMMDD
-            month = mFromMMDD
-            day = dFromMMDD
-        } else {
-            return nil
-        }
-
-        let iso = String(format: "%04d-%02d-%02d", year, month, day)
-        return (iso, DateComponents(year: year, month: month, day: day))
-    }
-
-    private static func computeAgeYears(from dob: DateComponents, now: Date = Date()) -> Int? {
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
-        guard let birthDate = cal.date(from: dob) else { return nil }
-        let years = cal.dateComponents([.year], from: birthDate, to: now).year ?? 0
-        return (0...130).contains(years) ? years : nil
-    }
-
-    private static func isDateExpired(_ exp: DateComponents, now: Date = Date()) -> Bool {
-        let cal = Calendar(identifier: .gregorian)
-        let today = cal.dateComponents([.year, .month, .day], from: now)
-        guard let ey = exp.year, let em = exp.month, let ed = exp.day,
-              let ty = today.year, let tm = today.month, let td = today.day else {
-            return false
-        }
-        return (ey, em, ed) < (ty, tm, td)
-    }
-
-    private static func formatAAMVANameComponent(_ raw: String) -> String {
-        let cleaned = raw
-            .replacingOccurrences(of: ",", with: " ")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleaned.isEmpty else { return "" }
-        if cleaned == cleaned.uppercased() {
-            return cleaned.capitalized
-        }
-        return cleaned
-    }
-
-    private static func formatAAMVAStreet(_ raw: String) -> String {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return "" }
-        return trimmed == trimmed.uppercased() ? trimmed.capitalized : trimmed
-    }
-
-    private static func formatAAMVAPostalCode(_ raw: String) -> String {
-        let cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "-", with: "")
-        guard !cleaned.isEmpty else { return "" }
-        if cleaned.count == 9, cleaned.allSatisfy(\.isWholeNumber) {
-            let zip5 = String(cleaned.prefix(5))
-            let plus4 = String(cleaned.suffix(4))
-            return plus4 == "0000" ? zip5 : "\(zip5)-\(plus4)"
-        }
-        if cleaned.count == 6, !cleaned.allSatisfy(\.isWholeNumber) {
-            return "\(cleaned.prefix(3)) \(cleaned.suffix(3))".uppercased()
-        }
-        return raw.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private static func formatAAMVAHeight(_ raw: String) -> String {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        let lower = trimmed.lowercased()
-        let digits = trimmed.filter(\.isWholeNumber)
-        if lower.contains("cm"), let cm = Int(digits), cm > 0 {
-            return "\(cm) cm"
-        }
-        if lower.contains("in"), let totalInches = Int(digits), totalInches > 0 {
-            let feet = totalInches / 12
-            let rem = totalInches % 12
-            return "\(feet)'\(rem)\" (\(totalInches) in)"
-        }
-        if digits.count == 3, let val = Int(digits) {
-            if digits.hasPrefix("0"), val > 0 {
-                return "\(val / 12)'\(val % 12)\" (\(val) in)"
-            }
-            let feet = val / 100
-            let inches = val % 100
-            if (3...8).contains(feet), (0...11).contains(inches) {
-                return "\(feet)'\(inches)\""
-            }
-        }
-        return trimmed
-    }
-
-    private static func decodeAAMVAColor(_ code: String) -> String {
-        switch code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() {
-        case "BLK": return "Black"
-        case "BLU": return "Blue"
-        case "BRO", "BRN": return "Brown"
-        case "GRY": return "Gray"
-        case "GRN": return "Green"
-        case "HAZ": return "Hazel"
-        case "MAR": return "Maroon"
-        case "PNK": return "Pink"
-        case "DIC": return "Dichromatic"
-        case "BLD": return "Bald"
-        case "BLN": return "Blond"
-        case "RED": return "Red / Auburn"
-        case "SDY": return "Sandy"
-        case "WHI": return "White"
-        case "UNK": return "Unknown"
-        default: return code
-        }
     }
 
     // MARK: - ISBN-13, ISBN-10 & ISMN Book / Publication Parser
@@ -829,6 +392,7 @@ public enum BarcodePayloadParser {
             .replacingOccurrences(of: "ISBN-10:", with: "", options: .caseInsensitive)
             .replacingOccurrences(of: "ISBN:", with: "", options: .caseInsensitive)
             .replacingOccurrences(of: "ISBN", with: "", options: .caseInsensitive)
+            .replacingOccurrences(of: "+", with: "")
             .replacingOccurrences(of: "-", with: "")
             .replacingOccurrences(of: " ", with: "")
             .uppercased()
@@ -942,6 +506,7 @@ public enum BarcodePayloadParser {
         let stripped = trimmed
             .replacingOccurrences(of: "ISSN", with: "", options: .caseInsensitive)
             .replacingOccurrences(of: ":", with: "")
+            .replacingOccurrences(of: "+", with: "")
             .replacingOccurrences(of: "-", with: "")
             .replacingOccurrences(of: " ", with: "")
             .uppercased()
@@ -1094,6 +659,10 @@ public enum BarcodePayloadParser {
         return nil
     }
 
+    static func decodeSharedGS1AIField(ai: String, rawValue: String) -> ParsedBarcodeField? {
+        decodeGS1AIField(ai: ai, rawValue: rawValue)
+    }
+
     private static func decodeGS1AIField(ai: String, rawValue: String) -> ParsedBarcodeField? {
         guard !rawValue.isEmpty else { return nil }
         let tag = "AI (\(ai))"
@@ -1118,14 +687,26 @@ public enum BarcodePayloadParser {
             return ParsedBarcodeField(label: "Expiration Date", value: formatGS1DateYYMMDD(rawValue), codeTag: tag, role: .date)
         case "21":
             return ParsedBarcodeField(label: "Serial Number", value: rawValue, codeTag: tag, role: .identifier)
+        case "22":
+            return ParsedBarcodeField(label: "Consumer Product Variant (CPV)", value: rawValue, codeTag: tag)
+        case "235":
+            return ParsedBarcodeField(label: "Third-Party Extension (TPX)", value: rawValue, codeTag: tag)
         case "30", "37":
             return ParsedBarcodeField(label: "Quantity / Count", value: rawValue, codeTag: tag)
         case "240":
             return ParsedBarcodeField(label: "Additional Product ID", value: rawValue, codeTag: tag)
         case "400":
             return ParsedBarcodeField(label: "Purchase Order", value: rawValue, codeTag: tag)
+        case "414":
+            return ParsedBarcodeField(label: "Physical Location (GLN)", value: rawValue, codeTag: tag, role: .identifier)
         case "422":
             return ParsedBarcodeField(label: "Country of Origin (ISO)", value: rawValue, codeTag: tag)
+        case "710", "711", "712", "713", "714", "715":
+            return ParsedBarcodeField(label: "National Healthcare / Medical ID", value: rawValue, codeTag: tag, role: .identifier)
+        case "8008":
+            return ParsedBarcodeField(label: "Production Date & Time", value: rawValue, codeTag: tag, role: .date)
+        case "8200":
+            return ParsedBarcodeField(label: "Extended Packaging URL", value: rawValue, codeTag: tag, role: .url)
         default:
             if (ai.hasPrefix("310") || ai.hasPrefix("320")),
                let decPlaces = ai.last?.wholeNumberValue,
@@ -1136,6 +717,29 @@ public enum BarcodePayloadParser {
                     label: "Net Weight",
                     value: String(format: "%.*f %@", decPlaces, scaled, unit),
                     codeTag: tag
+                )
+            }
+            if (ai.hasPrefix("390") || ai.hasPrefix("392")),
+               let decPlaces = ai.last?.wholeNumberValue,
+               let rawNum = Double(rawValue) {
+                let scaled = rawNum / pow(10.0, Double(decPlaces))
+                return ParsedBarcodeField(
+                    label: "Price / Payable Amount",
+                    value: String(format: "%.*f", decPlaces, scaled),
+                    codeTag: tag,
+                    role: .price
+                )
+            }
+            if ai.hasPrefix("393"), rawValue.count > 3,
+               let decPlaces = ai.last?.wholeNumberValue,
+               let rawNum = Double(rawValue.dropFirst(3)) {
+                let isoNum = String(rawValue.prefix(3))
+                let scaled = rawNum / pow(10.0, Double(decPlaces))
+                return ParsedBarcodeField(
+                    label: "Price (ISO \(isoNum))",
+                    value: String(format: "%.*f", decPlaces, scaled),
+                    codeTag: tag,
+                    role: .price
                 )
             }
             return ParsedBarcodeField(label: "GS1 Element (\(ai))", value: rawValue, codeTag: tag)
@@ -1163,31 +767,70 @@ public enum BarcodePayloadParser {
         return String(format: "%04d-%02d-%02d", year, mm, max(1, dd))
     }
 
-    // MARK: - UPC-A / EAN-13 / EAN-8 / GTIN-14 Retail Product Parser
+    // MARK: - UPC-E / UPC-A / EAN-13 / EAN-8 / GTIN-14 Retail Product Parser
 
     private static func parseGS1Retail(_ trimmed: String, symbology: BarcodeSymbologyKind) -> ParsedBarcodeDocument? {
         let digits = trimmed.replacingOccurrences(of: "-", with: "").replacingOccurrences(of: " ", with: "")
-        guard [8, 12, 13, 14].contains(digits.count),
-              digits.allSatisfy(\.isWholeNumber),
-              BarcodeEngine.verifyGS1Mod10(digits) else {
+        guard digits.allSatisfy(\.isWholeNumber), !digits.isEmpty else {
+            return nil
+        }
+
+        // 1. Explicit UPC-E symbology OR zero-suppressed 6/7/8-digit UPC-E expansion to 12-digit UPC-A
+        let isExplicitUPCE = (symbology == .upce)
+        let isStandardGS1 = [8, 12, 13, 14].contains(digits.count) && BarcodeEngine.verifyGS1Mod10(digits)
+        if isExplicitUPCE || !isStandardGS1 {
+            if let expandedUPCA = BarcodeLinearEncoders.expandUPCEToUPCA(digits),
+               let canonicalUPCE8 = BarcodeLinearEncoders.normalizeToEightDigitUPCE(digits) {
+                let ean13 = "0" + expandedUPCA
+                let gtin14 = "00" + expandedUPCA
+                let region = resolveGS1PrefixRegion(ean13)
+                var fields: [ParsedBarcodeField] = [
+                    ParsedBarcodeField(label: "UPC-E (Zero-Suppressed)", value: canonicalUPCE8, role: .identifier),
+                    ParsedBarcodeField(label: "Expanded UPC-A (12-Digit)", value: expandedUPCA, role: .identifier),
+                    ParsedBarcodeField(label: "EAN-13 (13-Digit)", value: ean13),
+                    ParsedBarcodeField(label: "GTIN-14", value: gtin14)
+                ]
+                if let region {
+                    fields.append(ParsedBarcodeField(label: "GS1 Number System / Origin", value: region))
+                }
+                if let lastDigit = expandedUPCA.last {
+                    fields.append(ParsedBarcodeField(label: "Check Digit", value: "\(lastDigit) (Verified Mod-10)"))
+                }
+                return ParsedBarcodeDocument(
+                    kind: .gs1RetailProduct,
+                    title: "Product · \(expandedUPCA) (UPC-E \(canonicalUPCE8))",
+                    subtitle: region ?? "UPC-E Expanded to UPC-A",
+                    sections: [ParsedBarcodeSection(title: "Retail Product Identifiers", fields: fields)],
+                    retailCodeForCatalogLookup: expandedUPCA
+                )
+            }
+        }
+
+        guard isStandardGS1 else {
             return nil
         }
 
         let ean13: String? = {
             if digits.count == 13 { return digits }
             if digits.count == 12 { return "0" + digits }
+            if digits.count == 14 && digits.hasPrefix("0") { return String(digits.dropFirst()) }
             return nil
         }()
         let upcA: String? = {
             if digits.count == 12 { return digits }
             if digits.count == 13 && digits.hasPrefix("0") { return String(digits.dropFirst()) }
+            if digits.count == 14 && digits.hasPrefix("00") { return String(digits.dropFirst(2)) }
             return nil
         }()
+        let compressedUPCE: String? = upcA.flatMap { BarcodeLinearEncoders.compressUPCAToUPCE($0) }
         let gtin14: String = String(repeating: "0", count: max(0, 14 - digits.count)) + digits
 
         var fields: [ParsedBarcodeField] = []
         if let upcA {
             fields.append(ParsedBarcodeField(label: "UPC-A (12-Digit)", value: upcA, role: .identifier))
+        }
+        if let compressedUPCE {
+            fields.append(ParsedBarcodeField(label: "UPC-E (Zero-Suppressed)", value: compressedUPCE))
         }
         if let ean13 {
             fields.append(ParsedBarcodeField(label: "EAN-13 (13-Digit)", value: ean13, role: upcA == nil ? .identifier : .attribute))
@@ -1210,7 +853,7 @@ public enum BarcodePayloadParser {
             title: "Product · \(digits)",
             subtitle: regionLabel,
             sections: [ParsedBarcodeSection(title: "Retail Product Identifiers", fields: fields)],
-            retailCodeForCatalogLookup: digits
+            retailCodeForCatalogLookup: upcA ?? digits
         )
     }
 
@@ -1856,6 +1499,8 @@ extension CurioVaultSessionStore {
         let phoneVal = parsed.allFields.first(where: { $0.role == .phone })?.value
         let dateVal = parsed.allFields.first(where: { $0.role == .date })?.value
         let idVal = parsed.allFields.first(where: { $0.role == .identifier })?.value
+        let priceVal = parsed.allFields.first(where: { $0.role == .price })?.value
+        let secretVal = parsed.allFields.first(where: { $0.role == .secret })?.value
 
         for field in colFields where !field.isPrimaryTitle {
             let lowerName = field.name.lowercased()
@@ -1882,6 +1527,25 @@ extension CurioVaultSessionStore {
                     if !parsedDate.isEmpty {
                         initialValues[field.id] = parsedDate
                     }
+                }
+            case .currency:
+                if let priceVal, initialValues[field.id] == nil {
+                    let parsedPrice = FieldValue.parseCSVCell(priceVal, as: .currency)
+                    if !parsedPrice.isEmpty {
+                        initialValues[field.id] = parsedPrice
+                    }
+                }
+            case .decimal:
+                if let priceVal, initialValues[field.id] == nil,
+                   (lowerName.contains("price") || lowerName.contains("amount") || lowerName.contains("cost")) {
+                    let parsedPrice = FieldValue.parseCSVCell(priceVal, as: .decimal)
+                    if !parsedPrice.isEmpty {
+                        initialValues[field.id] = parsedPrice
+                    }
+                }
+            case .secret:
+                if let secretVal, !secretVal.isEmpty, initialValues[field.id] == nil {
+                    initialValues[field.id] = .text(secretVal)
                 }
             case .integer:
                 if let year = catalogItem?.year, (lowerName.contains("year") || lowerName.contains("published")) {

@@ -76,6 +76,137 @@ public enum CurioTutorialDestination: String, CaseIterable, Equatable, Sendable 
     case settingsAndSync
 }
 
+/// Screen region where the tutorial callout card positions itself on each slide so it moves purposefully
+/// across the workspace to emphasize the relevant UI without covering key controls.
+public enum CurioTutorialCalloutZone: String, Equatable, Sendable {
+    case top
+    case bottom
+    case topLeading
+    case topTrailing
+    case bottomLeading
+    case bottomTrailing
+}
+
+/// Edge of the tutorial callout card carrying the directional pointer caret toward the highlighted UI feature.
+public enum CurioTutorialPointerEdge: String, Equatable, Sendable {
+    case top
+    case bottom
+    case leading
+    case trailing
+}
+
+public extension CurioTutorialDestination {
+    /// Callout card placement on wide layouts (macOS and iPad regular width).
+    var wideCalloutZone: CurioTutorialCalloutZone {
+        switch self {
+        case .newCollectionPreview:
+            return .topLeading
+        case .fieldsDesignerPreview:
+            return .topTrailing
+        case .documentAndFields:
+            return .bottomLeading
+        case .viewsAndCharts:
+            return .topTrailing
+        case .barcodeStudioPreview:
+            return .topLeading
+        case .notesPreview:
+            return .bottomTrailing
+        case .webClipsPreview:
+            return .topLeading
+        case .settingsAndSync:
+            return .bottomTrailing
+        }
+    }
+
+    /// Directional pointer edge on wide layouts (macOS and iPad regular width).
+    var widePointerEdge: CurioTutorialPointerEdge {
+        switch self {
+        case .newCollectionPreview:
+            return .trailing
+        case .fieldsDesignerPreview:
+            return .leading
+        case .documentAndFields:
+            return .trailing
+        case .viewsAndCharts:
+            return .top
+        case .barcodeStudioPreview:
+            return .trailing
+        case .notesPreview:
+            return .top
+        case .webClipsPreview:
+            return .trailing
+        case .settingsAndSync:
+            return .leading
+        }
+    }
+
+    /// Callout card placement on compact portrait layouts (iPhone).
+    var compactCalloutZone: CurioTutorialCalloutZone {
+        switch self {
+        case .newCollectionPreview:
+            return .bottom
+        case .fieldsDesignerPreview:
+            return .bottom
+        case .documentAndFields:
+            return .bottom
+        case .viewsAndCharts:
+            return .top
+        case .barcodeStudioPreview:
+            return .top
+        case .notesPreview:
+            return .bottom
+        case .webClipsPreview:
+            return .bottom
+        case .settingsAndSync:
+            return .top
+        }
+    }
+
+    /// Directional pointer edge on compact portrait layouts (iPhone).
+    var compactPointerEdge: CurioTutorialPointerEdge {
+        switch self {
+        case .newCollectionPreview:
+            return .top
+        case .fieldsDesignerPreview:
+            return .top
+        case .documentAndFields:
+            return .top
+        case .viewsAndCharts:
+            return .top
+        case .barcodeStudioPreview:
+            return .bottom
+        case .notesPreview:
+            return .top
+        case .webClipsPreview:
+            return .top
+        case .settingsAndSync:
+            return .bottom
+        }
+    }
+
+    /// Short plain-language label identifying the UI element emphasized on this slide.
+    var focusTargetLabel: String {
+        switch self {
+        case .newCollectionPreview:
+            return "Templates & CSV Import"
+        case .fieldsDesignerPreview:
+            return "Collection Fields"
+        case .documentAndFields:
+            return "Structured Document"
+        case .viewsAndCharts:
+            return "Toolbar View Switcher"
+        case .barcodeStudioPreview:
+            return "Barcode Studio"
+        case .notesPreview:
+            return "Quick Notes & Links"
+        case .webClipsPreview:
+            return "Saved Safari Clips"
+        case .settingsAndSync:
+            return "Settings, Lock & Sync"
+        }
+    }
+}
+
 public struct CurioTutorialStep: Identifiable, Equatable, Sendable {
     public let id: String
     public let stepNumber: Int

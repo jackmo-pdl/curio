@@ -1177,4 +1177,52 @@ struct NotesAndBarcodeEngineTests {
         let reloadedPolicy = CurioPrivacyPolicy(defaults: isolatedDefaults)
         #expect(reloadedPolicy.hasAcknowledgedDecryptionKeyBackup == true)
     }
+
+    @Test("moveNote, createLinkedNote, appendDocumentLinkToNote, and curio:// barcode deep-link resolution preserve links and lock boundaries")
+    @MainActor
+    func moveNoteLinkedNotesAndBarcodeDeepLinkResolution() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("curio-move-link-barcode-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let store = try CurioVaultSessionStore(storageRootURL: dir, secretStore: InMemorySecretStore())
+        defer { store.close() }
+
+        let quickNotes = try store.ensureQuickNotesInitialized(seedStarterNoteIfFirstTime: false, scheduleSync: false)
+        let notebook = try store.createNotebook(name: "Field Research", iconName: "book.pages", accentHex: "#007AFF", scheduleSync: false)
+        let places = try store.createBlankCollection(name: "Places", iconName: "fork.knife", accentHex: "#FF9500", scheduleSync: false)
+        let candidateTitleField = store.fields(for: places.id).first(where: \.isPrimaryTitle)
+        let titleField = try #require(candidateTitleField)
+        let createdDoc = try store.createDocument(
+            in: places.id,
+            initialValues: [titleField.id: .text("Ceres Pizza")],
+            scheduleSync: false
+        )
+        let doc = try #require(createdDoc)
+
+        // 1. Deep-link barcode resolution (both full UUID and shortID)
+        let deepLinkUUID = BarcodeEngine.makeCurioDocumentDeepLink(documentID: doc.id, collectionID: places.id)
+        #expect(store.resolveBarcodeOrDeepLinkMatchingDocuments(deepLinkUUID).map(\.id) == [doc.id])
+        #expect(store.resolveBarcodeOrDeepLinkMatchingDocuments("curio://open?id=\(doc.shortID)").map(\.id) == [doc.id])
+
+        // 2. Create a linked note directly inside a specific Notebook & move it back to Quick Notes
+        let linkedNote = try store.createLinkedNote(for: doc.id, in: notebook.id, scheduleSync: false)
+        #expect(linkedNote.collectionID == notebook.id)
+        #expect(store.notesMentioningDocument(doc.id).map(\.id).contains(linkedNote.id))
+
+        let movedNote = try store.moveNote(linkedNote.id, toContainerID: quickNotes.id, scheduleSync: false)
+        #expect(movedNote.id == linkedNote.id)
+        #expect(movedNote.shortID == linkedNote.shortID)
+        #expect(movedNote.collectionID == quickNotes.id)
+        #expect(store.totalDocumentCount(in: notebook.id) == 0)
+        #expect(store.totalDocumentCount(in: quickNotes.id) == 1)
+        #expect(store.notesMentioningDocument(doc.id).map(\.id).contains(movedNote.id))
+
+        // 3. Append a document link into an existing note
+        let secondNote = try store.createNote(in: notebook.id, title: "NYC Spots", bodyMarkdown: "Weekend list", scheduleSync: false)
+        let updatedSecond = try store.appendDocumentLinkToNote(noteID: secondNote.id, targetDocumentID: doc.id, scheduleSync: false)
+        let secondPayload = store.readNotePayload(for: updatedSecond)
+        #expect(secondPayload.bodyMarkdown.contains(doc.shortID))
+        #expect(secondPayload.linkedDocumentIDs.contains(doc.id))
+    }
 }

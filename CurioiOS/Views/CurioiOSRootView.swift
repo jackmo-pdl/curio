@@ -44,7 +44,7 @@ public struct CurioiOSRootView: View {
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
             }
-            .allowsHitTesting(!store.isAppLocked)
+            .allowsHitTesting(!store.isAppLocked && !store.isOnboardingTutorialActive)
 
             if let glassNotice = store.centerGlassNotice {
                 MobileCenterLiquidGlassNoticeOverlay(notice: glassNotice) {
@@ -109,9 +109,13 @@ public struct CurioiOSRootView: View {
             )
         }
         .fullScreenCover(isPresented: $store.showGlobalBarcodeScannerSheet) {
-            CameraScannerSheet(mode: .catalogBarcode) { scannedCode in
-                store.handleCompletedGlobalBarcodeScan(scannedCode)
-            }
+            MobileBarcodeStudioSheet(
+                store: store,
+                request: MobileBarcodeStudioRequest(
+                    initialTab: .scan,
+                    preferredCollectionID: store.pendingBarcodeTargetCollectionID
+                )
+            )
         }
         .fullScreenCover(item: $store.barcodeStudioRequest) { req in
             MobileBarcodeStudioSheet(store: store, request: req)
@@ -317,7 +321,9 @@ struct PadWorkspaceRootView: View {
                         }
                     }
                     .animation(
-                        reduceMotion ? .easeOut(duration: 0.12) : CurioMobileAppleMotion.tabFadeAnimation,
+                        store.isOnboardingTutorialActive
+                            ? nil
+                            : (reduceMotion ? .easeOut(duration: 0.12) : CurioMobileAppleMotion.tabFadeAnimation),
                         value: store.selectedTab
                     )
                     .navigationSplitViewColumnWidth(min: 304, ideal: 364, max: 432)
@@ -363,19 +369,25 @@ struct PadWorkspaceRootView: View {
                                                 newDocTargetCollection = IdentifiedCollectionSheetTarget(id: col.id)
                                             }
                                         }
-                                        .buttonStyle(.borderedProminent)
+                                    .buttonStyle(.borderedProminent)
                                     }
                                 }
                                 .transition(.opacity)
+                                .navigationTitle(store.activeCollection?.name ?? "Collections")
+                                .navigationBarTitleDisplayMode(.inline)
                             }
                         }
                     }
                     .animation(
-                        reduceMotion ? .easeOut(duration: 0.10) : CurioMobileAppleMotion.selectionSpring,
+                        store.isOnboardingTutorialActive
+                            ? nil
+                            : (reduceMotion ? .easeOut(duration: 0.10) : CurioMobileAppleMotion.selectionSpring),
                         value: store.selectedDocumentID
                     )
                     .animation(
-                        reduceMotion ? .easeOut(duration: 0.12) : CurioMobileAppleMotion.tabFadeAnimation,
+                        store.isOnboardingTutorialActive
+                            ? nil
+                            : (reduceMotion ? .easeOut(duration: 0.12) : CurioMobileAppleMotion.tabFadeAnimation),
                         value: store.selectedTab
                     )
                 }
@@ -1033,8 +1045,9 @@ struct MobileCollectionsRootView: View {
     var body: some View {
         NavigationStack(path: $store.collectionsNavPath) {
             collectionsSidebarList
-                .navigationTitle("Curio")
-                .curioMobileCompactNavigationTitle("Curio")
+                .navigationTitle("Collections")
+                .navigationBarTitleDisplayMode(.large)
+                .curioMobileCompactNavigationTitle("Collections")
                 .navigationDestination(for: MobileNavigationRoute.self) { route in
                     switch route {
                     case .collection(let colID):
@@ -1459,6 +1472,8 @@ struct MobileCollectionDetailScreen: View {
                 unlockedCollectionBody(col, activeMode: activeMode)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(.systemGroupedBackground))
         .navigationTitle(col.name)
         .navigationBarTitleDisplayMode(
             (isSplitViewContentColumn || activeMode == .table || activeMode == .kanban) ? .inline : .large
@@ -1589,12 +1604,13 @@ struct MobileCollectionDetailScreen: View {
                 .presentationDetents([.medium, .large])
         }
         .fullScreenCover(isPresented: $showBarcodeScanner) {
-            CameraScannerSheet(mode: .catalogBarcode) { code in
-                prefillBarcodeQuery = code
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                    showNewDocSheet = true
-                }
-            }
+            MobileBarcodeStudioSheet(
+                store: store,
+                request: MobileBarcodeStudioRequest(
+                    initialTab: .scan,
+                    preferredCollectionID: col.id
+                )
+            )
         }
         .sheet(isPresented: $showFieldsSheet) {
             MobileFieldsManagerSheet(store: store, collectionID: col.id)
@@ -1773,12 +1789,10 @@ struct MobileCollectionDetailScreen: View {
                 Label("Quick Recipes", systemImage: "wand.and.stars")
             }
 
-            if col.autoFillEnabled {
-                Button {
-                    showBarcodeScanner = true
-                } label: {
-                    Label("Scan Barcode", systemImage: "barcode.viewfinder")
-                }
+            Button {
+                store.openBarcodeStudio(tab: .scan, preferredCollectionID: col.id)
+            } label: {
+                Label("Scan Barcode", systemImage: "barcode.viewfinder")
             }
         }
 
@@ -1896,13 +1910,17 @@ struct MobileCollectionDetailScreen: View {
                     systemImage: col.iconName
                 )
             } description: {
-                Text(
-                    trimmedQuery.isEmpty
-                        ? (col.containerKind == .webClips
-                            ? "Share any webpage or selected text from Safari using the Share Sheet to save clips here."
-                            : "Tap + to create a \(col.containerKind.isNoteContainer ? "note" : "document").")
-                        : "Try a different search or switch to All Collections & Notes."
-                )
+                if trimmedQuery.isEmpty {
+                    if col.containerKind == .webClips {
+                        Text("Share any webpage or selected text from Safari using the Share Sheet to save clips here.")
+                    } else if col.containerKind.isNoteContainer {
+                        Text("Tap \(Image(systemName: "square.and.pencil")) to create a new note.")
+                    } else {
+                        Text("Tap \(Image(systemName: "square.and.pencil")) to create a new document.")
+                    }
+                } else {
+                    Text("Try a different search or switch to All Collections & Notes.")
+                }
             } actions: {
                 if trimmedQuery.isEmpty {
                     Button(col.containerKind == .webClips ? "New Clip" : (col.containerKind.isNoteContainer ? "New Note" : "New document")) {
@@ -2138,7 +2156,6 @@ struct MobileCollectionDetailScreen: View {
             .padding(14)
         }
         .curioMobileFluidScroll(axes: .vertical, edgeFadeLength: 24)
-        .background(Color(.systemGroupedBackground))
     }
 
     @ViewBuilder

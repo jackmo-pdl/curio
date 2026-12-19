@@ -525,7 +525,7 @@ struct MobileCollectionToolbarModifier<MenuItems: View>: ViewModifier {
                             CurioAppleToolbarIcon("square.and.pencil")
                         }
                         .keyboardShortcut("n", modifiers: [.command])
-                        .accessibilityLabel("New document")
+                        .accessibilityLabel(collection.containerKind.isNoteContainer ? "New Note" : "New Document")
                     }
 
                     ToolbarSpacer(.fixed, placement: .topBarTrailing)
@@ -559,7 +559,7 @@ struct MobileCollectionToolbarModifier<MenuItems: View>: ViewModifier {
                             CurioAppleToolbarIcon("square.and.pencil")
                         }
                         .keyboardShortcut("n", modifiers: [.command])
-                        .accessibilityLabel("New document")
+                        .accessibilityLabel(collection.containerKind.isNoteContainer ? "New Note" : "New Document")
 
                         Button(action: onToggleBrowsingMode) {
                             CurioAppleToolbarIcon(
@@ -590,7 +590,7 @@ struct MobileCollectionToolbarModifier<MenuItems: View>: ViewModifier {
                         CurioAppleToolbarIcon("square.and.pencil")
                     }
                     .keyboardShortcut("n", modifiers: [.command])
-                    .accessibilityLabel("New document")
+                    .accessibilityLabel(collection.containerKind.isNoteContainer ? "New Note" : "New Document")
                 }
 
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
@@ -616,7 +616,7 @@ struct MobileCollectionToolbarModifier<MenuItems: View>: ViewModifier {
                         CurioAppleToolbarIcon("square.and.pencil")
                     }
                     .keyboardShortcut("n", modifiers: [.command])
-                    .accessibilityLabel("New document")
+                    .accessibilityLabel(collection.containerKind.isNoteContainer ? "New Note" : "New Document")
 
                     if isExploring {
                         Button(action: onReturnFromExplore) {

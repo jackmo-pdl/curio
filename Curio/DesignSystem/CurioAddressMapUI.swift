@@ -666,7 +666,7 @@ public struct CurioDocumentAddressMapCardView: View {
         }
         .alert("Offline Mode Is On", isPresented: $showOfflineUnlockAlert) {
             Button("Keep Offline", role: .cancel) {}
-            Button("Turn Off Offline Mode & Load Map") {
+            Button("Disable Offline Mode") {
                 CurioPrivacyPolicy.shared.isOfflineModeEnabled = false
                 isOfflineMode = false
             }
@@ -1137,7 +1137,7 @@ public struct CurioAddressEditorCardView: View {
         }
         .alert("Offline Mode Is On", isPresented: $showOfflineLookupAlert) {
             Button("Keep Offline", role: .cancel) {}
-            Button("Turn Off Offline Mode & Locate") {
+            Button("Disable Offline Mode") {
                 CurioPrivacyPolicy.shared.isOfflineModeEnabled = false
                 isOfflineMode = false
                 performAsyncGeocode()
@@ -1468,7 +1468,7 @@ public struct CurioCollectionMultiPinMapCardView: View {
             }
             .alert("Offline Mode Is On", isPresented: $showOfflineUnlockAlert) {
                 Button("Keep Offline", role: .cancel) {}
-                Button("Turn Off Offline Mode & Load Map") {
+                Button("Disable Offline Mode") {
                     CurioPrivacyPolicy.shared.isOfflineModeEnabled = false
                     isOfflineMode = false
                 }
@@ -1692,7 +1692,7 @@ public struct CurioCollectionFullMapSheet: View {
         }
         .alert("Offline Mode Is On", isPresented: $showOfflineUnlockAlert) {
             Button("Keep Offline", role: .cancel) {}
-            Button("Turn Off Offline Mode & Load Map") {
+            Button("Disable Offline Mode") {
                 CurioPrivacyPolicy.shared.isOfflineModeEnabled = false
                 isOfflineMode = false
             }

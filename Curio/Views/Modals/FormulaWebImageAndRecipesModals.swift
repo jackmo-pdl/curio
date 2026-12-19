@@ -237,7 +237,7 @@ public struct WebImageOfflineConsentSheet: View {
                 .curioPillButton()
                 .keyboardShortcut(.cancelAction)
 
-                Button("Turn Off Offline Mode & Search") {
+                Button("Disable Offline Mode") {
                     onTurnOffOfflineAndSearch()
                 }
                 .curioPillButton(prominent: true)

@@ -347,7 +347,7 @@ public struct OfflineAutoFillConsentSheet: View {
                 .curioPillButton()
                 .keyboardShortcut(.cancelAction)
 
-                Button("Allow Auto-Fill") {
+                Button("Disable Offline Mode") {
                     onAllowAutoFill()
                 }
                 .curioPillButton(prominent: true)
@@ -1194,7 +1194,7 @@ public struct LinkedDevicesSyncSheet: View {
         .frame(width: 478, height: 556)
         .alert("Turn Off Offline Mode for Encrypted iCloud Relay?", isPresented: $showiCloudOfflineConsentAlert) {
             Button("Keep Offline", role: .cancel) {}
-            Button("Turn Off Offline Mode & Enable") {
+            Button("Disable Offline Mode") {
                 CurioPrivacyPolicy.shared.isOfflineModeEnabled = false
                 store.privacyRefreshRevision &+= 1
                 completeEnableEncryptediCloudRelay()

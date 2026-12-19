@@ -274,7 +274,7 @@ public struct LinkedDevicesSyncView: View {
         .listStyle(.insetGrouped)
         .curioMobileListEdgeBlur()
         .navigationTitle(navigationTitle)
-        .navigationBarTitleDisplayMode(isPadSplit ? .inline : .automatic)
+        .navigationBarTitleDisplayMode(isPadSplit ? .inline : (navigationTitle == "Sync" ? .large : .inline))
         .curioMobileCompactNavigationTitle(navigationTitle)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -640,7 +640,7 @@ struct SyncTransportOptionsPage: View {
         }
         .alert("Offline Mode Is On", isPresented: $showOfflineRelayConsentAlert) {
             Button("Keep Offline", role: .cancel) {}
-            Button("Turn Off Offline Mode & Enable") {
+            Button("Disable Offline Mode") {
                 CurioPrivacyPolicy.shared.isOfflineModeEnabled = false
                 store.privacyRefreshRevision &+= 1
                 enableEncryptediCloudRelay()
@@ -833,7 +833,9 @@ public struct PadSettingsContentColumnView: View {
                     title: "Run Tutorial",
                     trailingSymbol: "chevron.forward"
                 ) {
-                    store.openOnboardingTutorial()
+                    DispatchQueue.main.async {
+                        store.openOnboardingTutorial()
+                    }
                 }
 
                 categoryButton(.quickGuide)
@@ -1103,7 +1105,9 @@ public struct MobileSettingsView: View {
                 // Group 4: Help
                 Section {
                     Button {
-                        store.openOnboardingTutorial()
+                        DispatchQueue.main.async {
+                            store.openOnboardingTutorial()
+                        }
                     } label: {
                         HStack(spacing: 12) {
                             settingsRootRow(
@@ -1198,8 +1202,10 @@ public struct MobileSettingsView: View {
             .listStyle(.insetGrouped)
             .curioMobileListEdgeBlur()
             .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.large)
             .curioMobileCompactNavigationTitle("Settings")
         }
+        .id(store.settingsNavigationResetID)
     }
 
     private func settingsRootRow(

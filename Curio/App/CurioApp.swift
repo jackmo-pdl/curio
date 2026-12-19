@@ -100,6 +100,7 @@ struct CurioApp: App {
                     presentAppWindowAndOpenSettings(subpage: nil)
                 }
                 .keyboardShortcut(",", modifiers: [.command])
+                .disabled(store.isOnboardingTutorialActive)
             }
 
             // MARK: File Menu (Creation, CSV Import/Export & Workspace Backups)
@@ -112,12 +113,14 @@ struct CurioApp: App {
                     }
                 }
                 .keyboardShortcut("n", modifiers: [.command])
+                .disabled(store.isOnboardingTutorialActive)
 
                 Button("New Collection…") {
                     store.newCollectionDefaultParentID = nil
                     store.showNewCollectionSheet = true
                 }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
+                .disabled(store.isOnboardingTutorialActive)
 
                 Button("New Sub-collection…") {
                     if let active = store.activeCollection {
@@ -125,7 +128,7 @@ struct CurioApp: App {
                         store.showNewCollectionSheet = true
                     }
                 }
-                .disabled(store.activeCollection == nil || store.activeCollection?.containerKind != .collection)
+                .disabled(store.isOnboardingTutorialActive || store.activeCollection == nil || store.activeCollection?.containerKind != .collection)
 
                 Divider()
 
@@ -133,11 +136,13 @@ struct CurioApp: App {
                     _ = store.createAndSelectNewNote()
                 }
                 .keyboardShortcut("n", modifiers: [.command, .option])
+                .disabled(store.isOnboardingTutorialActive)
 
                 Button("New Notebook…") {
                     store.editingNotebookSheetTarget = nil
                     store.showNotebookEditorSheet = true
                 }
+                .disabled(store.isOnboardingTutorialActive)
 
                 Divider()
 
@@ -145,6 +150,7 @@ struct CurioApp: App {
                     store.openBarcodeStudio(tab: .scan)
                 }
                 .keyboardShortcut("b", modifiers: [.command, .option])
+                .disabled(store.isOnboardingTutorialActive)
             }
 
             CommandGroup(after: .importExport) {

@@ -338,6 +338,7 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
         get { activeTutorialInlineStage == .settings }
         set { activeTutorialInlineStage = newValue ? .settings : nil }
     }
+    @ObservationIgnored internal var isApplyingTutorialStepTransition: Bool = false
     @ObservationIgnored internal var didEvaluateInitialOnboardingTutorial: Bool = false
     @ObservationIgnored internal var preTutorialInlineModes: [UUID: WorkspaceInlineMode]?
     @ObservationIgnored internal var preTutorialInlineGalleryIDs: Set<UUID>?

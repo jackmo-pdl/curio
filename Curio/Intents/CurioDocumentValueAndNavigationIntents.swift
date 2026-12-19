@@ -1083,3 +1083,67 @@ public struct CurioOpenDocumentFormIntent: AppIntent {
         return .result()
     }
 }
+
+public enum CurioBarcodeStudioShortcutMode: String, AppEnum, Sendable {
+    case scan = "scan"
+    case create = "create"
+    case saved = "saved"
+
+    public static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Barcode Studio Mode")
+    public static let caseDisplayRepresentations: [CurioBarcodeStudioShortcutMode: DisplayRepresentation] = [
+        .scan: "Scan",
+        .create: "Create",
+        .saved: "Saved"
+    ]
+}
+
+@available(iOS 26.0, macOS 26.0, *)
+public struct CurioOpenBarcodeStudioIntent: AppIntent {
+    public static let title: LocalizedStringResource = "Open Barcode Studio"
+    public static let description = IntentDescription(
+        "Opens Curio's Barcode Studio directly to Scan, Create, or Saved barcodes.",
+        categoryName: "Open & Navigate"
+    )
+    public static var supportedModes: IntentModes { .foreground(.immediate) }
+    public static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
+
+    @Parameter(title: "Mode", default: .scan)
+    public var mode: CurioBarcodeStudioShortcutMode
+
+    @Parameter(title: "Initial Code or Link (Optional)")
+    public var initialPayload: String?
+
+    public static var parameterSummary: some ParameterSummary {
+        Summary("Open Barcode Studio in \(\.$mode) mode") {
+            \.$initialPayload
+        }
+    }
+
+    public init() {}
+
+    @MainActor
+    public func perform() async throws -> some IntentResult {
+        _ = try resolveShortcutsHostStore()
+        let cleaned = initialPayload?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        #if os(macOS)
+        let tab: MacBarcodeStudioRequest.Tab = {
+            switch mode {
+            case .scan: return .scan
+            case .create: return .generate
+            case .saved: return .saved
+            }
+        }()
+        CurioAppEnvironment.shared.activeStore.openBarcodeStudio(tab: tab, payload: cleaned)
+        #else
+        let tab: MobileBarcodeStudioRequest.Tab = {
+            switch mode {
+            case .scan: return .scan
+            case .create: return .generate
+            case .saved: return .saved
+            }
+        }()
+        MobileWorkspaceStore.shared.openBarcodeStudio(tab: tab, payload: cleaned)
+        #endif
+        return .result()
+    }
+}

@@ -577,7 +577,7 @@ public enum CurioDestructiveImpact {
         return CurioConfirmationAlertPrompt(
             title: "Download Imported Images?",
             message: "\(pendingCount) \(noun) imported into “\(collectionName)”. Offline Mode is currently on, so zero network requests have been sent. Turn off Offline Mode to download and save \(target) locally?",
-            confirmButtonTitle: "Turn Off Offline Mode & Download",
+            confirmButtonTitle: "Disable Offline Mode",
             isDestructive: false,
             onConfirm: onConfirm
         )

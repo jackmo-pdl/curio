@@ -19,7 +19,8 @@ let package = Package(
             resources: [
                 .process("PrivacyInfo.xcprivacy"),
                 .process("Resources/CurioSeedCatalogPack.json"),
-                .process("Resources/ShowcasePhotos")
+                .process("Resources/ShowcasePhotos"),
+                .copy("Resources/CurioBarcodeRegionDetector.mlmodelc")
             ],
             linkerSettings: [
                 .linkedLibrary("sqlite3"),

@@ -13,12 +13,19 @@ public enum CurioBarcodeFriendlyCopy {
         switch kind {
         case .auto: return "Automatic"
         case .qr: return "QR Code"
-        case .code128: return "Code 128"
-        case .ean13: return "EAN-13 / ISBN"
-        case .upca: return "UPC-A"
-        case .ean8: return "EAN-8"
+        case .dataMatrix: return "DataMatrix (ECC 200)"
         case .pdf417: return "PDF417"
         case .aztec: return "Aztec"
+        case .code128: return "Code 128"
+        case .gs1_128: return "GS1-128"
+        case .ean13: return "EAN-13 / ISBN"
+        case .upca: return "UPC-A"
+        case .upce: return "UPC-E"
+        case .ean8: return "EAN-8"
+        case .itf14: return "ITF-14"
+        case .code39: return "Code 39"
+        case .code93: return "Code 93"
+        case .codabar: return "Codabar"
         }
     }
 
@@ -26,38 +33,66 @@ public enum CurioBarcodeFriendlyCopy {
         switch kind {
         case .auto: return "Auto"
         case .qr: return "QR Code"
-        case .code128: return "Code 128"
-        case .ean13: return "EAN-13"
-        case .upca: return "UPC-A"
-        case .ean8: return "EAN-8"
+        case .dataMatrix: return "DataMatrix"
         case .pdf417: return "PDF417"
         case .aztec: return "Aztec"
+        case .code128: return "Code 128"
+        case .gs1_128: return "GS1-128"
+        case .ean13: return "EAN-13"
+        case .upca: return "UPC-A"
+        case .upce: return "UPC-E"
+        case .ean8: return "EAN-8"
+        case .itf14: return "ITF-14"
+        case .code39: return "Code 39"
+        case .code93: return "Code 93"
+        case .codabar: return "Codabar"
         }
     }
 
     public static func plainSubtitle(for kind: BarcodeSymbologyKind) -> String {
         switch kind {
-        case .auto: return "Automatically picks QR Code, EAN-13/ISBN, UPC-A, or Code 128 from what you enter."
-        case .qr: return "Typical use: Website links, Wi-Fi networks, deep links, and multi-line text."
-        case .code128: return "Typical use: Equipment tags, SKUs, serial numbers, and inventory labels."
-        case .ean13: return "Typical use: Books (ISBN-13) and 13-digit international retail products."
+        case .auto: return "Automatically picks QR Code, EAN-13/ISBN, UPC, GS1-128, PDF417, or Code 128 from what you enter."
+        case .qr: return "Typical use: Website links, Wi-Fi networks, payment QRs, smart-home setup, and multi-line text."
+        case .dataMatrix: return "Typical use: Medical device UDI labels, electronics components, lab vials, and surgical instruments."
+        case .pdf417: return "Typical use: AAMVA driver's licenses and state IDs, shipping manifests, and airline boarding passes."
+        case .aztec: return "Typical use: Transit passes, rail and airline boarding passes, and event tickets."
+        case .code128: return "Typical use: Equipment tags, SKUs, serial numbers, and inventory labels (auto A/B/C compression)."
+        case .gs1_128: return "Typical use: Supply-chain & healthcare labels encoding GS1 Application Identifiers like (01) GTIN, (17) Expiry, and (10) Lot."
+        case .ean13: return "Typical use: Books (ISBN-13, with optional 2/5-digit price add-on) and 13-digit international retail products."
         case .upca: return "Typical use: 12-digit North American retail store products."
-        case .ean8: return "Typical use: Short 8-digit barcodes on compact retail packaging."
-        case .pdf417: return "Typical use: Shipping labels, warehouse manifests, boarding passes, and IDs."
-        case .aztec: return "Typical use: Transit passes, airline boarding passes, and event tickets."
+        case .upce: return "Typical use: Zero-suppressed 8-digit North American retail barcodes on small cans and packages."
+        case .ean8: return "Typical use: Short 8-digit barcodes on compact international retail packaging."
+        case .itf14: return "Typical use: 14-digit GTIN outer corrugated shipping cartons with heavy bearer frame bars."
+        case .code39: return "Typical use: Industrial, automotive, and defense asset tags (ISO/IEC 16388) with optional Mod-43 check character."
+        case .code93: return "Typical use: Compact postal, electronic, and warehouse alphanumeric tags with dual Mod-47 verification."
+        case .codabar: return "Typical use: Library books, blood-bank units, photo labs, and airbills framed by A–D start/stop guards."
         }
     }
 
     public static func friendlyErrorMessage(for diagnosis: BarcodeValidationDiagnosis) -> String {
         switch diagnosis.resolvedSymbology {
         case .ean13:
-            return "Enter 12 or 13 digits (the final check digit is calculated automatically)."
+            return "Enter 12 or 13 digits (plus optional 2- or 5-digit add-on). The check digit is calculated automatically."
         case .upca:
             return "Enter 11 or 12 digits (the final check digit is calculated automatically)."
+        case .upce:
+            return "Enter 6–8 valid UPC-E digits (starting with 0 or 1) or a zero-suppressible 12-digit UPC-A."
         case .ean8:
             return "Enter 7 or 8 digits (the final check digit is calculated automatically)."
+        case .itf14:
+            return "Enter 13 or 14 digits (the final Mod-10 check digit is calculated automatically)."
+        case .gs1_128:
+            return "Enter GS1 Application Identifiers such as (01)09501101530003(17)280229(10)LOT1."
         case .code128:
-            return "Use standard letters, numbers, or symbols (up to 80 characters), or switch to QR Code."
+            return "Use ASCII letters, numbers, or symbols (up to 80 characters), or switch to QR Code."
+        case .code39:
+            return "Use ASCII letters, numbers, or symbols (excluding '*', up to 64 characters)."
+        case .code93:
+            return "Use ASCII letters, numbers, or symbols (up to 72 characters)."
+        case .codabar:
+            return "Use digits 0–9 and - $ : / . + (with optional A–D start/stop characters)."
+        case .pdf417, .dataMatrix:
+            return diagnosis.statusMessage
         default:
             return "Enter a link, number, or label below to preview."
         }
@@ -120,6 +155,7 @@ public struct CurioBarcodePreviewCard: View {
     public let payload: String
     public var symbology: BarcodeSymbologyKind
     public var qrCorrectionLevel: BarcodeQRCorrectionLevel
+    public var generationOptions: BarcodeGenerationOptions?
     public var displaySize: BarcodeDisplaySize
     public var showsActionRow: Bool
     public var onOpenInStudio: (() -> Void)?
@@ -131,6 +167,7 @@ public struct CurioBarcodePreviewCard: View {
         payload: String,
         symbology: BarcodeSymbologyKind = .auto,
         qrCorrectionLevel: BarcodeQRCorrectionLevel = .medium,
+        generationOptions: BarcodeGenerationOptions? = nil,
         displaySize: BarcodeDisplaySize = .standard,
         showsActionRow: Bool = true,
         onOpenInStudio: (() -> Void)? = nil
@@ -138,13 +175,22 @@ public struct CurioBarcodePreviewCard: View {
         self.payload = payload
         self.symbology = symbology
         self.qrCorrectionLevel = qrCorrectionLevel
+        self.generationOptions = generationOptions
         self.displaySize = displaySize
         self.showsActionRow = showsActionRow
         self.onOpenInStudio = onOpenInStudio
     }
 
+    private var effectiveOptions: BarcodeGenerationOptions {
+        if var opts = generationOptions {
+            opts.qrCorrectionLevel = qrCorrectionLevel
+            return opts
+        }
+        return BarcodeGenerationOptions(qrCorrectionLevel: qrCorrectionLevel)
+    }
+
     private var diagnosis: BarcodeValidationDiagnosis {
-        BarcodeEngine.validate(payload: payload, symbology: symbology)
+        BarcodeEngine.validate(payload: payload, symbology: symbology, options: effectiveOptions)
     }
 
     private var imageMaxHeight: CGFloat {
@@ -166,6 +212,7 @@ public struct CurioBarcodePreviewCard: View {
                    payload: diag.normalizedPayload,
                    symbology: diag.resolvedSymbology,
                    qrCorrectionLevel: qrCorrectionLevel,
+                   options: effectiveOptions,
                    targetPixelWidth: 880
                ) {
                 VStack(spacing: 10) {
@@ -185,15 +232,15 @@ public struct CurioBarcodePreviewCard: View {
 
                     HStack(spacing: 6) {
                         Text(CurioBarcodeFriendlyCopy.shortTitle(for: diag.resolvedSymbology))
-                            .font(.system(size: 12, weight: .medium))
+                            .font(.footnote.weight(.medium))
                             .foregroundStyle(.secondary)
 
                         Text("·")
-                            .font(.system(size: 12))
+                            .font(.footnote)
                             .foregroundStyle(.tertiary)
 
                         Text(diag.normalizedPayload)
-                            .font(.system(size: 12, weight: .regular, design: .monospaced))
+                            .font(.system(.footnote, design: .monospaced))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                             .truncationMode(.middle)
@@ -201,7 +248,7 @@ public struct CurioBarcodePreviewCard: View {
 
                         if let copiedNotice {
                             Text("· \(copiedNotice)")
-                                .font(.system(size: 12, weight: .medium))
+                                .font(.footnote.weight(.medium))
                                 .foregroundStyle(Color(hex: "#34C759"))
                                 .transition(.opacity)
                         }
@@ -215,7 +262,7 @@ public struct CurioBarcodePreviewCard: View {
                         .font(.system(size: 24, weight: .regular))
                         .foregroundStyle(.tertiary)
                     Text("Enter content below to preview")
-                        .font(.system(size: 12.5))
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity)
@@ -226,7 +273,7 @@ public struct CurioBarcodePreviewCard: View {
                         .font(.system(size: 20, weight: .regular))
                         .foregroundStyle(.secondary)
                     Text(CurioBarcodeFriendlyCopy.friendlyErrorMessage(for: diag))
-                        .font(.system(size: 12.5))
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 16)
@@ -238,15 +285,15 @@ public struct CurioBarcodePreviewCard: View {
 
             if showsActionRow && !trimmed.isEmpty {
                 Divider()
-                    .opacity(0.6)
 
-                HStack(spacing: 8) {
+                HStack(spacing: 16) {
                     if diag.isValid {
                         compactActionLink(title: "Copy Image", symbol: "photo.on.rectangle") {
                             CurioBarcodeClipboardHelper.copyPNG(
                                 payload: diag.normalizedPayload,
                                 symbology: diag.resolvedSymbology,
-                                qrCorrectionLevel: qrCorrectionLevel
+                                qrCorrectionLevel: qrCorrectionLevel,
+                                options: effectiveOptions
                             )
                             showCopied("Copied")
                         }
@@ -260,55 +307,53 @@ public struct CurioBarcodePreviewCard: View {
                     Spacer(minLength: 4)
 
                     if let onOpenInStudio {
-                        compactActionLink(title: "Studio", symbol: "qrcode.viewfinder", accent: true) {
+                        compactActionLink(title: "Studio", symbol: "qrcode.viewfinder") {
                             onOpenInStudio()
                         }
                     }
                 }
                 .padding(.horizontal, 14)
-                .padding(.vertical, 9)
+                .padding(.vertical, 11)
             }
         }
         .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(colorScheme == .dark ? Color.white.opacity(0.06) : Color.white)
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(previewCardFill)
         )
+        #if canImport(AppKit)
         .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(
                     colorScheme == .dark ? Color.white.opacity(0.11) : Color.black.opacity(0.075),
                     lineWidth: 0.75
                 )
         )
-        .shadow(
-            color: Color.black.opacity(colorScheme == .dark ? 0.16 : 0.03),
-            radius: 4,
-            x: 0,
-            y: 1.5
-        )
+        #endif
+    }
+
+    private var previewCardFill: Color {
+        #if canImport(UIKit)
+        return Color(.secondarySystemGroupedBackground)
+        #else
+        return colorScheme == .dark ? Color.white.opacity(0.06) : Color.white
+        #endif
     }
 
     private func compactActionLink(
         title: String,
         symbol: String,
-        accent: Bool = false,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            HStack(spacing: 5) {
+            HStack(spacing: 6) {
                 Image(systemName: symbol)
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(.subheadline.weight(.medium))
                 Text(title)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.subheadline.weight(.medium))
             }
-            .foregroundStyle(accent ? Color.accentColor : .secondary)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.045))
-            )
-            .contentShape(Capsule())
+            .foregroundStyle(Color.blue)
+            .padding(.vertical, 3)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -555,7 +600,7 @@ public struct CurioDocumentBarcodeFieldCard: View {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
                         Text(CurioBarcodeFriendlyCopy.friendlyTitle(for: diag.resolvedSymbology))
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
                         Spacer()
                         Button {
@@ -567,21 +612,21 @@ public struct CurioDocumentBarcodeFieldCard: View {
                             }
                         } label: {
                             Label(didCopyData ? "Copied" : "Copy", systemImage: didCopyData ? "checkmark" : "doc.on.doc")
-                                .font(.system(size: 12, weight: .medium))
+                                .font(.footnote.weight(.medium))
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
                     }
 
                     Text(codeString)
-                        .font(.system(size: 13, design: .monospaced))
+                        .font(.system(.footnote, design: .monospaced))
                         .foregroundStyle(.primary)
                         .textSelection(.enabled)
                         .padding(10)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(
                             RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                .fill(Color.primary.opacity(0.05))
+                                .fill(Color.primary.opacity(0.06))
                         )
 
                     if parsed.isStructured && !parsed.allFields.isEmpty {
@@ -589,11 +634,11 @@ public struct CurioDocumentBarcodeFieldCard: View {
                             ForEach(parsed.allFields.prefix(6)) { item in
                                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                                     Text(item.label)
-                                        .font(.system(size: 11.5))
+                                        .font(.footnote)
                                         .foregroundStyle(.secondary)
                                     Spacer(minLength: 8)
                                     Text(item.isSensitive ? "••••••••" : item.value)
-                                        .font(.system(size: 12, weight: .medium))
+                                        .font(.footnote.weight(.medium))
                                         .foregroundStyle(.primary)
                                         .lineLimit(1)
                                 }
@@ -607,7 +652,7 @@ public struct CurioDocumentBarcodeFieldCard: View {
                             onOpenInStudio()
                         } label: {
                             Label("Open in Barcode Studio", systemImage: "qrcode.viewfinder")
-                                .font(.system(size: 12.5, weight: .medium))
+                                .font(.footnote.weight(.medium))
                                 .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.bordered)
@@ -624,8 +669,9 @@ public struct CurioDocumentBarcodeFieldCard: View {
         .padding(10)
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(colorScheme == .dark ? Color.white.opacity(0.06) : Color.white)
+                .fill(documentCardFill)
         )
+        #if canImport(AppKit)
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(
@@ -633,6 +679,15 @@ public struct CurioDocumentBarcodeFieldCard: View {
                     lineWidth: 0.75
                 )
         )
+        #endif
+    }
+
+    private var documentCardFill: Color {
+        #if canImport(UIKit)
+        return Color(.secondarySystemGroupedBackground)
+        #else
+        return colorScheme == .dark ? Color.white.opacity(0.06) : Color.white
+        #endif
     }
 }
 
@@ -651,12 +706,14 @@ public enum CurioBarcodeClipboardHelper {
     public static func copyPNG(
         payload: String,
         symbology: BarcodeSymbologyKind,
-        qrCorrectionLevel: BarcodeQRCorrectionLevel = .medium
+        qrCorrectionLevel: BarcodeQRCorrectionLevel = .medium,
+        options: BarcodeGenerationOptions? = nil
     ) {
         guard let pngData = BarcodeEngine.renderPNGData(
             payload: payload,
             symbology: symbology,
             qrCorrectionLevel: qrCorrectionLevel,
+            options: options,
             targetPixelWidth: 1024
         ) else { return }
 

@@ -15,6 +15,7 @@
 		0AD44FFED67A5E76375B9A4D /* CurioCollectionSummaryWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47CA2226716152D85968C67F /* CurioCollectionSummaryWidget.swift */; };
 		0AF8E2DD3B0466B4A79F95CB /* CurioMacWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 3D5851266F47CD51884990DF /* CurioMacWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		0B3385B1655B07523605DF24 /* CurioiOSWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCCFD68D36F40D6A80B82AB0 /* CurioiOSWidgetBundle.swift */; };
+		127319097A00C0CAA9953FEC /* MobileBarcodePrecisionViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C29EB1F039E95F417CF6D2D /* MobileBarcodePrecisionViews.swift */; };
 		13DBB6D263C64CC97CDB97AA /* CurioAppIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D4BA12C1484B4499B6175BE /* CurioAppIntents.swift */; };
 		1749C37DC14FA5EF3477D092 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ABE4735C5A99E72B3F10D7B0 /* Assets.xcassets */; };
 		197E7C4BCC8FD894CAAECBE6 /* ProSecurityAndSyncModals.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D3409948863ABEDC72AB970 /* ProSecurityAndSyncModals.swift */; };
@@ -25,6 +26,7 @@
 		24785214B47B97627F44F696 /* CurioAppTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53C7BA63B6C2DF268F29B8B2 /* CurioAppTests.swift */; };
 		2742215F492126932AFA96E0 /* AppIntents.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E5F2AEDCC94A620A82B3D91D /* AppIntents.framework */; };
 		276F086788330A7C2BE36604 /* CurioCore in Frameworks */ = {isa = PBXBuildFile; productRef = FF832CBC7398FB6764C4E4AF /* CurioCore */; };
+		2848F59768622AE679021806 /* BarcodeStudioPrecisionControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FABD3773541BB101349125B /* BarcodeStudioPrecisionControls.swift */; };
 		2A88499E68476942442A3762 /* CurioCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5AF135CEF549C4804F000B22 /* CurioCore */; };
 		2B2C037630069717AB000E22 /* CurioTrackpadSwipeRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = F938BF1357F494F268FA2818 /* CurioTrackpadSwipeRow.swift */; };
 		2F3CADF3CB7835F87FF5C3BF /* CurioCore in Frameworks */ = {isa = PBXBuildFile; productRef = FB4F31ED325FA41BFC17BD94 /* CurioCore */; };
@@ -89,6 +91,7 @@
 		B2B4BFB01F43B7257EB3AA54 /* MainWorkspaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9993B994C03743030BFBE02F /* MainWorkspaceView.swift */; };
 		B2E2902782075A8479FC9C08 /* CurioUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69F0BBAA2C18B3B9068E385C /* CurioUITests.swift */; };
 		B30768B1937A549624FCF490 /* CurioExtendedEntitiesAndFindIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01A4F0637E853B9C8D3B07AC /* CurioExtendedEntitiesAndFindIntents.swift */; };
+		B3412AA91D71B737563B2099 /* MobileDestinationPickerSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E94232E8EA32A4CF870D6BE /* MobileDestinationPickerSheets.swift */; };
 		B4FBDD8D1FF74FA97137EC1A /* CurioiOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80E3DA01453B5A7A00928288 /* CurioiOSApp.swift */; };
 		B5AC28029785DFDD7A612DFE /* LegacyDataBridgeHarness.swift in Sources */ = {isa = PBXBuildFile; fileRef = 912228B47B55D49E86304511 /* LegacyDataBridgeHarness.swift */; };
 		B72C5D6D7F7958C8C5DF62B4 /* AppIntents.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E5F2AEDCC94A620A82B3D91D /* AppIntents.framework */; };
@@ -239,6 +242,7 @@
 		3CB781F0A5CA57FFD5791D7B /* CurioAppEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioAppEnvironment.swift; sourceTree = "<group>"; };
 		3CC999EC27BB2994653D8158 /* SettingsModalSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsModalSheet.swift; sourceTree = "<group>"; };
 		3D5851266F47CD51884990DF /* CurioMacWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CurioMacWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		3FABD3773541BB101349125B /* BarcodeStudioPrecisionControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarcodeStudioPrecisionControls.swift; sourceTree = "<group>"; };
 		45EA100B67DCABEDE8A5C126 /* LiquidGlassDesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiquidGlassDesignSystem.swift; sourceTree = "<group>"; };
 		471EDE81A2338598BE76FC95 /* OnboardingTutorialAndHelpViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingTutorialAndHelpViews.swift; sourceTree = "<group>"; };
 		47CA2226716152D85968C67F /* CurioCollectionSummaryWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioCollectionSummaryWidget.swift; sourceTree = "<group>"; };
@@ -255,6 +259,7 @@
 		5A1483F02493CB9CF17D45C3 /* MobileWidgetAndQuickActionSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileWidgetAndQuickActionSupport.swift; sourceTree = "<group>"; };
 		5CE1CF490AD261B81030536D /* CurioApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioApp.swift; sourceTree = "<group>"; };
 		5E66BE3177A641B583B823D9 /* CurioUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = CurioUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		5E94232E8EA32A4CF870D6BE /* MobileDestinationPickerSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileDestinationPickerSheets.swift; sourceTree = "<group>"; };
 		61D13FA60A443BA3AA20DFC3 /* StarterShortcuts */ = {isa = PBXFileReference; lastKnownFileType = folder; name = StarterShortcuts; path = Curio/Resources/StarterShortcuts; sourceTree = SOURCE_ROOT; };
 		68076CCD06C04402714EE482 /* MobileBarcodeParsedDetailsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileBarcodeParsedDetailsSheet.swift; sourceTree = "<group>"; };
 		6897D88BFF3B39513A503241 /* BarcodeStudioWorkspaceViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarcodeStudioWorkspaceViews.swift; sourceTree = "<group>"; };
@@ -262,6 +267,7 @@
 		69F0BBAA2C18B3B9068E385C /* CurioUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioUITests.swift; sourceTree = "<group>"; };
 		6AC4F4A1DB263280E758B070 /* LiquidGlassInteractiveControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiquidGlassInteractiveControls.swift; sourceTree = "<group>"; };
 		6B0C74D481769DB4D14D025E /* MobileWorkspaceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileWorkspaceStore.swift; sourceTree = "<group>"; };
+		6C29EB1F039E95F417CF6D2D /* MobileBarcodePrecisionViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileBarcodePrecisionViews.swift; sourceTree = "<group>"; };
 		6C6CCBC3F0FF29BCD979009A /* BarcodeStudioModal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarcodeStudioModal.swift; sourceTree = "<group>"; };
 		6D4BA12C1484B4499B6175BE /* CurioAppIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioAppIntents.swift; sourceTree = "<group>"; };
 		6F2A278D1E74AF4865FB40A6 /* VaultMediaAndSearchPillViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultMediaAndSearchPillViews.swift; sourceTree = "<group>"; };
@@ -638,7 +644,9 @@
 				D99F23B657A201AEE4AEDF82 /* CameraScannerSheet.swift */,
 				F1C664369BAE96997EE7BB20 /* CurioiOSRootView.swift */,
 				68076CCD06C04402714EE482 /* MobileBarcodeParsedDetailsSheet.swift */,
+				6C29EB1F039E95F417CF6D2D /* MobileBarcodePrecisionViews.swift */,
 				5572C9FF3FE30A4D82B3996B /* MobileBarcodeStudioFullScreenViews.swift */,
+				5E94232E8EA32A4CF870D6BE /* MobileDestinationPickerSheets.swift */,
 				39FBB2ED7E3F598CFF508200 /* MobileNotesAndBarcodeViews.swift */,
 				284010BF414F96506990C191 /* MobileOnboardingTutorialAndHelpViews.swift */,
 				14F525C8483F7153CC3E5E73 /* MobilePinnedAndNewCollectionViews.swift */,
@@ -663,6 +671,7 @@
 			isa = PBXGroup;
 			children = (
 				6C6CCBC3F0FF29BCD979009A /* BarcodeStudioModal.swift */,
+				3FABD3773541BB101349125B /* BarcodeStudioPrecisionControls.swift */,
 				6897D88BFF3B39513A503241 /* BarcodeStudioWorkspaceViews.swift */,
 				875EF217C093BB225B14D7D7 /* CollectionAndSidebarModals.swift */,
 				28DF085F01AF3C89728E4E8A /* DocumentEditorModal.swift */,
@@ -1072,6 +1081,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				8A030706BD0D8076F6062A5F /* BarcodeStudioModal.swift in Sources */,
+				2848F59768622AE679021806 /* BarcodeStudioPrecisionControls.swift in Sources */,
 				CED7A337F08F95BC3D9D79CB /* BarcodeStudioWorkspaceViews.swift in Sources */,
 				DC7ABBAFB6C96B301A7B1A6B /* CollectionAndSidebarModals.swift in Sources */,
 				DA6959BB55D9FA684E06B112 /* CollectionChartBuilder.swift in Sources */,
@@ -1150,7 +1160,9 @@
 				B4FBDD8D1FF74FA97137EC1A /* CurioiOSApp.swift in Sources */,
 				FB31D8C34ABDE2FC145A1053 /* CurioiOSRootView.swift in Sources */,
 				C8D50E4C709A4245C1BCDF6C /* MobileBarcodeParsedDetailsSheet.swift in Sources */,
+				127319097A00C0CAA9953FEC /* MobileBarcodePrecisionViews.swift in Sources */,
 				E98E1FEF4B6826EC67557E62 /* MobileBarcodeStudioFullScreenViews.swift in Sources */,
+				B3412AA91D71B737563B2099 /* MobileDestinationPickerSheets.swift in Sources */,
 				623CEAC0B44C0D7DC72920D8 /* MobileDocumentContextMenuViews.swift in Sources */,
 				9E363C55D8224B3F629A6B01 /* MobileDocumentDetailView.swift in Sources */,
 				306245357362AFE39F1374AE /* MobileDocumentEditorSheet.swift in Sources */,
@@ -1232,7 +1244,7 @@
 				CODE_SIGN_ENTITLEMENTS = Curio/Curio.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 33;
+				CURRENT_PROJECT_VERSION = 34;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -1293,7 +1305,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 33;
+				CURRENT_PROJECT_VERSION = 34;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_ENHANCED_SECURITY = YES;
@@ -1339,7 +1351,7 @@
 				CODE_SIGN_ENTITLEMENTS = CurioMacWidgets/CurioMacWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 33;
+				CURRENT_PROJECT_VERSION = 34;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -1399,7 +1411,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 33;
+				CURRENT_PROJECT_VERSION = 34;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_ENHANCED_SECURITY = YES;
@@ -1438,7 +1450,7 @@
 				CODE_SIGN_ENTITLEMENTS = CurioShareExtension/CurioShareExtensionAppStore.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 33;
+				CURRENT_PROJECT_VERSION = 34;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -1468,7 +1480,7 @@
 				CODE_SIGN_ENTITLEMENTS = CurioiOS/CurioiOSAppStore.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 33;
+				CURRENT_PROJECT_VERSION = 34;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE = YES;
 				INFOPLIST_FILE = CurioiOS/Info.plist;
@@ -1495,7 +1507,7 @@
 				CODE_SIGN_ENTITLEMENTS = CurioMacWidgets/CurioMacWidgetsAppStore.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 33;
+				CURRENT_PROJECT_VERSION = 34;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -1525,7 +1537,7 @@
 				CODE_SIGN_ENTITLEMENTS = CurioiOS/CurioiOSAppStore.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 33;
+				CURRENT_PROJECT_VERSION = 34;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE = YES;
 				INFOPLIST_FILE = CurioiOS/Info.plist;
@@ -1552,7 +1564,7 @@
 				CODE_SIGN_ENTITLEMENTS = Curio/CurioAppStore.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 33;
+				CURRENT_PROJECT_VERSION = 34;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -1583,7 +1595,7 @@
 				CODE_SIGN_ENTITLEMENTS = Curio/Curio.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 33;
+				CURRENT_PROJECT_VERSION = 34;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -1611,7 +1623,7 @@
 				APP_INTENTS_METADATA_GENERATION = NO;
 				CODE_SIGN_ENTITLEMENTS = CurioiOSShareExtension/CurioiOSShareExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 33;
+				CURRENT_PROJECT_VERSION = 34;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE = YES;
 				INFOPLIST_FILE = CurioiOSShareExtension/Info.plist;
@@ -1709,7 +1721,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 33;
+				CURRENT_PROJECT_VERSION = 34;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_ENHANCED_SECURITY = YES;
@@ -1824,7 +1836,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = CurioiOSWidgets/CurioiOSWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 33;
+				CURRENT_PROJECT_VERSION = 34;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE = YES;
 				INFOPLIST_FILE = CurioiOSWidgets/Info.plist;
@@ -1851,7 +1863,7 @@
 				CODE_SIGN_ENTITLEMENTS = CurioShareExtension/CurioShareExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 33;
+				CURRENT_PROJECT_VERSION = 34;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -1878,7 +1890,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = CurioiOSWidgets/CurioiOSWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 33;
+				CURRENT_PROJECT_VERSION = 34;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE = YES;
 				INFOPLIST_FILE = CurioiOSWidgets/Info.plist;
@@ -1905,7 +1917,7 @@
 				CODE_SIGN_ENTITLEMENTS = CurioMacWidgets/CurioMacWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 33;
+				CURRENT_PROJECT_VERSION = 34;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -1971,7 +1983,7 @@
 				APP_INTENTS_METADATA_GENERATION = NO;
 				CODE_SIGN_ENTITLEMENTS = CurioiOSShareExtension/CurioiOSShareExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 33;
+				CURRENT_PROJECT_VERSION = 34;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE = YES;
 				INFOPLIST_FILE = CurioiOSShareExtension/Info.plist;
@@ -1997,7 +2009,7 @@
 				APP_INTENTS_METADATA_GENERATION = NO;
 				CODE_SIGN_ENTITLEMENTS = CurioiOSShareExtension/CurioiOSShareExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 33;
+				CURRENT_PROJECT_VERSION = 34;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE = YES;
 				INFOPLIST_FILE = CurioiOSShareExtension/Info.plist;
@@ -2042,7 +2054,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = CurioiOSWidgets/CurioiOSWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 33;
+				CURRENT_PROJECT_VERSION = 34;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE = YES;
 				INFOPLIST_FILE = CurioiOSWidgets/Info.plist;
@@ -2069,7 +2081,7 @@
 				CODE_SIGN_ENTITLEMENTS = CurioShareExtension/CurioShareExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 33;
+				CURRENT_PROJECT_VERSION = 34;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -2098,7 +2110,7 @@
 				CODE_SIGN_ENTITLEMENTS = CurioiOS/CurioiOSAppStore.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 33;
+				CURRENT_PROJECT_VERSION = 34;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE = YES;
 				INFOPLIST_FILE = CurioiOS/Info.plist;

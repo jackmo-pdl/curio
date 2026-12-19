@@ -239,6 +239,7 @@ public struct MainWorkspaceView: View {
                 .frame(width: liveWindowW, height: liveWindowH, alignment: .leading)
                 .coordinateSpace(.named("curioWorkspaceSplit"))
                 .ignoresSafeArea(.container, edges: .top)
+                .allowsHitTesting(!store.isOnboardingTutorialActive)
 
                 // Floating Liquid Glass Toast / Alert Banner (Supports 1-Click Undo on Document Deletion)
                 if let message = store.alertBannerMessage {
@@ -288,14 +289,13 @@ public struct MainWorkspaceView: View {
                     }
                 }
 
-                // Non-blocking Live Feature Walkthrough Card
+                // Non-interactive Moving-Callout Feature Walkthrough Overlay
                 if store.isOnboardingTutorialActive && !store.isAppLocked && !staticSnapshotMode {
-                    MacOnboardingTutorialFloatingCard(store: store)
-                        .padding(.trailing, 20)
-                        .padding(.bottom, 20)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                        .transition(.opacity)
-                        .zIndex(75)
+                    MacOnboardingTutorialCalloutOverlay(
+                        store: store,
+                        sidebarWidth: isSidebarVisible ? sidebarW : 0
+                    )
+                    .zIndex(75)
                 }
 
                 // Full-Window App Lock Shield (Touch ID / Login Password) or Inactive-Window Privacy Shield

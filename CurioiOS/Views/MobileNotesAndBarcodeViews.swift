@@ -223,6 +223,7 @@ public struct MobileBarcodeStudioRequest: Identifiable {
     public var initialPayload: String
     public var initialSymbology: BarcodeSymbologyKind
     public var targetLabel: String?
+    public var preferredCollectionID: UUID?
     public var onApplyPayload: ((String, BarcodeSymbologyKind) -> Void)?
 
     public init(
@@ -230,12 +231,14 @@ public struct MobileBarcodeStudioRequest: Identifiable {
         initialPayload: String = "",
         initialSymbology: BarcodeSymbologyKind = .auto,
         targetLabel: String? = nil,
+        preferredCollectionID: UUID? = nil,
         onApplyPayload: ((String, BarcodeSymbologyKind) -> Void)? = nil
     ) {
         self.initialTab = initialTab
         self.initialPayload = initialPayload
         self.initialSymbology = initialSymbology
         self.targetLabel = targetLabel
+        self.preferredCollectionID = preferredCollectionID
         self.onApplyPayload = onApplyPayload
     }
 }
@@ -361,6 +364,7 @@ extension MobileWorkspaceStore {
         payload: String = "",
         symbology: BarcodeSymbologyKind = .auto,
         targetLabel: String? = nil,
+        preferredCollectionID: UUID? = nil,
         onApply: ((String, BarcodeSymbologyKind) -> Void)? = nil
     ) {
         barcodeStudioRequest = MobileBarcodeStudioRequest(
@@ -368,6 +372,7 @@ extension MobileWorkspaceStore {
             initialPayload: payload,
             initialSymbology: symbology,
             targetLabel: targetLabel,
+            preferredCollectionID: preferredCollectionID,
             onApplyPayload: onApply
         )
     }
@@ -382,6 +387,8 @@ struct MobileSidebarPlusCreateMenu: View {
     var onNewDocumentInCollection: (UUID) -> Void
     var onNewNotebook: () -> Void
 
+    @State private var showCollectionDestinationSheet: Bool = false
+
     var body: some View {
         let unlockedCollections = store.collections.filter {
             $0.containerKind == .collection && store.isCollectionAccessible($0)
@@ -392,22 +399,16 @@ struct MobileSidebarPlusCreateMenu: View {
                 Label("New Collection…", systemImage: "folder.badge.plus")
             }
 
-            Menu {
+            Button {
                 if unlockedCollections.isEmpty {
-                    Button(action: onNewCollection) {
-                        Label("Create a Collection First…", systemImage: "folder.badge.plus")
-                    }
+                    onNewCollection()
+                } else if unlockedCollections.count == 1, let single = unlockedCollections.first {
+                    onNewDocumentInCollection(single.id)
                 } else {
-                    ForEach(unlockedCollections) { col in
-                        Button {
-                            onNewDocumentInCollection(col.id)
-                        } label: {
-                            Label(col.name, systemImage: col.iconName)
-                        }
-                    }
+                    showCollectionDestinationSheet = true
                 }
             } label: {
-                Label("New Document", systemImage: "doc.badge.plus")
+                Label("New Document…", systemImage: "doc.badge.plus")
             }
 
             Divider()
@@ -428,6 +429,15 @@ struct MobileSidebarPlusCreateMenu: View {
             CurioAppleToolbarIcon("plus")
         }
         .accessibilityLabel("Create New")
+        .sheet(isPresented: $showCollectionDestinationSheet) {
+            MobileCollectionDestinationSheet(
+                store: store,
+                navigationTitle: "Select Collection",
+                onCreateCollection: onNewCollection
+            ) { selectedCol in
+                onNewDocumentInCollection(selectedCol.id)
+            }
+        }
     }
 }
 
@@ -984,19 +994,6 @@ public struct MobileNoteCanvasDetailView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             isNoteKeyboardVisible = false
-        }
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button {
-                    isTitleFocused = false
-                    CurioMobileKeyboardDismisser.dismiss()
-                } label: {
-                    Image(systemName: "keyboard.chevron.compact.down")
-                        .font(.body.weight(.semibold))
-                }
-                .accessibilityLabel("Dismiss Keyboard")
-            }
         }
         .onAppear { loadFromStore(force: true) }
         .onChange(of: note.id) { oldID, _ in
@@ -1614,7 +1611,20 @@ public struct MobileNoteCanvasDetailView: View {
                         syncMarkdownFromBlocks()
                     }
                 },
-                onOpenInStudio: { store.openBarcodeStudio(tab: .generate, payload: payload, symbology: sym) },
+                onOpenInStudio: {
+                    store.openBarcodeStudio(
+                        tab: .generate,
+                        payload: payload,
+                        symbology: sym,
+                        targetLabel: "Note"
+                    ) { nextCode, nextSym in
+                        let resolved = nextSym == .auto ? BarcodeEngine.inferSymbology(for: nextCode) : nextSym
+                        if let idx = canvasBlocks.firstIndex(where: { $0.id == block.id }) {
+                            canvasBlocks[idx].kind = .barcode(symbology: resolved, payload: nextCode, displayMode: displayMode)
+                            syncMarkdownFromBlocks()
+                        }
+                    }
+                },
                 onRemove: { removeCanvasBlock(block.id) }
             )
         }
@@ -1673,25 +1683,31 @@ public struct MobileNoteCanvasDetailView: View {
 
         return NavigationStack {
             List {
-                Section {
-                    ForEach(items, id: \.doc.id) { item in
-                        Button {
-                            sendAction(
-                                .insertInlineLink(
-                                    displayTitle: item.title,
-                                    target: .document(qualifier: item.doc.shortID)
-                                )
-                            )
-                            showLinkPickerSheet = false
-                        } label: {
-                            HStack(spacing: 12) {
-                                CurioMobileBadgeIcon(systemName: item.col.iconName, colorHex: item.col.accentHex, size: 28)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(item.title).font(.body).foregroundStyle(.primary)
-                                    Text(item.col.name).font(.caption).foregroundStyle(.secondary)
+                ForEach(unlockedCollections) { col in
+                    let colItems = items.filter { $0.col.id == col.id }
+                    if !colItems.isEmpty {
+                        Section {
+                            ForEach(colItems, id: \.doc.id) { item in
+                                Button {
+                                    sendAction(
+                                        .insertInlineLink(
+                                            displayTitle: item.title,
+                                            target: .document(qualifier: item.doc.shortID)
+                                        )
+                                    )
+                                    showLinkPickerSheet = false
+                                } label: {
+                                    CurioMobileSlideUpPickerRow(
+                                        iconName: col.iconName,
+                                        title: item.title
+                                    )
                                 }
+                                .buttonStyle(.plain)
                             }
+                        } header: {
+                            CurioMobileSectionHeader(col.name)
                         }
+                        .textCase(nil)
                     }
                 }
             }
@@ -1704,7 +1720,7 @@ public struct MobileNoteCanvasDetailView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { showLinkPickerSheet = false } label: { CurioAppleToolbarIcon("xmark") }
+                    Button("Cancel") { showLinkPickerSheet = false }
                 }
                 if !unlockedCollections.isEmpty {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -1723,18 +1739,14 @@ public struct MobileNoteCanvasDetailView: View {
                                 }
                             }
                         } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: activeFilterCol?.iconName ?? "line.3.horizontal.decrease.circle")
-                                Text(activeFilterCol?.name ?? "All")
-                                    .font(.subheadline.weight(.medium))
-                                    .lineLimit(1)
-                                    .frame(maxWidth: 120)
-                            }
+                            CurioAppleToolbarIcon("line.3.horizontal.decrease.circle")
                         }
+                        .accessibilityLabel("Filter Collection")
                     }
                 }
             }
         }
+        .presentationDetents([.medium, .large])
     }
 
     private var tagEditorSheet: some View {
@@ -1949,35 +1961,34 @@ public struct MobileBarcodeFieldEditorCard: View {
     }
 
     public var body: some View {
+        let isEmpty = rawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 Text(title)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.secondary)
-                Spacer()
-                if #available(iOS 26.0, *) {
-                    Button(action: onOpenStudio) {
-                        Label("Barcode Studio", systemImage: "qrcode.viewfinder")
-                            .font(.footnote.weight(.semibold))
-                    }
-                    .buttonStyle(.glassProminent)
-                    .buttonBorderShape(.capsule)
-                } else {
-                    Button(action: onOpenStudio) {
-                        Label("Barcode Studio", systemImage: "qrcode.viewfinder")
-                            .font(.footnote.weight(.semibold))
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.capsule)
+                    .font(.body)
+                    .foregroundStyle(.primary)
+
+                Spacer(minLength: 12)
+
+                TextField("Code or link", text: $rawText)
+                    .font(.body)
+                    .multilineTextAlignment(.trailing)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+
+                Button(action: onOpenStudio) {
+                    Image(systemName: isEmpty ? "barcode.viewfinder" : "qrcode")
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(Color.blue)
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(isEmpty ? "Scan Barcode" : "Open Barcode Studio")
             }
 
-            TextField("Enter code or link…", text: $rawText)
-                .font(.system(.body, design: .monospaced))
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-
-            if !rawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if !isEmpty {
                 CurioBarcodePreviewCard(
                     payload: rawText,
                     symbology: symbology,
@@ -1997,9 +2008,7 @@ struct CurioFullBleedLiveBarcodeCameraView: UIViewRepresentable {
     let isPaused: Bool
     var onRecognized: (String, BarcodeSymbologyKind) -> Void
 
-    static let allStudioSymbologies: [VNBarcodeSymbology] = [
-        .qr, .ean13, .ean8, .upce, .code128, .code39, .code93, .itf14, .pdf417, .aztec, .dataMatrix
-    ]
+    static let allStudioSymbologies: [VNBarcodeSymbology] = BarcodeVisionDetector.allSupportedSymbologies
 
     func makeCoordinator() -> Coordinator {
         Coordinator(symbologies: symbologies, onRecognized: onRecognized)
@@ -2080,9 +2089,11 @@ struct CurioFullBleedLiveBarcodeCameraView: UIViewRepresentable {
         private let queue = DispatchQueue(label: "com.curiodb.ios.livebarcodescanner", qos: .userInitiated)
         private let stateLock = NSLock()
         private let symbologies: [VNBarcodeSymbology]
+        private let consensusTracker = BarcodeMultiFrameConsensusTracker()
         private var paused: Bool = false
         private var deliveredForCycle: Bool = false
         private var lastFrameInspectionTime: CFAbsoluteTime = 0
+        private var consecutiveMissedFrames: Int = 0
         var onRecognized: (String, BarcodeSymbologyKind) -> Void
 
         init(symbologies: [VNBarcodeSymbology], onRecognized: @escaping (String, BarcodeSymbologyKind) -> Void) {
@@ -2096,7 +2107,9 @@ struct CurioFullBleedLiveBarcodeCameraView: UIViewRepresentable {
             stateLock.lock()
             paused = initiallyPaused
             deliveredForCycle = false
+            consecutiveMissedFrames = 0
             stateLock.unlock()
+            consensusTracker.reset()
 
             queue.async { [weak self, weak view] in
                 guard let self else { return }
@@ -2120,8 +2133,12 @@ struct CurioFullBleedLiveBarcodeCameraView: UIViewRepresentable {
             paused = nextPaused
             if wasPaused && !nextPaused {
                 deliveredForCycle = false
+                consecutiveMissedFrames = 0
             }
             stateLock.unlock()
+            if wasPaused && !nextPaused {
+                consensusTracker.reset()
+            }
 
             guard wasPaused != nextPaused else { return }
             queue.async { [session] in
@@ -2141,29 +2158,45 @@ struct CurioFullBleedLiveBarcodeCameraView: UIViewRepresentable {
             }
         }
 
+        /// Pro Macro Multi-Camera Discovery: prioritizes `.builtInTripleCamera` / `.builtInDualWideCamera` so iPhone Pro
+        /// devices automatically switch to the Ultra-Wide macro lens inside `< 15 cm` instead of blurring on `.builtInWideAngleCamera`.
+        private static func discoverBestMacroCapableBackCamera() -> AVCaptureDevice? {
+            let preferredTypes: [AVCaptureDevice.DeviceType] = [
+                .builtInTripleCamera,
+                .builtInDualWideCamera,
+                .builtInDualCamera,
+                .builtInWideAngleCamera
+            ]
+            let discovery = AVCaptureDevice.DiscoverySession(
+                deviceTypes: preferredTypes,
+                mediaType: .video,
+                position: .back
+            )
+            for devType in preferredTypes {
+                if let match = discovery.devices.first(where: { $0.deviceType == devType }) {
+                    return match
+                }
+            }
+            return AVCaptureDevice.default(for: .video)
+        }
+
         private func configureSessionIfNeeded() -> AVCaptureDevice? {
             if let existing = (session.inputs.first as? AVCaptureDeviceInput)?.device {
                 return existing
             }
-            guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)
-                ?? AVCaptureDevice.default(for: .video),
+            guard let device = Self.discoverBestMacroCapableBackCamera(),
                   let input = try? AVCaptureDeviceInput(device: device) else {
                 return nil
             }
-            if device.isFocusModeSupported(.continuousAutoFocus) {
-                try? device.lockForConfiguration()
-                device.focusMode = .continuousAutoFocus
-                if device.isAutoFocusRangeRestrictionSupported {
-                    device.autoFocusRangeRestriction = .near
-                }
-                device.unlockForConfiguration()
-            }
+
             let output = AVCaptureVideoDataOutput()
             output.alwaysDiscardsLateVideoFrames = true
             output.setSampleBufferDelegate(self, queue: queue)
 
             session.beginConfiguration()
-            if session.canSetSessionPreset(.high) {
+            if session.canSetSessionPreset(.hd1920x1080) {
+                session.sessionPreset = .hd1920x1080
+            } else if session.canSetSessionPreset(.high) {
                 session.sessionPreset = .high
             }
             if session.canAddInput(input) {
@@ -2173,29 +2206,60 @@ struct CurioFullBleedLiveBarcodeCameraView: UIViewRepresentable {
                 session.addOutput(output)
             }
             session.commitConfiguration()
+
+            do {
+                try device.lockForConfiguration()
+                if device.isVirtualDevice {
+                    device.setPrimaryConstituentDeviceSwitchingBehavior(.auto, restrictedSwitchingBehaviorConditions: [])
+                } else if device.minimumFocusDistance > 140 {
+                    // Single non-virtual wide lens with long minimum focus distance: subtle 1.4x optical framing keeps small barcodes sharp at focal plane
+                    let targetZoom = min(1.4, device.activeFormat.videoMaxZoomFactor)
+                    if targetZoom > 1.0 {
+                        device.videoZoomFactor = targetZoom
+                    }
+                }
+                if device.isFocusModeSupported(.continuousAutoFocus) {
+                    device.focusMode = .continuousAutoFocus
+                }
+                if device.isAutoFocusRangeRestrictionSupported && !device.isVirtualDevice {
+                    device.autoFocusRangeRestriction = .near
+                }
+                if device.isExposureModeSupported(.continuousAutoExposure) {
+                    device.exposureMode = .continuousAutoExposure
+                }
+                device.isSubjectAreaChangeMonitoringEnabled = true
+                device.unlockForConfiguration()
+            } catch {
+                // Non-fatal camera configuration lock error; continue with default focus configuration
+            }
             return device
         }
 
         func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
             let now = CFAbsoluteTimeGetCurrent()
             stateLock.lock()
-            let skip = paused || deliveredForCycle || (now - lastFrameInspectionTime < 0.11)
+            let skip = paused || deliveredForCycle || (now - lastFrameInspectionTime < 0.095)
+            let missedSoFar = consecutiveMissedFrames
             if !skip {
                 lastFrameInspectionTime = now
             }
             stateLock.unlock()
             guard !skip, let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
 
-            let req = VNDetectBarcodesRequest()
-            if !symbologies.isEmpty {
-                req.symbologies = symbologies
+            let runStage2 = (missedSoFar >= 4 && missedSoFar % 4 == 0)
+            let hits = BarcodeVisionDetector.detectBarcodes(
+                in: pixelBuffer,
+                symbologies: symbologies,
+                runStage2PreDetectorOnMiss: runStage2
+            )
+            guard !hits.isEmpty else {
+                stateLock.lock()
+                consecutiveMissedFrames &+= 1
+                stateLock.unlock()
+                return
             }
-            let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer, options: [:])
-            try? handler.perform([req])
-            guard let first = req.results?.first(where: {
-                !($0.payloadStringValue?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
-            }),
-                  let payload = first.payloadStringValue?.trimmingCharacters(in: .whitespacesAndNewlines) else {
+
+            guard let confirmed = consensusTracker.ingestFrameObservations(hits, timestamp: now) else {
                 return
             }
 
@@ -2205,11 +2269,13 @@ struct CurioFullBleedLiveBarcodeCameraView: UIViewRepresentable {
                 return
             }
             deliveredForCycle = true
+            consecutiveMissedFrames = 0
             stateLock.unlock()
 
-            let sym = BarcodeEngine.inferSymbology(for: payload)
+            let recognizedPayload = confirmed.payload
+            let recognizedSymbology = confirmed.symbology
             Task { @MainActor [weak self] in
-                self?.onRecognized(payload, sym)
+                self?.onRecognized(recognizedPayload, recognizedSymbology)
             }
         }
     }

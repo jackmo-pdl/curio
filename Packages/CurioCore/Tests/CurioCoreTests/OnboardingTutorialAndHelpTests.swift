@@ -126,4 +126,30 @@ struct OnboardingTutorialAndHelpTests {
         CurioOnboardingState.resetTutorialCompletion(defaults: defaults)
         #expect(!CurioOnboardingState.hasCompletedTutorial(defaults: defaults))
     }
+
+    @Test("Tutorial callout zones move across slides and keep Slide 5 Barcode Studio top/side callout clear of bottom action buttons")
+    func tutorialCalloutZonesMoveAcrossSlidesAndKeepBarcodeActionsClear() {
+        let steps = CurioTutorialStep.allSteps
+        let wideZones = Set(steps.map(\.destination.wideCalloutZone))
+        let compactZones = Set(steps.map(\.destination.compactCalloutZone))
+
+        #expect(wideZones.count >= 4)
+        #expect(compactZones == [.top, .bottom])
+
+        // On wide layouts (macOS / iPad), every adjacent pair of slides moves the callout card to a different zone.
+        for idx in 1..<steps.count {
+            #expect(steps[idx].destination.wideCalloutZone != steps[idx - 1].destination.wideCalloutZone)
+            #expect(!steps[idx].destination.focusTargetLabel.isEmpty)
+        }
+
+        // Slide 5 (Barcode Studio) places compact callout at .top pointing .bottom and wide callout at .topLeading pointing .trailing
+        // so Share & Send and Save Barcode at the bottom of Barcode Studio are never covered or stuck to the card.
+        let slide5 = steps[4]
+        #expect(slide5.stepNumber == 5)
+        #expect(slide5.destination == .barcodeStudioPreview)
+        #expect(slide5.destination.compactCalloutZone == .top)
+        #expect(slide5.destination.compactPointerEdge == .bottom)
+        #expect(slide5.destination.wideCalloutZone == .topLeading)
+        #expect(slide5.destination.widePointerEdge == .trailing)
+    }
 }

@@ -69,6 +69,10 @@ public struct MacBarcodeFieldEditorCard: View {
 public struct MacBarcodeStudioSheet: View {
     @Bindable var store: WorkspaceStore
     public let request: MacBarcodeStudioRequest
+    public var preferredWidth: CGFloat = 532
+    public var preferredHeight: CGFloat = 642
+    public var isInlineTutorialPreview: Bool = false
+    public var onCloseOverride: (() -> Void)? = nil
 
     private enum Subpage: Equatable {
         case formatOptions
@@ -81,6 +85,8 @@ public struct MacBarcodeStudioSheet: View {
         case textOrLink = "Text or Link"
         case wifi = "Wi-Fi"
         case assetSKU = "Asset Label"
+        case aamvaID = "AAMVA / ID"
+        case gs1UDI = "GS1 / UDI"
         case documentLink = "Document Link"
 
         var id: String { rawValue }
@@ -90,6 +96,8 @@ public struct MacBarcodeStudioSheet: View {
             case .textOrLink: return "link"
             case .wifi: return "wifi"
             case .assetSKU: return "number"
+            case .aamvaID: return "person.text.rectangle"
+            case .gs1UDI: return "shippingbox"
             case .documentLink: return "doc.badge.arrow.up"
             }
         }
@@ -125,6 +133,7 @@ public struct MacBarcodeStudioSheet: View {
     @State private var editorNotes: String = ""
     @State private var editorSymbology: BarcodeSymbologyKind = .auto
     @State private var editorQRCorrection: BarcodeQRCorrectionLevel = .medium
+    @State private var editorGenerationOptions: BarcodeGenerationOptions = .standard
     @State private var editorTimestamp: Date = Date()
     @State private var editorIsSavedInStudio: Bool = false
 
@@ -135,22 +144,39 @@ public struct MacBarcodeStudioSheet: View {
     @State private var generatorSymbology: BarcodeSymbologyKind
     @State private var isGeneratorContentExpanded: Bool = false
     @FocusState private var isGeneratorContentFocused: Bool
-    @State private var qrCorrectionLevel: BarcodeQRCorrectionLevel = .medium
+    @State private var generationOptions: BarcodeGenerationOptions = .standard
     @State private var didSaveGeneratedToStudio: Bool = false
     @State private var skuPrefix: String = "ITEM"
     @State private var skuCounter: Int = 101
     @State private var wifiSSID: String = ""
     @State private var wifiPassword: String = ""
     @State private var isWiFiPasswordRevealed: Bool = false
+    @State private var aamvaDraft: AAMVACredentialDraft = AAMVACredentialDraft()
+    @State private var gs1GTIN: String = "09501101530003"
+    @State private var gs1Expiry: String = "280229"
+    @State private var gs1Lot: String = "LOT101"
+    @State private var gs1Serial: String = ""
+    @State private var gs1UseDigitalLink: Bool = false
 
     // Saved Library & Destination Picker state
     @State private var savedItemsRefreshToken: Int = 0
     @State private var destinationPicker: MacBarcodeDestinationKind?
     @State private var toastBannerText: String?
 
-    public init(store: WorkspaceStore, request: MacBarcodeStudioRequest) {
+    public init(
+        store: WorkspaceStore,
+        request: MacBarcodeStudioRequest,
+        preferredWidth: CGFloat = 532,
+        preferredHeight: CGFloat = 642,
+        isInlineTutorialPreview: Bool = false,
+        onCloseOverride: (() -> Void)? = nil
+    ) {
         self.store = store
         self.request = request
+        self.preferredWidth = preferredWidth
+        self.preferredHeight = preferredHeight
+        self.isInlineTutorialPreview = isInlineTutorialPreview
+        self.onCloseOverride = onCloseOverride
         self._selectedTab = State(initialValue: request.initialTab)
         self._scanInputText = State(initialValue: request.initialPayload)
         self._scannedSymbology = State(
@@ -239,7 +265,7 @@ public struct MacBarcodeStudioSheet: View {
                 .allowsHitTesting(false)
             }
         }
-        .frame(width: 532, height: 642)
+        .frame(width: preferredWidth, height: preferredHeight)
         .clipped()
         .onDrop(of: [.image, .fileURL], isTargeted: $isDropTargeted) { providers in
             handleDroppedProviders(providers)
@@ -291,7 +317,11 @@ public struct MacBarcodeStudioSheet: View {
             } else {
                 Button {
                     isLiveCameraActive = false
-                    dismiss()
+                    if let onCloseOverride {
+                        onCloseOverride()
+                    } else {
+                        dismiss()
+                    }
                 } label: {
                     CurioMacToolbarIcon("xmark")
                         .frame(width: 24, height: 24)
@@ -818,7 +848,7 @@ public struct MacBarcodeStudioSheet: View {
     // MARK: - Root Tab 2: Refined Card-Based Barcode Generator (`Create`)
 
     private var createRootContent: some View {
-        let diag = BarcodeEngine.validate(payload: generatorPayload, symbology: generatorSymbology)
+        let diag = BarcodeEngine.validate(payload: generatorPayload, symbology: generatorSymbology, options: generationOptions)
         let formatBadgeText: String = {
             if generatorSymbology == .auto {
                 return "Auto · \(CurioBarcodeFriendlyCopy.shortTitle(for: diag.resolvedSymbology))"
@@ -867,8 +897,9 @@ public struct MacBarcodeStudioSheet: View {
                 CurioBarcodePreviewCard(
                     payload: generatorPayload,
                     symbology: generatorSymbology,
-                    qrCorrectionLevel: qrCorrectionLevel,
-                    displaySize: .standard,
+                    qrCorrectionLevel: generationOptions.qrCorrectionLevel,
+                    generationOptions: generationOptions,
+                    displaySize: isInlineTutorialPreview ? .compact : .standard,
                     showsActionRow: false
                 )
             }
@@ -894,7 +925,7 @@ public struct MacBarcodeStudioSheet: View {
                                     didSaveGeneratedToStudio = false
                                     switch preset {
                                     case .textOrLink:
-                                        if generatorPayload.hasPrefix("WIFI:") || generatorPayload.hasPrefix("curio://") {
+                                        if generatorPayload.hasPrefix("WIFI:") || generatorPayload.hasPrefix("curio://") || BarcodeAAMVACodec.looksLikeAAMVA(generatorPayload) {
                                             generatorPayload = "https://curiodb.app"
                                         }
                                         generatorSymbology = .auto
@@ -906,6 +937,10 @@ public struct MacBarcodeStudioSheet: View {
                                     case .assetSKU:
                                         generatorSymbology = .code128
                                         generatorPayload = BarcodeEngine.generateSequentialSKU(prefix: skuPrefix, sequenceNumber: skuCounter, digitCount: 5)
+                                    case .aamvaID:
+                                        syncAAMVAPresetPayload()
+                                    case .gs1UDI:
+                                        syncGS1PresetPayload()
                                     case .documentLink:
                                         generatorSymbology = .qr
                                     }
@@ -973,7 +1008,8 @@ public struct MacBarcodeStudioSheet: View {
                         CurioBarcodeClipboardHelper.copyPNG(
                             payload: diag.normalizedPayload,
                             symbology: diag.resolvedSymbology,
-                            qrCorrectionLevel: qrCorrectionLevel
+                            qrCorrectionLevel: generationOptions.qrCorrectionLevel,
+                            options: generationOptions
                         )
                         showStudioToast("Copied barcode image.")
                     } label: {
@@ -1068,7 +1104,8 @@ public struct MacBarcodeStudioSheet: View {
                             payload: diag.normalizedPayload,
                             notesMarkdown: "",
                             symbology: diag.resolvedSymbology,
-                            qrCorrectionLevel: qrCorrectionLevel
+                            qrCorrectionLevel: generationOptions.qrCorrectionLevel,
+                            generationOptions: generationOptions
                         ) {
                             savedItemsRefreshToken &+= 1
                             didSaveGeneratedToStudio = true
@@ -1173,7 +1210,7 @@ public struct MacBarcodeStudioSheet: View {
                         .scrollContentBackground(.hidden)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 6)
-                        .frame(minHeight: isGeneratorContentExpanded ? 220 : 116)
+                        .frame(minHeight: isGeneratorContentExpanded ? 220 : (isInlineTutorialPreview ? 72 : 116))
                         .onChange(of: generatorPayload) { _, next in
                             didSaveGeneratedToStudio = false
                             if next.contains("\n"), generatorSymbology != .auto, !generatorSymbology.isTwoDimensional {
@@ -1274,6 +1311,22 @@ public struct MacBarcodeStudioSheet: View {
                 .curioPillButton(prominent: true)
             }
 
+        case .aamvaID:
+            MacBarcodeAAMVAPresetInputsView(draft: $aamvaDraft) {
+                syncAAMVAPresetPayload()
+            }
+
+        case .gs1UDI:
+            MacBarcodeGS1PresetInputsView(
+                gtin: $gs1GTIN,
+                expirationYYMMDD: $gs1Expiry,
+                lotNumber: $gs1Lot,
+                serialNumber: $gs1Serial,
+                useDigitalLinkURL: $gs1UseDigitalLink
+            ) {
+                syncGS1PresetPayload()
+            }
+
         case .documentLink:
             Button {
                 pushSubpage(.documentLinkPicker)
@@ -1343,50 +1396,36 @@ public struct MacBarcodeStudioSheet: View {
     }
 
     private var formatOptionsSubpage: some View {
-        let diag = BarcodeEngine.validate(payload: generatorPayload, symbology: generatorSymbology)
+        MacBarcodeFormatOptionsSubpageView(
+            payload: generatorPayload,
+            symbology: $generatorSymbology,
+            options: $generationOptions
+        )
+    }
 
-        return VStack(alignment: .leading, spacing: CurioFormMetrics.cardSpacing) {
-            VStack(alignment: .leading, spacing: 6) {
-                CurioSectionHeader("Choose a Format")
-                CurioFormCard {
-                    ForEach(Array(BarcodeSymbologyKind.allCases.enumerated()), id: \.element.id) { idx, kind in
-                        CurioFormCheckmarkRow(
-                            CurioBarcodeFriendlyCopy.friendlyTitle(for: kind),
-                            iconName: kind.symbolName,
-                            helpTitle: CurioBarcodeFriendlyCopy.friendlyTitle(for: kind),
-                            helpMessage: CurioBarcodeFriendlyCopy.plainSubtitle(for: kind),
-                            isSelected: generatorSymbology == kind
-                        ) {
-                            generatorSymbology = kind
-                        }
-                        if idx < BarcodeSymbologyKind.allCases.count - 1 {
-                            CurioFormDivider(leadingInset: 48)
-                        }
-                    }
-                }
-            }
+    private func syncAAMVAPresetPayload() {
+        didSaveGeneratedToStudio = false
+        generatorSymbology = .pdf417
+        generationOptions.pdf417 = .aamvaDefault
+        generatorPayload = BarcodeAAMVACodec.buildPayload(from: aamvaDraft)
+    }
 
-            if diag.resolvedSymbology == .qr {
-                VStack(alignment: .leading, spacing: 6) {
-                    CurioSectionHeader("QR Scan Reliability")
-                    CurioFormCard {
-                        CurioFormControlRow(
-                            "Error Recovery",
-                            helpTitle: "QR Error Recovery",
-                            helpMessage: "Higher levels keep a QR code readable even if a printed sticker is scuffed or partially covered."
-                        ) {
-                            Picker("", selection: $qrCorrectionLevel) {
-                                ForEach(BarcodeQRCorrectionLevel.allCases) { lvl in
-                                    Text(lvl.displayName).tag(lvl)
-                                }
-                            }
-                            .labelsHidden()
-                            .fixedSize()
-                        }
-                    }
-                }
+    private func syncGS1PresetPayload() {
+        didSaveGeneratedToStudio = false
+        if gs1UseDigitalLink {
+            if generatorSymbology != .dataMatrix {
+                generatorSymbology = .qr
             }
+        } else if generatorSymbology != .dataMatrix {
+            generatorSymbology = .gs1_128
         }
+        generatorPayload = BarcodeEngine.makeGS1PresetPayload(
+            gtin: gs1GTIN,
+            expirationYYMMDD: gs1Expiry,
+            lotNumber: gs1Lot,
+            serialNumber: gs1Serial,
+            useDigitalLinkURL: gs1UseDigitalLink
+        )
     }
 
     private var documentLinkPickerSubpage: some View {
@@ -1622,21 +1661,22 @@ public struct MacBarcodeStudioSheet: View {
     // MARK: - Slide-Up Notes Editor & Studio Persistence Helpers
 
     private func openNotesEditorForCurrentScan() {
-        let clean = scanInputText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !clean.isEmpty else { return }
+        guard !scanInputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         if let savedID = activeSavedScanID,
            let existing = savedBarcodes.first(where: { $0.id == savedID }) {
             openNotesEditor(for: existing, backLabel: "Scanner")
             return
         }
-        let resolvedSym = scannedSymbology == .auto ? BarcodeEngine.inferSymbology(for: clean) : scannedSymbology
+        let resolvedSym = scannedSymbology == .auto ? BarcodeEngine.inferSymbology(for: scanInputText) : scannedSymbology
+        let clean = BarcodeEngine.normalizePreservingControlStructureIfNeeded(scanInputText, symbology: resolvedSym, options: generationOptions)
         let parsed = BarcodePayloadParser.parse(clean, symbology: resolvedSym)
         editorBarcodeID = nil
         editorTitle = SavedBarcodeItem.suggestedTitle(for: clean, symbology: resolvedSym)
         editorPayload = clean
         editorNotes = parsed.isStructured ? parsed.formattedMarkdown(includeHeading: true) : ""
         editorSymbology = resolvedSym
-        editorQRCorrection = .medium
+        editorQRCorrection = generationOptions.qrCorrectionLevel
+        editorGenerationOptions = generationOptions
         editorTimestamp = Date()
         editorIsSavedInStudio = false
         editorBackLabel = "Scanner"
@@ -1652,6 +1692,7 @@ public struct MacBarcodeStudioSheet: View {
         editorNotes = item.notesMarkdown
         editorSymbology = item.symbology
         editorQRCorrection = item.qrCorrectionLevel
+        editorGenerationOptions = item.generationOptions
         editorTimestamp = item.updatedAt
         editorIsSavedInStudio = true
         editorBackLabel = backLabel
@@ -1661,9 +1702,9 @@ public struct MacBarcodeStudioSheet: View {
     }
 
     private func quickSaveCurrentScanToStudio() {
-        let clean = scanInputText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !clean.isEmpty else { return }
-        let sym = scannedSymbology == .auto ? BarcodeEngine.inferSymbology(for: clean) : scannedSymbology
+        guard !scanInputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        let sym = scannedSymbology == .auto ? BarcodeEngine.inferSymbology(for: scanInputText) : scannedSymbology
+        let clean = BarcodeEngine.normalizePreservingControlStructureIfNeeded(scanInputText, symbology: sym, options: generationOptions)
         let parsed = BarcodePayloadParser.parse(clean, symbology: sym)
         if let saved = try? store.coreStore.upsertSavedBarcode(
             id: activeSavedScanID,
@@ -1671,7 +1712,8 @@ public struct MacBarcodeStudioSheet: View {
             payload: clean,
             notesMarkdown: parsed.isStructured ? parsed.formattedMarkdown(includeHeading: true) : "",
             symbology: sym,
-            qrCorrectionLevel: .medium
+            qrCorrectionLevel: generationOptions.qrCorrectionLevel,
+            generationOptions: generationOptions
         ) {
             activeSavedScanID = saved.id
             didSaveCurrentScanToStudio = true
@@ -1681,22 +1723,25 @@ public struct MacBarcodeStudioSheet: View {
     }
 
     private func persistEditorBarcodeToStudio() {
-        let clean = editorPayload.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !clean.isEmpty else { return }
-        let sym = editorSymbology == .auto ? BarcodeEngine.inferSymbology(for: clean) : editorSymbology
+        guard !editorPayload.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        let sym = editorSymbology == .auto ? BarcodeEngine.inferSymbology(for: editorPayload) : editorSymbology
+        var opts = editorGenerationOptions
+        opts.qrCorrectionLevel = editorQRCorrection
+        let clean = BarcodeEngine.normalizePreservingControlStructureIfNeeded(editorPayload, symbology: sym, options: opts)
         if let saved = try? store.coreStore.upsertSavedBarcode(
             id: editorBarcodeID,
             title: editorTitle,
             payload: clean,
             notesMarkdown: editorNotes,
             symbology: sym,
-            qrCorrectionLevel: editorQRCorrection
+            qrCorrectionLevel: editorQRCorrection,
+            generationOptions: opts
         ) {
             editorBarcodeID = saved.id
             editorTitle = saved.title
             editorTimestamp = saved.updatedAt
             editorIsSavedInStudio = true
-            if scanInputText.trimmingCharacters(in: .whitespacesAndNewlines) == clean {
+            if scanInputText.trimmingCharacters(in: .whitespacesAndNewlines) == clean.trimmingCharacters(in: .whitespacesAndNewlines) {
                 activeSavedScanID = saved.id
                 didSaveCurrentScanToStudio = true
             }
@@ -1739,6 +1784,9 @@ public struct MacBarcodeStudioSheet: View {
         let found = BarcodeEngine.detectBarcodes(in: data)
         detectedResults = found
         if let first = found.first {
+            if let layout = first.pdf417Layout {
+                generationOptions.pdf417 = layout.asPDF417Options
+            }
             completeScanRecognition(payload: first.payload, symbology: first.symbology)
             if found.count > 1 {
                 scanStatusText = "Found \(found.count) codes in \(sourceLabel) — click More… to switch."
@@ -1754,8 +1802,9 @@ public struct MacBarcodeStudioSheet: View {
             decodeImageData(imgData, sourceLabel: "clipboard image")
             return
         }
-        if let str = pb.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines), !str.isEmpty {
-            let sym = BarcodeEngine.inferSymbology(for: str)
+        if let rawStr = pb.string(forType: .string), !rawStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            let sym = BarcodeEngine.inferSymbology(for: rawStr)
+            let str = BarcodeEngine.normalizePreservingControlStructureIfNeeded(rawStr, symbology: sym)
             completeScanRecognition(payload: str, symbology: sym)
             scanStatusText = "Pasted from clipboard."
             return
@@ -1822,7 +1871,8 @@ public struct MacBarcodeStudioSheet: View {
               let pngData = BarcodeEngine.renderPNGData(
                   payload: diag.normalizedPayload,
                   symbology: diag.resolvedSymbology,
-                  qrCorrectionLevel: qrCorrectionLevel,
+                  qrCorrectionLevel: generationOptions.qrCorrectionLevel,
+                  options: generationOptions,
                   targetPixelWidth: 1400
               ) else {
             return
@@ -1904,8 +1954,10 @@ private struct MacLiveBarcodeCameraView: NSViewRepresentable {
     final class Coordinator: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
         private let session = AVCaptureSession()
         private let queue = DispatchQueue(label: "com.curiodb.mac.barcodescanner")
+        private let consensusTracker = BarcodeMultiFrameConsensusTracker()
         private let onRecognized: (String, BarcodeSymbologyKind) -> Void
         private var didDeliver = false
+        private var missedFrames = 0
 
         init(onRecognized: @escaping (String, BarcodeSymbologyKind) -> Void) {
             self.onRecognized = onRecognized
@@ -1942,8 +1994,12 @@ private struct MacLiveBarcodeCameraView: NSViewRepresentable {
             }
             view.statusLabel.isHidden = true
             let output = AVCaptureVideoDataOutput()
+            output.alwaysDiscardsLateVideoFrames = true
             output.setSampleBufferDelegate(self, queue: queue)
             session.beginConfiguration()
+            if session.canSetSessionPreset(.hd1920x1080) {
+                session.sessionPreset = .hd1920x1080
+            }
             if session.canAddInput(input) { session.addInput(input) }
             if session.canAddOutput(output) { session.addOutput(output) }
             session.commitConfiguration()
@@ -1962,19 +2018,22 @@ private struct MacLiveBarcodeCameraView: NSViewRepresentable {
 
         func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
             guard !didDeliver, let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
-            let req = VNDetectBarcodesRequest()
-            let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer, options: [:])
-            try? handler.perform([req])
-            guard let first = req.results?.first,
-                  let payload = first.payloadStringValue?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !payload.isEmpty else {
+            let runStage2 = (missedFrames >= 5 && missedFrames % 5 == 0)
+            let hits = BarcodeVisionDetector.detectBarcodes(
+                in: pixelBuffer,
+                runStage2PreDetectorOnMiss: runStage2
+            )
+            guard !hits.isEmpty else {
+                missedFrames &+= 1
                 return
             }
+            guard let confirmed = consensusTracker.ingestFrameObservations(hits) else { return }
             didDeliver = true
             session.stopRunning()
-            let inferred = BarcodeEngine.inferSymbology(for: payload)
+            let recognizedPayload = confirmed.payload
+            let recognizedSymbology = confirmed.symbology
             Task { @MainActor in
-                self.onRecognized(payload, inferred)
+                self.onRecognized(recognizedPayload, recognizedSymbology)
             }
         }
     }

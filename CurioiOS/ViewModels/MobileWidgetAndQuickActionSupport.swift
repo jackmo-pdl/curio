@@ -160,21 +160,23 @@ extension MobileWorkspaceStore {
 
     public func presentGlobalBarcodeScanner(for requestedCollectionID: UUID?) {
         let targetColID = resolveQuickCaptureCollectionID(preferredID: requestedCollectionID, preferCatalogAutoFill: true)
-        guard targetColID != nil else {
-            showToast("Unlock or create a collection first")
-            return
-        }
-        pendingBarcodeTargetCollectionID = targetColID
-        showGlobalBarcodeScannerSheet = true
+        showGlobalBarcodeScannerSheet = false
+        pendingBarcodeTargetCollectionID = nil
+        openBarcodeStudio(
+            tab: .scan,
+            preferredCollectionID: targetColID
+        )
     }
 
     public func handleCompletedGlobalBarcodeScan(_ scannedCode: String) {
         let targetID = pendingBarcodeTargetCollectionID
         pendingBarcodeTargetCollectionID = nil
         showGlobalBarcodeScannerSheet = false
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
-            self?.presentQuickNewDocumentSheet(in: targetID, prefillCatalogQuery: scannedCode)
-        }
+        openBarcodeStudio(
+            tab: .scan,
+            payload: scannedCode,
+            preferredCollectionID: targetID
+        )
     }
 
     // MARK: Extended CurioPlatformHostDelegate Hooks

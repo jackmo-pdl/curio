@@ -485,16 +485,23 @@ public struct MobileDocumentEditorSheet: View {
         .curioMobileListEdgeBlur()
         .animation(reduceMotion ? nil : .snappy(duration: 0.22, extraBounce: 0), value: editableFields.map(\.id))
         .fullScreenCover(isPresented: $showBarcodeScanner) {
-                CameraScannerSheet(mode: .catalogBarcode) { scannedCode in
-                    autoFillQuery = scannedCode
-                    if let col {
-                        triggerCatalogLookup(in: col)
+                MobileBarcodeStudioSheet(
+                    store: store,
+                    request: MobileBarcodeStudioRequest(
+                        initialTab: .scan,
+                        targetLabel: "Catalog Lookup",
+                        preferredCollectionID: collectionID
+                    ) { scannedCode, _ in
+                        autoFillQuery = scannedCode
+                        if let col {
+                            triggerCatalogLookup(in: col)
+                        }
                     }
-                }
+                )
             }
             .alert("Offline Mode Is On", isPresented: $showOfflineConsentAlert) {
                 Button("Keep Offline", role: .cancel) {}
-                Button("Allow Auto-Fill") {
+                Button("Disable Offline Mode") {
                     CurioPrivacyPolicy.shared.isOfflineModeEnabled = false
                     store.privacyRefreshRevision &+= 1
                     if let col { executeCatalogLookup(in: col) }
@@ -512,7 +519,7 @@ public struct MobileDocumentEditorSheet: View {
                 Button("Keep Offline", role: .cancel) {
                     pendingOfflineWebImageSlot = nil
                 }
-                Button("Turn Off Offline Mode & Search") {
+                Button("Disable Offline Mode") {
                     let target = pendingOfflineWebImageSlot
                     pendingOfflineWebImageSlot = nil
                     CurioPrivacyPolicy.shared.isOfflineModeEnabled = false

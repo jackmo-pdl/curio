@@ -33,6 +33,8 @@ public struct MobileDocumentDetailView: View {
     @State private var selectedCoverPhotoItem: PhotosPickerItem?
     @State private var showCoverWebSearch: Bool = false
     @State private var isNoteKeyboardActive: Bool = false
+    @State private var showAddToNoteSheet: Bool = false
+    @State private var showMoveDestinationSheet: Bool = false
 
     public init(store: MobileWorkspaceStore, documentID: UUID, showsNewDocumentInToolbar: Bool = true) {
         self.store = store
@@ -197,10 +199,14 @@ public struct MobileDocumentDetailView: View {
             .navigationTitle(
                 !accessible
                     ? col.name
-                    : ((horizontalSizeClass == .regular || col.containerKind.isNoteContainer) && !isEditingInline ? "" : doc.primaryTitle(fields: fields))
+                    : (col.containerKind.isNoteContainer && !isEditingInline ? col.name : doc.primaryTitle(fields: fields))
             )
             .navigationBarTitleDisplayMode((horizontalSizeClass == .regular || col.containerKind.isNoteContainer || isEditingInline || !accessible) ? .inline : .large)
-            .curioMobileCompactNavigationTitle(!accessible ? col.name : (col.containerKind.isNoteContainer ? "" : doc.primaryTitle(fields: fields)))
+            .curioMobileCompactNavigationTitle(
+                !accessible
+                    ? col.name
+                    : (col.containerKind.isNoteContainer && !isEditingInline ? col.name : doc.primaryTitle(fields: fields))
+            )
             .navigationBarBackButtonHidden(isEditingInline)
             .navigationDestination(item: $duplicatedDocumentID) { newID in
                 MobileDocumentDetailView(store: store, documentID: newID)
@@ -343,6 +349,14 @@ public struct MobileDocumentDetailView: View {
                             Divider()
                         }
 
+                        if !isNote {
+                            Button {
+                                showAddToNoteSheet = true
+                            } label: {
+                                Label("Add to Note…", systemImage: "note.text.badge.plus")
+                            }
+                        }
+
                         Button {
                             sharePayload = MobileSharePayload(items: [store.formattedDocumentSummaryText(for: doc)])
                         } label: {
@@ -428,16 +442,10 @@ public struct MobileDocumentDetailView: View {
                             return isNote ? target.containerKind.isNoteContainer : target.containerKind == .collection
                         }
                         if !moveTargets.isEmpty {
-                            Menu {
-                                ForEach(moveTargets) { target in
-                                    Button {
-                                        _ = store.moveDocument(doc.id, toCollectionID: target.id)
-                                    } label: {
-                                        Label(target.name, systemImage: target.iconName)
-                                    }
-                                }
+                            Button {
+                                showMoveDestinationSheet = true
                             } label: {
-                                Label(isNote ? "Move to Notebook" : "Move to Collection", systemImage: isNote ? "book.pages" : "folder.badge.gearshape")
+                                Label(isNote ? "Move to Notebook…" : "Move to Collection…", systemImage: isNote ? "book.pages" : "folder.badge.gearshape")
                             }
                         }
 
@@ -478,6 +486,17 @@ public struct MobileDocumentDetailView: View {
                 MobileActivityShareSheet(payload: payload)
                     .presentationDetents([.medium, .large])
             }
+            .modifier(
+                MobileDocumentDetailDestinationSheetsModifier(
+                    store: store,
+                    documentID: doc.id,
+                    collectionID: col.id,
+                    isNoteContainer: col.containerKind.isNoteContainer,
+                    isSplitView: horizontalSizeClass == .regular,
+                    showAddToNoteSheet: $showAddToNoteSheet,
+                    showMoveDestinationSheet: $showMoveDestinationSheet
+                )
+            )
             .photosPicker(
                 isPresented: $showCoverPhotoPicker,
                 selection: $selectedCoverPhotoItem,
@@ -526,7 +545,7 @@ public struct MobileDocumentDetailView: View {
                 Button("Keep Offline", role: .cancel) {
                     pendingOfflineWebImageField = nil
                 }
-                Button("Turn Off Offline Mode & Search") {
+                Button("Disable Offline Mode") {
                     let target = pendingOfflineWebImageField
                     pendingOfflineWebImageField = nil
                     CurioPrivacyPolicy.shared.isOfflineModeEnabled = false
@@ -2192,6 +2211,17 @@ private struct MobileDocumentDetailToolbarModifier<MenuItems: View>: ViewModifie
                     ToolbarItemGroup(placement: .topBarTrailing) {
                         regularTrailingDocumentActions
                     }
+
+                    if isNoteContainer && isNoteKeyboardActive {
+                        ToolbarSpacer(.fixed, placement: .topBarTrailing)
+
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button(action: onDismissNoteKeyboard) {
+                                CurioAppleToolbarIcon("checkmark")
+                            }
+                            .accessibilityLabel("Done Editing")
+                        }
+                    }
                 }
             } else {
                 content.toolbar {
@@ -2215,6 +2245,13 @@ private struct MobileDocumentDetailToolbarModifier<MenuItems: View>: ViewModifie
                         }
 
                         regularTrailingDocumentActions
+
+                        if isNoteContainer && isNoteKeyboardActive {
+                            Button(action: onDismissNoteKeyboard) {
+                                CurioAppleToolbarIcon("checkmark")
+                            }
+                            .accessibilityLabel("Done Editing")
+                        }
                     }
                 }
             }
@@ -2306,7 +2343,7 @@ private struct MobileDocumentDetailToolbarModifier<MenuItems: View>: ViewModifie
                         Button(action: onNewDocument) {
                             CurioAppleToolbarIcon("square.and.pencil")
                         }
-                        .accessibilityLabel("New Document")
+                        .accessibilityLabel(isNoteContainer ? "New Note" : "New Document")
 
                         if showsInlineEditButton {
                             Button(action: onStartInlineEdit) {
@@ -2330,6 +2367,35 @@ private struct MobileDocumentDetailToolbarModifier<MenuItems: View>: ViewModifie
                 }
             }
         }
+    }
+}
+
+private struct MobileDocumentDetailDestinationSheetsModifier: ViewModifier {
+    @Bindable var store: MobileWorkspaceStore
+    let documentID: UUID
+    let collectionID: UUID
+    let isNoteContainer: Bool
+    let isSplitView: Bool
+    @Binding var showAddToNoteSheet: Bool
+    @Binding var showMoveDestinationSheet: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(isPresented: $showAddToNoteSheet) {
+                MobileDocumentAddToNoteSheet(
+                    store: store,
+                    targetDocumentID: documentID,
+                    isSplitView: isSplitView
+                )
+            }
+            .sheet(isPresented: $showMoveDestinationSheet) {
+                MobileContainerMoveDestinationSheet(
+                    store: store,
+                    documentID: documentID,
+                    currentCollectionID: collectionID,
+                    isNoteContainerMove: isNoteContainer
+                )
+            }
     }
 }
 

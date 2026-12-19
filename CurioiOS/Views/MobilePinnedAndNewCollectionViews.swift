@@ -354,7 +354,6 @@ struct MobilePinnedTabView: View {
                     .padding(14)
                 }
                 .curioMobileFluidScroll(axes: .vertical, edgeFadeLength: 24)
-                .background(Color(.systemGroupedBackground))
             } else {
                 List(pinned) { doc in
                     NavigationLink {
@@ -430,7 +429,10 @@ struct MobilePinnedTabView: View {
                 .curioMobileListEdgeBlur()
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(.systemGroupedBackground))
         .navigationTitle("Pinned")
+        .navigationBarTitleDisplayMode(wrapsInNavigationStack ? .large : .inline)
         .curioMobileCompactNavigationTitle("Pinned")
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
