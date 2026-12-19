@@ -2,6 +2,15 @@ import CurioCore
 import SwiftUI
 import UIKit
 
+// MARK: - Inline Preview Stage Model for iOS / iPadOS Live Walkthrough
+
+public enum MobileTutorialInlineStage: Equatable {
+    case newCollection
+    case fieldsDesigner(collectionID: UUID)
+    case barcodeStudio(payload: String)
+    case webClipsOfflinePreview
+}
+
 // MARK: - iOS / iPadOS External Link & Support Email Helpers
 
 @MainActor
@@ -64,6 +73,7 @@ extension MobileWorkspaceStore {
         let returnColID = preTutorialCollectionID
         preTutorialInlineModes = nil
         preTutorialCollectionID = nil
+        activeTutorialInlineStage = nil
         isOnboardingTutorialActive = false
 
         selectedTab = 0
@@ -92,6 +102,14 @@ extension MobileWorkspaceStore {
         return collections.first { isCollectionAccessible($0) }
     }
 
+    private func sampleBarcodeDeepLinkPayload() -> String {
+        if let col = preferredTutorialCollection(),
+           let doc = documents(in: col.id).first {
+            return "curio://open?id=\(doc.shortID)"
+        }
+        return "https://curiodb.app"
+    }
+
     private func applyOnboardingTutorialDestination(_ destination: CurioTutorialDestination) {
         if let savedModes = preTutorialInlineModes {
             inlineModeByCollectionID = savedModes
@@ -99,16 +117,23 @@ extension MobileWorkspaceStore {
         inlineEditingDocumentID = nil
 
         switch destination {
-        case .collections:
+        case .newCollectionPreview:
             selectedTab = 0
+            collectionsNavPath = []
+            activeTutorialInlineStage = .newCollection
+
+        case .fieldsDesignerPreview:
+            selectedTab = 0
+            collectionsNavPath = []
             if let col = preferredTutorialCollection() {
                 selectedCollectionID = col.id
-                inlineModeByCollectionID[col.id] = .list
+                activeTutorialInlineStage = .fieldsDesigner(collectionID: col.id)
+            } else {
+                activeTutorialInlineStage = nil
             }
-            selectedDocumentID = nil
-            collectionsNavPath = []
 
         case .documentAndFields:
+            activeTutorialInlineStage = nil
             selectedTab = 0
             if let col = preferredTutorialCollection() {
                 selectedCollectionID = col.id
@@ -127,6 +152,7 @@ extension MobileWorkspaceStore {
             }
 
         case .viewsAndCharts:
+            activeTutorialInlineStage = nil
             selectedTab = 0
             if let col = preferredTutorialCollection() {
                 selectedCollectionID = col.id
@@ -139,20 +165,49 @@ extension MobileWorkspaceStore {
                 }
             }
 
-        case .searchAndPinned:
-            if isCompactHorizontalLayout {
-                selectedTab = 4
+        case .barcodeStudioPreview:
+            selectedTab = 0
+            activeTutorialInlineStage = .barcodeStudio(payload: sampleBarcodeDeepLinkPayload())
+
+        case .notesPreview:
+            activeTutorialInlineStage = nil
+            selectedTab = 0
+            if let qn = (try? coreStore.ensureQuickNotesInitialized(scheduleSync: false)) ?? coreStore.quickNotesCollection {
+                selectedCollectionID = qn.id
+                let firstNoteID = documents(in: qn.id).first?.id
+                selectedDocumentID = firstNoteID
+                if isCompactHorizontalLayout {
+                    if let noteID = firstNoteID {
+                        collectionsNavPath = [.collection(qn.id), .document(noteID)]
+                    } else {
+                        collectionsNavPath = [.collection(qn.id)]
+                    }
+                } else {
+                    collectionsNavPath = []
+                }
+            }
+
+        case .webClipsPreview:
+            selectedTab = 0
+            if !CurioPrivacyPolicy.shared.isOfflineModeEnabled,
+               let wc = (try? coreStore.ensureWebClipsCollection(scheduleSync: false)) ?? webClipsCollection {
+                activeTutorialInlineStage = nil
+                selectedCollectionID = wc.id
+                selectedDocumentID = documents(in: wc.id).first?.id
+                collectionsNavPath = isCompactHorizontalLayout ? [.collection(wc.id)] : []
             } else {
-                selectedTab = 1
+                collectionsNavPath = []
+                activeTutorialInlineStage = .webClipsOfflinePreview
             }
 
         case .settingsAndSync:
+            activeTutorialInlineStage = nil
             selectedTab = 3
         }
     }
 }
 
-// MARK: - Lightweight Root Modifier for iOS / iPadOS Live Feature Walkthrough Card
+// MARK: - Lightweight Root Modifier for iOS / iPadOS Live Feature Walkthrough Card & Inline Previews
 
 private struct CurioMobileOnboardingHostModifier: ViewModifier {
     @Bindable var store: MobileWorkspaceStore
@@ -161,31 +216,121 @@ private struct CurioMobileOnboardingHostModifier: ViewModifier {
     func body(content: Content) -> some View {
         let isPadRegular = (horizontalSizeClass == .regular)
 
-        content
-            .onAppear {
-                if !store.isAppLocked {
-                    store.presentInitialOnboardingTutorialIfNeeded()
-                }
+        ZStack {
+            content
+
+            if store.isOnboardingTutorialActive,
+               !store.isAppLocked,
+               let stage = store.activeTutorialInlineStage {
+                MobileTutorialInlineStageOverlay(
+                    store: store,
+                    stage: stage,
+                    isPadRegular: isPadRegular
+                )
+                .transition(.opacity)
+                .zIndex(5)
             }
-            .onChange(of: store.isAppLocked) { _, locked in
-                if !locked {
-                    store.presentInitialOnboardingTutorialIfNeeded()
-                }
+        }
+        .onAppear {
+            if !store.isAppLocked {
+                store.presentInitialOnboardingTutorialIfNeeded()
             }
-            .overlay(alignment: isPadRegular ? .bottomTrailing : .bottom) {
-                if store.isOnboardingTutorialActive && !store.isAppLocked {
-                    MobileOnboardingTutorialFloatingCard(store: store)
-                        .padding(.horizontal, isPadRegular ? 20 : 14)
-                        .padding(.bottom, isPadRegular ? 20 : 60)
-                        .transition(.opacity)
-                }
+        }
+        .onChange(of: store.isAppLocked) { _, locked in
+            if !locked {
+                store.presentInitialOnboardingTutorialIfNeeded()
             }
+        }
+        .overlay(alignment: isPadRegular ? .bottomTrailing : .bottom) {
+            if store.isOnboardingTutorialActive && !store.isAppLocked {
+                MobileOnboardingTutorialFloatingCard(store: store)
+                    .padding(.horizontal, isPadRegular ? 20 : 14)
+                    .padding(.bottom, isPadRegular ? 20 : (store.activeTutorialInlineStage == nil ? 60 : 16))
+                    .transition(.opacity)
+            }
+        }
     }
 }
 
 public extension View {
     func curioMobileOnboardingHost(store: MobileWorkspaceStore) -> some View {
         modifier(CurioMobileOnboardingHostModifier(store: store))
+    }
+}
+
+private struct MobileTutorialInlineStageOverlay: View {
+    @Bindable var store: MobileWorkspaceStore
+    let stage: MobileTutorialInlineStage
+    let isPadRegular: Bool
+
+    var body: some View {
+        ZStack {
+            Color(.systemGroupedBackground)
+                .ignoresSafeArea()
+
+            Group {
+                switch stage {
+                case .newCollection:
+                    MobileNewCollectionSheet(store: store, editingCollection: nil)
+                case .fieldsDesigner(let colID):
+                    MobileFieldsManagerSheet(store: store, collectionID: colID)
+                case .barcodeStudio(let payload):
+                    MobileBarcodeStudioSheet(
+                        store: store,
+                        request: MobileBarcodeStudioRequest(
+                            initialTab: .generate,
+                            initialPayload: payload
+                        )
+                    )
+                case .webClipsOfflinePreview:
+                    MobileTutorialWebClipsPreviewView()
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                Color.clear
+                    .frame(height: isPadRegular ? 0 : 184)
+            }
+        }
+    }
+}
+
+private struct MobileTutorialWebClipsPreviewView: View {
+    private static let sampleClips: [(title: String, domain: String, linkedTo: String)] = [
+        ("Dieter Rams: Ten Principles for Good Design", "vitsoe.com", "Linked to: Design Library"),
+        ("Sourdough Hydration & Fermentation Timing", "kingarthurbaking.com", "Linked to: Home & Recipes"),
+        ("Matter 1.4 Thread Border Router Guide", "csa-iot.org", "Linked to: Quick Notes")
+    ]
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(Array(Self.sampleClips.enumerated()), id: \.offset) { _, clip in
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(clip.title)
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(.primary)
+                            Text("\(clip.domain)  ·  \(clip.linkedTo)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 2)
+                    }
+                } header: {
+                    CurioMobileSectionHeader("Saved Pages Preview")
+                } footer: {
+                    Text(
+                        CurioPrivacyPolicy.shared.isOfflineModeEnabled
+                            ? "Offline Mode is currently on, so Web Clips stays paused until you enable online access in Settings → Privacy & Security."
+                            : "Share any page from Safari using Save to Curio to capture it here and link it to your collections and notes."
+                    )
+                }
+                .textCase(nil)
+            }
+            .listStyle(.insetGrouped)
+            .navigationTitle("Web Clips")
+            .navigationBarTitleDisplayMode(.inline)
+        }
     }
 }
 
@@ -292,7 +437,7 @@ public struct MobileOnboardingTutorialFloatingCard: View {
 
                 Spacer()
 
-                HStack(spacing: 7) {
+                HStack(spacing: 5) {
                     ForEach(Array(steps.enumerated()), id: \.element.id) { idx, item in
                         let isActive = (idx == currentIndex)
                         Button {
@@ -300,9 +445,9 @@ public struct MobileOnboardingTutorialFloatingCard: View {
                         } label: {
                             Circle()
                                 .fill(Color.primary.opacity(isActive ? 0.80 : 0.18))
-                                .frame(width: 6.5, height: 6.5)
+                                .frame(width: 5.5, height: 5.5)
                                 .padding(.vertical, 6)
-                                .padding(.horizontal, 1)
+                                .padding(.horizontal, 0.5)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)

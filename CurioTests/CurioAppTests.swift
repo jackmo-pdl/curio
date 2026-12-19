@@ -965,9 +965,9 @@ struct CurioAppTests {
         #expect(hosting.bounds.width == 1180)
     }
 
-    @Test("Apple Notes 52pt unified toolbar, traffic-light alignment, and controls never squish across compact, medium, and wide window sizes")
+    @Test("Unified 64pt macOS toolbar, traffic-light alignment, and controls never squish across compact, medium, and wide window sizes")
     func topBarEditButtonNeverSquishesAtMinimumWidths() throws {
-        #expect(CurioTopBarMetrics.height == 52)
+        #expect(CurioTopBarMetrics.height == 64)
         #expect(CurioTopBarMetrics.controlHeight == 36)
         #expect(CurioTopBarMetrics.trafficLightsClearanceWidth == 96)
         #expect(CurioTopBarMetrics.windowMinWidth == 740)
@@ -1006,7 +1006,7 @@ struct CurioAppTests {
             window.orderOut(nil)
         }
 
-        // Verify AppKit traffic lights align at Apple Notes' unified 52pt toolbar coordinates (x = 19, 42, 65pt; centerY = 26pt)
+        // Verify AppKit traffic lights align at the unified 64pt toolbar centerline (x = 19, 42, 65pt; centerY = 32pt)
         if let closeBtn = window.standardWindowButton(.closeButton),
            let minBtn = window.standardWindowButton(.miniaturizeButton),
            let zoomBtn = window.standardWindowButton(.zoomButton) {
@@ -1014,7 +1014,7 @@ struct CurioAppTests {
             #expect(abs(minBtn.frame.origin.x - 42) <= 1.0)
             #expect(abs(zoomBtn.frame.origin.x - 65) <= 1.0)
             let centerY = closeBtn.frame.midY
-            #expect(abs(centerY - 26.0) <= 1.5)
+            #expect(abs(centerY - 32.0) <= 1.5)
         }
 
         func findIdentifiedViews(id: String, in view: NSView) -> [NSView] {

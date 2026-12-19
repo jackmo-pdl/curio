@@ -63,13 +63,16 @@ public enum CurioOnboardingState {
     }
 }
 
-// MARK: - 5-Step Live In-App Guided Walkthrough
+// MARK: - Live In-App Guided Walkthrough
 
 public enum CurioTutorialDestination: String, CaseIterable, Equatable, Sendable {
-    case collections
+    case newCollectionPreview
+    case fieldsDesignerPreview
     case documentAndFields
     case viewsAndCharts
-    case searchAndPinned
+    case barcodeStudioPreview
+    case notesPreview
+    case webClipsPreview
     case settingsAndSync
 }
 
@@ -84,49 +87,76 @@ public struct CurioTutorialStep: Identifiable, Equatable, Sendable {
 
     public static let allSteps: [CurioTutorialStep] = [
         CurioTutorialStep(
-            id: "collections",
+            id: "make-collection",
             stepNumber: 1,
-            destination: .collections,
-            title: "Collections",
-            summary: "Collections group related items—like books, places, subscriptions, or inventory—alongside notebooks for notes.",
-            macHowTo: "Click + at the top of the sidebar (⇧⌘N) to add a collection from a template, CSV, or blank.",
-            mobileHowTo: "Tap + at the top of Collections to add a collection from a template, CSV, or blank."
+            destination: .newCollectionPreview,
+            title: "Make a Collection",
+            summary: "Start here: a collection stores one kind of item—like books, places, gear, or projects.",
+            macHowTo: "Click + in the sidebar (⇧⌘N) to pick a starter template, import a CSV file, or build from scratch.",
+            mobileHowTo: "Tap + in Collections to pick a starter template, import a CSV file, or build from scratch."
         ),
         CurioTutorialStep(
-            id: "documents-and-fields",
+            id: "modify-fields",
             stepNumber: 2,
+            destination: .fieldsDesignerPreview,
+            title: "Modify Fields",
+            summary: "Fields define what every document in a collection tracks—prices, dates, photos, formulas, or two-way links to other collections.",
+            macHowTo: "Open any collection and choose ⋯ → Fields (⇧⌘F) to add, edit, or reorder fields.",
+            mobileHowTo: "Open any collection and tap ⋯ → Fields to add, edit, or reorder fields."
+        ),
+        CurioTutorialStep(
+            id: "documents",
+            stepNumber: 3,
             destination: .documentAndFields,
-            title: "Documents & Fields",
-            summary: "Each document is an item in a collection, made up of fields like text, price, date, photo, link, or formula.",
-            macHowTo: "Click the compose button (⌘N) to add a document, press ⌘E to edit values, or click ⋯ → Fields to edit fields.",
-            mobileHowTo: "Tap the compose button to add a document, tap Edit to change values, or tap ⋯ → Fields to edit fields."
+            title: "Documents",
+            summary: "Documents are the items inside a collection, structured by your fields and linked across related collections.",
+            macHowTo: "Click the compose button (⌘N) to add a document, press ⌘E to edit it, or click a linked item to jump to it.",
+            mobileHowTo: "Tap the compose button to add a document, tap Edit to update values, or tap a linked item to jump to it."
         ),
         CurioTutorialStep(
             id: "views-and-charts",
-            stepNumber: 3,
+            stepNumber: 4,
             destination: .viewsAndCharts,
             title: "Views & Charts",
-            summary: "View the same collection as a List, Gallery, Table, Board, Map, or Chart without changing your data.",
+            summary: "Switch the same collection between List, Gallery, Table, Board, Map, or Charts—every view reads the same documents.",
             macHowTo: "Use the view buttons in the toolbar to switch layouts, or click ⋯ for Summary totals and Charts.",
             mobileHowTo: "Tap the view button in the toolbar to switch layouts, or tap ⋯ for Summary totals and Charts."
         ),
         CurioTutorialStep(
-            id: "search-and-pinned",
-            stepNumber: 4,
-            destination: .searchAndPinned,
-            title: "Search & Pinned",
-            summary: "Search across all unlocked collections at once, or pin key items so they stay handy in one list.",
-            macHowTo: "Use the top-right search bar (⌘K) to find anything, or pin any document to keep it in Pinned.",
-            mobileHowTo: "Use Search to find any item across collections, or swipe right on an item to pin it."
+            id: "barcode-studio",
+            stepNumber: 5,
+            destination: .barcodeStudioPreview,
+            title: "Barcode Studio",
+            summary: "Scan ISBNs, serials, IDs, or QR codes to fill documents fast, or create scannable codes that open a document or note.",
+            macHowTo: "Open Barcode Studio from Settings (⌥⌘B), then save any scanned or created code straight into a document or note.",
+            mobileHowTo: "Open Barcode Studio from Collections (or ⋯ → Scan Barcode) and save codes directly to a document or note."
         ),
         CurioTutorialStep(
-            id: "privacy-sync-backups",
-            stepNumber: 5,
+            id: "notes",
+            stepNumber: 6,
+            destination: .notesPreview,
+            title: "Notes & Notebooks",
+            summary: "Write freeform notes alongside your structured collections, and link notes directly to documents, barcodes, or web clips.",
+            macHowTo: "Select Quick Notes in the sidebar (⌥⌘N) and type @ or click the link button to reference any document inline.",
+            mobileHowTo: "Open Quick Notes or a Notebook in Collections and insert inline links to connect notes to your documents."
+        ),
+        CurioTutorialStep(
+            id: "web-clips",
+            stepNumber: 7,
+            destination: .webClipsPreview,
+            title: "Web Clips",
+            summary: "Save articles, listings, or references from Safari into Curio and link them back to the documents and notes they support.",
+            macHowTo: "Turn off Offline Mode in Settings → Privacy & Security to enable Web Clips, then share any page from Safari.",
+            mobileHowTo: "Turn off Offline Mode in Settings → Privacy & Security to enable Web Clips, then share any page from Safari."
+        ),
+        CurioTutorialStep(
+            id: "how-it-all-connects",
+            stepNumber: 8,
             destination: .settingsAndSync,
-            title: "Privacy, Sync & Backups",
-            summary: "Your data stays on your device offline by default, with biometric locks, QR device sync, and backups.",
-            macHowTo: "Use Settings (⌘,) to lock collections, pair devices by QR code, export backups, or replay this tour in Help.",
-            mobileHowTo: "Use Settings to lock collections, export backups, or replay this tour in Help, and Sync to pair devices by QR code."
+            title: "How It All Connects",
+            summary: "Collections structure your items, Notes add context, and Barcodes and Web Clips feed into both—all stored locally with biometric locks and QR sync.",
+            macHowTo: "Use Settings (⌘,) to lock collections, pair devices by QR code, back up your workspace, or replay this tour in Help.",
+            mobileHowTo: "Use Settings to lock collections, back up your workspace, or replay this tour in Help, and Sync to pair devices by QR code."
         )
     ]
 }

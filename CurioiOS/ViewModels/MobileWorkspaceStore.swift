@@ -238,6 +238,7 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
     public var isGlobalSearchPresented: Bool = false
     public var isOnboardingTutorialActive: Bool = false
     public var onboardingTutorialStepIndex: Int = 0
+    public var activeTutorialInlineStage: MobileTutorialInlineStage?
     @ObservationIgnored internal var didEvaluateInitialOnboardingTutorial: Bool = false
     @ObservationIgnored internal var preTutorialInlineModes: [UUID: MobileWorkspaceInlineMode]?
     @ObservationIgnored internal var preTutorialCollectionID: UUID?

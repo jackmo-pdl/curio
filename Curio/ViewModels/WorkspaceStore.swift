@@ -332,7 +332,11 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
     public var barcodeStudioRequest: MacBarcodeStudioRequest?
     public var isOnboardingTutorialActive: Bool = false
     public var onboardingTutorialStepIndex: Int = 0
-    public var isShowingTutorialInlineSettings: Bool = false
+    public var activeTutorialInlineStage: MacTutorialInlineStage?
+    public var isShowingTutorialInlineSettings: Bool {
+        get { activeTutorialInlineStage == .settings }
+        set { activeTutorialInlineStage = newValue ? .settings : nil }
+    }
     @ObservationIgnored internal var didEvaluateInitialOnboardingTutorial: Bool = false
     @ObservationIgnored internal var preTutorialInlineModes: [UUID: WorkspaceInlineMode]?
     @ObservationIgnored internal var preTutorialInlineGalleryIDs: Set<UUID>?
@@ -374,8 +378,8 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
     }
 
     public func openSettingsModal(subpage: String? = nil) {
-        if isShowingTutorialInlineSettings {
-            isShowingTutorialInlineSettings = false
+        if activeTutorialInlineStage != nil {
+            activeTutorialInlineStage = nil
         }
         settingsInitialSubpage = subpage
         if showAppSettingsSheet { return }

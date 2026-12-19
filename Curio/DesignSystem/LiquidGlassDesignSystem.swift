@@ -96,9 +96,9 @@ public enum CurioColorPalette {
 // MARK: - Unified Top Toolbar & Concentric Metrics (Apple Notes / Liquid Glass HIG)
 
 public enum CurioTopBarMetrics {
-    /// Unified top bar height (`52pt`, vertical centerline `26pt`) matching Apple Notes on macOS Liquid Glass
-    /// so window traffic lights, `36pt` circular buttons, shared action capsules, and the Search pill align on one axis.
-    public static let height: CGFloat = 52
+    /// Unified top bar height (`64pt`, vertical centerline `32pt`, `14pt` top/bottom margin around `36pt` controls)
+    /// so window traffic lights, `36pt` circular buttons, shared action capsules, and the Search pill align with generous top breathing room.
+    public static let height: CGFloat = 64
     /// Uniform height (`36pt`) for all circular toolbar buttons, shared icon capsules, text pills, and the Search bar (`8pt` top/bottom margin).
     public static let controlHeight: CGFloat = 36
     /// Uniform SF Symbol point size (`15pt`) inside `36pt` Liquid Glass toolbar and modal-header circles and capsules.

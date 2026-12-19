@@ -436,7 +436,7 @@ struct CurioSettingsContent: View {
             }
         }
         .padding(.horizontal, 20)
-        .frame(height: 52)
+        .frame(height: onClose == nil ? CurioTopBarMetrics.height : 58)
     }
 
     var headerTitle: String {

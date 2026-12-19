@@ -5,15 +5,18 @@ import Testing
 @Suite("Onboarding Tutorial, First-Launch Gate & Help Resources Suite")
 struct OnboardingTutorialAndHelpTests {
 
-    @Test("Onboarding tutorial contains 5 live in-app feature destinations with direct instructions")
-    func tutorialStepsCoverAllFiveLiveDestinations() {
+    @Test("Onboarding tutorial walks through all 8 connected live destinations with direct instructions")
+    func tutorialStepsCoverAllEightConnectedDestinations() {
         let steps = CurioTutorialStep.allSteps
-        #expect(steps.count == 5)
+        #expect(steps.count == 8)
         #expect(steps.map(\.destination) == [
-            .collections,
+            .newCollectionPreview,
+            .fieldsDesignerPreview,
             .documentAndFields,
             .viewsAndCharts,
-            .searchAndPinned,
+            .barcodeStudioPreview,
+            .notesPreview,
+            .webClipsPreview,
             .settingsAndSync
         ])
 

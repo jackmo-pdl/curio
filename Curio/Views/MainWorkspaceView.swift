@@ -393,11 +393,14 @@ public struct MainWorkspaceView: View {
 
     @ViewBuilder
     func workspaceMainColumns(rightWidth: CGFloat) -> some View {
-        if store.isShowingTutorialInlineSettings {
-            CurioSettingsContent(store: store, onClose: nil)
-                .frame(maxWidth: 520)
-                .frame(width: rightWidth, alignment: .center)
-                .frame(maxHeight: .infinity)
+        if let tutorialStage = store.activeTutorialInlineStage {
+            MacTutorialInlineStageHostView(
+                store: store,
+                stage: tutorialStage,
+                availableWidth: rightWidth
+            )
+            .frame(width: rightWidth)
+            .frame(maxHeight: .infinity)
         } else if !store.showingFavoritesOnly,
            !store.isSearchingWorkspace,
            let lockedCol = store.activeCollection,

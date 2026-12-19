@@ -2,6 +2,16 @@ import AppKit
 import CurioCore
 import SwiftUI
 
+// MARK: - Inline Preview Stage Model for macOS Live Walkthrough
+
+public enum MacTutorialInlineStage: Equatable {
+    case newCollection
+    case fieldsDesigner
+    case barcodeStudio(payload: String)
+    case webClipsOfflinePreview
+    case settings
+}
+
 // MARK: - macOS External Link & Support Email Helpers
 
 @MainActor
@@ -83,7 +93,7 @@ extension WorkspaceStore {
         preTutorialInlineModes = nil
         preTutorialInlineGalleryIDs = nil
         preTutorialCollectionID = nil
-        isShowingTutorialInlineSettings = false
+        activeTutorialInlineStage = nil
         isOnboardingTutorialActive = false
 
         showingFavoritesOnly = false
@@ -122,6 +132,14 @@ extension WorkspaceStore {
         }
     }
 
+    private func sampleBarcodeDeepLinkPayload() -> String {
+        if let col = preferredTutorialCollection(),
+           let doc = coreStore.documents(in: col.id).first {
+            return "curio://open?id=\(doc.shortID)"
+        }
+        return "https://curiodb.app"
+    }
+
     private func applyOnboardingTutorialDestination(_ destination: CurioTutorialDestination) {
         restorePreTutorialInlineModes()
         inlineDocumentEditSession = nil
@@ -130,19 +148,23 @@ extension WorkspaceStore {
         activeQuickSearchToken = nil
 
         switch destination {
-        case .collections:
-            isShowingTutorialInlineSettings = false
+        case .newCollectionPreview:
+            newCollectionDefaultParentID = nil
             if let col = preferredTutorialCollection() {
                 selectCollection(col.id, selectingDocumentID: nil, recordHistory: false)
-                setInlineWorkspaceMode(.list, for: col.id)
-                closeActiveDocument()
-            } else {
-                showingFavoritesOnly = false
                 closeActiveDocument()
             }
+            activeTutorialInlineStage = .newCollection
+
+        case .fieldsDesignerPreview:
+            if let col = preferredTutorialCollection() {
+                selectCollection(col.id, selectingDocumentID: nil, recordHistory: false)
+                closeActiveDocument()
+            }
+            activeTutorialInlineStage = .fieldsDesigner
 
         case .documentAndFields:
-            isShowingTutorialInlineSettings = false
+            activeTutorialInlineStage = nil
             if let col = preferredTutorialCollection() {
                 setInlineWorkspaceMode(.list, for: col.id)
                 let firstDocID = coreStore.documents(in: col.id).first?.id
@@ -153,21 +175,182 @@ extension WorkspaceStore {
             }
 
         case .viewsAndCharts:
-            isShowingTutorialInlineSettings = false
+            activeTutorialInlineStage = nil
             if let col = preferredTutorialCollection() {
                 selectCollection(col.id, selectingDocumentID: nil, recordHistory: false)
                 closeActiveDocument()
                 setInlineWorkspaceMode(col.containerKind == .collection ? .table : .gallery, for: col.id)
             }
 
-        case .searchAndPinned:
-            isShowingTutorialInlineSettings = false
-            openPinnedPage(recordHistory: false)
+        case .barcodeStudioPreview:
+            activeTutorialInlineStage = .barcodeStudio(payload: sampleBarcodeDeepLinkPayload())
+
+        case .notesPreview:
+            activeTutorialInlineStage = nil
+            if let qn = (try? coreStore.ensureQuickNotesInitialized(scheduleSync: false)) ?? quickNotesCollection {
+                let firstNoteID = documents(in: qn.id).first?.id
+                selectCollection(qn.id, selectingDocumentID: firstNoteID, recordHistory: false)
+                if firstNoteID != nil {
+                    isInspectorVisible = true
+                }
+            }
+
+        case .webClipsPreview:
+            if !CurioPrivacyPolicy.shared.isOfflineModeEnabled,
+               let wc = (try? coreStore.ensureWebClipsCollection(scheduleSync: false)) ?? webClipsCollection {
+                activeTutorialInlineStage = nil
+                let firstClipID = documents(in: wc.id).first?.id
+                selectCollection(wc.id, selectingDocumentID: firstClipID, recordHistory: false)
+                if firstClipID != nil {
+                    isInspectorVisible = true
+                }
+            } else {
+                activeTutorialInlineStage = .webClipsOfflinePreview
+            }
 
         case .settingsAndSync:
             settingsInitialSubpage = nil
-            isShowingTutorialInlineSettings = true
+            activeTutorialInlineStage = .settings
         }
+    }
+}
+
+// MARK: - Inline Workspace Stage Host for Live Feature Previews (`MainWorkspaceView`)
+
+public struct MacTutorialInlineStageHostView: View {
+    @Bindable var store: WorkspaceStore
+    public let stage: MacTutorialInlineStage
+    public let availableWidth: CGFloat
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    public var body: some View {
+        let sideBySideFits = availableWidth >= 900
+
+        Group {
+            switch stage {
+            case .settings:
+                CurioSettingsContent(store: store, onClose: nil)
+                    .frame(maxWidth: 520)
+                    .padding(.trailing, sideBySideFits ? 360 : 0)
+                    .frame(width: availableWidth, alignment: .center)
+
+            case .newCollection:
+                inlineCardScrollContainer(sideBySideFits: sideBySideFits) {
+                    NewCollectionSheet(store: store, editingCollection: nil)
+                }
+
+            case .fieldsDesigner:
+                inlineCardScrollContainer(sideBySideFits: sideBySideFits) {
+                    FieldsManagerSheet(store: store, initialEditMode: false)
+                }
+
+            case .barcodeStudio(let payload):
+                inlineCardScrollContainer(sideBySideFits: sideBySideFits) {
+                    MacBarcodeStudioSheet(
+                        store: store,
+                        request: MacBarcodeStudioRequest(
+                            initialTab: .generate,
+                            initialPayload: payload
+                        )
+                    )
+                }
+
+            case .webClipsOfflinePreview:
+                inlineCardScrollContainer(sideBySideFits: sideBySideFits) {
+                    MacTutorialWebClipsPreviewCard(store: store)
+                }
+            }
+        }
+    }
+
+    private func inlineCardScrollContainer<Content: View>(
+        sideBySideFits: Bool,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        ScrollView(.vertical, showsIndicators: false) {
+            VStack {
+                content()
+                    .background(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(Color(nsColor: .windowBackgroundColor))
+                    )
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.08), lineWidth: 1)
+                    )
+                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.28 : 0.08), radius: 16, x: 0, y: 6)
+            }
+            .padding(.top, CurioTopBarMetrics.height - 20)
+            .padding(.bottom, sideBySideFits ? 28 : 210)
+            .padding(.trailing, sideBySideFits ? 364 : 0)
+            .frame(width: availableWidth)
+        }
+    }
+}
+
+private struct MacTutorialWebClipsPreviewCard: View {
+    @Bindable var store: WorkspaceStore
+
+    private static let sampleClips: [(title: String, domain: String, linkedTo: String)] = [
+        ("Dieter Rams: Ten Principles for Good Design", "vitsoe.com", "Linked to: Design Library"),
+        ("Sourdough Hydration & Fermentation Timing", "kingarthurbaking.com", "Linked to: Home & Recipes"),
+        ("Matter 1.4 Thread Border Router Guide", "csa-iot.org", "Linked to: Quick Notes")
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Text("Web Clips")
+                    .font(.system(size: 16, weight: .semibold))
+                Spacer()
+                Text(CurioPrivacyPolicy.shared.isOfflineModeEnabled ? "Offline Mode Active" : "Online")
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(.secondary)
+            }
+
+            Text("Pages saved via Safari’s Save to Curio Share Sheet appear in Web Clips and can link straight to your collection documents and notes.")
+                .font(.system(size: 13))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            CurioFormCard {
+                ForEach(Array(Self.sampleClips.enumerated()), id: \.offset) { idx, clip in
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(clip.title)
+                            .font(.system(size: 13.5, weight: .medium))
+                            .foregroundStyle(.primary)
+                        HStack(spacing: 8) {
+                            Text(clip.domain)
+                                .font(.system(size: 12))
+                                .foregroundStyle(.secondary)
+                            Text("·")
+                                .foregroundStyle(.tertiary)
+                            Text(clip.linkedTo)
+                                .font(.system(size: 12))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
+                    .padding(.vertical, 10)
+
+                    if idx < Self.sampleClips.count - 1 {
+                        CurioFormDivider()
+                    }
+                }
+            }
+
+            if CurioPrivacyPolicy.shared.isOfflineModeEnabled {
+                Text("Web Clips stays hidden while Offline Mode is on so zero network traffic occurs without your consent.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(22)
+        .frame(width: 476)
     }
 }
 
@@ -266,7 +449,7 @@ public struct MacOnboardingTutorialFloatingCard: View {
 
                 Spacer()
 
-                HStack(spacing: 6) {
+                HStack(spacing: 5) {
                     ForEach(Array(steps.enumerated()), id: \.element.id) { idx, item in
                         let isActive = (idx == currentIndex)
                         Button {
@@ -274,8 +457,8 @@ public struct MacOnboardingTutorialFloatingCard: View {
                         } label: {
                             Circle()
                                 .fill(Color.primary.opacity(isActive ? 0.80 : 0.18))
-                                .frame(width: 6, height: 6)
-                                .contentShape(Rectangle().inset(by: -4))
+                                .frame(width: 5.5, height: 5.5)
+                                .contentShape(Rectangle().inset(by: -3))
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Step \(item.stepNumber) of \(steps.count): \(item.title)")

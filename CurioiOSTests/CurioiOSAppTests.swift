@@ -139,11 +139,15 @@ struct CurioiOSAppTests {
         #expect(store.collectionsNavPath.isEmpty)
     }
 
-    @Test("MobileWorkspaceStore walks through all 5 live app destinations and exposes Help settings category")
+    @Test("MobileWorkspaceStore walks through all 8 connected live stages and exposes Help settings category")
     func mobileOnboardingTutorialAndHelpSettings() throws {
         let rootURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("curio-ios-onboarding-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: rootURL) }
+
+        let prevOffline = CurioPrivacyPolicy.shared.isOfflineModeEnabled
+        defer { CurioPrivacyPolicy.shared.isOfflineModeEnabled = prevOffline }
+        CurioPrivacyPolicy.shared.isOfflineModeEnabled = true
 
         let store = try MobileWorkspaceStore(storageRootURL: rootURL, secretStore: InMemorySecretStore())
         defer { store.coreStore.close() }
@@ -153,35 +157,56 @@ struct CurioiOSAppTests {
         store.presentInitialOnboardingTutorialIfNeeded()
         #expect(!store.isOnboardingTutorialActive)
 
-        // Step 1: Collections home
+        // Step 1: Make a Collection
         store.openOnboardingTutorial()
         #expect(store.isOnboardingTutorialActive)
-        #expect(store.onboardingTutorialStepIndex == 0)
-        #expect(store.selectedTab == 0)
-        #expect(store.collectionsNavPath.isEmpty)
+        #expect(store.activeTutorialInlineStage == .newCollection)
 
-        // Step 2: Document & Fields
+        // Step 2: Modify Fields
         store.setOnboardingTutorialStep(1)
-        #expect(store.selectedTab == 0)
+        if case .fieldsDesigner = store.activeTutorialInlineStage {
+            #expect(Bool(true))
+        } else {
+            Issue.record("Expected inline Fields designer stage on step 2")
+        }
+
+        // Step 3: Documents
+        store.setOnboardingTutorialStep(2)
+        #expect(store.activeTutorialInlineStage == nil)
         #expect(store.selectedDocumentID != nil)
         #expect(store.collectionsNavPath.count == 2)
 
-        // Step 3: Views & Charts (Table mode)
-        store.setOnboardingTutorialStep(2)
-        #expect(store.selectedTab == 0)
+        // Step 4: Views & Charts (Table mode)
+        store.setOnboardingTutorialStep(3)
+        #expect(store.activeTutorialInlineStage == nil)
         #expect(store.inlineMode(for: store.selectedCollectionID) == .table)
 
-        // Step 4: Search
-        store.setOnboardingTutorialStep(3)
-        #expect(store.selectedTab == 4)
-
-        // Step 5: Settings
+        // Step 5: Barcode Studio
         store.setOnboardingTutorialStep(4)
+        if case .barcodeStudio(let payload) = store.activeTutorialInlineStage {
+            #expect(payload.hasPrefix("curio://open?id="))
+        } else {
+            Issue.record("Expected inline Barcode Studio stage on step 5")
+        }
+
+        // Step 6: Notes & Notebooks
+        store.setOnboardingTutorialStep(5)
+        #expect(store.activeTutorialInlineStage == nil)
+        #expect(store.activeCollection?.containerKind == .quickNotesInbox)
+
+        // Step 7: Web Clips
+        store.setOnboardingTutorialStep(6)
+        #expect(store.activeTutorialInlineStage == .webClipsOfflinePreview)
+
+        // Step 8: How It All Connects (Settings)
+        store.setOnboardingTutorialStep(7)
+        #expect(store.activeTutorialInlineStage == nil)
         #expect(store.selectedTab == 3)
 
         // Finish returns cleanly to Collections
         store.finishOnboardingTutorial()
         #expect(!store.isOnboardingTutorialActive)
+        #expect(store.activeTutorialInlineStage == nil)
         #expect(store.selectedTab == 0)
         #expect(store.collectionsNavPath.isEmpty)
 

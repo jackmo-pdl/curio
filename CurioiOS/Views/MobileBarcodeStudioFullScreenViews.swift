@@ -166,13 +166,10 @@ public struct MobileBarcodeStudioSheet: View {
             }
         }
         .preferredColorScheme(selectedTab == .scan && !isNotesEditorPresented ? .dark : nil)
-        .onAppear {
-            if cameraAuthStatus == .notDetermined {
-                AVCaptureDevice.requestAccess(for: .video) { granted in
-                    Task { @MainActor in
-                        cameraAuthStatus = granted ? .authorized : .denied
-                    }
-                }
+        .task(id: selectedTab) {
+            if selectedTab == .scan && cameraAuthStatus == .notDetermined {
+                let granted = await AVCaptureDevice.requestAccess(for: .video)
+                cameraAuthStatus = granted ? .authorized : .denied
             }
         }
         .onDisappear {
