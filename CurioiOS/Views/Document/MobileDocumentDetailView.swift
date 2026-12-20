@@ -35,6 +35,7 @@ public struct MobileDocumentDetailView: View {
     @State private var isNoteKeyboardActive: Bool = false
     @State private var showAddToNoteSheet: Bool = false
     @State private var showMoveDestinationSheet: Bool = false
+    @State private var didCopyShortID: Bool = false
 
     public init(store: MobileWorkspaceStore, documentID: UUID, showsNewDocumentInToolbar: Bool = true) {
         self.store = store
@@ -67,6 +68,7 @@ public struct MobileDocumentDetailView: View {
                         Image(systemName: "lock.shield.fill")
                             .font(.system(size: 48))
                             .foregroundStyle(Color.blue)
+                            .curioLockSymbolEffects(failedAttemptCount: store.passphraseFailureRevision)
                         Text("\(col.name) Is Protected")
                             .font(.title3.weight(.semibold))
                         Text("Authenticate with Face ID or your passphrase to view this \(col.containerKind.isNoteContainer ? "note" : "document").")
@@ -799,8 +801,10 @@ public struct MobileDocumentDetailView: View {
                                         Image(systemName: "pin.fill")
                                             .font(.caption)
                                             .foregroundStyle(Color(hex: "#FF9500"))
+                                            .transition(.scale(scale: 0.7).combined(with: .opacity))
                                     }
                                 }
+                                .animation(CurioSymbolMicroMotion.quickSpring, value: doc.isFavorite)
                                 Text(col.name)
                                     .font(.caption.weight(.medium))
                                     .foregroundStyle(.secondary)
@@ -835,8 +839,10 @@ public struct MobileDocumentDetailView: View {
                                     Image(systemName: "pin.fill")
                                         .font(.footnote)
                                         .foregroundStyle(Color(hex: "#FF9500"))
+                                        .transition(.scale(scale: 0.7).combined(with: .opacity))
                                 }
                             }
+                            .animation(CurioSymbolMicroMotion.quickSpring, value: doc.isFavorite)
                             Text(col.name)
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
@@ -892,6 +898,16 @@ public struct MobileDocumentDetailView: View {
                 HStack(spacing: 16) {
                     Button {
                         UIPasteboard.general.string = doc.shortID
+                        CurioSymbolMicroMotion.fireLightImpact()
+                        withAnimation(CurioSymbolMicroMotion.quickSpring) {
+                            didCopyShortID = true
+                        }
+                        Task { @MainActor in
+                            try? await Task.sleep(nanoseconds: 1_200_000_000)
+                            withAnimation(.easeOut(duration: 0.2)) {
+                                didCopyShortID = false
+                            }
+                        }
                         store.showToast("Copied Short ID")
                     } label: {
                         HStack(spacing: 6) {
@@ -902,15 +918,16 @@ public struct MobileDocumentDetailView: View {
                                 .fixedSize(horizontal: true, vertical: false)
                             Text(doc.shortID)
                                 .font(.system(.footnote, design: .monospaced).weight(.semibold))
-                                .foregroundStyle(.primary)
+                                .foregroundStyle(didCopyShortID ? CurioSymbolMicroMotion.confirmGreen : .primary)
                                 .lineLimit(1)
                                 .fixedSize(horizontal: true, vertical: false)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 3)
                                 .background(Color(.tertiarySystemGroupedBackground), in: Capsule())
-                            Image(systemName: "doc.on.doc")
-                                .font(.caption2)
-                                .foregroundStyle(.tertiary)
+                            Image(systemName: didCopyShortID ? "checkmark" : "doc.on.doc")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(didCopyShortID ? AnyShapeStyle(CurioSymbolMicroMotion.confirmGreen) : AnyShapeStyle(.tertiary))
+                                .curioCopyCheckmarkTransition()
                         }
                         .padding(.vertical, 2)
                         .padding(.horizontal, 4)
@@ -1011,49 +1028,34 @@ public struct MobileDocumentDetailView: View {
                 }
 
             case .secret:
-                HStack(spacing: 10) {
-                    if case .secret(let env) = evalVal {
-                        if let plain = revealedSecrets[field.id] {
-                            Text(plain)
-                                .font(.system(.body, design: .monospaced))
-                                .textSelection(.enabled)
-                            Button {
-                                store.copySensitiveSecret(plain)
-                            } label: {
-                                Image(systemName: "doc.on.doc")
-                            }
-                            .buttonStyle(.borderless)
-                            .help("Copy")
-                            .accessibilityLabel("Copy \(field.name)")
-                            Button {
-                                revealedSecrets.removeValue(forKey: field.id)
-                            } label: {
-                                Image(systemName: "eye.slash")
-                            }
-                            .buttonStyle(.borderless)
-                            .help("Hide")
-                            .accessibilityLabel("Hide \(field.name)")
-                        } else {
-                            Text("••••••••••••")
-                                .font(.body)
-                            Button {
+                if case .secret(let env) = evalVal {
+                    CurioAnimatedSecretValueRow(
+                        revealedText: revealedSecrets[field.id],
+                        fieldName: field.name,
+                        plainFont: .system(.body, design: .monospaced),
+                        redactedFont: .body,
+                        iconFont: .body,
+                        onToggleReveal: {
+                            if revealedSecrets[field.id] != nil {
+                                withAnimation(CurioSymbolMicroMotion.revealSpring) {
+                                    _ = revealedSecrets.removeValue(forKey: field.id)
+                                }
+                            } else {
                                 Task {
                                     let ok = await store.authenticateBiometricsOrPasscode(reason: "Reveal \"\(field.name)\"")
                                     guard ok else { return }
                                     if let plain = try? store.cipher.decrypt(envelope: env, collectionID: col.id, fieldID: field.id, docID: doc.id) {
-                                        revealedSecrets[field.id] = plain
+                                        withAnimation(CurioSymbolMicroMotion.revealSpring) {
+                                            revealedSecrets[field.id] = plain
+                                        }
                                     }
                                 }
-                            } label: {
-                                Image(systemName: "eye")
                             }
-                            .buttonStyle(.borderless)
-                            .help("Reveal")
-                            .accessibilityLabel("Reveal \(field.name)")
-                        }
-                    } else {
-                        Text("—").font(.body).foregroundStyle(.tertiary)
-                    }
+                        },
+                        onCopyPlaintext: { plain in store.copySensitiveSecret(plain) }
+                    )
+                } else {
+                    Text("—").font(.body).foregroundStyle(.tertiary)
                 }
 
             case .documentReference, .documents, .inverseRelationship:
@@ -1143,12 +1145,17 @@ public struct MobileDocumentDetailView: View {
                 Button {
                     guard store.isCollectionAccessible(col) else { return }
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    store.updateDocumentField(doc.id, fieldID: field.id, value: .boolean(!checked))
+                    withAnimation(CurioSymbolMicroMotion.quickSpring) {
+                        store.updateDocumentField(doc.id, fieldID: field.id, value: .boolean(!checked))
+                    }
                 } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: checked ? "checkmark.circle.fill" : "circle")
-                            .font(.body)
-                            .foregroundStyle(checked ? Color.accentColor : Color.secondary.opacity(0.6))
+                        CurioAnimatedCheckboxGlyph(
+                            isChecked: checked,
+                            font: .body,
+                            checkedColor: .accentColor,
+                            uncheckedColor: Color.secondary.opacity(0.6)
+                        )
                         Text(checked ? "Yes" : "No")
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(.primary)
@@ -1506,44 +1513,32 @@ public struct MobileDocumentDetailView: View {
                     .foregroundStyle(.secondary)
                 Spacer()
                 if case .secret(let env) = evalVal {
-                    if let plain = revealedSecrets[field.id] {
-                        Text(plain)
-                            .font(.system(.subheadline, design: .monospaced))
-                            .textSelection(.enabled)
-                        Button {
-                            store.copySensitiveSecret(plain)
-                        } label: {
-                            Image(systemName: "doc.on.doc")
-                        }
-                        .buttonStyle(.borderless)
-                        .help("Copy")
-                        .accessibilityLabel("Copy \(field.name)")
-                        Button {
-                            revealedSecrets.removeValue(forKey: field.id)
-                        } label: {
-                            Image(systemName: "eye.slash")
-                        }
-                        .buttonStyle(.borderless)
-                        .help("Hide")
-                        .accessibilityLabel("Hide \(field.name)")
-                    } else {
-                        Text("••••••••")
-                            .font(.subheadline)
-                        Button {
-                            Task {
-                                let ok = await store.authenticateBiometricsOrPasscode(reason: "Reveal \"\(field.name)\"")
-                                guard ok else { return }
-                                if let plain = try? store.cipher.decrypt(envelope: env, collectionID: col.id, fieldID: field.id, docID: doc.id) {
-                                    revealedSecrets[field.id] = plain
+                    CurioAnimatedSecretValueRow(
+                        revealedText: revealedSecrets[field.id],
+                        fieldName: field.name,
+                        redactedDots: "••••••••",
+                        plainFont: .system(.subheadline, design: .monospaced),
+                        redactedFont: .subheadline,
+                        iconFont: .subheadline,
+                        onToggleReveal: {
+                            if revealedSecrets[field.id] != nil {
+                                withAnimation(CurioSymbolMicroMotion.revealSpring) {
+                                    _ = revealedSecrets.removeValue(forKey: field.id)
+                                }
+                            } else {
+                                Task {
+                                    let ok = await store.authenticateBiometricsOrPasscode(reason: "Reveal \"\(field.name)\"")
+                                    guard ok else { return }
+                                    if let plain = try? store.cipher.decrypt(envelope: env, collectionID: col.id, fieldID: field.id, docID: doc.id) {
+                                        withAnimation(CurioSymbolMicroMotion.revealSpring) {
+                                            revealedSecrets[field.id] = plain
+                                        }
+                                    }
                                 }
                             }
-                        } label: {
-                            Image(systemName: "eye")
-                        }
-                        .buttonStyle(.borderless)
-                        .help("Reveal")
-                        .accessibilityLabel("Reveal \(field.name)")
-                    }
+                        },
+                        onCopyPlaintext: { plain in store.copySensitiveSecret(plain) }
+                    )
                 } else {
                     Text("—").foregroundStyle(.tertiary)
                 }
@@ -1616,12 +1611,17 @@ public struct MobileDocumentDetailView: View {
                 Button {
                     guard store.isCollectionAccessible(col) else { return }
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    store.updateDocumentField(doc.id, fieldID: field.id, value: .boolean(!checked))
+                    withAnimation(CurioSymbolMicroMotion.quickSpring) {
+                        store.updateDocumentField(doc.id, fieldID: field.id, value: .boolean(!checked))
+                    }
                 } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: checked ? "checkmark.circle.fill" : "circle")
-                            .font(.body)
-                            .foregroundStyle(checked ? Color.accentColor : Color.secondary.opacity(0.6))
+                        CurioAnimatedCheckboxGlyph(
+                            isChecked: checked,
+                            font: .body,
+                            checkedColor: .accentColor,
+                            uncheckedColor: Color.secondary.opacity(0.6)
+                        )
                         Text(checked ? "Yes" : "No")
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(.primary)
@@ -1972,41 +1972,33 @@ public struct MobileDocumentDetailView: View {
                             case .secret:
                                 let key = "\(field.id.uuidString):\(slotIdx)"
                                 if case .secret(let env) = item {
-                                    if let plain = revealedGroupSecrets[key] {
-                                        Text(plain)
-                                            .font(.system(.subheadline, design: .monospaced))
-                                            .textSelection(.enabled)
-                                        Spacer(minLength: 4)
-                                        Button {
-                                            store.copySensitiveSecret(plain)
-                                        } label: {
-                                            Image(systemName: "doc.on.doc")
-                                        }
-                                        .buttonStyle(.borderless)
-                                        .accessibilityLabel("Copy \(field.name) item \(slotIdx + 1)")
-                                        Button {
-                                            revealedGroupSecrets.removeValue(forKey: key)
-                                        } label: {
-                                            Image(systemName: "eye.slash")
-                                        }
-                                        .buttonStyle(.borderless)
-                                        .accessibilityLabel("Hide \(field.name) item \(slotIdx + 1)")
-                                    } else {
-                                        Text("••••••••")
-                                            .font(.subheadline)
-                                        Spacer(minLength: 4)
-                                        Button("Reveal") {
-                                            Task {
-                                                let ok = await store.authenticateBiometricsOrPasscode(reason: "Reveal \"\(field.name) #\(slotIdx + 1)\"")
-                                                guard ok else { return }
-                                                if let plain = try? store.cipher.decrypt(envelope: env, collectionID: col.id, fieldID: field.id, docID: doc.id) {
-                                                    revealedGroupSecrets[key] = plain
+                                    CurioAnimatedSecretValueRow(
+                                        revealedText: revealedGroupSecrets[key],
+                                        fieldName: "\(field.name) item \(slotIdx + 1)",
+                                        redactedDots: "••••••••",
+                                        plainFont: .system(.subheadline, design: .monospaced),
+                                        redactedFont: .subheadline,
+                                        iconFont: .subheadline,
+                                        expandsSpacerBetweenValueAndControls: true,
+                                        onToggleReveal: {
+                                            if revealedGroupSecrets[key] != nil {
+                                                withAnimation(CurioSymbolMicroMotion.revealSpring) {
+                                                    _ = revealedGroupSecrets.removeValue(forKey: key)
+                                                }
+                                            } else {
+                                                Task {
+                                                    let ok = await store.authenticateBiometricsOrPasscode(reason: "Reveal \"\(field.name) #\(slotIdx + 1)\"")
+                                                    guard ok else { return }
+                                                    if let plain = try? store.cipher.decrypt(envelope: env, collectionID: col.id, fieldID: field.id, docID: doc.id) {
+                                                        withAnimation(CurioSymbolMicroMotion.revealSpring) {
+                                                            revealedGroupSecrets[key] = plain
+                                                        }
+                                                    }
                                                 }
                                             }
-                                        }
-                                        .font(.caption.weight(.semibold))
-                                        .buttonStyle(.bordered)
-                                    }
+                                        },
+                                        onCopyPlaintext: { plain in store.copySensitiveSecret(plain) }
+                                    )
                                 }
 
                             case .documentReference:
@@ -2148,9 +2140,14 @@ private struct MobileDocumentDetailToolbarModifier<MenuItems: View>: ViewModifie
 
     @ViewBuilder
     private var regularTrailingDocumentActions: some View {
-        Button(action: onTogglePin) {
+        Button {
+            withAnimation(CurioSymbolMicroMotion.quickSpring) {
+                onTogglePin()
+            }
+        } label: {
             CurioAppleToolbarIcon(isFavorite ? "pin.fill" : "pin")
                 .foregroundStyle(isFavorite ? Color(hex: "#FF9500") : .accentColor)
+                .curioPinSymbolEffects(isPinned: isFavorite)
         }
         .accessibilityLabel(isFavorite ? "Unpin" : "Pin")
 

@@ -324,9 +324,12 @@ struct MobileInlineTableView: View {
                             if case .boolean(let b) = doc.values[f.id] { return b }
                             return false
                         }()
-                        Image(systemName: checked ? "checkmark.circle.fill" : "circle")
-                            .font(.body)
-                            .foregroundStyle(checked ? Color.blue : Color.secondary.opacity(0.4))
+                        CurioAnimatedCheckboxGlyph(
+                            isChecked: checked,
+                            font: .body,
+                            checkedColor: .blue,
+                            uncheckedColor: Color.secondary.opacity(0.4)
+                        )
                     } else if f.kind == .select && !val.isEmpty {
                         let hex = store.resolvedOptions(for: f).first(where: { $0.name == val })?.colorHex ?? "#007AFF"
                         Text(val)

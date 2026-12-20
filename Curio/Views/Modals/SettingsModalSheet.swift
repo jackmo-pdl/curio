@@ -659,7 +659,7 @@ struct CurioSettingsContent: View {
                     }
                     Divider().padding(.leading, 54)
                     settingsRow(
-                        icon: "lock.shield.fill",
+                        icon: CurioPrivacyPolicy.shared.isOfflineModeEnabled ? "lock.shield.fill" : "wifi",
                         hex: "#007AFF",
                         title: "Privacy & Security",
                         value: CurioPrivacyPolicy.shared.isOfflineModeEnabled ? "Offline" : nil
@@ -1367,11 +1367,13 @@ struct CurioSettingsContent: View {
                         isOn: Binding(
                             get: { policy.isOfflineModeEnabled },
                             set: { newVal in
-                                policy.isOfflineModeEnabled = newVal
-                                store.privacyRefreshRevision &+= 1
+                                withAnimation(CurioSymbolMicroMotion.quickSpring) {
+                                    policy.isOfflineModeEnabled = newVal
+                                    store.privacyRefreshRevision &+= 1
+                                }
                             }
                         ),
-                        iconName: "wifi.slash",
+                        iconName: policy.isOfflineModeEnabled ? "lock.shield.fill" : "wifi",
                         iconColor: Color(hex: "#007AFF"),
                         helpTitle: "Offline Mode",
                         helpMessage: "Blocks all outbound internet and DNS connections from Curio. Your collections, notes, barcodes, and offline catalog packs continue working normally.",

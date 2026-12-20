@@ -106,7 +106,7 @@ public extension CurioTutorialDestination {
         case .documentAndFields:
             return .bottomLeading
         case .viewsAndCharts:
-            return .topTrailing
+            return .bottomTrailing
         case .barcodeStudioPreview:
             return .topLeading
         case .notesPreview:
@@ -150,7 +150,7 @@ public extension CurioTutorialDestination {
         case .documentAndFields:
             return .bottom
         case .viewsAndCharts:
-            return .top
+            return .bottom
         case .barcodeStudioPreview:
             return .top
         case .notesPreview:

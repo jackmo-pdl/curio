@@ -605,8 +605,8 @@ public struct CurioDocumentAddressMapCardView: View {
                     } label: {
                         Image(systemName: didCopy ? "checkmark" : "doc.on.doc")
                             .font(.system(size: actionIconFontSize - 0.5, weight: .medium))
-                            .foregroundStyle(didCopy ? Color.green : Color.secondary)
-                            .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+                            .foregroundStyle(didCopy ? CurioSymbolMicroMotion.confirmGreen : Color.secondary)
+                            .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace.downUp))
                             .frame(width: actionButtonDiameter, height: actionButtonDiameter)
                             .background(
                                 CurioAddressTypography.greySurfaceFill(colorScheme: colorScheme),

@@ -115,6 +115,8 @@ public struct MacBarcodeStudioSheet: View {
     // Scan & Slide-Up Card state
     @State private var scanInputText: String
     @State private var scannedSymbology: BarcodeSymbologyKind
+    @State private var capturedScanBackdrop: NSImage?
+    @State private var wasLiveCameraScanning: Bool = false
     @State private var detectedResults: [DetectedBarcodeResult] = []
     @State private var scanStatusText: String?
     @State private var showImageImporter: Bool = false
@@ -212,6 +214,19 @@ public struct MacBarcodeStudioSheet: View {
 
     public var body: some View {
         ZStack {
+            if let backdrop = capturedScanBackdrop,
+               selectedTab == .scan,
+               !scanInputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Image(nsImage: backdrop)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: preferredWidth, height: preferredHeight)
+                    .blur(radius: 24, opaque: true)
+                    .clipped()
+                    .overlay(Color.black.opacity(0.28))
+                    .allowsHitTesting(false)
+            }
+
             if isNotesEditorPresented {
                 MacBarcodeNotesEditorView(
                     store: store,
@@ -449,10 +464,18 @@ public struct MacBarcodeStudioSheet: View {
 
         return VStack(alignment: .leading, spacing: 12) {
             ZStack {
-                // 1. Live Camera or Rich Dark Viewfinder Backdrop
-                if isLiveCameraActive {
-                    MacLiveBarcodeCameraView { payload, sym in
-                        completeScanRecognition(payload: payload, symbology: sym)
+                // 1. Live Camera, Blurred Captured Scan Frame, or Rich Dark Viewfinder Backdrop
+                if let backdrop = capturedScanBackdrop, hasActiveScan {
+                    Image(nsImage: backdrop)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .blur(radius: 22, opaque: true)
+                        .clipped()
+                        .overlay(Color.black.opacity(0.26))
+                } else if isLiveCameraActive && !hasActiveScan {
+                    MacLiveBarcodeCameraView { payload, sym, frame in
+                        completeScanRecognition(payload: payload, symbology: sym, capturedImage: frame, fromLiveCamera: true)
                     }
                 } else {
                     LinearGradient(
@@ -464,30 +487,15 @@ public struct MacBarcodeStudioSheet: View {
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )
+                    .blur(radius: hasActiveScan ? 18 : 0, opaque: true)
                 }
 
-                // 2. Center Reticle (When Waiting) OR Floating Circular Pin Badge (When Scanned)
+                // 2. Center Reticle (When Waiting) OR Full-Stage Slide-Up Result Modal (When Scanned)
                 if hasActiveScan {
-                    VStack {
-                        ZStack {
-                            Circle()
-                                .fill(.ultraThinMaterial)
-                                .environment(\.colorScheme, .dark)
-                                .frame(width: 48, height: 48)
-                                .overlay(
-                                    Circle()
-                                        .strokeBorder(Color.white.opacity(0.32), lineWidth: 1)
-                                )
-                                .shadow(color: .black.opacity(0.32), radius: 10, y: 4)
-
-                            Image(systemName: "barcode.viewfinder")
-                                .font(.system(size: 20, weight: .semibold))
-                                .foregroundStyle(.white)
-                        }
-                        .padding(.top, 18)
-
-                        Spacer()
-                    }
+                    macSlideUpScannedResultCard(activeCode: activeCode)
+                        .padding(10)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
                 } else {
                     CurioBarcodeCornerBracketsShape(cornerRadius: 18, armLength: 28)
                         .stroke(
@@ -498,25 +506,16 @@ public struct MacBarcodeStudioSheet: View {
                         .shadow(color: .black.opacity(0.34), radius: 6, y: 2)
                         .offset(y: -26)
                         .allowsHitTesting(false)
-                }
 
-                // 3. Bottom Dock: Either Camera Controls OR Frosted Slide-Up Result Card
-                VStack {
-                    Spacer()
-
-                    if hasActiveScan {
-                        macSlideUpScannedResultCard(activeCode: activeCode)
-                            .padding(.horizontal, 12)
-                            .padding(.bottom, 12)
-                            .transition(.move(edge: .bottom).combined(with: .opacity))
-                    } else {
+                    VStack {
+                        Spacer()
                         macCameraStageBottomDock
                             .padding(.bottom, 16)
                             .transition(.opacity)
                     }
                 }
             }
-            .frame(height: hasActiveScan ? 446 : 336)
+            .frame(height: hasActiveScan ? 472 : 336)
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
@@ -554,12 +553,7 @@ public struct MacBarcodeStudioSheet: View {
                         .curioPillButton(compact: true)
 
                         Button {
-                            withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
-                                scanInputText = ""
-                                scanStatusText = nil
-                                didSaveCurrentScanToStudio = false
-                                activeSavedScanID = nil
-                            }
+                            cancelCurrentMacScan()
                         } label: {
                             Image(systemName: "xmark.circle.fill")
                                 .font(.system(size: 13))
@@ -687,14 +681,9 @@ public struct MacBarcodeStudioSheet: View {
                 Spacer(minLength: 8)
 
                 Button {
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
-                        scanInputText = ""
-                        scanStatusText = nil
-                        didSaveCurrentScanToStudio = false
-                        activeSavedScanID = nil
-                    }
+                    cancelCurrentMacScan()
                 } label: {
-                    Text("Rescan")
+                    Text("Cancel")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.primary)
                         .padding(.horizontal, 11)
@@ -704,6 +693,15 @@ public struct MacBarcodeStudioSheet: View {
                 }
                 .buttonStyle(.plain)
             }
+
+            CurioBarcodePreviewCard(
+                payload: activeCode,
+                symbology: diag.resolvedSymbology,
+                displaySize: .compact,
+                showsActionRow: false,
+                containerCornerRadius: 18,
+                containerPadding: 8
+            )
 
             Button {
                 openNotesEditorForCurrentScan()
@@ -805,12 +803,13 @@ public struct MacBarcodeStudioSheet: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background {
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .fill(.regularMaterial)
         }
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.09), lineWidth: 0.75)
         )
         .shadow(color: .black.opacity(0.20), radius: 16, y: 6)
@@ -900,7 +899,10 @@ public struct MacBarcodeStudioSheet: View {
                     qrCorrectionLevel: generationOptions.qrCorrectionLevel,
                     generationOptions: generationOptions,
                     displaySize: isInlineTutorialPreview ? .compact : .standard,
-                    showsActionRow: false
+                    showsActionRow: false,
+                    containerCornerRadius: 22,
+                    containerPadding: 10,
+                    rendersOuterCardChrome: false
                 )
             }
             .padding(16)
@@ -1270,11 +1272,14 @@ public struct MacBarcodeStudioSheet: View {
                     }
 
                     Button {
-                        isWiFiPasswordRevealed.toggle()
+                        withAnimation(CurioSymbolMicroMotion.revealSpring) {
+                            isWiFiPasswordRevealed.toggle()
+                        }
                     } label: {
                         Image(systemName: isWiFiPasswordRevealed ? "eye.slash" : "eye")
                             .font(.system(size: 12.5))
                             .foregroundStyle(.secondary)
+                            .curioEyeRevealTransition()
                     }
                     .buttonStyle(.plain)
                 }
@@ -1766,12 +1771,36 @@ public struct MacBarcodeStudioSheet: View {
 
     // MARK: - Decode, Export & Workspace Helpers
 
-    private func completeScanRecognition(payload: String, symbology: BarcodeSymbologyKind) {
-        withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
+    private func cancelCurrentMacScan() {
+        let shouldResumeCamera = wasLiveCameraScanning
+        withAnimation(.spring(duration: 0.34, bounce: 0.0)) {
+            scanInputText = ""
+            scanStatusText = nil
+            capturedScanBackdrop = nil
+            wasLiveCameraScanning = false
+            didSaveCurrentScanToStudio = false
+            activeSavedScanID = nil
+            if shouldResumeCamera {
+                isLiveCameraActive = true
+            }
+        }
+    }
+
+    private func completeScanRecognition(
+        payload: String,
+        symbology: BarcodeSymbologyKind,
+        capturedImage: NSImage? = nil,
+        fromLiveCamera: Bool = false
+    ) {
+        withAnimation(.spring(duration: 0.36, bounce: 0.0)) {
             scanInputText = payload
             scannedSymbology = symbology
             generatorPayload = payload
             generatorSymbology = symbology
+            if let capturedImage {
+                capturedScanBackdrop = capturedImage
+            }
+            wasLiveCameraScanning = fromLiveCamera
             isLiveCameraActive = false
             didSaveCurrentScanToStudio = false
             activeSavedScanID = nil
@@ -1781,17 +1810,19 @@ public struct MacBarcodeStudioSheet: View {
     }
 
     private func decodeImageData(_ data: Data, sourceLabel: String) {
+        let photo = NSImage(data: data)
         let found = BarcodeEngine.detectBarcodes(in: data)
         detectedResults = found
         if let first = found.first {
             if let layout = first.pdf417Layout {
                 generationOptions.pdf417 = layout.asPDF417Options
             }
-            completeScanRecognition(payload: first.payload, symbology: first.symbology)
+            completeScanRecognition(payload: first.payload, symbology: first.symbology, capturedImage: photo, fromLiveCamera: false)
             if found.count > 1 {
                 scanStatusText = "Found \(found.count) codes in \(sourceLabel) — click More… to switch."
             }
         } else {
+            capturedScanBackdrop = nil
             scanStatusText = "No barcode found in \(sourceLabel)."
         }
     }
@@ -1899,7 +1930,7 @@ public struct MacBarcodeStudioSheet: View {
 // MARK: - 3. Live Mac AVCapture + Vision Frame Barcode Scanner
 
 private struct MacLiveBarcodeCameraView: NSViewRepresentable {
-    var onRecognized: (String, BarcodeSymbologyKind) -> Void
+    var onRecognized: (String, BarcodeSymbologyKind, NSImage?) -> Void
 
     func makeCoordinator() -> Coordinator {
         Coordinator(onRecognized: onRecognized)
@@ -1955,11 +1986,12 @@ private struct MacLiveBarcodeCameraView: NSViewRepresentable {
         private let session = AVCaptureSession()
         private let queue = DispatchQueue(label: "com.curiodb.mac.barcodescanner")
         private let consensusTracker = BarcodeMultiFrameConsensusTracker()
-        private let onRecognized: (String, BarcodeSymbologyKind) -> Void
+        private let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+        private let onRecognized: (String, BarcodeSymbologyKind, NSImage?) -> Void
         private var didDeliver = false
         private var missedFrames = 0
 
-        init(onRecognized: @escaping (String, BarcodeSymbologyKind) -> Void) {
+        init(onRecognized: @escaping (String, BarcodeSymbologyKind, NSImage?) -> Void) {
             self.onRecognized = onRecognized
         }
 
@@ -2029,11 +2061,16 @@ private struct MacLiveBarcodeCameraView: NSViewRepresentable {
             }
             guard let confirmed = consensusTracker.ingestFrameObservations(hits) else { return }
             didDeliver = true
+            let ciImage = CIImage(cvPixelBuffer: pixelBuffer)
+            let capturedNSImage: NSImage? = {
+                guard let cg = ciContext.createCGImage(ciImage, from: ciImage.extent) else { return nil }
+                return NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
+            }()
             session.stopRunning()
             let recognizedPayload = confirmed.payload
             let recognizedSymbology = confirmed.symbology
             Task { @MainActor in
-                self.onRecognized(recognizedPayload, recognizedSymbology)
+                self.onRecognized(recognizedPayload, recognizedSymbology, capturedNSImage)
             }
         }
     }

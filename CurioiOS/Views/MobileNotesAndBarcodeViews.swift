@@ -490,11 +490,13 @@ struct PadSidebarNotesSectionView: View {
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                 Spacer(minLength: 6)
-                if container.isLocked && !store.coreStore.isCollectionUnlocked(container) {
-                    Image(systemName: "lock.fill")
+                let notebookUnlocked = store.coreStore.isCollectionUnlocked(container)
+                if container.isLocked {
+                    CurioVaultPadlockIcon(isUnlocked: notebookUnlocked, failedAttemptCount: store.passphraseFailureRevision)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
-                } else if count > 0 {
+                }
+                if (!container.isLocked || notebookUnlocked) && count > 0 {
                     Text("\(count)")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -1249,6 +1251,11 @@ public struct MobileNoteCanvasDetailView: View {
                         launcherCircle
                             .glassEffect(.regular.interactive(), in: Circle())
                             .glassEffectID("noteToolsLauncher", in: noteToolsGlassNamespace)
+                            .curioTutorialGradientOutline(
+                                store.activeTutorialDestination == .notesPreview,
+                                shape: .circle,
+                                insetPadding: 1
+                            )
                     }
                 }
             } else {
@@ -1270,6 +1277,11 @@ public struct MobileNoteCanvasDetailView: View {
                         .background(.ultraThinMaterial, in: Circle())
                         .overlay(Circle().strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.75))
                         .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
+                        .curioTutorialGradientOutline(
+                            store.activeTutorialDestination == .notesPreview,
+                            shape: .circle,
+                            insetPadding: 1
+                        )
                 }
             }
         }
@@ -1551,15 +1563,23 @@ public struct MobileNoteCanvasDetailView: View {
                     Spacer()
                     Button {
                         UIPasteboard.general.string = cur
-                        copiedCodeBlockID = block.id
+                        CurioSymbolMicroMotion.fireLightImpact()
+                        withAnimation(CurioSymbolMicroMotion.quickSpring) {
+                            copiedCodeBlockID = block.id
+                        }
                         Task { @MainActor in
                             try? await Task.sleep(nanoseconds: 1_200_000_000)
-                            if copiedCodeBlockID == block.id { copiedCodeBlockID = nil }
+                            if copiedCodeBlockID == block.id {
+                                withAnimation(.easeOut(duration: 0.2)) {
+                                    copiedCodeBlockID = nil
+                                }
+                            }
                         }
                     } label: {
                         Label(isCopied ? "Copied" : "Copy", systemImage: isCopied ? "checkmark" : "doc.on.doc")
                             .font(.caption2.weight(.medium))
-                            .foregroundStyle(isCopied ? Color(hex: "#34C759") : .secondary)
+                            .foregroundStyle(isCopied ? CurioSymbolMicroMotion.confirmGreen : .secondary)
+                            .curioCopyCheckmarkTransition()
                     }
                     .buttonStyle(.plain)
                     Button { removeCanvasBlock(block.id) } label: {
@@ -2006,22 +2026,32 @@ public struct MobileBarcodeFieldEditorCard: View {
 struct CurioFullBleedLiveBarcodeCameraView: UIViewRepresentable {
     let symbologies: [VNBarcodeSymbology]
     let isPaused: Bool
-    var onRecognized: (String, BarcodeSymbologyKind) -> Void
+    var onRecognized: (String, BarcodeSymbologyKind) -> Void = { _, _ in }
+    var onRecognizedWithFrame: ((String, BarcodeSymbologyKind, UIImage?) -> Void)? = nil
 
     static let allStudioSymbologies: [VNBarcodeSymbology] = BarcodeVisionDetector.allSupportedSymbologies
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(symbologies: symbologies, onRecognized: onRecognized)
+        Coordinator(
+            symbologies: symbologies,
+            onRecognized: onRecognized,
+            onRecognizedWithFrame: onRecognizedWithFrame
+        )
     }
 
     func makeUIView(context: Context) -> CameraPreviewHostView {
         let view = CameraPreviewHostView()
-        context.coordinator.attach(to: view, initiallyPaused: isPaused)
+        let coordinator = context.coordinator
+        view.onRotationAngleChanged = { angle in
+            coordinator.updateRotationAngle(angle)
+        }
+        coordinator.attach(to: view, initiallyPaused: isPaused)
         return view
     }
 
     func updateUIView(_ uiView: CameraPreviewHostView, context: Context) {
         context.coordinator.onRecognized = onRecognized
+        context.coordinator.onRecognizedWithFrame = onRecognizedWithFrame
         context.coordinator.setPaused(isPaused)
     }
 
@@ -2040,6 +2070,7 @@ struct CurioFullBleedLiveBarcodeCameraView: UIViewRepresentable {
 
         private var rotationCoordinator: AVCaptureDevice.RotationCoordinator?
         private var rotationObservation: NSKeyValueObservation?
+        var onRotationAngleChanged: ((CGFloat) -> Void)?
 
         override init(frame: CGRect) {
             super.init(frame: frame)
@@ -2075,11 +2106,13 @@ struct CurioFullBleedLiveBarcodeCameraView: UIViewRepresentable {
                 let angle = coordinator.videoRotationAngleForHorizonLevelPreview
                 if connection.isVideoRotationAngleSupported(angle) {
                     connection.videoRotationAngle = angle
+                    onRotationAngleChanged?(angle)
                 }
                 return
             }
             if connection.isVideoRotationAngleSupported(90) {
                 connection.videoRotationAngle = 90
+                onRotationAngleChanged?(90)
             }
         }
     }
@@ -2090,15 +2123,55 @@ struct CurioFullBleedLiveBarcodeCameraView: UIViewRepresentable {
         private let stateLock = NSLock()
         private let symbologies: [VNBarcodeSymbology]
         private let consensusTracker = BarcodeMultiFrameConsensusTracker()
+        private let ciContext = CIContext(options: [.useSoftwareRenderer: false])
         private var paused: Bool = false
         private var deliveredForCycle: Bool = false
         private var lastFrameInspectionTime: CFAbsoluteTime = 0
         private var consecutiveMissedFrames: Int = 0
+        private var currentRotationAngle: CGFloat = 90
         var onRecognized: (String, BarcodeSymbologyKind) -> Void
+        var onRecognizedWithFrame: ((String, BarcodeSymbologyKind, UIImage?) -> Void)?
 
-        init(symbologies: [VNBarcodeSymbology], onRecognized: @escaping (String, BarcodeSymbologyKind) -> Void) {
+        init(
+            symbologies: [VNBarcodeSymbology],
+            onRecognized: @escaping (String, BarcodeSymbologyKind) -> Void,
+            onRecognizedWithFrame: ((String, BarcodeSymbologyKind, UIImage?) -> Void)? = nil
+        ) {
             self.symbologies = symbologies
             self.onRecognized = onRecognized
+            self.onRecognizedWithFrame = onRecognizedWithFrame
+        }
+
+        func updateRotationAngle(_ angle: CGFloat) {
+            stateLock.lock()
+            currentRotationAngle = angle
+            stateLock.unlock()
+        }
+
+        private func captureBackdropImage(from pixelBuffer: CVPixelBuffer, rotationAngle: CGFloat) -> UIImage? {
+            var ciImage = CIImage(cvPixelBuffer: pixelBuffer)
+            let normalizedDeg = ((Int(rotationAngle.rounded()) % 360) + 360) % 360
+            switch normalizedDeg {
+            case 90:
+                ciImage = ciImage.oriented(.right)
+            case 180:
+                ciImage = ciImage.oriented(.down)
+            case 270:
+                ciImage = ciImage.oriented(.left)
+            default:
+                break
+            }
+            let extent = ciImage.extent
+            guard extent.width > 1, extent.height > 1 else { return nil }
+            let maxSide = max(extent.width, extent.height)
+            if maxSide > 840 {
+                let scale = 840.0 / maxSide
+                ciImage = ciImage.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+            }
+            guard let cgImage = ciContext.createCGImage(ciImage, from: ciImage.extent) else {
+                return nil
+            }
+            return UIImage(cgImage: cgImage)
         }
 
         @MainActor
@@ -2269,13 +2342,25 @@ struct CurioFullBleedLiveBarcodeCameraView: UIViewRepresentable {
                 return
             }
             deliveredForCycle = true
+            paused = true
             consecutiveMissedFrames = 0
+            let rotAngle = currentRotationAngle
             stateLock.unlock()
+
+            let capturedFrame = captureBackdropImage(from: pixelBuffer, rotationAngle: rotAngle)
+            if session.isRunning {
+                session.stopRunning()
+            }
 
             let recognizedPayload = confirmed.payload
             let recognizedSymbology = confirmed.symbology
             Task { @MainActor [weak self] in
-                self?.onRecognized(recognizedPayload, recognizedSymbology)
+                guard let self else { return }
+                if let onRecognizedWithFrame = self.onRecognizedWithFrame {
+                    onRecognizedWithFrame(recognizedPayload, recognizedSymbology, capturedFrame)
+                } else {
+                    self.onRecognized(recognizedPayload, recognizedSymbology)
+                }
             }
         }
     }

@@ -222,8 +222,12 @@ public struct LinkedDevicesSyncView: View {
                     }
                 } label: {
                     HStack(spacing: 12) {
-                        CurioMobileBadgeIcon(systemName: "arrow.triangle.2.circlepath", colorHex: "#007AFF")
-                        Text(isSyncingNow ? "Syncing…" : "Sync Now")
+                        CurioMobileBadgeIcon(
+                            systemName: "arrow.triangle.2.circlepath",
+                            colorHex: "#007AFF",
+                            isRotating: isSyncingNow || store.isSynchronizingInFlight
+                        )
+                        Text((isSyncingNow || store.isSynchronizingInFlight) ? "Syncing…" : "Sync Now")
                             .foregroundStyle(peers.isEmpty ? .secondary : .primary)
                         Spacer()
                         if isSyncingNow {
@@ -1072,7 +1076,7 @@ public struct MobileSettingsView: View {
                         PrivacyAndSecuritySettingsPage(store: store)
                     } label: {
                         settingsRootRow(
-                            icon: "lock.shield.fill",
+                            icon: CurioPrivacyPolicy.shared.isOfflineModeEnabled ? "lock.shield.fill" : "wifi",
                             hex: "#007AFF",
                             title: "Privacy & Security",
                             value: CurioPrivacyPolicy.shared.isOfflineModeEnabled ? "Offline" : nil

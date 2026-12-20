@@ -121,6 +121,7 @@ public struct CurioGlobalSearchPill: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.displayScale) private var displayScale
     @State private var internalFocused: Bool = false
     @State private var isCompactSearchHovered: Bool = false
     @State private var isScopeHovered: Bool = false
@@ -388,6 +389,11 @@ public struct CurioGlobalSearchPill: View {
             )
             .frame(height: 20)
             .opacity(fieldAlpha)
+            .curioSynchronizeRetinaMaskScale(
+                isActive: true,
+                token: Int((spec.ideal * 2).rounded()),
+                displayScale: displayScale
+            )
             .mask(alignment: .leading) {
                 LinearGradient(
                     stops: [

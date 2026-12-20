@@ -607,9 +607,12 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
                     if case .boolean(let b) = doc.values[f.id] { return b }
                     return false
                 }()
-                Image(systemName: checked ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(checked ? Color.blue : Color.secondary.opacity(0.45))
+                CurioAnimatedCheckboxGlyph(
+                    isChecked: checked,
+                    font: .system(size: 14, weight: .medium),
+                    checkedColor: .blue,
+                    uncheckedColor: Color.secondary.opacity(0.45)
+                )
             } else if f.kind == .select {
                 let text = store.displayString(for: f, on: doc, context: ctx)
                 if !text.isEmpty {

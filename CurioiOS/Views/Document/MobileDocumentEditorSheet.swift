@@ -1298,10 +1298,13 @@ public struct MobileDocumentEditorSheet: View {
                         .accessibilityLabel(field.name)
                 }
                 Button {
-                    if isRevealed {
-                        revealedSecretFieldIDs.remove(field.id)
-                    } else {
-                        revealedSecretFieldIDs.insert(field.id)
+                    CurioSymbolMicroMotion.fireLightImpact()
+                    withAnimation(CurioSymbolMicroMotion.revealSpring) {
+                        if isRevealed {
+                            _ = revealedSecretFieldIDs.remove(field.id)
+                        } else {
+                            _ = revealedSecretFieldIDs.insert(field.id)
+                        }
                     }
                 } label: {
                     Image(systemName: isRevealed ? "eye.slash" : "eye")

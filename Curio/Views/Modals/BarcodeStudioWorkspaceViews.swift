@@ -67,7 +67,9 @@ struct MacBarcodeNotesEditorView: View {
                         symbology: symbology,
                         qrCorrectionLevel: qrCorrection,
                         displaySize: .compact,
-                        showsActionRow: true
+                        showsActionRow: true,
+                        containerCornerRadius: 16,
+                        containerPadding: 8
                     )
                 }
 
@@ -989,6 +991,7 @@ struct MacBarcodeParsedDetailsContentView: View {
     @State private var catalogMatch: CatalogSearchItem?
     @State private var isLookingUpCatalog: Bool = false
     @State private var catalogLookupAttemptedOnline: Bool = false
+    @State private var didCopyAllFields: Bool = false
 
     private var parsed: ParsedBarcodeDocument {
         BarcodePayloadParser.parse(payload, symbology: symbology)
@@ -1149,10 +1152,20 @@ struct MacBarcodeParsedDetailsContentView: View {
                     CurioFormDivider()
                     Button {
                         CurioBarcodeClipboardHelper.copyText(doc.formattedKeyValueText())
+                        withAnimation(CurioSymbolMicroMotion.quickSpring) {
+                            didCopyAllFields = true
+                        }
                         onStatusMessage?("Copied all parsed fields.")
-                        onCompletedDismiss?()
+                        Task { @MainActor in
+                            try? await Task.sleep(nanoseconds: 550_000_000)
+                            onCompletedDismiss?()
+                        }
                     } label: {
-                        actionRowLabel(title: "Copy All Parsed Fields", icon: "doc.on.doc")
+                        actionRowLabel(
+                            title: didCopyAllFields ? "Copied All Parsed Fields" : "Copy All Parsed Fields",
+                            icon: didCopyAllFields ? "checkmark" : "doc.on.doc",
+                            isConfirmed: didCopyAllFields
+                        )
                     }
                     .curioInteractiveRowStyle()
                 }
@@ -1169,15 +1182,16 @@ struct MacBarcodeParsedDetailsContentView: View {
         }
     }
 
-    private func actionRowLabel(title: String, icon: String) -> some View {
+    private func actionRowLabel(title: String, icon: String, isConfirmed: Bool = false) -> some View {
         HStack(spacing: 10) {
             Image(systemName: icon)
                 .font(.system(size: 13.5, weight: .medium))
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(isConfirmed ? CurioSymbolMicroMotion.confirmGreen : Color.accentColor)
+                .curioCopyCheckmarkTransition()
                 .frame(width: 20)
             Text(title)
                 .font(.system(size: 13.5))
-                .foregroundStyle(.primary)
+                .foregroundStyle(isConfirmed ? CurioSymbolMicroMotion.confirmGreen : .primary)
             Spacer()
         }
         .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
@@ -1231,15 +1245,18 @@ struct MacBarcodeParsedDetailsContentView: View {
 
             if field.isSensitive {
                 Button {
-                    if revealedFieldIDs.contains(field.id) {
-                        revealedFieldIDs.remove(field.id)
-                    } else {
-                        revealedFieldIDs.insert(field.id)
+                    withAnimation(CurioSymbolMicroMotion.revealSpring) {
+                        if revealedFieldIDs.contains(field.id) {
+                            _ = revealedFieldIDs.remove(field.id)
+                        } else {
+                            _ = revealedFieldIDs.insert(field.id)
+                        }
                     }
                 } label: {
                     Image(systemName: isRevealed ? "eye.slash" : "eye")
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
+                        .curioEyeRevealTransition()
                         .frame(width: 22, height: 22)
                 }
                 .buttonStyle(.plain)
@@ -1271,7 +1288,9 @@ struct MacBarcodeParsedDetailsContentView: View {
         let resolvedSym = symbology == .auto ? BarcodeEngine.inferSymbology(for: payload) : symbology
         let embedToken = CurioNoteMarkdownEngine.makeBarcodeEmbedToken(payload: payload, symbology: resolvedSym)
         let noteTitle = catalogMatch?.title ?? doc.title
-        let body = "# \(noteTitle)\n\n\(embedToken)\n\n\(formattedMarkdownWithCatalog(doc))"
+        let body = doc.kind == .aamvaDriverLicense
+            ? "\(noteTitle)\n\n\(embedToken)\n\n\(formattedMarkdownWithCatalog(doc))"
+            : "# \(noteTitle)\n\n\(embedToken)\n\n\(formattedMarkdownWithCatalog(doc))"
         if let quick = try? store.coreStore.ensureQuickNotesInitialized(seedStarterNoteIfFirstTime: false, scheduleSync: false),
            (try? store.coreStore.createNote(in: quick.id, title: noteTitle, bodyMarkdown: body)) != nil {
             onStatusMessage?("Saved parsed note to Quick Notes.")

@@ -159,6 +159,8 @@ public struct ParsedBarcodeDocument: Hashable, Sendable {
     public let sections: [ParsedBarcodeSection]
     public let isbn13ForCatalogLookup: String?
     public let retailCodeForCatalogLookup: String?
+    public let inferredPersonName: String?
+    public let inferredAddress: String?
 
     public init(
         kind: ParsedBarcodeStandardKind,
@@ -166,7 +168,9 @@ public struct ParsedBarcodeDocument: Hashable, Sendable {
         subtitle: String,
         sections: [ParsedBarcodeSection],
         isbn13ForCatalogLookup: String? = nil,
-        retailCodeForCatalogLookup: String? = nil
+        retailCodeForCatalogLookup: String? = nil,
+        inferredPersonName: String? = nil,
+        inferredAddress: String? = nil
     ) {
         self.kind = kind
         self.title = title
@@ -174,6 +178,8 @@ public struct ParsedBarcodeDocument: Hashable, Sendable {
         self.sections = sections.filter { !$0.fields.isEmpty }
         self.isbn13ForCatalogLookup = isbn13ForCatalogLookup
         self.retailCodeForCatalogLookup = retailCodeForCatalogLookup
+        self.inferredPersonName = inferredPersonName
+        self.inferredAddress = inferredAddress
     }
 
     public var allFields: [ParsedBarcodeField] {
@@ -190,6 +196,13 @@ public struct ParsedBarcodeDocument: Hashable, Sendable {
 
     public func formattedMarkdown(includeHeading: Bool = true, redactSecrets: Bool = false) -> String {
         guard !sections.isEmpty else { return "" }
+        if kind == .aamvaDriverLicense {
+            return allFields.map { field in
+                let shown = (redactSecrets && field.isSensitive) ? "••••••••" : field.value
+                return "\(field.label): \(shown)"
+            }
+            .joined(separator: "\n")
+        }
         var lines: [String] = []
         if includeHeading {
             lines.append("### \(kind.displayName)")
@@ -207,6 +220,13 @@ public struct ParsedBarcodeDocument: Hashable, Sendable {
     }
 
     public func formattedKeyValueText(redactSecrets: Bool = false) -> String {
+        if kind == .aamvaDriverLicense {
+            return allFields.map { field in
+                let shown = (redactSecrets && field.isSensitive) ? "••••••••" : field.value
+                return "\(field.label): \(shown)"
+            }
+            .joined(separator: "\n")
+        }
         var lines: [String] = ["\(kind.displayName) — \(title)"]
         for section in sections {
             if sections.count > 1 {
@@ -1480,6 +1500,9 @@ extension CurioVaultSessionStore {
             if let catTitle = catalogItem?.title.trimmingCharacters(in: .whitespacesAndNewlines), !catTitle.isEmpty {
                 return catTitle
             }
+            if let inferredPerson = parsed.inferredPersonName?.trimmingCharacters(in: .whitespacesAndNewlines), !inferredPerson.isEmpty {
+                return inferredPerson
+            }
             if let person = parsed.allFields.first(where: { $0.role == .personName })?.value, !person.isEmpty {
                 return person
             }
@@ -1493,7 +1516,7 @@ extension CurioVaultSessionStore {
             initialValues[titleField.id] = .text(bestTitle)
         }
 
-        let addressVal = parsed.allFields.first(where: { $0.role == .address })?.value
+        let addressVal = parsed.inferredAddress ?? parsed.allFields.first(where: { $0.role == .address })?.value
         let urlVal = parsed.allFields.first(where: { $0.role == .url })?.value ?? catalogItem?.externalURL
         let emailVal = parsed.allFields.first(where: { $0.role == .email })?.value
         let phoneVal = parsed.allFields.first(where: { $0.role == .phone })?.value

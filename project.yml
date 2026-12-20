@@ -143,6 +143,7 @@ targets:
         excludes:
           - "**/*.entitlements"
       - path: Curio/DesignSystem/CurioSharedUI.swift
+      - path: Curio/DesignSystem/CurioSymbolMicroAnimations.swift
       - path: Curio/DesignSystem/CurioAddressMapUI.swift
       - path: Curio/DesignSystem/CurioBarcodeSharedUI.swift
       - path: Curio/Store/CurioProStore.swift

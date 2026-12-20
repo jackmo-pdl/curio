@@ -811,6 +811,22 @@ public struct DocumentDetailColumnView: View {
                         Spacer()
 
                         Button {
+                            CurioMotion.performStateChange(reduceMotion: reduceMotion) {
+                                store.toggleFavorite(docID: doc.id)
+                            }
+                        } label: {
+                            Image(systemName: doc.isFavorite ? "pin.fill" : "pin")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(doc.isFavorite ? Color(hex: "#FF9500") : Color.secondary.opacity(0.75))
+                                .curioPinSymbolEffects(isPinned: doc.isFavorite)
+                                .frame(width: 24, height: 24)
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(doc.isFavorite ? "Unpin" : "Pin")
+                        .accessibilityLabel(doc.isFavorite ? "Unpin" : "Pin")
+
+                        Button {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(doc.shortID, forType: .string)
                             CurioMotion.performStateChange(reduceMotion: reduceMotion) {
@@ -830,7 +846,7 @@ public struct DocumentDetailColumnView: View {
                                 Image(systemName: copiedShortIDFeedback ? "checkmark" : "doc.on.doc")
                                     .font(.system(size: 11, weight: .medium))
                                     .foregroundStyle(copiedShortIDFeedback ? Color(hex: "#10B981") : (isShortIDHovered ? Color.secondary : Color.secondary.opacity(0.65)))
-                                    .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+                                    .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace.downUp))
                             }
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2.5)
@@ -1509,11 +1525,18 @@ public struct DocumentDetailColumnView: View {
                 return false
             }()
             Button {
-                store.updateDocumentValue(docID: doc.id, fieldID: field.id, value: .boolean(!checked))
+                CurioMotion.performStateChange(reduceMotion: reduceMotion) {
+                    store.updateDocumentValue(docID: doc.id, fieldID: field.id, value: .boolean(!checked))
+                }
             } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: checked ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(checked ? Color.accentColor : Color.secondary)
+                    CurioAnimatedCheckboxGlyph(
+                        isChecked: checked,
+                        font: .system(size: 14.5, weight: .medium),
+                        checkedColor: .accentColor,
+                        uncheckedColor: .secondary,
+                        playsSensoryFeedback: true
+                    )
                     Text(checked ? "Yes" : "No")
                         .font(.system(size: 14.5, weight: .semibold))
                         .foregroundStyle(.primary)
@@ -1670,41 +1693,24 @@ public struct DocumentDetailColumnView: View {
 
         case .secret:
             if case .secret(let env) = rawVal {
-                HStack(spacing: 10) {
-                    if let clear = revealedSecrets[field.id] {
-                        Text(clear)
-                            .font(.system(size: 14, weight: .semibold, design: .monospaced))
-                            .textSelection(.enabled)
-                    } else {
-                        Text("••••••••••••")
-                            .font(.system(size: 14.5, weight: .semibold))
-                            .foregroundStyle(.primary)
-                    }
-                    Spacer()
-                    let isSecretRevealed = (revealedSecrets[field.id] != nil)
-                    Button {
-                        toggleRevealSecret(field: field, doc: doc, envelope: env)
-                    } label: {
-                        Image(systemName: isSecretRevealed ? "eye.slash" : "eye")
-                            .font(.system(size: 12.5, weight: .semibold))
-                    }
-                    .curioPillButton(compact: true)
-                    .help(isSecretRevealed ? "Hide" : "Reveal")
-                    .accessibilityLabel(isSecretRevealed ? "Hide \(field.name)" : "Reveal \(field.name)")
-
-                    if let clear = revealedSecrets[field.id] {
-                        Button {
-                            ConcealedClipboard.copySecret(clear)
-                            store.alertBannerMessage = "Copied password (concealed & clears in 30s)."
-                        } label: {
-                            Image(systemName: "doc.on.doc")
-                                .font(.system(size: 12, weight: .semibold))
+                CurioAnimatedSecretValueRow(
+                    revealedText: revealedSecrets[field.id],
+                    fieldName: field.name,
+                    plainFont: .system(size: 14, weight: .semibold, design: .monospaced),
+                    redactedFont: .system(size: 14.5, weight: .semibold),
+                    iconFont: .system(size: 12.5, weight: .semibold),
+                    usesCompactPillControls: true,
+                    expandsSpacerBetweenValueAndControls: true,
+                    onToggleReveal: {
+                        withAnimation(CurioSymbolMicroMotion.revealSpring) {
+                            toggleRevealSecret(field: field, doc: doc, envelope: env)
                         }
-                        .curioPillButton(compact: true)
-                        .help("Copy")
-                        .accessibilityLabel("Copy \(field.name)")
+                    },
+                    onCopyPlaintext: { clear in
+                        ConcealedClipboard.copySecret(clear)
+                        store.alertBannerMessage = "Copied password (concealed & clears in 30s)."
                     }
-                }
+                )
             } else {
                 Text("—")
                     .font(.system(size: 14.5, weight: .medium))
@@ -2068,40 +2074,24 @@ public struct DocumentDetailColumnView: View {
             case .secret:
                 if case .secret(let env) = value {
                     let secretKey = "\(field.id.uuidString):\(slotIndex)"
-                    HStack(spacing: 8) {
-                        if let clear = revealedGroupItemSecrets[secretKey] {
-                            Text(clear)
-                                .font(.system(size: 13.5, weight: .semibold, design: .monospaced))
-                                .textSelection(.enabled)
-                        } else {
-                            Text("••••••••••••")
-                                .font(.system(size: 13.5, weight: .semibold))
-                        }
-                        Spacer()
-                        let isGroupSecretRevealed = (revealedGroupItemSecrets[secretKey] != nil)
-                        Button {
-                            toggleRevealGroupSecret(key: secretKey, field: field, doc: doc, envelope: env)
-                        } label: {
-                            Image(systemName: isGroupSecretRevealed ? "eye.slash" : "eye")
-                                .font(.system(size: 12, weight: .semibold))
-                        }
-                        .curioPillButton(compact: true)
-                        .help(isGroupSecretRevealed ? "Hide" : "Reveal")
-                        .accessibilityLabel(isGroupSecretRevealed ? "Hide" : "Reveal")
-
-                        if let clear = revealedGroupItemSecrets[secretKey] {
-                            Button {
-                                ConcealedClipboard.copySecret(clear)
-                                store.alertBannerMessage = "Copied password (concealed & clears in 30s)."
-                            } label: {
-                                Image(systemName: "doc.on.doc")
-                                    .font(.system(size: 11.5, weight: .semibold))
+                    CurioAnimatedSecretValueRow(
+                        revealedText: revealedGroupItemSecrets[secretKey],
+                        fieldName: field.name,
+                        plainFont: .system(size: 13.5, weight: .semibold, design: .monospaced),
+                        redactedFont: .system(size: 13.5, weight: .semibold),
+                        iconFont: .system(size: 12, weight: .semibold),
+                        usesCompactPillControls: true,
+                        expandsSpacerBetweenValueAndControls: true,
+                        onToggleReveal: {
+                            withAnimation(CurioSymbolMicroMotion.revealSpring) {
+                                toggleRevealGroupSecret(key: secretKey, field: field, doc: doc, envelope: env)
                             }
-                            .curioPillButton(compact: true)
-                            .help("Copy")
-                            .accessibilityLabel("Copy")
+                        },
+                        onCopyPlaintext: { clear in
+                            ConcealedClipboard.copySecret(clear)
+                            store.alertBannerMessage = "Copied password (concealed & clears in 30s)."
                         }
-                    }
+                    )
                 } else {
                     Text("—").font(.system(size: 13.5)).foregroundStyle(.tertiary)
                 }
@@ -2158,8 +2148,12 @@ public struct DocumentDetailColumnView: View {
                     return false
                 }()
                 HStack(spacing: 5) {
-                    Image(systemName: checked ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(checked ? Color.accentColor : Color.secondary)
+                    CurioAnimatedCheckboxGlyph(
+                        isChecked: checked,
+                        font: .system(size: 13.5, weight: .medium),
+                        checkedColor: .accentColor,
+                        uncheckedColor: .secondary
+                    )
                     Text(checked ? "Yes" : "No")
                         .font(.system(size: 13.5, weight: .semibold))
                 }

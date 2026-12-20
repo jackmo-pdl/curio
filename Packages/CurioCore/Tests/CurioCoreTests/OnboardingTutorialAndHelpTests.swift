@@ -142,6 +142,13 @@ struct OnboardingTutorialAndHelpTests {
             #expect(!steps[idx].destination.focusTargetLabel.isEmpty)
         }
 
+        // Slide 4 (Views & Charts) places callout at bottom / bottomTrailing so top table headers & content remain unobstructed.
+        let slide4 = steps[3]
+        #expect(slide4.stepNumber == 4)
+        #expect(slide4.destination == .viewsAndCharts)
+        #expect(slide4.destination.compactCalloutZone == .bottom)
+        #expect(slide4.destination.wideCalloutZone == .bottomTrailing)
+
         // Slide 5 (Barcode Studio) places compact callout at .top pointing .bottom and wide callout at .topLeading pointing .trailing
         // so Share & Send and Save Barcode at the bottom of Barcode Studio are never covered or stuck to the card.
         let slide5 = steps[4]

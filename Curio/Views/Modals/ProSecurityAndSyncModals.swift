@@ -365,6 +365,7 @@ public struct VaultPassphraseUnlockSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var secretInput: String = ""
     @State private var errorMessage: String?
+    @State private var failedAttemptCount: Int = 0
 
     public init(store: WorkspaceStore) {
         self.store = store
@@ -374,6 +375,7 @@ public struct VaultPassphraseUnlockSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 12) {
                 CurioSettingsBadgeIcon(systemName: "lock.shield.fill", colorHex: "#007AFF")
+                    .curioLockSymbolEffects(failedAttemptCount: failedAttemptCount)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Unlock Protected Collection")
                         .font(.system(size: 15, weight: .semibold))
@@ -443,6 +445,7 @@ public struct VaultPassphraseUnlockSheet: View {
             errorMessage = nil
             dismiss()
         } catch {
+            failedAttemptCount &+= 1
             errorMessage = error.localizedDescription
         }
     }
@@ -853,7 +856,9 @@ struct MacFirstTimeDecryptionKeySheet: View {
             HStack(spacing: 10) {
                 Button {
                     ConcealedClipboard.copySecret(decryptionKey)
-                    didCopyKey = true
+                    withAnimation(CurioSymbolMicroMotion.quickSpring) {
+                        didCopyKey = true
+                    }
                     hasConfirmedSaved = true
                     saveErrorMessage = nil
                 } label: {
@@ -861,6 +866,7 @@ struct MacFirstTimeDecryptionKeySheet: View {
                         didCopyKey ? "Copied Decryption Key" : "Copy Decryption Key",
                         systemImage: didCopyKey ? "checkmark" : "doc.on.doc"
                     )
+                    .curioCopyCheckmarkTransition()
                     .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
@@ -1459,15 +1465,23 @@ public struct LinkedDevicesSyncSheet: View {
                     CurioFormDivider()
 
                     CurioFormControlRow("Sync Now", trailingInset: CurioFormMetrics.rowTrailingPadding) {
-                        Button(isSyncingNow ? "Syncing…" : "Sync Now") {
+                        let syncActive = isSyncingNow || store.isRunningSyncNow
+                        Button {
                             isSyncingNow = true
                             Task {
                                 await store.synchronizeLinkedDevicesNow()
                                 isSyncingNow = false
                             }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "arrow.triangle.2.circlepath")
+                                    .font(.system(size: 11.5, weight: .semibold))
+                                    .curioActiveSyncRotation(isActive: syncActive)
+                                Text(syncActive ? "Syncing…" : "Sync Now")
+                            }
                         }
                         .curioPillButton(prominent: true)
-                        .disabled(isSyncingNow || peers.isEmpty)
+                        .disabled(syncActive || peers.isEmpty)
                     }
                 }
 

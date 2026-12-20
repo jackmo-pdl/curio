@@ -69,6 +69,7 @@ public struct CurioFormToggleRow: View {
     public var helpExample: String?
     @Environment(\.curioStaticSnapshotMode) private var staticSnapshotMode
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(
         _ title: String,
@@ -98,6 +99,7 @@ public struct CurioFormToggleRow: View {
                 Image(systemName: iconName)
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(iconColor ?? Color.accentColor)
+                    .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                     .frame(width: 20)
             }
 
@@ -597,6 +599,7 @@ public struct CurioSettingsBadgeIcon: View {
         Image(systemName: systemName)
             .font(.system(size: 16, weight: .medium))
             .foregroundStyle(Color(hex: colorHex))
+            .curioSymbolReplaceTransition()
             .frame(width: 24, height: 24)
             .accessibilityHidden(true)
     }

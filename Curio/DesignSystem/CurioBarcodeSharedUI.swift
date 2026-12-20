@@ -158,10 +158,24 @@ public struct CurioBarcodePreviewCard: View {
     public var generationOptions: BarcodeGenerationOptions?
     public var displaySize: BarcodeDisplaySize
     public var showsActionRow: Bool
+    public var containerCornerRadius: CGFloat
+    public var containerPadding: CGFloat
+    public var rendersOuterCardChrome: Bool
     public var onOpenInStudio: (() -> Void)?
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var copiedNotice: String?
+    @State private var didCopyImageAction: Bool = false
+    @State private var didCopyCodeAction: Bool = false
+
+    public static var defaultContainerCornerRadius: CGFloat {
+        #if canImport(UIKit)
+        return 26
+        #else
+        return 18
+        #endif
+    }
 
     public init(
         payload: String,
@@ -170,6 +184,9 @@ public struct CurioBarcodePreviewCard: View {
         generationOptions: BarcodeGenerationOptions? = nil,
         displaySize: BarcodeDisplaySize = .standard,
         showsActionRow: Bool = true,
+        containerCornerRadius: CGFloat = Self.defaultContainerCornerRadius,
+        containerPadding: CGFloat = 12,
+        rendersOuterCardChrome: Bool = true,
         onOpenInStudio: (() -> Void)? = nil
     ) {
         self.payload = payload
@@ -178,7 +195,15 @@ public struct CurioBarcodePreviewCard: View {
         self.generationOptions = generationOptions
         self.displaySize = displaySize
         self.showsActionRow = showsActionRow
+        self.containerCornerRadius = containerCornerRadius
+        self.containerPadding = containerPadding
+        self.rendersOuterCardChrome = rendersOuterCardChrome
         self.onOpenInStudio = onOpenInStudio
+    }
+
+    /// Concentric inner radius (`r_inner = max(8, r_outer - inset)`) so barcode image corners track the enclosing section container proportionally.
+    private var concentricImageCornerRadius: CGFloat {
+        max(8, containerCornerRadius - containerPadding)
     }
 
     private var effectiveOptions: BarcodeGenerationOptions {
@@ -225,8 +250,13 @@ public struct CurioBarcodePreviewCard: View {
                         .padding(.vertical, 12)
                         .frame(maxWidth: .infinity)
                         .background(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            RoundedRectangle(cornerRadius: concentricImageCornerRadius, style: .continuous)
                                 .fill(Color.white)
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: concentricImageCornerRadius, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: concentricImageCornerRadius, style: .continuous)
+                                .strokeBorder(Color.black.opacity(0.06), lineWidth: 0.75)
                         )
                         .accessibilityLabel("\(CurioBarcodeFriendlyCopy.friendlyTitle(for: diag.resolvedSymbology)) for \(diag.normalizedPayload)")
 
@@ -254,8 +284,8 @@ public struct CurioBarcodePreviewCard: View {
                         }
                     }
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 14)
+                .padding(.horizontal, containerPadding)
+                .padding(.vertical, containerPadding)
             } else if trimmed.isEmpty {
                 VStack(spacing: 6) {
                     Image(systemName: symbology.isTwoDimensional ? "qrcode" : "barcode")
@@ -288,19 +318,29 @@ public struct CurioBarcodePreviewCard: View {
 
                 HStack(spacing: 16) {
                     if diag.isValid {
-                        compactActionLink(title: "Copy Image", symbol: "photo.on.rectangle") {
+                        compactActionLink(
+                            title: didCopyImageAction ? "Copied" : "Copy Image",
+                            symbol: didCopyImageAction ? "checkmark" : "photo.on.rectangle",
+                            isConfirmed: didCopyImageAction
+                        ) {
                             CurioBarcodeClipboardHelper.copyPNG(
                                 payload: diag.normalizedPayload,
                                 symbology: diag.resolvedSymbology,
                                 qrCorrectionLevel: qrCorrectionLevel,
                                 options: effectiveOptions
                             )
+                            triggerActionConfirmation($didCopyImageAction)
                             showCopied("Copied")
                         }
                     }
 
-                    compactActionLink(title: "Copy Code", symbol: "doc.on.doc") {
+                    compactActionLink(
+                        title: didCopyCodeAction ? "Copied" : "Copy Code",
+                        symbol: didCopyCodeAction ? "checkmark" : "doc.on.doc",
+                        isConfirmed: didCopyCodeAction
+                    ) {
                         CurioBarcodeClipboardHelper.copyText(diag.normalizedPayload.isEmpty ? trimmed : diag.normalizedPayload)
+                        triggerActionConfirmation($didCopyCodeAction)
                         showCopied("Copied")
                     }
 
@@ -312,22 +352,26 @@ public struct CurioBarcodePreviewCard: View {
                         }
                     }
                 }
-                .padding(.horizontal, 14)
+                .padding(.horizontal, containerPadding)
                 .padding(.vertical, 11)
             }
         }
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(previewCardFill)
-        )
+        .background {
+            if rendersOuterCardChrome {
+                RoundedRectangle(cornerRadius: containerCornerRadius, style: .continuous)
+                    .fill(previewCardFill)
+            }
+        }
         #if canImport(AppKit)
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(
-                    colorScheme == .dark ? Color.white.opacity(0.11) : Color.black.opacity(0.075),
-                    lineWidth: 0.75
-                )
-        )
+        .overlay {
+            if rendersOuterCardChrome {
+                RoundedRectangle(cornerRadius: containerCornerRadius, style: .continuous)
+                    .strokeBorder(
+                        colorScheme == .dark ? Color.white.opacity(0.11) : Color.black.opacity(0.075),
+                        lineWidth: 0.75
+                    )
+            }
+        }
         #endif
     }
 
@@ -342,20 +386,35 @@ public struct CurioBarcodePreviewCard: View {
     private func compactActionLink(
         title: String,
         symbol: String,
+        isConfirmed: Bool = false,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Image(systemName: symbol)
                     .font(.subheadline.weight(.medium))
+                    .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace.downUp))
                 Text(title)
                     .font(.subheadline.weight(.medium))
             }
-            .foregroundStyle(Color.blue)
+            .foregroundStyle(isConfirmed ? CurioSymbolMicroMotion.confirmGreen : Color.blue)
             .padding(.vertical, 3)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+
+    private func triggerActionConfirmation(_ flag: Binding<Bool>) {
+        CurioSymbolMicroMotion.fireLightImpact()
+        withAnimation(reduceMotion ? .easeOut(duration: 0.14) : CurioSymbolMicroMotion.quickSpring) {
+            flag.wrappedValue = true
+        }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            withAnimation(.easeOut(duration: 0.2)) {
+                flag.wrappedValue = false
+            }
+        }
     }
 
     private func showCopied(_ label: String) {
@@ -427,9 +486,10 @@ public struct CurioNoteEmbeddedBarcodeCard: View {
                         .padding(.vertical, 12)
                         .frame(maxWidth: .infinity)
                         .background(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
                                 .fill(Color.white)
                         )
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
             }
 
@@ -447,19 +507,19 @@ public struct CurioNoteEmbeddedBarcodeCard: View {
                 .padding(.horizontal, 4)
             }
         }
-        .padding(12)
+        .padding(8)
         .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(colorScheme == .dark ? Color.white.opacity(0.06) : Color.primary.opacity(0.03))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .strokeBorder(
                     colorScheme == .dark ? Color.white.opacity(0.11) : Color.black.opacity(0.075),
                     lineWidth: 0.75
                 )
         )
-        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .contextMenu {
             Menu("Display in Note") {
                 ForEach(CurioNoteBarcodeDisplayMode.allCases) { mode in
@@ -605,14 +665,20 @@ public struct CurioDocumentBarcodeFieldCard: View {
                         Spacer()
                         Button {
                             CurioBarcodeClipboardHelper.copyText(codeString)
-                            didCopyData = true
+                            CurioSymbolMicroMotion.fireLightImpact()
+                            withAnimation(CurioSymbolMicroMotion.quickSpring) {
+                                didCopyData = true
+                            }
                             Task { @MainActor in
-                                try? await Task.sleep(nanoseconds: 1_300_000_000)
-                                didCopyData = false
+                                try? await Task.sleep(nanoseconds: 1_200_000_000)
+                                withAnimation(.easeOut(duration: 0.2)) {
+                                    didCopyData = false
+                                }
                             }
                         } label: {
                             Label(didCopyData ? "Copied" : "Copy", systemImage: didCopyData ? "checkmark" : "doc.on.doc")
                                 .font(.footnote.weight(.medium))
+                                .curioCopyCheckmarkTransition()
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
@@ -762,6 +828,7 @@ private struct CurioDynamicScrollFadeState: Equatable, Sendable {
 private struct CurioSmoothScrollFadeModifier: ViewModifier {
     let axes: Axis.Set
     let fadeLength: CGFloat
+    @Environment(\.displayScale) private var displayScale
     @State private var state = CurioDynamicScrollFadeState()
 
     private static func appendHermiteStops(
@@ -821,6 +888,11 @@ private struct CurioSmoothScrollFadeModifier: ViewModifier {
             } action: { _, next in
                 state = next
             }
+            .curioSynchronizeRetinaMaskScale(
+                isActive: hasV || hasH,
+                token: state,
+                displayScale: displayScale
+            )
             .mask {
                 GeometryReader { proxy in
                     if hasV && hasH {

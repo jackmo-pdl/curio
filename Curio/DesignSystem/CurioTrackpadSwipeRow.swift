@@ -598,6 +598,7 @@ public struct CurioTrackpadSwipeRow<Content: View>: View {
                             Image(systemName: isPinned ? "pin.slash.fill" : "pin.fill")
                                 .font(.system(size: 14, weight: .semibold))
                                 .foregroundStyle(.white)
+                                .curioPinSymbolEffects(isPinned: isPinned)
                                 .scaleEffect(0.75 + 0.25 * progress)
                         }
                         .frame(width: revealW, height: 36)

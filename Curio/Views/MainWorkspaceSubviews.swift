@@ -398,6 +398,7 @@ extension MainWorkspaceView {
             Image(systemName: "lock.fill")
                 .font(.system(size: 32, weight: .regular))
                 .foregroundStyle(.secondary)
+                .curioLockSymbolEffects()
             Text("\(col.name) is Encrypted")
                 .font(.system(size: 15, weight: .semibold))
             Text(
@@ -612,11 +613,13 @@ struct SidebarContainerTreeBranchView: View {
 
                         Spacer(minLength: 4)
 
-                        if col.isLocked && !store.isCollectionUnlocked(col) {
-                            Image(systemName: "lock.fill")
+                        let colUnlocked = store.isCollectionUnlocked(col)
+                        if col.isLocked {
+                            CurioVaultPadlockIcon(isUnlocked: colUnlocked)
                                 .font(.system(size: 10.5))
                                 .foregroundStyle(isSelectedAndKey ? .white.opacity(0.9) : .secondary)
-                        } else if store.sidebarSettings.showItemCounts {
+                        }
+                        if (!col.isLocked || colUnlocked) && store.sidebarSettings.showItemCounts {
                             Text("\(store.totalDocumentCount(in: col.id))")
                                 .font(.system(size: 12, weight: .regular))
                                 .foregroundStyle(isSelectedAndKey ? .white.opacity(0.9) : .secondary)
@@ -1324,11 +1327,14 @@ struct CompactUniformGalleryCardView<MenuContent: View>: View {
     private var topBadgeAndEllipsisOverlay: some View {
         HStack(alignment: .center, spacing: 5) {
             if isMultiSelectMode {
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(isSelected ? Color.accentColor : .white)
-                    .frame(width: 22, height: 22)
-                    .background(.ultraThinMaterial, in: Circle())
+                CurioAnimatedCheckboxGlyph(
+                    isChecked: isSelected,
+                    font: .system(size: 14, weight: .semibold),
+                    checkedColor: .accentColor,
+                    uncheckedColor: .white
+                )
+                .frame(width: 22, height: 22)
+                .background(.ultraThinMaterial, in: Circle())
             }
 
             Spacer(minLength: 0)
@@ -1576,6 +1582,11 @@ extension MainWorkspaceView {
     ) -> some View {
         if !store.isSearchingWorkspace {
             inlineViewModeSwitcherButton(for: col)
+                .curioTutorialGradientOutline(
+                    store.activeTutorialDestination == .viewsAndCharts,
+                    shape: .circle,
+                    insetPadding: 1
+                )
                 .fixedSize(horizontal: true, vertical: false)
                 .layoutPriority(2)
         }
@@ -1595,6 +1606,12 @@ extension MainWorkspaceView {
                 }
             }
             .background(CurioToolbarIdentifierProbe(id: "curio.toolbar.composeButton"))
+            .curioTutorialGradientOutline(
+                store.activeTutorialDestination == .documentAndFields
+                    || store.activeTutorialDestination == .notesPreview,
+                shape: .circle,
+                insetPadding: 1
+            )
             .fixedSize(horizontal: true, vertical: false)
             .layoutPriority(2)
         }
@@ -1614,6 +1631,11 @@ extension MainWorkspaceView {
             collectionMenuItems(for: col)
         }
         .background(CurioToolbarIdentifierProbe(id: "curio.toolbar.collectionActionsButton"))
+        .curioTutorialGradientOutline(
+            store.activeTutorialDestination == .viewsAndCharts,
+            shape: .capsule,
+            insetPadding: 1
+        )
         .fixedSize(horizontal: true, vertical: false)
         .layoutPriority(2)
     }

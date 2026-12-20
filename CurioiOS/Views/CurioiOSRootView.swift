@@ -184,6 +184,7 @@ public struct CurioiOSRootView: View {
             } label: {
                 Label("Sync", systemImage: "arrow.triangle.2.circlepath")
                     .environment(\.symbolVariants, .none)
+                    .curioActiveSyncRotation(isActive: store.isSynchronizingInFlight)
             }
 
             Tab(value: 3) {
@@ -618,6 +619,7 @@ struct PadWorkspaceRootView: View {
             PadFloatingSidebarModeSwitcher(
                 selectedTab: $store.selectedTab,
                 hasLinkedPeers: !peers.isEmpty,
+                isSyncing: store.isSynchronizingInFlight,
                 onSelectCollections: {
                     store.selectedTab = 0
                     if store.selectedCollectionID == nil {
@@ -698,11 +700,12 @@ struct PadWorkspaceRootView: View {
 
                 Spacer(minLength: 6)
 
-                if col.isLocked && !accessible {
-                    Image(systemName: "lock.fill")
+                if col.isLocked {
+                    CurioVaultPadlockIcon(isUnlocked: accessible, failedAttemptCount: store.passphraseFailureRevision)
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                } else {
+                }
+                if !col.isLocked || accessible {
                     Text("\(count)")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -1253,11 +1256,12 @@ struct MobileCollectionsRootView: View {
 
             Spacer(minLength: 8)
 
-            if col.isLocked && !accessible {
-                Image(systemName: "lock.fill")
+            if col.isLocked {
+                CurioVaultPadlockIcon(isUnlocked: accessible, failedAttemptCount: store.passphraseFailureRevision)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-            } else {
+            }
+            if !col.isLocked || accessible {
                 Text("\(count)")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -1441,6 +1445,7 @@ struct MobileCollectionDetailScreen: View {
                     Image(systemName: "lock.shield.fill")
                         .font(.system(size: 48))
                         .foregroundStyle(Color.blue)
+                        .curioLockSymbolEffects(failedAttemptCount: store.passphraseFailureRevision)
 
                     Text("\(col.name) Is Protected")
                         .font(.title3.weight(.semibold))
@@ -1485,6 +1490,7 @@ struct MobileCollectionDetailScreen: View {
                 isSplitViewContentColumn: isSplitViewContentColumn,
                 activeMode: activeMode,
                 collection: col,
+                tutorialDestination: store.activeTutorialDestination,
                 onNewDocument: {
                     if col.containerKind.isNoteContainer {
                         _ = store.createAndOpenNewNote(in: col.id, isSplitView: isSplitViewContentColumn)

@@ -224,6 +224,7 @@ public extension View {
 public struct CurioAppleToolbarIcon: View {
     public let systemName: String
     public var weight: Font.Weight? = nil
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(_ systemName: String, weight: Font.Weight? = nil) {
         self.systemName = systemName
@@ -233,6 +234,7 @@ public struct CurioAppleToolbarIcon: View {
     public var body: some View {
         Image(systemName: systemName)
             .fontWeight(weight)
+            .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
     }
 }
 
@@ -240,6 +242,7 @@ public struct CurioAppleToolbarIcon: View {
 public struct PadFloatingSidebarModeSwitcher: View {
     @Binding public var selectedTab: Int
     public let hasLinkedPeers: Bool
+    public var isSyncing: Bool = false
     public let onSelectCollections: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
@@ -249,10 +252,12 @@ public struct PadFloatingSidebarModeSwitcher: View {
     public init(
         selectedTab: Binding<Int>,
         hasLinkedPeers: Bool,
+        isSyncing: Bool = false,
         onSelectCollections: @escaping () -> Void
     ) {
         self._selectedTab = selectedTab
         self.hasLinkedPeers = hasLinkedPeers
+        self.isSyncing = isSyncing
         self.onSelectCollections = onSelectCollections
     }
 
@@ -294,6 +299,7 @@ public struct PadFloatingSidebarModeSwitcher: View {
                             .font(.body)
                             .imageScale(.large)
                             .foregroundStyle(isSelected ? Color.accentColor : .primary)
+                            .curioActiveSyncRotation(isActive: isSyncing && item.slot == 2)
                             .overlay(alignment: .topTrailing) {
                                 if item.showsDot {
                                     Circle()
@@ -520,12 +526,15 @@ public struct CurioMobileBadgeIcon: View {
     public let systemName: String
     public let colorHex: String
     public var size: CGFloat = 29
+    public var isRotating: Bool = false
     @ScaledMetric(relativeTo: .body) private var scaleFactor: CGFloat = 1.0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    public init(systemName: String, colorHex: String, size: CGFloat = 29) {
+    public init(systemName: String, colorHex: String, size: CGFloat = 29, isRotating: Bool = false) {
         self.systemName = systemName
         self.colorHex = colorHex
         self.size = size
+        self.isRotating = isRotating
     }
 
     public var body: some View {
@@ -533,6 +542,8 @@ public struct CurioMobileBadgeIcon: View {
         Image(systemName: systemName)
             .font(.system(size: scaledSize * 0.62, weight: .medium))
             .foregroundStyle(Color(hex: colorHex))
+            .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+            .symbolEffect(.rotate.byLayer, options: .repeating, isActive: isRotating && !reduceMotion)
             .frame(width: scaledSize, height: scaledSize)
             .accessibilityHidden(true)
     }
@@ -756,6 +767,7 @@ public struct CurioMobileFluidScrollModifier: ViewModifier {
     public let edges: Edge.Set
     public let edgeFadeLength: CGFloat
 
+    @Environment(\.displayScale) private var displayScale
     @State private var horizontalFade = CurioMobileHorizontalFadeState()
 
     public init(axes: Axis.Set, edges: Edge.Set, edgeFadeLength: CGFloat) {
@@ -767,6 +779,10 @@ public struct CurioMobileFluidScrollModifier: ViewModifier {
     @ViewBuilder
     public func body(content: Content) -> some View {
         if axes == .horizontal {
+            let lead = edges.contains(.leading) ? horizontalFade.leadingRamp : 0
+            let trail = edges.contains(.trailing) ? horizontalFade.trailingRamp : 0
+            let isMaskActive = horizontalFade.containerWidth > 1 && (lead > 0.005 || trail > 0.005)
+
             content
                 .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
                 .onScrollGeometryChange(for: CurioMobileHorizontalFadeState.self) { geo in
@@ -774,6 +790,11 @@ public struct CurioMobileFluidScrollModifier: ViewModifier {
                 } action: { _, next in
                     horizontalFade = next
                 }
+                .curioSynchronizeRetinaMaskScale(
+                    isActive: isMaskActive,
+                    token: horizontalFade,
+                    displayScale: displayScale
+                )
                 .mask {
                     horizontalEdgeFadeMask
                 }

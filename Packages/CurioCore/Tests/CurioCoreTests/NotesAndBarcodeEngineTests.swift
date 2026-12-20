@@ -604,8 +604,26 @@ struct NotesAndBarcodeEngineTests {
         #expect(parsedAAMVA.title == "John Michael Doe · IL ID")
         #expect(SavedBarcodeItem.suggestedTitle(for: aamvaPayload, symbology: .pdf417) == "John Michael Doe · IL ID")
 
+        #expect(parsedAAMVA.sections.count == 1)
+        #expect(parsedAAMVA.inferredPersonName == "John Michael Doe")
+        #expect(
+            parsedAAMVA.allFields.compactMap(\.codeTag) == [
+                "DAQ", "DCS", "DDE", "DAC", "DDF", "DAD", "DDG",
+                "DBB", "DBA", "DBD", "DBC", "DAY", "DAU",
+                "DAG", "DAI", "DAJ", "DAK", "DCG", "DDA", "DDK", "ZIA"
+            ]
+        )
+
+        let aamvaPlainLines = parsedAAMVA.formattedMarkdown(includeHeading: true)
+        #expect(!aamvaPlainLines.contains("**"))
+        #expect(!aamvaPlainLines.contains("#"))
+        #expect(!aamvaPlainLines.contains("\n- "))
+
         let aamvaMap = Dictionary(uniqueKeysWithValues: parsedAAMVA.allFields.map { ($0.label, $0.value) })
-        #expect(aamvaMap["Full Name"] == "John Michael Doe")
+        #expect(aamvaMap["First Name"] == "John")
+        #expect(aamvaMap["Middle Name"] == "Michael")
+        #expect(aamvaMap["Last Name"] == "Doe")
+        #expect(aamvaMap["Family Name Truncation"] == "Not Truncated")
         #expect(aamvaMap["License / ID Number"] == "A56442901201")
         #expect(aamvaMap["Issuing Jurisdiction"] == "Illinois (IL)")
         #expect(aamvaMap["Date of Birth"] == "1994-06-15")

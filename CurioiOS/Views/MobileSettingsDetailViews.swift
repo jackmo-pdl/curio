@@ -71,11 +71,16 @@ struct PrivacyAndSecuritySettingsPage: View {
                 Toggle(isOn: Binding(
                     get: { policy.isOfflineModeEnabled },
                     set: { val in
-                        policy.isOfflineModeEnabled = val
-                        store.privacyRefreshRevision &+= 1
+                        withAnimation(CurioSymbolMicroMotion.quickSpring) {
+                            policy.isOfflineModeEnabled = val
+                            store.privacyRefreshRevision &+= 1
+                        }
                     }
                 )) {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 8) {
+                        CurioOfflineModeStatusIcon(isOffline: policy.isOfflineModeEnabled)
+                            .foregroundStyle(Color(hex: "#007AFF"))
+                            .frame(width: 22)
                         Text("Offline Mode")
                         MobileInlineInfoButton(
                             title: "Offline Mode",
@@ -342,13 +347,17 @@ struct MobileFirstTimeDecryptionKeySheet: View {
                     VStack(spacing: 12) {
                         Button {
                             store.copySensitiveSecret(decryptionKey)
-                            didCopyKey = true
+                            CurioSymbolMicroMotion.fireLightImpact()
+                            withAnimation(CurioSymbolMicroMotion.quickSpring) {
+                                didCopyKey = true
+                            }
                             hasConfirmedSaved = true
                         } label: {
                             Label(
                                 didCopyKey ? "Copied Decryption Key" : "Copy Decryption Key",
                                 systemImage: didCopyKey ? "checkmark" : "doc.on.doc"
                             )
+                            .curioCopyCheckmarkTransition()
                             .font(.body.weight(.semibold))
                             .frame(maxWidth: .infinity)
                         }
@@ -1540,6 +1549,7 @@ struct MobileAppLockOverlayView: View {
                     Image(systemName: bioSymbol)
                         .font(.system(size: 38, weight: .medium))
                         .foregroundStyle(Color.accentColor)
+                        .curioLockSymbolEffects(failedAttemptCount: store.passphraseFailureRevision)
                 }
 
                 VStack(spacing: 8) {

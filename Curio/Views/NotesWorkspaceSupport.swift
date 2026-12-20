@@ -235,7 +235,7 @@ extension MainWorkspaceView {
                 Spacer(minLength: 4)
 
                 if container.isLocked {
-                    Image(systemName: isUnlocked ? "lock.open.fill" : "lock.fill")
+                    CurioVaultPadlockIcon(isUnlocked: isUnlocked)
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(isSelectedAndKey ? .white.opacity(0.85) : .secondary)
                 }
@@ -1445,19 +1445,24 @@ public struct MacNoteCanvasDetailView: View {
                     Button {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(currentCode, forType: .string)
-                        copiedCodeBlockID = block.id
+                        withAnimation(CurioSymbolMicroMotion.quickSpring) {
+                            copiedCodeBlockID = block.id
+                        }
                         Task { @MainActor in
                             try? await Task.sleep(nanoseconds: 1_200_000_000)
-                            if copiedCodeBlockID == block.id { copiedCodeBlockID = nil }
+                            if copiedCodeBlockID == block.id {
+                                withAnimation(.easeOut(duration: 0.2)) { copiedCodeBlockID = nil }
+                            }
                         }
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
                                 .font(.system(size: 10, weight: .semibold))
+                                .curioCopyCheckmarkTransition()
                             Text(isCopied ? "Copied" : "Copy")
                                 .font(.system(size: 11, weight: .medium))
                         }
-                        .foregroundStyle(isCopied ? Color(hex: "#34C759") : .secondary)
+                        .foregroundStyle(isCopied ? CurioSymbolMicroMotion.confirmGreen : .secondary)
                     }
                     .buttonStyle(.plain)
 

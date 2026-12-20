@@ -2244,15 +2244,18 @@ public struct EditDocumentSheet: View {
                 }
 
                 Button {
-                    if isRevealed {
-                        revealedGroupSecretDraftKeys.remove(secretKey)
-                    } else {
-                        revealedGroupSecretDraftKeys.insert(secretKey)
+                    withAnimation(CurioSymbolMicroMotion.revealSpring) {
+                        if isRevealed {
+                            _ = revealedGroupSecretDraftKeys.remove(secretKey)
+                        } else {
+                            _ = revealedGroupSecretDraftKeys.insert(secretKey)
+                        }
                     }
                 } label: {
                     Image(systemName: isRevealed ? "eye.slash" : "eye")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.secondary)
+                        .curioEyeRevealTransition()
                         .frame(width: 22, height: 22)
                         .contentShape(Rectangle())
                 }

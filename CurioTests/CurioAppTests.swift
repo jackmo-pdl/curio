@@ -2969,4 +2969,76 @@ struct CurioWorkspaceStressAndBreakUITests {
         store.handleIncomingURL(try #require(URL(string: "curio://collections")))
         #expect(store.showingFavoritesOnly == false)
     }
+
+    @Test("macOS smooth fade truncation and scroll edge fade synchronize SwiftUI mask layers to native Retina scale")
+    func macOSSmoothFadeTruncationRetinaMaskScale() throws {
+        let testView = VStack(alignment: .leading, spacing: 10) {
+            Text("Account: COMENITYBANK/MAURICES STATEMENT")
+                .font(.system(size: 13, weight: .semibold))
+                .curioSmoothFadeTruncation(fadeLength: 20)
+                .frame(width: 150, alignment: .leading)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(0..<12, id: \.self) { idx in
+                        Text("Tag \(idx)")
+                            .padding(.horizontal, 10)
+                    }
+                }
+            }
+            .frame(width: 180, height: 28)
+            .curioSmoothScrollFade(axes: .horizontal, fadeLength: 20)
+        }
+        .padding(12)
+        .frame(width: 220, height: 100)
+
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 220, height: 100),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        let hosting = NSHostingView(rootView: testView)
+        hosting.wantsLayer = true
+        hosting.frame = NSRect(x: 0, y: 0, width: 220, height: 100)
+        window.contentView = hosting
+        defer {
+            window.contentView = nil
+            window.orderOut(nil)
+        }
+
+        hosting.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.12))
+
+        let rootLayer = try #require(hosting.layer)
+        var maskedLayerCount = 0
+
+        func verifyMaskScales(in layer: CALayer) {
+            if let mask = layer.mask {
+                maskedLayerCount += 1
+                #expect(layer.contentsScale >= 2.0)
+                if layer.shouldRasterize {
+                    #expect(layer.rasterizationScale >= 2.0)
+                }
+
+                func checkMaskSubtree(_ m: CALayer) {
+                    #expect(m.contentsScale >= 2.0)
+                    if m.shouldRasterize {
+                        #expect(m.rasterizationScale >= 2.0)
+                    }
+                    for sub in m.sublayers ?? [] {
+                        checkMaskSubtree(sub)
+                    }
+                }
+                checkMaskSubtree(mask)
+            }
+            for sub in layer.sublayers ?? [] {
+                verifyMaskScales(in: sub)
+            }
+        }
+
+        verifyMaskScales(in: rootLayer)
+        #expect(maskedLayerCount >= 1)
+    }
 }

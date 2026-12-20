@@ -1,7 +1,9 @@
 import CryptoKit
 import CurioCore
 import Foundation
+import SwiftUI
 import Testing
+import UIKit
 @testable import Curio
 
 @Suite("CurioiOS MobileWorkspaceStore, Vault Lock, Deep Links & Spool Suite", .serialized)
@@ -213,5 +215,125 @@ struct CurioiOSAppTests {
         #expect(PadSettingsCategory.allCases.contains(.quickGuide))
         #expect(PadSettingsCategory.allCases.contains(.help))
         #expect(PadSettingsCategory.help.title == "Help")
+    }
+
+    @Test("Overflowing gallery card titles, subtitles, and scroll fades synchronize SwiftUI mask layers to native Retina scale")
+    func galleryCardOverflowTextRetinaSharpness() throws {
+        let rootURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-ios-sharpness-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+
+        let store = try MobileWorkspaceStore(storageRootURL: rootURL, secretStore: InMemorySecretStore())
+        defer { store.coreStore.close() }
+
+        let qn = try store.coreStore.ensureQuickNotesInitialized(scheduleSync: false)
+        let fields = store.fields(for: qn.id)
+        let titleField = try #require(fields.first(where: { $0.isPrimaryTitle }))
+        let bodyField = try #require(fields.first(where: { $0.kind == .multilineText }))
+
+        let longDoc = try #require(
+            try store.coreStore.createDocument(
+                in: qn.id,
+                initialValues: [
+                    titleField.id: .text("Account: COMENITYBANK/MAURICES"),
+                    bodyField.id: .text("Account: COMENITYBANK/MAURICES STATEMENT")
+                ],
+                scheduleSync: false
+            )
+        )
+        let shortDoc = try #require(
+            try store.coreStore.createDocument(
+                in: qn.id,
+                initialValues: [
+                    titleField.id: .text("NYC Pizza"),
+                    bodyField.id: .text("Notes")
+                ],
+                scheduleSync: false
+            )
+        )
+
+        let testView = VStack(spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
+                Button {} label: {
+                    MobileUniformGalleryCardView(
+                        store: store,
+                        document: longDoc,
+                        collection: qn,
+                        fields: fields,
+                        cardStyle: .framed
+                    )
+                }
+                .buttonStyle(CurioMobileInteractiveCardButtonStyle())
+
+                Button {} label: {
+                    MobileUniformGalleryCardView(
+                        store: store,
+                        document: shortDoc,
+                        collection: qn,
+                        fields: fields,
+                        cardStyle: .framed
+                    )
+                }
+                .buttonStyle(CurioMobileInteractiveCardButtonStyle())
+            }
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(0..<12, id: \.self) { idx in
+                        Text("Filter Chip \(idx)")
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                    }
+                }
+            }
+            .curioSmoothScrollFade(axes: .horizontal, fadeLength: 20)
+        }
+        .padding(14)
+        .frame(width: 393, height: 340)
+
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 340))
+        let host = UIHostingController(rootView: testView)
+        host.loadViewIfNeeded()
+        host.view.frame = window.bounds
+        window.addSubview(host.view)
+        window.isHidden = false
+        defer {
+            host.view.removeFromSuperview()
+            window.isHidden = true
+        }
+
+        host.view.setNeedsLayout()
+        host.view.layoutIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.12))
+
+        let expectedMinScale: CGFloat = 2.0
+        var maskedLayerCount = 0
+
+        func verifyMaskScales(in layer: CALayer) {
+            if let mask = layer.mask {
+                maskedLayerCount += 1
+                #expect(layer.contentsScale >= expectedMinScale)
+                if layer.shouldRasterize {
+                    #expect(layer.rasterizationScale >= expectedMinScale)
+                }
+
+                func checkMaskSubtree(_ m: CALayer) {
+                    #expect(m.contentsScale >= expectedMinScale)
+                    if m.shouldRasterize {
+                        #expect(m.rasterizationScale >= expectedMinScale)
+                    }
+                    for sub in m.sublayers ?? [] {
+                        checkMaskSubtree(sub)
+                    }
+                }
+                checkMaskSubtree(mask)
+            }
+            for sub in layer.sublayers ?? [] {
+                verifyMaskScales(in: sub)
+            }
+        }
+
+        verifyMaskScales(in: host.view.layer)
+        #expect(maskedLayerCount >= 3)
     }
 }

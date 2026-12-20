@@ -33,6 +33,7 @@
 		306245357362AFE39F1374AE /* MobileDocumentEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F5FD976ABDA0DDF362F5FA9 /* MobileDocumentEditorSheet.swift */; };
 		32932A2FB4E5B50452F01CA2 /* CurioAppIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D4BA12C1484B4499B6175BE /* CurioAppIntents.swift */; };
 		35095937020052A8BFE520CF /* CurioWidgetEntitiesAndIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C51609758CEBD8B75BB72EA /* CurioWidgetEntitiesAndIntents.swift */; };
+		36080877FFF7B4F4150275F2 /* CurioSymbolMicroAnimations.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73E26B37FFE29F6D3D57E9A2 /* CurioSymbolMicroAnimations.swift */; };
 		36B3682927383216918C83FE /* WebClipShareSheetUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3207BBE0C04DDC08EE3B847 /* WebClipShareSheetUI.swift */; };
 		3F31A9F0137C41CEDB4E5E11 /* CurioVaultStatsWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = D882A2CBF5C1F5DB58D373EE /* CurioVaultStatsWidget.swift */; };
 		42107FE0894E32007BD6FC41 /* CurioAddressMapUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFA1B9AD30B9DD2F7B91A8DB /* CurioAddressMapUI.swift */; };
@@ -40,6 +41,7 @@
 		44B399BDA5B24EA465B1313F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ABE4735C5A99E72B3F10D7B0 /* Assets.xcassets */; };
 		4563705F46CC885F74441CFD /* CurioBarcodeSharedUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76439DCC806BC296590D45C4 /* CurioBarcodeSharedUI.swift */; };
 		4AE8022BC66D04DA4C11DAB5 /* CameraScannerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = D99F23B657A201AEE4AEDF82 /* CameraScannerSheet.swift */; };
+		4BAC5BB0229B8BC814DF719C /* MobileBarcodeScanResultModal.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2657D1924FC1231672BEF09 /* MobileBarcodeScanResultModal.swift */; };
 		4D071988DA7AE883032518EC /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ABE4735C5A99E72B3F10D7B0 /* Assets.xcassets */; };
 		4D75DFA3072A7D9EFC57003B /* CurioGallerySlideshowWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 109710D3DCCEFD475964AE69 /* CurioGallerySlideshowWidget.swift */; };
 		4DA44C25A0B76D36397E9F51 /* MobileSyncAndSettingsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = E24866201CC22ABF57F9CE0D /* MobileSyncAndSettingsViews.swift */; };
@@ -133,6 +135,7 @@
 		EDB797FB75AC44654591E024 /* MobileSettingsDetailViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 155D1CA96B407F64DE1E3E7C /* MobileSettingsDetailViews.swift */; };
 		F113E19A2AC381A5F737B428 /* CurioShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 9E71E09720A7F4B3A0480F8D /* CurioShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		F12A14D7648586AF5D009176 /* WebClipsWorkspaceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1DCA55B265325D92BE52E6 /* WebClipsWorkspaceTests.swift */; };
+		F19554DA6D9165C6C73E02D7 /* CurioSymbolMicroAnimations.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73E26B37FFE29F6D3D57E9A2 /* CurioSymbolMicroAnimations.swift */; };
 		F32F939079CB29F9BC13C8A5 /* AppIntents.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E5F2AEDCC94A620A82B3D91D /* AppIntents.framework */; };
 		F63F8DD0A325932209151BD2 /* OnboardingAndHelpAppTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0735413DC0ED3DD34EC57A43 /* OnboardingAndHelpAppTests.swift */; };
 		FB31D8C34ABDE2FC145A1053 /* CurioiOSRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1C664369BAE96997EE7BB20 /* CurioiOSRootView.swift */; };
@@ -271,6 +274,7 @@
 		6C6CCBC3F0FF29BCD979009A /* BarcodeStudioModal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarcodeStudioModal.swift; sourceTree = "<group>"; };
 		6D4BA12C1484B4499B6175BE /* CurioAppIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioAppIntents.swift; sourceTree = "<group>"; };
 		6F2A278D1E74AF4865FB40A6 /* VaultMediaAndSearchPillViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultMediaAndSearchPillViews.swift; sourceTree = "<group>"; };
+		73E26B37FFE29F6D3D57E9A2 /* CurioSymbolMicroAnimations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioSymbolMicroAnimations.swift; sourceTree = "<group>"; };
 		76439DCC806BC296590D45C4 /* CurioBarcodeSharedUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioBarcodeSharedUI.swift; sourceTree = "<group>"; };
 		7A72EAE528B46D5A8A7F2713 /* CurioSharedUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioSharedUI.swift; sourceTree = "<group>"; };
 		7B9D11C5890ABCE76EEDCF57 /* FormulaWebImageAndRecipesModals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormulaWebImageAndRecipesModals.swift; sourceTree = "<group>"; };
@@ -313,6 +317,7 @@
 		DC5B2C5B5785A3E1128573D4 /* CurioPinnedItemsWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioPinnedItemsWidget.swift; sourceTree = "<group>"; };
 		DD68B8BD34FEA8F6F956215B /* ExplorerAndListsModals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExplorerAndListsModals.swift; sourceTree = "<group>"; };
 		E24866201CC22ABF57F9CE0D /* MobileSyncAndSettingsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileSyncAndSettingsViews.swift; sourceTree = "<group>"; };
+		E2657D1924FC1231672BEF09 /* MobileBarcodeScanResultModal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileBarcodeScanResultModal.swift; sourceTree = "<group>"; };
 		E426C622BD30440AF1A8B221 /* CurioiOSShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioiOSShareViewController.swift; sourceTree = "<group>"; };
 		E5F2AEDCC94A620A82B3D91D /* AppIntents.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppIntents.framework; path = System/Library/Frameworks/AppIntents.framework; sourceTree = SDKROOT; };
 		E678F65333050784500FD74E /* CurioiOSWidgets.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = CurioiOSWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -415,6 +420,7 @@
 				CFA1B9AD30B9DD2F7B91A8DB /* CurioAddressMapUI.swift */,
 				76439DCC806BC296590D45C4 /* CurioBarcodeSharedUI.swift */,
 				7A72EAE528B46D5A8A7F2713 /* CurioSharedUI.swift */,
+				73E26B37FFE29F6D3D57E9A2 /* CurioSymbolMicroAnimations.swift */,
 				F938BF1357F494F268FA2818 /* CurioTrackpadSwipeRow.swift */,
 				45EA100B67DCABEDE8A5C126 /* LiquidGlassDesignSystem.swift */,
 				9C712A7DABC96E5EB5536264 /* LiquidGlassFormsAndScroll.swift */,
@@ -645,6 +651,7 @@
 				F1C664369BAE96997EE7BB20 /* CurioiOSRootView.swift */,
 				68076CCD06C04402714EE482 /* MobileBarcodeParsedDetailsSheet.swift */,
 				6C29EB1F039E95F417CF6D2D /* MobileBarcodePrecisionViews.swift */,
+				E2657D1924FC1231672BEF09 /* MobileBarcodeScanResultModal.swift */,
 				5572C9FF3FE30A4D82B3996B /* MobileBarcodeStudioFullScreenViews.swift */,
 				5E94232E8EA32A4CF870D6BE /* MobileDestinationPickerSheets.swift */,
 				39FBB2ED7E3F598CFF508200 /* MobileNotesAndBarcodeViews.swift */,
@@ -1095,6 +1102,7 @@
 				B30768B1937A549624FCF490 /* CurioExtendedEntitiesAndFindIntents.swift in Sources */,
 				6AD81BD934AAA8FEA21CC51E /* CurioProStore.swift in Sources */,
 				58BC7ABD1A43E3908131A052 /* CurioSharedUI.swift in Sources */,
+				F19554DA6D9165C6C73E02D7 /* CurioSymbolMicroAnimations.swift in Sources */,
 				2B2C037630069717AB000E22 /* CurioTrackpadSwipeRow.swift in Sources */,
 				D26F8BFACF052D5EADB9CD1F /* CurioWidgetEntitiesAndIntents.swift in Sources */,
 				208C8EC3EC8181A9C0FF0B0A /* DocumentEditorModal.swift in Sources */,
@@ -1156,11 +1164,13 @@
 				70CF07737D3074313E56C66A /* CurioExtendedEntitiesAndFindIntents.swift in Sources */,
 				DF61E7C505533067B638E672 /* CurioProStore.swift in Sources */,
 				5ADDA5F3127589AD1132796D /* CurioSharedUI.swift in Sources */,
+				36080877FFF7B4F4150275F2 /* CurioSymbolMicroAnimations.swift in Sources */,
 				A6BC44A71848290CA0C3DC4B /* CurioWidgetEntitiesAndIntents.swift in Sources */,
 				B4FBDD8D1FF74FA97137EC1A /* CurioiOSApp.swift in Sources */,
 				FB31D8C34ABDE2FC145A1053 /* CurioiOSRootView.swift in Sources */,
 				C8D50E4C709A4245C1BCDF6C /* MobileBarcodeParsedDetailsSheet.swift in Sources */,
 				127319097A00C0CAA9953FEC /* MobileBarcodePrecisionViews.swift in Sources */,
+				4BAC5BB0229B8BC814DF719C /* MobileBarcodeScanResultModal.swift in Sources */,
 				E98E1FEF4B6826EC67557E62 /* MobileBarcodeStudioFullScreenViews.swift in Sources */,
 				B3412AA91D71B737563B2099 /* MobileDestinationPickerSheets.swift in Sources */,
 				623CEAC0B44C0D7DC72920D8 /* MobileDocumentContextMenuViews.swift in Sources */,

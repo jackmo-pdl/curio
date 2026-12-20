@@ -270,7 +270,7 @@ public struct CurioCodeBlockCardView: View {
                     HStack(spacing: 4) {
                         Image(systemName: didCopy ? "checkmark" : "doc.on.doc")
                             .font(.system(size: 10.5, weight: .semibold))
-                            .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+                            .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace.downUp))
                         Text(didCopy ? "Copied" : "Copy")
                             .font(.system(size: 11, weight: .semibold))
                     }
@@ -897,12 +897,259 @@ private struct CurioLeadingOverflowSlotLayout: Layout {
     }
 }
 
+@MainActor
+private enum CurioCALayerMaskScaleHelper {
+    static func applyScale(_ scale: CGFloat, to layer: CALayer) {
+        if abs(layer.contentsScale - scale) > 0.01 {
+            layer.contentsScale = scale
+        }
+        if abs(layer.rasterizationScale - scale) > 0.01 {
+            layer.rasterizationScale = scale
+        }
+    }
+
+    static func applyScaleRecursively(_ scale: CGFloat, to layer: CALayer) {
+        applyScale(scale, to: layer)
+        if let mask = layer.mask {
+            applyScaleRecursively(scale, to: mask)
+        }
+        for sub in layer.sublayers ?? [] {
+            applyScaleRecursively(scale, to: sub)
+        }
+    }
+
+    static func fixMaskedLayers(in root: CALayer, scale: CGFloat, maxDepth: Int) {
+        if let mask = root.mask {
+            applyScale(scale, to: root)
+            applyScaleRecursively(scale, to: mask)
+        }
+        guard maxDepth > 0 else { return }
+        for sub in root.sublayers ?? [] {
+            fixMaskedLayers(in: sub, scale: scale, maxDepth: maxDepth - 1)
+        }
+    }
+}
+
+#if os(macOS)
+private struct CurioRetinaMaskScaleBridge<Token: Equatable>: NSViewRepresentable {
+    var token: Token
+    var envDisplayScale: CGFloat
+
+    final class ProbeView: NSView {
+        var preferredScale: CGFloat = 2.0
+        private var pendingAsyncSync = false
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            syncNowAndDeferred()
+        }
+
+        override func viewDidChangeBackingProperties() {
+            super.viewDidChangeBackingProperties()
+            syncNowAndDeferred()
+        }
+
+        override func layout() {
+            super.layout()
+            syncMaskScales()
+        }
+
+        func syncNowAndDeferred() {
+            syncMaskScales()
+            guard !pendingAsyncSync else { return }
+            pendingAsyncSync = true
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.pendingAsyncSync = false
+                self.syncMaskScales()
+            }
+        }
+
+        func syncMaskScales() {
+            let winScale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2.0
+            let scale = max(2.0, max(preferredScale, winScale))
+            guard let ownLayer = self.layer else { return }
+
+            var foundDirectAncestorMask = false
+            var cursor: CALayer? = ownLayer
+            var hops = 0
+            while let current = cursor, hops < 12 {
+                if let mask = current.mask {
+                    CurioCALayerMaskScaleHelper.applyScale(scale, to: current)
+                    CurioCALayerMaskScaleHelper.applyScaleRecursively(scale, to: mask)
+                    foundDirectAncestorMask = true
+                }
+                cursor = current.superlayer
+                hops += 1
+            }
+
+            if !foundDirectAncestorMask {
+                var hostCursor: NSView? = superview
+                var hostLayer: CALayer? = superview?.layer
+                while let v = hostCursor {
+                    if NSStringFromClass(type(of: v)).contains("Hosting") {
+                        hostLayer = v.layer
+                        break
+                    }
+                    hostCursor = v.superview
+                }
+                if let root = hostLayer {
+                    CurioCALayerMaskScaleHelper.fixMaskedLayers(in: root, scale: scale, maxDepth: 6)
+                }
+            }
+        }
+    }
+
+    func makeNSView(context: Context) -> ProbeView {
+        let view = ProbeView(frame: .zero)
+        view.wantsLayer = true
+        view.preferredScale = envDisplayScale
+        view.setAccessibilityHidden(true)
+        return view
+    }
+
+    func updateNSView(_ nsView: ProbeView, context: Context) {
+        nsView.preferredScale = envDisplayScale
+        nsView.syncNowAndDeferred()
+    }
+}
+#elseif canImport(UIKit)
+private struct CurioRetinaMaskScaleBridge<Token: Equatable>: UIViewRepresentable {
+    var token: Token
+    var envDisplayScale: CGFloat
+
+    final class ProbeView: UIView {
+        var preferredScale: CGFloat = 3.0
+        private var pendingAsyncSync = false
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
+            backgroundColor = .clear
+            isAccessibilityElement = false
+            accessibilityElementsHidden = true
+            registerForTraitChanges([UITraitDisplayScale.self]) { (self: Self, _) in
+                self.syncNowAndDeferred()
+            }
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) {
+            fatalError("init(coder:) has not been implemented")
+        }
+
+        override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? { nil }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            syncNowAndDeferred()
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            syncMaskScales()
+        }
+
+        func syncNowAndDeferred() {
+            syncMaskScales()
+            guard !pendingAsyncSync else { return }
+            pendingAsyncSync = true
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.pendingAsyncSync = false
+                self.syncMaskScales()
+            }
+        }
+
+        func syncMaskScales() {
+            let screenScale = window?.windowScene?.screen.scale ?? traitCollection.displayScale
+            let scale = max(2.0, max(preferredScale, screenScale))
+
+            var foundDirectAncestorMask = false
+            var cursor: CALayer? = self.layer
+            var hops = 0
+            while let current = cursor, hops < 12 {
+                if let mask = current.mask {
+                    CurioCALayerMaskScaleHelper.applyScale(scale, to: current)
+                    CurioCALayerMaskScaleHelper.applyScaleRecursively(scale, to: mask)
+                    foundDirectAncestorMask = true
+                }
+                cursor = current.superlayer
+                hops += 1
+            }
+
+            if !foundDirectAncestorMask {
+                var hostCursor: UIView? = superview
+                var hostLayer: CALayer? = superview?.layer
+                while let v = hostCursor {
+                    if NSStringFromClass(type(of: v)).contains("Hosting") {
+                        hostLayer = v.layer
+                        break
+                    }
+                    hostCursor = v.superview
+                }
+                if let root = hostLayer {
+                    CurioCALayerMaskScaleHelper.fixMaskedLayers(in: root, scale: scale, maxDepth: 6)
+                }
+            }
+        }
+    }
+
+    func makeUIView(context: Context) -> ProbeView {
+        let view = ProbeView(frame: .zero)
+        view.preferredScale = envDisplayScale
+        return view
+    }
+
+    func updateUIView(_ uiView: ProbeView, context: Context) {
+        uiView.preferredScale = envDisplayScale
+        uiView.syncNowAndDeferred()
+    }
+}
+#endif
+
+public extension View {
+    /// Ensures any SwiftUI `.mask` container `CALayer` created around this view uses native `2x`/`3x` Retina `contentsScale`
+    /// and `rasterizationScale` instead of Core Animation's `1.0` default (preventing blurry 1x offscreen text rasterization).
+    func curioSynchronizeRetinaMaskScale<Token: Equatable>(
+        isActive: Bool = true,
+        token: Token,
+        displayScale: CGFloat
+    ) -> some View {
+        background {
+            if isActive {
+                CurioRetinaMaskScaleBridge(token: token, envDisplayScale: displayScale)
+                    .frame(width: 0, height: 0)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+}
+
+private struct CurioFadeTruncationSyncToken: Equatable {
+    var naturalHalfPt: Int
+    var slotHalfPt: Int
+    var scalePermille: Int
+}
+
 private struct CurioSmoothFadeTruncationModifier: ViewModifier {
     let fadeLength: CGFloat
     @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.displayScale) private var displayScale
     @State private var naturalWidth: CGFloat = 0
+    @State private var slotWidth: CGFloat = 0
 
     func body(content: Content) -> some View {
+        let overflow = (naturalWidth > 0 && slotWidth > 0) ? max(0, naturalWidth - slotWidth) : 0
+        let isOverflowing = overflow > 0.5
+        let token = CurioFadeTruncationSyncToken(
+            naturalHalfPt: Int((naturalWidth * 2).rounded()),
+            slotHalfPt: Int((slotWidth * 2).rounded()),
+            scalePermille: Int((displayScale * 1000).rounded())
+        )
+
         CurioLeadingOverflowSlotLayout(isRTL: layoutDirection == .rightToLeft) {
             content
                 .lineLimit(1)
@@ -919,24 +1166,26 @@ private struct CurioSmoothFadeTruncationModifier: ViewModifier {
                     }
                 }
         }
-        .mask(alignment: .leading) {
-            GeometryReader { slotGeo in
-                let slotW = max(0, slotGeo.size.width)
-                fadeMask(for: slotW)
-                    .frame(width: slotW, height: slotGeo.size.height + 8)
-                    .offset(y: -4)
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.width
+        } action: { newSlotW in
+            if abs(slotWidth - newSlotW) > 0.25 {
+                var tx = Transaction()
+                tx.disablesAnimations = true
+                withTransaction(tx) {
+                    slotWidth = newSlotW
+                }
             }
+        }
+        .curioSynchronizeRetinaMaskScale(isActive: isOverflowing, token: token, displayScale: displayScale)
+        .mask(alignment: .leading) {
+            fadeMask(for: slotWidth, overflow: overflow)
         }
     }
 
     @ViewBuilder
-    private func fadeMask(for slotW: CGFloat) -> some View {
-        let overflow = naturalWidth > 0 ? max(0, naturalWidth - slotW) : 0
-        if slotW <= 0.5 {
-            Color.clear
-        } else if overflow <= 0.5 {
-            Color.black
-        } else {
+    private func fadeMask(for slotW: CGFloat, overflow: CGFloat) -> some View {
+        if slotW > 0.5 && overflow > 0.5 {
             let ramp = min(1.0, overflow / 12.0)
             let overallAlpha = Double(max(0.0, min(1.0, slotW / 18.0)))
             let effectiveFade = min(slotW, max(6.0, fadeLength * ramp))
@@ -956,6 +1205,8 @@ private struct CurioSmoothFadeTruncationModifier: ViewModifier {
                 startPoint: .leading,
                 endPoint: .trailing
             )
+        } else {
+            Color.black
         }
     }
 }
@@ -1550,5 +1801,106 @@ public struct CurioDonutCenterAnnotationView: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
         }
+    }
+}
+
+// MARK: - Shared Onboarding Tutorial Gradient Element Outline (Buttons, Pills & Section Containers)
+
+public enum CurioTutorialHighlightShape: Equatable, Sendable {
+    case circle
+    case capsule
+    case roundedRect(CGFloat)
+}
+
+public enum CurioTutorialGradientPalette {
+    public static var outlineGradient: LinearGradient {
+        LinearGradient(
+            colors: [
+                Color(hex: "#64D2FF"),
+                Color(hex: "#0A84FF"),
+                Color(hex: "#BF5AF2"),
+                Color(hex: "#FF375F")
+            ],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
+
+    public static var accentDotGradient: LinearGradient {
+        LinearGradient(
+            colors: [
+                Color(hex: "#5AC8FA"),
+                Color(hex: "#0A84FF"),
+                Color(hex: "#BF5AF2")
+            ],
+            startPoint: .leading,
+            endPoint: .trailing
+        )
+    }
+}
+
+private struct CurioTutorialGradientOutlineModifier: ViewModifier {
+    let isHighlighted: Bool
+    let shape: CurioTutorialHighlightShape
+    let lineWidth: CGFloat
+    let insetPadding: CGFloat
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                if isHighlighted {
+                    outlinedShape
+                        .padding(-insetPadding)
+                        .shadow(
+                            color: Color(hex: "#5E5CE6").opacity(colorScheme == .dark ? 0.34 : 0.20),
+                            radius: 7,
+                            x: 0,
+                            y: 2
+                        )
+                        .transition(.opacity)
+                        .allowsHitTesting(false)
+                }
+            }
+            .animation(
+                reduceMotion ? .easeInOut(duration: 0.16) : .easeInOut(duration: 0.28),
+                value: isHighlighted
+            )
+    }
+
+    @ViewBuilder
+    private var outlinedShape: some View {
+        switch shape {
+        case .circle:
+            Circle()
+                .strokeBorder(CurioTutorialGradientPalette.outlineGradient, lineWidth: lineWidth)
+        case .capsule:
+            Capsule(style: .continuous)
+                .strokeBorder(CurioTutorialGradientPalette.outlineGradient, lineWidth: lineWidth)
+        case .roundedRect(let radius):
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .strokeBorder(CurioTutorialGradientPalette.outlineGradient, lineWidth: lineWidth)
+        }
+    }
+}
+
+public extension View {
+    /// Draws a luminous gradient outline hugging the exact contour of a button, pill, or section container during the guided tutorial.
+    func curioTutorialGradientOutline(
+        _ isHighlighted: Bool,
+        shape: CurioTutorialHighlightShape,
+        lineWidth: CGFloat = 1.85,
+        insetPadding: CGFloat = 0
+    ) -> some View {
+        modifier(
+            CurioTutorialGradientOutlineModifier(
+                isHighlighted: isHighlighted,
+                shape: shape,
+                lineWidth: lineWidth,
+                insetPadding: insetPadding
+            )
+        )
     }
 }

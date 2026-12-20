@@ -613,6 +613,11 @@ struct MobileCollectionGalleryCardView: View {
                                 size: 24
                             )
                             Spacer(minLength: 4)
+                            if collection.isLocked {
+                                CurioVaultPadlockIcon(isUnlocked: accessible, failedAttemptCount: store.passphraseFailureRevision)
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                         .padding(.horizontal, 9)
                         .padding(.top, 8)

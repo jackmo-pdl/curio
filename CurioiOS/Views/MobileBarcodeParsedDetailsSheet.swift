@@ -74,6 +74,7 @@ struct MobileBarcodeParsedDetailsSheet: View {
     @State private var isLookingUpCatalog: Bool = false
     @State private var catalogLookupAttemptedOnline: Bool = false
     @State private var showCollectionPicker: Bool = false
+    @State private var didCopyAllFields: Bool = false
 
     private var parsed: ParsedBarcodeDocument {
         BarcodePayloadParser.parse(request.payload, symbology: request.symbology)
@@ -217,10 +218,21 @@ struct MobileBarcodeParsedDetailsSheet: View {
                     Button {
                         UIPasteboard.general.string = doc.formattedKeyValueText()
                         UINotificationFeedbackGenerator().notificationOccurred(.success)
+                        withAnimation(CurioSymbolMicroMotion.quickSpring) {
+                            didCopyAllFields = true
+                        }
                         onStatusMessage?("Copied all parsed fields")
-                        dismiss()
+                        Task { @MainActor in
+                            try? await Task.sleep(nanoseconds: 550_000_000)
+                            dismiss()
+                        }
                     } label: {
-                        Label("Copy All Parsed Fields", systemImage: "doc.on.doc")
+                        Label(
+                            didCopyAllFields ? "Copied All Parsed Fields" : "Copy All Parsed Fields",
+                            systemImage: didCopyAllFields ? "checkmark" : "doc.on.doc"
+                        )
+                        .foregroundStyle(didCopyAllFields ? CurioSymbolMicroMotion.confirmGreen : Color.accentColor)
+                        .curioCopyCheckmarkTransition()
                     }
                 } header: {
                     CurioMobileSectionHeader("Actions")
@@ -306,15 +318,19 @@ struct MobileBarcodeParsedDetailsSheet: View {
 
             if field.isSensitive {
                 Button {
-                    if revealedFieldIDs.contains(field.id) {
-                        revealedFieldIDs.remove(field.id)
-                    } else {
-                        revealedFieldIDs.insert(field.id)
+                    CurioSymbolMicroMotion.fireLightImpact()
+                    withAnimation(CurioSymbolMicroMotion.revealSpring) {
+                        if revealedFieldIDs.contains(field.id) {
+                            _ = revealedFieldIDs.remove(field.id)
+                        } else {
+                            _ = revealedFieldIDs.insert(field.id)
+                        }
                     }
                 } label: {
                     Image(systemName: isRevealed ? "eye.slash" : "eye")
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(.secondary)
+                        .curioEyeRevealTransition()
                         .frame(width: 26, height: 24)
                 }
                 .buttonStyle(.borderless)
@@ -345,7 +361,9 @@ struct MobileBarcodeParsedDetailsSheet: View {
         let resolvedSym = request.symbology == .auto ? BarcodeEngine.inferSymbology(for: request.payload) : request.symbology
         let embedToken = CurioNoteMarkdownEngine.makeBarcodeEmbedToken(payload: request.payload, symbology: resolvedSym)
         let noteTitle = catalogMatch?.title ?? doc.title
-        let body = "# \(noteTitle)\n\n\(embedToken)\n\n\(formattedMarkdownWithCatalog(doc))"
+        let body = doc.kind == .aamvaDriverLicense
+            ? "\(noteTitle)\n\n\(embedToken)\n\n\(formattedMarkdownWithCatalog(doc))"
+            : "# \(noteTitle)\n\n\(embedToken)\n\n\(formattedMarkdownWithCatalog(doc))"
         if let quickID = store.quickNotesCollection?.id ?? (try? store.coreStore.ensureQuickNotesInitialized(seedStarterNoteIfFirstTime: false, scheduleSync: false))?.id,
            (try? store.coreStore.createNote(in: quickID, title: noteTitle, bodyMarkdown: body)) != nil {
             store.privacyRefreshRevision &+= 1

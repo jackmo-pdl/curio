@@ -46,7 +46,8 @@ public struct MobileBarcodeStudioSheet: View {
     @State private var didSaveCurrentScanToStudio: Bool = false
     @State private var activeSavedScanID: UUID?
 
-    // Full-Screen Barcode Detail Editor State
+    // Full-Screen Scan Modal & Saved Detail Editor State
+    @State private var isScanDetailsPushed: Bool = false
     @State private var isNotesEditorPresented: Bool = false
     @State private var editorBarcodeID: UUID?
     @State private var editorTitle: String = ""
@@ -91,14 +92,24 @@ public struct MobileBarcodeStudioSheet: View {
         self.isInlineTutorialPreview = isInlineTutorialPreview
         self.onCloseOverride = onCloseOverride
         self._selectedTab = State(initialValue: request.initialTab)
+        let resolvedInitialSym: BarcodeSymbologyKind = request.initialPayload.isEmpty
+            ? .auto
+            : (request.initialSymbology == .auto ? BarcodeEngine.inferSymbology(for: request.initialPayload) : request.initialSymbology)
         self._scannedCode = State(initialValue: request.initialPayload)
-        self._scannedSymbology = State(
-            initialValue: request.initialPayload.isEmpty
-                ? .auto
-                : (request.initialSymbology == .auto ? BarcodeEngine.inferSymbology(for: request.initialPayload) : request.initialSymbology)
-        )
+        self._scannedSymbology = State(initialValue: resolvedInitialSym)
         self._generatorPayload = State(initialValue: request.initialPayload.isEmpty ? "https://curiodb.app" : request.initialPayload)
         self._generatorSymbology = State(initialValue: request.initialSymbology)
+        if !request.initialPayload.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            let parsedInit = BarcodePayloadParser.parse(request.initialPayload, symbology: resolvedInitialSym)
+            self._editorTitle = State(initialValue: SavedBarcodeItem.suggestedTitle(for: request.initialPayload, symbology: resolvedInitialSym))
+            self._editorPayload = State(initialValue: request.initialPayload)
+            self._editorNotes = State(initialValue: parsedInit.isStructured ? parsedInit.formattedMarkdown(includeHeading: true) : "")
+            self._editorSymbology = State(initialValue: resolvedInitialSym)
+        }
+    }
+
+    private var hasActiveScanModal: Bool {
+        selectedTab == .scan && !scannedCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private var canRunLiveCamera: Bool {
@@ -106,6 +117,7 @@ public struct MobileBarcodeStudioSheet: View {
             && !isInlineTutorialPreview
             && cameraAuthStatus == .authorized
             && !isNotesEditorPresented
+            && !hasActiveScanModal
             && capturedPhotoBackdrop == nil
             && AVCaptureDevice.default(for: .video) != nil
     }
@@ -227,6 +239,113 @@ public struct MobileBarcodeStudioSheet: View {
                 .zIndex(20)
             } else {
                 mainStudioNavigationView
+            }
+
+            if hasActiveScanModal && !isNotesEditorPresented {
+                MobileBarcodeScanResultModalView(
+                    store: store,
+                    isShowingDetails: $isScanDetailsPushed,
+                    editorTitle: $editorTitle,
+                    editorPayload: $editorPayload,
+                    editorNotes: $editorNotes,
+                    editorSymbology: $editorSymbology,
+                    editorGenerationOptions: $editorGenerationOptions,
+                    editorTimestamp: editorTimestamp,
+                    didSaveToStudio: didSaveCurrentScanToStudio,
+                    targetLabel: request.targetLabel,
+                    isKeyboardVisible: isStudioKeyboardVisible,
+                    preferredCollection: preferredUnlockedCollection,
+                    onApplyPayload: request.onApplyPayload,
+                    onCancelScan: {
+                        CurioMobileKeyboardDismisser.dismiss()
+                        withAnimation(.spring(duration: 0.36, bounce: 0.0)) {
+                            isScanDetailsPushed = false
+                            scannedCode = ""
+                            capturedPhotoBackdrop = nil
+                            didSaveCurrentScanToStudio = false
+                            activeSavedScanID = nil
+                            editorBarcodeID = nil
+                            editorIsSavedInStudio = false
+                        }
+                    },
+                    onShare: { resolvedSym in
+                        CurioMobileKeyboardDismisser.dismiss()
+                        shareBarcodeAndNotes(
+                            title: editorTitle,
+                            payload: editorPayload,
+                            notes: editorNotes,
+                            symbology: resolvedSym,
+                            options: editorGenerationOptions
+                        )
+                    },
+                    onConfirmDetailsToolbar: { diag in
+                        if isStudioKeyboardVisible {
+                            CurioMobileKeyboardDismisser.dismiss()
+                            if didSaveCurrentScanToStudio {
+                                persistEditorBarcodeToStudio()
+                            }
+                        } else if let onApply = request.onApplyPayload {
+                            guard diag.isValid else { return }
+                            CurioMobileKeyboardDismisser.dismiss()
+                            UINotificationFeedbackGenerator().notificationOccurred(.success)
+                            onApply(diag.normalizedPayload, diag.resolvedSymbology)
+                            closeStudio()
+                        } else {
+                            CurioMobileKeyboardDismisser.dismiss()
+                            persistEditorBarcodeToStudio()
+                            isScanDetailsPushed = false
+                        }
+                    },
+                    onOpenMatchedDocument: { matchedDoc in
+                        navigateToWorkspaceDocument(matchedDoc)
+                    },
+                    onSaveToPreferredCollection: { col, title, cleanCode, resolvedSym in
+                        createAutoFilledDocument(
+                            in: col,
+                            title: title,
+                            payload: cleanCode,
+                            notes: editorNotes,
+                            symbology: resolvedSym
+                        )
+                    },
+                    onSaveToStudio: {
+                        persistEditorBarcodeToStudio()
+                    },
+                    onSaveToNote: { title, cleanCode, resolvedSym in
+                        destinationPicker = .note(
+                            title: title,
+                            payload: cleanCode,
+                            notes: editorNotes,
+                            symbology: resolvedSym
+                        )
+                    },
+                    onSaveToDocument: { title, cleanCode, resolvedSym in
+                        destinationPicker = .document(
+                            title: title,
+                            payload: cleanCode,
+                            notes: editorNotes,
+                            symbology: resolvedSym
+                        )
+                    },
+                    onSaveToWebClips: { title, urlStr in
+                        requestSaveURLToWebClips(title: title, urlString: urlStr, notes: editorNotes)
+                    },
+                    onOpenExternalURL: { url in
+                        openURL(url)
+                    },
+                    onOpenDecodedDetails: { resolvedSym in
+                        parsedDetailsRequest = MobileParsedBarcodeRequest(
+                            payload: editorPayload,
+                            symbology: resolvedSym,
+                            canInsertIntoActiveEditor: true
+                        )
+                    },
+                    onCloseAfterApply: {
+                        closeStudio()
+                    }
+                )
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .zIndex(25)
             }
 
             if let toastBannerText {
@@ -353,18 +472,13 @@ public struct MobileBarcodeStudioSheet: View {
                 switch selectedTab {
                 case .scan:
                     BarcodeStudioScanStageView(
-                        store: store,
                         scannedCode: scannedCode,
-                        scannedSymbology: scannedSymbology,
                         capturedPhotoBackdrop: capturedPhotoBackdrop,
                         canRunLiveCamera: canRunLiveCamera,
+                        isInlineTutorialPreview: isInlineTutorialPreview,
                         cameraAuthStatus: cameraAuthStatus,
-                        didSaveCurrentScanToStudio: didSaveCurrentScanToStudio,
-                        targetLabel: request.targetLabel,
-                        preferredCollection: preferredUnlockedCollection,
-                        onApplyPayload: request.onApplyPayload,
-                        onRecognizedPayload: { code, sym in
-                            presentScannedPayload(code, symbology: sym)
+                        onRecognizedPayload: { code, sym, capturedFrame in
+                            presentScannedPayload(code, symbology: sym, capturedFrame: capturedFrame)
                         },
                         onPromptManualEntry: {
                             quickCodeInput = ""
@@ -389,54 +503,6 @@ public struct MobileBarcodeStudioSheet: View {
                                 quickCodeInput = ""
                                 showQuickCodeEntryAlert = true
                             }
-                        },
-                        onRescan: {
-                            withAnimation(.snappy(duration: 0.24, extraBounce: 0)) {
-                                scannedCode = ""
-                                capturedPhotoBackdrop = nil
-                                didSaveCurrentScanToStudio = false
-                                activeSavedScanID = nil
-                            }
-                        },
-                        onOpenDetails: {
-                            openNotesEditorForCurrentScan()
-                        },
-                        onOpenMatchedDocument: { matchedDoc in
-                            navigateToWorkspaceDocument(matchedDoc)
-                        },
-                        onSaveToPreferredCollection: { col, title, cleanCode, resolvedSym in
-                            createAutoFilledDocument(
-                                in: col,
-                                title: title,
-                                payload: cleanCode,
-                                notes: "",
-                                symbology: resolvedSym
-                            )
-                        },
-                        onSaveToStudio: {
-                            quickSaveCurrentScanToStudio()
-                        },
-                        onSaveToNote: { title, cleanCode, resolvedSym in
-                            destinationPicker = .note(
-                                title: title,
-                                payload: cleanCode,
-                                notes: "",
-                                symbology: resolvedSym
-                            )
-                        },
-                        onSaveToDocument: { title, cleanCode, resolvedSym in
-                            destinationPicker = .document(
-                                title: title,
-                                payload: cleanCode,
-                                notes: "",
-                                symbology: resolvedSym
-                            )
-                        },
-                        onSaveToWebClips: { title, urlStr in
-                            requestSaveURLToWebClips(title: title, urlString: urlStr, notes: "")
-                        },
-                        onCloseAfterApply: {
-                            closeStudio()
                         }
                     )
 
@@ -878,12 +944,39 @@ public struct MobileBarcodeStudioSheet: View {
         }
     }
 
-    private func presentScannedPayload(_ raw: String, symbology: BarcodeSymbologyKind) {
+    private func presentScannedPayload(
+        _ raw: String,
+        symbology: BarcodeSymbologyKind,
+        capturedFrame: UIImage? = nil
+    ) {
         guard !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        setTorch(false)
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         let resolved = symbology == .auto ? BarcodeEngine.inferSymbology(for: raw) : symbology
         let clean = BarcodeEngine.normalizePreservingControlStructureIfNeeded(raw, symbology: resolved, options: generationOptions)
-        withAnimation(.snappy(duration: 0.26, extraBounce: 0)) {
+        let suggested: String = {
+            if let matchedDoc = store.coreStore.resolveBarcodeOrDeepLinkMatchingDocuments(clean).first {
+                return matchedDoc.primaryTitle(fields: store.fields(for: matchedDoc.collectionID))
+            }
+            return SavedBarcodeItem.suggestedTitle(for: clean, symbology: resolved)
+        }()
+        let parsed = BarcodePayloadParser.parse(clean, symbology: resolved)
+        let defaultNotes = parsed.isStructured ? parsed.formattedMarkdown(includeHeading: true) : ""
+
+        editorBarcodeID = nil
+        editorTitle = suggested
+        editorPayload = clean
+        editorNotes = defaultNotes
+        editorSymbology = resolved
+        editorGenerationOptions = generationOptions
+        editorTimestamp = Date()
+        editorIsSavedInStudio = false
+
+        withAnimation(.spring(duration: 0.38, bounce: 0.0)) {
+            if let capturedFrame {
+                capturedPhotoBackdrop = capturedFrame
+            }
+            isScanDetailsPushed = false
             scannedCode = clean
             scannedSymbology = resolved
             didSaveCurrentScanToStudio = false
@@ -894,15 +987,13 @@ public struct MobileBarcodeStudioSheet: View {
     }
 
     private func handleScannedImageData(_ data: Data) {
-        if let uiImage = UIImage(data: data) {
-            capturedPhotoBackdrop = uiImage
-        }
+        let photo = UIImage(data: data)
         let detected = BarcodeEngine.detectBarcodes(in: data)
         if let first = detected.first {
             if let layout = first.pdf417Layout {
                 generationOptions.pdf417 = layout.asPDF417Options
             }
-            presentScannedPayload(first.payload, symbology: first.symbology)
+            presentScannedPayload(first.payload, symbology: first.symbology, capturedFrame: photo)
         } else {
             capturedPhotoBackdrop = nil
             showStudioToast("No barcode found in photo")
@@ -1090,33 +1181,25 @@ public struct MobileBarcodeStudioSheet: View {
     }
 }
 
-// MARK: - Subview 1: Full-Screen Camera Scan Stage + Slide-Up Scan Result Card
+// MARK: - Subview 1: Full-Screen Camera Scan Stage + Blurred Captured Backdrop
 
 private struct BarcodeStudioScanStageView: View {
-    @Bindable var store: MobileWorkspaceStore
     let scannedCode: String
-    let scannedSymbology: BarcodeSymbologyKind
     let capturedPhotoBackdrop: UIImage?
     let canRunLiveCamera: Bool
+    let isInlineTutorialPreview: Bool
     let cameraAuthStatus: AVAuthorizationStatus
-    let didSaveCurrentScanToStudio: Bool
-    let targetLabel: String?
-    let preferredCollection: CollectionSchema?
-    let onApplyPayload: ((String, BarcodeSymbologyKind) -> Void)?
-    let onRecognizedPayload: (String, BarcodeSymbologyKind) -> Void
+    let onRecognizedPayload: (String, BarcodeSymbologyKind, UIImage?) -> Void
     let onPromptManualEntry: () -> Void
     let onSwitchToCreate: () -> Void
     let onPickPhoto: () -> Void
     let onShutterTap: () -> Void
-    let onRescan: () -> Void
-    let onOpenDetails: () -> Void
-    let onOpenMatchedDocument: (DocumentRecord) -> Void
-    let onSaveToPreferredCollection: (CollectionSchema, String, String, BarcodeSymbologyKind) -> Void
-    let onSaveToStudio: () -> Void
-    let onSaveToNote: (String, String, BarcodeSymbologyKind) -> Void
-    let onSaveToDocument: (String, String, BarcodeSymbologyKind) -> Void
-    let onSaveToWebClips: (String, String) -> Void
-    let onCloseAfterApply: () -> Void
+
+    private var shouldKeepCameraViewMounted: Bool {
+        !isInlineTutorialPreview
+            && cameraAuthStatus == .authorized
+            && AVCaptureDevice.default(for: .video) != nil
+    }
 
     var body: some View {
         let hasActiveScan = !scannedCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -1129,16 +1212,18 @@ private struct BarcodeStudioScanStageView: View {
                             .resizable()
                             .scaledToFill()
                             .frame(width: bgGeo.size.width, height: bgGeo.size.height)
+                            .blur(radius: hasActiveScan ? 26 : 0, opaque: true)
                             .clipped()
-                            .overlay(Color.black.opacity(hasActiveScan ? 0.28 : 0.12))
+                            .overlay(Color.black.opacity(hasActiveScan ? 0.30 : 0.10))
                     }
-                } else if canRunLiveCamera {
+                } else if shouldKeepCameraViewMounted {
                     CurioFullBleedLiveBarcodeCameraView(
                         symbologies: CurioFullBleedLiveBarcodeCameraView.allStudioSymbologies,
-                        isPaused: hasActiveScan,
-                        onRecognized: onRecognizedPayload
+                        isPaused: hasActiveScan || !canRunLiveCamera,
+                        onRecognizedWithFrame: onRecognizedPayload
                     )
-                    .overlay(Color.black.opacity(hasActiveScan ? 0.24 : 0.04))
+                    .blur(radius: hasActiveScan ? 26 : 0, opaque: true)
+                    .overlay(Color.black.opacity(hasActiveScan ? 0.30 : 0.04))
                 } else {
                     LinearGradient(
                         colors: [
@@ -1157,17 +1242,18 @@ private struct BarcodeStudioScanStageView: View {
                             endRadius: 260
                         )
                     }
+                    .blur(radius: hasActiveScan ? 22 : 0, opaque: true)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .ignoresSafeArea()
 
-            GeometryReader { geo in
-                let reticleWidth = min(304, max(220, geo.size.width - 72))
-                let reticleHeight = round(reticleWidth * 0.68)
+            if !hasActiveScan {
+                GeometryReader { geo in
+                    let reticleWidth = min(304, max(220, geo.size.width - 72))
+                    let reticleHeight = round(reticleWidth * 0.68)
 
-                ZStack {
-                    if !hasActiveScan {
+                    ZStack {
                         VStack(spacing: 18) {
                             VisualIntelligenceCornerReticleShape(cornerRadius: 24, armLength: 36)
                                 .stroke(
@@ -1194,43 +1280,19 @@ private struct BarcodeStudioScanStageView: View {
                         }
                         .frame(maxWidth: .infinity)
                         .offset(y: -28)
-                    }
 
-                    VStack {
-                        Spacer()
+                        VStack {
+                            Spacer()
 
-                        if hasActiveScan {
-                            BarcodeStudioScanResultCardView(
-                                store: store,
-                                scannedCode: scannedCode,
-                                scannedSymbology: scannedSymbology,
-                                didSaveToStudio: didSaveCurrentScanToStudio,
-                                targetLabel: targetLabel,
-                                preferredCollection: preferredCollection,
-                                onApplyPayload: onApplyPayload,
-                                onRescan: onRescan,
-                                onOpenDetails: onOpenDetails,
-                                onOpenMatchedDocument: onOpenMatchedDocument,
-                                onSaveToPreferredCollection: onSaveToPreferredCollection,
-                                onSaveToStudio: onSaveToStudio,
-                                onSaveToNote: onSaveToNote,
-                                onSaveToDocument: onSaveToDocument,
-                                onSaveToWebClips: onSaveToWebClips,
-                                onCloseAfterApply: onCloseAfterApply
-                            )
-                            .frame(maxWidth: 540)
-                            .padding(.horizontal, 14)
-                            .padding(.bottom, max(12, geo.safeAreaInsets.bottom > 0 ? 8 : 16))
-                            .transition(.move(edge: .bottom).combined(with: .opacity))
-                        } else {
                             cameraBottomControlsDock
                                 .padding(.bottom, max(18, geo.safeAreaInsets.bottom > 0 ? 10 : 22))
                                 .transition(.opacity)
                         }
+                        .frame(maxWidth: .infinity)
                     }
-                    .frame(maxWidth: .infinity)
+                    .frame(width: geo.size.width, height: geo.size.height, alignment: .center)
                 }
-                .frame(width: geo.size.width, height: geo.size.height, alignment: .center)
+                .transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -1317,242 +1379,6 @@ private struct BarcodeStudioScanStageView: View {
     }
 }
 
-private struct BarcodeStudioScanResultCardView: View {
-    @Bindable var store: MobileWorkspaceStore
-    let scannedCode: String
-    let scannedSymbology: BarcodeSymbologyKind
-    let didSaveToStudio: Bool
-    let targetLabel: String?
-    let preferredCollection: CollectionSchema?
-    let onApplyPayload: ((String, BarcodeSymbologyKind) -> Void)?
-    let onRescan: () -> Void
-    let onOpenDetails: () -> Void
-    let onOpenMatchedDocument: (DocumentRecord) -> Void
-    let onSaveToPreferredCollection: (CollectionSchema, String, String, BarcodeSymbologyKind) -> Void
-    let onSaveToStudio: () -> Void
-    let onSaveToNote: (String, String, BarcodeSymbologyKind) -> Void
-    let onSaveToDocument: (String, String, BarcodeSymbologyKind) -> Void
-    let onSaveToWebClips: (String, String) -> Void
-    let onCloseAfterApply: () -> Void
-
-    var body: some View {
-        let cleanCode = scannedCode.trimmingCharacters(in: .whitespacesAndNewlines)
-        let diag = BarcodeEngine.validate(payload: cleanCode, symbology: scannedSymbology)
-        let parsed = BarcodePayloadParser.parse(cleanCode, symbology: diag.resolvedSymbology)
-        let matchedDoc = cleanCode.isEmpty ? nil : store.coreStore.resolveBarcodeOrDeepLinkMatchingDocuments(cleanCode).first
-        let matchedCol = matchedDoc.flatMap { d in store.collections.first(where: { $0.id == d.collectionID }) }
-        let instantCatalog: CatalogSearchItem? = {
-            if let isbn = parsed.isbn13ForCatalogLookup {
-                return store.coreStore.searchInstantCatalog(query: isbn, category: .books, limit: 1).first
-            }
-            if let retail = parsed.retailCodeForCatalogLookup {
-                return store.coreStore.searchInstantCatalog(query: retail, category: .generalWiki, limit: 1).first
-            }
-            return nil
-        }()
-        let cardTitle: String = {
-            if let doc = matchedDoc {
-                return doc.primaryTitle(fields: store.fields(for: doc.collectionID))
-            }
-            if let match = instantCatalog {
-                return match.title
-            }
-            return SavedBarcodeItem.suggestedTitle(for: cleanCode, symbology: diag.resolvedSymbology)
-        }()
-        let subtitle: String = {
-            let formatName = CurioBarcodeFriendlyCopy.shortTitle(for: diag.resolvedSymbology)
-            if let col = matchedCol {
-                return "\(formatName) · Matched in \(col.name)"
-            }
-            if let match = instantCatalog, !match.creator.isEmpty {
-                return "\(formatName) · \(match.creator)"
-            }
-            if parsed.isStructured {
-                return "\(formatName) · \(parsed.kind.displayName)"
-            }
-            return formatName
-        }()
-        let httpURLString = BarcodeStudioURLHelper.normalizedHTTPURLString(from: cleanCode)
-
-        VStack(alignment: .leading, spacing: 12) {
-            Capsule()
-                .fill(Color.primary.opacity(0.18))
-                .frame(width: 36, height: 4)
-                .frame(maxWidth: .infinity, alignment: .center)
-
-            HStack(alignment: .center, spacing: 10) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(cardTitle)
-                        .font(.headline)
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-
-                    Text(subtitle)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-
-                Spacer(minLength: 8)
-
-                Button("Rescan") {
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    onRescan()
-                }
-                .font(.body)
-                .foregroundStyle(Color.blue)
-                .buttonStyle(.plain)
-            }
-
-            Button(action: onOpenDetails) {
-                HStack(spacing: 12) {
-                    Image(systemName: "qrcode")
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 24)
-                    Text(cleanCode)
-                        .font(.body)
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Spacer(minLength: 6)
-                    Text("Details")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    CurioAppleDisclosureChevron()
-                }
-                .padding(.horizontal, 14)
-                .frame(minHeight: 44)
-                .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(Color(.tertiarySystemGroupedBackground))
-                )
-            }
-            .buttonStyle(.plain)
-
-            if let onApply = onApplyPayload {
-                VStack(spacing: 0) {
-                    cardActionRow(
-                        icon: "checkmark.circle.fill",
-                        title: targetLabel.map { "Use for \($0)" } ?? "Use Barcode",
-                        tintBlue: true,
-                        showsChevron: false
-                    ) {
-                        UINotificationFeedbackGenerator().notificationOccurred(.success)
-                        onApply(cleanCode, diag.resolvedSymbology)
-                        onCloseAfterApply()
-                    }
-                }
-                .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(Color(.tertiarySystemGroupedBackground))
-                )
-            } else {
-                VStack(spacing: 0) {
-                    if let matchedDoc {
-                        cardActionRow(
-                            icon: matchedCol?.iconName ?? "doc.text",
-                            title: "Open “\(cardTitle)”",
-                            tintBlue: true,
-                            showsChevron: true
-                        ) {
-                            onOpenMatchedDocument(matchedDoc)
-                        }
-                        Divider().padding(.leading, 50)
-                    } else if let prefCol = preferredCollection {
-                        cardActionRow(
-                            icon: "square.and.pencil",
-                            title: "New Document in \(prefCol.name)",
-                            tintBlue: true,
-                            showsChevron: false
-                        ) {
-                            onSaveToPreferredCollection(prefCol, cardTitle, cleanCode, diag.resolvedSymbology)
-                        }
-                        Divider().padding(.leading, 50)
-                    }
-
-                    cardActionRow(
-                        icon: didSaveToStudio ? "checkmark.circle.fill" : "barcode",
-                        title: didSaveToStudio ? "Saved in Studio" : "Save to Barcode",
-                        tintBlue: matchedDoc == nil && preferredCollection == nil,
-                        showsChevron: false,
-                        action: onSaveToStudio
-                    )
-
-                    Divider().padding(.leading, 50)
-
-                    cardActionRow(
-                        icon: "note.text",
-                        title: "Save to Note",
-                        tintBlue: false,
-                        showsChevron: true
-                    ) {
-                        onSaveToNote(cardTitle, cleanCode, diag.resolvedSymbology)
-                    }
-
-                    Divider().padding(.leading, 50)
-
-                    cardActionRow(
-                        icon: "doc.text",
-                        title: "Save to Document",
-                        tintBlue: false,
-                        showsChevron: true
-                    ) {
-                        onSaveToDocument(cardTitle, cleanCode, diag.resolvedSymbology)
-                    }
-
-                    if let httpURLString {
-                        Divider().padding(.leading, 50)
-                        cardActionRow(
-                            icon: "globe",
-                            title: "Save to Web Clips",
-                            tintBlue: false,
-                            showsChevron: false
-                        ) {
-                            onSaveToWebClips(cardTitle, httpURLString)
-                        }
-                    }
-                }
-                .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(Color(.tertiarySystemGroupedBackground))
-                )
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 12)
-        .padding(.bottom, 16)
-        .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(Color(.secondarySystemGroupedBackground))
-        )
-        .shadow(color: .black.opacity(0.28), radius: 18, y: 8)
-    }
-
-    private func cardActionRow(
-        icon: String,
-        title: String,
-        tintBlue: Bool,
-        showsChevron: Bool,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            action()
-        } label: {
-            CurioMobileSlideUpPickerRow(
-                iconName: icon,
-                title: title,
-                tintBlue: tintBlue,
-                showsChevron: showsChevron
-            )
-            .padding(.horizontal, 14)
-            .frame(minHeight: 44)
-        }
-        .buttonStyle(.plain)
-    }
-}
-
 // MARK: - Subview 2: Native Inset-Grouped `Create` View (1:1 `Edit field` Metrics)
 
 private struct BarcodeStudioCreateListView: View {
@@ -1597,7 +1423,10 @@ private struct BarcodeStudioCreateListView: View {
                     qrCorrectionLevel: generationOptions.qrCorrectionLevel,
                     generationOptions: generationOptions,
                     displaySize: isInlineTutorialPreview ? .compact : .standard,
-                    showsActionRow: diag.isValid
+                    showsActionRow: diag.isValid,
+                    containerCornerRadius: 26,
+                    containerPadding: 12,
+                    rendersOuterCardChrome: false
                 )
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color(.secondarySystemGroupedBackground))
@@ -1986,7 +1815,8 @@ private struct BarcodeStudioSavedRowView: View {
                         .scaledToFit()
                         .padding(5)
                         .frame(width: 46, height: 46)
-                        .background(Color.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .background(Color.white, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
                 }
 
                 VStack(alignment: .leading, spacing: 2) {
@@ -2045,6 +1875,64 @@ private struct BarcodeStudioDetailEditorView: View {
     let onOpenExternalURL: (URL) -> Void
     let onOpenDecodedDetails: (BarcodeSymbologyKind) -> Void
 
+    var body: some View {
+        NavigationStack {
+            BarcodeStudioDetailEditorContentView(
+                store: store,
+                title: $title,
+                payload: $payload,
+                notes: $notes,
+                symbology: $symbology,
+                generationOptions: $generationOptions,
+                timestamp: timestamp,
+                isSavedInStudio: isSavedInStudio,
+                targetLabel: targetLabel,
+                isFocusedPickerMode: isFocusedPickerMode,
+                isKeyboardVisible: isKeyboardVisible,
+                preferredCollection: preferredCollection,
+                rendersOverBlurredBackdrop: false,
+                customBackAction: onBack,
+                onShare: onShare,
+                onConfirmToolbar: onConfirmToolbar,
+                onOpenMatchedDocument: onOpenMatchedDocument,
+                onSaveToPreferredCollection: onSaveToPreferredCollection,
+                onSaveToStudio: onSaveToStudio,
+                onSaveToNote: onSaveToNote,
+                onSaveToDocument: onSaveToDocument,
+                onSaveToWebClips: onSaveToWebClips,
+                onOpenExternalURL: onOpenExternalURL,
+                onOpenDecodedDetails: onOpenDecodedDetails
+            )
+        }
+    }
+}
+
+struct BarcodeStudioDetailEditorContentView: View {
+    @Bindable var store: MobileWorkspaceStore
+    @Binding var title: String
+    @Binding var payload: String
+    @Binding var notes: String
+    @Binding var symbology: BarcodeSymbologyKind
+    @Binding var generationOptions: BarcodeGenerationOptions
+    let timestamp: Date
+    let isSavedInStudio: Bool
+    let targetLabel: String?
+    let isFocusedPickerMode: Bool
+    let isKeyboardVisible: Bool
+    let preferredCollection: CollectionSchema?
+    var rendersOverBlurredBackdrop: Bool = false
+    var customBackAction: (() -> Void)? = nil
+    let onShare: (BarcodeSymbologyKind) -> Void
+    let onConfirmToolbar: (BarcodeValidationDiagnosis) -> Void
+    let onOpenMatchedDocument: (DocumentRecord) -> Void
+    let onSaveToPreferredCollection: (CollectionSchema, BarcodeSymbologyKind) -> Void
+    let onSaveToStudio: () -> Void
+    let onSaveToNote: (BarcodeSymbologyKind) -> Void
+    let onSaveToDocument: (BarcodeSymbologyKind) -> Void
+    let onSaveToWebClips: (String) -> Void
+    let onOpenExternalURL: (URL) -> Void
+    let onOpenDecodedDetails: (BarcodeSymbologyKind) -> Void
+
     @State private var isPayloadExpanded: Bool = false
     @FocusState private var isPayloadFocused: Bool
     @FocusState private var isNotesFocused: Bool
@@ -2057,295 +1945,308 @@ private struct BarcodeStudioDetailEditorView: View {
         let matchedDoc = trimmedPayload.isEmpty ? nil : store.coreStore.resolveBarcodeOrDeepLinkMatchingDocuments(trimmedPayload).first
         let matchedCol = matchedDoc.flatMap { d in store.collections.first(where: { $0.id == d.collectionID }) }
         let httpURLString = BarcodeStudioURLHelper.normalizedHTTPURLString(from: trimmedPayload)
+        let rowFill = rendersOverBlurredBackdrop
+            ? Color(.secondarySystemGroupedBackground).opacity(0.84)
+            : Color(.secondarySystemGroupedBackground)
 
-        NavigationStack {
-            List {
-                if !trimmedPayload.isEmpty {
-                    Section {
-                        CurioBarcodePreviewCard(
-                            payload: payload,
-                            symbology: symbology,
-                            qrCorrectionLevel: generationOptions.qrCorrectionLevel,
-                            generationOptions: generationOptions,
-                            displaySize: .compact,
-                            showsActionRow: true
-                        )
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color(.secondarySystemGroupedBackground))
-                    } footer: {
-                        Text(dateStr)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                if !isFocusedPickerMode, let matchedDoc {
-                    let matchedTitle = matchedDoc.primaryTitle(fields: store.fields(for: matchedDoc.collectionID))
-                    Section {
-                        Button {
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                            onOpenMatchedDocument(matchedDoc)
-                        } label: {
-                            CurioMobileSlideUpPickerRow(
-                                iconName: matchedCol?.iconName ?? "doc.text",
-                                title: "Open “\(matchedTitle)”",
-                                tintBlue: true,
-                                showsChevron: true
-                            )
-                        }
-                        .buttonStyle(.plain)
-                    } header: {
-                        CurioMobileSectionHeader(matchedCol.map { "Matched in \($0.name)" } ?? "Matched in Curio")
-                    }
-                    .textCase(nil)
-                }
-
+        List {
+            if !trimmedPayload.isEmpty {
                 Section {
-                    HStack(spacing: 12) {
-                        Text("Title")
-                            .foregroundStyle(.primary)
-                        Spacer(minLength: 12)
-                        TextField("Barcode Title", text: $title)
-                            .multilineTextAlignment(.trailing)
-                            .foregroundStyle(.primary)
-                    }
-
-                    Picker(selection: $symbology) {
-                        ForEach(BarcodeSymbologyKind.allCases) { kind in
-                            Text(CurioBarcodeFriendlyCopy.friendlyTitle(for: kind)).tag(kind)
-                        }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Text("Format")
-                            MobileInlineInfoButton(
-                                title: CurioBarcodeFriendlyCopy.friendlyTitle(for: diag.resolvedSymbology),
-                                summary: CurioBarcodeFriendlyCopy.plainSubtitle(for: diag.resolvedSymbology)
-                            )
-                        }
-                    }
-
-                    MobileBarcodePrecisionOptionsRowsView(
-                        resolvedSymbology: diag.resolvedSymbology,
-                        options: $generationOptions
+                    CurioBarcodePreviewCard(
+                        payload: payload,
+                        symbology: symbology,
+                        qrCorrectionLevel: generationOptions.qrCorrectionLevel,
+                        generationOptions: generationOptions,
+                        displaySize: .compact,
+                        showsActionRow: true,
+                        containerCornerRadius: 26,
+                        containerPadding: 12,
+                        rendersOuterCardChrome: false
                     )
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(rowFill)
+                } footer: {
+                    Text(dateStr)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
-
-                Section {
-                    if isFocusedPickerMode {
-                        Button {
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                            onConfirmToolbar(diag)
-                        } label: {
-                            CurioMobileSlideUpPickerRow(
-                                iconName: "checkmark.circle.fill",
-                                title: targetLabel.map { "Use for \($0)" } ?? "Use Barcode",
-                                tintBlue: true
-                            )
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(!diag.isValid)
-                    } else {
-                        if matchedDoc == nil, let prefCol = preferredCollection {
-                            Button {
-                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                onSaveToPreferredCollection(prefCol, diag.resolvedSymbology)
-                            } label: {
-                                CurioMobileSlideUpPickerRow(
-                                    iconName: "square.and.pencil",
-                                    title: "New Document in \(prefCol.name)",
-                                    tintBlue: true
-                                )
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(trimmedPayload.isEmpty)
-                        }
-
-                        Button {
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                            onSaveToStudio()
-                        } label: {
-                            CurioMobileSlideUpPickerRow(
-                                iconName: isSavedInStudio ? "checkmark.circle.fill" : "barcode",
-                                title: isSavedInStudio ? "Saved in Studio" : "Save to Barcode",
-                                tintBlue: true
-                            )
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(trimmedPayload.isEmpty)
-
-                        Button {
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                            onSaveToNote(diag.resolvedSymbology)
-                        } label: {
-                            CurioMobileSlideUpPickerRow(
-                                iconName: "note.text",
-                                title: "Save to Note",
-                                showsChevron: true
-                            )
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(trimmedPayload.isEmpty)
-
-                        Button {
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                            onSaveToDocument(diag.resolvedSymbology)
-                        } label: {
-                            CurioMobileSlideUpPickerRow(
-                                iconName: "doc.text",
-                                title: "Save to Document",
-                                showsChevron: true
-                            )
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(trimmedPayload.isEmpty)
-
-                        if let httpURLString {
-                            Button {
-                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                onSaveToWebClips(httpURLString)
-                            } label: {
-                                CurioMobileSlideUpPickerRow(
-                                    iconName: "globe",
-                                    title: "Save to Web Clips"
-                                )
-                            }
-                            .buttonStyle(.plain)
-
-                            if let externalURL = URL(string: httpURLString) {
-                                Button {
-                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                    onOpenExternalURL(externalURL)
-                                } label: {
-                                    CurioMobileSlideUpPickerRow(
-                                        iconName: "safari",
-                                        title: "Open Link"
-                                    )
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-
-                        if parsedDoc.isStructured {
-                            Button {
-                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                onOpenDecodedDetails(diag.resolvedSymbology)
-                            } label: {
-                                CurioMobileSlideUpPickerRow(
-                                    iconName: parsedDoc.kind.symbolName,
-                                    title: "Decoded Details",
-                                    trailingCount: parsedDoc.totalFieldCount,
-                                    showsChevron: true
-                                )
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-
-                Section {
-                    ZStack(alignment: .topLeading) {
-                        if payload.isEmpty {
-                            Text("Barcode data, link, or text…")
-                                .font(.body)
-                                .foregroundStyle(.tertiary)
-                                .padding(.top, 8)
-                                .padding(.leading, 5)
-                                .allowsHitTesting(false)
-                        }
-
-                        TextEditor(text: $payload)
-                            .focused($isPayloadFocused)
-                            .font(.body)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .scrollContentBackground(.hidden)
-                            .frame(minHeight: isPayloadExpanded ? 200 : 88)
-                            .onChange(of: payload) { _, next in
-                                if next.contains("\n"), symbology != .auto, !symbology.isTwoDimensional {
-                                    symbology = .qr
-                                }
-                            }
-                    }
-                    .padding(.vertical, 2)
-                } header: {
-                    HStack {
-                        CurioMobileSectionHeader("Content")
-                        Spacer()
-                        Button(isPayloadExpanded ? "Compact" : "Expand") {
-                            withAnimation(.snappy(duration: 0.2, extraBounce: 0)) {
-                                isPayloadExpanded.toggle()
-                            }
-                        }
-                        .font(.subheadline)
-                        .foregroundStyle(Color.blue)
-                        .buttonStyle(.plain)
-                    }
-                }
-                .textCase(nil)
-
-                Section {
-                    ZStack(alignment: .topLeading) {
-                        if notes.isEmpty {
-                            Text("Add notes…")
-                                .font(.body)
-                                .foregroundStyle(.tertiary)
-                                .padding(.top, 8)
-                                .padding(.leading, 5)
-                                .allowsHitTesting(false)
-                        }
-
-                        TextEditor(text: $notes)
-                            .focused($isNotesFocused)
-                            .font(.body)
-                            .scrollContentBackground(.hidden)
-                            .frame(minHeight: 148)
-                    }
-                    .padding(.vertical, 2)
-                } header: {
-                    CurioMobileSectionHeader("Notes")
-                }
-                .textCase(nil)
             }
-            .listStyle(.insetGrouped)
-            .scrollDismissesKeyboard(.interactively)
-            .curioMobileListEdgeBlur()
-            .navigationTitle(CurioBarcodeFriendlyCopy.friendlyTitle(for: diag.resolvedSymbology))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
+
+            if !isFocusedPickerMode, let matchedDoc {
+                let matchedTitle = matchedDoc.primaryTitle(fields: store.fields(for: matchedDoc.collectionID))
+                Section {
+                    Button {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        onOpenMatchedDocument(matchedDoc)
+                    } label: {
+                        CurioMobileSlideUpPickerRow(
+                            iconName: matchedCol?.iconName ?? "doc.text",
+                            title: "Open “\(matchedTitle)”",
+                            tintBlue: true,
+                            showsChevron: true
+                        )
+                    }
+                    .buttonStyle(.plain)
+                } header: {
+                    CurioMobileSectionHeader(matchedCol.map { "Matched in \($0.name)" } ?? "Matched in Curio")
+                }
+                .textCase(nil)
+                .listRowBackground(rowFill)
+            }
+
+            Section {
+                HStack(spacing: 12) {
+                    Text("Title")
+                        .foregroundStyle(.primary)
+                    Spacer(minLength: 12)
+                    TextField("Barcode Title", text: $title)
+                        .multilineTextAlignment(.trailing)
+                        .foregroundStyle(.primary)
+                }
+
+                Picker(selection: $symbology) {
+                    ForEach(BarcodeSymbologyKind.allCases) { kind in
+                        Text(CurioBarcodeFriendlyCopy.friendlyTitle(for: kind)).tag(kind)
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text("Format")
+                        MobileInlineInfoButton(
+                            title: CurioBarcodeFriendlyCopy.friendlyTitle(for: diag.resolvedSymbology),
+                            summary: CurioBarcodeFriendlyCopy.plainSubtitle(for: diag.resolvedSymbology)
+                        )
+                    }
+                }
+
+                MobileBarcodePrecisionOptionsRowsView(
+                    resolvedSymbology: diag.resolvedSymbology,
+                    options: $generationOptions
+                )
+            }
+            .listRowBackground(rowFill)
+
+            Section {
+                if isFocusedPickerMode {
+                    Button {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        onConfirmToolbar(diag)
+                    } label: {
+                        CurioMobileSlideUpPickerRow(
+                            iconName: "checkmark.circle.fill",
+                            title: targetLabel.map { "Use for \($0)" } ?? "Use Barcode",
+                            tintBlue: true
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!diag.isValid)
+                } else {
+                    if matchedDoc == nil, let prefCol = preferredCollection {
+                        Button {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            onSaveToPreferredCollection(prefCol, diag.resolvedSymbology)
+                        } label: {
+                            CurioMobileSlideUpPickerRow(
+                                iconName: "square.and.pencil",
+                                title: "New Document in \(prefCol.name)",
+                                tintBlue: true
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(trimmedPayload.isEmpty)
+                    }
+
+                    Button {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        onSaveToStudio()
+                    } label: {
+                        CurioMobileSlideUpPickerRow(
+                            iconName: isSavedInStudio ? "checkmark.circle.fill" : "barcode",
+                            title: isSavedInStudio ? "Saved in Studio" : "Save to Barcode",
+                            tintBlue: true
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(trimmedPayload.isEmpty)
+
+                    Button {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        onSaveToNote(diag.resolvedSymbology)
+                    } label: {
+                        CurioMobileSlideUpPickerRow(
+                            iconName: "note.text",
+                            title: "Save to Note",
+                            showsChevron: true
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(trimmedPayload.isEmpty)
+
+                    Button {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        onSaveToDocument(diag.resolvedSymbology)
+                    } label: {
+                        CurioMobileSlideUpPickerRow(
+                            iconName: "doc.text",
+                            title: "Save to Document",
+                            showsChevron: true
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(trimmedPayload.isEmpty)
+
+                    if let httpURLString {
+                        Button {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            onSaveToWebClips(httpURLString)
+                        } label: {
+                            CurioMobileSlideUpPickerRow(
+                                iconName: "globe",
+                                title: "Save to Web Clips"
+                            )
+                        }
+                        .buttonStyle(.plain)
+
+                        if let externalURL = URL(string: httpURLString) {
+                            Button {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                onOpenExternalURL(externalURL)
+                            } label: {
+                                CurioMobileSlideUpPickerRow(
+                                    iconName: "safari",
+                                    title: "Open Link"
+                                )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+
+                    if parsedDoc.isStructured {
+                        Button {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            onOpenDecodedDetails(diag.resolvedSymbology)
+                        } label: {
+                            CurioMobileSlideUpPickerRow(
+                                iconName: parsedDoc.kind.symbolName,
+                                title: "Decoded Details",
+                                trailingCount: parsedDoc.totalFieldCount,
+                                showsChevron: true
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .listRowBackground(rowFill)
+
+            Section {
+                ZStack(alignment: .topLeading) {
+                    if payload.isEmpty {
+                        Text("Barcode data, link, or text…")
+                            .font(.body)
+                            .foregroundStyle(.tertiary)
+                            .padding(.top, 8)
+                            .padding(.leading, 5)
+                            .allowsHitTesting(false)
+                    }
+
+                    TextEditor(text: $payload)
+                        .focused($isPayloadFocused)
+                        .font(.body)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .scrollContentBackground(.hidden)
+                        .frame(minHeight: isPayloadExpanded ? 200 : 88)
+                        .onChange(of: payload) { _, next in
+                            if next.contains("\n"), symbology != .auto, !symbology.isTwoDimensional {
+                                symbology = .qr
+                            }
+                        }
+                }
+                .padding(.vertical, 2)
+            } header: {
+                HStack {
+                    CurioMobileSectionHeader("Content")
+                    Spacer()
+                    Button(isPayloadExpanded ? "Compact" : "Expand") {
+                        withAnimation(.snappy(duration: 0.2, extraBounce: 0)) {
+                            isPayloadExpanded.toggle()
+                        }
+                    }
+                    .font(.subheadline)
+                    .foregroundStyle(Color.blue)
+                    .buttonStyle(.plain)
+                }
+            }
+            .textCase(nil)
+            .listRowBackground(rowFill)
+
+            Section {
+                ZStack(alignment: .topLeading) {
+                    if notes.isEmpty {
+                        Text("Add notes…")
+                            .font(.body)
+                            .foregroundStyle(.tertiary)
+                            .padding(.top, 8)
+                            .padding(.leading, 5)
+                            .allowsHitTesting(false)
+                    }
+
+                    TextEditor(text: $notes)
+                        .focused($isNotesFocused)
+                        .font(.body)
+                        .scrollContentBackground(.hidden)
+                        .frame(minHeight: 148)
+                }
+                .padding(.vertical, 2)
+            } header: {
+                CurioMobileSectionHeader("Notes")
+            }
+            .textCase(nil)
+            .listRowBackground(rowFill)
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(rendersOverBlurredBackdrop ? .hidden : .automatic)
+        .scrollDismissesKeyboard(.interactively)
+        .curioMobileListEdgeBlur()
+        .navigationTitle(CurioBarcodeFriendlyCopy.friendlyTitle(for: diag.resolvedSymbology))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(rendersOverBlurredBackdrop ? .hidden : .automatic, for: .navigationBar)
+        .toolbar {
+            if let customBackAction {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(action: onBack) {
+                    Button(action: customBackAction) {
                         CurioAppleToolbarIcon("chevron.backward")
                     }
                     .accessibilityLabel("Back")
                 }
+            }
 
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        onShare(diag.resolvedSymbology)
-                    } label: {
-                        CurioAppleToolbarIcon("square.and.arrow.up")
-                    }
-                    .disabled(trimmedPayload.isEmpty)
-                    .accessibilityLabel("Share Barcode")
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    onShare(diag.resolvedSymbology)
+                } label: {
+                    CurioAppleToolbarIcon("square.and.arrow.up")
                 }
+                .disabled(trimmedPayload.isEmpty)
+                .accessibilityLabel("Share Barcode")
+            }
 
-                if #available(iOS 26.0, *) {
-                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                }
+            if #available(iOS 26.0, *) {
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            }
 
-                ToolbarItem(placement: .confirmationAction) {
-                    Button {
-                        onConfirmToolbar(diag)
-                    } label: {
-                        CurioAppleToolbarIcon("checkmark")
-                    }
-                    .disabled(!isKeyboardVisible && trimmedPayload.isEmpty)
-                    .accessibilityLabel(
-                        isKeyboardVisible
-                            ? "Done Editing"
-                            : (isFocusedPickerMode ? "Use Barcode" : "Save")
-                    )
+            ToolbarItem(placement: .confirmationAction) {
+                Button {
+                    onConfirmToolbar(diag)
+                } label: {
+                    CurioAppleToolbarIcon("checkmark")
                 }
+                .disabled(!isKeyboardVisible && trimmedPayload.isEmpty)
+                .accessibilityLabel(
+                    isKeyboardVisible
+                        ? "Done Editing"
+                        : (isFocusedPickerMode ? "Use Barcode" : "Save")
+                )
             }
         }
     }

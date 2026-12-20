@@ -295,6 +295,7 @@ public struct MainWorkspaceView: View {
                         store: store,
                         sidebarWidth: isSidebarVisible ? sidebarW : 0
                     )
+                    .transition(.opacity)
                     .zIndex(75)
                 }
 
@@ -401,6 +402,7 @@ public struct MainWorkspaceView: View {
             )
             .frame(width: rightWidth)
             .frame(maxHeight: .infinity)
+            .transition(.opacity)
         } else if !store.showingFavoritesOnly,
            !store.isSearchingWorkspace,
            let lockedCol = store.activeCollection,
@@ -726,6 +728,11 @@ public struct MainWorkspaceView: View {
                 store.showAppSettingsSheet = true
             }
             .background(CurioToolbarIdentifierProbe(id: "curio.sidebar.settingsButton"))
+            .curioTutorialGradientOutline(
+                store.activeTutorialDestination == .settingsAndSync,
+                shape: .circle,
+                insetPadding: 1
+            )
 
             CurioToolbarCircleMenu(
                 systemImage: "plus",
@@ -784,6 +791,11 @@ public struct MainWorkspaceView: View {
                     Label("New Quick Note", systemImage: "square.and.pencil")
                 }
             }
+            .curioTutorialGradientOutline(
+                store.activeTutorialDestination == .newCollectionPreview,
+                shape: .circle,
+                insetPadding: 1
+            )
         }
         .fixedSize(horizontal: true, vertical: false)
         .layoutPriority(2)
@@ -818,10 +830,18 @@ public struct MainWorkspaceView: View {
 
                         sidebarWebClipsSection
                             .curioSidebarSectionCard(enabled: isCardStyle)
+                            .curioTutorialGradientOutline(
+                                store.activeTutorialDestination == .webClipsPreview,
+                                shape: .roundedRect(14)
+                            )
 
                     case .notes:
                         sidebarNotesSection
                             .curioSidebarSectionCard(enabled: isCardStyle)
+                            .curioTutorialGradientOutline(
+                                store.activeTutorialDestination == .notesPreview,
+                                shape: .roundedRect(14)
+                            )
 
                     case .collections:
                         sidebarCollectionsSection
@@ -1993,9 +2013,12 @@ public struct MainWorkspaceView: View {
         ) {
             HStack(alignment: .center, spacing: 10) {
                 if store.isMultiSelectMode {
-                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 16))
-                        .foregroundStyle(isSelected ? Color.accentColor : .secondary)
+                    CurioAnimatedCheckboxGlyph(
+                        isChecked: isSelected,
+                        font: .system(size: 16),
+                        checkedColor: .accentColor,
+                        uncheckedColor: .secondary
+                    )
                 }
 
                 if let coverMedia {
@@ -2196,6 +2219,7 @@ struct MacAppLockOverlayView: View {
     @State private var showFallbackPrompt: Bool = false
     @State private var fallbackSecretInput: String = ""
     @State private var fallbackErrorText: String?
+    @State private var failedAttemptCount: Int = 0
 
     var body: some View {
         let bioName = BiometricGate.biometricDisplayName
@@ -2218,6 +2242,7 @@ struct MacAppLockOverlayView: View {
                     Image(systemName: bioSymbol)
                         .font(.system(size: 34, weight: .medium))
                         .foregroundStyle(Color.accentColor)
+                        .curioLockSymbolEffects(failedAttemptCount: failedAttemptCount)
                 }
 
                 VStack(spacing: 6) {
@@ -2327,6 +2352,7 @@ struct MacAppLockOverlayView: View {
             fallbackErrorText = nil
             showFallbackPrompt = false
         } else {
+            failedAttemptCount &+= 1
             fallbackErrorText = "That passphrase or decryption key did not match."
         }
     }

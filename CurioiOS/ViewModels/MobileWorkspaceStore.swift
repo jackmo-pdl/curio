@@ -254,7 +254,8 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
     @ObservationIgnored private var suppressNextAutoUnlockOnActive: Bool = false
     @ObservationIgnored private var debouncedSyncTask: Task<Void, Never>?
     @ObservationIgnored internal var widgetSnapshotDebounceTask: Task<Void, Never>?
-    @ObservationIgnored private var isSynchronizingInFlight: Bool = false
+    public private(set) var isSynchronizingInFlight: Bool = false
+    public private(set) var passphraseFailureRevision: Int = 0
     @ObservationIgnored private var syncWaiters: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private var lastVaultUnlockTimestamp: TimeInterval = 0
     @ObservationIgnored private var webClipNotificationTokens: [NSObjectProtocol] = []
@@ -892,6 +893,8 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
             privacyRefreshRevision &+= 1
             return true
         } catch {
+            passphraseFailureRevision &+= 1
+            CurioSymbolMicroMotion.fireErrorFeedback()
             return false
         }
     }
@@ -981,6 +984,8 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
             showPassphraseUnlockSheet = false
             return true
         } catch {
+            passphraseFailureRevision &+= 1
+            CurioSymbolMicroMotion.fireErrorFeedback()
             return false
         }
     }

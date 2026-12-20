@@ -506,11 +506,27 @@ struct MobileCollectionToolbarModifier<MenuItems: View>: ViewModifier {
     let isSplitViewContentColumn: Bool
     let activeMode: MobileWorkspaceInlineMode
     let collection: CollectionSchema
+    var tutorialDestination: CurioTutorialDestination? = nil
     let onNewDocument: () -> Void
     let onShareCollection: () -> Void
     let onReturnFromExplore: () -> Void
     let onToggleBrowsingMode: () -> Void
     @ViewBuilder let optionsMenuContent: () -> MenuItems
+
+    private var highlightCompose: Bool {
+        tutorialDestination == .documentAndFields || tutorialDestination == .notesPreview
+    }
+
+    private var highlightViewControls: Bool {
+        tutorialDestination == .viewsAndCharts
+    }
+
+    @ViewBuilder
+    private func highlightedToolbarIcon(_ systemName: String, isHighlighted: Bool) -> some View {
+        CurioAppleToolbarIcon(systemName)
+            .padding(isHighlighted ? 5 : 0)
+            .curioTutorialGradientOutline(isHighlighted, shape: .circle, lineWidth: 1.75)
+    }
 
     @ViewBuilder
     func body(content: Content) -> some View {
@@ -522,7 +538,7 @@ struct MobileCollectionToolbarModifier<MenuItems: View>: ViewModifier {
                 content.toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button(action: onNewDocument) {
-                            CurioAppleToolbarIcon("square.and.pencil")
+                            highlightedToolbarIcon("square.and.pencil", isHighlighted: highlightCompose)
                         }
                         .keyboardShortcut("n", modifiers: [.command])
                         .accessibilityLabel(collection.containerKind.isNoteContainer ? "New Note" : "New Document")
@@ -532,10 +548,11 @@ struct MobileCollectionToolbarModifier<MenuItems: View>: ViewModifier {
 
                     ToolbarItemGroup(placement: .topBarTrailing) {
                         Button(action: onToggleBrowsingMode) {
-                            CurioAppleToolbarIcon(
+                            highlightedToolbarIcon(
                                 isExploring
                                     ? collection.browsingMode.symbolName
-                                    : collection.browsingMode.opposite.symbolName
+                                    : collection.browsingMode.opposite.symbolName,
+                                isHighlighted: highlightViewControls
                             )
                         }
                         .accessibilityLabel(
@@ -547,7 +564,7 @@ struct MobileCollectionToolbarModifier<MenuItems: View>: ViewModifier {
                         Menu {
                             optionsMenuContent()
                         } label: {
-                            CurioAppleToolbarIcon("ellipsis")
+                            highlightedToolbarIcon("ellipsis", isHighlighted: highlightViewControls)
                         }
                         .accessibilityLabel("Collection Options")
                     }
@@ -556,16 +573,17 @@ struct MobileCollectionToolbarModifier<MenuItems: View>: ViewModifier {
                 content.toolbar {
                     ToolbarItemGroup(placement: .topBarTrailing) {
                         Button(action: onNewDocument) {
-                            CurioAppleToolbarIcon("square.and.pencil")
+                            highlightedToolbarIcon("square.and.pencil", isHighlighted: highlightCompose)
                         }
                         .keyboardShortcut("n", modifiers: [.command])
                         .accessibilityLabel(collection.containerKind.isNoteContainer ? "New Note" : "New Document")
 
                         Button(action: onToggleBrowsingMode) {
-                            CurioAppleToolbarIcon(
+                            highlightedToolbarIcon(
                                 isExploring
                                     ? collection.browsingMode.symbolName
-                                    : collection.browsingMode.opposite.symbolName
+                                    : collection.browsingMode.opposite.symbolName,
+                                isHighlighted: highlightViewControls
                             )
                         }
                         .accessibilityLabel(
@@ -577,7 +595,7 @@ struct MobileCollectionToolbarModifier<MenuItems: View>: ViewModifier {
                         Menu {
                             optionsMenuContent()
                         } label: {
-                            CurioAppleToolbarIcon("ellipsis")
+                            highlightedToolbarIcon("ellipsis", isHighlighted: highlightViewControls)
                         }
                         .accessibilityLabel("Collection Options")
                     }
@@ -587,7 +605,7 @@ struct MobileCollectionToolbarModifier<MenuItems: View>: ViewModifier {
             content.toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(action: onNewDocument) {
-                        CurioAppleToolbarIcon("square.and.pencil")
+                        highlightedToolbarIcon("square.and.pencil", isHighlighted: highlightCompose)
                     }
                     .keyboardShortcut("n", modifiers: [.command])
                     .accessibilityLabel(collection.containerKind.isNoteContainer ? "New Note" : "New Document")
@@ -596,31 +614,9 @@ struct MobileCollectionToolbarModifier<MenuItems: View>: ViewModifier {
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
 
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button(action: onShareCollection) {
-                        CurioAppleToolbarIcon("square.and.arrow.up")
-                    }
-                    .accessibilityLabel("Share")
-
-                    Menu {
-                        optionsMenuContent()
-                    } label: {
-                        CurioAppleToolbarIcon("ellipsis")
-                    }
-                    .accessibilityLabel("Collection Options")
-                }
-            }
-        } else {
-            content.toolbar {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button(action: onNewDocument) {
-                        CurioAppleToolbarIcon("square.and.pencil")
-                    }
-                    .keyboardShortcut("n", modifiers: [.command])
-                    .accessibilityLabel(collection.containerKind.isNoteContainer ? "New Note" : "New Document")
-
                     if isExploring {
                         Button(action: onReturnFromExplore) {
-                            CurioAppleToolbarIcon(collection.browsingMode.symbolName)
+                            highlightedToolbarIcon(collection.browsingMode.symbolName, isHighlighted: highlightViewControls)
                         }
                         .accessibilityLabel("Return to \(collection.browsingMode.displayName)")
                     }
@@ -633,7 +629,36 @@ struct MobileCollectionToolbarModifier<MenuItems: View>: ViewModifier {
                     Menu {
                         optionsMenuContent()
                     } label: {
-                        CurioAppleToolbarIcon("ellipsis")
+                        highlightedToolbarIcon("ellipsis", isHighlighted: highlightViewControls)
+                    }
+                    .accessibilityLabel("Collection Options")
+                }
+            }
+        } else {
+            content.toolbar {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button(action: onNewDocument) {
+                        highlightedToolbarIcon("square.and.pencil", isHighlighted: highlightCompose)
+                    }
+                    .keyboardShortcut("n", modifiers: [.command])
+                    .accessibilityLabel(collection.containerKind.isNoteContainer ? "New Note" : "New Document")
+
+                    if isExploring {
+                        Button(action: onReturnFromExplore) {
+                            highlightedToolbarIcon(collection.browsingMode.symbolName, isHighlighted: highlightViewControls)
+                        }
+                        .accessibilityLabel("Return to \(collection.browsingMode.displayName)")
+                    }
+
+                    Button(action: onShareCollection) {
+                        CurioAppleToolbarIcon("square.and.arrow.up")
+                    }
+                    .accessibilityLabel("Share")
+
+                    Menu {
+                        optionsMenuContent()
+                    } label: {
+                        highlightedToolbarIcon("ellipsis", isHighlighted: highlightViewControls)
                     }
                     .accessibilityLabel("Collection Options")
                 }

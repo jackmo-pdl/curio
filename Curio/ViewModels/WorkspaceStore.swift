@@ -166,7 +166,7 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
     public var lastSyncSummary: String?
     @ObservationIgnored internal var autoSyncDebounceTask: Task<Void, Never>?
     @ObservationIgnored internal var widgetSnapshotDebounceTask: Task<Void, Never>?
-    @ObservationIgnored internal var isRunningSyncNow: Bool = false
+    public internal(set) var isRunningSyncNow: Bool = false
 
     // MARK: - Zero-Lag Memoization Caches
     private struct VisibleDocsCacheKey: Equatable {

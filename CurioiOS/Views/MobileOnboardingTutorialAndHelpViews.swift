@@ -39,6 +39,14 @@ enum CurioMobileHelpActions {
 // MARK: - iOS / iPadOS Live Guided Walkthrough Navigation Engine (`MobileWorkspaceStore`)
 
 extension MobileWorkspaceStore {
+    public var activeTutorialDestination: CurioTutorialDestination? {
+        guard isOnboardingTutorialActive, !isAppLocked else { return nil }
+        let steps = CurioTutorialStep.allSteps
+        guard !steps.isEmpty else { return nil }
+        let idx = min(max(0, onboardingTutorialStepIndex), steps.count - 1)
+        return steps[idx].destination
+    }
+
     public func presentInitialOnboardingTutorialIfNeeded() {
         guard !didEvaluateInitialOnboardingTutorial else { return }
         guard !isAppLocked else { return }
@@ -66,9 +74,8 @@ extension MobileWorkspaceStore {
         }
         settingsNavigationResetID &+= 1
 
-        var tx = Transaction()
-        tx.disablesAnimations = true
-        withTransaction(tx) {
+        let reduceMotion = UIAccessibility.isReduceMotionEnabled
+        withAnimation(reduceMotion ? .easeOut(duration: 0.16) : .easeOut(duration: 0.26)) {
             isOnboardingTutorialActive = true
             setOnboardingTutorialStep(0)
         }
@@ -83,10 +90,9 @@ extension MobileWorkspaceStore {
 
         CurioMobileKeyboardDismisser.dismiss()
         let clamped = min(max(0, index), steps.count - 1)
+        let reduceMotion = UIAccessibility.isReduceMotionEnabled
 
-        var tx = Transaction()
-        tx.disablesAnimations = true
-        withTransaction(tx) {
+        withAnimation(reduceMotion ? .easeInOut(duration: 0.16) : .spring(duration: 0.38, bounce: 0.0)) {
             onboardingTutorialStepIndex = clamped
             applyOnboardingTutorialDestination(steps[clamped].destination)
         }
@@ -96,9 +102,8 @@ extension MobileWorkspaceStore {
         CurioMobileKeyboardDismisser.dismiss()
         CurioOnboardingState.markTutorialCompleted()
 
-        var tx = Transaction()
-        tx.disablesAnimations = true
-        withTransaction(tx) {
+        let reduceMotion = UIAccessibility.isReduceMotionEnabled
+        withAnimation(reduceMotion ? .easeOut(duration: 0.14) : .easeOut(duration: 0.20)) {
             if let savedModes = preTutorialInlineModes {
                 inlineModeByCollectionID = savedModes
             }
@@ -250,6 +255,8 @@ private struct CurioMobileOnboardingHostModifier: ViewModifier {
                     stage: stage,
                     isPadRegular: isPadRegular
                 )
+                .id(String(describing: stage))
+                .transition(.opacity)
                 .allowsHitTesting(false)
                 .zIndex(5)
             }
@@ -259,15 +266,19 @@ private struct CurioMobileOnboardingHostModifier: ViewModifier {
                 Color.black.opacity(colorScheme == .dark ? 0.14 : 0.04)
                     .ignoresSafeArea()
                     .contentShape(Rectangle())
+                    .transition(.opacity)
                     .zIndex(15)
 
                 MobileOnboardingTutorialCalloutOverlay(
                     store: store,
                     isPadRegular: isPadRegular
                 )
+                .transition(.opacity)
                 .zIndex(25)
             }
         }
+        .animation(.easeInOut(duration: 0.28), value: isActive)
+        .animation(.easeInOut(duration: 0.28), value: store.activeTutorialInlineStage)
         .onAppear {
             if !store.isAppLocked {
                 store.presentInitialOnboardingTutorialIfNeeded()
@@ -385,10 +396,7 @@ private struct MobileTutorialNewCollectionStageView: View {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .fill(Color(.secondarySystemGroupedBackground))
             )
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(Color.blue.opacity(colorScheme == .dark ? 0.55 : 0.42), lineWidth: 1.5)
-            )
+            .curioTutorialGradientOutline(true, shape: .roundedRect(14))
             .padding(.horizontal, 16)
 
             VStack(alignment: .leading, spacing: 6) {
@@ -476,10 +484,7 @@ private struct MobileTutorialFieldsStageView: View {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .fill(Color(.secondarySystemGroupedBackground))
                 )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(Color.blue.opacity(colorScheme == .dark ? 0.55 : 0.42), lineWidth: 1.5)
-                )
+                .curioTutorialGradientOutline(true, shape: .roundedRect(14))
                 .padding(.horizontal, 16)
             }
 
@@ -565,6 +570,7 @@ private struct MobileTutorialBarcodeStudioStageView: View {
                     displaySize: .compact,
                     showsActionRow: true
                 )
+                .curioTutorialGradientOutline(true, shape: .roundedRect(16))
 
                 VStack(spacing: 0) {
                     tutorialStudioActionRow(icon: "barcode", title: "Save Barcode", tintBlue: true, showsChevron: false)
@@ -577,6 +583,7 @@ private struct MobileTutorialBarcodeStudioStageView: View {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .fill(Color(.secondarySystemGroupedBackground))
                 )
+                .curioTutorialGradientOutline(true, shape: .roundedRect(14))
             }
             .padding(.horizontal, 16)
             .frame(maxWidth: isPadRegular ? 470 : 540)
@@ -656,10 +663,7 @@ private struct MobileTutorialWebClipsPreviewView: View {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .fill(Color(.secondarySystemGroupedBackground))
             )
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(Color.blue.opacity(colorScheme == .dark ? 0.55 : 0.42), lineWidth: 1.5)
-            )
+            .curioTutorialGradientOutline(true, shape: .roundedRect(14))
             .padding(.horizontal, 16)
 
             Text(
@@ -747,32 +751,17 @@ private struct MobileOnboardingTutorialCalloutOverlay: View {
             Color.clear
                 .allowsHitTesting(false)
 
-            // Subtle Apple-Blue spotlight frame emphasizing the toolbar view controls on Slide 4
-            if dest == .viewsAndCharts {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(Color.blue.opacity(0.65), lineWidth: 1.75)
-                    .background(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(Color.blue.opacity(0.07))
-                    )
-                    .frame(width: 112, height: 38)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    .padding(.top, 6)
-                    .padding(.trailing, 12)
-                    .allowsHitTesting(false)
-            }
-
             MobileOnboardingTutorialFloatingCard(
                 store: store,
                 pointerEdge: pointer
             )
             .padding(.horizontal, isPadRegular ? 20 : 14)
             .padding(.top, topPadding(for: zone, destination: dest))
-            .padding(.bottom, bottomPadding(for: zone))
+            .padding(.bottom, bottomPadding(for: zone, destination: dest))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(
-            reduceMotion ? nil : .snappy(duration: 0.28, extraBounce: 0),
+            reduceMotion ? .easeInOut(duration: 0.16) : .spring(duration: 0.38, bounce: 0.0),
             value: currentIndex
         )
     }
@@ -781,7 +770,7 @@ private struct MobileOnboardingTutorialCalloutOverlay: View {
         switch zone {
         case .top, .topLeading, .topTrailing:
             if isPadRegular {
-                return destination == .viewsAndCharts ? 56 : 58
+                return 58
             }
             return destination == .barcodeStudioPreview ? 54 : 52
         case .bottom, .bottomLeading, .bottomTrailing:
@@ -789,11 +778,14 @@ private struct MobileOnboardingTutorialCalloutOverlay: View {
         }
     }
 
-    private func bottomPadding(for zone: CurioTutorialCalloutZone) -> CGFloat {
+    private func bottomPadding(for zone: CurioTutorialCalloutZone, destination: CurioTutorialDestination) -> CGFloat {
         switch zone {
         case .bottom, .bottomLeading, .bottomTrailing:
             if isPadRegular {
-                return 22
+                return destination == .viewsAndCharts ? 18 : 22
+            }
+            if destination == .viewsAndCharts {
+                return 54
             }
             return store.activeTutorialInlineStage == nil ? 58 : 16
         case .top, .topLeading, .topTrailing:
@@ -841,14 +833,14 @@ public struct MobileOnboardingTutorialFloatingCard: View {
         VStack(spacing: 0) {
             if pointerEdge == .top {
                 MobileTutorialPointerCaret(edge: .top)
-                    .fill(Color.blue)
+                    .fill(CurioTutorialGradientPalette.accentDotGradient)
                     .frame(width: 16, height: 8)
             }
 
             HStack(spacing: 0) {
                 if pointerEdge == .leading {
                     MobileTutorialPointerCaret(edge: .leading)
-                        .fill(Color.blue)
+                        .fill(CurioTutorialGradientPalette.accentDotGradient)
                         .frame(width: 8, height: 16)
                 }
 
@@ -856,14 +848,14 @@ public struct MobileOnboardingTutorialFloatingCard: View {
 
                 if pointerEdge == .trailing {
                     MobileTutorialPointerCaret(edge: .trailing)
-                        .fill(Color.blue)
+                        .fill(CurioTutorialGradientPalette.accentDotGradient)
                         .frame(width: 8, height: 16)
                 }
             }
 
             if pointerEdge == .bottom {
                 MobileTutorialPointerCaret(edge: .bottom)
-                    .fill(Color.blue)
+                    .fill(CurioTutorialGradientPalette.accentDotGradient)
                     .frame(width: 16, height: 8)
             }
         }
@@ -876,6 +868,7 @@ public struct MobileOnboardingTutorialFloatingCard: View {
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Color.blue)
                     .monospacedDigit()
+                    .contentTransition(.numericText())
 
                 Text("·")
                     .font(.footnote)
@@ -926,6 +919,7 @@ public struct MobileOnboardingTutorialFloatingCard: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .id(step.id)
+            .transition(.opacity)
 
             Divider()
                 .opacity(0.45)
@@ -953,9 +947,13 @@ public struct MobileOnboardingTutorialFloatingCard: View {
                 HStack(spacing: 5) {
                     ForEach(Array(steps.enumerated()), id: \.element.id) { idx, _ in
                         let isActive = (idx == currentIndex)
-                        Circle()
-                            .fill(isActive ? Color.blue : Color.primary.opacity(0.18))
-                            .frame(width: 6, height: 6)
+                        Capsule(style: .continuous)
+                            .fill(
+                                isActive
+                                    ? AnyShapeStyle(CurioTutorialGradientPalette.accentDotGradient)
+                                    : AnyShapeStyle(Color.primary.opacity(0.18))
+                            )
+                            .frame(width: isActive ? 16 : 6, height: 6)
                     }
                 }
                 .accessibilityHidden(true)
@@ -992,7 +990,7 @@ public struct MobileOnboardingTutorialFloatingCard: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(Color.blue.opacity(colorScheme == .dark ? 0.45 : 0.30), lineWidth: 1.25)
+                .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.09), lineWidth: 0.85)
         )
         .shadow(color: .black.opacity(colorScheme == .dark ? 0.40 : 0.14), radius: 18, x: 0, y: 6)
     }

@@ -38,6 +38,14 @@ enum CurioMacHelpActions {
 // MARK: - macOS Live Guided Walkthrough Navigation Engine (`WorkspaceStore`)
 
 extension WorkspaceStore {
+    public var activeTutorialDestination: CurioTutorialDestination? {
+        guard isOnboardingTutorialActive, !isAppLocked else { return nil }
+        let steps = CurioTutorialStep.allSteps
+        guard !steps.isEmpty else { return nil }
+        let idx = min(max(0, onboardingTutorialStepIndex), steps.count - 1)
+        return steps[idx].destination
+    }
+
     public func presentInitialOnboardingTutorialIfNeeded() {
         guard !didEvaluateInitialOnboardingTutorial else { return }
         guard !isAppLocked else { return }
@@ -81,9 +89,8 @@ extension WorkspaceStore {
             preTutorialCollectionID = selectedCollectionID
         }
 
-        var tx = Transaction()
-        tx.disablesAnimations = true
-        withTransaction(tx) {
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        withAnimation(reduceMotion ? .easeOut(duration: 0.16) : .easeOut(duration: 0.26)) {
             isOnboardingTutorialActive = true
             setOnboardingTutorialStep(0)
         }
@@ -98,10 +105,9 @@ extension WorkspaceStore {
 
         CurioFocusHelper.resignActiveTextInput()
         let clamped = min(max(0, index), steps.count - 1)
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
 
-        var tx = Transaction()
-        tx.disablesAnimations = true
-        withTransaction(tx) {
+        withAnimation(reduceMotion ? .easeInOut(duration: 0.16) : .spring(duration: 0.38, bounce: 0.0)) {
             onboardingTutorialStepIndex = clamped
             applyOnboardingTutorialDestination(steps[clamped].destination)
         }
@@ -111,9 +117,8 @@ extension WorkspaceStore {
         CurioFocusHelper.resignActiveTextInput()
         CurioOnboardingState.markTutorialCompleted()
 
-        var tx = Transaction()
-        tx.disablesAnimations = true
-        withTransaction(tx) {
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        withAnimation(reduceMotion ? .easeOut(duration: 0.14) : .easeOut(duration: 0.20)) {
             restorePreTutorialInlineModes()
             let returnColID = preTutorialCollectionID
             preTutorialInlineModes = nil
@@ -292,12 +297,15 @@ public struct MacTutorialInlineStageHostView: View {
                     }
                 }
             }
+            .id(String(describing: stage))
+            .transition(.opacity.combined(with: .scale(scale: 0.988)))
             .padding(.top, CurioTopBarMetrics.height - 16)
             .padding(.bottom, sideBySideFits ? 24 : 210)
             .padding(.leading, (sideBySideFits && stageCalloutOnLeading) ? 148 : 16)
             .padding(.trailing, (sideBySideFits && !stageCalloutOnLeading) ? 378 : 16)
             .frame(width: availableWidth, alignment: .center)
         }
+        .animation(.easeInOut(duration: 0.28), value: stage)
         .allowsHitTesting(false)
     }
 
@@ -310,7 +318,7 @@ public struct MacTutorialInlineStageHostView: View {
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(Color.blue.opacity(colorScheme == .dark ? 0.45 : 0.32), lineWidth: 1.5)
+                    .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.08), lineWidth: 0.85)
             )
             .shadow(color: .black.opacity(colorScheme == .dark ? 0.28 : 0.08), radius: 16, x: 0, y: 6)
     }
@@ -356,7 +364,9 @@ private struct MacTutorialNewCollectionPreviewCard: View {
 
             HStack(spacing: 10) {
                 topActionTile(icon: "plus", title: "Custom", subtitle: "Start with Title field")
+                    .curioTutorialGradientOutline(true, shape: .roundedRect(12))
                 topActionTile(icon: "tablecells.fill", title: "Import CSV", subtitle: "Create from spreadsheet")
+                    .curioTutorialGradientOutline(true, shape: .roundedRect(12))
             }
 
             Text("Templates")
@@ -387,6 +397,7 @@ private struct MacTutorialNewCollectionPreviewCard: View {
                     }
                 }
             }
+            .curioTutorialGradientOutline(true, shape: .roundedRect(CurioFormMetrics.cardCornerRadius))
         }
         .padding(18)
         .frame(width: 448)
@@ -449,6 +460,7 @@ private struct MacTutorialFieldsPreviewCard: View {
                         }
                     }
                 }
+                .curioTutorialGradientOutline(true, shape: .roundedRect(CurioFormMetrics.cardCornerRadius))
             }
 
             Text("All Fields")
@@ -544,7 +556,7 @@ private struct MacTutorialBarcodeStudioPreviewCard: View {
                 }
 
                 ZStack {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .fill(Color.white)
 
                     if let cgImg = BarcodeEngine.renderCGImage(
@@ -563,12 +575,13 @@ private struct MacTutorialBarcodeStudioPreviewCard: View {
                 }
                 .frame(height: 118)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .strokeBorder(Color.black.opacity(0.06), lineWidth: 1)
                 )
             }
-            .padding(13)
-            .curioGroupedCard(cornerRadius: 14)
+            .padding(12)
+            .curioGroupedCard(cornerRadius: 16)
+            .curioTutorialGradientOutline(true, shape: .roundedRect(16))
 
             // Presets & Deep-Link Content Card
             VStack(alignment: .leading, spacing: 9) {
@@ -627,6 +640,7 @@ private struct MacTutorialBarcodeStudioPreviewCard: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: 38)
                 .background(Color.blue, in: Capsule())
+                .curioTutorialGradientOutline(true, shape: .capsule)
             }
         }
         .padding(18)
@@ -676,6 +690,7 @@ private struct MacTutorialWebClipsPreviewCard: View {
                     }
                 }
             }
+            .curioTutorialGradientOutline(true, shape: .roundedRect(CurioFormMetrics.cardCornerRadius))
 
             if CurioPrivacyPolicy.shared.isOfflineModeEnabled {
                 Text("Web Clips stays paused while Offline Mode is on so zero network traffic occurs without your consent.")
@@ -731,6 +746,7 @@ private struct MacTutorialSettingsPreviewCard: View {
                     }
                 }
             }
+            .curioTutorialGradientOutline(true, shape: .roundedRect(CurioFormMetrics.cardCornerRadius))
         }
         .padding(18)
         .frame(width: 444)
@@ -817,21 +833,6 @@ public struct MacOnboardingTutorialCalloutOverlay: View {
                 .ignoresSafeArea()
                 .contentShape(Rectangle())
 
-            // Subtle Apple-Blue spotlight frame emphasizing the toolbar View Switcher on Slide 4
-            if dest == .viewsAndCharts {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(Color.blue.opacity(0.70), lineWidth: 1.75)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(Color.blue.opacity(0.07))
-                    )
-                    .frame(width: 176, height: 34)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    .padding(.top, 12)
-                    .padding(.trailing, 14)
-                    .allowsHitTesting(false)
-            }
-
             MacOnboardingTutorialFloatingCard(
                 store: store,
                 pointerEdge: pointer
@@ -843,7 +844,7 @@ public struct MacOnboardingTutorialCalloutOverlay: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(
-            reduceMotion ? nil : .snappy(duration: 0.26, extraBounce: 0),
+            reduceMotion ? .easeInOut(duration: 0.16) : .spring(duration: 0.38, bounce: 0.0),
             value: currentIndex
         )
     }
@@ -903,14 +904,14 @@ public struct MacOnboardingTutorialFloatingCard: View {
         VStack(spacing: 0) {
             if pointerEdge == .top {
                 MacTutorialPointerCaret(edge: .top)
-                    .fill(Color.blue)
+                    .fill(CurioTutorialGradientPalette.accentDotGradient)
                     .frame(width: 15, height: 7.5)
             }
 
             HStack(spacing: 0) {
                 if pointerEdge == .leading {
                     MacTutorialPointerCaret(edge: .leading)
-                        .fill(Color.blue)
+                        .fill(CurioTutorialGradientPalette.accentDotGradient)
                         .frame(width: 7.5, height: 15)
                 }
 
@@ -918,14 +919,14 @@ public struct MacOnboardingTutorialFloatingCard: View {
 
                 if pointerEdge == .trailing {
                     MacTutorialPointerCaret(edge: .trailing)
-                        .fill(Color.blue)
+                        .fill(CurioTutorialGradientPalette.accentDotGradient)
                         .frame(width: 7.5, height: 15)
                 }
             }
 
             if pointerEdge == .bottom {
                 MacTutorialPointerCaret(edge: .bottom)
-                    .fill(Color.blue)
+                    .fill(CurioTutorialGradientPalette.accentDotGradient)
                     .frame(width: 15, height: 7.5)
             }
         }
@@ -938,6 +939,7 @@ public struct MacOnboardingTutorialFloatingCard: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Color.blue)
                     .monospacedDigit()
+                    .contentTransition(.numericText())
 
                 Text("·")
                     .font(.system(size: 12))
@@ -993,6 +995,7 @@ public struct MacOnboardingTutorialFloatingCard: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .id(step.id)
+            .transition(.opacity)
 
             Divider()
                 .opacity(0.45)
@@ -1013,9 +1016,13 @@ public struct MacOnboardingTutorialFloatingCard: View {
                 HStack(spacing: 5) {
                     ForEach(Array(steps.enumerated()), id: \.element.id) { idx, _ in
                         let isActive = (idx == currentIndex)
-                        Circle()
-                            .fill(isActive ? Color.blue : Color.primary.opacity(0.18))
-                            .frame(width: 5.5, height: 5.5)
+                        Capsule(style: .continuous)
+                            .fill(
+                                isActive
+                                    ? AnyShapeStyle(CurioTutorialGradientPalette.accentDotGradient)
+                                    : AnyShapeStyle(Color.primary.opacity(0.18))
+                            )
+                            .frame(width: isActive ? 15 : 5.5, height: 5.5)
                     }
                 }
                 .accessibilityHidden(true)
@@ -1054,7 +1061,7 @@ public struct MacOnboardingTutorialFloatingCard: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(Color.blue.opacity(colorScheme == .dark ? 0.45 : 0.30), lineWidth: 1.25)
+                .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.09), lineWidth: 0.85)
         )
         .shadow(color: .black.opacity(colorScheme == .dark ? 0.40 : 0.16), radius: 18, x: 0, y: 6)
     }
