@@ -19,6 +19,7 @@
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
+  --header-height: 68px;
   --max-width: 860px;
   --docs-width: 1080px;
   color-scheme: light;
@@ -212,27 +213,29 @@ p {
   color: var(--faint);
 }
 
-/* Header — Identical Position & Dimensions Across Every Page */
+/* Header — Identical Full-Width Left Logo & Right Navigation Across Every Page */
 .site-header {
   position: sticky;
   top: 0;
   z-index: 1000;
-  height: 60px;
+  height: var(--header-height);
   border-bottom: 1px solid var(--border);
   background-color: var(--bg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+  line-height: 1.5;
 }
 
 .site-header .nav-inner {
   width: 100%;
-  max-width: 1080px;
-  height: 60px;
-  min-height: 60px;
-  margin: 0 auto;
+  max-width: none;
+  height: var(--header-height);
+  min-height: var(--header-height);
+  margin: 0;
   padding: 0 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 1.5rem;
   flex-wrap: nowrap;
 }
 
@@ -242,31 +245,36 @@ p {
   text-decoration: none;
   color: var(--text);
   flex-shrink: 0;
+  margin-left: -3px;
 }
 
 .brand-logotype {
-  height: 40px;
+  height: 44px;
   width: auto;
 }
 
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 1.3rem;
+  gap: 1.45rem;
   flex-wrap: nowrap;
 }
 
-@media (max-width: 820px) {
+@media (max-width: 880px) {
   .site-header {
     height: auto;
   }
 
   .site-header .nav-inner {
     height: auto;
-    min-height: 60px;
-    padding-top: 10px;
-    padding-bottom: 10px;
+    min-height: var(--header-height);
+    padding: 10px 20px;
     flex-wrap: wrap;
+    gap: 0.75rem 1.25rem;
+  }
+
+  .brand-logotype {
+    height: 38px;
   }
 
   .nav-links {
@@ -276,7 +284,7 @@ p {
 }
 
 .nav-link {
-  font-size: 0.89rem;
+  font-size: 0.91rem;
   color: var(--muted);
   text-decoration: none;
   transition: color 150ms ease;
@@ -295,14 +303,14 @@ p {
 
 .nav-cta,
 a.nav-cta {
-  padding: 0.36rem 0.85rem;
-  font-size: 0.86rem;
+  padding: 0.42rem 0.95rem;
+  font-size: 0.88rem;
   line-height: 1.2;
 }
 
 .theme-toggle {
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background-color: transparent;
@@ -882,24 +890,26 @@ a.usecase-card {
   font-size: 0.95rem;
 }
 
-/* Prose / Legal Pages */
+/* Prose / Legal Pages — Preserves .container 1.5rem horizontal margins & matches site hero/section rhythm */
 .prose {
-  padding: 3.5rem 0 4rem;
-  padding-left: 1.5rem
+  padding-bottom: 1rem;
 }
 
-.prose section {
-  margin-top: 2rem;
-  padding-top: 2rem;
+.prose > .hero {
+  padding-bottom: 2.25rem;
+}
+
+.prose > section:not(.hero) {
+  padding: 2.35rem 0;
   border-top: 1px solid var(--border);
 }
 
 .prose h2 {
-  font-size: 1.15rem;
-  margin-bottom: 0.6rem;
+  font-size: clamp(1.2rem, 2.1vw, 1.4rem);
+  margin-bottom: 0.65rem;
 }
 
-.prose p+p {
+.prose p + p {
   margin-top: 0.75rem;
 }
 
@@ -907,6 +917,11 @@ a.usecase-card {
 .prose li {
   color: var(--muted);
   font-size: 0.95rem;
+  line-height: 1.65;
+}
+
+.prose code {
+  overflow-wrap: break-word;
 }
 
 .prose ul,
@@ -1451,7 +1466,7 @@ body.cd-shell {
   --cd-separator: rgba(0, 0, 0, 0.15);
   --cd-topbar-separator: #d9d9d9;
   --cd-sidebar-separator: #aeaeae;
-  --cd-topbar-height: 60px;
+  --cd-topbar-height: var(--header-height);
   --cd-tint: rgb(48, 122, 252);
   --cd-green: #189c11;
   --cd-red: #de2626;
@@ -1635,9 +1650,9 @@ body.cd-shell {
   margin-bottom: 8px;
 }
 
-/* Sidebar Tree Menu */
+/* Sidebar Tree Menu — Left-aligned on the same 24px rail as the header brand logotype */
 .cd-sidebar-filter-wrap {
-  padding: 16px 20px 6px;
+  padding: 16px 20px 6px 24px;
 }
 
 .cd-sidebar-filter {
@@ -1657,7 +1672,7 @@ body.cd-shell {
 }
 
 .cd-menu {
-  padding: 12px 20px 28px;
+  padding: 12px 20px 28px 24px;
 }
 
 .cd-menu ul {
