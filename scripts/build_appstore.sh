@@ -60,7 +60,7 @@ write_export_plist() {
     <key>uploadSymbols</key>
     <true/>
     <key>manageAppVersionAndBuildNumber</key>
-    <false/>
+    <true/>
 </dict>
 </plist>
 EOF
