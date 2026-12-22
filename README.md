@@ -28,16 +28,133 @@
 
 ### Key Capabilities
 
-- **26 Field Types &amp; Conditional Visibility:** `Text`, `Rich / Long Text`, `Code Block`, `Barcode / QR Code`, `Integer Number`, `Decimal Number`, exact base-10 `Currency`, `Checkbox`, `Rating`, `Date`, `Duration / Time Unit`, `Single-Select`, `Multi-Select`, `URL / Link`, `Email`, `Phone`, `Address / Map` (Apple Maps), `Color Swatch`, `Image`, `Encrypted Password` (`AES-256-GCM`), `Document`, `Documents`, `Inverse Relationship`, `Group` (repeating groups across 21 item types), `Formula`, and `Summary`—plus live `AND`/`OR` visual rules and formula conditions to show or hide dependent fields automatically.
-- **Notes &amp; Notebooks + Share to Note:** Built-in **Quick Notes** (`⌥⌘N`) and custom **Notebooks** alongside structured collections with Apple Notes–style automatic titles and empty-note cleanup, Markdown &amp; interactive checklists, tags, photos, inline embedded barcodes, cross-notebook note moving, live two-way `[[Document]]` links with reciprocal backlinks, and direct **Share to Note** clipping from the **Save to Curio** Share Sheet.
-- **62 Built-In Formula Functions &amp; Rollups:** Pure Swift AST formula engine supporting math and finance (`MONTHLY_COST`, `ANNUAL_COST`, `PMT`, `COMPOUND`), date and renewal math (`NEXT_RENEWAL`, `DAYS_UNTIL`, `DATE_DIFF`), text and regex transforms, group functions (`ITEM_AT`, `COUNT_ITEMS`, `JOIN_ITEMS`), cross-collection `{Link.Field}` lookups, and `Summary` rollups (`LINK_SUM`, `LINK_AVG`, `LINK_MIN`, `LINK_MAX`).
-- **Six Inline Views:** Switch any collection directly inside the main window between **List**, **Gallery**, interactive **Apple Map**, sortable &amp; groupable **Table** (with Single-Select sections and inline barcode cells), **Board**, and native **Swift Charts**—with in-place item editing (`⌘E`) and instant SQLite FTS5 search.
-- **Full-Screen Barcode Studio, Vision/CoreML Scanner &amp; Offline Catalog Packs:** Open **Barcode Studio** (`⌥⌘B`) to scan across 24 formats via a 2-stage Apple Vision Revision 4 + on-device CoreML region detector, decode **20 structured standards offline** (AAMVA Driver's Licenses &amp; IDs, ISBN/ISSN, GS1-128 &amp; GS1 Digital Link, FDA UDI/HIBC/ISBT 128, IATA boarding passes, EMVCo/SEPA payment QRs, Matter/HomeKit, Wi-Fi, vCard, iCalendar, `otpauth://`, and `curio://` workspace deep links), generate single or batch codes across **14 precision ISO 1D/2D encoders** (`QR`, `DataMatrix ECC 200`, `PDF417`, `Aztec`, `Code 128`, `GS1-128`, `EAN-13/8`, `UPC-A/E`, `ITF-14`, `Code 39/93`, `Codabar`), automatically sync document barcodes into Barcode Studio's saved library under each item's title, and search **Offline Catalog Packs** in under 2 ms completely offline.
-- **Web Clips, Spreadsheets, Widgets &amp; 53 Apple Shortcuts Actions:** Save web pages, images, notes, and CSVs from the **Save to Curio** Share Sheet, copy and paste two-way with **Apple Numbers**, **Excel**, and **Google Sheets** (`⇧⌘C` / `⌥⌘V`, updating rows by Short ID without duplicates), pin interactive **Desktop, Home Screen, and Lock Screen widgets** (`Collection Summary`, `Chart Pulse`, `Gallery Slideshow`, `Pinned Items`) plus Control Center controls, and automate workflows with **53 privacy-gated Apple Shortcuts actions** (`35` starter shortcuts included, protected by blind `CUR-XXXX` aliases) and `curio://` links.
-- **Encrypted QR Device Sync:** Pair your Mac, iPhone, and iPad by scanning a QR code (verified with a **60-digit Safety Number**) using hybrid post-quantum keys (`XWingMLKEM768X25519` + `Ed25519`), forward-secret `AES-256-GCM` padded envelopes, and per-field HLC Smart Merge over **Local Wi-Fi &amp; Hotspot Peer Sync** (`_curiosync._tcp`), opt-in **Encrypted iCloud Relay**, or a **Blind Mailbox Folder**—or mark any collection **"Keep on this device only"**.
-- **Offline by Default, Full-App Biometric Lock &amp; Touch ID / Face ID Vaults:**
-  - **Offline Mode ON by default** (`0` outbound connections on launch; `NSPrivacyTracking = false`; App Store Privacy Label: **Data Not Collected**).
-  - **Touch ID &amp; Face ID App Lock &amp; Locked Collections:** Shield the entire app behind Touch ID or Face ID (`⌃⇧⌘L`), encrypt locked collection items and `MediaVault` photos at rest with **AES-256-GCM**, purge locked items from FTS5 search, verify your 28-character recovery key on first lock, strip photo GPS/EXIF metadata on import, clear copied secrets after 30 seconds, and save portable **600,000-round `PBKDF2-HMAC-SHA256`** `.curioarchive` backups (bundling photos and vault keys).
+**26 Field Types** 
+- `Text`
+- `Rich / Long Text`
+- `Code Block`
+- `Barcode / QR Code`
+- `Integer Number`
+- `Decimal Number`
+- `Currency`
+- `Checkbox`
+- `Rating'
+- `Date`
+- `Duration / Time Unit`
+- `Single-Select`
+- `Multi-Select`
+- `URL / Link`
+- `Email`
+- `Phone`
+- `Address / Map` (Apple Maps)
+- `Color Swatch`
+- `Image`
+- `Encrypted Password` (`AES-256-GCM`)
+- `Document`
+- `Documents`
+- `Inverse Relationship`
+- `Group` (repeating groups across 21 item types)
+- `Formula`
+- `Summary`
+
+**Conditional Visibility**
+- Live `AND`/`OR` rules
+- Formula conditions to show or hide dependent fields automatically
+
+**Notes &amp; Notebooks**
+- Built-in **Quick Notes** (`⌥⌘N`) and custom **Notebooks** alongside structured collections with:
+  - automatic titles
+  - empty-note cleanup
+  - Markdown &amp; interactive checklists
+  - tags
+  - photos
+  - inline embedded barcodes
+  - cross-notebook note moving
+  - live two-way `[[Document]]` links with reciprocal backlinks
+  - direct **Share to Note** clipping from the **Save to Curio** Share Sheet
+
+**62 Built-In Formula Functions &amp; Rollups:**
+- Pure Swift AST formula engine supporting:
+  - math and finance
+    - `MONTHLY_COST`
+    - `ANNUAL_COST`
+    - `PMT`
+    - `COMPOUND`
+  - date and renewal math
+    - `NEXT_RENEWAL`
+    - `DAYS_UNTIL`
+    - `DATE_DIFF`
+  - text/regex transforms and group functions
+    - `ITEM_AT`
+    - `COUNT_ITEMS`
+    - `JOIN_ITEMS`)
+  - cross-collection: `{Link.Field}` lookups
+  - `Summary` rollups
+    - `LINK_SUM`
+    - `LINK_AVG`
+    - `LINK_MIN`
+    - `LINK_MAX`).
+
+**Six Inline Views:**
+- Switch any collection directly inside the main window between **List**, **Gallery**, interactive **Apple Map**, sortable &amp; groupable **Table** (with Single-Select sections and inline barcode cells), **Board**, and native
+
+**Swift Charts**—with in-place item editing (`⌘E`) and instant SQLite FTS5 search.
+
+**Barcode Studio, Vision/CoreML Scanner & Offline Catalog Packs**
+- Open **Barcode Studio** (`⌥⌘B`) to scan across 24 formats via a 2-stage Apple Vision Revision 4 + on-device CoreML region detector
+- Decode **20 structured standards offline**
+  - AAMVA Driver's Licenses & IDs
+  - ISBN/ISSN
+  - GS1-128 & GS1 Digital Link
+  - FDA UDI/HIBC/ISBT 128
+  - IATA boarding passes
+  - EMVCo/SEPA payment QRs
+  - Matter/HomeKit
+  - Wi-Fi
+  - vCard
+  - iCalendar
+  - `otpauth://`, and `curio://` workspace deep links
+- Generate single or batch codes across **14 precision ISO 1D/2D encoders**
+  - `QR`
+  - `DataMatrix ECC 200`
+  - `PDF417`
+  - `Aztec`
+  - `Code 128`
+  - `GS1-128`
+  - `EAN-13/8`
+  - `UPC-A/E`
+  - `ITF-14`
+  - `Code 39/93`
+  - `Codabar`
+- Automatically sync document barcodes into Barcode Studio's saved library under each item's title
+- Search **Offline Catalog Packs** in under 2 ms completely offline
+
+**Web Clips, Spreadsheets, Widgets & 53 Apple Shortcuts Actions:**
+- Save web pages, images, notes, and CSVs from the **Save to Curio** Share Sheet
+- Copy and paste two-way with **Apple Numbers**, **Excel**, and **Google Sheets** (`⇧⌘C` / `⌥⌘V`, updating rows by Short ID without duplicates)
+- Pin interactive **Desktop, Home Screen, and Lock Screen widgets**
+  - `Collection Summary`
+  - `Chart Pulse`
+  - `Gallery Slideshow`
+  - `Pinned Items`
+  - Control Center controls
+  - Automate workflows with **53 privacy-gated Apple Shortcuts actions** (`35` starter shortcuts included, protected by blind `CUR-XXXX` aliases) and `curio://` links
+
+**Encrypted QR Device Sync:**
+  - Pair your Mac, iPhone, and iPad by scanning a QR code (verified with a **60-digit Safety Number**) using hybrid post-quantum keys (`XWingMLKEM768X25519` + `Ed25519`)
+  - Forward-secret `AES-256-GCM` padded envelopes
+  - Per-field HLC Smart Merge over **Local Wi-Fi & Hotspot Peer Sync** (`_curiosync._tcp`)
+  - Opt-in **Encrypted iCloud Relay** or a **Blind Mailbox Folder**
+  - Mark any collection **"Keep on this device only"**
+
+**Offline by Default, Full-App Biometric Lock & Touch ID / Face ID Vaults:**
+- **Offline Mode ON by default** (`0` outbound connections on launch; `NSPrivacyTracking = false`)
+- **Touch ID & Face ID App Lock & Locked Collections:** Shield the entire app behind Touch ID or Face ID (`⌃⇧⌘L`)
+- Encrypt locked collection items and `MediaVault` photos at rest with **AES-256-GCM**
+- Purge locked items from FTS5 search
+- Verify your 28-character recovery key on first lock
+- Strip photo GPS/EXIF metadata on import
+- Clear copied secrets after 30 seconds
+- Save portable **600,000-round `PBKDF2-HMAC-SHA256`** `.curioarchive` backups (bundling photos and vault keys)
 
 ---
 
