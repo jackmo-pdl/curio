@@ -1,8 +1,8 @@
 # Curio for iPhone & iPad — Official Changelog & Release Notes (`v2.9.1`)
 
 > **Product:** Curio for iPhone & iPad (`com.curiodb.app`, Universal `TARGETED_DEVICE_FAMILY: "1,2"` · `https://apps.apple.com/app/curio/id6834726486`)  
-> **Latest Version:** `v2.9.1` (Build `36` — synced with Curio 2.9.1 for Mac)  
-> **Release Date:** `2026-12-21`  
+> **Latest Version:** `v2.9.1` (Build `37` — synced with Curio 2.9.1 for Mac)  
+> **Release Date:** `2026-12-22`  
 > **Compatibility:** `iOS 18.0+` & `iPadOS 18.0+` (styled natively in Liquid Glass)  
 > **Pricing:** **Curio Free** (`$0` forever — unlimited collections & notebooks, up to 100 items per collection, all **26 field types** and every feature unlocked) + **Curio Pro** (`$12.99 USD one-time` Universal Purchase `com.curiodb.app.pro.lifetime` — unlocks unlimited items across iPhone, iPad, and Mac with Apple Family Sharing; zero subscriptions)  
 > **Companion Changelog:** [Curio for Mac (`marketing/changelog-macos.md`)](changelog-macos.md) · [Unified Index (`../CHANGELOG.md`)](../CHANGELOG.md)
@@ -26,9 +26,12 @@ Curio 2.9.1 introduces Notes & Notebooks, a full-screen Barcode Studio with 14 p
 
 ## 2. Complete iOS & iPadOS Version History
 
-### [2.9.1] — 2026-12-21 (Build 36)
+### [2.9.1] — 2026-12-22 (Build 37)
 
-#### Added & Refined (Builds 27–36)
+#### Added & Refined (Builds 27–37)
+- **Hands-On Real-UI Sneaker Collection Interactive Tutorial & Grouped Table Views (Build 37):**
+  - Replaced mock tutorial stage cards on iPhone and iPad with a 100% real-UI interactive **Sneaker Collection** tour (`SneakerTutorialWorkspaceSeeder`) featuring pulsing glowing button highlights and modal-sheet guide banners—walking through pre-filled `Model Name` / `Designer` / `Cost` fields, `Condition` single-select + `Photo` + `Total Value` summary setup, live `$630 → $930` summary updates on a 3rd sneaker, **`Condition`-grouped Table** sections and live **Charts**, two-way `[[Document]]` **New Linked Note** creation, and printable `Code 128` shoebox barcode generation rendered in both item details and Table rows.
+  - Added Single-Select `Group By` sections and scannable mini barcode cells in Table view on iPhone and iPad, plus one-tap **`Generate Barcode…`** buttons on empty barcode fields and **`Collection Summary Totals…`** shortcuts inside Fields.
 - **First-Open Welcome Card, `OnboardingTourCoordinator` & Dynamic Spotlight Walkthrough (Build 36):**
   - Added a bullet-only **First-Open Welcome Card** (`Offline Mode ON · Zero accounts required`) and event-driven **`OnboardingTourCoordinator`** state machine connecting **`Make a Collection → Modify Fields & Lists`** into one hands-on flow, anchoring non-blocking Liquid Glass callouts via `Anchor<CGRect>` preferences across iPhone Compact and iPad Regular layouts, and unlocking instant `Next` / `Done` progression on self-explanatory overview stages.
 - **Full-Screen Barcode Studio, `Barcode / QR Code` Field Type & Vision/CoreML Scanner:**

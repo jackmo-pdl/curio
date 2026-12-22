@@ -1,7 +1,7 @@
 # Curio for Mac — Official Changelog & Release Notes (`v2.9.1`)
 
 > **Product:** Curio for Mac (`com.curiodb.app` · `https://apps.apple.com/app/curio/id6834726486`)  
-> **Latest Version:** `v2.9.1` (Build `36`) — Released `2026-12-21`  
+> **Latest Version:** `v2.9.1` (Build `37`) — Released `2026-12-22`  
 > **Compatibility:** `macOS 15.0` Sequoia or later (styled natively in macOS Liquid Glass)  
 > **Pricing:** **Curio Free** (`$0` forever — unlimited collections & notebooks, up to 100 items per collection, all **26 field types** and every feature unlocked) + **Curio Pro** (`$12.99 USD one-time` Universal Purchase `com.curiodb.app.pro.lifetime` — unlocks unlimited items across Mac, iPhone, and iPad with Apple Family Sharing; zero subscriptions)  
 > **Companion Changelog:** [Curio for iPhone & iPad (`marketing/changelog-ios.md`)](changelog-ios.md) · [Unified Index (`../CHANGELOG.md`)](../CHANGELOG.md)
@@ -23,26 +23,29 @@ Curio 2.9.1 introduces Notes & Notebooks, a full-screen Barcode Studio with 14 p
 
 ---
 
-## 2. Website & GitHub Release Summary (`v2.9.1`, Build `36`)
+## 2. Website & GitHub Release Summary (`v2.9.1`, Build `37`)
 
 Use this concise summary on `download.html`, GitHub Releases, and announcements:
 
-- **Release:** **Curio 2.9.1** (Build `36`) · Released `2026-12-21`
+- **Release:** **Curio 2.9.1** (Build `37`) · Released `2026-12-22`
 - **Distribution:** Apple App Store Universal Purchase (`https://apps.apple.com/app/curio/id6834726486`) & Open Source (`GPLv3`)
 - **System Requirements:** `macOS 15.0+` · `iOS 18.0+` · `iPadOS 18.0+`
 - **Highlights in 2.9.1:**
   - **Notes & Notebooks + Share to Note:** Built-in `Quick Notes` (`⌥⌘N`) and custom `Notebooks` with Markdown, checklists, tags, photos, embedded barcodes, cross-notebook moving, two-way `[[Document]]` links, and direct Share-to-Note capture from the **Save to Curio** Share Sheet.
   - **Barcode Studio & 26 Field Types:** Added `Barcode / QR Code` (`FieldKind.barcode`), `Address / Map` (interactive Apple Maps), and `Code Block`, plus full-screen **Barcode Studio** (`⌥⌘B`) with 14 precision ISO 1D/2D encoders (`QR`, `DataMatrix ECC 200`, `PDF417`, `Aztec`, `Code 128`, `GS1-128`, `EAN-13/8`, `UPC-A/E`, `ITF-14`, `Code 39/93`, `Codabar`), 2-stage Apple Vision Revision 4 + CoreML detection, and 20-standard offline decoding (including AAMVA IDs, GS1, UDI/HIBC, and workspace deep-link matching).
-  - **Full-App Touch ID Lock, Interactive Tour, Web Clips & Widgets:** Shield the entire workspace with Touch ID (`⌃⇧⌘L`), save **Web Clips** and pin interactive Desktop widgets with automatic lock redaction, replay the live **8-step interactive tour** in Help (`⌘?`), search sub-2 ms **Offline Catalog Packs**, and automate across **53 Apple Shortcuts actions** and **62 built-in formula functions**.
+  - **Full-App Touch ID Lock, Hands-On Sneaker Tutorial, Web Clips & Widgets:** Shield the entire workspace with Touch ID (`⌃⇧⌘L`), save **Web Clips** and pin interactive Desktop widgets with automatic lock redaction, walk through the **100% real-UI interactive Sneaker Collection tour** in Help (`⌘?`) with Single-Select grouped Table views and inline `Code 128` barcodes, search sub-2 ms **Offline Catalog Packs**, and automate across **53 Apple Shortcuts actions** and **62 built-in formula functions**.
   - **Simple One-Time Pricing:** **Curio Free** (`$0` forever, up to 100 items per collection, every feature unlocked) + **Curio Pro** (`$12.99` one-time Universal Purchase across Mac, iPhone, and iPad with Family Sharing).
 
 ---
 
 ## 3. Complete macOS Version History
 
-### [2.9.1] — 2026-12-21 (Build 36)
+### [2.9.1] — 2026-12-22 (Build 37)
 
-#### Added & Refined (Builds 27–36)
+#### Added & Refined (Builds 27–37)
+- **Hands-On Real-UI Sneaker Collection Interactive Tutorial, Grouped Tables & Xcode Organizer Registration (Build 37):**
+  - Replaced mock tutorial stage cards with a 100% real-UI interactive **Sneaker Collection** tour (`SneakerTutorialWorkspaceSeeder`) featuring pulsing glowing target outlines and modal-sheet guide callouts—walking through pre-filled `Model Name` / `Designer` / `Cost` fields, `Condition` single-select + `Photo` + `Total Value` summary creation, live `$630 → $930` summary updates on a 3rd sneaker, **`Condition`-grouped Table** sections and live **Charts**, two-way `[[Document]]` **New Linked Note** creation, and printable `Code 128` shoebox barcode generation rendered in both the Detail Inspector and Table cells.
+  - Added Single-Select `Group By` sections and scannable mini barcode cells in macOS Table view, one-click **`Generate Barcode…`** buttons on empty barcode fields, **`Collection Summary Totals…`** shortcuts inside Fields, and automatic `~/Library/Developer/Xcode/Archives/` registration + `--open-xcode` launch in `scripts/build_appstore.sh`.
 - **First-Open Welcome Card, `OnboardingTourCoordinator` & Dynamic Spotlight Walkthrough (Build 36):**
   - Added a bullet-only **First-Open Welcome Card** (`Offline Mode ON · Zero accounts required`) and event-driven **`OnboardingTourCoordinator`** state machine connecting **`Make a Collection → Modify Fields & Lists`** as one hands-on schema flow, anchoring non-blocking Liquid Glass spotlight callouts via `Anchor<CGRect>` preferences across `Add & Link Items`, `Views & Charts`, and `Notes & Notebooks`, and leaving self-explanatory stages (`Barcode Studio`, `Web Clips`, `How It All Connects`) unlocked for `1`-click progression.
 - **Full-Screen Barcode Studio (`⌥⌘B`), `Barcode / QR Code` Field Type & Vision/CoreML Engine:**

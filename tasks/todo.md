@@ -6,17 +6,14 @@
 ---
 
 ## 1. Current Focus / Active Steps
+- [x] Ship **Build `37`** (`v2.9.1`, tag `v2.9.1-b37`): sync changelogs/ASO/website docs, commit & push tag, register signed `.xcarchive` builds into Xcode Organizer, and upload `CurioiOS` + `Curio` to App Store Connect
 - [x] Add **Siri & Menu Bar Antigravity CLI Shortcuts** (`scripts/agy_siri_trigger.sh`, `scripts/generate_dev_siri_shortcuts.py`, and signed `.shortcut` bundles in `scripts/dev-shortcuts/`) for 1-tap / Siri **`Commit and Publish Curio`** and **`Ship Curio Build`** (auto-registering signed `.xcarchive` builds into Xcode Organizer via `scripts/build_appstore.sh --open-xcode`)
 - [x] Replace mock tutorial stage previews with a **100% real-UI interactive Sneaker Collection tutorial** across Mac, iPhone, and iPad (pulsing glowing real buttons + modal-sheet guide overlays, pre-filled `"Sneaker Collection"` with `Model Name` / `Designer` / `Cost`, guided `"Condition"` dropdown + `"Photo"` image + `"Total Value"` summary setup, 2 pre-filled sneakers + 3rd `$300` entry auto-updating summary `$630 → $930`, `Condition`-grouped Table view, live Charts, `New Linked Note` two-way `[[Document]]` linking, and printable `Code 128` shoebox barcode generation in fields and tables)
-- [x] Clean 840 MB of untracked local clutter (root PDFs/HTML, draft `logos/`, `dist/`, `build/`, caches, and `.DS_Store` files)
-- [x] Archive & upload **Build `36`** (`v2.9.1`) for both `CurioiOS` and `Curio` to App Store Connect (`VALID`)
-- [x] Configure **Xcode Cloud** (`ci_scripts/ci_post_clone.sh`, `ci_scripts/ci_pre_xcodebuild.sh`, and Release Archive workflow)
-- [x] Backfill permanent Git tags (`v2.9.1-b34`, `v2.9.1-b35`, `v2.9.1-b36`) and `scripts/cut_build.sh`
 
 ---
 
-## 2. Queued for Next Build (`Build 37+`)
-- [ ] Optional: Promote Build `36`+ in App Store Connect after current `WAITING_FOR_REVIEW` pass completes
+## 2. Queued for Next Build (`Build 38+`)
+- [ ] Optional: Promote Build `37` in App Store Connect after current review / TestFlight processing completes
 - [ ] Optional: Visual website refresh in Framer (preserving `/packs/v1/*`, `/docs/`, `/learn/`, and `/privacy.html` redirects on `curiodb.app`)
 
 ---
@@ -32,6 +29,7 @@
 
 | Tag | Version & Build | Date | Highlights |
 |---|---|---|---|
+| `v2.9.1-b37` | `v2.9.1` (Build `37`) | `2026-12-22` | Real-UI Sneaker Collection interactive tutorial, `Condition`-grouped Table view & inline barcode cells, Xcode Organizer archive auto-registration & Siri release shortcuts |
 | `v2.9.1-b36` | `v2.9.1` (Build `36`) | `2026-12-21` | First-Open Welcome Card, `OnboardingTourCoordinator`, connected `Collection → Fields & Lists` spotlight tour, problem-first ASO kits, Xcode Cloud `ci_scripts/` |
 | `v2.9.1-b35` | `v2.9.1` (Build `35`) | `2026-12-19` | Sequential AAMVA parsing, blurred scan modal, tutorial & Retina polish, SF Symbol micro-animations |
 | `v2.9.1-b34` | `v2.9.1` (Build `34`) | `2026-12-19` | Notes & Notebooks, `[[Document]]` links, Share to Note, full-screen Barcode Studio (14 encoders, 20-standard decoder, Vision + CoreML), 26 field types, 53 Shortcuts actions |

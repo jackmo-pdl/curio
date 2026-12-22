@@ -4,11 +4,11 @@ This guide is the single source of truth for **Curio** across **GitHub**, the **
 
 ---
 
-## 1. Canonical Product & Release Facts (`v2.9.1`, Build `36`)
+## 1. Canonical Product & Release Facts (`v2.9.1`, Build `37`)
 
 | Attribute | Canonical Value |
 |---|---|
-| **Product Name** | **Curio** (`Curio 2.9.1` / `v2.9.1`, Build `36`) |
+| **Product Name** | **Curio** (`Curio 2.9.1` / `v2.9.1`, Build `37`) |
 | **App Store Title** | `Curio: Database & Organizer` (`27 / 30` chars) |
 | **App Store Subtitle (Universal)** | `Projects, Lists, Maps & Sync` (`28 / 30` chars — shared across Mac, iPhone, and iPad) |
 | **App Store URL** | `https://apps.apple.com/app/curio/id6834726486` |
@@ -19,7 +19,7 @@ This guide is the single source of truth for **Curio** across **GitHub**, the **
 | **Field Types** | **26 field types** (including `Barcode / QR Code`, `Address / Map`, `Code Block`, `Group` repeating fields, `Encrypted Password`, links, rollups, and `Formula`) + **conditional field visibility** |
 | **Notes & Notebooks** | Built-in **Quick Notes** (`⌥⌘N`) and custom **Notebooks** with Markdown, checklists, tags, photos, embedded barcodes, note moving, two-way `[[Document]]` links, and **Share to Note** |
 | **Formula Engine** | **62 built-in formula functions** across math & finance, dates, text, logic & groups, and linked lookups |
-| **Collection Views** | **6 inline views**: **List**, **Gallery**, **Map** (Apple Maps), **Table**, **Board**, and **Charts** (Swift Charts) |
+| **Collection Views** | **6 inline views**: **List**, **Gallery**, **Map** (Apple Maps), **Table** (sortable & groupable by Single-Select with inline barcodes), **Board**, and **Charts** (Swift Charts) |
 | **Catalog, Barcodes & Capture** | Full-screen **Barcode Studio** (`⌥⌘B`: 2-stage Apple Vision + CoreML scanner across 24 formats, **14 ISO 1D/2D encoders**, and **20-standard offline decoder**) · **Offline catalog packs** (under 2 ms local FTS5 lookup) · Optional online catalog & web image lookup · **Save to Curio** Share Sheet (**Web Clips**, **Share to Note**, images, and CSVs) |
 | **Automation & Widgets** | **53 Apple Shortcuts actions** (`35` bundled starter shortcuts) + `curio://` links + interactive **Widgets** (`Collection Summary`, `Chart Pulse`, `Gallery Slideshow`, `Pinned Items`) & Control Center controls |
 | **Free Plan** | **Curio Free (`$0` forever)** — unlimited collections, sub-collections, and notebooks, up to **100 items per collection**, with **every feature unlocked** |

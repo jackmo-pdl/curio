@@ -1,6 +1,6 @@
 # Curio — Mac App Store ASO, Description & Custom Product Pages Kit (`v2.9.1`)
 
-> **Release:** `v2.9.1` (Build `36` — Mac, iPhone, and iPad Universal Purchase)  
+> **Release:** `v2.9.1` (Build `37` — Mac, iPhone, and iPad Universal Purchase)  
 > **Platform:** macOS 15.0+ (styled natively in macOS Liquid Glass, paired with Universal iOS 18.0+ / iPadOS 18.0+ app)  
 > **Bundle ID:** `com.curiodb.app` (`https://apps.apple.com/app/curio/id6834726486`)  
 > **Primary Category:** Productivity  
@@ -154,9 +154,9 @@ Each Custom Product Page pairs 1-to-1 with a live use-case page on `https://curi
 | **Display Name (`en-US`)** | `Curio Pro - Lifetime` | `20 / 30` chars |
 | **Description (`en-US`)** | `Unlimited items on Mac, iPhone, and iPad.` | `41 / 45` chars (strictly ≤ 45 limit) |
 
-### Mac App Review Notes (Paste into App Store Connect → macOS `v2.9.1` Build `36` App Review Information)
+### Mac App Review Notes (Paste into App Store Connect → macOS `v2.9.1` Build `37` App Review Information)
 ```text
-Curio 2.9.1 (Build 36) is a local-first personal database and inventory organizer across Mac, iPhone, and iPad (Universal Purchase under bundle ID com.curiodb.app). No account, login, or external server is required.
+Curio 2.9.1 (Build 37) is a local-first personal database and inventory organizer across Mac, iPhone, and iPad (Universal Purchase under bundle ID com.curiodb.app). No account, login, or external server is required.
 
 1. Testing Curio Free vs. Curio Pro Universal IAP (com.curiodb.app.pro.lifetime):
    - Starter collections load automatically on first launch so you can explore all 26 field types, Barcode Studio, Quick Notes & Notebooks with [[Document]] links, Repeating Groups, Conditional Visibility, 6 inline views (List, Gallery, Map, Table, Board, Charts), and 62 built-in formula functions immediately.
