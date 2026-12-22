@@ -57,6 +57,7 @@ struct MobileInlineTableView: View {
     var onShareDocument: (DocumentRecord) -> Void
 
     @Environment(\.colorScheme) private var colorScheme
+    @State private var groupByFieldOverride: UUID?? = nil
 
     private func fittedColumnWidths(for cols: [FieldDefinition]) -> [UUID: CGFloat] {
         let sampleDocs = Array(docs.prefix(40))
@@ -109,6 +110,8 @@ struct MobileInlineTableView: View {
                     out[f.id] = min(260, max(136, maxContentW))
                 case .select:
                     out[f.id] = min(280, max(156, maxContentW))
+                case .barcode:
+                    out[f.id] = min(320, max(228, maxContentW + 76))
                 case .multiSelect, .address, .multilineText, .url, .email:
                     out[f.id] = min(420, max(216, maxContentW))
                 default:
@@ -128,8 +131,68 @@ struct MobileInlineTableView: View {
             return $0.isPrimaryTitle || $0.showInList || $0.showInDocument
         }
         let colWidths = fittedColumnWidths(for: cols)
+        let selectCandidates = fields.filter { $0.kind == .select }
+        let activeGroupField: FieldDefinition? = {
+            if let explicit = groupByFieldOverride {
+                guard let chosenID = explicit else { return nil }
+                return selectCandidates.first(where: { $0.id == chosenID })
+            }
+            return CurioTableGroupingResolver.defaultGroupField(in: fields)
+        }()
 
-        GeometryReader { geo in
+        VStack(spacing: 0) {
+            if !selectCandidates.isEmpty && !docs.isEmpty {
+                HStack {
+                    Text("Group By")
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Menu {
+                        Button {
+                            groupByFieldOverride = .some(nil)
+                        } label: {
+                            if activeGroupField == nil {
+                                Label("None", systemImage: "checkmark")
+                            } else {
+                                Text("None")
+                            }
+                        }
+                        Divider()
+                        ForEach(selectCandidates) { candidate in
+                            Button {
+                                groupByFieldOverride = .some(candidate.id)
+                            } label: {
+                                if activeGroupField?.id == candidate.id {
+                                    Label(candidate.name, systemImage: "checkmark")
+                                } else {
+                                    Text(candidate.name)
+                                }
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(activeGroupField?.name ?? "None")
+                                .font(.footnote.weight(.semibold))
+                            Image(systemName: "chevron.down")
+                                .font(.caption2.weight(.bold))
+                        }
+                        .foregroundStyle(activeGroupField != nil ? Color.accentColor : Color.secondary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4.5)
+                        .background(
+                            (activeGroupField != nil ? Color.accentColor : Color.primary).opacity(0.11),
+                            in: Capsule()
+                        )
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 7)
+                .background(Color(.systemGroupedBackground))
+
+                Divider().opacity(0.45)
+            }
+
+            GeometryReader { geo in
             let viewportW = max(240, geo.size.width)
             let viewportH = max(120, geo.size.height)
             let naturalW = cols.reduce(CGFloat(0)) { $0 + (colWidths[$1.id] ?? 180) }
@@ -186,62 +249,58 @@ struct MobileInlineTableView: View {
                     // Orthogonal Clamped Vertical Scroll
                     ScrollView(.vertical) {
                         LazyVStack(alignment: .leading, spacing: 0) {
-                            ForEach(Array(docs.enumerated()), id: \.element.id) { idx, doc in
-                                let isSelectedOnPad = isSplitViewContentColumn && store.selectedDocumentID == doc.id
-                                let rowBg: Color = {
-                                    if isSelectedOnPad { return Color.accentColor.opacity(0.14) }
-                                    return idx.isMultiple(of: 2)
-                                        ? Color(.systemBackground)
-                                        : Color(.secondarySystemGroupedBackground).opacity(0.65)
-                                }()
+                            if let groupField = activeGroupField {
+                                let sections = CurioTableGroupingResolver.buildSections(
+                                    documents: docs,
+                                    groupField: groupField,
+                                    options: store.resolvedOptions(for: groupField)
+                                )
+                                ForEach(sections) { section in
+                                    HStack(spacing: 7) {
+                                        Circle()
+                                            .fill(section.colorHex.map { Color(hex: $0) } ?? Color.secondary.opacity(0.5))
+                                            .frame(width: 8, height: 8)
+                                        Text("\(groupField.name): \(section.title)")
+                                            .font(.caption.weight(.semibold))
+                                            .foregroundStyle(.primary)
+                                        Text("\(section.documents.count)")
+                                            .font(.caption2.weight(.semibold).monospacedDigit())
+                                            .foregroundStyle(.secondary)
+                                            .padding(.horizontal, 6.5)
+                                            .padding(.vertical, 2)
+                                            .background(Color.primary.opacity(0.07), in: Capsule())
+                                        Spacer()
+                                    }
+                                    .padding(.horizontal, 14)
+                                    .frame(width: canvasWidth, height: 32, alignment: .leading)
+                                    .background(Color(.tertiarySystemGroupedBackground))
 
-                                Group {
-                                    if isSplitViewContentColumn {
-                                        Button {
-                                            CurioMobileAppleMotion.performSelection {
-                                                store.selectedDocumentID = doc.id
-                                            }
-                                        } label: {
-                                            tableRowContent(doc: doc, cols: cols, colWidths: colWidths, trailingFill: trailingFill, canvasWidth: canvasWidth)
-                                                .background(rowBg)
-                                        }
-                                        .buttonStyle(.plain)
-                                        .hoverEffect(.highlight)
-                                    } else {
-                                        NavigationLink {
-                                            MobileDocumentDetailView(store: store, documentID: doc.id)
-                                        } label: {
-                                            tableRowContent(doc: doc, cols: cols, colWidths: colWidths, trailingFill: trailingFill, canvasWidth: canvasWidth)
-                                                .background(rowBg)
-                                        }
-                                        .buttonStyle(.plain)
-                                        .hoverEffect(.highlight)
+                                    Divider()
+                                        .opacity(0.45)
+                                        .frame(width: canvasWidth)
+
+                                    ForEach(Array(section.documents.enumerated()), id: \.element.id) { idx, doc in
+                                        mobileTableInteractiveRow(
+                                            idx: idx,
+                                            doc: doc,
+                                            cols: cols,
+                                            colWidths: colWidths,
+                                            trailingFill: trailingFill,
+                                            canvasWidth: canvasWidth
+                                        )
                                     }
                                 }
-                                .contextMenu {
-                                    MobileDocumentContextMenuActions(
-                                        store: store,
-                                        document: doc,
-                                        showsShowInCollection: false,
-                                        onEditDocument: { target in
-                                            store.inlineEditingDocumentID = target.id
-                                            if isSplitViewContentColumn {
-                                                store.selectedDocumentID = target.id
-                                            } else {
-                                                store.collectionsNavPath.append(.document(target.id))
-                                            }
-                                        },
-                                        onNewDocument: { _ in onNewDocument() },
-                                        onQuickRecipes: onQuickRecipes,
-                                        onShareDocument: onShareDocument
+                            } else {
+                                ForEach(Array(docs.enumerated()), id: \.element.id) { idx, doc in
+                                    mobileTableInteractiveRow(
+                                        idx: idx,
+                                        doc: doc,
+                                        cols: cols,
+                                        colWidths: colWidths,
+                                        trailingFill: trailingFill,
+                                        canvasWidth: canvasWidth
                                     )
-                                } preview: {
-                                    MobileDocumentContextPreviewCard(store: store, document: doc)
                                 }
-
-                                Divider()
-                                    .opacity(0.45)
-                                    .frame(width: canvasWidth)
                             }
                         }
                         .frame(width: canvasWidth, alignment: .topLeading)
@@ -253,8 +312,75 @@ struct MobileInlineTableView: View {
             }
             .curioMobileClampedScroll(axes: .horizontal)
         }
+        }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Color(.systemGroupedBackground))
+    }
+
+    @ViewBuilder
+    private func mobileTableInteractiveRow(
+        idx: Int,
+        doc: DocumentRecord,
+        cols: [FieldDefinition],
+        colWidths: [UUID: CGFloat],
+        trailingFill: CGFloat,
+        canvasWidth: CGFloat
+    ) -> some View {
+        let isSelectedOnPad = isSplitViewContentColumn && store.selectedDocumentID == doc.id
+        let rowBg: Color = {
+            if isSelectedOnPad { return Color.accentColor.opacity(0.14) }
+            return idx.isMultiple(of: 2)
+                ? Color(.systemBackground)
+                : Color(.secondarySystemGroupedBackground).opacity(0.65)
+        }()
+
+        Group {
+            if isSplitViewContentColumn {
+                Button {
+                    CurioMobileAppleMotion.performSelection {
+                        store.selectedDocumentID = doc.id
+                    }
+                } label: {
+                    tableRowContent(doc: doc, cols: cols, colWidths: colWidths, trailingFill: trailingFill, canvasWidth: canvasWidth)
+                        .background(rowBg)
+                }
+                .buttonStyle(.plain)
+                .hoverEffect(.highlight)
+            } else {
+                NavigationLink {
+                    MobileDocumentDetailView(store: store, documentID: doc.id)
+                } label: {
+                    tableRowContent(doc: doc, cols: cols, colWidths: colWidths, trailingFill: trailingFill, canvasWidth: canvasWidth)
+                        .background(rowBg)
+                }
+                .buttonStyle(.plain)
+                .hoverEffect(.highlight)
+            }
+        }
+        .contextMenu {
+            MobileDocumentContextMenuActions(
+                store: store,
+                document: doc,
+                showsShowInCollection: false,
+                onEditDocument: { target in
+                    store.inlineEditingDocumentID = target.id
+                    if isSplitViewContentColumn {
+                        store.selectedDocumentID = target.id
+                    } else {
+                        store.collectionsNavPath.append(.document(target.id))
+                    }
+                },
+                onNewDocument: { _ in onNewDocument() },
+                onQuickRecipes: onQuickRecipes,
+                onShareDocument: onShareDocument
+            )
+        } preview: {
+            MobileDocumentContextPreviewCard(store: store, document: doc)
+        }
+
+        Divider()
+            .opacity(0.45)
+            .frame(width: canvasWidth)
     }
 
     private func tableRowContent(
@@ -339,6 +465,18 @@ struct MobileInlineTableView: View {
                             .padding(.vertical, 3.5)
                             .background(Color(hex: hex).opacity(colorScheme == .dark ? 0.22 : 0.13), in: Capsule())
                             .lineLimit(1)
+                    } else if f.kind == .barcode {
+                        let rawCode = (doc.values[f.id]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                        if rawCode.isEmpty {
+                            Text(emptyPlaceholder)
+                                .font(.subheadline)
+                                .foregroundStyle(Color.secondary.opacity(0.45))
+                        } else {
+                            CurioTableBarcodeCellBadgeView(
+                                payload: rawCode,
+                                symbology: f.configuration.barcodeSymbology
+                            )
+                        }
                     } else if isNumeric {
                         Spacer(minLength: 4)
                         Text(val.isEmpty ? emptyPlaceholder : val)
@@ -663,16 +801,31 @@ struct MobileCollectionChartsSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
+                    let highlightClose = store.isTutorialStepActive(.viewCharts)
                     Button {
                         dismiss()
                     } label: {
                         CurioAppleToolbarIcon("xmark")
+                            .padding(highlightClose ? 5 : 0)
+                            .curioTutorialGradientOutline(highlightClose, shape: .circle, lineWidth: 1.95)
                     }
                     .accessibilityLabel("Done")
                 }
             }
         }
         .presentationSizing(.page)
+        .onAppear {
+            store.notifyTutorialChartsSheetVisibilityChanged(isOpen: true)
+        }
+        .onDisappear {
+            store.notifyTutorialChartsSheetVisibilityChanged(isOpen: false)
+        }
+        .curioMobileTutorialModalGuide(
+            store: store,
+            step: .viewCharts,
+            title: "Live Collection Charts",
+            instruction: "Compare Bar and Donut breakdowns of your $930 sneaker collection — tap Close (✕) in the top-right when ready."
+        )
     }
 }
 
@@ -728,6 +881,7 @@ struct MobileInlineChartsView: View {
     @State private var showAllBreakdownRows: Bool = false
     @State private var aiRefinedProfile: ChartCollectionIntelligenceProfile?
     @Environment(\.colorScheme) private var colorScheme
+    @State private var groupByFieldOverride: UUID?? = nil
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 

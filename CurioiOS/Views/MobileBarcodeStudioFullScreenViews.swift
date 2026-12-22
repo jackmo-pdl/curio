@@ -589,7 +589,8 @@ public struct MobileBarcodeStudioSheet: View {
                         },
                         onSaveToWebClips: { urlStr in
                             requestSaveURLToWebClips(title: generatorTitle, urlString: urlStr, notes: "")
-                        }
+                        },
+                        isTutorialHighlightUseBarcode: store.isTutorialStepActive(.generateBarcode)
                     )
 
                 case .saved:
@@ -683,6 +684,12 @@ public struct MobileBarcodeStudioSheet: View {
             .navigationTitle(request.targetLabel ?? "Barcode Studio")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(selectedTab == .scan ? .hidden : .visible, for: .navigationBar)
+            .curioMobileTutorialModalGuide(
+                store: store,
+                step: .generateBarcode,
+                title: "Printable Shoebox Barcode",
+                instruction: "Your scannable Code 128 label is ready to print or share — tap Use below to attach it to your sneaker and table."
+            )
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button {
@@ -1407,6 +1414,7 @@ private struct BarcodeStudioCreateListView: View {
     let onSaveToNote: (BarcodeValidationDiagnosis) -> Void
     let onSaveToDocument: (BarcodeValidationDiagnosis) -> Void
     let onSaveToWebClips: (String) -> Void
+    var isTutorialHighlightUseBarcode: Bool = false
 
     @State private var isContentExpanded: Bool = false
     @FocusState private var isContentFocused: Bool
@@ -1615,6 +1623,14 @@ private struct BarcodeStudioCreateListView: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(!diag.isValid)
+                    .curioTutorialTarget(
+                        isTutorialHighlightUseBarcode,
+                        step: .generateBarcode,
+                        id: "mobileUseBarcodeBtn",
+                        shape: .roundedRect(12),
+                        priority: 52,
+                        insetPadding: 4
+                    )
                 } else {
                     if let prefCol = preferredCollection {
                         Button {

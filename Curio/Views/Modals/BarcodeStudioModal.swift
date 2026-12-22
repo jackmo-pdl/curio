@@ -313,6 +313,12 @@ public struct MacBarcodeStudioSheet: View {
                 }
             )
         }
+        .curioMacTutorialModalGuide(
+            store: store,
+            step: .generateBarcode,
+            title: "Printable Shoebox Barcode",
+            instruction: "Your scannable Code 128 label is ready to print or share — click Use Barcode below to save it to your sneaker and table."
+        )
     }
 
     // MARK: - Unified 52pt Header Bar
@@ -1098,6 +1104,14 @@ public struct MacBarcodeStudioSheet: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(!diag.isValid)
+                    .curioTutorialTarget(
+                        store.isTutorialStepActive(.generateBarcode),
+                        step: .generateBarcode,
+                        id: "macUseBarcodeButton",
+                        shape: .capsule,
+                        priority: 52,
+                        insetPadding: 3
+                    )
                 } else {
                     Button {
                         guard diag.isValid else { return }
@@ -2260,6 +2274,14 @@ public struct MacDocumentLinkedNotesCard: View {
                     store.createLinkedNote(for: document)
                 }
                 .curioPillButton(compact: true)
+                .curioTutorialTarget(
+                    store.isTutorialStepActive(.addLinkedNote),
+                    step: .addLinkedNote,
+                    id: "macNewLinkedNoteButton",
+                    shape: .capsule,
+                    priority: 45,
+                    insetPadding: 3
+                )
             }
 
             if !linkedNotes.isEmpty {

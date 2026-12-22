@@ -240,7 +240,9 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
     public let tourCoordinator: OnboardingTourCoordinator
     public var isOnboardingTutorialActive: Bool = false
     public var onboardingTutorialStepIndex: Int = 0
-    public var activeTutorialInlineStage: MobileTutorialInlineStage?
+    public var tutorialPresentedFieldsCollectionID: UUID?
+    public var tutorialPresentedSummaryCollectionID: UUID?
+    public var activeTutorialModalSheetCount: Int = 0
     public var settingsNavigationResetID: Int = 0
     @ObservationIgnored internal var isApplyingTutorialStepTransition: Bool = false
     @ObservationIgnored internal var didEvaluateInitialOnboardingTutorial: Bool = false
@@ -1177,6 +1179,7 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
         }
         do {
             try coreStore.updateCollection(updated)
+            notifyTutorialCollectionUpdated(updated)
             if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
                 CurioShortcutsProvider.updateAppShortcutParameters()
             }
@@ -1346,7 +1349,6 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
     public func savePicklist(_ list: PicklistDefinition) {
         do {
             try coreStore.savePicklist(list)
-            handleOnboardingWorkspaceEvent(.selectListInspectedOrMutated(listName: list.name))
         } catch { showToast(error.localizedDescription) }
     }
 
@@ -1357,7 +1359,7 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
     public func saveField(_ field: FieldDefinition) {
         do {
             try coreStore.saveField(field)
-            handleOnboardingWorkspaceEvent(.fieldInspectedOrMutated(fieldName: field.name))
+            notifyTutorialFieldSaved(field)
             if field.kind == .image || (field.kind == .group && field.configuration.groupItemKind == .image) {
                 promptOrHydrateImportedImagesIfNeeded(in: field.collectionID)
             }
@@ -1429,6 +1431,7 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
         doc.updatedAt = Date()
         do {
             _ = try coreStore.upsertDocument(doc)
+            notifyTutorialDocumentCommitted(doc, isNewDocument: isNew)
             return true
         } catch {
             ZeroTelemetryDiagnostics.shared.record(subsystem: "iOSDatabase", code: "SAVE_DOC", summary: error.localizedDescription)
@@ -1489,13 +1492,6 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
     public func updateDocumentField(_ docID: UUID, fieldID: UUID, value: FieldValue) {
         do {
             try coreStore.updateDocumentValue(docID: docID, fieldID: fieldID, value: value)
-            if activeCollection?.containerKind.isNoteContainer == true,
-               case .text(let body) = value,
-               body.contains("[[") {
-                handleOnboardingWorkspaceEvent(.noteDocumentLinkInteracted(noteID: docID))
-            } else {
-                handleOnboardingWorkspaceEvent(.itemInlineValueUpdated(itemID: docID))
-            }
         } catch {
             ZeroTelemetryDiagnostics.shared.record(subsystem: "iOSDatabase", code: "UPDATE_FIELD", summary: error.localizedDescription)
             showToast(error.localizedDescription)
@@ -1504,8 +1500,6 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
 
     public func toggleFavorite(_ docID: UUID) {
         try? coreStore.toggleFavorite(docID: docID)
-        let isPinned = coreStore.documentsByID[docID]?.isFavorite ?? true
-        handleOnboardingWorkspaceEvent(.itemPinnedToggled(itemID: docID, isPinned: isPinned))
     }
 
     public func deleteDocument(_ docID: UUID) {

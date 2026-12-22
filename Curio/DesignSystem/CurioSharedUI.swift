@@ -1847,6 +1847,7 @@ private struct CurioTutorialGradientOutlineModifier: ViewModifier {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pulsePhase: Bool = false
 
     func body(content: Content) -> some View {
         content
@@ -1857,16 +1858,37 @@ private struct CurioTutorialGradientOutlineModifier: ViewModifier {
             }
             .overlay {
                 if isHighlighted {
-                    outlinedShape
-                        .padding(-insetPadding)
-                        .shadow(
-                            color: Color(hex: "#5E5CE6").opacity(colorScheme == .dark ? 0.34 : 0.20),
-                            radius: 7,
-                            x: 0,
-                            y: 2
-                        )
-                        .transition(.opacity)
-                        .allowsHitTesting(false)
+                    ZStack {
+                        outlinedShape(width: lineWidth + 1.4)
+                            .padding(-(insetPadding + 2.5))
+                            .opacity(reduceMotion ? 0.24 : (pulsePhase ? 0.52 : 0.14))
+                            .blur(radius: reduceMotion ? 1.5 : (pulsePhase ? 3.5 : 1.2))
+
+                        outlinedShape(width: lineWidth)
+                            .padding(-insetPadding)
+                    }
+                    .shadow(
+                        color: Color(hex: "#0A84FF").opacity(
+                            colorScheme == .dark
+                                ? (pulsePhase ? 0.62 : 0.34)
+                                : (pulsePhase ? 0.44 : 0.22)
+                        ),
+                        radius: pulsePhase ? 12 : 6,
+                        x: 0,
+                        y: 1
+                    )
+                    .transition(.opacity)
+                    .allowsHitTesting(false)
+                    .onAppear {
+                        startPulseIfNeeded()
+                    }
+                }
+            }
+            .onChange(of: isHighlighted) { _, active in
+                if active {
+                    startPulseIfNeeded()
+                } else {
+                    pulsePhase = false
                 }
             }
             .animation(
@@ -1875,18 +1897,29 @@ private struct CurioTutorialGradientOutlineModifier: ViewModifier {
             )
     }
 
+    private func startPulseIfNeeded() {
+        guard !reduceMotion else {
+            pulsePhase = false
+            return
+        }
+        pulsePhase = false
+        withAnimation(.easeInOut(duration: 1.05).repeatForever(autoreverses: true)) {
+            pulsePhase = true
+        }
+    }
+
     @ViewBuilder
-    private var outlinedShape: some View {
+    private func outlinedShape(width: CGFloat) -> some View {
         switch shape {
         case .circle:
             Circle()
-                .strokeBorder(CurioTutorialGradientPalette.outlineGradient, lineWidth: lineWidth)
+                .strokeBorder(CurioTutorialGradientPalette.outlineGradient, lineWidth: width)
         case .capsule:
             Capsule(style: .continuous)
-                .strokeBorder(CurioTutorialGradientPalette.outlineGradient, lineWidth: lineWidth)
+                .strokeBorder(CurioTutorialGradientPalette.outlineGradient, lineWidth: width)
         case .roundedRect(let radius):
             RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .strokeBorder(CurioTutorialGradientPalette.outlineGradient, lineWidth: lineWidth)
+                .strokeBorder(CurioTutorialGradientPalette.outlineGradient, lineWidth: width)
         }
     }
 }

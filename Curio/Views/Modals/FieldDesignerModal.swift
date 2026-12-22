@@ -263,6 +263,14 @@ struct EditFieldView: View {
                             .frame(width: 24, height: 24)
                     }
                     .curioGlassButton(prominent: true, shape: .circle)
+                    .curioTutorialTarget(
+                        store.isTutorialStepActive(.configureFieldsAndSummary) || store.isTutorialStepActive(.addBarcodeField),
+                        step: store.tourCoordinator.activeStep ?? .configureFieldsAndSummary,
+                        id: "macEditFieldSaveButton",
+                        shape: .circle,
+                        priority: 52,
+                        insetPadding: 2
+                    )
                     .help("Save")
                     .accessibilityLabel("Save")
                     .keyboardShortcut(.defaultAction)

@@ -141,7 +141,7 @@ struct CurioiOSAppTests {
         #expect(store.collectionsNavPath.isEmpty)
     }
 
-    @Test("MobileWorkspaceStore walks through all 8 connected live stages and exposes Help settings category")
+    @Test("MobileWorkspaceStore drives the real-app 8-step Sneaker Collection tutorial and exposes Help settings category")
     func mobileOnboardingTutorialAndHelpSettings() throws {
         let rootURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("curio-ios-onboarding-\(UUID().uuidString)", isDirectory: true)
@@ -159,58 +159,72 @@ struct CurioiOSAppTests {
         store.presentInitialOnboardingTutorialIfNeeded()
         #expect(!store.isOnboardingTutorialActive)
 
-        // Step 1: Make a Collection
+        // Step 1: Create Sneaker Collection
         store.openOnboardingTutorial()
         #expect(store.isOnboardingTutorialActive)
-        #expect(store.activeTutorialInlineStage == .newCollection)
+        #expect(store.tourCoordinator.activeStep == .makeCollection)
+        let sneakerCol = try #require(
+            store.createTutorialSneakerCollectionFromSheet(
+                name: SneakerTutorialSpec.defaultCollectionName,
+                iconName: SneakerTutorialSpec.defaultIconName,
+                accentHex: SneakerTutorialSpec.defaultAccentHex,
+                parentID: nil
+            )
+        )
+        #expect(store.tourCoordinator.activeStep == .configureFieldsAndSummary)
 
-        // Step 2: Modify Fields
-        store.setOnboardingTutorialStep(1)
-        if case .fieldsDesigner = store.activeTutorialInlineStage {
-            #expect(Bool(true))
-        } else {
-            Issue.record("Expected inline Fields designer stage on step 2")
-        }
+        // Step 2: Add Condition, Photo, and Total Value summary -> auto-seeds 2 filled sneakers ($630)
+        let condField = try #require(
+            store.coreStore.makeTutorialPrefilledFieldDraft(kind: .select, in: sneakerCol.id, activeStep: .configureFieldsAndSummary)
+        )
+        store.saveField(condField)
+        let photoField = try #require(
+            store.coreStore.makeTutorialPrefilledFieldDraft(kind: .image, in: sneakerCol.id, activeStep: .configureFieldsAndSummary)
+        )
+        store.saveField(photoField)
+        let costField = try #require(store.fields(for: sneakerCol.id).first(where: { $0.kind == .currency }))
+        var updatedCol = try #require(store.collections.first(where: { $0.id == sneakerCol.id }))
+        updatedCol.summaryEntries = [CollectionSummaryEntry(title: "Total Value", fieldID: costField.id, function: .sum)]
+        updatedCol.showSummaryRibbon = true
+        store.updateCollection(updatedCol)
+        #expect(store.tourCoordinator.activeStep == .addThirdDocument)
+        #expect(store.documents(in: sneakerCol.id).count == 2)
 
-        // Step 3: Documents
-        store.setOnboardingTutorialStep(2)
-        #expect(store.activeTutorialInlineStage == nil)
-        #expect(store.selectedDocumentID != nil)
-        #expect(store.collectionsNavPath.count == 2)
+        // Step 3: Save 3rd sneaker with $300 cost -> advances to Step 4 (Cycle Views)
+        var thirdDraft = try #require(store.makeTutorialNewDocumentDraftIfApplicable(in: sneakerCol.id))
+        thirdDraft.values[costField.id] = .currency(Decimal(300))
+        #expect(store.saveDocument(thirdDraft, isNew: true))
+        #expect(store.tourCoordinator.activeStep == .cycleViews)
+        #expect(store.documents(in: sneakerCol.id).count == 3)
 
-        // Step 4: Views & Charts (Table mode)
-        store.setOnboardingTutorialStep(3)
-        #expect(store.activeTutorialInlineStage == nil)
-        #expect(store.inlineMode(for: store.selectedCollectionID) == .table)
+        // Step 4 -> Step 5 -> Step 6 -> Step 7 -> Step 8
+        store.setInlineMode(.table, for: sneakerCol.id)
+        #expect(store.tourCoordinator.canManuallyAdvance)
+        store.notifyTutorialChartsSheetVisibilityChanged(isOpen: true)
+        store.notifyTutorialChartsSheetVisibilityChanged(isOpen: false)
+        #expect(store.tourCoordinator.activeStep == .addLinkedNote)
 
-        // Step 5: Barcode Studio
-        store.setOnboardingTutorialStep(4)
-        if case .barcodeStudio(let payload) = store.activeTutorialInlineStage {
-            #expect(payload.hasPrefix("curio://open?id="))
-        } else {
-            Issue.record("Expected inline Barcode Studio stage on step 5")
-        }
+        let focusDoc = try #require(store.resolvedTutorialFocusDocument(in: sneakerCol.id))
+        store.createAndOpenLinkedNote(for: focusDoc, isSplitView: false)
+        #expect(store.tourCoordinator.canManuallyAdvance)
+        store.notifyTutorialNavigatedToDocument(focusDoc.id)
+        #expect(store.tourCoordinator.activeStep == .addBarcodeField)
 
-        // Step 6: Notes & Notebooks
-        store.setOnboardingTutorialStep(5)
-        #expect(store.activeTutorialInlineStage == nil)
-        #expect(store.activeCollection?.containerKind == .quickNotesInbox)
+        let barcodeField = try #require(
+            store.coreStore.makeTutorialPrefilledFieldDraft(kind: .barcode, in: sneakerCol.id, activeStep: .addBarcodeField)
+        )
+        store.saveField(barcodeField)
+        #expect(store.tourCoordinator.activeStep == .generateBarcode)
 
-        // Step 7: Web Clips
-        store.setOnboardingTutorialStep(6)
-        #expect(store.activeTutorialInlineStage == .webClipsOfflinePreview)
+        store.openBarcodeGeneratorForDocumentField(doc: focusDoc, field: barcodeField)
+        store.barcodeStudioRequest?.onApplyPayload?(SneakerTutorialSpec.thirdSneakerBarcodeSKU, .code128)
+        #expect(store.tourCoordinator.canManuallyAdvance)
 
-        // Step 8: How It All Connects (Settings)
-        store.setOnboardingTutorialStep(7)
-        #expect(store.activeTutorialInlineStage == nil)
-        #expect(store.selectedTab == 3)
-
-        // Finish returns cleanly to Collections
+        // Finish returns cleanly to Sneaker Collection
         store.finishOnboardingTutorial()
         #expect(!store.isOnboardingTutorialActive)
-        #expect(store.activeTutorialInlineStage == nil)
         #expect(store.selectedTab == 0)
-        #expect(store.collectionsNavPath.isEmpty)
+        #expect(store.selectedCollectionID == sneakerCol.id)
 
         #expect(PadSettingsCategory.allCases.contains(.quickGuide))
         #expect(PadSettingsCategory.allCases.contains(.help))

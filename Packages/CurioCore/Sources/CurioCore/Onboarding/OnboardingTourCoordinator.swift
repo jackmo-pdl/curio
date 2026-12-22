@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-// MARK: - Production Onboarding State Machine (`CurioCore` — Shared Across Mac, iPhone & iPad)
+// MARK: - Production Real-App Sneaker Onboarding State Machine (`CurioCore` — Shared Across Mac, iPhone & iPad)
 
 @MainActor
 @Observable
@@ -11,13 +11,13 @@ public final class OnboardingTourCoordinator {
 
     public enum Step: Int, CaseIterable, Codable, Identifiable, Sendable {
         case makeCollection = 0
-        case modifyFieldsAndLists = 1
-        case addAndLinkItems = 2
-        case viewsAndCharts = 3
-        case barcodeStudio = 4
-        case notesAndNotebooks = 5
-        case webClips = 6
-        case howItAllConnects = 7
+        case configureFieldsAndSummary = 1
+        case addThirdDocument = 2
+        case cycleViews = 3
+        case viewCharts = 4
+        case addLinkedNote = 5
+        case addBarcodeField = 6
+        case generateBarcode = 7
 
         public var id: Int { rawValue }
 
@@ -54,30 +54,59 @@ public final class OnboardingTourCoordinator {
         case step(Step)
     }
 
-    // MARK: - Workspace Events (Selective Hands-On Triggers + Connected Creation Flow)
+    /// Fine-grained checklist progress inside Step 2 (`Add Condition, Photo & Summary`).
+    public struct SchemaSetupProgress: Equatable, Sendable {
+        public var hasConditionDropdown: Bool
+        public var hasPhotoField: Bool
+        public var hasCostSummary: Bool
+
+        public init(
+            hasConditionDropdown: Bool = false,
+            hasPhotoField: Bool = false,
+            hasCostSummary: Bool = false
+        ) {
+            self.hasConditionDropdown = hasConditionDropdown
+            self.hasPhotoField = hasPhotoField
+            self.hasCostSummary = hasCostSummary
+        }
+
+        public var completedCount: Int {
+            (hasConditionDropdown ? 1 : 0)
+                + (hasPhotoField ? 1 : 0)
+                + (hasCostSummary ? 1 : 0)
+        }
+
+        public var isAllComplete: Bool {
+            hasConditionDropdown && hasPhotoField && hasCostSummary
+        }
+    }
+
+    // MARK: - Real Workspace Events
 
     public enum WorkspaceEvent: Equatable, Sendable {
-        case collectionTemplateSelected(templateID: String, templateName: String)
         case collectionCreated(collectionID: UUID, name: String)
-        case fieldInspectedOrMutated(fieldName: String)
-        case selectListInspectedOrMutated(listName: String)
-        case itemInlineValueUpdated(itemID: UUID)
-        case itemPinnedToggled(itemID: UUID, isPinned: Bool)
-        case relationalDocumentLinkFollowed(targetItemID: UUID)
+        case schemaProgressUpdated(SchemaSetupProgress)
+        case thirdDocumentSaved(documentID: UUID, enteredCost: Decimal?)
         case inlineViewSwitched(viewName: String)
-        case barcodeStudioInteracted(detail: String)
-        case noteDocumentLinkInteracted(noteID: UUID?)
-        case webClipPreviewInspected
-        case securityOrSyncInspected
+        case chartsOpened
+        case chartsClosed
+        case linkedNoteCreated(noteID: UUID, targetDocumentID: UUID?)
+        case noteBacklinkFollowed(targetDocumentID: UUID)
+        case barcodeFieldAdded(fieldID: UUID, fieldName: String)
+        case barcodeGeneratedForDocument(documentID: UUID, payload: String)
     }
 
     // MARK: - Observable State
 
     public private(set) var phase: Phase = .inactive
     public private(set) var satisfiedSteps: Set<Step> = []
-    public private(set) var connectedTemplateID: String?
-    public private(set) var connectedTemplateName: String?
-    public private(set) var activeSchemaTabIsLists: Bool = false
+    public private(set) var tutorialCollectionID: UUID?
+    public private(set) var tutorialFocusDocumentID: UUID?
+    public private(set) var schemaProgress: SchemaSetupProgress = SchemaSetupProgress()
+    public private(set) var visitedViewModes: Set<String> = []
+    public private(set) var didOpenChartsOnStep: Bool = false
+    public private(set) var didCreateLinkedNoteOnStep: Bool = false
+    public private(set) var didGenerateBarcodeOnStep: Bool = false
     public private(set) var lastPayoffFeedback: String?
     public private(set) var triggerSatisfactionRevision: Int = 0
 
@@ -99,8 +128,14 @@ public final class OnboardingTourCoordinator {
         if let savedRaw = defaults.array(forKey: CurioOnboardingState.satisfiedStepsDefaultsKey) as? [Int] {
             satisfiedSteps = Set(savedRaw.compactMap(Step.init(rawValue:)))
         }
-        connectedTemplateID = defaults.string(forKey: CurioOnboardingState.connectedTemplateIDDefaultsKey)
-        connectedTemplateName = defaults.string(forKey: CurioOnboardingState.connectedTemplateNameDefaultsKey)
+        if let colStr = defaults.string(forKey: CurioOnboardingState.tutorialCollectionIDDefaultsKey),
+           let colUUID = UUID(uuidString: colStr) {
+            tutorialCollectionID = colUUID
+        }
+        if let docStr = defaults.string(forKey: CurioOnboardingState.tutorialFocusDocumentIDDefaultsKey),
+           let docUUID = UUID(uuidString: docStr) {
+            tutorialFocusDocumentID = docUUID
+        }
     }
 
     private func persistInFlightState() {
@@ -116,15 +151,15 @@ public final class OnboardingTourCoordinator {
             defaults.set(step.rawValue, forKey: CurioOnboardingState.activeStepRawDefaultsKey)
         }
         defaults.set(satisfiedSteps.map(\.rawValue).sorted(), forKey: CurioOnboardingState.satisfiedStepsDefaultsKey)
-        if let connectedTemplateID {
-            defaults.set(connectedTemplateID, forKey: CurioOnboardingState.connectedTemplateIDDefaultsKey)
+        if let tutorialCollectionID {
+            defaults.set(tutorialCollectionID.uuidString, forKey: CurioOnboardingState.tutorialCollectionIDDefaultsKey)
         } else {
-            defaults.removeObject(forKey: CurioOnboardingState.connectedTemplateIDDefaultsKey)
+            defaults.removeObject(forKey: CurioOnboardingState.tutorialCollectionIDDefaultsKey)
         }
-        if let connectedTemplateName {
-            defaults.set(connectedTemplateName, forKey: CurioOnboardingState.connectedTemplateNameDefaultsKey)
+        if let tutorialFocusDocumentID {
+            defaults.set(tutorialFocusDocumentID.uuidString, forKey: CurioOnboardingState.tutorialFocusDocumentIDDefaultsKey)
         } else {
-            defaults.removeObject(forKey: CurioOnboardingState.connectedTemplateNameDefaultsKey)
+            defaults.removeObject(forKey: CurioOnboardingState.tutorialFocusDocumentIDDefaultsKey)
         }
     }
 
@@ -178,9 +213,33 @@ public final class OnboardingTourCoordinator {
         return Double(step.stepNumber) / Double(Step.allCases.count)
     }
 
+    /// Expected next `FieldKind` when `Fields` is open during the guided flow.
+    public var expectedFieldKindToAdd: FieldKind? {
+        switch activeStep {
+        case .configureFieldsAndSummary:
+            if !schemaProgress.hasConditionDropdown {
+                return .select
+            }
+            if !schemaProgress.hasPhotoField {
+                return .image
+            }
+            return nil
+        case .addBarcodeField:
+            return .barcode
+        default:
+            return nil
+        }
+    }
+
+    public var needsSummarySetupInStep2: Bool {
+        activeStep == .configureFieldsAndSummary
+            && schemaProgress.hasConditionDropdown
+            && schemaProgress.hasPhotoField
+            && !schemaProgress.hasCostSummary
+    }
+
     // MARK: - Lifecycle Actions
 
-    /// Auto-presents on first launch (resuming a mid-tour step if persisted, otherwise presenting the First-Open Welcome Card).
     @discardableResult
     public func presentOnFirstLaunchIfNeeded(
         isDefaultStorageRoot: Bool,
@@ -216,27 +275,49 @@ public final class OnboardingTourCoordinator {
         persistInFlightState()
     }
 
-    /// Launches the 8-step live interactive tour from the Welcome CTA or direct invocation.
     public func startTour(at initialStep: Step = .makeCollection) {
+        if initialStep == .makeCollection {
+            resetTransientStepProgress()
+        }
         lastPayoffFeedback = nil
         phase = .step(initialStep)
         persistInFlightState()
         onStepChanged?(initialStep)
     }
 
-    /// Replays the 8-step interactive tour from `Settings -> Help` (`⌘?`).
     public func replayFromHelp() {
-        satisfiedSteps.removeAll()
-        connectedTemplateID = nil
-        connectedTemplateName = nil
-        activeSchemaTabIsLists = false
-        lastPayoffFeedback = nil
+        resetTransientStepProgress()
         phase = .step(.makeCollection)
         persistInFlightState()
         onStepChanged?(.makeCollection)
     }
 
-    /// Immediately enters the starter workspace from the Welcome Card or skips the active tour.
+    private func resetTransientStepProgress() {
+        satisfiedSteps.removeAll()
+        tutorialCollectionID = nil
+        tutorialFocusDocumentID = nil
+        schemaProgress = SchemaSetupProgress()
+        visitedViewModes.removeAll()
+        didOpenChartsOnStep = false
+        didCreateLinkedNoteOnStep = false
+        didGenerateBarcodeOnStep = false
+        lastPayoffFeedback = nil
+    }
+
+    public func assignTutorialCollectionID(_ id: UUID?) {
+        tutorialCollectionID = id
+        persistInFlightState()
+    }
+
+    public func assignTutorialFocusDocumentID(_ id: UUID?) {
+        tutorialFocusDocumentID = id
+        persistInFlightState()
+    }
+
+    public func syncSchemaProgress(_ progress: SchemaSetupProgress) {
+        schemaProgress = progress
+    }
+
     public func skip() {
         finishAndPersistCompletion()
     }
@@ -253,7 +334,6 @@ public final class OnboardingTourCoordinator {
         let wasStepActive = isTourActive
         phase = .inactive
         lastPayoffFeedback = nil
-        activeSchemaTabIsLists = false
         CurioOnboardingState.markTutorialCompleted(defaults: defaults)
         if wasStepActive {
             onStepChanged?(nil)
@@ -265,8 +345,14 @@ public final class OnboardingTourCoordinator {
 
     public func setStep(_ step: Step) {
         lastPayoffFeedback = nil
-        if step != .modifyFieldsAndLists {
-            activeSchemaTabIsLists = false
+        if step == .cycleViews {
+            visitedViewModes.removeAll()
+        } else if step == .viewCharts {
+            didOpenChartsOnStep = false
+        } else if step == .addLinkedNote {
+            didCreateLinkedNoteOnStep = false
+        } else if step == .generateBarcode {
+            didGenerateBarcodeOnStep = false
         }
         phase = .step(step)
         persistInFlightState()
@@ -285,7 +371,6 @@ public final class OnboardingTourCoordinator {
         setStep(prev)
     }
 
-    /// Advances when the current step is `.guidedOverview` or its hands-on trigger has been satisfied.
     @discardableResult
     public func advanceIfAllowed() -> Bool {
         guard let current = activeStep else { return false }
@@ -298,7 +383,6 @@ public final class OnboardingTourCoordinator {
         return true
     }
 
-    /// Accessible keyboard / VoiceOver escape hatch to step past a hands-on prompt without trapping assistive users.
     public func bypassCurrentHandsOnStep() {
         guard let current = activeStep else { return }
         satisfiedSteps.insert(current)
@@ -309,95 +393,115 @@ public final class OnboardingTourCoordinator {
         }
     }
 
-    public func setSchemaPreviewTab(isLists: Bool) {
-        activeSchemaTabIsLists = isLists
-    }
+    // MARK: - Real Workspace Event Completion Engine
 
-    // MARK: - Event-Driven Hands-On Completion Engine
-
-    /// Evaluates real user interactions from `CurioCore` and workspace views against the active step's trigger rules.
     @discardableResult
     public func handleWorkspaceEvent(_ event: WorkspaceEvent) -> Bool {
         guard let current = activeStep else { return false }
 
         switch (current, event) {
-        case (.makeCollection, .collectionTemplateSelected(let templateID, let templateName)):
-            connectedTemplateID = templateID
-            connectedTemplateName = templateName
-            activeSchemaTabIsLists = false
+        case (.makeCollection, .collectionCreated(let collectionID, let name)):
+            tutorialCollectionID = collectionID
+            schemaProgress = SchemaSetupProgress()
             return satisfyAndAdvance(
                 step: .makeCollection,
-                payoff: "\(templateName) schema ready"
+                payoff: "\(name) created with preset fields"
             )
 
-        case (.makeCollection, .collectionCreated(_, let name)):
-            connectedTemplateName = name
-            activeSchemaTabIsLists = false
+        case (.configureFieldsAndSummary, .schemaProgressUpdated(let progress)):
+            let previous = schemaProgress
+            schemaProgress = progress
+            if progress.isAllComplete {
+                return satisfyAndAdvance(
+                    step: .configureFieldsAndSummary,
+                    payoff: "2 sneakers loaded ($630.00 total)"
+                )
+            }
+            if progress != previous {
+                triggerSatisfactionRevision &+= 1
+                if progress.hasConditionDropdown && !previous.hasConditionDropdown {
+                    lastPayoffFeedback = "Condition dropdown saved (1/3) — add Image next"
+                } else if progress.hasPhotoField && !previous.hasPhotoField {
+                    lastPayoffFeedback = "Photo field saved (2/3) — add Total Value summary next"
+                }
+                persistInFlightState()
+                return true
+            }
+            return false
+
+        case (.addThirdDocument, .thirdDocumentSaved(let docID, let enteredCost)):
+            tutorialFocusDocumentID = docID
+            let payoffText: String = {
+                if let enteredCost, enteredCost > 0 {
+                    return "Added $300 sneaker — Total Value updated to $930.00!"
+                }
+                return "3rd sneaker added — Total Value updated!"
+            }()
             return satisfyAndAdvance(
-                step: .makeCollection,
-                payoff: "\(name) created"
+                step: .addThirdDocument,
+                payoff: payoffText
             )
 
-        case (.modifyFieldsAndLists, .fieldInspectedOrMutated(let fieldName)):
-            return satisfyAndAdvance(
-                step: .modifyFieldsAndLists,
-                payoff: "\(fieldName) field configured"
-            )
+        case (.cycleViews, .inlineViewSwitched(let viewName)):
+            let normalized = viewName.trimmingCharacters(in: .whitespacesAndNewlines)
+            visitedViewModes.insert(normalized)
+            triggerSatisfactionRevision &+= 1
+            if normalized.caseInsensitiveCompare("Table") == .orderedSame
+                || visitedViewModes.contains(where: { $0.caseInsensitiveCompare("Table") == .orderedSame }) {
+                satisfiedSteps.insert(.cycleViews)
+                lastPayoffFeedback = "Table grouped by Condition! Try Gallery/Board or click Next"
+                persistInFlightState()
+                return true
+            } else {
+                lastPayoffFeedback = "Viewing \(normalized) — now switch to Table (grouped by Condition)"
+                persistInFlightState()
+                return true
+            }
 
-        case (.modifyFieldsAndLists, .selectListInspectedOrMutated(let listName)):
-            activeSchemaTabIsLists = true
-            return satisfyAndAdvance(
-                step: .modifyFieldsAndLists,
-                payoff: "\(listName) dropdown ready"
-            )
-
-        case (.addAndLinkItems, .itemInlineValueUpdated):
-            return satisfyAndAdvance(
-                step: .addAndLinkItems,
-                payoff: "Live item value updated"
-            )
-
-        case (.addAndLinkItems, .itemPinnedToggled(_, let isPinned)):
-            return satisfyAndAdvance(
-                step: .addAndLinkItems,
-                payoff: isPinned ? "Added to Pinned items" : "Updated Pinned items"
-            )
-
-        case (.addAndLinkItems, .relationalDocumentLinkFollowed):
-            return satisfyAndAdvance(
-                step: .addAndLinkItems,
-                payoff: "Followed linked item"
-            )
-
-        case (.viewsAndCharts, .inlineViewSwitched(let viewName)):
-            return satisfyAndAdvance(
-                step: .viewsAndCharts,
-                payoff: "Switched to \(viewName)"
-            )
-
-        case (.barcodeStudio, .barcodeStudioInteracted(let detail)):
-            satisfiedSteps.insert(.barcodeStudio)
-            lastPayoffFeedback = detail
+        case (.viewCharts, .chartsOpened):
+            didOpenChartsOnStep = true
+            satisfiedSteps.insert(.viewCharts)
+            lastPayoffFeedback = "Charts live! Close Charts (✕) or click Next to link a note"
             triggerSatisfactionRevision &+= 1
             persistInFlightState()
             return true
 
-        case (.notesAndNotebooks, .noteDocumentLinkInteracted):
+        case (.viewCharts, .chartsClosed):
+            guard didOpenChartsOnStep else { return false }
             return satisfyAndAdvance(
-                step: .notesAndNotebooks,
-                payoff: "Connected [[Document]] link"
+                step: .viewCharts,
+                payoff: "Charts explored — now attach a linked note"
             )
 
-        case (.webClips, .webClipPreviewInspected):
-            satisfiedSteps.insert(.webClips)
-            lastPayoffFeedback = "Offline guard verified"
+        case (.addLinkedNote, .linkedNoteCreated(_, let targetDocID)):
+            if let targetDocID {
+                tutorialFocusDocumentID = targetDocID
+            }
+            didCreateLinkedNoteOnStep = true
+            satisfiedSteps.insert(.addLinkedNote)
+            lastPayoffFeedback = "Linked note created! Click [[Sneaker]] chip or Next"
             triggerSatisfactionRevision &+= 1
             persistInFlightState()
             return true
 
-        case (.howItAllConnects, .securityOrSyncInspected):
-            satisfiedSteps.insert(.howItAllConnects)
-            lastPayoffFeedback = "Local security ready"
+        case (.addLinkedNote, .noteBacklinkFollowed(let targetDocID)):
+            tutorialFocusDocumentID = targetDocID
+            return satisfyAndAdvance(
+                step: .addLinkedNote,
+                payoff: "Returned via [[Document]] link"
+            )
+
+        case (.addBarcodeField, .barcodeFieldAdded(_, let fieldName)):
+            return satisfyAndAdvance(
+                step: .addBarcodeField,
+                payoff: "\(fieldName) field added — ready to generate shoebox labels"
+            )
+
+        case (.generateBarcode, .barcodeGeneratedForDocument(let docID, let payload)):
+            tutorialFocusDocumentID = docID
+            didGenerateBarcodeOnStep = true
+            satisfiedSteps.insert(.generateBarcode)
+            lastPayoffFeedback = "Barcode \(payload) attached in field & table! Click Finish"
             triggerSatisfactionRevision &+= 1
             persistInFlightState()
             return true

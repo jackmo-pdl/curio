@@ -65,12 +65,13 @@ public struct NewCollectionSheet: View {
             _cardPreviewMode = State(initialValue: col.cardPreviewMode)
             _cardPreviewFieldID = State(initialValue: col.cardPreviewFieldID)
         } else {
-            _step = State(initialValue: .templateGrid)
+            let isTutorialSneaker = store.isTutorialStepActive(.makeCollection)
+            _step = State(initialValue: isTutorialSneaker ? .form : .templateGrid)
             _selectedBlueprint = State(initialValue: nil)
-            _name = State(initialValue: "")
-            _iconName = State(initialValue: "folder")
+            _name = State(initialValue: isTutorialSneaker ? SneakerTutorialSpec.defaultCollectionName : "")
+            _iconName = State(initialValue: isTutorialSneaker ? SneakerTutorialSpec.defaultIconName : "folder")
             _showsIcon = State(initialValue: true)
-            _accentHex = State(initialValue: "#007AFF")
+            _accentHex = State(initialValue: isTutorialSneaker ? SneakerTutorialSpec.defaultAccentHex : "#007AFF")
             _parentID = State(initialValue: store.newCollectionDefaultParentID)
             _isLocked = State(initialValue: false)
             _localOnly = State(initialValue: false)
@@ -98,6 +99,12 @@ public struct NewCollectionSheet: View {
             }
         }
         .frame(width: 472, height: step == .templateGrid ? 570 : 550)
+        .curioMacTutorialModalGuide(
+            store: store,
+            step: .makeCollection,
+            title: "Create Sneaker Collection",
+            instruction: "\"Sneaker Collection\" is pre-filled with Model Name, Designer, and Cost — click the glowing → button in the top-right to create it."
+        )
     }
 
     // MARK: Step 1 — Template Picker Grid
@@ -244,6 +251,35 @@ public struct NewCollectionSheet: View {
                             prompt: selectedBlueprint?.name ?? "Collection name",
                             isRequired: true
                         )
+                    }
+
+                    if editingCollection == nil && store.isTutorialStepActive(.makeCollection) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            CurioSectionHeader("Preset Starter Fields")
+                            CurioFormCard {
+                                ForEach(Array(SneakerTutorialSpec.presetFieldsPreview.enumerated()), id: \.offset) { idx, item in
+                                    HStack(spacing: 10) {
+                                        Image(systemName: item.symbolName)
+                                            .font(.system(size: 13.5, weight: .medium))
+                                            .foregroundStyle(Color.accentColor)
+                                            .frame(width: 22)
+                                        Text(item.name)
+                                            .font(.system(size: 13.5, weight: .semibold))
+                                            .foregroundStyle(.primary)
+                                        Spacer()
+                                        Text(item.typeBadge)
+                                            .font(.system(size: 12))
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
+                                    .frame(height: 36)
+
+                                    if idx < SneakerTutorialSpec.presetFieldsPreview.count - 1 {
+                                        CurioFormDivider()
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     // Icon & Circular Color Swatches Card (`media_...9b09bdaf.jpg`)
@@ -559,6 +595,14 @@ public struct NewCollectionSheet: View {
                                 .frame(width: 24, height: 24)
                         }
                         .curioGlassButton(prominent: true, shape: .circle)
+                        .curioTutorialTarget(
+                            editingCollection == nil && store.isTutorialStepActive(.makeCollection),
+                            step: .makeCollection,
+                            id: "macNewCollectionConfirmButton",
+                            shape: .circle,
+                            priority: 50,
+                            insetPadding: 2
+                        )
                         .help(isCustomNew ? "Create & Customize Fields" : "Save")
                         .accessibilityLabel(isCustomNew ? "Next" : "Save")
                         .keyboardShortcut(.defaultAction)
@@ -607,6 +651,27 @@ public struct NewCollectionSheet: View {
             store.updateCollection(existing)
             dismiss()
             return
+        }
+
+        if editingCollection == nil && store.isTutorialStepActive(.makeCollection) {
+            if let created = store.createTutorialSneakerCollectionFromSheet(
+                name: finalName,
+                iconName: iconName,
+                showsIcon: showsIcon,
+                accentHex: accentHex,
+                parentID: parentID
+            ) {
+                let createdCollectionID = created.id
+                dismiss()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+                    if store.selectedCollectionID != createdCollectionID {
+                        store.selectCollection(createdCollectionID, recordHistory: false)
+                    }
+                    store.openFieldsInEditMode = false
+                    store.showSchemaDesignerSheet = true
+                }
+                return
+            }
         }
 
         if let blueprint = selectedBlueprint {
@@ -963,6 +1028,13 @@ public struct FieldsManagerSheet: View {
         }
         .clipped()
         .frame(width: 452, height: 590)
+        .curioMacTutorialModalGuide(
+            store: store,
+            step: store.isTutorialStepActive(.addBarcodeField) ? .addBarcodeField : .configureFieldsAndSummary,
+            title: store.isTutorialStepActive(.addBarcodeField) ? "Add Barcode Field" : "Configure Sneaker Fields",
+            instruction: fieldsSheetTutorialInstruction,
+            checklistItems: store.tutorialStep2ChecklistPills
+        )
         .alert(
             fieldDeletionPrompt?.title ?? "Delete Field?",
             isPresented: Binding(
@@ -987,82 +1059,187 @@ public struct FieldsManagerSheet: View {
         }
     }
 
+    private var fieldsSheetTutorialInstruction: String {
+        if store.isTutorialStepActive(.addBarcodeField) {
+            if editingFieldDraft != nil {
+                return "\"Barcode\" (Code 128 · visible in Table) is ready — click Save (✓) in the top-right."
+            }
+            return "Click the glowing Barcode / QR Code row to add inventory labels to Sneaker Collection."
+        }
+        let prog = store.tourCoordinator.schemaProgress
+        if let draft = editingFieldDraft {
+            return "\"\(draft.name)\" is pre-configured — click Save (✓) in the top-right."
+        }
+        if !prog.hasConditionDropdown {
+            return "1 of 3: Click Single-Select under All Fields to add your \"Condition\" dropdown."
+        } else if !prog.hasPhotoField {
+            return "2 of 3: Click Image under All Fields to add a \"Photo\" field."
+        } else {
+            return "3 of 3: Click Collection Summary Totals below to sum Cost across your sneakers."
+        }
+    }
+
     private var fieldsRootList: some View {
         let fields = store.activeFields
         let allKinds = FieldKind.allFieldsCatalogOrder
         let dividerInset: CGFloat = isEditMode ? 80 : 50
+        let expectedKind = store.isOnboardingTutorialActive ? store.tourCoordinator.expectedFieldKindToAdd : nil
+        let highlightSummaryShortcut = store.isOnboardingTutorialActive && store.tourCoordinator.needsSummarySetupInStep2
 
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                // 1. Existing Collection Fields Card
-                if !fields.isEmpty {
-                    CurioFormCard {
-                        ForEach(Array(fields.enumerated()), id: \.element.id) { idx, field in
-                            existingFieldRow(field: field, index: idx, allFields: fields)
+        return ScrollViewReader { scrollProxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    // 1. Existing Collection Fields Card
+                    if !fields.isEmpty {
+                        CurioFormCard {
+                            ForEach(Array(fields.enumerated()), id: \.element.id) { idx, field in
+                                existingFieldRow(field: field, index: idx, allFields: fields)
 
-                            if idx < fields.count - 1 {
-                                CurioFormDivider(leadingInset: dividerInset)
+                                if idx < fields.count - 1 {
+                                    CurioFormDivider(leadingInset: dividerInset)
+                                }
                             }
                         }
+                        .clipped()
                     }
-                    .clipped()
+
+                    // 1B. Collection Summary Totals Shortcut Card
+                    if let activeCol = store.activeCollection, activeCol.containerKind == .collection {
+                        VStack(alignment: .leading, spacing: 6) {
+                            CurioSectionHeader("Collection Summary")
+                            CurioFormCard {
+                                Button {
+                                    dismiss()
+                                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
+                                        store.showSummaryConfigSheet = true
+                                    }
+                                } label: {
+                                    HStack(spacing: 12) {
+                                        Image(systemName: "equal.circle")
+                                            .font(.system(size: 15, weight: .medium))
+                                            .foregroundStyle(Color.accentColor)
+                                            .frame(width: 24)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text("Collection Summary Totals…")
+                                                .font(.system(size: 13.5, weight: .semibold))
+                                                .foregroundStyle(.primary)
+                                            Text(
+                                                activeCol.summaryEntries.isEmpty
+                                                    ? "Calculate Sum, Average, or Count across items in this collection"
+                                                    : "^[\(activeCol.summaryEntries.count) summary metric](inflect: true) configured"
+                                            )
+                                            .font(.system(size: 12))
+                                            .foregroundStyle(.secondary)
+                                        }
+                                        Spacer()
+                                        Image(systemName: "chevron.forward")
+                                            .font(.system(size: 11.5, weight: .medium))
+                                            .foregroundStyle(.tertiary)
+                                    }
+                                    .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
+                                    .padding(.vertical, 10)
+                                    .contentShape(Rectangle())
+                                }
+                                .curioInteractiveRowStyle(cornerRadius: 10)
+                            }
+                            .curioTutorialTarget(
+                                highlightSummaryShortcut,
+                                step: .configureFieldsAndSummary,
+                                id: "macCollectionSummaryShortcutCard",
+                                shape: .roundedRect(CurioFormMetrics.cardCornerRadius),
+                                priority: 48,
+                                insetPadding: 2
+                            )
+                            .id("summaryShortcutCard")
+                        }
+                    }
+
+                    // 2. Unified `All Fields` Catalog Card
+                    VStack(alignment: .leading, spacing: 6) {
+                        CurioSectionHeader("All Fields")
+
+                        CurioFormCard {
+                            ForEach(Array(allKinds.enumerated()), id: \.element.id) { idx, kind in
+                                catalogFieldKindRow(kind: kind, isTutorialTarget: expectedKind == kind)
+                                    .id("catalogKind:\(kind.rawValue)")
+
+                                if idx < allKinds.count - 1 {
+                                    CurioFormDivider(leadingInset: dividerInset)
+                                }
+                            }
+                        }
+                        .clipped()
+                    }
                 }
-
-                // 2. Unified `All Fields` Catalog Card
-                VStack(alignment: .leading, spacing: 6) {
-                    CurioSectionHeader("All Fields")
-
-                    CurioFormCard {
-                        ForEach(Array(allKinds.enumerated()), id: \.element.id) { idx, kind in
-                            catalogFieldKindRow(kind: kind)
-
-                            if idx < allKinds.count - 1 {
-                                CurioFormDivider(leadingInset: dividerInset)
-                            }
-                        }
+                .padding(.horizontal, CurioFormMetrics.sheetHorizontalPadding)
+                .padding(.top, 4)
+                .padding(.bottom, 86)
+            }
+            .onAppear {
+                scrollToExpectedTutorialTarget(proxy: scrollProxy, expectedKind: expectedKind, summaryNeeded: highlightSummaryShortcut)
+            }
+            .onChange(of: expectedKind) { _, nextKind in
+                scrollToExpectedTutorialTarget(proxy: scrollProxy, expectedKind: nextKind, summaryNeeded: store.tourCoordinator.needsSummarySetupInStep2)
+            }
+            .onChange(of: highlightSummaryShortcut) { _, needed in
+                if needed {
+                    withAnimation(.easeInOut(duration: 0.25)) {
+                        scrollProxy.scrollTo("summaryShortcutCard", anchor: .center)
                     }
-                    .clipped()
                 }
             }
-            .padding(.horizontal, CurioFormMetrics.sheetHorizontalPadding)
-            .padding(.top, 4)
-            .padding(.bottom, 24)
+            .curioFluidScroll {
+                // Header: `✕` | `Fields` | `Edit (slider)` / `Save (✓)`
+                ZStack {
+                    HStack {
+                        Button {
+                            dismiss()
+                        } label: {
+                            CurioMacToolbarIcon("xmark")
+                                .frame(width: 24, height: 24)
+                        }
+                        .curioGlassButton(shape: .circle)
+                        .help("Close")
+                        .accessibilityLabel("Close Fields")
+                        .keyboardShortcut(.cancelAction)
+
+                        Spacer()
+
+                        Button {
+                            withAnimation(CurioMotion.fluidSpring) {
+                                isEditMode.toggle()
+                            }
+                        } label: {
+                            CurioMacToolbarIcon(isEditMode ? "checkmark" : "slider.horizontal.3")
+                                .frame(width: 24, height: 24)
+                        }
+                        .curioGlassButton(prominent: isEditMode, shape: .circle)
+                        .help(isEditMode ? "Done Editing" : "Edit Fields")
+                        .accessibilityLabel(isEditMode ? "Done" : "Edit")
+                    }
+
+                    Text("Fields")
+                        .font(.system(size: 14, weight: .semibold))
+                }
+                .padding(.horizontal, 20)
+                .frame(height: 54)
+            }
         }
-        .curioFluidScroll {
-            // Header: `✕` | `Fields` | `Edit (slider)` / `Save (✓)`
-            ZStack {
-                HStack {
-                    Button {
-                        dismiss()
-                    } label: {
-                        CurioMacToolbarIcon("xmark")
-                            .frame(width: 24, height: 24)
-                    }
-                    .curioGlassButton(shape: .circle)
-                    .help("Close")
-                    .accessibilityLabel("Close Fields")
-                    .keyboardShortcut(.cancelAction)
+    }
 
-                    Spacer()
-
-                    Button {
-                        withAnimation(CurioMotion.fluidSpring) {
-                            isEditMode.toggle()
-                        }
-                    } label: {
-                        CurioMacToolbarIcon(isEditMode ? "checkmark" : "slider.horizontal.3")
-                            .frame(width: 24, height: 24)
-                    }
-                    .curioGlassButton(prominent: isEditMode, shape: .circle)
-                    .help(isEditMode ? "Done Editing" : "Edit Fields")
-                    .accessibilityLabel(isEditMode ? "Done" : "Edit")
+    private func scrollToExpectedTutorialTarget(
+        proxy: ScrollViewProxy,
+        expectedKind: FieldKind?,
+        summaryNeeded: Bool
+    ) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+            withAnimation(.easeInOut(duration: 0.25)) {
+                if summaryNeeded {
+                    proxy.scrollTo("summaryShortcutCard", anchor: .center)
+                } else if let expectedKind {
+                    proxy.scrollTo("catalogKind:\(expectedKind.rawValue)", anchor: .center)
                 }
-
-                Text("Fields")
-                    .font(.system(size: 14, weight: .semibold))
             }
-            .padding(.horizontal, 20)
-            .frame(height: 54)
         }
     }
 
@@ -1217,8 +1394,9 @@ public struct FieldsManagerSheet: View {
         }
     }
 
-    private func catalogFieldKindRow(kind: FieldKind) -> some View {
-        HStack(spacing: 12) {
+    private func catalogFieldKindRow(kind: FieldKind, isTutorialTarget: Bool = false) -> some View {
+        let targetStep = store.tourCoordinator.activeStep ?? .configureFieldsAndSummary
+        return HStack(spacing: 12) {
             if isEditMode {
                 Button {
                     addNewField(of: kind)
@@ -1270,6 +1448,15 @@ public struct FieldsManagerSheet: View {
         .frame(maxWidth: .infinity, minHeight: CurioFormMetrics.rowMinHeight, alignment: .leading)
         .padding(.leading, CurioFormMetrics.rowLeadingPadding)
         .padding(.trailing, CurioFormMetrics.rowTrailingPadding)
+        .background(isTutorialTarget ? Color.blue.opacity(0.08) : Color.clear)
+        .curioTutorialTarget(
+            isTutorialTarget,
+            step: targetStep,
+            id: "macCatalogFieldRow:\(kind.rawValue)",
+            shape: .roundedRect(9),
+            priority: 45,
+            insetPadding: -1
+        )
     }
 
     private func existingFieldTypeSubtitle(for field: FieldDefinition) -> String {
@@ -1350,6 +1537,26 @@ public struct FieldsManagerSheet: View {
 
     private func addNewField(of kind: FieldKind) {
         guard let colID = store.selectedCollectionID else { return }
+        if store.isOnboardingTutorialActive {
+            if kind == .summary && store.isTutorialStepActive(.configureFieldsAndSummary) {
+                dismiss()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
+                    store.showSummaryConfigSheet = true
+                }
+                return
+            }
+            if let prefilled = store.coreStore.makeTutorialPrefilledFieldDraft(
+                kind: kind,
+                in: colID,
+                activeStep: store.tourCoordinator.activeStep
+            ) {
+                isPushingDetail = true
+                CurioMotion.performStateChange(reduceMotion: reduceMotion) {
+                    editingFieldDraft = prefilled
+                }
+                return
+            }
+        }
         let existingFields = store.activeFields
         let existingCount = existingFields.count
         var cfg = FieldConfiguration()

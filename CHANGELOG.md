@@ -22,7 +22,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-- _Add upcoming changes here before running `bash scripts/cut_build.sh <VERSION> <BUILD>`._
+- **Hands-On Real-UI Sneaker Collection Interactive Tutorial (Mac, iPhone & iPad):** Replaced static/inline mock preview cards with a 100% real-app interactive tutorial featuring pulsing glowing target outlines and modal-sheet guide banners — guiding users through creating a pre-filled **Sneaker Collection** (`Model Name`, `Designer`, `Cost`), adding a **`Condition`** dropdown, **`Photo`** image field, and **`Total Value`** summary, entering `$300` on a 3rd pair to watch live summary math update (`$630 → $930`), cycling views including **`Condition`-grouped Table** sections and live **Charts**, attaching a two-way **`[[Document]]` Linked Note**, adding a **`Barcode`** field, and generating printable `Code 128` shoebox inventory barcodes rendered in both item details and Table rows.
+- **Table `Group By` Single-Select Sections & Barcode Table Cells:** Added Single-Select (`Condition`) section grouping and scannable mini barcode previews in Table view across macOS and iOS/iPadOS, plus one-click **`Generate Barcode…`** buttons on empty barcode fields and **`Collection Summary Totals…`** shortcuts inside Fields.
+- **Release Tooling & Xcode Organizer Auto-Registration:** Added developer Siri / Menu Bar Antigravity CLI trigger automation (`scripts/agy_siri_trigger.sh`, `scripts/generate_dev_siri_shortcuts.py`) and automatic `~/Library/Developer/Xcode/Archives/` registration + `--open-xcode` launch support in `scripts/build_appstore.sh`.
 
 ---
 

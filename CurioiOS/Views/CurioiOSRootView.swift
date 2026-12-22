@@ -590,8 +590,26 @@ struct PadWorkspaceRootView: View {
                         }
                     }
                 } header: {
-                    CurioMobileCollapsibleSectionHeader("Collections", isExpanded: $isCollectionsSectionExpanded)
-                        .padding(.leading, 6)
+                    HStack {
+                        CurioMobileCollapsibleSectionHeader("Collections", isExpanded: $isCollectionsSectionExpanded)
+                        Spacer()
+                        if store.isTutorialStepActive(.makeCollection) {
+                            Button {
+                                newSubcollectionParentID = nil
+                                showNewCollectionSheet = true
+                            } label: {
+                                Label("New", systemImage: "plus")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 9)
+                                    .padding(.vertical, 3.5)
+                                    .background(Color.blue, in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .curioTutorialTarget(true, step: .makeCollection, id: "padCollectionsHeaderNewBtn", shape: .capsule, priority: 42)
+                        }
+                    }
+                    .padding(.leading, 6)
                 }
                 .textCase(nil)
 
@@ -1152,7 +1170,25 @@ struct MobileCollectionsRootView: View {
                     }
                 }
             } header: {
-                CurioMobileCollapsibleSectionHeader("Collections", isExpanded: $isCollectionsSectionExpanded)
+                HStack {
+                    CurioMobileCollapsibleSectionHeader("Collections", isExpanded: $isCollectionsSectionExpanded)
+                    Spacer()
+                    if store.isTutorialStepActive(.makeCollection) {
+                        Button {
+                            newSubcollectionParentID = nil
+                            showNewCollectionSheet = true
+                        } label: {
+                            Label("New", systemImage: "plus")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 3.5)
+                                .background(Color.blue, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .curioTutorialTarget(true, step: .makeCollection, id: "phoneCollectionsHeaderNewBtn", shape: .capsule, priority: 42)
+                    }
+                }
             }
             .textCase(nil)
 
@@ -1523,6 +1559,21 @@ struct MobileCollectionDetailScreen: View {
                         } else {
                             store.toggleCollectionBrowsingMode(col)
                         }
+                    }
+                },
+                onSelectInlineMode: { chosenMode in
+                    CurioMobileAppleMotion.performSelection(reduceMotion: reduceMotion) {
+                        store.setInlineMode(chosenMode, for: col.id)
+                    }
+                },
+                onOpenCharts: {
+                    showChartsSheet = true
+                },
+                onOpenFields: {
+                    if store.isTutorialStepActive(.configureFieldsAndSummary) && store.tourCoordinator.needsSummarySetupInStep2 {
+                        showSummarySheet = true
+                    } else {
+                        showFieldsSheet = true
                     }
                 },
                 optionsMenuContent: {

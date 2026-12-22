@@ -1946,27 +1946,21 @@ public struct DocumentDetailColumnView: View {
         case .barcode:
             let rawBarcode = doc.values[field.id]?.stringValue ?? ""
             if rawBarcode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Text("—")
-                    .font(.system(size: 14.5, weight: .medium))
-                    .foregroundStyle(.tertiary)
+                CurioEmptyBarcodeGenerateButton(
+                    isTutorialHighlighted: store.isOnboardingTutorialActive
+                        && store.tourCoordinator.activeStep == .generateBarcode
+                        && store.barcodeStudioRequest == nil
+                ) {
+                    store.openBarcodeGeneratorForDocumentField(doc: doc, field: field)
+                }
+                .padding(.top, 2)
             } else {
                 CurioDocumentBarcodeFieldCard(
                     payload: rawBarcode,
                     symbology: field.configuration.barcodeSymbology,
                     displaySize: field.configuration.barcodeDisplaySize,
                     onOpenInStudio: {
-                        store.openBarcodeStudio(
-                            tab: .generate,
-                            payload: rawBarcode,
-                            symbology: field.configuration.barcodeSymbology,
-                            targetLabel: "\(doc.primaryTitle(fields: store.fieldsByCollection[collection.id] ?? [])) · \(field.name)"
-                        ) { nextCode, _ in
-                            store.updateDocumentValue(
-                                docID: doc.id,
-                                fieldID: field.id,
-                                value: nextCode.isEmpty ? .empty : .text(nextCode)
-                            )
-                        }
+                        store.openBarcodeGeneratorForDocumentField(doc: doc, field: field, initialCodeOverride: rawBarcode)
                     }
                 )
                 .padding(.top, 2)

@@ -6,9 +6,9 @@
 ---
 
 ## 1. Current Focus / Active Steps
-- [x] Lock North Star Mission & problem-first positioning (everyday life + small-business inventory & live analytics)
-- [x] Patch Mac & iOS App Store ASO kits (`marketing/app-store-aso-kit.md`, `marketing/ios-app-store-aso-kit.md`, `scripts/asc_sync_ios.py`)
-- [x] Ship First-Open Welcome Card, `OnboardingTourCoordinator` (`@MainActor @Observable`), connected `Make a Collection → Modify Fields & Lists` flow, and dynamic `Anchor<CGRect>` spotlight callouts across Mac, iPhone, and iPad
+- [x] Add **Siri & Menu Bar Antigravity CLI Shortcuts** (`scripts/agy_siri_trigger.sh`, `scripts/generate_dev_siri_shortcuts.py`, and signed `.shortcut` bundles in `scripts/dev-shortcuts/`) for 1-tap / Siri **`Commit and Publish Curio`** and **`Ship Curio Build`** (auto-registering signed `.xcarchive` builds into Xcode Organizer via `scripts/build_appstore.sh --open-xcode`)
+- [x] Replace mock tutorial stage previews with a **100% real-UI interactive Sneaker Collection tutorial** across Mac, iPhone, and iPad (pulsing glowing real buttons + modal-sheet guide overlays, pre-filled `"Sneaker Collection"` with `Model Name` / `Designer` / `Cost`, guided `"Condition"` dropdown + `"Photo"` image + `"Total Value"` summary setup, 2 pre-filled sneakers + 3rd `$300` entry auto-updating summary `$630 → $930`, `Condition`-grouped Table view, live Charts, `New Linked Note` two-way `[[Document]]` linking, and printable `Code 128` shoebox barcode generation in fields and tables)
+- [x] Clean 840 MB of untracked local clutter (root PDFs/HTML, draft `logos/`, `dist/`, `build/`, caches, and `.DS_Store` files)
 - [x] Archive & upload **Build `36`** (`v2.9.1`) for both `CurioiOS` and `Curio` to App Store Connect (`VALID`)
 - [x] Configure **Xcode Cloud** (`ci_scripts/ci_post_clone.sh`, `ci_scripts/ci_pre_xcodebuild.sh`, and Release Archive workflow)
 - [x] Backfill permanent Git tags (`v2.9.1-b34`, `v2.9.1-b35`, `v2.9.1-b36`) and `scripts/cut_build.sh`

@@ -1619,15 +1619,93 @@ extension MainWorkspaceView {
         for col: CollectionSchema,
         includeComposeButton: Bool = true
     ) -> some View {
+        let isStandardCollection = (col.containerKind == .collection)
+        let isCycleViewsStep = store.isTutorialStepActive(.cycleViews)
+        let isChartsStep = store.isTutorialStepActive(.viewCharts) && !store.showChartsSheet
+        let isFieldsStep = (store.isTutorialStepActive(.configureFieldsAndSummary) && !store.tourCoordinator.needsSummarySetupInStep2 && !store.showSchemaDesignerSheet)
+            || (store.isTutorialStepActive(.addBarcodeField) && !store.showSchemaDesignerSheet)
+        let isSummaryStep = store.isTutorialStepActive(.configureFieldsAndSummary)
+            && store.tourCoordinator.needsSummarySetupInStep2
+            && !store.showSummaryConfigSheet
+            && !store.showSchemaDesignerSheet
+        let isAddDocStep = store.isTutorialStepActive(.addThirdDocument) && store.documentEditorSession == nil
+
         if !store.isSearchingWorkspace {
             inlineViewModeSwitcherButton(for: col)
-                .curioTutorialGradientOutline(
-                    store.activeTutorialDestination == .viewsAndCharts,
+                .curioTutorialTarget(
+                    isCycleViewsStep,
+                    step: .cycleViews,
+                    id: "macToolbarViewSwitcher",
                     shape: .circle,
+                    priority: 38,
                     insetPadding: 1
                 )
                 .fixedSize(horizontal: true, vertical: false)
                 .layoutPriority(2)
+
+            if isStandardCollection {
+                CurioToolbarCircleButton(
+                    systemImage: "chart.bar.xaxis",
+                    helpText: "Charts",
+                    accessibilityTitle: "Charts"
+                ) {
+                    CurioFocusHelper.resignActiveTextInput()
+                    store.showChartsSheet = true
+                }
+                .background(CurioToolbarIdentifierProbe(id: "curio.toolbar.chartsButton"))
+                .curioTutorialTarget(
+                    isChartsStep,
+                    step: .viewCharts,
+                    id: "macToolbarChartsButton",
+                    shape: .circle,
+                    priority: 40,
+                    insetPadding: 1
+                )
+                .fixedSize(horizontal: true, vertical: false)
+                .layoutPriority(2)
+
+                CurioToolbarCircleButton(
+                    systemImage: "slider.horizontal.3",
+                    helpText: "Fields (⇧⌘F)",
+                    accessibilityTitle: "Fields"
+                ) {
+                    CurioFocusHelper.resignActiveTextInput()
+                    store.openFieldsInEditMode = false
+                    store.showSchemaDesignerSheet = true
+                }
+                .background(CurioToolbarIdentifierProbe(id: "curio.toolbar.fieldsButton"))
+                .curioTutorialTarget(
+                    isFieldsStep,
+                    step: store.tourCoordinator.activeStep ?? .configureFieldsAndSummary,
+                    id: "macToolbarFieldsButton",
+                    shape: .circle,
+                    priority: 40,
+                    insetPadding: 1
+                )
+                .fixedSize(horizontal: true, vertical: false)
+                .layoutPriority(2)
+
+                if isSummaryStep {
+                    CurioToolbarCircleButton(
+                        systemImage: "equal.circle",
+                        helpText: "Summary",
+                        accessibilityTitle: "Summary"
+                    ) {
+                        CurioFocusHelper.resignActiveTextInput()
+                        store.showSummaryConfigSheet = true
+                    }
+                    .curioTutorialTarget(
+                        true,
+                        step: .configureFieldsAndSummary,
+                        id: "macToolbarSummaryButton",
+                        shape: .circle,
+                        priority: 42,
+                        insetPadding: 1
+                    )
+                    .fixedSize(horizontal: true, vertical: false)
+                    .layoutPriority(2)
+                }
+            }
         }
 
         if includeComposeButton {
@@ -1645,10 +1723,12 @@ extension MainWorkspaceView {
                 }
             }
             .background(CurioToolbarIdentifierProbe(id: "curio.toolbar.composeButton"))
-            .curioTutorialGradientOutline(
-                store.activeTutorialDestination == .documentAndFields
-                    || store.activeTutorialDestination == .notesPreview,
+            .curioTutorialTarget(
+                isAddDocStep,
+                step: .addThirdDocument,
+                id: "macToolbarNewDocumentButton",
                 shape: .circle,
+                priority: 40,
                 insetPadding: 1
             )
             .fixedSize(horizontal: true, vertical: false)
@@ -1670,11 +1750,6 @@ extension MainWorkspaceView {
             collectionMenuItems(for: col)
         }
         .background(CurioToolbarIdentifierProbe(id: "curio.toolbar.collectionActionsButton"))
-        .curioTutorialGradientOutline(
-            store.activeTutorialDestination == .viewsAndCharts,
-            shape: .capsule,
-            insetPadding: 1
-        )
         .fixedSize(horizontal: true, vertical: false)
         .layoutPriority(2)
     }

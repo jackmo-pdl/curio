@@ -1022,3 +1022,170 @@ public enum CurioNoteRichTextAttributedCodec {
         )
     }
 }
+
+// MARK: - 9. Empty Barcode Field "Generate Barcode…" CTA & Table Barcode Badge + Grouping Helper
+
+public struct CurioEmptyBarcodeGenerateButton: View {
+    public let isTutorialHighlighted: Bool
+    public let onGenerate: () -> Void
+
+    public init(
+        isTutorialHighlighted: Bool = false,
+        onGenerate: @escaping () -> Void
+    ) {
+        self.isTutorialHighlighted = isTutorialHighlighted
+        self.onGenerate = onGenerate
+    }
+
+    public var body: some View {
+        Button(action: onGenerate) {
+            HStack(spacing: 6) {
+                Image(systemName: "barcode")
+                    .font(.system(size: 12.5, weight: .semibold))
+                Text("Generate Barcode…")
+                    .font(.system(size: 12.5, weight: .semibold))
+            }
+            .foregroundStyle(isTutorialHighlighted ? Color.white : Color.blue)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(
+                isTutorialHighlighted ? Color.blue : Color.blue.opacity(0.11),
+                in: Capsule(style: .continuous)
+            )
+            .contentShape(Capsule(style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .curioTutorialTarget(
+            isTutorialHighlighted,
+            step: .generateBarcode,
+            id: "emptyBarcodeFieldGenerateButton",
+            shape: .capsule,
+            priority: 35,
+            insetPadding: 3
+        )
+    }
+}
+
+public struct CurioTableBarcodeCellBadgeView: View {
+    public let payload: String
+    public let symbology: BarcodeSymbologyKind
+
+    public init(payload: String, symbology: BarcodeSymbologyKind) {
+        self.payload = payload
+        self.symbology = symbology
+    }
+
+    public var body: some View {
+        let resolvedSym = symbology == .auto ? BarcodeEngine.inferSymbology(for: payload) : symbology
+        HStack(spacing: 7) {
+            if let cgImg = BarcodeEngine.renderCGImage(
+                payload: payload,
+                symbology: resolvedSym,
+                qrCorrectionLevel: .medium,
+                targetPixelWidth: resolvedSym.isTwoDimensional ? 88 : 168
+            ) {
+                Image(decorative: cgImg, scale: 1.0)
+                    .interpolation(.none)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: resolvedSym.isTwoDimensional ? 28 : 66, height: 24)
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 2)
+                    .background(Color.white, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .strokeBorder(Color.black.opacity(0.10), lineWidth: 0.6)
+                    )
+            } else {
+                Image(systemName: "barcode")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+
+            Text(payload)
+                .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+        }
+    }
+}
+
+public struct CurioTableDocumentSectionGroup: Identifiable {
+    public let id: String
+    public let title: String
+    public let colorHex: String?
+    public let documents: [DocumentRecord]
+}
+
+public enum CurioTableGroupingResolver {
+    public static func defaultGroupField(in fields: [FieldDefinition]) -> FieldDefinition? {
+        let selectFields = fields.filter { $0.kind == .select }
+        if let conditionField = selectFields.first(where: { $0.name.localizedCaseInsensitiveContains("condition") }) {
+            return conditionField
+        }
+        return nil
+    }
+
+    public static func buildSections(
+        documents: [DocumentRecord],
+        groupField: FieldDefinition,
+        options: [PicklistOption]
+    ) -> [CurioTableDocumentSectionGroup] {
+        var buckets: [String: [DocumentRecord]] = [:]
+        var emptyDocs: [DocumentRecord] = []
+
+        for doc in documents {
+            let raw = (doc.values[groupField.id]?.stringValue ?? "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if raw.isEmpty {
+                emptyDocs.append(doc)
+            } else {
+                buckets[raw, default: []].append(doc)
+            }
+        }
+
+        var ordered: [CurioTableDocumentSectionGroup] = []
+        var consumedKeys = Set<String>()
+
+        for opt in options {
+            if let matchedKey = buckets.keys.first(where: { $0.caseInsensitiveCompare(opt.name) == .orderedSame }),
+               let items = buckets[matchedKey],
+               !items.isEmpty {
+                consumedKeys.insert(matchedKey)
+                ordered.append(
+                    CurioTableDocumentSectionGroup(
+                        id: "opt:\(opt.name)",
+                        title: opt.name,
+                        colorHex: opt.colorHex,
+                        documents: items
+                    )
+                )
+            }
+        }
+
+        for extraKey in buckets.keys.sorted() where !consumedKeys.contains(extraKey) {
+            if let items = buckets[extraKey], !items.isEmpty {
+                ordered.append(
+                    CurioTableDocumentSectionGroup(
+                        id: "extra:\(extraKey)",
+                        title: extraKey,
+                        colorHex: "#007AFF",
+                        documents: items
+                    )
+                )
+            }
+        }
+
+        if !emptyDocs.isEmpty {
+            ordered.append(
+                CurioTableDocumentSectionGroup(
+                    id: "uncategorized",
+                    title: "Uncategorized",
+                    colorHex: nil,
+                    documents: emptyDocs
+                )
+            )
+        }
+        return ordered
+    }
+}

@@ -349,7 +349,7 @@ extension MobileWorkspaceStore {
 
         ○ Add notes or action items…
         """
-        _ = createAndOpenNewNote(
+        let created = createAndOpenNewNote(
             in: quickNotesCollection?.id,
             isSplitView: isSplitView,
             title: "Notes: \(docTitle)",
@@ -357,6 +357,9 @@ extension MobileWorkspaceStore {
             tags: ["Reference"],
             linkedDocumentIDs: [targetDoc.id]
         )
+        if let created {
+            notifyTutorialLinkedNoteCreated(noteID: created.id, targetDocumentID: targetDoc.id)
+        }
     }
 
     public func openBarcodeStudio(
@@ -426,7 +429,10 @@ struct MobileSidebarPlusCreateMenu: View {
                 Label("New Quick Note", systemImage: "square.and.pencil")
             }
         } label: {
+            let highlightCreate = store.isTutorialStepActive(.makeCollection) && !store.hasActiveTutorialGuidedModalSheet
             CurioAppleToolbarIcon("plus")
+                .padding(highlightCreate ? 5 : 0)
+                .curioTutorialGradientOutline(highlightCreate, shape: .circle, lineWidth: 1.95)
         }
         .accessibilityLabel("Create New")
         .sheet(isPresented: $showCollectionDestinationSheet) {
@@ -1319,7 +1325,7 @@ public struct MobileNoteCanvasDetailView: View {
             }
         }
         .curioTutorialGradientOutline(
-            store.activeTutorialDestination == .notesPreview,
+            store.activeTutorialDestination == .linkNote,
             shape: .capsule,
             insetPadding: 1
         )
@@ -1935,6 +1941,7 @@ public struct MobileNoteCanvasDetailView: View {
         if horizontalSizeClass != .regular {
             store.collectionsNavPath.append(.document(targetDoc.id))
         }
+        store.notifyTutorialNavigatedToDocument(targetDoc.id)
     }
 
     private func loadFromStore(force: Bool) {
@@ -2034,6 +2041,14 @@ public struct MobileDocumentLinkedNotesSection: View {
                 .buttonStyle(.bordered)
                 .buttonBorderShape(.capsule)
                 .controlSize(.small)
+                .curioTutorialTarget(
+                    store.isTutorialStepActive(.addLinkedNote),
+                    step: .addLinkedNote,
+                    id: "mobileNewLinkedNoteButton",
+                    shape: .capsule,
+                    priority: 45,
+                    insetPadding: 3
+                )
             }
 
             ForEach(linkedNotes) { note in

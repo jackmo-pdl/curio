@@ -143,13 +143,16 @@ extension WorkspaceStore {
 
         ○ Add notes or action items…
         """
-        _ = createAndSelectNewNote(
+        let created = createAndSelectNewNote(
             in: quickNotesCollection?.id,
             title: "Notes: \(docTitle)",
             bodyMarkdown: initialBody,
             tags: ["Reference"],
             linkedDocumentIDs: [targetDoc.id]
         )
+        if let created {
+            notifyTutorialLinkedNoteCreated(noteID: created.id, targetDocumentID: targetDoc.id)
+        }
     }
 
     public func openBarcodeStudio(

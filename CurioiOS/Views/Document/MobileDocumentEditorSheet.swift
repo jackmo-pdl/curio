@@ -91,6 +91,9 @@ public struct MobileDocumentEditorSheet: View {
         } else if let initialNewDraft {
             self.isNewDocument = true
             seedDoc = initialNewDraft
+        } else if let tutorialDraft = store.makeTutorialNewDocumentDraftIfApplicable(in: collectionID) {
+            self.isNewDocument = true
+            seedDoc = tutorialDraft
         } else {
             self.isNewDocument = true
             seedDoc = DocumentRecord(collectionID: collectionID)
@@ -182,6 +185,7 @@ public struct MobileDocumentEditorSheet: View {
                             .accessibilityLabel("Cancel")
                         }
                         ToolbarItem(placement: .confirmationAction) {
+                            let highlightSave = isNewDocument && store.isTutorialStepActive(.addThirdDocument) && mobileTutorialDraftHasPositiveCost
                             Button {
                                 commitSave()
                             } label: {
@@ -189,6 +193,8 @@ public struct MobileDocumentEditorSheet: View {
                                     ProgressView()
                                 } else {
                                     CurioAppleToolbarIcon("checkmark")
+                                        .padding(highlightSave ? 5 : 0)
+                                        .curioTutorialGradientOutline(highlightSave, shape: .circle, lineWidth: 1.95)
                                 }
                             }
                             .disabled(isDownloadingCover)
@@ -196,7 +202,24 @@ public struct MobileDocumentEditorSheet: View {
                         }
                     }
             }
+            .curioMobileTutorialModalGuide(
+                store: store,
+                step: .addThirdDocument,
+                title: "Add 3rd Sneaker ($300)",
+                instruction: mobileTutorialDraftHasPositiveCost
+                    ? "Cost is set! Tap Save (✓) in the top-right to add this sneaker."
+                    : "All fields are pre-filled except Cost — enter 300 in the glowing Cost field."
+            )
         }
+    }
+
+    private var mobileTutorialDraftHasPositiveCost: Bool {
+        let colFields = store.fields(for: collectionID)
+        guard let costField = colFields.first(where: { $0.kind == .currency || $0.kind == .decimal }) else { return false }
+        if let n = draft.values[costField.id]?.numericValue, n > 0 {
+            return true
+        }
+        return false
     }
 
     @ViewBuilder
@@ -990,6 +1013,14 @@ public struct MobileDocumentEditorSheet: View {
                 trailingAligned: true,
                 suffixCaption: field.kind == .currency ? (field.configuration.currencyCode ?? "USD") : nil,
                 validationWarning: decWarning
+            )
+            .curioTutorialTarget(
+                field.kind == .currency && isNewDocument && store.isTutorialStepActive(.addThirdDocument) && !mobileTutorialDraftHasPositiveCost,
+                step: .addThirdDocument,
+                id: "mobileCostInputRow",
+                shape: .roundedRect(10),
+                priority: 48,
+                insetPadding: 3
             )
 
         case .timeInterval:

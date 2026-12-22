@@ -16,6 +16,7 @@ public struct MobileFieldsManagerSheet: View {
     @State private var isEditMode: Bool
     @State private var editingField: FieldDefinition?
     @State private var isAddingNewField: Bool = false
+    @State private var showSummarySheetFromFields: Bool = false
     @State private var infoKind: FieldKind?
     @State private var fieldDeletionPrompt: CurioConfirmationAlertPrompt?
 
@@ -25,110 +26,194 @@ public struct MobileFieldsManagerSheet: View {
         self._isEditMode = State(initialValue: initialEditMode)
     }
 
+    private var mobileFieldsTutorialInstruction: String {
+        if store.isTutorialStepActive(.addBarcodeField) {
+            return "Tap the glowing Barcode / QR Code row under All Fields to add inventory labels."
+        }
+        let prog = store.tourCoordinator.schemaProgress
+        if !prog.hasConditionDropdown {
+            return "1 of 3: Tap Single-Select under All Fields to add your \"Condition\" dropdown."
+        } else if !prog.hasPhotoField {
+            return "2 of 3: Tap Image under All Fields to add a \"Photo\" field."
+        } else {
+            return "3 of 3: Tap Collection Summary Totals to sum Cost across your sneakers."
+        }
+    }
+
     public var body: some View {
         let existing = store.fields(for: collectionID)
+        let activeCol = store.collections.first(where: { $0.id == collectionID })
+        let expectedKind = store.isOnboardingTutorialActive ? store.tourCoordinator.expectedFieldKindToAdd : nil
+        let highlightSummaryShortcut = store.isOnboardingTutorialActive && store.tourCoordinator.needsSummarySetupInStep2
 
         return NavigationStack {
-            List {
-                if !existing.isEmpty {
-                    Section {
-                        ForEach(existing) { field in
-                            HStack(spacing: 12) {
-                                if isEditMode && existing.count > 1 {
+            ScrollViewReader { scrollProxy in
+                List {
+                    if !existing.isEmpty {
+                        Section {
+                            ForEach(existing) { field in
+                                HStack(spacing: 12) {
+                                    if isEditMode && existing.count > 1 {
+                                        Button {
+                                            fieldDeletionPrompt = CurioDestructiveImpact.fieldDeletionPrompt(
+                                                field: field,
+                                                collectionID: collectionID,
+                                                in: store.coreStore
+                                            ) {
+                                                withAnimation(CurioMobileAppleMotion.selectionSpring) {
+                                                    store.deleteField(field.id)
+                                                }
+                                            }
+                                        } label: {
+                                            Image(systemName: "minus.circle.fill")
+                                                .foregroundStyle(.red)
+                                                .font(.title3)
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+
                                     Button {
-                                        fieldDeletionPrompt = CurioDestructiveImpact.fieldDeletionPrompt(
-                                            field: field,
-                                            collectionID: collectionID,
-                                            in: store.coreStore
-                                        ) {
-                                            withAnimation(CurioMobileAppleMotion.selectionSpring) {
-                                                store.deleteField(field.id)
+                                        guard !isEditMode else { return }
+                                        isAddingNewField = false
+                                        editingField = field
+                                    } label: {
+                                        HStack(spacing: 12) {
+                                            Image(systemName: field.kind.symbolName)
+                                                .foregroundStyle(.secondary)
+                                                .frame(width: 22)
+
+                                            Text(field.name)
+                                                .font(.body)
+                                                .foregroundStyle(.primary)
+
+                                            Spacer()
+
+                                            if !isEditMode {
+                                                Text(field.isPrimaryTitle ? "\(field.kind.displayName) · Title" : field.kind.displayName)
+                                                    .font(.footnote)
+                                                    .foregroundStyle(field.isPrimaryTitle ? Color.accentColor : Color.secondary)
+                                                CurioAppleDisclosureChevron()
                                             }
                                         }
-                                    } label: {
-                                        Image(systemName: "minus.circle.fill")
-                                            .foregroundStyle(.red)
-                                            .font(.title3)
+                                        .contentShape(Rectangle())
                                     }
                                     .buttonStyle(.plain)
+                                    .disabled(isEditMode)
+                                    .hoverEffect(.highlight)
                                 }
-
-                                Button {
-                                    guard !isEditMode else { return }
-                                    isAddingNewField = false
-                                    editingField = field
-                                } label: {
-                                    HStack(spacing: 12) {
-                                        Image(systemName: field.kind.symbolName)
-                                            .foregroundStyle(.secondary)
-                                            .frame(width: 22)
-
-                                        Text(field.name)
-                                            .font(.body)
-                                            .foregroundStyle(.primary)
-
-                                        Spacer()
-
-                                        if !isEditMode {
-                                            Text(field.isPrimaryTitle ? "\(field.kind.displayName) · Title" : field.kind.displayName)
-                                                .font(.footnote)
-                                                .foregroundStyle(field.isPrimaryTitle ? Color.accentColor : Color.secondary)
-                                            CurioAppleDisclosureChevron()
-                                        }
-                                    }
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .disabled(isEditMode)
-                                .hoverEffect(.highlight)
+                            }
+                            .onMove { indices, newOffset in
+                                var updated = existing
+                                updated.move(fromOffsets: indices, toOffset: newOffset)
+                                store.reorderFields(in: collectionID, orderedFields: updated)
                             }
                         }
-                        .onMove { indices, newOffset in
-                            var updated = existing
-                            updated.move(fromOffsets: indices, toOffset: newOffset)
-                            store.reorderFields(in: collectionID, orderedFields: updated)
-                        }
                     }
-                }
 
-                Section {
-                    ForEach(FieldKind.allFieldsCatalogOrder) { kind in
-                        HStack(spacing: 12) {
+                    if let activeCol, activeCol.containerKind == .collection {
+                        Section {
                             Button {
-                                beginNewField(of: kind, sortOrder: existing.count)
+                                showSummarySheetFromFields = true
                             } label: {
                                 HStack(spacing: 12) {
-                                    if isEditMode {
-                                        Image(systemName: "plus.circle.fill")
-                                            .foregroundStyle(.green)
-                                            .font(.title3)
-                                    }
-                                    Image(systemName: kind.symbolName)
-                                        .foregroundStyle(.secondary)
+                                    Image(systemName: "sum")
+                                        .foregroundStyle(Color.accentColor)
                                         .frame(width: 22)
-                                    Text(kind.displayName)
-                                        .font(.body)
-                                        .foregroundStyle(.primary)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("Collection Summary Totals…")
+                                            .font(.body.weight(.medium))
+                                            .foregroundStyle(.primary)
+                                        Text(
+                                            activeCol.summaryEntries.isEmpty
+                                                ? "Calculate Sum, Average, or Count across items"
+                                                : "^[\(activeCol.summaryEntries.count) summary metric](inflect: true) configured"
+                                        )
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                    }
                                     Spacer()
+                                    CurioAppleDisclosureChevron()
                                 }
                             }
                             .buttonStyle(.plain)
+                            .curioTutorialTarget(
+                                highlightSummaryShortcut,
+                                step: .configureFieldsAndSummary,
+                                id: "mobileCollectionSummaryShortcutRow",
+                                shape: .roundedRect(12),
+                                priority: 48,
+                                insetPadding: 4
+                            )
+                            .id("mobileSummaryShortcutRow")
+                        } header: {
+                            CurioMobileSectionHeader("Collection Summary")
+                        }
+                        .textCase(nil)
+                    }
 
-                            if kind.needsFieldsCatalogInfoButton && !isEditMode {
+                    Section {
+                        ForEach(FieldKind.allFieldsCatalogOrder) { kind in
+                            let isTargetKind = (expectedKind == kind)
+                            HStack(spacing: 12) {
                                 Button {
-                                    infoKind = kind
+                                    beginNewField(of: kind, sortOrder: existing.count)
                                 } label: {
-                                    Image(systemName: "info.circle")
-                                        .foregroundStyle(.secondary)
+                                    HStack(spacing: 12) {
+                                        if isEditMode {
+                                            Image(systemName: "plus.circle.fill")
+                                                .foregroundStyle(.green)
+                                                .font(.title3)
+                                        }
+                                        Image(systemName: kind.symbolName)
+                                            .foregroundStyle(isTargetKind ? Color.blue : .secondary)
+                                            .frame(width: 22)
+                                        Text(kind.displayName)
+                                            .font(isTargetKind ? .body.weight(.semibold) : .body)
+                                            .foregroundStyle(.primary)
+                                        Spacer()
+                                    }
                                 }
                                 .buttonStyle(.plain)
+
+                                if kind.needsFieldsCatalogInfoButton && !isEditMode {
+                                    Button {
+                                        infoKind = kind
+                                    } label: {
+                                        Image(systemName: "info.circle")
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
                             }
+                            .curioTutorialTarget(
+                                isTargetKind,
+                                step: store.tourCoordinator.activeStep ?? .configureFieldsAndSummary,
+                                id: "mobileCatalogFieldRow:\(kind.rawValue)",
+                                shape: .roundedRect(10),
+                                priority: 45,
+                                insetPadding: 4
+                            )
+                            .id("mobileCatalogKind:\(kind.rawValue)")
+                        }
+                    } header: {
+                        CurioMobileSectionHeader("All Fields")
+                    }
+                    .textCase(nil)
+                }
+                .contentMargins(.bottom, store.isOnboardingTutorialActive ? 96 : 0, for: .scrollContent)
+                .onAppear {
+                    scrollMobileFieldsTarget(proxy: scrollProxy, expectedKind: expectedKind, summaryNeeded: highlightSummaryShortcut)
+                }
+                .onChange(of: expectedKind) { _, nextKind in
+                    scrollMobileFieldsTarget(proxy: scrollProxy, expectedKind: nextKind, summaryNeeded: store.tourCoordinator.needsSummarySetupInStep2)
+                }
+                .onChange(of: highlightSummaryShortcut) { _, needed in
+                    if needed {
+                        withAnimation(.easeInOut(duration: 0.25)) {
+                            scrollProxy.scrollTo("mobileSummaryShortcutRow", anchor: .center)
                         }
                     }
-                } header: {
-                    CurioMobileSectionHeader("All Fields")
                 }
-                .textCase(nil)
             }
             .listStyle(.insetGrouped)
             .curioMobileListEdgeBlur()
@@ -164,6 +249,9 @@ public struct MobileFieldsManagerSheet: View {
                     canDelete: existing.count > 1
                 )
             }
+            .sheet(isPresented: $showSummarySheetFromFields) {
+                MobileSummaryConfigSheet(store: store, collectionID: collectionID)
+            }
             .sheet(item: $infoKind) { kind in
                 MobileInfoGuideSheet(
                     title: kind.displayName,
@@ -198,9 +286,47 @@ public struct MobileFieldsManagerSheet: View {
                 }
             }
         }
+        .curioMobileTutorialModalGuide(
+            store: store,
+            step: store.isTutorialStepActive(.addBarcodeField) ? .addBarcodeField : .configureFieldsAndSummary,
+            title: store.isTutorialStepActive(.addBarcodeField) ? "Add Barcode Field" : "Configure Sneaker Fields",
+            instruction: mobileFieldsTutorialInstruction,
+            checklistItems: store.tutorialStep2ChecklistPills
+        )
+    }
+
+    private func scrollMobileFieldsTarget(
+        proxy: ScrollViewProxy,
+        expectedKind: FieldKind?,
+        summaryNeeded: Bool
+    ) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.10) {
+            withAnimation(.easeInOut(duration: 0.25)) {
+                if summaryNeeded {
+                    proxy.scrollTo("mobileSummaryShortcutRow", anchor: .center)
+                } else if let expectedKind {
+                    proxy.scrollTo("mobileCatalogKind:\(expectedKind.rawValue)", anchor: .center)
+                }
+            }
+        }
     }
 
     private func beginNewField(of kind: FieldKind, sortOrder: Int) {
+        if store.isOnboardingTutorialActive {
+            if kind == .summary && store.isTutorialStepActive(.configureFieldsAndSummary) {
+                showSummarySheetFromFields = true
+                return
+            }
+            if let prefilled = store.coreStore.makeTutorialPrefilledFieldDraft(
+                kind: kind,
+                in: collectionID,
+                activeStep: store.tourCoordinator.activeStep
+            ) {
+                isAddingNewField = true
+                editingField = prefilled
+                return
+            }
+        }
         var config = FieldConfiguration()
         if kind == .currency { config.currencyCode = "USD" }
         if kind == .documentReference || kind == .documents {
@@ -780,6 +906,7 @@ struct MobileEditSingleFieldSheet: View {
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
+                    let highlightSave = store.isTutorialStepActive(.configureFieldsAndSummary) || store.isTutorialStepActive(.addBarcodeField)
                     Button {
                         store.saveField(field)
                         if (field.kind == .documentReference || field.kind == .documents) && addInverseRelationship {
@@ -791,6 +918,8 @@ struct MobileEditSingleFieldSheet: View {
                         dismiss()
                     } label: {
                         CurioAppleToolbarIcon("checkmark")
+                            .padding(highlightSave ? 5 : 0)
+                            .curioTutorialGradientOutline(highlightSave, shape: .circle, lineWidth: 1.95)
                     }
                     .accessibilityLabel("Save")
                 }
@@ -822,6 +951,13 @@ struct MobileEditSingleFieldSheet: View {
                 }
             }
         }
+        .curioMobileTutorialModalGuide(
+            store: store,
+            step: store.isTutorialStepActive(.addBarcodeField) ? .addBarcodeField : .configureFieldsAndSummary,
+            title: "Save \"\(field.name)\" Field",
+            instruction: "\"\(field.name)\" is ready — tap Save (✓) in the top-right!",
+            checklistItems: store.tutorialStep2ChecklistPills
+        )
     }
 
     @ViewBuilder
@@ -1564,7 +1700,19 @@ public struct MobileSummaryConfigSheet: View {
                                     col.showSummaryRibbon = true
                                     draftCollection = col
                                     newCustomLabel = ""
+                                    if store.isTutorialStepActive(.configureFieldsAndSummary) {
+                                        store.updateCollection(col)
+                                        dismiss()
+                                    }
                                 }
+                                .curioTutorialTarget(
+                                    store.isTutorialStepActive(.configureFieldsAndSummary),
+                                    step: .configureFieldsAndSummary,
+                                    id: "mobileAddSummaryMetricBtn",
+                                    shape: .roundedRect(10),
+                                    priority: 52,
+                                    insetPadding: 4
+                                )
                             } header: {
                                 CurioMobileSectionHeader("Add Summary Metric")
                             }
@@ -1602,9 +1750,24 @@ public struct MobileSummaryConfigSheet: View {
             }
             .onAppear {
                 draftCollection = store.collections.first(where: { $0.id == collectionID })
-                newFieldID = fields.first?.id
+                if store.isTutorialStepActive(.configureFieldsAndSummary) {
+                    newFieldID = fields.first(where: { $0.kind == .currency || $0.kind == .decimal })?.id ?? fields.first?.id
+                    newFunction = .sum
+                    if newCustomLabel.isEmpty {
+                        newCustomLabel = SneakerTutorialSpec.summaryTotalTitle
+                    }
+                } else {
+                    newFieldID = fields.first?.id
+                }
             }
         }
+        .curioMobileTutorialModalGuide(
+            store: store,
+            step: .configureFieldsAndSummary,
+            title: "Add Total Value Summary",
+            instruction: "\"Total Value\" is set to Sum Cost — tap Add Metric to finish configuring Sneaker Collection!",
+            checklistItems: store.tutorialStep2ChecklistPills
+        )
     }
 }
 

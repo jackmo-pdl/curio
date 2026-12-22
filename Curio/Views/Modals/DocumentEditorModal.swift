@@ -185,6 +185,8 @@ public struct EditDocumentSheet: View {
                             Spacer()
 
                             CurioGlassCluster(spacing: 8) {
+                                let isStep3 = store.isTutorialStepActive(.addThirdDocument) && session.isNewDocument
+                                let hasEnteredCost = isStep3 && tutorialDraftHasPositiveCost
                                 Button {
                                     commitAndSave()
                                 } label: {
@@ -192,6 +194,14 @@ public struct EditDocumentSheet: View {
                                         .frame(width: 24, height: 24)
                                 }
                                 .curioGlassButton(prominent: true, shape: .circle)
+                                .curioTutorialTarget(
+                                    hasEnteredCost,
+                                    step: .addThirdDocument,
+                                    id: "macSaveThirdSneakerButton",
+                                    shape: .circle,
+                                    priority: 52,
+                                    insetPadding: 2
+                                )
                                 .help("Save")
                                 .accessibilityLabel("Save")
                                 .disabled(isDownloadingAutoFillCover)
@@ -213,6 +223,14 @@ public struct EditDocumentSheet: View {
             }
         }
         .frame(width: embeddedInDetailPane ? nil : 484, height: embeddedInDetailPane ? nil : 590)
+        .curioMacTutorialModalGuide(
+            store: store,
+            step: .addThirdDocument,
+            title: "Add 3rd Sneaker ($300)",
+            instruction: tutorialDraftHasPositiveCost
+                ? "Cost is set! Click the glowing Save (✓) button in the top-right to add this sneaker."
+                : "Model Name, Designer, Condition, and Photo are pre-filled — enter 300 in the glowing Cost field."
+        )
         .onChange(of: store.inlineEditSaveTrigger) { _, _ in
             if embeddedInDetailPane {
                 commitAndSave()
@@ -839,6 +857,15 @@ public struct EditDocumentSheet: View {
 
     // MARK: Apple HIG Grouped Form Rows (Persistent Leading Label + Aligned Trailing/Value Controls)
 
+    private var tutorialDraftHasPositiveCost: Bool {
+        let fields = store.fieldsByCollection[session.collectionID] ?? []
+        guard let costField = fields.first(where: { $0.kind == .currency || $0.kind == .decimal }) else { return false }
+        if let n = session.draftDocument.values[costField.id]?.numericValue, n > 0 {
+            return true
+        }
+        return false
+    }
+
     private func defaultPrompt(for field: FieldDefinition) -> String {
         switch field.kind {
         case .url:
@@ -1043,6 +1070,14 @@ public struct EditDocumentSheet: View {
                 trailingAligned: true,
                 suffixCaption: field.kind == .currency ? (field.configuration.currencyCode ?? "USD") : nil,
                 validationWarning: numWarning
+            )
+            .curioTutorialTarget(
+                field.kind == .currency && store.isTutorialStepActive(.addThirdDocument) && session.isNewDocument && !tutorialDraftHasPositiveCost,
+                step: .addThirdDocument,
+                id: "macCostInputRow",
+                shape: .roundedRect(10),
+                priority: 48,
+                insetPadding: -1
             )
 
         case .checkbox:

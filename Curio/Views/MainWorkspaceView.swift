@@ -289,17 +289,6 @@ public struct MainWorkspaceView: View {
                     }
                 }
 
-                // Live Non-Blocking Spotlight Anchor & First-Open Welcome Overlay
-                if (store.tourCoordinator.isWelcomePresented || store.isOnboardingTutorialActive)
-                    && !store.isAppLocked
-                    && !staticSnapshotMode {
-                    MacLiveOnboardingLiveWorkspaceBar(
-                        store: store,
-                        sidebarWidth: isSidebarVisible ? sidebarW : 0
-                    )
-                    .zIndex(74)
-                }
-
                 // Full-Window App Lock Shield (Touch ID / Login Password) or Inactive-Window Privacy Shield
                 if store.isAppLocked {
                     MacAppLockOverlayView(store: store)
@@ -407,16 +396,7 @@ public struct MainWorkspaceView: View {
 
     @ViewBuilder
     func workspaceMainColumns(rightWidth: CGFloat) -> some View {
-        if let tutorialStage = store.activeTutorialInlineStage {
-            MacTutorialInlineStageHostView(
-                store: store,
-                stage: tutorialStage,
-                availableWidth: rightWidth
-            )
-            .frame(width: rightWidth)
-            .frame(maxHeight: .infinity)
-            .transition(.opacity)
-        } else if !store.showingFavoritesOnly,
+        if !store.showingFavoritesOnly,
            !store.isSearchingWorkspace,
            let lockedCol = store.activeCollection,
            !store.isCollectionUnlocked(lockedCol) {
@@ -741,11 +721,6 @@ public struct MainWorkspaceView: View {
                 store.showAppSettingsSheet = true
             }
             .background(CurioToolbarIdentifierProbe(id: "curio.sidebar.settingsButton"))
-            .curioTutorialGradientOutline(
-                store.activeTutorialDestination == .settingsAndSync,
-                shape: .circle,
-                insetPadding: 1
-            )
 
             CurioToolbarCircleMenu(
                 systemImage: "plus",
@@ -804,9 +779,12 @@ public struct MainWorkspaceView: View {
                     Label("New Quick Note", systemImage: "square.and.pencil")
                 }
             }
-            .curioTutorialGradientOutline(
-                store.activeTutorialDestination == .newCollectionPreview,
+            .curioTutorialTarget(
+                store.isTutorialStepActive(.makeCollection) && !store.showNewCollectionSheet,
+                step: .makeCollection,
+                id: "macSidebarTopPlusMenu",
                 shape: .circle,
+                priority: 22,
                 insetPadding: 1
             )
         }
@@ -843,18 +821,10 @@ public struct MainWorkspaceView: View {
 
                         sidebarWebClipsSection
                             .curioSidebarSectionCard(enabled: isCardStyle)
-                            .curioTutorialGradientOutline(
-                                store.activeTutorialDestination == .webClipsPreview,
-                                shape: .roundedRect(14)
-                            )
 
                     case .notes:
                         sidebarNotesSection
                             .curioSidebarSectionCard(enabled: isCardStyle)
-                            .curioTutorialGradientOutline(
-                                store.activeTutorialDestination == .notesPreview,
-                                shape: .roundedRect(14)
-                            )
 
                     case .collections:
                         sidebarCollectionsSection
@@ -976,8 +946,46 @@ public struct MainWorkspaceView: View {
     }
 
     var sidebarCollectionsSection: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            sidebarSectionTitleRow("Collections")
+        let isMakeColStep = store.isTutorialStepActive(.makeCollection) && !store.showNewCollectionSheet
+        return VStack(alignment: .leading, spacing: 2) {
+            sidebarSectionTitleRow(
+                "Collections",
+                trailingContent: AnyView(
+                    Button {
+                        CurioFocusHelper.resignActiveTextInput()
+                        store.newCollectionDefaultParentID = nil
+                        store.showNewCollectionSheet = true
+                    } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: "plus")
+                                .font(.system(size: 10.5, weight: .bold))
+                            if isMakeColStep {
+                                Text("New")
+                                    .font(.system(size: 10.5, weight: .semibold))
+                            }
+                        }
+                        .foregroundStyle(isMakeColStep ? Color.white : Color.secondary)
+                        .padding(.horizontal, isMakeColStep ? 8 : 5)
+                        .frame(height: 20)
+                        .background(
+                            isMakeColStep ? Color.blue : Color.clear,
+                            in: Capsule(style: .continuous)
+                        )
+                        .contentShape(Capsule(style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .help("New Collection…")
+                    .accessibilityLabel("New Collection")
+                    .curioTutorialTarget(
+                        isMakeColStep,
+                        step: .makeCollection,
+                        id: "macSidebarCollectionsNewButton",
+                        shape: .capsule,
+                        priority: 40,
+                        insetPadding: 2
+                    )
+                )
+            )
 
             ForEach(store.rootCollections) { rootCol in
                 SidebarContainerTreeBranchView(
@@ -1844,6 +1852,12 @@ public struct MainWorkspaceView: View {
                     }
                 }
                 .curioGroupedCard(cornerRadius: CurioConcentricMetrics.listCardRadius)
+                .curioTutorialGradientOutline(
+                    store.isTutorialStepActive(.cycleViews),
+                    shape: .roundedRect(CurioConcentricMetrics.listCardRadius),
+                    lineWidth: 1.8,
+                    insetPadding: 1
+                )
                 .transition(.opacity.combined(with: .scale(scale: 0.985, anchor: .top)))
 
                 HStack(spacing: 10) {

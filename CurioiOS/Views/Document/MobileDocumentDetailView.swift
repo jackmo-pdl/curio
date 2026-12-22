@@ -1317,16 +1317,21 @@ public struct MobileDocumentDetailView: View {
             case .barcode:
                 let rawCode = doc.values[field.id]?.stringValue ?? ""
                 if rawCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Text("—").font(.body).foregroundStyle(.tertiary)
+                    CurioEmptyBarcodeGenerateButton(
+                        isTutorialHighlighted: store.isOnboardingTutorialActive
+                            && store.tourCoordinator.activeStep == .generateBarcode
+                            && store.barcodeStudioRequest == nil
+                    ) {
+                        store.openBarcodeGeneratorForDocumentField(doc: doc, field: field)
+                    }
+                    .padding(.top, 2)
                 } else {
                     CurioDocumentBarcodeFieldCard(
                         payload: rawCode,
                         symbology: field.configuration.barcodeSymbology,
                         displaySize: field.configuration.barcodeDisplaySize,
                         onOpenInStudio: {
-                            store.openBarcodeStudio(tab: .generate, payload: rawCode, symbology: field.configuration.barcodeSymbology, targetLabel: field.name) { next, _ in
-                                store.updateDocumentField(doc.id, fieldID: field.id, value: next.isEmpty ? .empty : .text(next))
-                            }
+                            store.openBarcodeGeneratorForDocumentField(doc: doc, field: field, initialCodeOverride: rawCode)
                         }
                     )
                     .padding(.top, 2)
@@ -1845,16 +1850,20 @@ public struct MobileDocumentDetailView: View {
             VStack(alignment: .leading, spacing: 7) {
                 Text(field.name).font(.footnote).foregroundStyle(.secondary)
                 if rawCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Text("—").font(.body).foregroundStyle(.tertiary)
+                    CurioEmptyBarcodeGenerateButton(
+                        isTutorialHighlighted: store.isOnboardingTutorialActive
+                            && store.tourCoordinator.activeStep == .generateBarcode
+                            && store.barcodeStudioRequest == nil
+                    ) {
+                        store.openBarcodeGeneratorForDocumentField(doc: doc, field: field)
+                    }
                 } else {
                     CurioDocumentBarcodeFieldCard(
                         payload: rawCode,
                         symbology: field.configuration.barcodeSymbology,
                         displaySize: field.configuration.barcodeDisplaySize,
                         onOpenInStudio: {
-                            store.openBarcodeStudio(tab: .generate, payload: rawCode, symbology: field.configuration.barcodeSymbology, targetLabel: field.name) { next, _ in
-                                store.updateDocumentField(doc.id, fieldID: field.id, value: next.isEmpty ? .empty : .text(next))
-                            }
+                            store.openBarcodeGeneratorForDocumentField(doc: doc, field: field, initialCodeOverride: rawCode)
                         }
                     )
                 }

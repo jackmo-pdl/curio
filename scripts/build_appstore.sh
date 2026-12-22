@@ -5,7 +5,10 @@ PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$PROJECT_DIR"
 
 MODE="${1:---verify}"
+OPEN_XCODE="${2:-}"
 TEAM_ID="${CURIO_TEAM_ID:-52ZFU5Q53N}"
+typeset -a REGISTERED_ARCHIVES
+REGISTERED_ARCHIVES=()
 
 typeset -a ASC_AUTH_ARGS
 ASC_AUTH_ARGS=()
@@ -63,6 +66,34 @@ write_export_plist() {
 EOF
 }
 
+register_archive_in_xcode() {
+  local scheme="$1"
+  local source_archive="$2"
+  local date_folder
+  date_folder="$(date '+%Y-%m-%d')"
+  local stamp
+  stamp="$(date '+%m-%d-%y, %-I.%M.%S %p')"
+  local dest_dir="$HOME/Library/Developer/Xcode/Archives/$date_folder"
+  local dest_archive="$dest_dir/${scheme} ${stamp}.xcarchive"
+
+  mkdir -p "$dest_dir"
+  rm -rf "$dest_archive"
+  cp -R "$source_archive" "$dest_archive"
+  REGISTERED_ARCHIVES+=("$dest_archive")
+  echo "==> Registered ${scheme} archive in Xcode Organizer: $dest_archive"
+}
+
+maybe_open_xcode_organizer() {
+  if [[ "$OPEN_XCODE" == "--open-xcode" ]]; then
+    echo "==> Opening Curio project and newly registered archive(s) in Xcode..."
+    xed "$PROJECT_DIR" >/dev/null 2>&1 || open -a Xcode "$PROJECT_DIR/Curio.xcodeproj" || true
+    if [[ "${#REGISTERED_ARCHIVES[@]}" -gt 0 ]]; then
+      local latest_archive="${REGISTERED_ARCHIVES[-1]}"
+      open -a Xcode "$latest_archive" || true
+    fi
+  fi
+}
+
 upload_scheme() {
   local scheme="$1"
   local destination="$2"
@@ -82,6 +113,8 @@ upload_scheme() {
     -allowProvisioningUpdates \
     "${ASC_AUTH_ARGS[@]}" \
     archive
+
+  register_archive_in_xcode "$scheme" "$archive_path"
 
   echo "==> Uploading ${scheme} archive directly to App Store Connect..."
   xcodebuild -exportArchive \
@@ -127,23 +160,26 @@ case "$MODE" in
     rm -rf build/AppStoreCheck
     echo "==> Verified! Both Curio (macOS) and CurioiOS (iOS/iPadOS) AppStoreRelease archives compiled cleanly."
     echo "    To archive & upload in Xcode: Product -> Archive (uses AppStoreRelease)."
-    echo "    Or via ASC API: ASC_KEY_ID=... ASC_ISSUER_ID=... zsh scripts/build_appstore.sh --upload-all"
+    echo "    Or via ASC API: ASC_KEY_ID=... ASC_ISSUER_ID=... zsh scripts/build_appstore.sh --upload-all [--open-xcode]"
     ;;
   --upload-ios)
     resolve_asc_auth
     upload_scheme "CurioiOS" "generic/platform=iOS"
+    maybe_open_xcode_organizer
     ;;
   --upload-macos)
     resolve_asc_auth
     upload_scheme "Curio" "generic/platform=macOS"
+    maybe_open_xcode_organizer
     ;;
   --upload-all)
     resolve_asc_auth
     upload_scheme "CurioiOS" "generic/platform=iOS"
     upload_scheme "Curio" "generic/platform=macOS"
+    maybe_open_xcode_organizer
     ;;
   *)
-    echo "Usage: $0 [--verify|--upload-ios|--upload-macos|--upload-all]" >&2
+    echo "Usage: $0 [--verify|--upload-ios|--upload-macos|--upload-all] [--open-xcode]" >&2
     exit 2
     ;;
 esac

@@ -207,6 +207,7 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
     @State private var activeDraggingFieldID: UUID?
     @State private var hoveringDividerFieldID: UUID?
     @State private var hoveredRowID: UUID?
+    @State private var groupByFieldOverride: UUID?? = nil
     @State private var tableResizeCursor = CurioResizeCursorController(cursor: { .resizeLeftRight })
 
     private func defaultColumnWidth(
@@ -252,6 +253,8 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
             return min(240, max(136, maxW))
         case .select:
             return min(260, max(152, maxW))
+        case .barcode:
+            return min(320, max(228, maxW + 76))
         case .url, .email, .multilineText, .codeBlock, .address, .multiSelect:
             return min(420, max(224, maxW))
         default:
@@ -289,11 +292,76 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
             return $0.isPrimaryTitle || $0.showInList || $0.showInDocument
         }
         let docs = store.visibleDocuments
+        let selectCandidates = allFields.filter { $0.kind == .select }
+        let activeGroupField: FieldDefinition? = {
+            if let explicit = groupByFieldOverride {
+                guard let chosenID = explicit else { return nil }
+                return selectCandidates.first(where: { $0.id == chosenID })
+            }
+            return CurioTableGroupingResolver.defaultGroupField(in: allFields)
+        }()
 
         VStack(spacing: 0) {
             Color.clear
                 .frame(height: CurioTopBarMetrics.height)
                 .allowsHitTesting(false)
+
+            if !selectCandidates.isEmpty && !docs.isEmpty {
+                HStack(spacing: 8) {
+                    Text("Group By")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.secondary)
+
+                    Menu {
+                        Button {
+                            groupByFieldOverride = .some(nil)
+                        } label: {
+                            HStack {
+                                Text("None")
+                                if activeGroupField == nil {
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
+                        Divider()
+                        ForEach(selectCandidates) { candidate in
+                            Button {
+                                groupByFieldOverride = .some(candidate.id)
+                            } label: {
+                                HStack {
+                                    Text(candidate.name)
+                                    if activeGroupField?.id == candidate.id {
+                                        Image(systemName: "checkmark")
+                                    }
+                                }
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(activeGroupField?.name ?? "None")
+                                .font(.system(size: 12, weight: .semibold))
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 9, weight: .bold))
+                        }
+                        .foregroundStyle(activeGroupField != nil ? Color.accentColor : Color.secondary)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(
+                            (activeGroupField != nil ? Color.accentColor : Color.primary).opacity(0.10),
+                            in: Capsule()
+                        )
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+
+                    Spacer()
+                }
+                .padding(.horizontal, isSplitMode ? 14 : 18)
+                .padding(.vertical, 7)
+
+                Divider().opacity(0.35)
+            }
 
             if docs.isEmpty {
                 VStack(spacing: 12) {
@@ -324,16 +392,56 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
                     ScrollView(.horizontal) {
                         ScrollView(.vertical) {
                             LazyVStack(alignment: .leading, spacing: 0) {
-                                ForEach(Array(docs.enumerated()), id: \.element.id) { rowIndex, doc in
-                                    tableDataRow(
-                                        rowIndex: rowIndex,
-                                        doc: doc,
-                                        tableFields: tableFields,
-                                        allFields: allFields,
-                                        context: ctx,
-                                        canvasWidth: canvasWidth,
-                                        trailingFillWidth: trailingFillWidth
+                                if let groupField = activeGroupField {
+                                    let sections = CurioTableGroupingResolver.buildSections(
+                                        documents: docs,
+                                        groupField: groupField,
+                                        options: store.resolvedOptions(for: groupField)
                                     )
+                                    ForEach(sections) { section in
+                                        HStack(spacing: 7) {
+                                            Circle()
+                                                .fill(section.colorHex.map { Color(hex: $0) } ?? Color.secondary.opacity(0.5))
+                                                .frame(width: 8, height: 8)
+                                            Text("\(groupField.name): \(section.title)")
+                                                .font(.system(size: 12, weight: .semibold))
+                                                .foregroundStyle(.primary)
+                                            Text("\(section.documents.count)")
+                                                .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                                                .foregroundStyle(.secondary)
+                                                .padding(.horizontal, 6.5)
+                                                .padding(.vertical, 1.5)
+                                                .background(Color.primary.opacity(0.07), in: Capsule())
+                                            Spacer()
+                                        }
+                                        .padding(.horizontal, 14)
+                                        .frame(width: canvasWidth, height: 32, alignment: .leading)
+                                        .background(Color.primary.opacity(colorScheme == .dark ? 0.075 : 0.042))
+
+                                        ForEach(Array(section.documents.enumerated()), id: \.element.id) { rowIndex, doc in
+                                            tableDataRow(
+                                                rowIndex: rowIndex,
+                                                doc: doc,
+                                                tableFields: tableFields,
+                                                allFields: allFields,
+                                                context: ctx,
+                                                canvasWidth: canvasWidth,
+                                                trailingFillWidth: trailingFillWidth
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    ForEach(Array(docs.enumerated()), id: \.element.id) { rowIndex, doc in
+                                        tableDataRow(
+                                            rowIndex: rowIndex,
+                                            doc: doc,
+                                            tableFields: tableFields,
+                                            allFields: allFields,
+                                            context: ctx,
+                                            canvasWidth: canvasWidth,
+                                            trailingFillWidth: trailingFillWidth
+                                        )
+                                    }
                                 }
                             }
                             .frame(width: canvasWidth, alignment: .topLeading)
@@ -660,6 +768,18 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
                     Text("—")
                         .font(.system(size: 12.5))
                         .foregroundStyle(Color.secondary.opacity(0.45))
+                }
+            } else if f.kind == .barcode {
+                let rawCode = (doc.values[f.id]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                if rawCode.isEmpty {
+                    Text("—")
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(Color.secondary.opacity(0.45))
+                } else {
+                    CurioTableBarcodeCellBadgeView(
+                        payload: rawCode,
+                        symbology: f.configuration.barcodeSymbology
+                    )
                 }
             } else if f.kind == .rating {
                 let stars: Int = {
@@ -1068,6 +1188,14 @@ public struct CollectionChartsSheet: View {
                         .frame(width: 24, height: 24)
                 }
                 .curioGlassButton(shape: .circle)
+                .curioTutorialTarget(
+                    store.isTutorialStepActive(.viewCharts),
+                    step: .viewCharts,
+                    id: "macCloseChartsButton",
+                    shape: .circle,
+                    priority: 48,
+                    insetPadding: 2
+                )
                 .help("Close")
                 .accessibilityLabel("Close")
                 .keyboardShortcut(.cancelAction)
@@ -1100,5 +1228,17 @@ public struct CollectionChartsSheet: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(minWidth: 720, idealWidth: 940, minHeight: 480, idealHeight: 620)
+        .onAppear {
+            store.notifyTutorialChartsSheetVisibilityChanged(isOpen: true)
+        }
+        .onDisappear {
+            store.notifyTutorialChartsSheetVisibilityChanged(isOpen: false)
+        }
+        .curioMacTutorialModalGuide(
+            store: store,
+            step: .viewCharts,
+            title: "Live Collection Charts",
+            instruction: "Explore Bar and Donut breakdowns of your $930 sneaker collection — click Close (✕) in the top-left when ready to attach a linked note."
+        )
     }
 }

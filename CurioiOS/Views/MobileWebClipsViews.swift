@@ -511,96 +511,72 @@ struct MobileCollectionToolbarModifier<MenuItems: View>: ViewModifier {
     let onShareCollection: () -> Void
     let onReturnFromExplore: () -> Void
     let onToggleBrowsingMode: () -> Void
+    var onSelectInlineMode: ((MobileWorkspaceInlineMode) -> Void)? = nil
+    var onOpenCharts: (() -> Void)? = nil
+    var onOpenFields: (() -> Void)? = nil
     @ViewBuilder let optionsMenuContent: () -> MenuItems
 
     private var highlightCompose: Bool {
-        tutorialDestination == .documentAndFields || tutorialDestination == .notesPreview
+        tutorialDestination == .addSneakerDocument
     }
 
     private var highlightViewControls: Bool {
-        tutorialDestination == .viewsAndCharts
+        tutorialDestination == .exploreViewsAndTable
+    }
+
+    private var highlightCharts: Bool {
+        tutorialDestination == .exploreCharts
+    }
+
+    private var highlightFields: Bool {
+        tutorialDestination == .configureFieldsAndSummary || tutorialDestination == .addBarcodeField
     }
 
     @ViewBuilder
     private func highlightedToolbarIcon(_ systemName: String, isHighlighted: Bool) -> some View {
         CurioAppleToolbarIcon(systemName)
             .padding(isHighlighted ? 5 : 0)
-            .curioTutorialGradientOutline(isHighlighted, shape: .circle, lineWidth: 1.75)
+            .curioTutorialGradientOutline(isHighlighted, shape: .circle, lineWidth: 1.95)
+    }
+
+    @ViewBuilder
+    private var viewSwitcherControl: some View {
+        if collection.containerKind == .collection, let onSelectInlineMode {
+            Menu {
+                ForEach([MobileWorkspaceInlineMode.list, .gallery, .table, .kanban], id: \.self) { mode in
+                    Button {
+                        onSelectInlineMode(mode)
+                    } label: {
+                        Label(mode.displayName, systemImage: activeMode == mode ? "checkmark" : mode.symbolName)
+                    }
+                }
+            } label: {
+                highlightedToolbarIcon(activeMode.symbolName, isHighlighted: highlightViewControls)
+            }
+            .accessibilityLabel("View as (\(activeMode.displayName))")
+        } else {
+            let isExploring = (activeMode == .table || activeMode == .kanban)
+            Button(action: isExploring ? onReturnFromExplore : onToggleBrowsingMode) {
+                highlightedToolbarIcon(
+                    isExploring
+                        ? collection.browsingMode.symbolName
+                        : collection.browsingMode.opposite.symbolName,
+                    isHighlighted: highlightViewControls
+                )
+            }
+            .accessibilityLabel(
+                isExploring
+                    ? "Return to \(collection.browsingMode.displayName)"
+                    : "View as \(collection.browsingMode.opposite.displayName)"
+            )
+        }
     }
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        let isExploring = (activeMode == .table || activeMode == .kanban)
+        let isStandardCol = (collection.containerKind == .collection)
         if !accessible {
             content
-        } else if isSplitViewContentColumn {
-            if #available(iOS 26.0, *) {
-                content.toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button(action: onNewDocument) {
-                            highlightedToolbarIcon("square.and.pencil", isHighlighted: highlightCompose)
-                        }
-                        .keyboardShortcut("n", modifiers: [.command])
-                        .accessibilityLabel(collection.containerKind.isNoteContainer ? "New Note" : "New Document")
-                    }
-
-                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
-
-                    ToolbarItemGroup(placement: .topBarTrailing) {
-                        Button(action: onToggleBrowsingMode) {
-                            highlightedToolbarIcon(
-                                isExploring
-                                    ? collection.browsingMode.symbolName
-                                    : collection.browsingMode.opposite.symbolName,
-                                isHighlighted: highlightViewControls
-                            )
-                        }
-                        .accessibilityLabel(
-                            isExploring
-                                ? "Return to \(collection.browsingMode.displayName)"
-                                : "View as \(collection.browsingMode.opposite.displayName)"
-                        )
-
-                        Menu {
-                            optionsMenuContent()
-                        } label: {
-                            highlightedToolbarIcon("ellipsis", isHighlighted: highlightViewControls)
-                        }
-                        .accessibilityLabel("Collection Options")
-                    }
-                }
-            } else {
-                content.toolbar {
-                    ToolbarItemGroup(placement: .topBarTrailing) {
-                        Button(action: onNewDocument) {
-                            highlightedToolbarIcon("square.and.pencil", isHighlighted: highlightCompose)
-                        }
-                        .keyboardShortcut("n", modifiers: [.command])
-                        .accessibilityLabel(collection.containerKind.isNoteContainer ? "New Note" : "New Document")
-
-                        Button(action: onToggleBrowsingMode) {
-                            highlightedToolbarIcon(
-                                isExploring
-                                    ? collection.browsingMode.symbolName
-                                    : collection.browsingMode.opposite.symbolName,
-                                isHighlighted: highlightViewControls
-                            )
-                        }
-                        .accessibilityLabel(
-                            isExploring
-                                ? "Return to \(collection.browsingMode.displayName)"
-                                : "View as \(collection.browsingMode.opposite.displayName)"
-                        )
-
-                        Menu {
-                            optionsMenuContent()
-                        } label: {
-                            highlightedToolbarIcon("ellipsis", isHighlighted: highlightViewControls)
-                        }
-                        .accessibilityLabel("Collection Options")
-                    }
-                }
-            }
         } else if #available(iOS 26.0, *) {
             content.toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -614,22 +590,31 @@ struct MobileCollectionToolbarModifier<MenuItems: View>: ViewModifier {
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
 
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    if isExploring {
-                        Button(action: onReturnFromExplore) {
-                            highlightedToolbarIcon(collection.browsingMode.symbolName, isHighlighted: highlightViewControls)
+                    viewSwitcherControl
+
+                    if isStandardCol, let onOpenCharts {
+                        Button(action: onOpenCharts) {
+                            highlightedToolbarIcon("chart.bar.xaxis", isHighlighted: highlightCharts)
                         }
-                        .accessibilityLabel("Return to \(collection.browsingMode.displayName)")
+                        .accessibilityLabel("Charts")
                     }
 
-                    Button(action: onShareCollection) {
-                        CurioAppleToolbarIcon("square.and.arrow.up")
+                    if isStandardCol, let onOpenFields {
+                        Button(action: onOpenFields) {
+                            highlightedToolbarIcon("slider.horizontal.3", isHighlighted: highlightFields)
+                        }
+                        .accessibilityLabel("Fields")
+                    } else if !isSplitViewContentColumn {
+                        Button(action: onShareCollection) {
+                            CurioAppleToolbarIcon("square.and.arrow.up")
+                        }
+                        .accessibilityLabel("Share")
                     }
-                    .accessibilityLabel("Share")
 
                     Menu {
                         optionsMenuContent()
                     } label: {
-                        highlightedToolbarIcon("ellipsis", isHighlighted: highlightViewControls)
+                        highlightedToolbarIcon("ellipsis", isHighlighted: highlightFields && onOpenFields == nil)
                     }
                     .accessibilityLabel("Collection Options")
                 }
@@ -643,22 +628,26 @@ struct MobileCollectionToolbarModifier<MenuItems: View>: ViewModifier {
                     .keyboardShortcut("n", modifiers: [.command])
                     .accessibilityLabel(collection.containerKind.isNoteContainer ? "New Note" : "New Document")
 
-                    if isExploring {
-                        Button(action: onReturnFromExplore) {
-                            highlightedToolbarIcon(collection.browsingMode.symbolName, isHighlighted: highlightViewControls)
+                    viewSwitcherControl
+
+                    if isStandardCol, let onOpenCharts {
+                        Button(action: onOpenCharts) {
+                            highlightedToolbarIcon("chart.bar.xaxis", isHighlighted: highlightCharts)
                         }
-                        .accessibilityLabel("Return to \(collection.browsingMode.displayName)")
+                        .accessibilityLabel("Charts")
                     }
 
-                    Button(action: onShareCollection) {
-                        CurioAppleToolbarIcon("square.and.arrow.up")
+                    if isStandardCol, let onOpenFields {
+                        Button(action: onOpenFields) {
+                            highlightedToolbarIcon("slider.horizontal.3", isHighlighted: highlightFields)
+                        }
+                        .accessibilityLabel("Fields")
                     }
-                    .accessibilityLabel("Share")
 
                     Menu {
                         optionsMenuContent()
                     } label: {
-                        highlightedToolbarIcon("ellipsis", isHighlighted: highlightViewControls)
+                        highlightedToolbarIcon("ellipsis", isHighlighted: highlightFields && onOpenFields == nil)
                     }
                     .accessibilityLabel("Collection Options")
                 }

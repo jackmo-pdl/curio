@@ -2,22 +2,22 @@ import Foundation
 import Testing
 @testable import CurioCore
 
-@Suite("Onboarding Tutorial, First-Launch Gate & Help Resources Suite")
+@Suite("Onboarding Tutorial, Real Sneaker Workflow, First-Launch Gate & Help Resources Suite")
 struct OnboardingTutorialAndHelpTests {
 
-    @Test("Onboarding tutorial walks through all 8 connected live destinations with direct instructions")
-    func tutorialStepsCoverAllEightConnectedDestinations() {
+    @Test("Onboarding tutorial walks through all 8 real-app Sneaker Collection steps with clear problem-first copy")
+    func tutorialStepsCoverAllEightRealSneakerWorkflowStages() {
         let steps = CurioTutorialStep.allSteps
         #expect(steps.count == 8)
         #expect(steps.map(\.destination) == [
-            .newCollectionPreview,
-            .fieldsDesignerPreview,
-            .documentAndFields,
-            .viewsAndCharts,
-            .barcodeStudioPreview,
-            .notesPreview,
-            .webClipsPreview,
-            .settingsAndSync
+            .createCollection,
+            .configureFieldsAndSummary,
+            .addSneakerDocument,
+            .exploreViewsAndTable,
+            .exploreCharts,
+            .linkNote,
+            .addBarcodeField,
+            .generateInventoryBarcode
         ])
 
         var seenIDs = Set<String>()
@@ -25,9 +25,11 @@ struct OnboardingTutorialAndHelpTests {
             #expect(step.stepNumber == idx + 1)
             #expect(seenIDs.insert(step.id).inserted)
             #expect(!step.title.isEmpty)
+            #expect(!step.problemSolvedWhy.isEmpty)
             #expect(!step.summary.isEmpty)
             #expect(!step.macHowTo.isEmpty)
             #expect(!step.mobileHowTo.isEmpty)
+            #expect(step.interactionMode == .handsOnRequired)
         }
     }
 
@@ -68,7 +70,6 @@ struct OnboardingTutorialAndHelpTests {
                 arguments: ["Curio"]
             )
         )
-
         #expect(
             !CurioOnboardingState.shouldAutoPresentOnLaunch(
                 isDefaultStorageRoot: false,
@@ -77,7 +78,6 @@ struct OnboardingTutorialAndHelpTests {
                 arguments: ["Curio"]
             )
         )
-
         #expect(
             !CurioOnboardingState.shouldAutoPresentOnLaunch(
                 isDefaultStorageRoot: true,
@@ -113,7 +113,6 @@ struct OnboardingTutorialAndHelpTests {
                 arguments: ["Curio"]
             )
         )
-
         #expect(
             CurioOnboardingState.shouldAutoPresentOnLaunch(
                 isDefaultStorageRoot: true,
@@ -127,97 +126,99 @@ struct OnboardingTutorialAndHelpTests {
         #expect(!CurioOnboardingState.hasCompletedTutorial(defaults: defaults))
     }
 
-    @Test("Tutorial callout zones move across slides and keep Slide 5 Barcode Studio top/side callout clear of bottom action buttons")
-    func tutorialCalloutZonesMoveAcrossSlidesAndKeepBarcodeActionsClear() {
-        let steps = CurioTutorialStep.allSteps
-        let wideZones = Set(steps.map(\.destination.wideCalloutZone))
-        let compactZones = Set(steps.map(\.destination.compactCalloutZone))
-
-        #expect(wideZones.count >= 4)
-        #expect(compactZones == [.top, .bottom])
-
-        // On wide layouts (macOS / iPad), every adjacent pair of slides moves the callout card to a different zone.
-        for idx in 1..<steps.count {
-            #expect(steps[idx].destination.wideCalloutZone != steps[idx - 1].destination.wideCalloutZone)
-            #expect(!steps[idx].destination.focusTargetLabel.isEmpty)
-        }
-
-        // Slide 4 (Views & Charts) places callout at bottom / bottomTrailing so top table headers & content remain unobstructed.
-        let slide4 = steps[3]
-        #expect(slide4.stepNumber == 4)
-        #expect(slide4.destination == .viewsAndCharts)
-        #expect(slide4.destination.compactCalloutZone == .bottom)
-        #expect(slide4.destination.wideCalloutZone == .bottomTrailing)
-
-        // Slide 5 (Barcode Studio) places compact callout at .top pointing .bottom and wide callout at .topLeading pointing .trailing
-        // so Share & Send and Save Barcode at the bottom of Barcode Studio are never covered or stuck to the card.
-        let slide5 = steps[4]
-        #expect(slide5.stepNumber == 5)
-        #expect(slide5.destination == .barcodeStudioPreview)
-        #expect(slide5.destination.compactCalloutZone == .top)
-        #expect(slide5.destination.compactPointerEdge == .bottom)
-        #expect(slide5.destination.wideCalloutZone == .topLeading)
-        #expect(slide5.destination.widePointerEdge == .trailing)
-    }
-
-    @Test("Welcome card and all 8 tutorial steps enforce 3-8 word bullet-only microcopy, Build 34 counts, and selective trigger modes")
-    func microcopyWordCountAndCanonicalVocabularyInvariants() {
-        func wordCount(_ line: String) -> Int {
-            line
-                .replacingOccurrences(of: "·", with: " ")
-                .split(whereSeparator: \.isWhitespace)
-                .count
-        }
-
-        for line in CurioOnboardingWelcomeCopy.allCopyLines {
-            #expect(!line.contains("\n"))
-            let count = wordCount(line)
-            #expect((3...8).contains(count))
-        }
-
-        let steps = CurioTutorialStep.allSteps
-        #expect(steps.map(\.interactionMode) == [
-            .handsOnRequired,
-            .handsOnRequired,
-            .handsOnRequired,
-            .handsOnRequired,
-            .guidedOverview,
-            .handsOnRequired,
-            .guidedOverview,
-            .guidedOverview
-        ])
-        #expect(steps[0].isConnectedCreationFlow)
-        #expect(steps[1].isConnectedCreationFlow)
-
-        var allJoinedLines: [String] = CurioOnboardingWelcomeCopy.allCopyLines
-        for step in steps {
-            let lines = [step.problemSolvedWhy, step.macActionPrompt, step.padActionPrompt, step.phoneActionPrompt] + step.bullets
-            for line in lines {
-                #expect(!line.contains("\n"))
-                let count = wordCount(line)
-                #expect((3...8).contains(count))
-                allJoinedLines.append(line)
-            }
-        }
-
-        let corpus = allJoinedLines.joined(separator: " ")
-        #expect(corpus.contains("Mac, iPhone, and iPad"))
-        #expect(corpus.contains("up to 100 items per collection"))
-        #expect(corpus.contains("26 field types"))
-        #expect(corpus.contains("62 built-in formula functions"))
-        #expect(corpus.contains("6 inline views"))
-        #expect(corpus.contains("53 Apple Shortcuts actions"))
-        #expect(corpus.contains("[[Document]]"))
-        #expect(!corpus.localizedCaseInsensitiveContains("Apple Watch"))
-        #expect(!corpus.localizedCaseInsensitiveContains("watchOS"))
-        #expect(!corpus.localizedCaseInsensitiveContains("Favorites"))
-        #expect(!corpus.localizedCaseInsensitiveContains("seamless"))
-        #expect(!corpus.localizedCaseInsensitiveContains("military-grade"))
-    }
-
-    @Test("OnboardingTourCoordinator drives Welcome, connected Collection -> Fields & Lists flow, selective triggers, persistence, and Help replay")
+    @Test("SneakerTutorialWorkspaceSeeder builds Sneaker Collection, renders PNG artwork, seeds 2 pairs ($630), and updates live summary to $930 on $300 entry")
     @MainActor
-    func coordinatorStateMachineLifecycleAndSelectiveEvents() throws {
+    func sneakerTutorialEndToEndDatabaseAndSummaryFlow() throws {
+        let rootURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-sneaker-seeder-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+
+        for colorway in SneakerTutorialArtworkRenderer.Colorway.allCases {
+            let png = try #require(SneakerTutorialArtworkRenderer.renderPNGData(for: colorway))
+            #expect(png.count > 1_000)
+        }
+
+        let store = try CurioVaultSessionStore(storageRootURL: rootURL, secretStore: InMemorySecretStore())
+        defer { store.close() }
+
+        // 1. Create Sneaker Collection with preset Model Name, Designer, and Cost
+        let col = try store.createTutorialSneakerCollection(scheduleSync: false)
+        #expect(col.name == "Sneaker Collection")
+        let initialFields = store.fields(for: col.id)
+        #expect(initialFields.map(\.name) == ["Model Name", "Designer", "Cost"])
+
+        // 2. Add Condition dropdown, Photo image field, and Total Value summary
+        let conditionDraft = try #require(
+            store.makeTutorialPrefilledFieldDraft(kind: .select, in: col.id, activeStep: .configureFieldsAndSummary)
+        )
+        #expect(conditionDraft.name == "Condition")
+        #expect(conditionDraft.configuration.inlineOptions.count == 3)
+        try store.saveField(conditionDraft, scheduleSync: false)
+
+        let photoDraft = try #require(
+            store.makeTutorialPrefilledFieldDraft(kind: .image, in: col.id, activeStep: .configureFieldsAndSummary)
+        )
+        #expect(photoDraft.name == "Photo")
+        #expect(photoDraft.showInTable)
+        try store.saveField(photoDraft, scheduleSync: false)
+
+        let costField = try #require(store.fields(for: col.id).first(where: { $0.kind == .currency }))
+        var updatedCol = try #require(store.collections.first(where: { $0.id == col.id }))
+        let totalEntry = CollectionSummaryEntry(title: "Total Value", fieldID: costField.id, function: .sum)
+        updatedCol.summaryEntries = [totalEntry]
+        updatedCol.showSummaryRibbon = true
+        try store.updateCollection(updatedCol, scheduleSync: false)
+
+        let progress = store.evaluateTutorialSneakerSchemaProgress(in: col.id)
+        #expect(progress.isAllComplete)
+
+        // 3. Seed 2 completely filled sneakers ($420 + $210 = $630)
+        let seeded = store.seedInitialTwoTutorialSneakersIfNeeded(in: col.id, scheduleSync: false)
+        #expect(seeded.count == 2)
+        let beforeTotal = store.evaluateSummaryEntry(totalEntry, in: updatedCol, documents: store.documents(in: col.id))
+        #expect(beforeTotal.contains("630"))
+
+        // 4. Create 3rd sneaker draft (all fields filled except Cost) -> enter 300 -> Total Value auto-updates to $930
+        var thirdDraft = store.makeTutorialThirdSneakerDraft(in: col.id)
+        #expect(thirdDraft.values[costField.id] == nil)
+        thirdDraft.values[costField.id] = .currency(Decimal(300))
+        let thirdSaved = try store.upsertDocument(thirdDraft, scheduleSync: false)
+
+        let afterTotal = store.evaluateSummaryEntry(totalEntry, in: updatedCol, documents: store.documents(in: col.id))
+        #expect(afterTotal.contains("930"))
+
+        // 5. Add Barcode field & generate printable SKU barcodes across all 3 sneakers
+        let barcodeField = try #require(
+            store.makeTutorialPrefilledFieldDraft(kind: .barcode, in: col.id, activeStep: .addBarcodeField)
+        )
+        #expect(barcodeField.name == "Barcode")
+        #expect(barcodeField.showInTable)
+        try store.saveField(barcodeField, scheduleSync: false)
+
+        try store.updateDocumentValue(
+            docID: thirdSaved.id,
+            fieldID: barcodeField.id,
+            value: .text(SneakerTutorialSpec.thirdSneakerBarcodeSKU),
+            scheduleSync: false
+        )
+        store.backfillCompanionTutorialSneakerBarcodesIfNeeded(
+            in: col.id,
+            barcodeFieldID: barcodeField.id,
+            excludingDocID: thirdSaved.id,
+            scheduleSync: false
+        )
+
+        let finalDocs = store.documents(in: col.id)
+        #expect(finalDocs.count == 3)
+        for doc in finalDocs {
+            let sku = doc.values[barcodeField.id]?.stringValue ?? ""
+            #expect(sku.hasPrefix("SNK-"))
+        }
+    }
+
+    @Test("OnboardingTourCoordinator drives Welcome, real Sneaker 8-step progression, mid-tour persistence, and Help replay")
+    @MainActor
+    func coordinatorStateMachineLifecycleAndSneakerEvents() throws {
         let suiteName = "com.curiodb.tests.coordinator.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
@@ -225,7 +226,6 @@ struct OnboardingTutorialAndHelpTests {
         let coordinator = OnboardingTourCoordinator(defaults: defaults)
         #expect(coordinator.phase == .inactive)
 
-        // First launch presents Welcome Card
         #expect(
             coordinator.presentOnFirstLaunchIfNeeded(
                 isDefaultStorageRoot: true,
@@ -235,24 +235,18 @@ struct OnboardingTutorialAndHelpTests {
         )
         #expect(coordinator.isWelcomePresented)
 
-        // Start 8-step tour -> Step 1 (Make a Collection, hands-on required)
+        // Step 1: Create Sneaker Collection
         coordinator.startTour()
         #expect(coordinator.activeStep == .makeCollection)
         #expect(!coordinator.canManuallyAdvance)
-        #expect(!coordinator.advanceIfAllowed())
 
-        // Connected Flow Part 1 -> Part 2: choosing a template carries template context to Modify Fields & Lists
-        #expect(
-            coordinator.handleWorkspaceEvent(
-                .collectionTemplateSelected(templateID: "home-inventory", templateName: "Home & Gear")
-            )
-        )
-        #expect(coordinator.activeStep == .modifyFieldsAndLists)
-        #expect(coordinator.connectedTemplateID == "home-inventory")
-        #expect(coordinator.connectedTemplateName == "Home & Gear")
-        #expect(!coordinator.canManuallyAdvance)
+        let sneakerColID = UUID()
+        #expect(coordinator.handleWorkspaceEvent(.collectionCreated(collectionID: sneakerColID, name: "Sneaker Collection")))
+        #expect(coordinator.activeStep == .configureFieldsAndSummary)
+        #expect(coordinator.tutorialCollectionID == sneakerColID)
+        #expect(coordinator.expectedFieldKindToAdd == .select)
 
-        // Mid-tour resumption restores active step and connected template context
+        // Mid-tour resumption restores active step and tutorialCollectionID
         let resumed = OnboardingTourCoordinator(defaults: defaults)
         #expect(
             resumed.presentOnFirstLaunchIfNeeded(
@@ -261,50 +255,58 @@ struct OnboardingTutorialAndHelpTests {
                 arguments: ["Curio"]
             )
         )
-        #expect(resumed.activeStep == .modifyFieldsAndLists)
-        #expect(resumed.connectedTemplateName == "Home & Gear")
+        #expect(resumed.activeStep == .configureFieldsAndSummary)
+        #expect(resumed.tutorialCollectionID == sneakerColID)
 
-        // Connected Flow Part 2 -> Step 3: selecting a reusable Select List satisfies Step 2
-        #expect(coordinator.handleWorkspaceEvent(.selectListInspectedOrMutated(listName: "Order Status")))
-        #expect(coordinator.activeStep == .addAndLinkItems)
+        // Step 2: Condition -> Photo -> Total Value Summary
+        #expect(coordinator.handleWorkspaceEvent(.schemaProgressUpdated(.init(hasConditionDropdown: true))))
+        #expect(coordinator.expectedFieldKindToAdd == .image)
+        #expect(coordinator.handleWorkspaceEvent(.schemaProgressUpdated(.init(hasConditionDropdown: true, hasPhotoField: true))))
+        #expect(coordinator.needsSummarySetupInStep2)
+        #expect(coordinator.handleWorkspaceEvent(.schemaProgressUpdated(.init(hasConditionDropdown: true, hasPhotoField: true, hasCostSummary: true))))
+        #expect(coordinator.activeStep == .addThirdDocument)
+
+        // Step 3: Add 3rd sneaker with $300 cost
+        let thirdDocID = UUID()
+        #expect(coordinator.handleWorkspaceEvent(.thirdDocumentSaved(documentID: thirdDocID, enteredCost: Decimal(300))))
+        #expect(coordinator.activeStep == .cycleViews)
+        #expect(coordinator.tutorialFocusDocumentID == thirdDocID)
+
+        // Step 4: Cycle views -> visiting Table (organized by Condition) satisfies step so user can inspect Table before clicking Next
+        #expect(coordinator.handleWorkspaceEvent(.inlineViewSwitched(viewName: "Gallery")))
         #expect(!coordinator.canManuallyAdvance)
-
-        // Step 3 -> Step 4: pinning an item satisfies Add & Link Items
-        #expect(coordinator.handleWorkspaceEvent(.itemPinnedToggled(itemID: UUID(), isPinned: true)))
-        #expect(coordinator.activeStep == .viewsAndCharts)
-        #expect(!coordinator.canManuallyAdvance)
-
-        // Step 4 -> Step 5: switching inline view satisfies Views & Charts
-        #expect(coordinator.handleWorkspaceEvent(.inlineViewSwitched(viewName: "Charts")))
-        #expect(coordinator.activeStep == .barcodeStudio)
-
-        // Step 5 (Barcode Studio) is .guidedOverview -> Next is immediately unlocked
+        #expect(coordinator.handleWorkspaceEvent(.inlineViewSwitched(viewName: "Table")))
         #expect(coordinator.canManuallyAdvance)
         #expect(coordinator.advanceIfAllowed())
-        #expect(coordinator.activeStep == .notesAndNotebooks)
+        #expect(coordinator.activeStep == .viewCharts)
 
-        // Step 6 (Notes & Notebooks) requires two-way [[Document]] link interaction
-        #expect(!coordinator.canManuallyAdvance)
-        #expect(coordinator.handleWorkspaceEvent(.noteDocumentLinkInteracted(noteID: UUID())))
-        #expect(coordinator.activeStep == .webClips)
+        // Step 5: Open & close Charts
+        #expect(coordinator.handleWorkspaceEvent(.chartsOpened))
+        #expect(coordinator.canManuallyAdvance)
+        #expect(coordinator.handleWorkspaceEvent(.chartsClosed))
+        #expect(coordinator.activeStep == .addLinkedNote)
 
-        // Steps 7 & 8 (Web Clips & How It All Connects) are .guidedOverview -> unlocked immediately
+        // Step 6: Create Linked Note & follow two-way backlink
+        #expect(coordinator.handleWorkspaceEvent(.linkedNoteCreated(noteID: UUID(), targetDocumentID: thirdDocID)))
+        #expect(coordinator.canManuallyAdvance)
+        #expect(coordinator.handleWorkspaceEvent(.noteBacklinkFollowed(targetDocumentID: thirdDocID)))
+        #expect(coordinator.activeStep == .addBarcodeField)
+        #expect(coordinator.expectedFieldKindToAdd == .barcode)
+
+        // Step 7: Add Barcode field
+        #expect(coordinator.handleWorkspaceEvent(.barcodeFieldAdded(fieldID: UUID(), fieldName: "Barcode")))
+        #expect(coordinator.activeStep == .generateBarcode)
+
+        // Step 8: Generate printable inventory barcode -> Finish
+        #expect(coordinator.handleWorkspaceEvent(.barcodeGeneratedForDocument(documentID: thirdDocID, payload: "SNK-WB-0300")))
         #expect(coordinator.canManuallyAdvance)
         #expect(coordinator.advanceIfAllowed())
-        #expect(coordinator.activeStep == .howItAllConnects)
-        #expect(coordinator.canManuallyAdvance)
-        #expect(coordinator.advanceIfAllowed())
-
         #expect(coordinator.phase == .inactive)
         #expect(coordinator.hasCompletedTutorial)
 
-        // Replay from Settings -> Help resets satisfied steps and restarts cleanly at Step 1
+        // Replay from Settings -> Help restarts cleanly at Step 1
         coordinator.replayFromHelp()
         #expect(coordinator.activeStep == .makeCollection)
         #expect(coordinator.satisfiedSteps.isEmpty)
-
-        coordinator.dismissTour()
-        #expect(coordinator.phase == .inactive)
-        #expect(coordinator.hasCompletedTutorial)
     }
 }

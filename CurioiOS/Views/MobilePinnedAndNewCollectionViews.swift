@@ -1566,13 +1566,13 @@ struct MobileNewCollectionSheet: View {
     @State private var showMoreOptions: Bool = false
 
     private let iconChoices = [
-        "folder.fill", "fork.knife", "gift.fill", "flame.fill", "cup.and.saucer.fill",
+        "shoe.fill", "folder.fill", "fork.knife", "gift.fill", "flame.fill", "cup.and.saucer.fill",
         "sparkles", "airplane", "wineglass.fill", "film.fill", "opticaldisc.fill",
         "gamecontroller.fill", "creditcard.fill", "shippingbox.fill", "lock.shield.fill",
         "star.fill", "briefcase.fill", "tag.fill", "camera.fill", "house.fill", "book.fill"
     ]
     private let colorChoices = [
-        "#007AFF", "#5856D6", "#AF52DE", "#FF6B8B", "#FF2D55",
+        "#FF6B35", "#007AFF", "#5856D6", "#AF52DE", "#FF6B8B", "#FF2D55",
         "#FF3B30", "#FF9500", "#FFCC00", "#34C759", "#00C7BE",
         "#64748B", "#8E8E93"
     ]
@@ -1604,10 +1604,11 @@ struct MobileNewCollectionSheet: View {
             _cardPreviewMode = State(initialValue: col.cardPreviewMode)
             _cardPreviewFieldID = State(initialValue: col.cardPreviewFieldID)
         } else {
-            _showFormStep = State(initialValue: false)
-            _name = State(initialValue: "")
-            _iconName = State(initialValue: "folder.fill")
-            _accentHex = State(initialValue: "#007AFF")
+            let isTutorialSneaker = store.isTutorialStepActive(.makeCollection)
+            _showFormStep = State(initialValue: isTutorialSneaker)
+            _name = State(initialValue: isTutorialSneaker ? SneakerTutorialSpec.defaultCollectionName : "")
+            _iconName = State(initialValue: isTutorialSneaker ? SneakerTutorialSpec.defaultIconName : "folder.fill")
+            _accentHex = State(initialValue: isTutorialSneaker ? SneakerTutorialSpec.defaultAccentHex : "#007AFF")
             _parentID = State(initialValue: initialParentID)
             _isLocked = State(initialValue: false)
             _localOnly = State(initialValue: false)
@@ -1739,6 +1740,27 @@ struct MobileNewCollectionSheet: View {
                                 Text(cand.name).tag(UUID?.some(cand.id))
                             }
                         }
+                    }
+
+                    if editingCollection == nil && store.isTutorialStepActive(.makeCollection) {
+                        Section {
+                            ForEach(Array(SneakerTutorialSpec.presetFieldsPreview.enumerated()), id: \.offset) { _, item in
+                                HStack(spacing: 12) {
+                                    Image(systemName: item.symbolName)
+                                        .foregroundStyle(Color.accentColor)
+                                        .frame(width: 22)
+                                    Text(item.name)
+                                        .font(.body.weight(.medium))
+                                    Spacer()
+                                    Text(item.typeBadge)
+                                        .font(.footnote)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                        } header: {
+                            CurioMobileSectionHeader("Preset Starter Fields")
+                        }
+                        .textCase(nil)
                     }
 
                     Section {
@@ -1945,16 +1967,25 @@ struct MobileNewCollectionSheet: View {
                         )
                     }
                     ToolbarItem(placement: .confirmationAction) {
+                        let highlightCreate = editingCollection == nil && store.isTutorialStepActive(.makeCollection)
                         Button {
                             saveCollection()
                         } label: {
                             CurioAppleToolbarIcon("checkmark")
+                                .padding(highlightCreate ? 5 : 0)
+                                .curioTutorialGradientOutline(highlightCreate, shape: .circle, lineWidth: 1.95)
                         }
                         .accessibilityLabel(editingCollection != nil ? "Save" : "Create")
                     }
                 }
             }
         }
+        .curioMobileTutorialModalGuide(
+            store: store,
+            step: .makeCollection,
+            title: "Create Sneaker Collection",
+            instruction: "\"Sneaker Collection\" is pre-filled with Model Name, Designer, and Cost — tap Create (✓) in the top-right!"
+        )
     }
 
     private func saveCollection() {
@@ -1986,6 +2017,19 @@ struct MobileNewCollectionSheet: View {
             }
             store.updateCollection(existing)
             dismiss()
+        } else if store.isTutorialStepActive(.makeCollection) {
+            if let created = store.createTutorialSneakerCollectionFromSheet(
+                name: name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? SneakerTutorialSpec.defaultCollectionName : name,
+                iconName: iconName,
+                accentHex: accentHex,
+                parentID: parentID
+            ) {
+                let createdID = created.id
+                dismiss()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.20) {
+                    store.tutorialPresentedFieldsCollectionID = createdID
+                }
+            }
         } else {
             if var created = store.createCollection(
                 blueprint: selectedBlueprint,

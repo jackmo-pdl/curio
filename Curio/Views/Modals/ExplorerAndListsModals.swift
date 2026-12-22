@@ -631,6 +631,14 @@ public struct SummaryConfigSheet: View {
                                         newTitle = ""
                                     }
                                     .curioGlassButton(prominent: true)
+                                    .curioTutorialTarget(
+                                        store.isTutorialStepActive(.configureFieldsAndSummary),
+                                        step: .configureFieldsAndSummary,
+                                        id: "macAddSummaryRowButton",
+                                        shape: .capsule,
+                                        priority: 52,
+                                        insetPadding: 3
+                                    )
                                 }
                                 .frame(maxWidth: .infinity, minHeight: CurioFormMetrics.rowMinHeight)
                                 .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
@@ -646,6 +654,26 @@ public struct SummaryConfigSheet: View {
             }
         }
         .frame(width: 442, height: 530)
+        .onAppear {
+            if store.isTutorialStepActive(.configureFieldsAndSummary),
+               let activeCol = store.activeCollection {
+                let colFields = store.fieldsByCollection[activeCol.id] ?? []
+                if newTitle.isEmpty {
+                    newTitle = SneakerTutorialSpec.summaryTotalTitle
+                }
+                if newFieldID == nil {
+                    newFieldID = colFields.first(where: { $0.kind == .currency || $0.kind == .decimal })?.id
+                }
+                newFunction = .sum
+            }
+        }
+        .curioMacTutorialModalGuide(
+            store: store,
+            step: .configureFieldsAndSummary,
+            title: "Add Total Value Summary",
+            instruction: "\"Total Value\" is set to Sum the Cost field — click Add Summary Row to finish configuring Sneaker Collection.",
+            checklistItems: store.tutorialStep2ChecklistPills
+        )
     }
 }
 
