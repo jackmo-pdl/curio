@@ -1813,6 +1813,24 @@ public enum CurioTutorialHighlightShape: Equatable, Sendable {
 }
 
 public enum CurioTutorialGradientPalette {
+    public static let ringColors: [Color] = [
+        Color(hex: "#64D2FF"),
+        Color(hex: "#0A84FF"),
+        Color(hex: "#5E5CE6"),
+        Color(hex: "#BF5AF2"),
+        Color(hex: "#FF375F"),
+        Color(hex: "#5AC8FA"),
+        Color(hex: "#64D2FF")
+    ]
+
+    public static func rotatingGradient(angleDegrees: Double) -> AngularGradient {
+        AngularGradient(
+            colors: ringColors,
+            center: .center,
+            angle: .degrees(angleDegrees)
+        )
+    }
+
     public static var outlineGradient: LinearGradient {
         LinearGradient(
             colors: [
@@ -1839,15 +1857,123 @@ public enum CurioTutorialGradientPalette {
     }
 }
 
+/// Unified size-preserving animated gradient outline & soft pulsing light halo used across every tutorial-emphasized button, card, and input box.
+public struct CurioTutorialPulsingGlowOverlayView: View {
+    public let shape: CurioTutorialHighlightShape
+    public let lineWidth: CGFloat
+    public let insetPadding: CGFloat
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pulsePhase: Bool = false
+    @State private var spinPhase: Bool = false
+
+    public init(
+        shape: CurioTutorialHighlightShape,
+        lineWidth: CGFloat = 2.2,
+        insetPadding: CGFloat = 2
+    ) {
+        self.shape = shape
+        self.lineWidth = lineWidth
+        self.insetPadding = insetPadding
+    }
+
+    public var body: some View {
+        let angle: Double = reduceMotion ? 35 : (spinPhase ? 395 : 35)
+        let outerOutset: CGFloat = insetPadding + (reduceMotion ? 4.0 : (pulsePhase ? 7.5 : 2.0))
+        let midOutset: CGFloat = insetPadding + (reduceMotion ? 2.0 : (pulsePhase ? 4.0 : 1.0))
+        let activeLineWidth: CGFloat = reduceMotion ? (lineWidth + 0.3) : (pulsePhase ? (lineWidth + 0.7) : lineWidth)
+
+        ZStack {
+            // Soft outer ambient gradient light bloom (pulses outward without changing control size)
+            strokedContour(
+                width: lineWidth + (pulsePhase ? 4.2 : 2.0),
+                extraRadius: max(0, outerOutset),
+                angleDegrees: angle
+            )
+            .padding(-outerOutset)
+            .opacity(
+                reduceMotion
+                    ? 0.48
+                    : (pulsePhase ? (colorScheme == .dark ? 0.90 : 0.78) : 0.24)
+            )
+            .blur(radius: reduceMotion ? 7 : (pulsePhase ? 12 : 5))
+
+            // Mid soft gradient glow hugging the outline
+            strokedContour(
+                width: lineWidth + (pulsePhase ? 2.2 : 1.0),
+                extraRadius: max(0, midOutset),
+                angleDegrees: angle
+            )
+            .padding(-midOutset)
+            .opacity(reduceMotion ? 0.62 : (pulsePhase ? 0.96 : 0.38))
+            .blur(radius: reduceMotion ? 3 : (pulsePhase ? 5.5 : 2.0))
+
+            // Crisp contour-hugging gradient border
+            strokedContour(
+                width: activeLineWidth,
+                extraRadius: max(0, insetPadding),
+                angleDegrees: angle
+            )
+            .padding(-insetPadding)
+            .opacity(reduceMotion ? 0.95 : (pulsePhase ? 1.0 : 0.76))
+        }
+        .shadow(
+            color: Color(hex: "#0A84FF").opacity(
+                colorScheme == .dark
+                    ? (pulsePhase ? 0.78 : 0.36)
+                    : (pulsePhase ? 0.56 : 0.24)
+            ),
+            radius: pulsePhase ? 14 : 6,
+            x: 0,
+            y: 0
+        )
+        .allowsHitTesting(false)
+        .onAppear {
+            startAnimationsIfNeeded()
+        }
+    }
+
+    private func startAnimationsIfNeeded() {
+        guard !reduceMotion else {
+            pulsePhase = false
+            spinPhase = false
+            return
+        }
+        pulsePhase = false
+        spinPhase = false
+        withAnimation(.easeInOut(duration: 0.90).repeatForever(autoreverses: true)) {
+            pulsePhase = true
+        }
+        withAnimation(.linear(duration: 3.0).repeatForever(autoreverses: false)) {
+            spinPhase = true
+        }
+    }
+
+    @ViewBuilder
+    private func strokedContour(width: CGFloat, extraRadius: CGFloat, angleDegrees: Double) -> some View {
+        let grad = CurioTutorialGradientPalette.rotatingGradient(angleDegrees: angleDegrees)
+        switch shape {
+        case .circle:
+            Circle()
+                .strokeBorder(grad, lineWidth: width)
+        case .capsule:
+            Capsule(style: .continuous)
+                .strokeBorder(grad, lineWidth: width)
+        case .roundedRect(let radius):
+            RoundedRectangle(cornerRadius: max(4, radius + extraRadius * 0.55), style: .continuous)
+                .strokeBorder(grad, lineWidth: width)
+        }
+    }
+}
+
 private struct CurioTutorialGradientOutlineModifier: ViewModifier {
     let isHighlighted: Bool
     let shape: CurioTutorialHighlightShape
     let lineWidth: CGFloat
     let insetPadding: CGFloat
 
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var pulsePhase: Bool = false
 
     func body(content: Content) -> some View {
         content
@@ -1858,79 +1984,28 @@ private struct CurioTutorialGradientOutlineModifier: ViewModifier {
             }
             .overlay {
                 if isHighlighted {
-                    ZStack {
-                        outlinedShape(width: lineWidth + 1.4)
-                            .padding(-(insetPadding + 2.5))
-                            .opacity(reduceMotion ? 0.24 : (pulsePhase ? 0.52 : 0.14))
-                            .blur(radius: reduceMotion ? 1.5 : (pulsePhase ? 3.5 : 1.2))
-
-                        outlinedShape(width: lineWidth)
-                            .padding(-insetPadding)
-                    }
-                    .shadow(
-                        color: Color(hex: "#0A84FF").opacity(
-                            colorScheme == .dark
-                                ? (pulsePhase ? 0.62 : 0.34)
-                                : (pulsePhase ? 0.44 : 0.22)
-                        ),
-                        radius: pulsePhase ? 12 : 6,
-                        x: 0,
-                        y: 1
+                    CurioTutorialPulsingGlowOverlayView(
+                        shape: shape,
+                        lineWidth: lineWidth,
+                        insetPadding: insetPadding
                     )
                     .transition(.opacity)
-                    .allowsHitTesting(false)
-                    .onAppear {
-                        startPulseIfNeeded()
-                    }
-                }
-            }
-            .onChange(of: isHighlighted) { _, active in
-                if active {
-                    startPulseIfNeeded()
-                } else {
-                    pulsePhase = false
                 }
             }
             .animation(
-                reduceMotion ? .easeInOut(duration: 0.16) : .easeInOut(duration: 0.28),
+                reduceMotion ? .easeInOut(duration: 0.16) : .easeInOut(duration: 0.24),
                 value: isHighlighted
             )
-    }
-
-    private func startPulseIfNeeded() {
-        guard !reduceMotion else {
-            pulsePhase = false
-            return
-        }
-        pulsePhase = false
-        withAnimation(.easeInOut(duration: 1.05).repeatForever(autoreverses: true)) {
-            pulsePhase = true
-        }
-    }
-
-    @ViewBuilder
-    private func outlinedShape(width: CGFloat) -> some View {
-        switch shape {
-        case .circle:
-            Circle()
-                .strokeBorder(CurioTutorialGradientPalette.outlineGradient, lineWidth: width)
-        case .capsule:
-            Capsule(style: .continuous)
-                .strokeBorder(CurioTutorialGradientPalette.outlineGradient, lineWidth: width)
-        case .roundedRect(let radius):
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .strokeBorder(CurioTutorialGradientPalette.outlineGradient, lineWidth: width)
-        }
     }
 }
 
 public extension View {
-    /// Draws a luminous gradient outline hugging the exact contour of a button, pill, or section container during the guided tutorial.
+    /// Draws a unified pulsing luminous gradient outline & soft gradient light around a button, pill, card, or input box without altering its layout size.
     func curioTutorialGradientOutline(
         _ isHighlighted: Bool,
         shape: CurioTutorialHighlightShape,
-        lineWidth: CGFloat = 1.85,
-        insetPadding: CGFloat = 0
+        lineWidth: CGFloat = 2.15,
+        insetPadding: CGFloat = 2
     ) -> some View {
         modifier(
             CurioTutorialGradientOutlineModifier(

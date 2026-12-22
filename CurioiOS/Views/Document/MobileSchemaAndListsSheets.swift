@@ -28,15 +28,15 @@ public struct MobileFieldsManagerSheet: View {
 
     private var mobileFieldsTutorialInstruction: String {
         if store.isTutorialStepActive(.addBarcodeField) {
-            return "Tap the glowing Barcode / QR Code row under All Fields to add inventory labels."
+            return "Tap the glowing Barcode / QR Code row."
         }
         let prog = store.tourCoordinator.schemaProgress
         if !prog.hasConditionDropdown {
-            return "1 of 3: Tap Single-Select under All Fields to add your \"Condition\" dropdown."
+            return "Tap the glowing Single-Select row to add Condition."
         } else if !prog.hasPhotoField {
-            return "2 of 3: Tap Image under All Fields to add a \"Photo\" field."
+            return "Tap the glowing Image row to add Photo."
         } else {
-            return "3 of 3: Tap Collection Summary Totals to sum Cost across your sneakers."
+            return "Tap the glowing Collection Summary Totals row."
         }
     }
 
@@ -918,8 +918,14 @@ struct MobileEditSingleFieldSheet: View {
                         dismiss()
                     } label: {
                         CurioAppleToolbarIcon("checkmark")
-                            .padding(highlightSave ? 5 : 0)
-                            .curioTutorialGradientOutline(highlightSave, shape: .circle, lineWidth: 1.95)
+                            .curioTutorialTarget(
+                                highlightSave,
+                                step: store.isTutorialStepActive(.addBarcodeField) ? .addBarcodeField : .configureFieldsAndSummary,
+                                id: "mobileEditFieldCheckBtn",
+                                shape: .circle,
+                                priority: 52,
+                                insetPadding: 5.5
+                            )
                     }
                     .accessibilityLabel("Save")
                 }
@@ -954,8 +960,8 @@ struct MobileEditSingleFieldSheet: View {
         .curioMobileTutorialModalGuide(
             store: store,
             step: store.isTutorialStepActive(.addBarcodeField) ? .addBarcodeField : .configureFieldsAndSummary,
-            title: "Save \"\(field.name)\" Field",
-            instruction: "\"\(field.name)\" is ready — tap Save (✓) in the top-right!",
+            title: "Save Field",
+            instruction: "Tap the glowing ✓ check button in the top-right.",
             checklistItems: store.tutorialStep2ChecklistPills
         )
     }
@@ -1765,7 +1771,7 @@ public struct MobileSummaryConfigSheet: View {
             store: store,
             step: .configureFieldsAndSummary,
             title: "Add Total Value Summary",
-            instruction: "\"Total Value\" is set to Sum Cost — tap Add Metric to finish configuring Sneaker Collection!",
+            instruction: "Tap the glowing Add Metric button.",
             checklistItems: store.tutorialStep2ChecklistPills
         )
     }

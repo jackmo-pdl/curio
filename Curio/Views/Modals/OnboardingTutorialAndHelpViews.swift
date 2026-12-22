@@ -107,40 +107,40 @@ extension WorkspaceStore {
         guard isOnboardingTutorialActive, let step = tourCoordinator.activeStep else { return nil }
         switch step {
         case .makeCollection:
-            return "Click the glowing + button next to Collections to create Sneaker Collection."
+            return "Click the glowing + button next to Collections."
         case .configureFieldsAndSummary:
             let prog = tourCoordinator.schemaProgress
             if !prog.hasConditionDropdown {
-                return "Click Fields in the toolbar to add your Condition dropdown."
+                return "Click the glowing Fields button to add Condition."
             } else if !prog.hasPhotoField {
-                return "Click Fields in the toolbar to add your Photo image field."
+                return "Click the glowing Fields button to add Photo."
             } else {
-                return "Click Summary (or Fields → Collection Summary) to add a Total Value calculation."
+                return "Click the glowing Summary button to add Total Value."
             }
         case .addThirdDocument:
-            return "2 sneakers are filled ($630.00 total). Click the glowing New Document button to add a 3rd pair."
+            return "Click the glowing New Document button to add a 3rd sneaker."
         case .cycleViews:
             if tourCoordinator.isCurrentStepSatisfied {
-                return "Table is grouped by Condition! Feel free to try Gallery/Board or click Next for Charts."
+                return "Table is grouped by Condition! Click Next to continue."
             }
-            return "Total Value auto-updated to $930.00! Click the glowing View Switcher and select Table."
+            return "Total Value updated to $930.00! Click the glowing View Switcher and choose Table."
         case .viewCharts:
             if tourCoordinator.isCurrentStepSatisfied {
                 return "Charts explored! Click Next to attach a linked note."
             }
-            return "Click the glowing Charts button in the toolbar to visualize your $930 collection."
+            return "Click the glowing Charts button in the toolbar."
         case .addLinkedNote:
             if activeCollection?.containerKind.isNoteContainer == true {
-                return "Linked note created! Click the [[Sneaker]] link in the note (or Next) to return."
+                return "Click the [[Sneaker]] link in the note (or Next) to jump back."
             }
-            return "Click the glowing New Linked Note button in the right detail pane."
+            return "Click the glowing New Linked Note button."
         case .addBarcodeField:
-            return "Click the glowing Fields button in the toolbar to add a Barcode field."
+            return "Click the glowing Fields button to add a Barcode field."
         case .generateBarcode:
             if tourCoordinator.isCurrentStepSatisfied {
-                return "Printable barcodes are now live in your sneaker fields and Table! Click Finish Tutorial."
+                return "Barcodes are live in your fields and Table! Click Finish."
             }
-            return "Click Generate Barcode… on the sneaker's new Barcode field in the detail pane."
+            return "Click the glowing Generate Barcode… button on the sneaker."
         }
     }
 
@@ -510,9 +510,10 @@ extension WorkspaceStore {
 
         openBarcodeStudio(
             tab: .generate,
+            title: docTitle,
             payload: defaultCode,
             symbology: resolvedSym,
-            targetLabel: "\(docTitle) · \(field.name)"
+            targetLabel: docTitle
         ) { [weak self] nextCode, _ in
             guard let self else { return }
             self.updateDocumentValue(
@@ -741,7 +742,10 @@ public struct MacOnboardingTutorialCalloutOverlay: View {
                     for: currentTypedStep,
                     in: proxy
                 )
-                let approxCardSize = CGSize(width: 374, height: 252)
+                let approxCardSize = CGSize(
+                    width: CurioOnboardingStepCalloutCardView.compactWideCardWidth,
+                    height: CurioOnboardingStepCalloutCardView.estimatedCardHeight
+                )
                 let placement = CurioOnboardingResolvedPlacement.resolve(
                     containerSize: proxy.size,
                     cardSize: approxCardSize,
@@ -764,6 +768,7 @@ public struct MacOnboardingTutorialCalloutOverlay: View {
                         formFactor: .macDesktop,
                         pointerEdge: placement.pointerEdge,
                         caretOffset: placement.caretOffset,
+                        showsPointerCaret: placement.showsPointerCaret,
                         liveActionOverride: store.liveWorkspaceTutorialPromptOverride,
                         checklistItems: store.tutorialStep2ChecklistPills,
                         onPrevious: {

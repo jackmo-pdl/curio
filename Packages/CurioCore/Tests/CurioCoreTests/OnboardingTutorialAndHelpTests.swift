@@ -210,9 +210,16 @@ struct OnboardingTutorialAndHelpTests {
 
         let finalDocs = store.documents(in: col.id)
         #expect(finalDocs.count == 3)
+        let savedStudioBarcodes = store.loadSavedBarcodes()
+        #expect(savedStudioBarcodes.count == 3)
+        let titleField = try #require(store.fields(for: col.id).first(where: { $0.isPrimaryTitle }))
         for doc in finalDocs {
             let sku = doc.values[barcodeField.id]?.stringValue ?? ""
             #expect(sku.hasPrefix("SNK-"))
+            let docTitle = doc.values[titleField.id]?.stringValue ?? ""
+            let studioEntry = try #require(savedStudioBarcodes.first(where: { $0.payload == sku }))
+            #expect(studioEntry.title == docTitle)
+            #expect(studioEntry.linkedDocumentID == doc.id)
         }
     }
 

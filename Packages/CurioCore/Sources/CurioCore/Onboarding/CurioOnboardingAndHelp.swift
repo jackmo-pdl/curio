@@ -213,11 +213,11 @@ public extension CurioTutorialDestination {
     var focusTargetLabel: String {
         switch self {
         case .createCollection:
-            return "New Collection"
+            return "Collection"
         case .configureFieldsAndSummary:
             return "Fields & Summary"
         case .addSneakerDocument:
-            return "New Document · $300"
+            return "Add Sneaker"
         case .exploreViewsAndTable:
             return "Summary & Views"
         case .exploreCharts:
@@ -225,7 +225,7 @@ public extension CurioTutorialDestination {
         case .linkNote:
             return "Linked Notes"
         case .addBarcodeField:
-            return "Fields · Barcode"
+            return "Barcode Field"
         case .generateInventoryBarcode:
             return "Barcode Studio"
         }
@@ -326,15 +326,15 @@ public struct CurioTutorialStep: Identifiable, Equatable, Sendable {
             stepNumber: 3,
             destination: .addSneakerDocument,
             interactionMode: .handsOnRequired,
-            title: "Add a 3rd Sneaker ($300)",
+            title: "Add a 3rd Sneaker",
             problemSolvedWhy: "Fast structured entry feeds every total, table, and chart with zero extra work.",
             bullets: [
                 "2 filled sneakers are already in your collection ($630.00 total)",
-                "Click New Document — every field is pre-filled except Cost (enter 300)"
+                "Click New Document — enter 300 for Cost"
             ],
-            macActionPrompt: "Click New Document, enter 300 for Cost, and click Save",
-            padActionPrompt: "Tap New Document, enter 300 for Cost, and tap Save",
-            phoneActionPrompt: "Tap New Document, enter 300 for Cost, and tap Save",
+            macActionPrompt: "Click the glowing + button to add a 3rd sneaker",
+            padActionPrompt: "Tap the glowing + button to add a 3rd sneaker",
+            phoneActionPrompt: "Tap the glowing + button to add a 3rd sneaker",
             macShortcutBadge: "⌘N"
         ),
         CurioTutorialStep(

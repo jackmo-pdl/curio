@@ -162,6 +162,7 @@ public struct CurioOnboardingResolvedPlacement: Equatable, Sendable {
     public let pointerEdge: CurioTutorialPointerEdge
     public let caretOffset: CGFloat
     public let targetRect: CGRect?
+    public let showsPointerCaret: Bool
 
     public static func resolve(
         containerSize: CGSize,
@@ -173,7 +174,7 @@ public struct CurioOnboardingResolvedPlacement: Equatable, Sendable {
         bottomSafeMargin: CGFloat,
         leadingSidebarWidth: CGFloat = 0
     ) -> CurioOnboardingResolvedPlacement {
-        let horizontalMargin: CGFloat = (formFactor == .phoneCompact) ? 14 : 20
+        let horizontalMargin: CGFloat = (formFactor == .phoneCompact) ? 16 : 20
         let gap: CGFloat = 12
         let minX = horizontalMargin
         let maxX = max(minX, containerSize.width - cardSize.width - horizontalMargin)
@@ -193,21 +194,53 @@ public struct CurioOnboardingResolvedPlacement: Equatable, Sendable {
             let spaceLeading = rect.minX - horizontalMargin
 
             if formFactor == .phoneCompact {
-                let placeBelow = (spaceBelow >= cardSize.height + gap) || (spaceBelow >= spaceAbove)
+                let centerX = min(max((containerSize.width - cardSize.width) * 0.5, minX), maxX)
+                // Keep collection items & Summary Ribbon right below the top bar completely unobstructed by docking at the bottom whenever the glowing target is in the upper half of the screen.
+                if rect.midY < containerSize.height * 0.48 {
+                    let dockedY = max(rect.maxY + gap, maxY)
+                    let clampedY = min(max(dockedY, minY), maxY)
+                    let isAdjacent = abs(clampedY - (rect.maxY + gap)) < 18
+                    let caret = min(max(rect.midX - (centerX + cardSize.width * 0.5), -(cardSize.width * 0.36)), cardSize.width * 0.36)
+                    return CurioOnboardingResolvedPlacement(
+                        cardOrigin: CGPoint(x: centerX, y: clampedY),
+                        pointerEdge: .top,
+                        caretOffset: isAdjacent ? caret : 0,
+                        targetRect: rect,
+                        showsPointerCaret: isAdjacent
+                    )
+                }
+
+                let placeBelow = (spaceBelow >= cardSize.height + gap)
                 let rawX = rect.midX - (cardSize.width * 0.5)
                 let clampedX = min(max(rawX, minX), maxX)
-                let rawY = placeBelow ? (rect.maxY + gap) : (rect.minY - cardSize.height - gap)
+                let rawY = placeBelow ? (rect.maxY + gap) : min(minY + 8, rect.minY - cardSize.height - gap)
                 let clampedY = min(max(rawY, minY), maxY)
+                let isAdjacent = placeBelow
+                    ? abs(clampedY - (rect.maxY + gap)) < 18
+                    : abs((clampedY + cardSize.height + gap) - rect.minY) < 18
                 let caret = min(max(rect.midX - (clampedX + cardSize.width * 0.5), -(cardSize.width * 0.36)), cardSize.width * 0.36)
                 return CurioOnboardingResolvedPlacement(
                     cardOrigin: CGPoint(x: clampedX, y: clampedY),
                     pointerEdge: placeBelow ? .top : .bottom,
-                    caretOffset: caret,
-                    targetRect: rect
+                    caretOffset: isAdjacent ? caret : 0,
+                    targetRect: rect,
+                    showsPointerCaret: isAdjacent
                 )
             }
 
-            // Wide layouts (Mac & iPad Regular): prefer side placement when room permits so vertical lists stay completely clear.
+            // On Mac & iPad Regular, whenever the glowing target is a top-toolbar button (above topSafeMargin),
+            // dock the compact card cleanly in the bottom-trailing corner so the Summary Ribbon and collection items/table rows remain 100% visible.
+            if rect.minY < topSafeMargin {
+                return CurioOnboardingResolvedPlacement(
+                    cardOrigin: CGPoint(x: maxX, y: maxY),
+                    pointerEdge: .top,
+                    caretOffset: 0,
+                    targetRect: rect,
+                    showsPointerCaret: false
+                )
+            }
+
+            // Wide layouts (Mac & iPad Regular) for in-canvas controls: prefer side placement when room permits so vertical lists stay clear.
             if spaceTrailing >= cardSize.width + gap {
                 let clampedX = min(max(rect.maxX + gap, minX), maxX)
                 let clampedY = min(max(rect.midY - cardSize.height * 0.5, minY), maxY)
@@ -216,7 +249,19 @@ public struct CurioOnboardingResolvedPlacement: Equatable, Sendable {
                     cardOrigin: CGPoint(x: clampedX, y: clampedY),
                     pointerEdge: .leading,
                     caretOffset: caret,
-                    targetRect: rect
+                    targetRect: rect,
+                    showsPointerCaret: true
+                )
+            } else if spaceBelow >= cardSize.height + gap {
+                let clampedX = min(max(rect.midX - cardSize.width * 0.5, minX), maxX)
+                let clampedY = min(max(rect.maxY + gap, minY), maxY)
+                let caret = min(max(rect.midX - (clampedX + cardSize.width * 0.5), -(cardSize.width * 0.36)), cardSize.width * 0.36)
+                return CurioOnboardingResolvedPlacement(
+                    cardOrigin: CGPoint(x: clampedX, y: clampedY),
+                    pointerEdge: .top,
+                    caretOffset: caret,
+                    targetRect: rect,
+                    showsPointerCaret: true
                 )
             } else if spaceLeading >= cardSize.width + gap {
                 let clampedX = min(max(rect.minX - cardSize.width - gap, minX), maxX)
@@ -226,19 +271,10 @@ public struct CurioOnboardingResolvedPlacement: Equatable, Sendable {
                     cardOrigin: CGPoint(x: clampedX, y: clampedY),
                     pointerEdge: .trailing,
                     caretOffset: caret,
-                    targetRect: rect
+                    targetRect: rect,
+                    showsPointerCaret: true
                 )
-            } else if spaceBelow >= cardSize.height + gap || spaceBelow >= spaceAbove {
-                let clampedX = min(max(rect.midX - cardSize.width * 0.5, minX), maxX)
-                let clampedY = min(max(rect.maxY + gap, minY), maxY)
-                let caret = min(max(rect.midX - (clampedX + cardSize.width * 0.5), -(cardSize.width * 0.36)), cardSize.width * 0.36)
-                return CurioOnboardingResolvedPlacement(
-                    cardOrigin: CGPoint(x: clampedX, y: clampedY),
-                    pointerEdge: .top,
-                    caretOffset: caret,
-                    targetRect: rect
-                )
-            } else {
+            } else if spaceAbove >= cardSize.height + gap {
                 let clampedX = min(max(rect.midX - cardSize.width * 0.5, minX), maxX)
                 let clampedY = min(max(rect.minY - cardSize.height - gap, minY), maxY)
                 let caret = min(max(rect.midX - (clampedX + cardSize.width * 0.5), -(cardSize.width * 0.36)), cardSize.width * 0.36)
@@ -246,7 +282,16 @@ public struct CurioOnboardingResolvedPlacement: Equatable, Sendable {
                     cardOrigin: CGPoint(x: clampedX, y: clampedY),
                     pointerEdge: .bottom,
                     caretOffset: caret,
-                    targetRect: rect
+                    targetRect: rect,
+                    showsPointerCaret: true
+                )
+            } else {
+                return CurioOnboardingResolvedPlacement(
+                    cardOrigin: CGPoint(x: maxX, y: maxY),
+                    pointerEdge: .top,
+                    caretOffset: 0,
+                    targetRect: rect,
+                    showsPointerCaret: false
                 )
             }
         }
@@ -278,7 +323,8 @@ public struct CurioOnboardingResolvedPlacement: Equatable, Sendable {
             cardOrigin: origin,
             pointerEdge: pointer,
             caretOffset: 0,
-            targetRect: nil
+            targetRect: nil,
+            showsPointerCaret: false
         )
     }
 
@@ -322,61 +368,120 @@ public struct CurioOnboardingSpotlightHaloView: View {
     public let rect: CGRect
     public let shape: CurioTutorialHighlightShape
 
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var pulse: Bool = false
-
     public init(rect: CGRect, shape: CurioTutorialHighlightShape) {
         self.rect = rect
         self.shape = shape
     }
 
     public var body: some View {
-        let padded = rect.insetBy(dx: -4, dy: -4)
-        let outerPadded = rect.insetBy(dx: -8, dy: -8)
-
-        ZStack {
-            haloOutline(lineWidth: 2.8, extraRadius: 6)
-                .frame(width: max(16, outerPadded.width), height: max(16, outerPadded.height))
-                .opacity(reduceMotion ? 0.24 : (pulse ? 0.54 : 0.14))
-                .blur(radius: reduceMotion ? 2 : (pulse ? 4.5 : 1.5))
-
-            haloOutline(lineWidth: 2.3, extraRadius: 3)
-                .frame(width: max(12, padded.width), height: max(12, padded.height))
-        }
-        .shadow(
-            color: Color(hex: "#0A84FF").opacity(
-                colorScheme == .dark
-                    ? (pulse ? 0.65 : 0.36)
-                    : (pulse ? 0.44 : 0.22)
-            ),
-            radius: pulse ? 14 : 8,
-            x: 0,
-            y: 2
+        CurioTutorialPulsingGlowOverlayView(
+            shape: shape,
+            lineWidth: 2.35,
+            insetPadding: 3
         )
-        .position(x: padded.midX, y: padded.midY)
+        .frame(width: max(14, rect.width), height: max(14, rect.height))
+        .position(x: rect.midX, y: rect.midY)
         .allowsHitTesting(false)
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 1.05).repeatForever(autoreverses: true)) {
-                pulse = true
+    }
+}
+
+// MARK: - Shared Translucent Liquid Glass Tutorial Card Chrome + Feathered Dark/Blurry Perimeter
+
+private struct CurioTutorialLiquidGlassCardChrome: ViewModifier {
+    let cornerRadius: CGFloat
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    func body(content: Content) -> some View {
+        let cardShape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+
+        let glassLayered = Group {
+            if reduceTransparency {
+                content
+                    .background(
+                        cardShape.fill(
+                            colorScheme == .dark
+                                ? Color(red: 0.10, green: 0.12, blue: 0.18).opacity(0.95)
+                                : Color(red: 0.96, green: 0.97, blue: 1.0).opacity(0.96)
+                        )
+                    )
+            } else if #available(iOS 26.0, macOS 26.0, *) {
+                content
+                    .background(
+                        cardShape.fill(
+                            colorScheme == .dark
+                                ? Color(red: 0.06, green: 0.09, blue: 0.16).opacity(0.38)
+                                : Color.white.opacity(0.46)
+                        )
+                    )
+                    .glassEffect(.regular.tint(Color.blue.opacity(0.11)), in: cardShape)
+            } else {
+                content
+                    .background(.ultraThinMaterial, in: cardShape)
+                    .background(
+                        cardShape.fill(
+                            colorScheme == .dark
+                                ? Color(red: 0.06, green: 0.09, blue: 0.16).opacity(0.42)
+                                : Color.white.opacity(0.50)
+                        )
+                    )
             }
         }
-    }
 
-    @ViewBuilder
-    private func haloOutline(lineWidth: CGFloat, extraRadius: CGFloat) -> some View {
-        switch shape {
-        case .circle:
-            Circle()
-                .strokeBorder(CurioTutorialGradientPalette.outlineGradient, lineWidth: lineWidth)
-        case .capsule:
-            Capsule(style: .continuous)
-                .strokeBorder(CurioTutorialGradientPalette.outlineGradient, lineWidth: lineWidth)
-        case .roundedRect(let radius):
-            RoundedRectangle(cornerRadius: radius + extraRadius, style: .continuous)
-                .strokeBorder(CurioTutorialGradientPalette.outlineGradient, lineWidth: lineWidth)
-        }
+        glassLayered
+            .overlay(
+                cardShape
+                    .strokeBorder(CurioTutorialGradientPalette.outlineGradient, lineWidth: 1.35)
+            )
+            .overlay(
+                cardShape
+                    .inset(by: 0.8)
+                    .strokeBorder(
+                        Color.white.opacity(colorScheme == .dark ? 0.18 : 0.42),
+                        lineWidth: 0.65
+                    )
+            )
+            .background {
+                // Localized darker & softly blurred feathered halo immediately around the card
+                ZStack {
+                    if !reduceTransparency {
+                        RoundedRectangle(cornerRadius: cornerRadius + 22, style: .continuous)
+                            .fill(.ultraThinMaterial)
+                            .padding(-24)
+                            .mask {
+                                RoundedRectangle(cornerRadius: cornerRadius + 14, style: .continuous)
+                                    .fill(Color.black)
+                                    .padding(-8)
+                                    .blur(radius: 13)
+                            }
+                            .opacity(0.68)
+                    }
+
+                    RoundedRectangle(cornerRadius: cornerRadius + 18, style: .continuous)
+                        .fill(Color.black.opacity(colorScheme == .dark ? 0.62 : 0.34))
+                        .padding(-18)
+                        .blur(radius: 18)
+
+                    RoundedRectangle(cornerRadius: cornerRadius + 8, style: .continuous)
+                        .fill(Color.black.opacity(colorScheme == .dark ? 0.38 : 0.18))
+                        .padding(-7)
+                        .blur(radius: 8)
+                }
+                .allowsHitTesting(false)
+            }
+            .shadow(
+                color: .black.opacity(colorScheme == .dark ? 0.50 : 0.22),
+                radius: 20,
+                x: 0,
+                y: 8
+            )
+    }
+}
+
+private extension View {
+    func curioTutorialLiquidGlassCard(cornerRadius: CGFloat = 18) -> some View {
+        modifier(CurioTutorialLiquidGlassCardChrome(cornerRadius: cornerRadius))
     }
 }
 
@@ -434,21 +539,21 @@ public struct CurioFirstOpenWelcomeCardView: View {
             )
 
             Text(CurioOnboardingWelcomeCopy.headline)
-                .font(formFactor == .phoneCompact ? .title3.weight(.bold) : .title2.weight(.bold))
+                .font(formFactor == .phoneCompact ? .title2.weight(.bold) : .title.weight(.bold))
                 .foregroundStyle(.primary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityFocused($isHeadlineFocused)
 
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: 10) {
                 ForEach(Array(CurioOnboardingWelcomeCopy.bullets.enumerated()), id: \.offset) { idx, line in
                     HStack(alignment: .center, spacing: 10) {
                         Image(systemName: Self.bulletIcons[idx % Self.bulletIcons.count])
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(Color.blue)
-                            .frame(width: 20)
+                            .frame(width: 22)
                         Text(line)
-                            .font(.subheadline.weight(.medium))
+                            .font(formFactor == .macDesktop ? .system(size: 14.5, weight: .medium) : .body.weight(.medium))
                             .foregroundStyle(.primary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -460,13 +565,13 @@ public struct CurioFirstOpenWelcomeCardView: View {
                 Button(action: onStartTour) {
                     HStack(spacing: 6) {
                         Image(systemName: "sparkles")
-                            .font(.footnote.weight(.bold))
+                            .font(.subheadline.weight(.bold))
                         Text(CurioOnboardingWelcomeCopy.primaryCTA)
-                            .font(.subheadline.weight(.semibold))
+                            .font(.body.weight(.semibold))
                     }
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
-                    .frame(height: formFactor == .macDesktop ? 36 : 42)
+                    .frame(height: formFactor == .macDesktop ? 40 : 46)
                     .background(Color.blue, in: Capsule(style: .continuous))
                     .contentShape(Capsule(style: .continuous))
                 }
@@ -475,11 +580,11 @@ public struct CurioFirstOpenWelcomeCardView: View {
 
                 Button(action: onExploreWorkspace) {
                     Text(CurioOnboardingWelcomeCopy.secondaryCTA)
-                        .font(.footnote.weight(.semibold))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity)
-                        .frame(height: formFactor == .macDesktop ? 30 : 36)
-                        .background(Color.primary.opacity(0.06), in: Capsule(style: .continuous))
+                        .frame(height: formFactor == .macDesktop ? 34 : 40)
+                        .background(Color.primary.opacity(0.08), in: Capsule(style: .continuous))
                         .contentShape(Capsule(style: .continuous))
                 }
                 .buttonStyle(.plain)
@@ -487,16 +592,8 @@ public struct CurioFirstOpenWelcomeCardView: View {
             }
         }
         .padding(formFactor == .phoneCompact ? 18 : 22)
-        .frame(maxWidth: formFactor == .phoneCompact ? 390 : 430)
-        .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(.regularMaterial)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.18 : 0.10), lineWidth: 0.9)
-        )
-        .shadow(color: .black.opacity(colorScheme == .dark ? 0.45 : 0.18), radius: 24, x: 0, y: 10)
+        .frame(maxWidth: formFactor == .phoneCompact ? 380 : 420)
+        .curioTutorialLiquidGlassCard(cornerRadius: 22)
         .onAppear {
             DispatchQueue.main.asyncAfter(deadline: .now() + (reduceMotion ? 0.05 : 0.18)) {
                 isHeadlineFocused = true
@@ -505,14 +602,19 @@ public struct CurioFirstOpenWelcomeCardView: View {
     }
 }
 
-// MARK: - Non-Blocking Liquid Glass Step Callout Card (Workspace Level)
+// MARK: - Non-Blocking Compact Liquid Glass Step Callout Card (Workspace Level)
 
 public struct CurioOnboardingStepCalloutCardView: View {
+    public static let compactWideCardWidth: CGFloat = 324
+    public static let compactPhoneMaxWidth: CGFloat = 356
+    public static let estimatedCardHeight: CGFloat = 132
+
     public let coordinator: OnboardingTourCoordinator
     public let step: CurioTutorialStep
     public let formFactor: CurioOnboardingFormFactor
     public let pointerEdge: CurioTutorialPointerEdge
     public let caretOffset: CGFloat
+    public let showsPointerCaret: Bool
     public let liveActionOverride: String?
     public let checklistItems: [CurioTutorialChecklistPillItem]
     public let onPrevious: () -> Void
@@ -529,6 +631,7 @@ public struct CurioOnboardingStepCalloutCardView: View {
         formFactor: CurioOnboardingFormFactor,
         pointerEdge: CurioTutorialPointerEdge,
         caretOffset: CGFloat = 0,
+        showsPointerCaret: Bool = false,
         liveActionOverride: String? = nil,
         checklistItems: [CurioTutorialChecklistPillItem] = [],
         onPrevious: @escaping () -> Void,
@@ -541,6 +644,7 @@ public struct CurioOnboardingStepCalloutCardView: View {
         self.formFactor = formFactor
         self.pointerEdge = pointerEdge
         self.caretOffset = caretOffset
+        self.showsPointerCaret = showsPointerCaret
         self.liveActionOverride = liveActionOverride
         self.checklistItems = checklistItems
         self.onPrevious = onPrevious
@@ -576,7 +680,7 @@ public struct CurioOnboardingStepCalloutCardView: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            if pointerEdge == .top {
+            if showsPointerCaret && pointerEdge == .top {
                 CurioOnboardingPointerCaret(edge: .top)
                     .fill(CurioTutorialGradientPalette.accentDotGradient)
                     .frame(width: 16, height: 8)
@@ -584,7 +688,7 @@ public struct CurioOnboardingStepCalloutCardView: View {
             }
 
             HStack(spacing: 0) {
-                if pointerEdge == .leading {
+                if showsPointerCaret && pointerEdge == .leading {
                     CurioOnboardingPointerCaret(edge: .leading)
                         .fill(CurioTutorialGradientPalette.accentDotGradient)
                         .frame(width: 8, height: 16)
@@ -593,7 +697,7 @@ public struct CurioOnboardingStepCalloutCardView: View {
 
                 cardInnerBody
 
-                if pointerEdge == .trailing {
+                if showsPointerCaret && pointerEdge == .trailing {
                     CurioOnboardingPointerCaret(edge: .trailing)
                         .fill(CurioTutorialGradientPalette.accentDotGradient)
                         .frame(width: 8, height: 16)
@@ -601,7 +705,7 @@ public struct CurioOnboardingStepCalloutCardView: View {
                 }
             }
 
-            if pointerEdge == .bottom {
+            if showsPointerCaret && pointerEdge == .bottom {
                 CurioOnboardingPointerCaret(edge: .bottom)
                     .fill(CurioTutorialGradientPalette.accentDotGradient)
                     .frame(width: 16, height: 8)
@@ -619,39 +723,33 @@ public struct CurioOnboardingStepCalloutCardView: View {
     private var cardInnerBody: some View {
         let canAdvance = coordinator.canManuallyAdvance
         let isHandsOn = (step.interactionMode == .handsOnRequired)
+        let accentTint: Color = (isHandsOn && !canAdvance) ? Color(hex: "#0A84FF") : Color(hex: "#34C759")
 
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 6) {
+        return VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 8) {
                 Text("Step \(step.stepNumber) of \(totalSteps)")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color.blue)
+                    .font(.system(size: formFactor == .macDesktop ? 13 : 14, weight: .bold))
+                    .foregroundStyle(Color(hex: colorScheme == .dark ? "#64D2FF" : "#007AFF"))
                     .monospacedDigit()
                     .contentTransition(.numericText())
 
-                Text("·")
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
-
-                Text(step.destination.focusTargetLabel)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                if let shortcut = step.macShortcutBadge, formFactor == .macDesktop {
+                    Text(shortcut)
+                        .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 6.5)
+                        .padding(.vertical, 2)
+                        .background(Color.primary.opacity(0.09), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                }
 
                 Spacer(minLength: 4)
 
-                if !isLastStep {
-                    Button("End Tour", action: onSkip)
-                        .buttonStyle(.plain)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                }
-
                 Button(action: onSkip) {
                     Image(systemName: "xmark")
-                        .font(.system(size: 10.5, weight: .bold))
+                        .font(.system(size: 11.5, weight: .bold))
                         .foregroundStyle(.secondary)
-                        .frame(width: 24, height: 24)
-                        .background(Color.primary.opacity(0.07), in: Circle())
+                        .frame(width: 25, height: 25)
+                        .background(Color.primary.opacity(0.10), in: Circle())
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
@@ -659,110 +757,71 @@ public struct CurioOnboardingStepCalloutCardView: View {
                 .accessibilityLabel("Close Tutorial")
             }
 
-            VStack(alignment: .leading, spacing: 7) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(step.title)
-                        .font(formFactor == .macDesktop ? .system(size: 16, weight: .semibold) : .headline)
-                        .foregroundStyle(.primary)
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityFocused($focusedStepID, equals: step.id)
-
-                    if let shortcut = step.macShortcutBadge, formFactor == .macDesktop {
-                        Text(shortcut)
-                            .font(.system(size: 11, weight: .semibold, design: .rounded))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-                    }
-                }
-
-                HStack(alignment: .top, spacing: 5) {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundStyle(Color.blue)
-                        .padding(.top, 2)
-                    Text(step.problemSolvedWhy)
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                if !checklistItems.isEmpty {
-                    HStack(spacing: 6) {
-                        ForEach(checklistItems) { item in
-                            HStack(spacing: 4) {
-                                Image(systemName: item.isDone ? "checkmark.circle.fill" : (item.isCurrent ? "circle.inset.filled" : "circle"))
-                                    .font(.system(size: 10, weight: .bold))
-                                Text(item.title)
-                                    .font(.system(size: 11, weight: .semibold))
-                            }
-                            .foregroundStyle(item.isDone ? Color.green : (item.isCurrent ? Color.blue : Color.secondary))
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 3.5)
-                            .background(
-                                (item.isDone ? Color.green : (item.isCurrent ? Color.blue : Color.primary))
-                                    .opacity(item.isDone || item.isCurrent ? 0.13 : 0.06),
-                                in: Capsule()
-                            )
+            if !checklistItems.isEmpty {
+                HStack(spacing: 5) {
+                    ForEach(checklistItems) { item in
+                        HStack(spacing: 4) {
+                            Image(systemName: item.isDone ? "checkmark.circle.fill" : (item.isCurrent ? "circle.inset.filled" : "circle"))
+                                .font(.system(size: 11, weight: .bold))
+                            Text(item.title)
+                                .font(.system(size: 12, weight: .semibold))
                         }
-                    }
-                } else {
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(step.bullets, id: \.self) { bullet in
-                            HStack(alignment: .firstTextBaseline, spacing: 7) {
-                                Circle()
-                                    .fill(Color.blue.opacity(0.85))
-                                    .frame(width: 4.5, height: 4.5)
-                                    .padding(.top, 5)
-                                Text(bullet)
-                                    .font(formFactor == .macDesktop ? .system(size: 12.5, weight: .medium) : .footnote.weight(.medium))
-                                    .foregroundStyle(.primary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
+                        .foregroundStyle(item.isDone ? Color.green : (item.isCurrent ? Color(hex: colorScheme == .dark ? "#64D2FF" : "#007AFF") : Color.secondary))
+                        .padding(.horizontal, 7.5)
+                        .padding(.vertical, 3.5)
+                        .background(
+                            (item.isDone ? Color.green : (item.isCurrent ? Color.blue : Color.primary))
+                                .opacity(item.isDone || item.isCurrent ? 0.16 : 0.08),
+                            in: Capsule()
+                        )
                     }
                 }
             }
-            .id(step.id)
 
-            HStack(alignment: .top, spacing: 7) {
+            HStack(alignment: .top, spacing: 9) {
                 Image(systemName: (isHandsOn && !canAdvance) ? "hand.point.up.left.fill" : "checkmark.circle.fill")
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle((isHandsOn && !canAdvance) ? Color.blue : Color.green)
-                    .padding(.top, 1.5)
+                    .font(.system(size: formFactor == .macDesktop ? 15 : 16, weight: .semibold))
+                    .foregroundStyle(accentTint)
+                    .padding(.top, 2)
 
                 Text(actionPromptText)
-                    .font(.caption.weight(.semibold))
+                    .font(
+                        formFactor == .macDesktop
+                            ? .system(size: 15, weight: .semibold)
+                            : .system(size: 16.5, weight: .semibold)
+                    )
                     .foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityFocused($focusedStepID, equals: step.id)
 
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
+            .id(step.id)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
             .background(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(((isHandsOn && !canAdvance) ? Color.blue : Color.green).opacity(colorScheme == .dark ? 0.17 : 0.10))
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(accentTint.opacity(colorScheme == .dark ? 0.24 : 0.14))
             )
-
-            Divider()
-                .opacity(0.45)
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(accentTint.opacity(colorScheme == .dark ? 0.40 : 0.24), lineWidth: 0.85)
+            )
 
             HStack(spacing: 8) {
                 if step.stepNumber > 1 {
                     Button(action: onPrevious) {
                         Text("Back")
-                            .font(.caption.weight(.semibold))
+                            .font(.system(size: formFactor == .macDesktop ? 13 : 14, weight: .semibold))
                             .foregroundStyle(.primary)
-                            .padding(.horizontal, 11)
-                            .frame(height: formFactor == .macDesktop ? 27 : 32)
-                            .background(Color.primary.opacity(0.08), in: Capsule(style: .continuous))
+                            .padding(.horizontal, 12)
+                            .frame(height: formFactor == .macDesktop ? 29 : 34)
+                            .background(Color.primary.opacity(0.10), in: Capsule(style: .continuous))
                     }
                     .buttonStyle(.plain)
                 } else {
                     Color.clear
-                        .frame(width: 48, height: formFactor == .macDesktop ? 27 : 32)
+                        .frame(width: 44, height: formFactor == .macDesktop ? 29 : 34)
                 }
 
                 Spacer(minLength: 2)
@@ -776,8 +835,8 @@ public struct CurioOnboardingStepCalloutCardView: View {
                                 isActive
                                     ? AnyShapeStyle(CurioTutorialGradientPalette.accentDotGradient)
                                     : (isSatisfied
-                                        ? AnyShapeStyle(Color.blue.opacity(0.55))
-                                        : AnyShapeStyle(Color.primary.opacity(0.18)))
+                                        ? AnyShapeStyle(Color.blue.opacity(0.60))
+                                        : AnyShapeStyle(Color.primary.opacity(0.20)))
                             )
                             .frame(width: isActive ? 15 : 5.5, height: 5.5)
                     }
@@ -788,11 +847,11 @@ public struct CurioOnboardingStepCalloutCardView: View {
 
                 if canAdvance {
                     Button(action: onNextOrDone) {
-                        Text(isLastStep ? "Finish Tutorial" : "Next")
-                            .font(.caption.weight(.semibold))
+                        Text(isLastStep ? "Finish" : "Next")
+                            .font(.system(size: formFactor == .macDesktop ? 13 : 14, weight: .semibold))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 14)
-                            .frame(height: formFactor == .macDesktop ? 28 : 34)
+                            .frame(height: formFactor == .macDesktop ? 30 : 34)
                             .background(Color.blue, in: Capsule(style: .continuous))
                             .contentShape(Capsule(style: .continuous))
                     }
@@ -800,31 +859,23 @@ public struct CurioOnboardingStepCalloutCardView: View {
                     .keyboardShortcut(.defaultAction)
                 } else {
                     Button(action: onBypassHandsOn) {
-                        Text("Skip step")
-                            .font(.caption.weight(.semibold))
+                        Text("Skip")
+                            .font(.system(size: formFactor == .macDesktop ? 12.5 : 13.5, weight: .semibold))
                             .foregroundStyle(.secondary)
-                            .padding(.horizontal, 10)
-                            .frame(height: formFactor == .macDesktop ? 27 : 32)
-                            .background(Color.primary.opacity(0.07), in: Capsule(style: .continuous))
+                            .padding(.horizontal, 11)
+                            .frame(height: formFactor == .macDesktop ? 29 : 34)
+                            .background(Color.primary.opacity(0.09), in: Capsule(style: .continuous))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Skip hands-on trigger and continue to next step")
                 }
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 13)
-        .frame(width: formFactor == .phoneCompact ? nil : 374)
-        .frame(maxWidth: formFactor == .phoneCompact ? 410 : 374)
-        .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(.regularMaterial)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.18 : 0.11), lineWidth: 0.9)
-        )
-        .shadow(color: .black.opacity(colorScheme == .dark ? 0.42 : 0.16), radius: 18, x: 0, y: 6)
+        .padding(.horizontal, 13)
+        .padding(.vertical, 11)
+        .frame(width: formFactor == .phoneCompact ? nil : Self.compactWideCardWidth)
+        .frame(maxWidth: formFactor == .phoneCompact ? Self.compactPhoneMaxWidth : Self.compactWideCardWidth)
+        .curioTutorialLiquidGlassCard(cornerRadius: 18)
     }
 }
 
@@ -896,14 +947,14 @@ public struct CurioTutorialModalSheetGuideOverlay: View {
                                 .frame(height: topBarClearance)
                                 .allowsHitTesting(false)
                             bannerCard(step: step)
-                                .padding(.horizontal, 14)
+                                .padding(.horizontal, 16)
                             Spacer(minLength: 0)
                                 .allowsHitTesting(false)
                         } else {
                             Spacer(minLength: 0)
                                 .allowsHitTesting(false)
                             bannerCard(step: step)
-                                .padding(.horizontal, 14)
+                                .padding(.horizontal, 16)
                                 .padding(.bottom, bottomClearance)
                         }
                     }
@@ -914,15 +965,20 @@ public struct CurioTutorialModalSheetGuideOverlay: View {
     }
 
     private func bannerCard(step: OnboardingTourCoordinator.Step) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(Color.blue)
+        #if os(macOS)
+        let instructionFont: Font = .system(size: 15, weight: .semibold)
+        let stepFont: Font = .system(size: 13, weight: .bold)
+        #else
+        let instructionFont: Font = .system(size: 16, weight: .semibold)
+        let stepFont: Font = .system(size: 13.5, weight: .bold)
+        #endif
+        let accentTint = Color(hex: "#0A84FF")
 
-                Text("Step \(step.stepNumber) of \(OnboardingTourCoordinator.Step.allCases.count) · \(title)")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color.blue)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Text("Step \(step.stepNumber) of \(OnboardingTourCoordinator.Step.allCases.count)")
+                    .font(stepFont)
+                    .foregroundStyle(Color(hex: colorScheme == .dark ? "#64D2FF" : "#007AFF"))
                     .lineLimit(1)
 
                 Spacer(minLength: 4)
@@ -930,10 +986,10 @@ public struct CurioTutorialModalSheetGuideOverlay: View {
                 if let primaryActionTitle, let onPrimaryAction {
                     Button(action: onPrimaryAction) {
                         Text(primaryActionTitle)
-                            .font(.caption.weight(.semibold))
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.white)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 4)
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 4.5)
                             .background(Color.blue, in: Capsule())
                     }
                     .buttonStyle(.plain)
@@ -941,10 +997,10 @@ public struct CurioTutorialModalSheetGuideOverlay: View {
 
                 Button(action: onSkipTutorial) {
                     Image(systemName: "xmark")
-                        .font(.system(size: 9.5, weight: .bold))
+                        .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(.secondary)
-                        .frame(width: 20, height: 20)
-                        .background(Color.primary.opacity(0.08), in: Circle())
+                        .frame(width: 24, height: 24)
+                        .background(Color.primary.opacity(0.10), in: Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("End Tutorial")
@@ -955,38 +1011,49 @@ public struct CurioTutorialModalSheetGuideOverlay: View {
                     ForEach(checklistItems) { item in
                         HStack(spacing: 3.5) {
                             Image(systemName: item.isDone ? "checkmark.circle.fill" : (item.isCurrent ? "circle.inset.filled" : "circle"))
-                                .font(.system(size: 9.5, weight: .bold))
+                                .font(.system(size: 10.5, weight: .bold))
                             Text(item.title)
-                                .font(.system(size: 10.5, weight: .semibold))
+                                .font(.system(size: 11.5, weight: .semibold))
                         }
-                        .foregroundStyle(item.isDone ? Color.green : (item.isCurrent ? Color.blue : Color.secondary))
-                        .padding(.horizontal, 6.5)
-                        .padding(.vertical, 2.5)
+                        .foregroundStyle(item.isDone ? Color.green : (item.isCurrent ? Color(hex: colorScheme == .dark ? "#64D2FF" : "#007AFF") : Color.secondary))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
                         .background(
                             (item.isDone ? Color.green : (item.isCurrent ? Color.blue : Color.primary))
-                                .opacity(item.isDone || item.isCurrent ? 0.14 : 0.06),
+                                .opacity(item.isDone || item.isCurrent ? 0.16 : 0.08),
                             in: Capsule()
                         )
                     }
                 }
             }
 
-            Text(instruction)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.primary)
-                .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: "hand.point.up.left.fill")
+                    .font(.system(size: 14.5, weight: .semibold))
+                    .foregroundStyle(accentTint)
+                    .padding(.top, 2)
+
+                Text(instruction)
+                    .font(instructionFont)
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 11)
+            .padding(.vertical, 8.5)
+            .background(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(accentTint.opacity(colorScheme == .dark ? 0.24 : 0.14))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .strokeBorder(accentTint.opacity(colorScheme == .dark ? 0.40 : 0.24), lineWidth: 0.85)
+            )
         }
-        .padding(.horizontal, 13)
+        .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .frame(maxWidth: 460, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(.regularMaterial)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(CurioTutorialGradientPalette.outlineGradient, lineWidth: 1.2)
-        )
-        .shadow(color: .black.opacity(colorScheme == .dark ? 0.45 : 0.18), radius: 14, x: 0, y: 5)
+        .frame(maxWidth: 380, alignment: .leading)
+        .curioTutorialLiquidGlassCard(cornerRadius: 16)
     }
 }

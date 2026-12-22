@@ -96,40 +96,40 @@ extension MobileWorkspaceStore {
         guard isOnboardingTutorialActive, let step = tourCoordinator.activeStep else { return nil }
         switch step {
         case .makeCollection:
-            return "Tap the glowing + button in the top bar to create Sneaker Collection."
+            return "Tap the glowing + button to create Sneaker Collection."
         case .configureFieldsAndSummary:
             let prog = tourCoordinator.schemaProgress
             if !prog.hasConditionDropdown {
-                return "Tap the glowing Fields button (or ⋯ → Fields) to add your Condition dropdown."
+                return "Tap the glowing Fields button to add Condition."
             } else if !prog.hasPhotoField {
-                return "Tap Fields to add your Photo image field."
+                return "Tap the glowing Fields button to add Photo."
             } else {
-                return "Tap Summary (or Fields → Collection Summary) to add a Total Value calculation."
+                return "Tap the glowing Fields button to add Total Value."
             }
         case .addThirdDocument:
-            return "2 sneakers are filled ($630.00 total). Tap the glowing New Document button to add a 3rd pair."
+            return "Tap the glowing compose button to add a 3rd sneaker."
         case .cycleViews:
             if tourCoordinator.isCurrentStepSatisfied {
-                return "Table is grouped by Condition! Try Gallery/Board or tap Next for Charts."
+                return "Table is grouped by Condition! Tap Next to continue."
             }
-            return "Total Value auto-updated to $930.00! Tap the glowing View Switcher and select Table."
+            return "Total Value updated to $930.00! Tap the glowing View Switcher and choose Table."
         case .viewCharts:
             if tourCoordinator.isCurrentStepSatisfied {
                 return "Charts explored! Tap Next to attach a linked note."
             }
-            return "Tap the glowing Charts button in the toolbar to visualize your $930 collection."
+            return "Tap the glowing Charts button in the toolbar."
         case .addLinkedNote:
             if activeCollection?.containerKind.isNoteContainer == true {
-                return "Linked note created! Tap the [[Sneaker]] link in the note (or Next) to return."
+                return "Tap the [[Sneaker]] link in the note (or Next) to jump back."
             }
-            return "Tap the glowing New Linked Note button on this sneaker's detail page."
+            return "Tap the glowing New Linked Note button."
         case .addBarcodeField:
-            return "Tap the glowing Fields button in the toolbar to add a Barcode field."
+            return "Tap the glowing Fields button to add a Barcode field."
         case .generateBarcode:
             if tourCoordinator.isCurrentStepSatisfied {
-                return "Printable barcodes are now live in your sneaker fields and Table! Tap Finish Tutorial."
+                return "Barcodes are live in your fields and Table! Tap Finish."
             }
-            return "Tap Generate Barcode… on the sneaker's new Barcode field."
+            return "Tap the glowing Generate Barcode… button on the sneaker."
         }
     }
 
@@ -485,11 +485,14 @@ extension MobileWorkspaceStore {
             return .code128
         }()
 
+        let docTitle = doc.primaryTitle(fields: fields(for: doc.collectionID))
+
         openBarcodeStudio(
             tab: .generate,
+            title: docTitle,
             payload: defaultCode,
             symbology: resolvedSym,
-            targetLabel: field.name
+            targetLabel: docTitle
         ) { [weak self] nextCode, _ in
             guard let self else { return }
             self.updateDocumentField(doc.id, fieldID: field.id, value: nextCode.isEmpty ? .empty : .text(nextCode))
@@ -782,8 +785,13 @@ private struct MobileOnboardingTutorialCalloutOverlay: View {
                 for: currentTypedStep,
                 in: proxy
             )
-            let cardWidth: CGFloat = isPadRegular ? 374 : min(proxy.size.width - 28, 410)
-            let approxCardSize = CGSize(width: cardWidth, height: 248)
+            let cardWidth: CGFloat = isPadRegular
+                ? CurioOnboardingStepCalloutCardView.compactWideCardWidth
+                : min(proxy.size.width - 32, CurioOnboardingStepCalloutCardView.compactPhoneMaxWidth)
+            let approxCardSize = CGSize(
+                width: cardWidth,
+                height: CurioOnboardingStepCalloutCardView.estimatedCardHeight
+            )
             let placement = CurioOnboardingResolvedPlacement.resolve(
                 containerSize: proxy.size,
                 cardSize: approxCardSize,
@@ -791,7 +799,7 @@ private struct MobileOnboardingTutorialCalloutOverlay: View {
                 destination: currentStep.destination,
                 formFactor: formFactor,
                 topSafeMargin: isPadRegular ? 58 : 54,
-                bottomSafeMargin: isPadRegular ? 22 : 64
+                bottomSafeMargin: isPadRegular ? 22 : 68
             )
 
             ZStack(alignment: .topLeading) {
@@ -805,6 +813,7 @@ private struct MobileOnboardingTutorialCalloutOverlay: View {
                     formFactor: formFactor,
                     pointerEdge: placement.pointerEdge,
                     caretOffset: placement.caretOffset,
+                    showsPointerCaret: placement.showsPointerCaret,
                     liveActionOverride: store.liveWorkspaceTutorialPromptOverride,
                     checklistItems: store.tutorialStep2ChecklistPills,
                     onPrevious: {

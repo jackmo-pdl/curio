@@ -842,7 +842,7 @@ def main() -> None:
     parser.add_argument("--app-id", default=os.environ.get("CURIO_ASC_APP_ID", DEFAULT_APP_ID))
     parser.add_argument("--platform", choices=["ios", "macos", "all"], default="all")
     parser.add_argument("--version-string", default=TARGET_VERSION_STRING)
-    parser.add_argument("--build-number", default="37")
+    parser.add_argument("--build-number", default="38")
     parser.add_argument("--sync-metadata", action="store_true")
     parser.add_argument("--sync-screenshots", action="store_true")
     parser.add_argument("--attach-build", action="store_true")

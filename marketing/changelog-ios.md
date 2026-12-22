@@ -1,7 +1,7 @@
 # Curio for iPhone & iPad — Official Changelog & Release Notes (`v2.9.1`)
 
 > **Product:** Curio for iPhone & iPad (`com.curiodb.app`, Universal `TARGETED_DEVICE_FAMILY: "1,2"` · `https://apps.apple.com/app/curio/id6834726486`)  
-> **Latest Version:** `v2.9.1` (Build `37` — synced with Curio 2.9.1 for Mac)  
+> **Latest Version:** `v2.9.1` (Build `38` — synced with Curio 2.9.1 for Mac)  
 > **Release Date:** `2026-12-22`  
 > **Compatibility:** `iOS 18.0+` & `iPadOS 18.0+` (styled natively in Liquid Glass)  
 > **Pricing:** **Curio Free** (`$0` forever — unlimited collections & notebooks, up to 100 items per collection, all **26 field types** and every feature unlocked) + **Curio Pro** (`$12.99 USD one-time` Universal Purchase `com.curiodb.app.pro.lifetime` — unlocks unlimited items across iPhone, iPad, and Mac with Apple Family Sharing; zero subscriptions)  
@@ -26,9 +26,12 @@ Curio 2.9.1 introduces Notes & Notebooks, a full-screen Barcode Studio with 14 p
 
 ## 2. Complete iOS & iPadOS Version History
 
-### [2.9.1] — 2026-12-22 (Build 37)
+### [2.9.1] — 2026-12-22 (Build 38)
 
-#### Added & Refined (Builds 27–37)
+#### Added & Refined (Builds 27–38)
+- **Liquid Glass Tutorial Cards, Unified Pulsing Glow & Document → Barcode Studio Library Sync (Build 38):**
+  - Upgraded tutorial target highlights on iPhone and iPad to a unified, size-preserving rotating/pulsing soft gradient light and contour outline across all buttons, cards, and input boxes, paired with compact, larger-text translucent Liquid Glass tutorial cards, localized feathered dark/blurry perimeter halos, direct checkmark prompts, and bottom-docked placement so collection items and live Summary totals stay completely unobstructed.
+  - Automatically sync document barcodes into Barcode Studio's `Saved` library titled with each document's primary title, enlarged the document barcode `i` button and redesigned its encoded-data popover (icon-only Copy button + pronounced blue text-only `Open in Barcode Studio` button), and cleaned up Barcode Studio previews so only the barcode type appears beneath the image and encoded data lives solely in `Content`.
 - **Hands-On Real-UI Sneaker Collection Interactive Tutorial & Grouped Table Views (Build 37):**
   - Replaced mock tutorial stage cards on iPhone and iPad with a 100% real-UI interactive **Sneaker Collection** tour (`SneakerTutorialWorkspaceSeeder`) featuring pulsing glowing button highlights and modal-sheet guide banners—walking through pre-filled `Model Name` / `Designer` / `Cost` fields, `Condition` single-select + `Photo` + `Total Value` summary setup, live `$630 → $930` summary updates on a 3rd sneaker, **`Condition`-grouped Table** sections and live **Charts**, two-way `[[Document]]` **New Linked Note** creation, and printable `Code 128` shoebox barcode generation rendered in both item details and Table rows.
   - Added Single-Select `Group By` sections and scannable mini barcode cells in Table view on iPhone and iPad, plus one-tap **`Generate Barcode…`** buttons on empty barcode fields and **`Collection Summary Totals…`** shortcuts inside Fields.

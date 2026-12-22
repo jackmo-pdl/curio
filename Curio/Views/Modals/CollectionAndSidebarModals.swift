@@ -103,7 +103,7 @@ public struct NewCollectionSheet: View {
             store: store,
             step: .makeCollection,
             title: "Create Sneaker Collection",
-            instruction: "\"Sneaker Collection\" is pre-filled with Model Name, Designer, and Cost — click the glowing → button in the top-right to create it."
+            instruction: "Click the glowing ✓ check button in the top-right."
         )
     }
 
@@ -588,23 +588,24 @@ public struct NewCollectionSheet: View {
                             ]
                         )
 
+                        let isTutorialMakeCol = editingCollection == nil && store.isTutorialStepActive(.makeCollection)
                         Button {
                             commitCollectionForm(openFieldsAfter: isCustomNew)
                         } label: {
-                            CurioMacToolbarIcon(isCustomNew ? "arrow.forward" : "checkmark")
+                            CurioMacToolbarIcon((isCustomNew && !isTutorialMakeCol) ? "arrow.forward" : "checkmark")
                                 .frame(width: 24, height: 24)
                         }
                         .curioGlassButton(prominent: true, shape: .circle)
                         .curioTutorialTarget(
-                            editingCollection == nil && store.isTutorialStepActive(.makeCollection),
+                            isTutorialMakeCol,
                             step: .makeCollection,
                             id: "macNewCollectionConfirmButton",
                             shape: .circle,
                             priority: 50,
-                            insetPadding: 2
+                            insetPadding: 2.5
                         )
-                        .help(isCustomNew ? "Create & Customize Fields" : "Save")
-                        .accessibilityLabel(isCustomNew ? "Next" : "Save")
+                        .help(isTutorialMakeCol ? "Create Collection" : (isCustomNew ? "Create & Customize Fields" : "Save"))
+                        .accessibilityLabel(isTutorialMakeCol ? "Create" : (isCustomNew ? "Next" : "Save"))
                         .keyboardShortcut(.defaultAction)
                     }
                 }
@@ -1062,20 +1063,20 @@ public struct FieldsManagerSheet: View {
     private var fieldsSheetTutorialInstruction: String {
         if store.isTutorialStepActive(.addBarcodeField) {
             if editingFieldDraft != nil {
-                return "\"Barcode\" (Code 128 · visible in Table) is ready — click Save (✓) in the top-right."
+                return "Click the glowing ✓ check button in the top-right."
             }
-            return "Click the glowing Barcode / QR Code row to add inventory labels to Sneaker Collection."
+            return "Click the glowing Barcode / QR Code row."
         }
         let prog = store.tourCoordinator.schemaProgress
-        if let draft = editingFieldDraft {
-            return "\"\(draft.name)\" is pre-configured — click Save (✓) in the top-right."
+        if editingFieldDraft != nil {
+            return "Click the glowing ✓ check button in the top-right."
         }
         if !prog.hasConditionDropdown {
-            return "1 of 3: Click Single-Select under All Fields to add your \"Condition\" dropdown."
+            return "Click the glowing Single-Select row to add Condition."
         } else if !prog.hasPhotoField {
-            return "2 of 3: Click Image under All Fields to add a \"Photo\" field."
+            return "Click the glowing Image row to add Photo."
         } else {
-            return "3 of 3: Click Collection Summary Totals below to sum Cost across your sneakers."
+            return "Click the glowing Collection Summary Totals card."
         }
     }
 
@@ -1448,7 +1449,6 @@ public struct FieldsManagerSheet: View {
         .frame(maxWidth: .infinity, minHeight: CurioFormMetrics.rowMinHeight, alignment: .leading)
         .padding(.leading, CurioFormMetrics.rowLeadingPadding)
         .padding(.trailing, CurioFormMetrics.rowTrailingPadding)
-        .background(isTutorialTarget ? Color.blue.opacity(0.08) : Color.clear)
         .curioTutorialTarget(
             isTutorialTarget,
             step: targetStep,

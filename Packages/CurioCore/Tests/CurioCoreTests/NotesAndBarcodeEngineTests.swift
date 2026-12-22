@@ -517,15 +517,18 @@ struct NotesAndBarcodeEngineTests {
             #expect(hydratedDoc.values[notesField.id]?.stringValue.contains("Cage + XLR top handle included") == true)
         }
 
-        // Reopen store to verify atomic JSON persistence and deletion
+        // Reopen store to verify atomic JSON persistence, document-barcode Studio sync with document title, and deletion
         let reopened = try CurioVaultSessionStore(storageRootURL: tempDir, secretStore: secrets)
         defer { reopened.close() }
         let loaded = reopened.loadSavedBarcodes()
-        #expect(loaded.count == 2)
+        #expect(loaded.count == 3)
         let audited = try #require(loaded.first(where: { $0.payload == "SHELF-A1-0042" }))
         #expect(audited.title == "Warehouse Shelf A1 (Audited)")
+        let linkedDocBarcode = try #require(loaded.first(where: { $0.payload == "FX3-ASSET-9001" }))
+        #expect(linkedDocBarcode.title == "Sony FX3")
+        #expect(linkedDocBarcode.linkedDocumentID != nil)
         try reopened.deleteSavedBarcode(id: audited.id)
-        #expect(reopened.loadSavedBarcodes().count == 1)
+        #expect(reopened.loadSavedBarcodes().count == 2)
     }
 
     @Test("CurioPrivacyPolicy persists Face ID / Touch ID App Lock preference and BiometricGate exposes clean labels")

@@ -1972,8 +1972,14 @@ struct MobileNewCollectionSheet: View {
                             saveCollection()
                         } label: {
                             CurioAppleToolbarIcon("checkmark")
-                                .padding(highlightCreate ? 5 : 0)
-                                .curioTutorialGradientOutline(highlightCreate, shape: .circle, lineWidth: 1.95)
+                                .curioTutorialTarget(
+                                    highlightCreate,
+                                    step: .makeCollection,
+                                    id: "mobileNewCollectionCheckBtn",
+                                    shape: .circle,
+                                    priority: 50,
+                                    insetPadding: 5.5
+                                )
                         }
                         .accessibilityLabel(editingCollection != nil ? "Save" : "Create")
                     }
@@ -1984,7 +1990,7 @@ struct MobileNewCollectionSheet: View {
             store: store,
             step: .makeCollection,
             title: "Create Sneaker Collection",
-            instruction: "\"Sneaker Collection\" is pre-filled with Model Name, Designer, and Cost — tap Create (✓) in the top-right!"
+            instruction: "Tap the glowing ✓ check button in the top-right."
         )
     }
 

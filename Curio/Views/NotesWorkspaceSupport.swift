@@ -16,6 +16,7 @@ public struct MacBarcodeStudioRequest: Identifiable {
 
     public let id = UUID()
     public var initialTab: Tab
+    public var initialTitle: String
     public var initialPayload: String
     public var initialSymbology: BarcodeSymbologyKind
     public var targetLabel: String?
@@ -23,12 +24,14 @@ public struct MacBarcodeStudioRequest: Identifiable {
 
     public init(
         initialTab: Tab = .scan,
+        initialTitle: String = "",
         initialPayload: String = "",
         initialSymbology: BarcodeSymbologyKind = .auto,
         targetLabel: String? = nil,
         onApplyPayload: ((String, BarcodeSymbologyKind) -> Void)? = nil
     ) {
         self.initialTab = initialTab
+        self.initialTitle = initialTitle
         self.initialPayload = initialPayload
         self.initialSymbology = initialSymbology
         self.targetLabel = targetLabel
@@ -157,6 +160,7 @@ extension WorkspaceStore {
 
     public func openBarcodeStudio(
         tab: MacBarcodeStudioRequest.Tab = .scan,
+        title: String = "",
         payload: String = "",
         symbology: BarcodeSymbologyKind = .auto,
         targetLabel: String? = nil,
@@ -164,6 +168,7 @@ extension WorkspaceStore {
     ) {
         barcodeStudioRequest = MacBarcodeStudioRequest(
             initialTab: tab,
+            initialTitle: title,
             initialPayload: payload,
             initialSymbology: symbology,
             targetLabel: targetLabel,

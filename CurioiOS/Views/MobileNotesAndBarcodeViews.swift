@@ -220,6 +220,7 @@ public struct MobileBarcodeStudioRequest: Identifiable {
 
     public let id = UUID()
     public var initialTab: Tab
+    public var initialTitle: String
     public var initialPayload: String
     public var initialSymbology: BarcodeSymbologyKind
     public var targetLabel: String?
@@ -228,6 +229,7 @@ public struct MobileBarcodeStudioRequest: Identifiable {
 
     public init(
         initialTab: Tab = .scan,
+        initialTitle: String = "",
         initialPayload: String = "",
         initialSymbology: BarcodeSymbologyKind = .auto,
         targetLabel: String? = nil,
@@ -235,6 +237,7 @@ public struct MobileBarcodeStudioRequest: Identifiable {
         onApplyPayload: ((String, BarcodeSymbologyKind) -> Void)? = nil
     ) {
         self.initialTab = initialTab
+        self.initialTitle = initialTitle
         self.initialPayload = initialPayload
         self.initialSymbology = initialSymbology
         self.targetLabel = targetLabel
@@ -364,6 +367,7 @@ extension MobileWorkspaceStore {
 
     public func openBarcodeStudio(
         tab: MobileBarcodeStudioRequest.Tab = .scan,
+        title: String = "",
         payload: String = "",
         symbology: BarcodeSymbologyKind = .auto,
         targetLabel: String? = nil,
@@ -372,6 +376,7 @@ extension MobileWorkspaceStore {
     ) {
         barcodeStudioRequest = MobileBarcodeStudioRequest(
             initialTab: tab,
+            initialTitle: title,
             initialPayload: payload,
             initialSymbology: symbology,
             targetLabel: targetLabel,
@@ -431,8 +436,14 @@ struct MobileSidebarPlusCreateMenu: View {
         } label: {
             let highlightCreate = store.isTutorialStepActive(.makeCollection) && !store.hasActiveTutorialGuidedModalSheet
             CurioAppleToolbarIcon("plus")
-                .padding(highlightCreate ? 5 : 0)
-                .curioTutorialGradientOutline(highlightCreate, shape: .circle, lineWidth: 1.95)
+                .curioTutorialTarget(
+                    highlightCreate,
+                    step: .makeCollection,
+                    id: "mobileTopBarPlusCreateBtn",
+                    shape: .circle,
+                    priority: 40,
+                    insetPadding: 5.5
+                )
         }
         .accessibilityLabel("Create New")
         .sheet(isPresented: $showCollectionDestinationSheet) {

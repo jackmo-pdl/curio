@@ -188,6 +188,8 @@ public struct MacBarcodeStudioSheet: View {
                     ? BarcodeEngine.inferSymbology(for: request.initialPayload)
                     : request.initialSymbology)
         )
+        self._generatorTitle = State(initialValue: request.initialTitle)
+        self._editorTitle = State(initialValue: request.initialTitle)
         self._generatorPayload = State(initialValue: request.initialPayload.isEmpty ? "https://curiodb.app" : request.initialPayload)
         self._generatorSymbology = State(initialValue: request.initialSymbology)
     }
@@ -317,7 +319,7 @@ public struct MacBarcodeStudioSheet: View {
             store: store,
             step: .generateBarcode,
             title: "Printable Shoebox Barcode",
-            instruction: "Your scannable Code 128 label is ready to print or share — click Use Barcode below to save it to your sneaker and table."
+            instruction: "Click the glowing Use Barcode button below."
         )
     }
 
@@ -658,16 +660,15 @@ public struct MacBarcodeStudioSheet: View {
             return SavedBarcodeItem.suggestedTitle(for: activeCode, symbology: diag.resolvedSymbology)
         }()
         let parsed = BarcodePayloadParser.parse(activeCode, symbology: diag.resolvedSymbology)
-        let subtitle: String = {
-            let formatName = CurioBarcodeFriendlyCopy.shortTitle(for: diag.resolvedSymbology)
+        let subtitle: String? = {
             if let doc = matchedDoc,
                let col = store.collections.first(where: { $0.id == doc.collectionID }) {
-                return "\(formatName) · Matched in \(col.name)"
+                return "Matched in \(col.name)"
             }
             if parsed.isStructured {
-                return "\(formatName) · \(parsed.kind.displayName)"
+                return parsed.kind.displayName
             }
-            return formatName
+            return nil
         }()
 
         return VStack(alignment: .leading, spacing: 11) {
@@ -678,10 +679,12 @@ public struct MacBarcodeStudioSheet: View {
                         .foregroundStyle(.primary)
                         .lineLimit(1)
 
-                    Text(subtitle)
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
                 }
 
                 Spacer(minLength: 8)
@@ -713,15 +716,13 @@ public struct MacBarcodeStudioSheet: View {
                 openNotesEditorForCurrentScan()
             } label: {
                 HStack(spacing: 8) {
-                    Text(activeCode)
-                        .font(.system(size: 12.5, design: .monospaced))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Spacer(minLength: 6)
-                    Text("Notes & Details")
-                        .font(.system(size: 11.5, weight: .medium))
+                    Image(systemName: diag.resolvedSymbology.isTwoDimensional ? "qrcode" : "barcode")
+                        .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(.secondary)
+                    Text("Details & Content")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.primary)
+                    Spacer(minLength: 6)
                     Image(systemName: "chevron.right")
                         .font(.system(size: 10.5, weight: .semibold))
                         .foregroundStyle(.tertiary)
@@ -854,30 +855,31 @@ public struct MacBarcodeStudioSheet: View {
 
     private var createRootContent: some View {
         let diag = BarcodeEngine.validate(payload: generatorPayload, symbology: generatorSymbology, options: generationOptions)
-        let formatBadgeText: String = {
-            if generatorSymbology == .auto {
-                return "Auto · \(CurioBarcodeFriendlyCopy.shortTitle(for: diag.resolvedSymbology))"
-            }
-            return CurioBarcodeFriendlyCopy.shortTitle(for: generatorSymbology)
-        }()
+        let formatBadgeText = CurioBarcodeFriendlyCopy.friendlyTitle(for: generatorSymbology)
         let resolvedTitle = generatorTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             ? SavedBarcodeItem.suggestedTitle(for: generatorPayload, symbology: diag.resolvedSymbology)
             : generatorTitle.trimmingCharacters(in: .whitespacesAndNewlines)
 
         return VStack(alignment: .leading, spacing: 14) {
-            // Card 1: Hero Live Barcode Stage Card
+            // Card 1: Hero Live Barcode Stage Card (only the barcode type underneath the image)
+            CurioBarcodePreviewCard(
+                payload: generatorPayload,
+                symbology: generatorSymbology,
+                qrCorrectionLevel: generationOptions.qrCorrectionLevel,
+                generationOptions: generationOptions,
+                displaySize: isInlineTutorialPreview ? .compact : .standard,
+                showsActionRow: false,
+                containerCornerRadius: 22,
+                containerPadding: 14,
+                rendersOuterCardChrome: true
+            )
+
+            // Card 2: Format Picker, Preset Pills & Clean Content Inputs
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .center) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(resolvedTitle)
-                            .font(.system(size: 18, weight: .bold))
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
-
-                        Text(CurioBarcodeFriendlyCopy.friendlyTitle(for: diag.resolvedSymbology))
-                            .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
-                    }
+                    Text("FORMAT")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(.secondary)
 
                     Spacer(minLength: 8)
 
@@ -898,31 +900,6 @@ public struct MacBarcodeStudioSheet: View {
                     }
                     .buttonStyle(.plain)
                 }
-
-                CurioBarcodePreviewCard(
-                    payload: generatorPayload,
-                    symbology: generatorSymbology,
-                    qrCorrectionLevel: generationOptions.qrCorrectionLevel,
-                    generationOptions: generationOptions,
-                    displaySize: isInlineTutorialPreview ? .compact : .standard,
-                    showsActionRow: false,
-                    containerCornerRadius: 22,
-                    containerPadding: 10,
-                    rendersOuterCardChrome: false
-                )
-            }
-            .padding(16)
-            .background(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .fill(colorScheme == .dark ? Color.white.opacity(0.05) : Color.white)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.8)
-            )
-
-            // Card 2: Preset Pills + Clean Content Inputs
-            VStack(alignment: .leading, spacing: 12) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 7) {
                         ForEach(GeneratorPreset.allCases) { preset in
@@ -1174,7 +1151,7 @@ public struct MacBarcodeStudioSheet: View {
 
                     if !generatorPayload.isEmpty {
                         let lineCount = max(1, generatorPayload.components(separatedBy: .newlines).count)
-                        Text(lineCount > 1 ? "\(lineCount) lines · \(generatorPayload.count) chars" : "\(generatorPayload.count) chars")
+                        Text(lineCount > 1 ? "\(lineCount) lines, \(generatorPayload.count) chars" : "\(generatorPayload.count) chars")
                             .font(.system(size: 10.5, design: .monospaced))
                             .foregroundStyle(.tertiary)
                     }
@@ -1265,7 +1242,7 @@ public struct MacBarcodeStudioSheet: View {
                         guard !trimmed.isEmpty else { return }
                         generatorSymbology = .qr
                         generatorPayload = BarcodeEngine.makeWiFiPayload(ssid: trimmed, password: wifiPassword)
-                        if generatorTitle.isEmpty { generatorTitle = "Wi-Fi · \(trimmed)" }
+                        if generatorTitle.isEmpty { generatorTitle = "Wi-Fi (\(trimmed))" }
                     }
 
                 HStack(spacing: 8) {
@@ -1473,6 +1450,8 @@ public struct MacBarcodeStudioSheet: View {
                             title: item.title,
                             trailingValue: item.col.name
                         ) {
+                            store.coreStore.syncDocumentBarcodesToSavedStudio(documentID: item.doc.id)
+                            savedItemsRefreshToken &+= 1
                             generatorSymbology = .qr
                             generatorTitle = item.title
                             generatorPayload = BarcodeEngine.makeCurioDocumentDeepLink(
@@ -2301,7 +2280,7 @@ public struct MacDocumentLinkedNotesCard: View {
                                         .font(.system(size: 13.5, weight: .medium))
                                         .foregroundStyle(.primary)
                                         .lineLimit(1)
-                                    Text(snippet.isEmpty ? containerName : "\(containerName) · \(snippet)")
+                                    Text(snippet.isEmpty ? containerName : "\(containerName) — \(snippet)")
                                         .font(.system(size: 12))
                                         .foregroundStyle(.secondary)
                                         .lineLimit(1)

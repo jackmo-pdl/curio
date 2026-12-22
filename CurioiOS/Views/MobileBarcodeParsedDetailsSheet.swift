@@ -37,7 +37,7 @@ struct MobileParsedBarcodeDisclosureRow: View {
                     Text("Parsed \(parsed.kind.shortBadgeTitle) Details")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(.primary)
-                    Text("\(parsed.totalFieldCount) structured fields · \(parsed.subtitle)")
+                    Text("\(parsed.totalFieldCount) structured fields — \(parsed.subtitle)")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)

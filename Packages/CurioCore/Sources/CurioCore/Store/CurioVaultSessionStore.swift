@@ -483,6 +483,11 @@ public final class CurioVaultSessionStore: CurioShortcutsHostStore {
         }
 
         let hydrated = applyIncrementalDocumentUpsertInMemory(docToPersist, collectionFields: colFields)
+        if col.containerKind == .collection,
+           !col.isLocked,
+           colFields.contains(where: { $0.kind == .barcode || ($0.kind == .group && $0.configuration.groupItemKind == .barcode) }) {
+            syncDocumentBarcodesToSavedStudio(documentID: hydrated.id)
+        }
         if scheduleSync {
             hostDelegate?.vaultSessionScheduleAutomaticSync()
         }

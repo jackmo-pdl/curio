@@ -535,8 +535,12 @@ struct MobileCollectionToolbarModifier<MenuItems: View>: ViewModifier {
     @ViewBuilder
     private func highlightedToolbarIcon(_ systemName: String, isHighlighted: Bool) -> some View {
         CurioAppleToolbarIcon(systemName)
-            .padding(isHighlighted ? 5 : 0)
-            .curioTutorialGradientOutline(isHighlighted, shape: .circle, lineWidth: 1.95)
+            .curioTutorialGradientOutline(
+                isHighlighted,
+                shape: .circle,
+                lineWidth: 2.15,
+                insetPadding: 5.5
+            )
     }
 
     @ViewBuilder

@@ -4,11 +4,11 @@ This guide is the single source of truth for **Curio** across **GitHub**, the **
 
 ---
 
-## 1. Canonical Product & Release Facts (`v2.9.1`, Build `37`)
+## 1. Canonical Product & Release Facts (`v2.9.1`, Build `38`)
 
 | Attribute | Canonical Value |
 |---|---|
-| **Product Name** | **Curio** (`Curio 2.9.1` / `v2.9.1`, Build `37`) |
+| **Product Name** | **Curio** (`Curio 2.9.1` / `v2.9.1`, Build `38`) |
 | **App Store Title** | `Curio: Database & Organizer` (`27 / 30` chars) |
 | **App Store Subtitle (Universal)** | `Projects, Lists, Maps & Sync` (`28 / 30` chars — shared across Mac, iPhone, and iPad) |
 | **App Store URL** | `https://apps.apple.com/app/curio/id6834726486` |

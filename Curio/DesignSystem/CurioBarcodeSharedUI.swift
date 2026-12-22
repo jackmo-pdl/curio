@@ -165,7 +165,6 @@ public struct CurioBarcodePreviewCard: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var copiedNotice: String?
     @State private var didCopyImageAction: Bool = false
     @State private var didCopyCodeAction: Bool = false
 
@@ -260,29 +259,10 @@ public struct CurioBarcodePreviewCard: View {
                         )
                         .accessibilityLabel("\(CurioBarcodeFriendlyCopy.friendlyTitle(for: diag.resolvedSymbology)) for \(diag.normalizedPayload)")
 
-                    HStack(spacing: 6) {
-                        Text(CurioBarcodeFriendlyCopy.shortTitle(for: diag.resolvedSymbology))
-                            .font(.footnote.weight(.medium))
-                            .foregroundStyle(.secondary)
-
-                        Text("·")
-                            .font(.footnote)
-                            .foregroundStyle(.tertiary)
-
-                        Text(diag.normalizedPayload)
-                            .font(.system(.footnote, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                            .textSelection(.enabled)
-
-                        if let copiedNotice {
-                            Text("· \(copiedNotice)")
-                                .font(.footnote.weight(.medium))
-                                .foregroundStyle(Color(hex: "#34C759"))
-                                .transition(.opacity)
-                        }
-                    }
+                    Text(CurioBarcodeFriendlyCopy.friendlyTitle(for: diag.resolvedSymbology))
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
                 .padding(.horizontal, containerPadding)
                 .padding(.vertical, containerPadding)
@@ -330,7 +310,6 @@ public struct CurioBarcodePreviewCard: View {
                                 options: effectiveOptions
                             )
                             triggerActionConfirmation($didCopyImageAction)
-                            showCopied("Copied")
                         }
                     }
 
@@ -341,7 +320,6 @@ public struct CurioBarcodePreviewCard: View {
                     ) {
                         CurioBarcodeClipboardHelper.copyText(diag.normalizedPayload.isEmpty ? trimmed : diag.normalizedPayload)
                         triggerActionConfirmation($didCopyCodeAction)
-                        showCopied("Copied")
                     }
 
                     Spacer(minLength: 4)
@@ -413,20 +391,6 @@ public struct CurioBarcodePreviewCard: View {
             try? await Task.sleep(nanoseconds: 1_200_000_000)
             withAnimation(.easeOut(duration: 0.2)) {
                 flag.wrappedValue = false
-            }
-        }
-    }
-
-    private func showCopied(_ label: String) {
-        withAnimation(.easeInOut(duration: 0.16)) {
-            copiedNotice = label
-        }
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 1_500_000_000)
-            withAnimation(.easeOut(duration: 0.2)) {
-                if copiedNotice == label {
-                    copiedNotice = nil
-                }
             }
         }
     }
@@ -645,24 +609,26 @@ public struct CurioDocumentBarcodeFieldCard: View {
                 showDataDetails = true
             } label: {
                 Image(systemName: "info.circle")
-                    .font(.system(size: 16, weight: .medium))
+                    .font(.system(size: 21.5, weight: .medium))
                     .foregroundStyle(.secondary)
-                    .frame(width: 32, height: 32)
+                    .frame(width: 38, height: 38)
                     .background(
                         Circle()
-                            .fill(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.05))
+                            .fill(Color.primary.opacity(colorScheme == .dark ? 0.11 : 0.06))
                     )
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Show Barcode Data")
             .popover(isPresented: $showDataDetails) {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack {
+                VStack(alignment: .leading, spacing: 13) {
+                    HStack(spacing: 10) {
                         Text(CurioBarcodeFriendlyCopy.friendlyTitle(for: diag.resolvedSymbology))
-                            .font(.subheadline.weight(.semibold))
+                            .font(.system(size: 15.5, weight: .semibold))
                             .foregroundStyle(.primary)
+
                         Spacer()
+
                         Button {
                             CurioBarcodeClipboardHelper.copyText(codeString)
                             CurioSymbolMicroMotion.fireLightImpact()
@@ -676,22 +642,29 @@ public struct CurioDocumentBarcodeFieldCard: View {
                                 }
                             }
                         } label: {
-                            Label(didCopyData ? "Copied" : "Copy", systemImage: didCopyData ? "checkmark" : "doc.on.doc")
-                                .font(.footnote.weight(.medium))
+                            Image(systemName: didCopyData ? "checkmark" : "doc.on.doc")
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundStyle(didCopyData ? CurioSymbolMicroMotion.confirmGreen : .primary)
+                                .frame(width: 36, height: 36)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                        .fill(Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.07))
+                                )
+                                .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                                 .curioCopyCheckmarkTransition()
                         }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(didCopyData ? "Copied" : "Copy Barcode Data")
                     }
 
                     Text(codeString)
-                        .font(.system(.footnote, design: .monospaced))
+                        .font(.system(size: 13.5, design: .monospaced))
                         .foregroundStyle(.primary)
                         .textSelection(.enabled)
-                        .padding(10)
+                        .padding(11)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(
-                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
                                 .fill(Color.primary.opacity(0.06))
                         )
 
@@ -717,16 +690,22 @@ public struct CurioDocumentBarcodeFieldCard: View {
                             showDataDetails = false
                             onOpenInStudio()
                         } label: {
-                            Label("Open in Barcode Studio", systemImage: "qrcode.viewfinder")
-                                .font(.footnote.weight(.medium))
+                            Text("Open in Barcode Studio")
+                                .font(.system(size: 15.5, weight: .semibold))
+                                .foregroundStyle(.white)
                                 .frame(maxWidth: .infinity)
+                                .frame(height: 42)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                        .fill(Color(hex: "#007AFF"))
+                                )
+                                .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
                         }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
+                        .buttonStyle(.plain)
                     }
                 }
-                .padding(14)
-                .frame(minWidth: 270, idealWidth: 300, maxWidth: 340)
+                .padding(15)
+                .frame(minWidth: 280, idealWidth: 312, maxWidth: 350)
                 #if canImport(UIKit)
                 .presentationCompactAdaptation(.popover)
                 #endif
@@ -1045,11 +1024,11 @@ public struct CurioEmptyBarcodeGenerateButton: View {
                 Text("Generate Barcode…")
                     .font(.system(size: 12.5, weight: .semibold))
             }
-            .foregroundStyle(isTutorialHighlighted ? Color.white : Color.blue)
+            .foregroundStyle(Color.blue)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .background(
-                isTutorialHighlighted ? Color.blue : Color.blue.opacity(0.11),
+                Color.blue.opacity(0.12),
                 in: Capsule(style: .continuous)
             )
             .contentShape(Capsule(style: .continuous))

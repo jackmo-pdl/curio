@@ -806,8 +806,14 @@ struct MobileCollectionChartsSheet: View {
                         dismiss()
                     } label: {
                         CurioAppleToolbarIcon("xmark")
-                            .padding(highlightClose ? 5 : 0)
-                            .curioTutorialGradientOutline(highlightClose, shape: .circle, lineWidth: 1.95)
+                            .curioTutorialTarget(
+                                highlightClose,
+                                step: .viewCharts,
+                                id: "mobileCloseChartsBtn",
+                                shape: .circle,
+                                priority: 48,
+                                insetPadding: 5.5
+                            )
                     }
                     .accessibilityLabel("Done")
                 }
@@ -824,7 +830,7 @@ struct MobileCollectionChartsSheet: View {
             store: store,
             step: .viewCharts,
             title: "Live Collection Charts",
-            instruction: "Compare Bar and Donut breakdowns of your $930 sneaker collection — tap Close (✕) in the top-right when ready."
+            instruction: "Tap the glowing ✕ button in the top-right when ready."
         )
     }
 }

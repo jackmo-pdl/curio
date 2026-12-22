@@ -49,12 +49,11 @@ struct MacBarcodeNotesEditorView: View {
         let diag = BarcodeEngine.validate(payload: payload, symbology: symbology)
         let parsedDoc = BarcodePayloadParser.parse(payload, symbology: diag.resolvedSymbology)
         let dateStr = timestamp.formatted(date: .long, time: .shortened)
-        let headerLine = "\(dateStr)  ·  \(CurioBarcodeFriendlyCopy.friendlyTitle(for: diag.resolvedSymbology))"
 
         ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 14) {
-                // Apple Notes Centered Timestamp & Format Line
-                Text(headerLine)
+                // Apple Notes Centered Timestamp Line
+                Text(dateStr)
                     .font(.system(size: 12))
                     .foregroundStyle(.tertiary)
                     .frame(maxWidth: .infinity, alignment: .center)
@@ -492,25 +491,15 @@ struct MacBarcodeSavedLibraryView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 2.5) {
-                    HStack(spacing: 6) {
-                        Text(item.title)
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
+                    Text(item.title)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
 
-                        Text(CurioBarcodeFriendlyCopy.shortTitle(for: resolvedSym))
-                            .font(.system(size: 10.5, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2)
-                            .background(Color.primary.opacity(0.06), in: Capsule())
-                    }
-
-                    Text(item.payload)
-                        .font(.system(size: 12, design: .monospaced))
+                    Text(CurioBarcodeFriendlyCopy.friendlyTitle(for: resolvedSym))
+                        .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
-                        .truncationMode(.middle)
 
                     if !notePreview.isEmpty {
                         Text(notePreview)
@@ -954,7 +943,7 @@ struct MacParsedBarcodeDisclosureRow: View {
                     Text("Parsed \(parsed.kind.shortBadgeTitle) Details")
                         .font(.system(size: 12.5, weight: .semibold))
                         .foregroundStyle(.primary)
-                    Text("\(parsed.totalFieldCount) structured fields · \(parsed.subtitle)")
+                    Text("\(parsed.totalFieldCount) structured fields — \(parsed.subtitle)")
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)

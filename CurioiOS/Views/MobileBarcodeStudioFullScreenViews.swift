@@ -97,14 +97,22 @@ public struct MobileBarcodeStudioSheet: View {
             : (request.initialSymbology == .auto ? BarcodeEngine.inferSymbology(for: request.initialPayload) : request.initialSymbology)
         self._scannedCode = State(initialValue: request.initialPayload)
         self._scannedSymbology = State(initialValue: resolvedInitialSym)
+        self._generatorTitle = State(initialValue: request.initialTitle)
         self._generatorPayload = State(initialValue: request.initialPayload.isEmpty ? "https://curiodb.app" : request.initialPayload)
         self._generatorSymbology = State(initialValue: request.initialSymbology)
+        let explicitTitle = request.initialTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         if !request.initialPayload.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             let parsedInit = BarcodePayloadParser.parse(request.initialPayload, symbology: resolvedInitialSym)
-            self._editorTitle = State(initialValue: SavedBarcodeItem.suggestedTitle(for: request.initialPayload, symbology: resolvedInitialSym))
+            self._editorTitle = State(
+                initialValue: explicitTitle.isEmpty
+                    ? SavedBarcodeItem.suggestedTitle(for: request.initialPayload, symbology: resolvedInitialSym)
+                    : explicitTitle
+            )
             self._editorPayload = State(initialValue: request.initialPayload)
             self._editorNotes = State(initialValue: parsedInit.isStructured ? parsedInit.formattedMarkdown(includeHeading: true) : "")
             self._editorSymbology = State(initialValue: resolvedInitialSym)
+        } else if !explicitTitle.isEmpty {
+            self._editorTitle = State(initialValue: explicitTitle)
         }
     }
 
@@ -423,6 +431,7 @@ public struct MobileBarcodeStudioSheet: View {
         }
         .sheet(isPresented: $showDocDeepLinkPickerSheet) {
             MobileBarcodeDocumentDeepLinkPickerSheet(store: store) { doc, title in
+                store.coreStore.syncDocumentBarcodesToSavedStudio(documentID: doc.id)
                 generatorTitle = title
                 generatorSymbology = .qr
                 generatorPayload = BarcodeEngine.makeCurioDocumentDeepLink(
@@ -688,7 +697,7 @@ public struct MobileBarcodeStudioSheet: View {
                 store: store,
                 step: .generateBarcode,
                 title: "Printable Shoebox Barcode",
-                instruction: "Your scannable Code 128 label is ready to print or share — tap Use below to attach it to your sneaker and table."
+                instruction: "Tap the glowing Use button below."
             )
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -1841,7 +1850,8 @@ private struct BarcodeStudioSavedRowView: View {
                         .foregroundStyle(.primary)
                         .lineLimit(1)
 
-                    Text("\(CurioBarcodeFriendlyCopy.shortTitle(for: item.symbology)) · \(item.payload)")
+                    let resolvedSym = item.symbology == .auto ? BarcodeEngine.inferSymbology(for: item.payload) : item.symbology
+                    Text(CurioBarcodeFriendlyCopy.friendlyTitle(for: resolvedSym))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)

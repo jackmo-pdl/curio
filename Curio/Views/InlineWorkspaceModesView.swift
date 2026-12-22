@@ -1238,7 +1238,7 @@ public struct CollectionChartsSheet: View {
             store: store,
             step: .viewCharts,
             title: "Live Collection Charts",
-            instruction: "Explore Bar and Donut breakdowns of your $930 sneaker collection — click Close (✕) in the top-left when ready to attach a linked note."
+            instruction: "Click the glowing ✕ button in the top-left when ready."
         )
     }
 }

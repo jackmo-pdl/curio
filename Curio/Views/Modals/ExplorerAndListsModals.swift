@@ -671,7 +671,7 @@ public struct SummaryConfigSheet: View {
             store: store,
             step: .configureFieldsAndSummary,
             title: "Add Total Value Summary",
-            instruction: "\"Total Value\" is set to Sum the Cost field — click Add Summary Row to finish configuring Sneaker Collection.",
+            instruction: "Click the glowing Add Summary Row button.",
             checklistItems: store.tutorialStep2ChecklistPills
         )
     }

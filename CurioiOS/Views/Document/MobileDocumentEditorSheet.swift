@@ -193,8 +193,14 @@ public struct MobileDocumentEditorSheet: View {
                                     ProgressView()
                                 } else {
                                     CurioAppleToolbarIcon("checkmark")
-                                        .padding(highlightSave ? 5 : 0)
-                                        .curioTutorialGradientOutline(highlightSave, shape: .circle, lineWidth: 1.95)
+                                        .curioTutorialTarget(
+                                            highlightSave,
+                                            step: .addThirdDocument,
+                                            id: "mobileSaveThirdSneakerBtn",
+                                            shape: .circle,
+                                            priority: 52,
+                                            insetPadding: 5.5
+                                        )
                                 }
                             }
                             .disabled(isDownloadingCover)
@@ -205,10 +211,10 @@ public struct MobileDocumentEditorSheet: View {
             .curioMobileTutorialModalGuide(
                 store: store,
                 step: .addThirdDocument,
-                title: "Add 3rd Sneaker ($300)",
+                title: "Add 3rd Sneaker",
                 instruction: mobileTutorialDraftHasPositiveCost
-                    ? "Cost is set! Tap Save (✓) in the top-right to add this sneaker."
-                    : "All fields are pre-filled except Cost — enter 300 in the glowing Cost field."
+                    ? "Tap the glowing ✓ check button in the top-right to save."
+                    : "Enter 300 in the glowing Cost field."
             )
         }
     }
@@ -917,8 +923,10 @@ public struct MobileDocumentEditorSheet: View {
                     set: { draft.values[field.id] = $0.isEmpty ? .empty : .text($0) }
                 ),
                 onOpenStudio: {
+                    let docTitle = draft.primaryTitle(fields: store.fields(for: collectionID))
                     store.openBarcodeStudio(
                         tab: current.stringValue.isEmpty ? .scan : .generate,
+                        title: docTitle == "Untitled" ? "" : docTitle,
                         payload: current.stringValue,
                         symbology: field.configuration.barcodeSymbology,
                         targetLabel: field.name

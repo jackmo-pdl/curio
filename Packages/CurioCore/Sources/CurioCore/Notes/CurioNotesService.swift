@@ -1657,11 +1657,12 @@ public struct SavedBarcodeItem: Codable, Identifiable, Hashable, Sendable {
     public var symbology: BarcodeSymbologyKind
     public var qrCorrectionLevel: BarcodeQRCorrectionLevel
     public var generationOptions: BarcodeGenerationOptions
+    public var linkedDocumentID: UUID?
     public var createdAt: Date
     public var updatedAt: Date
 
     private enum CodingKeys: String, CodingKey {
-        case id, title, payload, notesMarkdown, symbology, qrCorrectionLevel, generationOptions, createdAt, updatedAt
+        case id, title, payload, notesMarkdown, symbology, qrCorrectionLevel, generationOptions, linkedDocumentID, createdAt, updatedAt
     }
 
     public init(
@@ -1672,6 +1673,7 @@ public struct SavedBarcodeItem: Codable, Identifiable, Hashable, Sendable {
         symbology: BarcodeSymbologyKind = .auto,
         qrCorrectionLevel: BarcodeQRCorrectionLevel = .medium,
         generationOptions: BarcodeGenerationOptions? = nil,
+        linkedDocumentID: UUID? = nil,
         createdAt: Date = Date(),
         updatedAt: Date = Date()
     ) {
@@ -1690,6 +1692,7 @@ public struct SavedBarcodeItem: Codable, Identifiable, Hashable, Sendable {
         self.symbology = resolvedSym
         self.qrCorrectionLevel = resolvedOpts.qrCorrectionLevel
         self.generationOptions = resolvedOpts
+        self.linkedDocumentID = linkedDocumentID
         self.createdAt = createdAt
         self.updatedAt = updatedAt
     }
@@ -1705,6 +1708,7 @@ public struct SavedBarcodeItem: Codable, Identifiable, Hashable, Sendable {
         self.qrCorrectionLevel = qrLevel
         self.generationOptions = try c.decodeIfPresent(BarcodeGenerationOptions.self, forKey: .generationOptions)
             ?? BarcodeGenerationOptions(qrCorrectionLevel: qrLevel)
+        self.linkedDocumentID = try c.decodeIfPresent(UUID.self, forKey: .linkedDocumentID)
         self.createdAt = try c.decode(Date.self, forKey: .createdAt)
         self.updatedAt = try c.decode(Date.self, forKey: .updatedAt)
     }
@@ -1791,7 +1795,8 @@ extension CurioVaultSessionStore {
         notesMarkdown: String = "",
         symbology: BarcodeSymbologyKind = .auto,
         qrCorrectionLevel: BarcodeQRCorrectionLevel = .medium,
-        generationOptions: BarcodeGenerationOptions? = nil
+        generationOptions: BarcodeGenerationOptions? = nil,
+        linkedDocumentID: UUID? = nil
     ) throws -> SavedBarcodeItem {
         guard !payload.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw NSError(domain: "CurioBarcodes", code: 400, userInfo: [NSLocalizedDescriptionKey: "Barcode content cannot be empty."])
@@ -1814,6 +1819,9 @@ extension CurioVaultSessionStore {
             current[idx].symbology = resolvedSym
             current[idx].qrCorrectionLevel = resolvedOpts.qrCorrectionLevel
             current[idx].generationOptions = resolvedOpts
+            if let linkedDocumentID {
+                current[idx].linkedDocumentID = linkedDocumentID
+            }
             current[idx].updatedAt = now
             let updated = current[idx]
             try writeSavedBarcodes(current)
@@ -1827,12 +1835,123 @@ extension CurioVaultSessionStore {
                 symbology: resolvedSym,
                 qrCorrectionLevel: resolvedOpts.qrCorrectionLevel,
                 generationOptions: resolvedOpts,
+                linkedDocumentID: linkedDocumentID,
                 createdAt: now,
                 updatedAt: now
             )
             current.insert(created, at: 0)
             try writeSavedBarcodes(current)
             return created
+        }
+    }
+
+    /// Saves all non-empty barcodes on an unlocked collection document into Barcode Studio using the document's primary title.
+    public func syncDocumentBarcodesToSavedStudio(
+        documentID: UUID,
+        additionalNoteText: String = ""
+    ) {
+        guard let doc = documentsByID[documentID],
+              let col = collections.first(where: { $0.id == doc.collectionID }),
+              col.containerKind == .collection,
+              !col.isLocked else {
+            return
+        }
+        let colFields = fieldsByCollection[col.id] ?? []
+        var entries: [(payload: String, symbology: BarcodeSymbologyKind)] = []
+
+        for field in colFields {
+            if field.kind == .barcode {
+                let raw = doc.values[field.id]?.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                if !raw.isEmpty {
+                    entries.append((raw, field.configuration.barcodeSymbology))
+                }
+            } else if field.kind == .group,
+                      field.configuration.groupItemKind == .barcode,
+                      case .group(let items) = doc.values[field.id] {
+                for item in items {
+                    let raw = item.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !raw.isEmpty {
+                        entries.append((raw, field.configuration.barcodeSymbology))
+                    }
+                }
+            }
+        }
+
+        guard !entries.isEmpty else { return }
+
+        let docTitle = doc.primaryTitle(fields: colFields).trimmingCharacters(in: .whitespacesAndNewlines)
+        let effectiveTitle = docTitle.isEmpty ? "Untitled" : docTitle
+        let cleanNotes = additionalNoteText.trimmingCharacters(in: .whitespacesAndNewlines)
+        var current = loadSavedBarcodes()
+        let now = Date()
+        var didMutate = false
+
+        for idx in current.indices where current[idx].linkedDocumentID == doc.id {
+            if current[idx].title != effectiveTitle {
+                current[idx].title = effectiveTitle
+                current[idx].updatedAt = now
+                didMutate = true
+            }
+        }
+
+        for entry in entries {
+            let resolvedSym = entry.symbology == .auto
+                ? BarcodeEngine.inferSymbology(for: entry.payload)
+                : entry.symbology
+            let storedPayload = BarcodeEngine.normalizePreservingControlStructureIfNeeded(
+                entry.payload,
+                symbology: resolvedSym
+            )
+            guard !storedPayload.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
+
+            let existingIndex = current.firstIndex(where: {
+                $0.linkedDocumentID == doc.id && $0.payload == storedPayload
+            }) ?? current.firstIndex(where: {
+                $0.linkedDocumentID == nil && $0.payload == storedPayload
+            })
+
+            if let idx = existingIndex {
+                var item = current[idx]
+                var itemChanged = false
+                if item.title != effectiveTitle {
+                    item.title = effectiveTitle
+                    itemChanged = true
+                }
+                if item.linkedDocumentID != doc.id {
+                    item.linkedDocumentID = doc.id
+                    itemChanged = true
+                }
+                if item.symbology != resolvedSym {
+                    item.symbology = resolvedSym
+                    itemChanged = true
+                }
+                if !cleanNotes.isEmpty && cleanNotes != storedPayload
+                    && item.notesMarkdown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    item.notesMarkdown = cleanNotes
+                    itemChanged = true
+                }
+                if itemChanged {
+                    item.updatedAt = now
+                    current[idx] = item
+                    didMutate = true
+                }
+            } else {
+                let created = SavedBarcodeItem(
+                    title: effectiveTitle,
+                    payload: storedPayload,
+                    notesMarkdown: (cleanNotes != storedPayload) ? cleanNotes : "",
+                    symbology: resolvedSym,
+                    linkedDocumentID: doc.id,
+                    createdAt: now,
+                    updatedAt: now
+                )
+                current.insert(created, at: 0)
+                didMutate = true
+            }
+        }
+
+        if didMutate {
+            try? writeSavedBarcodes(current)
         }
     }
 
@@ -1988,7 +2107,9 @@ extension CurioVaultSessionStore {
         }
 
         doc.updatedAt = Date()
-        return try upsertDocument(doc, editedFieldIDs: editedFieldIDs, scheduleSync: scheduleSync)
+        let savedDoc = try upsertDocument(doc, editedFieldIDs: editedFieldIDs, scheduleSync: scheduleSync)
+        syncDocumentBarcodesToSavedStudio(documentID: savedDoc.id, additionalNoteText: cleanNotes)
+        return savedDoc
     }
 
     // MARK: - Note Container Relocation & Unified Document/Web-Clip Note Linking
@@ -2074,7 +2195,7 @@ extension CurioVaultSessionStore {
 
         ○ Add notes or action items…
         """
-        return try createNote(
+        let createdNote = try createNote(
             in: containerID,
             title: "Notes: \(docTitle)",
             bodyMarkdown: body,
@@ -2082,6 +2203,8 @@ extension CurioVaultSessionStore {
             explicitLinkedDocumentIDs: [targetDoc.id],
             scheduleSync: scheduleSync
         )
+        syncDocumentBarcodesToSavedStudio(documentID: targetDoc.id)
+        return createdNote
     }
 
     @discardableResult
@@ -2111,12 +2234,14 @@ extension CurioVaultSessionStore {
         } else {
             nextBody = current.bodyMarkdown + "\n\n" + linkLine
         }
-        return try updateNoteContent(
+        let updatedNote = try updateNoteContent(
             noteID: noteID,
             bodyMarkdown: nextBody,
             additionalLinkedDocumentIDs: [targetDoc.id],
             scheduleSync: scheduleSync
         ) ?? existingNote
+        syncDocumentBarcodesToSavedStudio(documentID: targetDoc.id)
+        return updatedNote
     }
 
     /// Resolves either a `curio://open?...` document deep link (`?document=<UUID>` or `?id=<UUID-or-shortID>`)

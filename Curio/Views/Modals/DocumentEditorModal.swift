@@ -226,10 +226,10 @@ public struct EditDocumentSheet: View {
         .curioMacTutorialModalGuide(
             store: store,
             step: .addThirdDocument,
-            title: "Add 3rd Sneaker ($300)",
+            title: "Add 3rd Sneaker",
             instruction: tutorialDraftHasPositiveCost
-                ? "Cost is set! Click the glowing Save (✓) button in the top-right to add this sneaker."
-                : "Model Name, Designer, Condition, and Photo are pre-filled — enter 300 in the glowing Cost field."
+                ? "Click the glowing ✓ check button in the top-right to save."
+                : "Enter 300 in the glowing Cost field."
         )
         .onChange(of: store.inlineEditSaveTrigger) { _, _ in
             if embeddedInDetailPane {
@@ -961,8 +961,12 @@ public struct EditDocumentSheet: View {
                     set: { session.draftDocument.values[field.id] = $0.isEmpty ? .empty : .text($0) }
                 ),
                 onOpenStudio: {
+                    let docTitle = session.draftDocument.primaryTitle(
+                        fields: store.fieldsByCollection[session.collectionID] ?? []
+                    )
                     store.openBarcodeStudio(
                         tab: currentVal.stringValue.isEmpty ? .scan : .generate,
+                        title: docTitle == "Untitled" ? "" : docTitle,
                         payload: currentVal.stringValue,
                         symbology: field.configuration.barcodeSymbology,
                         targetLabel: field.name

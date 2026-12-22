@@ -66,18 +66,17 @@ struct MobileBarcodeScanResultModalView: View {
             }
             return SavedBarcodeItem.suggestedTitle(for: cleanCode, symbology: diag.resolvedSymbology)
         }()
-        let subtitle: String = {
-            let formatName = CurioBarcodeFriendlyCopy.shortTitle(for: diag.resolvedSymbology)
+        let subtitle: String? = {
             if let col = matchedCol {
-                return "\(formatName) · Matched in \(col.name)"
+                return "Matched in \(col.name)"
             }
             if let match = instantCatalog, !match.creator.isEmpty {
-                return "\(formatName) · \(match.creator)"
+                return match.creator
             }
             if parsed.isStructured {
-                return "\(formatName) · \(parsed.kind.displayName)"
+                return parsed.kind.displayName
             }
-            return formatName
+            return nil
         }()
         let httpURLString = MobileBarcodeScanURLHelper.normalizedHTTPURLString(from: cleanCode)
 
@@ -98,10 +97,12 @@ struct MobileBarcodeScanResultModalView: View {
                                     .foregroundStyle(.primary)
                                     .lineLimit(2)
 
-                                Text(subtitle)
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
+                                if let subtitle {
+                                    Text(subtitle)
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                }
                             }
                             .padding(.horizontal, 14)
                             .padding(.top, 14)
@@ -134,17 +135,12 @@ struct MobileBarcodeScanResultModalView: View {
                                     .foregroundStyle(.secondary)
                                     .frame(width: 24)
 
-                                Text(cleanCode)
-                                    .font(.subheadline.monospaced())
+                                Text("Details & Content")
+                                    .font(.body)
                                     .foregroundStyle(.primary)
                                     .lineLimit(1)
-                                    .truncationMode(.middle)
 
                                 Spacer(minLength: 8)
-
-                                Text("Details")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
 
                                 CurioAppleDisclosureChevron()
                             }
