@@ -237,6 +237,7 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
     public var pendingBarcodeTargetCollectionID: UUID?
     public var barcodeStudioRequest: MobileBarcodeStudioRequest?
     public var isGlobalSearchPresented: Bool = false
+    public let tourCoordinator: OnboardingTourCoordinator
     public var isOnboardingTutorialActive: Bool = false
     public var onboardingTutorialStepIndex: Int = 0
     public var activeTutorialInlineStage: MobileTutorialInlineStage?
@@ -271,6 +272,10 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
         let isSnapshotRun = false
         #endif
         self.persistPreferencesToUserDefaults = (storageRootURL == nil)
+        let onboardingDefaults = (storageRootURL == nil)
+            ? UserDefaults.standard
+            : (UserDefaults(suiteName: "com.curiodb.mobile.onboarding.\(UUID().uuidString)") ?? .standard)
+        self.tourCoordinator = OnboardingTourCoordinator(defaults: onboardingDefaults)
         if storageRootURL == nil {
             if let rawPinMode = UserDefaults.standard.string(forKey: Self.pinnedLayoutDefaultsKey),
                let decodedMode = PinnedLayoutMode(rawValue: rawPinMode) {
@@ -377,6 +382,7 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
         }
         CurioShortcutsRuntimeRegistry.shared.activeStore = self
         configureWidgetsAndQuickActionsOnLaunch()
+        configureOnboardingTourCoordinator()
         let isUnderXCTest = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
         if storageRootURL == nil && !isSnapshotRun && !isUnderXCTest && CurioPrivacyPolicy.shared.isAppLockEnabled {
             self.isAppLocked = true
@@ -1150,6 +1156,7 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
                 try coreStore.updateCollection(created)
             }
             selectedCollectionID = created.id
+            handleOnboardingWorkspaceEvent(.collectionCreated(collectionID: created.id, name: created.name))
             if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
                 CurioShortcutsProvider.updateAppShortcutParameters()
             }
@@ -1191,6 +1198,9 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
 
     public func setInlineMode(_ mode: MobileWorkspaceInlineMode, for collectionID: UUID) {
         inlineModeByCollectionID[collectionID] = mode
+        if !isApplyingTutorialStepTransition {
+            handleOnboardingWorkspaceEvent(.inlineViewSwitched(viewName: mode.displayName))
+        }
         if (mode == .list || mode == .gallery),
            var col = collections.first(where: { $0.id == collectionID }) {
             let nextBrowsing: CollectionBrowsingMode = (mode == .gallery) ? .gallery : .list
@@ -1334,7 +1344,10 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
     }
 
     public func savePicklist(_ list: PicklistDefinition) {
-        do { try coreStore.savePicklist(list) } catch { showToast(error.localizedDescription) }
+        do {
+            try coreStore.savePicklist(list)
+            handleOnboardingWorkspaceEvent(.selectListInspectedOrMutated(listName: list.name))
+        } catch { showToast(error.localizedDescription) }
     }
 
     public func deletePicklist(_ id: UUID) {
@@ -1344,6 +1357,7 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
     public func saveField(_ field: FieldDefinition) {
         do {
             try coreStore.saveField(field)
+            handleOnboardingWorkspaceEvent(.fieldInspectedOrMutated(fieldName: field.name))
             if field.kind == .image || (field.kind == .group && field.configuration.groupItemKind == .image) {
                 promptOrHydrateImportedImagesIfNeeded(in: field.collectionID)
             }
@@ -1475,6 +1489,13 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
     public func updateDocumentField(_ docID: UUID, fieldID: UUID, value: FieldValue) {
         do {
             try coreStore.updateDocumentValue(docID: docID, fieldID: fieldID, value: value)
+            if activeCollection?.containerKind.isNoteContainer == true,
+               case .text(let body) = value,
+               body.contains("[[") {
+                handleOnboardingWorkspaceEvent(.noteDocumentLinkInteracted(noteID: docID))
+            } else {
+                handleOnboardingWorkspaceEvent(.itemInlineValueUpdated(itemID: docID))
+            }
         } catch {
             ZeroTelemetryDiagnostics.shared.record(subsystem: "iOSDatabase", code: "UPDATE_FIELD", summary: error.localizedDescription)
             showToast(error.localizedDescription)
@@ -1483,6 +1504,8 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
 
     public func toggleFavorite(_ docID: UUID) {
         try? coreStore.toggleFavorite(docID: docID)
+        let isPinned = coreStore.documentsByID[docID]?.isFavorite ?? true
+        handleOnboardingWorkspaceEvent(.itemPinnedToggled(itemID: docID, isPinned: isPinned))
     }
 
     public func deleteDocument(_ docID: UUID) {

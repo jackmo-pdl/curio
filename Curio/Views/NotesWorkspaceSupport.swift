@@ -319,7 +319,7 @@ extension MainWorkspaceView {
     }
 }
 
-// MARK: - 5. Unified 52pt Top-Bar Apple Notes Controls (`36x36pt` Liquid Glass Circles — Exact Curio Scale)
+// MARK: - 5. Unified Apple Notes Center Toolbar Capsule (`[ Aa · Checklist · Paperclip · Link ]`, `36pt` Liquid Glass Capsule)
 
 public struct MacNoteToolbarControlsCluster: View {
     @Bindable var store: WorkspaceStore
@@ -328,13 +328,11 @@ public struct MacNoteToolbarControlsCluster: View {
     @State private var showLinkPopover: Bool = false
     @State private var showWebClipPopover: Bool = false
     @State private var showWebURLPopover: Bool = false
-    @State private var showTagPopover: Bool = false
     @State private var linkSearchText: String = ""
     @State private var webClipSearchText: String = ""
     @State private var webLinkTitleInput: String = ""
     @State private var webLinkURLInput: String = ""
     @State private var selectedFilterCollectionID: UUID?
-    @State private var customTagInput: String = ""
 
     public init(store: WorkspaceStore, note: DocumentRecord) {
         self.store = store
@@ -346,6 +344,40 @@ public struct MacNoteToolbarControlsCluster: View {
             name: .curioMacNoteEditorCommand,
             object: MacNoteEditorCommandPayload(noteID: note.id, action: action)
         )
+    }
+
+    @MainActor
+    public static func toggleNoteTag(_ raw: String, for note: DocumentRecord, in store: WorkspaceStore) {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "#", with: "")
+        guard !trimmed.isEmpty else { return }
+        if store.isInspectorVisible, store.primarySelectedDocument?.id == note.id {
+            NotificationCenter.default.post(
+                name: .curioMacNoteEditorCommand,
+                object: MacNoteEditorCommandPayload(noteID: note.id, action: .toggleTag(trimmed))
+            )
+            return
+        }
+        let latest = store.documentsByID[note.id] ?? note
+        let payload = store.coreStore.readNotePayload(for: latest)
+        var tags = payload.tags
+        if tags.contains(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame }) {
+            tags.removeAll { $0.caseInsensitiveCompare(trimmed) == .orderedSame }
+        } else {
+            tags.append(trimmed)
+        }
+        let manual = !CurioNoteTitleEngine.isTitleAutoDerived(
+            storedTitle: payload.title,
+            bodyMarkdown: payload.bodyMarkdown
+        )
+        _ = try? store.coreStore.updateNoteContent(
+            noteID: latest.id,
+            title: payload.title,
+            bodyMarkdown: payload.bodyMarkdown,
+            tags: tags,
+            isTitleManuallyCustomized: manual
+        )
+        store.invalidateCachedSidebarDocumentSnapshots()
+        store.scheduleWidgetSnapshotRefresh()
     }
 
     @MainActor
@@ -384,75 +416,112 @@ public struct MacNoteToolbarControlsCluster: View {
         let latestDoc = store.documentsByID[note.id] ?? note
         let currentCoverSize = latestDoc.coverDisplaySize ?? .large
         let hasClipboardImage = NSPasteboard.general.data(forType: .png) != nil || NSPasteboard.general.data(forType: .tiff) != nil
+        let slotWidth: CGFloat = 38
+        let innerSpacing: CGFloat = 2
+        let outerInset: CGFloat = 2
 
-        return CurioLiquidGlassToolbarCluster(spacing: 8) {
-            // 1. Apple Notes `Aa` Format Menu (`36x36pt` Liquid Glass Circle)
-            CurioToolbarCircleMenu(
+        return HStack(spacing: innerSpacing) {
+            // 1. Apple Notes `Aa` Format & Structure Menu (Headings, Styles, Lists, Blocks & Dividers)
+            CurioToolbarCapsuleMenuSlot(
                 systemImage: "textformat",
-                helpText: "Format Text",
+                slotWidth: slotWidth,
+                helpText: "Format & Blocks",
                 accessibilityTitle: "Format Text"
             ) {
-                Button {
-                    send(.applyLinePrefix("# "))
-                } label: {
-                    Label("Title", systemImage: "textformat.size.larger")
+                Section("Text Style") {
+                    Button {
+                        send(.applyLinePrefix("# "))
+                    } label: {
+                        Label("Title", systemImage: "textformat.size.larger")
+                    }
+
+                    Button {
+                        send(.applyLinePrefix("## "))
+                    } label: {
+                        Label("Heading", systemImage: "number")
+                    }
+
+                    Button {
+                        send(.applyLinePrefix("### "))
+                    } label: {
+                        Label("Subheading", systemImage: "textformat.size.smaller")
+                    }
                 }
 
-                Button {
-                    send(.applyLinePrefix("## "))
-                } label: {
-                    Label("Heading", systemImage: "number")
+                Section("Formatting & Lists") {
+                    Button {
+                        send(.wrapSelection(prefix: "**", suffix: "**", placeholder: "bold"))
+                    } label: {
+                        Label("Bold", systemImage: "bold")
+                    }
+
+                    Button {
+                        send(.applyLinePrefix("• "))
+                    } label: {
+                        Label("Bulleted List", systemImage: "list.bullet")
+                    }
+
+                    Button {
+                        send(.wrapSelection(prefix: "`", suffix: "`", placeholder: "code"))
+                    } label: {
+                        Label("Monospaced", systemImage: "curlybraces")
+                    }
                 }
 
-                Button {
-                    send(.applyLinePrefix("### "))
-                } label: {
-                    Label("Subheading", systemImage: "textformat.size.smaller")
-                }
+                Section("Blocks & Dividers") {
+                    Button {
+                        send(.insertBlock(.textBlock("")))
+                    } label: {
+                        Label("Text Block", systemImage: "rectangle.and.text.magnifyingglass")
+                    }
 
-                Divider()
+                    Button {
+                        send(.insertBlock(.quoteBlock("")))
+                    } label: {
+                        Label("Quote Block", systemImage: "text.quote")
+                    }
 
-                Button {
-                    send(.wrapSelection(prefix: "**", suffix: "**", placeholder: "bold"))
-                } label: {
-                    Label("Bold", systemImage: "bold")
-                }
+                    Button {
+                        send(.insertBlock(.codeBlock(language: "", code: "")))
+                    } label: {
+                        Label("Code Block", systemImage: "chevron.left.forwardslash.chevron.right")
+                    }
 
-                Button {
-                    send(.applyLinePrefix("• "))
-                } label: {
-                    Label("Bulleted List", systemImage: "list.bullet")
-                }
+                    Divider()
 
-                Button {
-                    send(.insertBlock(.quoteBlock("")))
-                } label: {
-                    Label("Quote Block", systemImage: "text.quote")
-                }
+                    Button {
+                        send(.insertBlock(.divider(isThick: false)))
+                    } label: {
+                        Label("Thin Divider", systemImage: "minus")
+                    }
 
-                Button {
-                    send(.wrapSelection(prefix: "`", suffix: "`", placeholder: "code"))
-                } label: {
-                    Label("Monospaced", systemImage: "curlybraces")
+                    Button {
+                        send(.insertBlock(.divider(isThick: true)))
+                    } label: {
+                        Label("Thick Divider", systemImage: "equal")
+                    }
                 }
             }
 
-            // 2. Apple Notes `Checklist` Button (`36x36pt` Liquid Glass Circle)
-            CurioToolbarCircleButton(
+            // 2. Apple Notes `Checklist` 1-Click Toggle
+            CurioToolbarCapsuleActionSlot(
                 systemImage: "checklist",
+                slotWidth: slotWidth,
+                playsSymbolBounceOnTap: true,
                 helpText: "Checklist",
                 accessibilityTitle: "Checklist"
             ) {
                 send(.toggleChecklist)
             }
 
-            // 3. Unified `Insert [+]` Menu (`36x36pt` Liquid Glass Circle — Images, Cover, Links, Web Clips, Blocks & Barcodes)
-            CurioToolbarCircleMenu(
-                systemImage: "plus",
-                helpText: "Insert into Note",
-                accessibilityTitle: "Insert into Note"
+            // 3. Apple Notes `Paperclip` Attachments Menu (Images, Cover & Barcode/QR)
+            CurioToolbarCapsuleMenuSlot(
+                systemImage: "paperclip",
+                slotWidth: slotWidth,
+                helpText: "Attach Media or Barcode",
+                accessibilityTitle: "Attach Media"
             ) {
-                Section("Media & Cover") {
+                Section("Images & Cover") {
                     Button {
                         Self.promptAttachNoteImage(for: note.id, asCover: false, in: store)
                     } label: {
@@ -509,66 +578,7 @@ public struct MacNoteToolbarControlsCluster: View {
                     }
                 }
 
-                Section("Links") {
-                    Button {
-                        linkSearchText = ""
-                        showLinkPopover = true
-                    } label: {
-                        Label("Document Link…", systemImage: "link")
-                    }
-
-                    Button {
-                        webClipSearchText = ""
-                        showWebClipPopover = true
-                    } label: {
-                        Label("Web Clip…", systemImage: "globe")
-                    }
-                    .disabled(CurioPrivacyPolicy.shared.isOfflineModeEnabled)
-
-                    Button {
-                        webLinkTitleInput = ""
-                        webLinkURLInput = ""
-                        showWebURLPopover = true
-                    } label: {
-                        Label("Web Link…", systemImage: "arrow.up.right.square")
-                    }
-                }
-
-                Section("Blocks & Dividers") {
-                    Button {
-                        send(.insertBlock(.textBlock("")))
-                    } label: {
-                        Label("Text Block", systemImage: "rectangle.and.text.magnifyingglass")
-                    }
-
-                    Button {
-                        send(.insertBlock(.quoteBlock("")))
-                    } label: {
-                        Label("Quote Block", systemImage: "text.quote")
-                    }
-
-                    Button {
-                        send(.insertBlock(.codeBlock(language: "", code: "")))
-                    } label: {
-                        Label("Code Block", systemImage: "curlybraces")
-                    }
-
-                    Divider()
-
-                    Button {
-                        send(.insertBlock(.divider(isThick: false)))
-                    } label: {
-                        Label("Thin Divider", systemImage: "minus")
-                    }
-
-                    Button {
-                        send(.insertBlock(.divider(isThick: true)))
-                    } label: {
-                        Label("Thick Divider", systemImage: "equal")
-                    }
-
-                    Divider()
-
+                Section("Barcodes") {
                     Button {
                         let noteTitle = store.coreStore.readNotePayload(for: latestDoc).title
                         store.openBarcodeStudio(
@@ -581,6 +591,38 @@ public struct MacNoteToolbarControlsCluster: View {
                     } label: {
                         Label("Barcode or QR Code…", systemImage: "qrcode.viewfinder")
                     }
+                }
+            }
+
+            // 4. Dedicated `Link` Menu (`[[Document]]`, Web Clip & Web URL)
+            CurioToolbarCapsuleMenuSlot(
+                systemImage: "link",
+                slotWidth: slotWidth,
+                isPopoverActive: showLinkPopover || showWebClipPopover || showWebURLPopover,
+                helpText: "Insert Link",
+                accessibilityTitle: "Insert Link"
+            ) {
+                Button {
+                    linkSearchText = ""
+                    showLinkPopover = true
+                } label: {
+                    Label("Document Link…", systemImage: "doc.text")
+                }
+
+                Button {
+                    webClipSearchText = ""
+                    showWebClipPopover = true
+                } label: {
+                    Label("Web Clip…", systemImage: "globe")
+                }
+                .disabled(CurioPrivacyPolicy.shared.isOfflineModeEnabled)
+
+                Button {
+                    webLinkTitleInput = ""
+                    webLinkURLInput = ""
+                    showWebURLPopover = true
+                } label: {
+                    Label("Web Link…", systemImage: "arrow.up.right.square")
                 }
             }
             .popover(isPresented: $showLinkPopover, arrowEdge: .bottom) {
@@ -598,21 +640,12 @@ public struct MacNoteToolbarControlsCluster: View {
                     webURLLinkPopover
                 }
             }
-
-            // 4. Tags Button (`36x36pt` Liquid Glass Circle + Popover)
-            CurioToolbarCircleButton(
-                systemImage: "tag",
-                helpText: "Note Tags",
-                accessibilityTitle: "Note Tags"
-            ) {
-                showTagPopover.toggle()
-            }
-            .popover(isPresented: $showTagPopover, arrowEdge: .bottom) {
-                CurioFluidPopoverContainer(anchor: .top) {
-                    tagPickerPopover
-                }
-            }
         }
+        .padding(.horizontal, outerInset)
+        .frame(width: slotWidth * 4 + innerSpacing * 3 + outerInset * 2, height: CurioTopBarMetrics.controlHeight)
+        .fixedSize()
+        .curioLiquidGlassCapsule(interactive: true)
+        .background(CurioToolbarIdentifierProbe(id: "curio.toolbar.noteFormattingCapsule"))
     }
 
     private var documentAndCollectionLinkPopover: some View {
@@ -909,56 +942,6 @@ public struct MacNoteToolbarControlsCluster: View {
         }
         .padding(14)
         .frame(width: 340)
-    }
-
-    private var tagPickerPopover: some View {
-        let latestDoc = store.documentsByID[note.id] ?? note
-        let currentTags = store.coreStore.readNotePayload(for: latestDoc).tags
-
-        return VStack(alignment: .leading, spacing: 10) {
-            Text("Tags")
-                .font(.system(size: 13.5, weight: .semibold))
-
-            CurioFormCard {
-                CurioFormTextInputRow("Add custom tag…", text: $customTagInput) {
-                    let trimmed = customTagInput.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "#", with: "")
-                    if !trimmed.isEmpty {
-                        send(.toggleTag(trimmed))
-                    }
-                    customTagInput = ""
-                }
-            }
-
-            VStack(alignment: .leading, spacing: 2) {
-                ForEach(NotesCollectionSpec.defaultTagPresets) { opt in
-                    let isApplied = currentTags.contains(where: { $0.caseInsensitiveCompare(opt.name) == .orderedSame })
-                    Button {
-                        send(.toggleTag(opt.name))
-                    } label: {
-                        HStack(spacing: 8) {
-                            Circle()
-                                .fill(Color(hex: opt.colorHex))
-                                .frame(width: 8, height: 8)
-                            Text(opt.name)
-                                .font(.system(size: 13))
-                                .foregroundStyle(.primary)
-                            Spacer()
-                            if isApplied {
-                                Image(systemName: "checkmark")
-                                    .font(.system(size: 11.5, weight: .bold))
-                                    .foregroundStyle(Color.accentColor)
-                            }
-                        }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 6)
-                        .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                    }
-                    .curioInteractiveRowStyle()
-                }
-            }
-        }
-        .padding(14)
-        .frame(width: 248)
     }
 }
 

@@ -195,9 +195,19 @@
       } else if (scrollTop) {
         window.scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" });
       }
+
+      if (desktopSidebar) {
+        const activeSidebarLink = desktopSidebar.querySelector(`.cd-menu-item[href="#${resolvedId}"]`);
+        if (activeSidebarLink && typeof activeSidebarLink.scrollIntoView === "function") {
+          activeSidebarLink.scrollIntoView({ block: "nearest" });
+        }
+      }
     }
 
-    activateTopic(window.location.hash, false);
+    activateTopic(window.location.hash, Boolean(window.location.hash));
+    requestAnimationFrame(() => {
+      root.setAttribute("data-cd-ready", "true");
+    });
 
     window.addEventListener("hashchange", () => {
       closeDrawer();
@@ -209,8 +219,13 @@
       if (!topicLink) return;
       const hash = topicLink.getAttribute("href");
       if (!hash || hash === "#main") return;
-      if (window.location.hash === hash) {
+      const clean = hash.replace(/^#/, "").trim().toLowerCase();
+      if (aliasToTopicId.has(clean)) {
+        e.preventDefault();
         closeDrawer();
+        if (window.location.hash !== hash) {
+          history.pushState(null, "", hash);
+        }
         activateTopic(hash, true);
       }
     });

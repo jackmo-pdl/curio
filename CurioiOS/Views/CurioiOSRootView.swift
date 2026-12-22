@@ -44,7 +44,7 @@ public struct CurioiOSRootView: View {
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
             }
-            .allowsHitTesting(!store.isAppLocked && !store.isOnboardingTutorialActive)
+            .allowsHitTesting(!store.isAppLocked)
 
             if let glassNotice = store.centerGlassNotice {
                 MobileCenterLiquidGlassNoticeOverlay(notice: glassNotice) {

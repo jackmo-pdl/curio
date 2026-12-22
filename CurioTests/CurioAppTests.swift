@@ -3041,4 +3041,85 @@ struct CurioWorkspaceStressAndBreakUITests {
         verifyMaskScales(in: rootLayer)
         #expect(maskedLayerCount >= 1)
     }
+
+    @Test("Apple Notes unified Note toolbar capsule metrics and ellipsis tag toggling")
+    func appleNotesUnifiedToolbarCapsuleAndEllipsisTags() throws {
+        #expect(CurioTopBarMetrics.iconFontSize == 13)
+        #expect(CurioTopBarMetrics.iconFontWeight == .medium)
+        #expect(CurioTopBarMetrics.iconImageScale == .large)
+
+        func findIdentifiedView(id: String, in view: NSView) -> NSView? {
+            if view.identifier?.rawValue == id { return view }
+            for sub in view.subviews {
+                if let hit = findIdentifiedView(id: id, in: sub) { return hit }
+            }
+            return nil
+        }
+
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-apple-notes-toolbar-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let store = try WorkspaceStore(
+            storageRootURL: tempRoot,
+            secretStore: InMemorySecretStore()
+        )
+        store.configureNotesOnLaunch()
+        let qn = try #require(store.quickNotesCollection)
+        let createdNote = try #require(
+            store.createAndSelectNewNote(
+                in: qn.id,
+                title: "Toolbar Design Note",
+                bodyMarkdown: "Testing unified Apple Notes capsule"
+            )
+        )
+
+        let host = NSHostingView(rootView: MainWorkspaceView(store: store))
+        host.frame = NSRect(x: 0, y: 0, width: 1280, height: 780)
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+
+        let composeCircle = try #require(findIdentifiedView(id: "curio.toolbar.composeButton", in: host))
+        #expect(abs(composeCircle.bounds.width - 36) <= 0.5)
+        #expect(abs(composeCircle.bounds.height - 36) <= 0.5)
+
+        let noteCapsule = try #require(findIdentifiedView(id: "curio.toolbar.noteFormattingCapsule", in: host))
+        #expect(abs(noteCapsule.bounds.width - 162) <= 0.5)
+        #expect(abs(noteCapsule.bounds.height - 36) <= 0.5)
+
+        let shareEllipsisProbe = NSHostingView(
+            rootView: CurioToolbarShareAndEllipsisCapsule(
+                shareHelpText: "Share Note",
+                menuHelpText: "Note Actions",
+                onShare: { _ in }
+            ) {
+                Button("Pin Note") {}
+            }
+            .background(CurioToolbarIdentifierProbe(id: "probe.shareEllipsis"))
+            .padding(12)
+        )
+        shareEllipsisProbe.frame = NSRect(x: 0, y: 0, width: 160, height: 80)
+        shareEllipsisProbe.layoutSubtreeIfNeeded()
+        let shareEllipsisView = try #require(findIdentifiedView(id: "probe.shareEllipsis", in: shareEllipsisProbe))
+        #expect(abs(shareEllipsisView.bounds.width - 82) <= 0.5)
+        #expect(abs(shareEllipsisView.bounds.height - 36) <= 0.5)
+
+        // Toggling preset and custom tags while note canvas is open updates note payload immediately
+        MacNoteToolbarControlsCluster.toggleNoteTag("Idea", for: createdNote, in: store)
+        MacNoteToolbarControlsCluster.toggleNoteTag("#DesignReview", for: createdNote, in: store)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.03))
+
+        var updatedDoc = try #require(store.documentsByID[createdNote.id])
+        var tags = store.coreStore.readNotePayload(for: updatedDoc).tags
+        #expect(tags.contains("Idea"))
+        #expect(tags.contains("DesignReview"))
+
+        // Toggling while note is closed also updates persisted tags cleanly
+        store.closeActiveDocument()
+        MacNoteToolbarControlsCluster.toggleNoteTag("Idea", for: updatedDoc, in: store)
+        updatedDoc = try #require(store.documentsByID[createdNote.id])
+        tags = store.coreStore.readNotePayload(for: updatedDoc).tags
+        #expect(!tags.contains("Idea"))
+        #expect(tags.contains("DesignReview"))
+    }
 }

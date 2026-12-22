@@ -21,6 +21,7 @@ public struct DocumentDetailToolbarSegment: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var internalGlassNamespace
+    @State private var showNoteTagsPopover: Bool = false
 
     public init(
         store: WorkspaceStore,
@@ -129,6 +130,11 @@ public struct DocumentDetailToolbarSegment: View {
                             }
                         ) {
                             documentActionsMenuItems(doc: pair.doc, collection: pair.col)
+                        }
+                        .popover(isPresented: $showNoteTagsPopover, arrowEdge: .bottom) {
+                            CurioFluidPopoverContainer(anchor: .top) {
+                                MacNoteTagPickerPopover(store: store, note: pair.doc)
+                            }
                         }
                         .fixedSize(horizontal: true, vertical: false)
                         .layoutPriority(2)
@@ -251,6 +257,53 @@ public struct DocumentDetailToolbarSegment: View {
                 doc.isFavorite ? (isNote ? "Unpin Note" : "Unpin Document") : (isNote ? "Pin Note" : "Pin Document"),
                 systemImage: doc.isFavorite ? "pin.slash" : "pin"
             )
+        }
+
+        if isNote {
+            let latestDoc = store.documentsByID[doc.id] ?? doc
+            let currentTags = store.coreStore.readNotePayload(for: latestDoc).tags
+            let customTags = currentTags.filter { tag in
+                !NotesCollectionSpec.defaultTagPresets.contains(where: { $0.name.caseInsensitiveCompare(tag) == .orderedSame })
+            }
+
+            Menu {
+                ForEach(NotesCollectionSpec.defaultTagPresets) { opt in
+                    let isApplied = currentTags.contains(where: { $0.caseInsensitiveCompare(opt.name) == .orderedSame })
+                    Button {
+                        MacNoteToolbarControlsCluster.toggleNoteTag(opt.name, for: latestDoc, in: store)
+                    } label: {
+                        if isApplied {
+                            Label(opt.name, systemImage: "checkmark")
+                        } else {
+                            Text(opt.name)
+                        }
+                    }
+                }
+
+                if !customTags.isEmpty {
+                    Divider()
+                    ForEach(customTags, id: \.self) { custom in
+                        Button {
+                            MacNoteToolbarControlsCluster.toggleNoteTag(custom, for: latestDoc, in: store)
+                        } label: {
+                            Label("#\(custom)", systemImage: "checkmark")
+                        }
+                    }
+                }
+
+                Divider()
+
+                Button {
+                    showNoteTagsPopover = true
+                } label: {
+                    Label("Manage Tags…", systemImage: "plus")
+                }
+            } label: {
+                Label(
+                    currentTags.isEmpty ? "Tags" : "Tags (\(currentTags.count))",
+                    systemImage: "tag"
+                )
+            }
         }
 
         if !isNote {
@@ -467,6 +520,93 @@ public struct DocumentDetailToolbarSegment: View {
         op.showsPrintPanel = true
         op.showsProgressPanel = true
         op.run()
+    }
+}
+
+public struct MacNoteTagPickerPopover: View {
+    @Bindable var store: WorkspaceStore
+    public let note: DocumentRecord
+    @State private var customTagInput: String = ""
+
+    public init(store: WorkspaceStore, note: DocumentRecord) {
+        self.store = store
+        self.note = note
+    }
+
+    public var body: some View {
+        let latestDoc = store.documentsByID[note.id] ?? note
+        let currentTags = store.coreStore.readNotePayload(for: latestDoc).tags
+        let customTags = currentTags.filter { tag in
+            !NotesCollectionSpec.defaultTagPresets.contains(where: { $0.name.caseInsensitiveCompare(tag) == .orderedSame })
+        }
+
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("Tags")
+                .font(.system(size: 13.5, weight: .semibold))
+
+            CurioFormCard {
+                CurioFormTextInputRow("Add custom tag…", text: $customTagInput) {
+                    let trimmed = customTagInput.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "#", with: "")
+                    if !trimmed.isEmpty {
+                        MacNoteToolbarControlsCluster.toggleNoteTag(trimmed, for: latestDoc, in: store)
+                    }
+                    customTagInput = ""
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(NotesCollectionSpec.defaultTagPresets) { opt in
+                    let isApplied = currentTags.contains(where: { $0.caseInsensitiveCompare(opt.name) == .orderedSame })
+                    Button {
+                        MacNoteToolbarControlsCluster.toggleNoteTag(opt.name, for: latestDoc, in: store)
+                    } label: {
+                        HStack(spacing: 8) {
+                            Circle()
+                                .fill(Color(hex: opt.colorHex))
+                                .frame(width: 8, height: 8)
+                            Text(opt.name)
+                                .font(.system(size: 13))
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            if isApplied {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 11.5, weight: .bold))
+                                    .foregroundStyle(Color.accentColor)
+                            }
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 6)
+                        .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    }
+                    .curioInteractiveRowStyle()
+                }
+
+                ForEach(customTags, id: \.self) { custom in
+                    Button {
+                        MacNoteToolbarControlsCluster.toggleNoteTag(custom, for: latestDoc, in: store)
+                    } label: {
+                        HStack(spacing: 8) {
+                            Circle()
+                                .fill(Color(hex: "#FF9500"))
+                                .frame(width: 8, height: 8)
+                            Text("#\(custom)")
+                                .font(.system(size: 13))
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 11.5, weight: .bold))
+                                .foregroundStyle(Color.accentColor)
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 6)
+                        .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    }
+                    .curioInteractiveRowStyle()
+                }
+            }
+        }
+        .padding(14)
+        .frame(width: 248)
     }
 }
 

@@ -1,8 +1,8 @@
 # Curio for iPhone & iPad — Official Changelog & Release Notes (`v2.9.1`)
 
 > **Product:** Curio for iPhone & iPad (`com.curiodb.app`, Universal `TARGETED_DEVICE_FAMILY: "1,2"` · `https://apps.apple.com/app/curio/id6834726486`)  
-> **Latest Version:** `v2.9.1` (Build `34` — synced with Curio 2.9.1 for Mac)  
-> **Release Date:** `2026-12-19`  
+> **Latest Version:** `v2.9.1` (Build `36` — synced with Curio 2.9.1 for Mac)  
+> **Release Date:** `2026-12-21`  
 > **Compatibility:** `iOS 18.0+` & `iPadOS 18.0+` (styled natively in Liquid Glass)  
 > **Pricing:** **Curio Free** (`$0` forever — unlimited collections & notebooks, up to 100 items per collection, all **26 field types** and every feature unlocked) + **Curio Pro** (`$12.99 USD one-time` Universal Purchase `com.curiodb.app.pro.lifetime` — unlocks unlimited items across iPhone, iPad, and Mac with Apple Family Sharing; zero subscriptions)  
 > **Companion Changelog:** [Curio for Mac (`marketing/changelog-macos.md`)](changelog-macos.md) · [Unified Index (`../CHANGELOG.md`)](../CHANGELOG.md)
@@ -26,9 +26,11 @@ Curio 2.9.1 introduces Notes & Notebooks, a full-screen Barcode Studio with 14 p
 
 ## 2. Complete iOS & iPadOS Version History
 
-### [2.9.1] — 2026-12-19 (Build 34)
+### [2.9.1] — 2026-12-21 (Build 36)
 
-#### Added & Refined (Builds 27–34)
+#### Added & Refined (Builds 27–36)
+- **First-Open Welcome Card, `OnboardingTourCoordinator` & Dynamic Spotlight Walkthrough (Build 36):**
+  - Added a bullet-only **First-Open Welcome Card** (`Offline Mode ON · Zero accounts required`) and event-driven **`OnboardingTourCoordinator`** state machine connecting **`Make a Collection → Modify Fields & Lists`** into one hands-on flow, anchoring non-blocking Liquid Glass callouts via `Anchor<CGRect>` preferences across iPhone Compact and iPad Regular layouts, and unlocking instant `Next` / `Done` progression on self-explanatory overview stages.
 - **Full-Screen Barcode Studio, `Barcode / QR Code` Field Type & Vision/CoreML Scanner:**
   - Added `Barcode / QR Code` (`FieldKind.barcode`, **26 field types** total) rendering scannable 1D/2D codes on items with configurable format, card display size (`Compact`, `Standard`, `Large`), live camera/photo scanning, and 1-tap PNG share/export.
   - Added full-screen **Barcode Studio** (`Scan`, `Create`, `Saved`) with **14 concrete ISO 1D/2D precision encoders** (pure-Swift `DataMatrix ECC 200` across all 30 symbol sizes, pure-Swift `PDF417` & Compact PDF417 with column/row/EC/compaction controls, `QR Code`, `Aztec`, `Code 128` Auto A/B/C, `GS1-128`, `EAN-13` + 2/5-digit add-ons, `EAN-8`, `UPC-A`, `UPC-E`, `ITF-14`, `Code 39`, `Code 93`, `Codabar`), batch multi-line generation, and a byte-exact **AAMVA Driver's License / ID** credential builder.

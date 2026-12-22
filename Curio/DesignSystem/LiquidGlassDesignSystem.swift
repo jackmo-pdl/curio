@@ -101,10 +101,12 @@ public enum CurioTopBarMetrics {
     public static let height: CGFloat = 64
     /// Uniform height (`36pt`) for all circular toolbar buttons, shared icon capsules, text pills, and the Search bar (`8pt` top/bottom margin).
     public static let controlHeight: CGFloat = 36
-    /// Uniform SF Symbol point size (`15pt`) inside `36pt` Liquid Glass toolbar and modal-header circles and capsules.
-    public static let iconFontSize: CGFloat = 15
-    /// Uniform SF Symbol weight (`.semibold`) matching the navigation back chevron across all macOS toolbar and header buttons.
-    public static let iconFontWeight: Font.Weight = .semibold
+    /// Uniform SF Symbol point size (`13pt` at `.large` symbol scale) inside `36pt` Liquid Glass toolbar and modal-header circles and capsules, matching Apple Notes `@2x` glyph geometry pixel-for-pixel.
+    public static let iconFontSize: CGFloat = 13
+    /// Uniform SF Symbol weight (`.medium`) matching Apple Notes' Liquid Glass toolbar symbols across macOS.
+    public static let iconFontWeight: Font.Weight = .medium
+    /// Uniform SF Symbol scale (`.large`) paired with `13pt .medium` to match Apple Notes' native toolbar proportions.
+    public static let iconImageScale: Image.Scale = .large
     /// Leading x-coordinate (`19pt`) of the red close button in Apple Notes' unified `52pt` toolbar (`19, 42, 65pt` -> ends at `79pt`).
     public static let trafficLightsLeadingX: CGFloat = 19
     /// Unobstructed leading space (`96pt` = `79pt` green trailing edge + `17pt` breathing gap) so `[Sidebar]` sits at `(x = 96..132pt, cy = 26pt)`
@@ -135,9 +137,10 @@ public enum CurioTopBarMetrics {
     public static let windowMinHeight: CGFloat = 520
 }
 
-/// Uniform macOS toolbar and modal-header SF Symbol (`15pt semibold`, medium scale) matching the back chevron.
+/// Uniform macOS toolbar and modal-header SF Symbol (`13pt medium`, large scale) matching Apple Notes' Liquid Glass toolbar icons while preserving smooth symbol-replace micro-animations.
 public struct CurioMacToolbarIcon: View {
     public let systemName: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(_ systemName: String) {
         self.systemName = systemName
@@ -146,7 +149,8 @@ public struct CurioMacToolbarIcon: View {
     public var body: some View {
         Image(systemName: systemName)
             .font(.system(size: CurioTopBarMetrics.iconFontSize, weight: CurioTopBarMetrics.iconFontWeight))
-            .imageScale(.medium)
+            .imageScale(CurioTopBarMetrics.iconImageScale)
+            .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
     }
 }
 
@@ -534,7 +538,7 @@ struct CurioModalCircleButtonStyle: ButtonStyle {
             }
 
             configuration.label
-                .foregroundStyle(prominent ? Color.white : Color.primary.opacity(isEnabled ? (hoverActive ? 0.98 : 0.86) : 0.38))
+                .foregroundStyle(prominent ? Color.white : Color.primary.opacity(isEnabled ? 1.0 : 0.38))
         }
         .frame(width: diameter, height: diameter)
         .contentShape(Circle())
@@ -577,7 +581,7 @@ struct CurioSnapshotGlassButtonStyle: ButtonStyle {
                     : Color.white.opacity(configuration.isPressed ? 0.94 : 0.82)
             )
         }()
-        let fg: Color = prominent ? .white : .primary.opacity(0.82)
+        let fg: Color = prominent ? .white : .primary
         let borderColor: Color = prominent
             ? Color.white.opacity(0.22)
             : (colorScheme == .dark ? Color.white.opacity(0.14) : Color.black.opacity(0.08))

@@ -247,8 +247,9 @@ public struct CurioGlobalSearchPill: View {
                             .padding(2.5)
                         Image(systemName: "magnifyingglass")
                             .font(.system(size: CurioTopBarMetrics.iconFontSize, weight: CurioTopBarMetrics.iconFontWeight))
-                            .imageScale(.medium)
-                            .foregroundStyle(Color.primary.opacity(isCompactSearchHovered ? 0.98 : 0.86))
+                            .imageScale(CurioTopBarMetrics.iconImageScale)
+                            .foregroundStyle(Color.primary)
+                            .scaleEffect(!reduceMotion && isCompactSearchHovered ? 1.04 : 1.0)
                     }
                     .frame(width: spec.ideal, height: CurioTopBarMetrics.controlHeight)
                     .contentShape(Capsule(style: .continuous))
@@ -1026,9 +1027,10 @@ public struct CurioToolbarShareAndEllipsisCapsule<MenuContent: View>: View {
 
     public var body: some View {
         let height = CurioTopBarMetrics.controlHeight
-        let slotWidth: CGFloat = 37
+        let slotWidth: CGFloat = 38
+        let innerSpacing: CGFloat = 2
+        let outerInset: CGFloat = 2
         let shareHighlight = isShareHovered && isShareEnabled
-        let menuHighlighted = isMenuHovered || isMenuOpen
         let menuFill: Color = {
             if isMenuOpen {
                 return Color.accentColor.opacity(colorScheme == .dark ? 0.22 : 0.14)
@@ -1039,7 +1041,7 @@ public struct CurioToolbarShareAndEllipsisCapsule<MenuContent: View>: View {
             return Color.clear
         }()
 
-        HStack(spacing: 0) {
+        HStack(spacing: innerSpacing) {
             Button {
                 onShare(shareAnchorBox.view)
             } label: {
@@ -1049,9 +1051,10 @@ public struct CurioToolbarShareAndEllipsisCapsule<MenuContent: View>: View {
                         .padding(2.5)
                     Image(systemName: "square.and.arrow.up")
                         .font(.system(size: CurioTopBarMetrics.iconFontSize, weight: CurioTopBarMetrics.iconFontWeight))
-                        .imageScale(.medium)
-                        .foregroundStyle(Color.primary.opacity(isShareEnabled ? (shareHighlight ? 0.98 : 0.86) : 0.35))
+                        .imageScale(CurioTopBarMetrics.iconImageScale)
+                        .foregroundStyle(Color.primary.opacity(isShareEnabled ? 1.0 : 0.35))
                         .scaleEffect(!reduceMotion && shareHighlight ? 1.04 : 1.0)
+                        .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                 }
                 .frame(width: slotWidth, height: height)
                 .contentShape(Rectangle())
@@ -1067,11 +1070,6 @@ public struct CurioToolbarShareAndEllipsisCapsule<MenuContent: View>: View {
             .help(shareHelpText)
             .accessibilityLabel(shareAccessibilityTitle)
 
-            Rectangle()
-                .fill(Color.primary.opacity(colorScheme == .dark ? 0.13 : 0.09))
-                .frame(width: 1, height: 18)
-                .allowsHitTesting(false)
-
             ZStack {
                 Capsule(style: .continuous)
                     .fill(menuFill)
@@ -1080,13 +1078,14 @@ public struct CurioToolbarShareAndEllipsisCapsule<MenuContent: View>: View {
 
                 Image(systemName: "ellipsis")
                     .font(.system(size: CurioTopBarMetrics.iconFontSize, weight: CurioTopBarMetrics.iconFontWeight))
-                    .imageScale(.medium)
+                    .imageScale(CurioTopBarMetrics.iconImageScale)
                     .foregroundStyle(
                         isMenuOpen
                             ? Color.accentColor
-                            : Color.primary.opacity(menuHighlighted ? 0.98 : 0.86)
+                            : Color.primary
                     )
                     .scaleEffect(!reduceMotion && isMenuHovered && !isMenuOpen ? 1.05 : 1.0)
+                    .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                     .allowsHitTesting(false)
 
                 Menu {
@@ -1112,7 +1111,8 @@ public struct CurioToolbarShareAndEllipsisCapsule<MenuContent: View>: View {
             }
             .help(menuHelpText)
         }
-        .frame(width: slotWidth * 2 + 1, height: height)
+        .padding(.horizontal, outerInset)
+        .frame(width: slotWidth * 2 + innerSpacing + outerInset * 2, height: height)
         .fixedSize()
         .curioLiquidGlassCapsule(interactive: true)
     }

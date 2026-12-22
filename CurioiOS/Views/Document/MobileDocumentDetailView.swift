@@ -201,13 +201,17 @@ public struct MobileDocumentDetailView: View {
             .navigationTitle(
                 !accessible
                     ? col.name
-                    : (col.containerKind.isNoteContainer && !isEditingInline ? col.name : doc.primaryTitle(fields: fields))
+                    : (col.containerKind.isNoteContainer && !isEditingInline
+                        ? (horizontalSizeClass == .regular ? "" : col.name)
+                        : doc.primaryTitle(fields: fields))
             )
             .navigationBarTitleDisplayMode((horizontalSizeClass == .regular || col.containerKind.isNoteContainer || isEditingInline || !accessible) ? .inline : .large)
             .curioMobileCompactNavigationTitle(
                 !accessible
                     ? col.name
-                    : (col.containerKind.isNoteContainer && !isEditingInline ? col.name : doc.primaryTitle(fields: fields))
+                    : (col.containerKind.isNoteContainer && !isEditingInline
+                        ? (horizontalSizeClass == .regular ? "" : col.name)
+                        : doc.primaryTitle(fields: fields))
             )
             .navigationBarBackButtonHidden(isEditingInline)
             .navigationDestination(item: $duplicatedDocumentID) { newID in
@@ -307,16 +311,20 @@ public struct MobileDocumentDetailView: View {
                         sharePayload = MobileSharePayload(items: [store.formattedDocumentSummaryText(for: doc)])
                     },
                     menuContent: {
-                        if horizontalSizeClass != .regular {
+                        if horizontalSizeClass != .regular || col.containerKind.isNoteContainer {
                             Button {
                                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
                                 store.toggleFavorite(doc.id)
                             } label: {
                                 Label(
-                                    doc.isFavorite ? "Unpin" : "Pin",
+                                    doc.isFavorite ? (col.containerKind.isNoteContainer ? "Unpin Note" : "Unpin") : (col.containerKind.isNoteContainer ? "Pin Note" : "Pin"),
                                     systemImage: doc.isFavorite ? "pin.slash" : "pin"
                                 )
                             }
+                        }
+
+                        if col.containerKind.isNoteContainer && store.isCollectionAccessible(col) {
+                            MobileNoteTagsEllipsisSubmenu(store: store, note: doc, showsManageTagsAction: true)
                         }
 
                         let isNote = col.containerKind.isNoteContainer
@@ -2184,39 +2192,67 @@ private struct MobileDocumentDetailToolbarModifier<MenuItems: View>: ViewModifie
             }
         } else if isRegularWidth {
             if #available(iOS 26.0, *), isAccessible {
-                content.toolbar {
-                    ToolbarItemGroup(placement: .topBarTrailing) {
+                if isNoteContainer {
+                    content.toolbar {
                         if showsNewDocumentButton {
-                            Button(action: onNewDocument) {
-                                CurioAppleToolbarIcon("square.and.pencil")
+                            ToolbarItem(placement: .topBarLeading) {
+                                Button(action: onNewDocument) {
+                                    CurioAppleToolbarIcon("square.and.pencil")
+                                }
+                                .keyboardShortcut("n", modifiers: [.command])
+                                .accessibilityLabel("New Note")
                             }
-                            .keyboardShortcut("n", modifiers: [.command])
-                            .accessibilityLabel("New Document")
                         }
 
-                        if showsInlineEditButton {
-                            Button(action: onStartInlineEdit) {
-                                CurioAppleToolbarIcon("slider.horizontal.3")
+                        ToolbarItemGroup(placement: .topBarTrailing) {
+                            ShareLink(item: shareSummaryText) {
+                                CurioAppleToolbarIcon("square.and.arrow.up")
                             }
-                            .keyboardShortcut("e", modifiers: [.command])
-                            .accessibilityLabel("Edit Document")
+                            .accessibilityLabel("Share Note")
+
+                            Menu {
+                                menuContent()
+                            } label: {
+                                CurioAppleToolbarIcon("ellipsis")
+                            }
+                            .accessibilityLabel("Note Options")
+                        }
+
+                        if isNoteKeyboardActive {
+                            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button(action: onDismissNoteKeyboard) {
+                                    CurioAppleToolbarIcon("checkmark")
+                                }
+                                .accessibilityLabel("Done Editing")
+                            }
                         }
                     }
+                } else {
+                    content.toolbar {
+                        ToolbarItemGroup(placement: .topBarTrailing) {
+                            if showsNewDocumentButton {
+                                Button(action: onNewDocument) {
+                                    CurioAppleToolbarIcon("square.and.pencil")
+                                }
+                                .keyboardShortcut("n", modifiers: [.command])
+                                .accessibilityLabel("New Document")
+                            }
 
-                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                            if showsInlineEditButton {
+                                Button(action: onStartInlineEdit) {
+                                    CurioAppleToolbarIcon("slider.horizontal.3")
+                                }
+                                .keyboardShortcut("e", modifiers: [.command])
+                                .accessibilityLabel("Edit Document")
+                            }
+                        }
 
-                    ToolbarItemGroup(placement: .topBarTrailing) {
-                        regularTrailingDocumentActions
-                    }
-
-                    if isNoteContainer && isNoteKeyboardActive {
                         ToolbarSpacer(.fixed, placement: .topBarTrailing)
 
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button(action: onDismissNoteKeyboard) {
-                                CurioAppleToolbarIcon("checkmark")
-                            }
-                            .accessibilityLabel("Done Editing")
+                        ToolbarItemGroup(placement: .topBarTrailing) {
+                            regularTrailingDocumentActions
                         }
                     }
                 }

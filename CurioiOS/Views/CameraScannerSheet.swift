@@ -220,7 +220,7 @@ public extension View {
     }
 }
 
-/// Uniform Apple toolbar SF Symbol matching the native iOS/iPadOS navigation bar & sidebar toggle (`sidebar.left`) symbol configuration.
+/// Uniform Apple toolbar SF Symbol matching the native iOS/iPadOS Apple Notes navigation bar & sidebar toggle (`sidebar.left`) medium-weight symbol configuration.
 public struct CurioAppleToolbarIcon: View {
     public let systemName: String
     public var weight: Font.Weight? = nil
@@ -233,7 +233,7 @@ public struct CurioAppleToolbarIcon: View {
 
     public var body: some View {
         Image(systemName: systemName)
-            .fontWeight(weight)
+            .fontWeight(weight ?? .medium)
             .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
     }
 }

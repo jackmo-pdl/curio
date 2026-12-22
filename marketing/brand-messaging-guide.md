@@ -4,11 +4,11 @@ This guide is the single source of truth for **Curio** across **GitHub**, the **
 
 ---
 
-## 1. Canonical Product & Release Facts (`v2.9.1`, Build `34`)
+## 1. Canonical Product & Release Facts (`v2.9.1`, Build `36`)
 
 | Attribute | Canonical Value |
 |---|---|
-| **Product Name** | **Curio** (`Curio 2.9.1` / `v2.9.1`, Build `34`) |
+| **Product Name** | **Curio** (`Curio 2.9.1` / `v2.9.1`, Build `36`) |
 | **App Store Title** | `Curio: Database & Organizer` (`27 / 30` chars) |
 | **App Store Subtitle (Universal)** | `Projects, Lists, Maps & Sync` (`28 / 30` chars — shared across Mac, iPhone, and iPad) |
 | **App Store URL** | `https://apps.apple.com/app/curio/id6834726486` |
@@ -59,6 +59,9 @@ Use the **Standardized Phrase** column across all marketing, App Store listings,
 ---
 
 ## 3. Standardized Copy Blocks (Ready to Reuse Across Platforms)
+
+### North Star Mission (`48` words — Canonical "Who We Are" Anchor)
+> Curio gives everyday people and small businesses one private, local workspace on Mac, iPhone, and iPad to inventory what matters, connect every detail, and see live analytics at a glance. Built to replace scattered notes, fragile spreadsheets, and monthly cloud subscriptions, Curio keeps your items, barcodes, notes, and numbers 100% yours.
 
 ### One-Line Tagline (`16` words — GitHub Header, Social Bios, Directory Listings)
 > A personal database to organize collections, projects, and private items locally on Mac, iPhone, and iPad.

@@ -458,12 +458,13 @@ public struct CurioToolbarCircleButton: View {
 
                 Image(systemName: systemImage)
                     .font(.system(size: iconSize, weight: iconWeight))
-                    .imageScale(.medium)
+                    .imageScale(CurioTopBarMetrics.iconImageScale)
                     .foregroundStyle(
                         isProminent
                             ? Color.white.opacity(isEnabled ? 1.0 : 0.45)
-                            : Color.primary.opacity(isEnabled ? (hoverActive ? 0.98 : 0.86) : 0.35)
+                            : Color.primary.opacity(isEnabled ? 1.0 : 0.35)
                     )
+                    .scaleEffect(!reduceMotion && hoverActive && !isProminent ? 1.04 : 1.0)
                     .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
             }
             .frame(width: size, height: size)
@@ -526,7 +527,6 @@ public struct CurioToolbarCircleMenu<MenuContent: View>: View {
 
     public var body: some View {
         let size = CurioTopBarMetrics.controlHeight
-        let isHighlighted = isHovered || isMenuOpen
         let fillColor: Color = {
             if isMenuOpen {
                 return Color.accentColor.opacity(colorScheme == .dark ? 0.22 : 0.14)
@@ -545,11 +545,11 @@ public struct CurioToolbarCircleMenu<MenuContent: View>: View {
 
             Image(systemName: systemImage)
                 .font(.system(size: iconSize, weight: iconWeight))
-                .imageScale(.medium)
+                .imageScale(CurioTopBarMetrics.iconImageScale)
                 .foregroundStyle(
                     isMenuOpen
                         ? Color.accentColor
-                        : Color.primary.opacity(isHighlighted ? 0.98 : 0.86)
+                        : Color.primary
                 )
                 .scaleEffect(!reduceMotion && isHovered && !isMenuOpen ? 1.04 : 1.0)
                 .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
@@ -576,6 +576,188 @@ public struct CurioToolbarCircleMenu<MenuContent: View>: View {
         .background(CurioMenuTrackingProbe(isMenuOpen: $isMenuOpen, pressBounceActive: $pressBounceActive))
         .animation(CurioMotion.hoverAnimation, value: isHovered)
         .animation(CurioMotion.pressSpring, value: isMenuOpen)
+        .onHover { hovering in
+            isHovered = hovering
+        }
+        .help(helpText)
+    }
+}
+
+/// Interactive `38x36pt` action button slot inside a unified Apple Notes–style Liquid Glass toolbar capsule (no vertical divider hairlines),
+/// preserving independent hover illumination, tactile press compression, and optional discrete symbol bounce.
+public struct CurioToolbarCapsuleActionSlot: View {
+    public let systemImage: String
+    public var slotWidth: CGFloat
+    public var isEnabled: Bool
+    public var isActive: Bool
+    public var playsSymbolBounceOnTap: Bool
+    public var helpText: String
+    public var accessibilityTitle: String
+    public let action: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered: Bool = false
+    @State private var bounceCount: Int = 0
+
+    public init(
+        systemImage: String,
+        slotWidth: CGFloat = 38,
+        isEnabled: Bool = true,
+        isActive: Bool = false,
+        playsSymbolBounceOnTap: Bool = false,
+        helpText: String,
+        accessibilityTitle: String? = nil,
+        action: @escaping () -> Void
+    ) {
+        self.systemImage = systemImage
+        self.slotWidth = slotWidth
+        self.isEnabled = isEnabled
+        self.isActive = isActive
+        self.playsSymbolBounceOnTap = playsSymbolBounceOnTap
+        self.helpText = helpText
+        self.accessibilityTitle = accessibilityTitle ?? helpText
+        self.action = action
+    }
+
+    public var body: some View {
+        let height = CurioTopBarMetrics.controlHeight
+        let hoverActive = isHovered && isEnabled
+        let fillColor: Color = {
+            if isActive {
+                return Color.accentColor.opacity(colorScheme == .dark ? 0.22 : 0.14)
+            }
+            if hoverActive {
+                return Color.primary.opacity(colorScheme == .dark ? 0.105 : 0.062)
+            }
+            return Color.clear
+        }()
+
+        Button {
+            if playsSymbolBounceOnTap && !reduceMotion {
+                bounceCount &+= 1
+            }
+            action()
+        } label: {
+            ZStack {
+                Capsule(style: .continuous)
+                    .fill(fillColor)
+                    .padding(2.5)
+
+                Image(systemName: systemImage)
+                    .font(.system(size: CurioTopBarMetrics.iconFontSize, weight: CurioTopBarMetrics.iconFontWeight))
+                    .imageScale(CurioTopBarMetrics.iconImageScale)
+                    .foregroundStyle(
+                        isActive
+                            ? Color.accentColor
+                            : Color.primary.opacity(isEnabled ? 1.0 : 0.35)
+                    )
+                    .scaleEffect(!reduceMotion && hoverActive && !isActive ? 1.04 : 1.0)
+                    .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+                    .symbolEffect(.bounce, options: .nonRepeating, value: bounceCount)
+            }
+            .frame(width: slotWidth, height: height)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(CurioToolbarPressButtonStyle(reduceMotion: reduceMotion))
+        .disabled(!isEnabled)
+        .frame(width: slotWidth, height: height)
+        .animation(CurioMotion.hoverAnimation, value: isHovered)
+        .animation(CurioMotion.pressSpring, value: isActive)
+        .onHover { hovering in
+            isHovered = hovering
+        }
+        .help(helpText)
+        .accessibilityLabel(accessibilityTitle)
+    }
+}
+
+/// Interactive `38x36pt` menu slot inside a unified Apple Notes–style Liquid Glass toolbar capsule (no vertical divider hairlines),
+/// featuring AppKit menu tracking, active tinting while the menu or an anchored popover is open, hover lift, and press compression.
+public struct CurioToolbarCapsuleMenuSlot<MenuContent: View>: View {
+    public let systemImage: String
+    public var slotWidth: CGFloat
+    public var isEnabled: Bool
+    public var isPopoverActive: Bool
+    public var helpText: String
+    public var accessibilityTitle: String
+    private let menuContent: () -> MenuContent
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered: Bool = false
+    @State private var isMenuOpen: Bool = false
+    @State private var pressBounceActive: Bool = false
+
+    public init(
+        systemImage: String,
+        slotWidth: CGFloat = 38,
+        isEnabled: Bool = true,
+        isPopoverActive: Bool = false,
+        helpText: String,
+        accessibilityTitle: String? = nil,
+        @ViewBuilder content: @escaping () -> MenuContent
+    ) {
+        self.systemImage = systemImage
+        self.slotWidth = slotWidth
+        self.isEnabled = isEnabled
+        self.isPopoverActive = isPopoverActive
+        self.helpText = helpText
+        self.accessibilityTitle = accessibilityTitle ?? helpText
+        self.menuContent = content
+    }
+
+    public var body: some View {
+        let height = CurioTopBarMetrics.controlHeight
+        let activeOpen = (isMenuOpen || isPopoverActive) && isEnabled
+        let hoverActive = isHovered && isEnabled
+        let fillColor: Color = {
+            if activeOpen {
+                return Color.accentColor.opacity(colorScheme == .dark ? 0.22 : 0.14)
+            }
+            if hoverActive {
+                return Color.primary.opacity(colorScheme == .dark ? 0.105 : 0.062)
+            }
+            return Color.clear
+        }()
+
+        ZStack {
+            Capsule(style: .continuous)
+                .fill(fillColor)
+                .padding(2.5)
+                .allowsHitTesting(false)
+
+            Image(systemName: systemImage)
+                .font(.system(size: CurioTopBarMetrics.iconFontSize, weight: CurioTopBarMetrics.iconFontWeight))
+                .imageScale(CurioTopBarMetrics.iconImageScale)
+                .foregroundStyle(
+                    activeOpen
+                        ? Color.accentColor
+                        : Color.primary.opacity(isEnabled ? 1.0 : 0.35)
+                )
+                .scaleEffect(!reduceMotion && hoverActive && !activeOpen ? 1.04 : 1.0)
+                .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+                .allowsHitTesting(false)
+
+            Menu {
+                menuContent()
+            } label: {
+                Image(nsImage: CurioHitTargetImage.transparent(width: slotWidth, height: height))
+                    .frame(width: slotWidth, height: height)
+                    .contentShape(Rectangle())
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .disabled(!isEnabled)
+            .frame(width: slotWidth, height: height)
+            .contentShape(Rectangle())
+            .accessibilityLabel(accessibilityTitle)
+        }
+        .frame(width: slotWidth, height: height)
+        .scaleEffect(!reduceMotion && pressBounceActive ? 0.93 : 1.0)
+        .background(CurioMenuTrackingProbe(isMenuOpen: $isMenuOpen, pressBounceActive: $pressBounceActive))
+        .animation(CurioMotion.hoverAnimation, value: isHovered)
+        .animation(CurioMotion.pressSpring, value: activeOpen)
         .onHover { hovering in
             isHovered = hovering
         }

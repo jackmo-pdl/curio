@@ -806,6 +806,20 @@ public struct MobileNotebookEditorSheet: View {
 
 // MARK: - 6. Unified iOS / iPadOS Apple Notes Writing Space (`MobileNoteCanvasDetailView`)
 
+enum MobileNoteToolbarCommandAction {
+    case toggleTag(String)
+    case presentTagEditor
+}
+
+struct MobileNoteToolbarCommandPayload {
+    let noteID: UUID
+    let action: MobileNoteToolbarCommandAction
+}
+
+extension Notification.Name {
+    static let curioMobileNoteToolbarCommand = Notification.Name("curio.mobile.noteToolbarCommand")
+}
+
 public struct MobileNoteCanvasDetailView: View {
     @Bindable var store: MobileWorkspaceStore
     public let note: DocumentRecord
@@ -813,6 +827,7 @@ public struct MobileNoteCanvasDetailView: View {
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.openURL) private var openURL
     @FocusState private var isTitleFocused: Bool
     @State private var titleDraft: String = ""
@@ -834,7 +849,7 @@ public struct MobileNoteCanvasDetailView: View {
     @State private var pickedNoteImageItem: PhotosPickerItem?
     @State private var pickedNoteCoverItem: PhotosPickerItem?
     @State private var copiedCodeBlockID: UUID?
-    @State private var isNoteToolsExpanded: Bool = false
+    @State private var checklistBounceCount: Int = 0
     @State private var isNoteKeyboardVisible: Bool = false
     @Namespace private var noteToolsGlassNamespace
     @State private var linkSearchQuery: String = ""
@@ -847,6 +862,48 @@ public struct MobileNoteCanvasDetailView: View {
         self.store = store
         self.note = note
         self.container = container
+    }
+
+    @MainActor
+    public static func toggleNoteTag(_ raw: String, for note: DocumentRecord, in store: MobileWorkspaceStore) {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "#", with: "")
+        guard !trimmed.isEmpty else { return }
+        if store.selectedDocumentID == note.id || store.collectionsNavPath.contains(.document(note.id)) {
+            NotificationCenter.default.post(
+                name: .curioMobileNoteToolbarCommand,
+                object: MobileNoteToolbarCommandPayload(noteID: note.id, action: .toggleTag(trimmed))
+            )
+            return
+        }
+        let latest = store.documentsByID[note.id] ?? note
+        let payload = store.coreStore.readNotePayload(for: latest)
+        var tags = payload.tags
+        if tags.contains(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame }) {
+            tags.removeAll { $0.caseInsensitiveCompare(trimmed) == .orderedSame }
+        } else {
+            tags.append(trimmed)
+        }
+        let manual = !CurioNoteTitleEngine.isTitleAutoDerived(
+            storedTitle: payload.title,
+            bodyMarkdown: payload.bodyMarkdown
+        )
+        _ = try? store.coreStore.updateNoteContent(
+            noteID: latest.id,
+            title: payload.title,
+            bodyMarkdown: payload.bodyMarkdown,
+            tags: tags,
+            isTitleManuallyCustomized: manual
+        )
+        store.privacyRefreshRevision &+= 1
+        store.scheduleWidgetSnapshotRefresh()
+    }
+
+    @MainActor
+    public static func requestPresentTagEditor(for noteID: UUID) {
+        NotificationCenter.default.post(
+            name: .curioMobileNoteToolbarCommand,
+            object: MobileNoteToolbarCommandPayload(noteID: noteID, action: .presentTagEditor)
+        )
     }
 
     private var formattedTimestampLine: String {
@@ -984,18 +1041,52 @@ public struct MobileNoteCanvasDetailView: View {
                         CurioMobileKeyboardDismisser.dismiss()
                     }
             )
-            .overlay(alignment: .bottomTrailing) {
-                floatingExpandableNoteToolsButton
-                    .curioKeepKeyboardOpenRegion()
-                    .padding(.trailing, 18)
-                    .padding(.bottom, 12)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if horizontalSizeClass != .regular {
+                    compactBottomAppleNotesBar
+                        .curioKeepKeyboardOpenRegion()
+                        .padding(.horizontal, 16)
+                        .padding(.top, 6)
+                        .padding(.bottom, 8)
+                }
+            }
+        }
+        .toolbar {
+            if horizontalSizeClass == .regular {
+                ToolbarItem(placement: .principal) {
+                    appleNotesFormattingCapsule
+                        .curioKeepKeyboardOpenRegion()
+                }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .curioMobileNoteToolbarCommand)) { output in
+            guard let payload = output.object as? MobileNoteToolbarCommandPayload,
+                  payload.noteID == note.id else {
+                return
+            }
+            switch payload.action {
+            case .toggleTag(let raw):
+                let clean = raw.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "#", with: "")
+                guard !clean.isEmpty else { return }
+                if tagsDraft.contains(where: { $0.caseInsensitiveCompare(clean) == .orderedSame }) {
+                    tagsDraft.removeAll { $0.caseInsensitiveCompare(clean) == .orderedSame }
+                } else {
+                    tagsDraft.append(clean)
+                }
+                persistNow()
+            case .presentTagEditor:
+                showTagPickerSheet = true
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
-            isNoteKeyboardVisible = true
+            withAnimation(reduceMotion ? .easeOut(duration: 0.14) : .snappy(duration: 0.20, extraBounce: 0)) {
+                isNoteKeyboardVisible = true
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
-            isNoteKeyboardVisible = false
+            withAnimation(reduceMotion ? .easeOut(duration: 0.14) : .snappy(duration: 0.20, extraBounce: 0)) {
+                isNoteKeyboardVisible = false
+            }
         }
         .onAppear { loadFromStore(force: true) }
         .onChange(of: note.id) { oldID, _ in
@@ -1055,40 +1146,103 @@ public struct MobileNoteCanvasDetailView: View {
         .sheet(isPresented: $showTagPickerSheet) { tagEditorSheet }
     }
 
-    private func collapseToolsAfter(_ work: () -> Void) {
-        work()
-        withAnimation(.spring(response: 0.28, dampingFraction: 0.80)) {
-            isNoteToolsExpanded = false
-        }
-    }
-
-    private var floatingExpandableNoteToolsButton: some View {
+    private var appleNotesFormattingCapsule: some View {
         let latest = store.documentsByID[note.id] ?? note
         let currentCoverSize = latest.coverDisplaySize ?? .large
+        let hasClipboardImage = UIPasteboard.general.hasImages
+        let isPadTopBar = (horizontalSizeClass == .regular)
+        let slotW: CGFloat = isPadTopBar ? 38 : 42
+        let capsuleH: CGFloat = isPadTopBar ? 36 : 42
 
-        let slideUpToolsColumn = VStack(spacing: 4) {
-            Button {
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                collapseToolsAfter {
-                    showTagPickerSheet = true
+        let capsuleRow = HStack(spacing: 2) {
+            // 1. Apple Notes `Aa` Format & Blocks Menu
+            Menu {
+                Section("Text Style") {
+                    Button { sendAction(.applyLinePrefix("# ")) } label: {
+                        Label("Title", systemImage: "textformat.size.larger")
+                    }
+                    Button { sendAction(.applyLinePrefix("## ")) } label: {
+                        Label("Heading", systemImage: "number")
+                    }
+                    Button { sendAction(.applyLinePrefix("### ")) } label: {
+                        Label("Subheading", systemImage: "textformat.size.smaller")
+                    }
+                }
+
+                Section("Formatting & Lists") {
+                    Button { sendAction(.wrapSelection(prefix: "**", suffix: "**", placeholder: "bold")) } label: {
+                        Label("Bold", systemImage: "bold")
+                    }
+                    Button { sendAction(.applyLinePrefix("• ")) } label: {
+                        Label("Bulleted List", systemImage: "list.bullet")
+                    }
+                    Button { sendAction(.wrapSelection(prefix: "`", suffix: "`", placeholder: "code")) } label: {
+                        Label("Monospaced", systemImage: "curlybraces")
+                    }
+                }
+
+                Section("Blocks & Dividers") {
+                    Button { sendAction(.insertBlock(.textBlock(""))) } label: {
+                        Label("Text Block", systemImage: "rectangle.and.text.magnifyingglass")
+                    }
+                    Button { sendAction(.insertBlock(.quoteBlock(""))) } label: {
+                        Label("Quote Block", systemImage: "text.quote")
+                    }
+                    Button { sendAction(.insertBlock(.codeBlock(language: "", code: ""))) } label: {
+                        Label("Code Block", systemImage: "chevron.left.forwardslash.chevron.right")
+                    }
+                    Divider()
+                    Button { sendAction(.insertBlock(.divider(isThick: false))) } label: {
+                        Label("Thin Divider", systemImage: "minus")
+                    }
+                    Button { sendAction(.insertBlock(.divider(isThick: true))) } label: {
+                        Label("Thick Divider", systemImage: "equal")
+                    }
                 }
             } label: {
-                noteBarIcon("tag")
+                noteBarIcon("textformat", width: slotW, height: capsuleH)
             }
-            .accessibilityLabel("Tags")
+            .accessibilityLabel("Format Text")
 
+            // 2. Apple Notes `Checklist` 1-Tap Toggle (with discrete symbol bounce & light haptic)
+            Button {
+                CurioSymbolMicroMotion.fireLightImpact()
+                if !reduceMotion {
+                    checklistBounceCount &+= 1
+                }
+                sendAction(.toggleChecklist)
+            } label: {
+                CurioAppleToolbarIcon("checklist", weight: .medium)
+                    .font(.system(size: 16, weight: .medium))
+                    .imageScale(.medium)
+                    .foregroundStyle(.primary)
+                    .symbolEffect(.bounce, options: .nonRepeating, value: checklistBounceCount)
+                    .frame(width: slotW, height: capsuleH)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Checklist")
+
+            // 3. Apple Notes `Paperclip` Attachments Menu (Images, Cover & Barcode/QR)
             Menu {
-                Section("Media & Cover") {
-                    Button {
-                        collapseToolsAfter { showNoteImagePicker = true }
-                    } label: {
+                Section("Images & Cover") {
+                    Button { showNoteImagePicker = true } label: {
                         Label("Image…", systemImage: "photo")
                     }
 
-                    Menu {
+                    if hasClipboardImage {
                         Button {
-                            collapseToolsAfter { showNoteCoverPicker = true }
+                            if let img = UIPasteboard.general.image,
+                               let data = img.jpegData(compressionQuality: 0.9) {
+                                _ = try? store.coreStore.attachImageDataToNote(data, filename: "pasted-image.jpg", noteID: note.id)
+                            }
                         } label: {
+                            Label("Paste Image", systemImage: "doc.on.clipboard")
+                        }
+                    }
+
+                    Menu {
+                        Button { showNoteCoverPicker = true } label: {
                             Label(latest.coverBanner == nil ? "Choose Cover Photo…" : "Replace Cover…", systemImage: "photo")
                         }
 
@@ -1096,18 +1250,14 @@ public struct MobileNoteCanvasDetailView: View {
                             Divider()
                             ForEach(NoteCoverDisplaySize.allCases) { sz in
                                 Button {
-                                    collapseToolsAfter {
-                                        try? store.coreStore.setNoteCoverDisplaySize(sz, for: note.id)
-                                    }
+                                    try? store.coreStore.setNoteCoverDisplaySize(sz, for: note.id)
                                 } label: {
                                     Label(sz.displayName, systemImage: currentCoverSize == sz ? "checkmark" : sz.symbolName)
                                 }
                             }
                             Divider()
                             Button(role: .destructive) {
-                                collapseToolsAfter {
-                                    try? store.coreStore.removeNoteCover(for: note.id)
-                                }
+                                try? store.coreStore.removeNoteCover(for: note.id)
                             } label: {
                                 Label("Remove Cover", systemImage: "trash")
                             }
@@ -1117,182 +1267,119 @@ public struct MobileNoteCanvasDetailView: View {
                     }
                 }
 
-                Section("Links") {
+                Section("Barcodes") {
                     Button {
-                        collapseToolsAfter {
-                            linkSearchQuery = ""
-                            showLinkPickerSheet = true
-                        }
-                    } label: {
-                        Label("Document Link…", systemImage: "link")
-                    }
-
-                    Button {
-                        collapseToolsAfter { showWebClipPickerSheet = true }
-                    } label: {
-                        Label("Web Clip…", systemImage: "globe")
-                    }
-                    .disabled(CurioPrivacyPolicy.shared.isOfflineModeEnabled)
-
-                    Button {
-                        collapseToolsAfter { showWebURLSheet = true }
-                    } label: {
-                        Label("Web Link…", systemImage: "arrow.up.right.square")
-                    }
-                }
-
-                Section("Blocks & Dividers") {
-                    Button { collapseToolsAfter { sendAction(.insertBlock(.textBlock(""))) } } label: {
-                        Label("Text Block", systemImage: "rectangle.and.text.magnifyingglass")
-                    }
-                    Button { collapseToolsAfter { sendAction(.insertBlock(.quoteBlock(""))) } } label: {
-                        Label("Quote Block", systemImage: "text.quote")
-                    }
-                    Button { collapseToolsAfter { sendAction(.insertBlock(.codeBlock(language: "", code: ""))) } } label: {
-                        Label("Code Block", systemImage: "curlybraces")
-                    }
-                    Divider()
-                    Button { collapseToolsAfter { sendAction(.insertBlock(.divider(isThick: false))) } } label: {
-                        Label("Thin Divider", systemImage: "minus")
-                    }
-                    Button { collapseToolsAfter { sendAction(.insertBlock(.divider(isThick: true))) } } label: {
-                        Label("Thick Divider", systemImage: "equal")
-                    }
-                    Divider()
-                    Button {
-                        collapseToolsAfter {
-                            store.openBarcodeStudio(tab: .scan, targetLabel: "Insert into Note") { code, sym in
-                                let resolved = sym == .auto ? BarcodeEngine.inferSymbology(for: code) : sym
-                                sendAction(.insertBlock(.barcode(symbology: resolved, payload: code)))
-                            }
+                        store.openBarcodeStudio(tab: .scan, targetLabel: "Insert into Note") { code, sym in
+                            let resolved = sym == .auto ? BarcodeEngine.inferSymbology(for: code) : sym
+                            sendAction(.insertBlock(.barcode(symbology: resolved, payload: code)))
                         }
                     } label: {
                         Label("Barcode or QR Code…", systemImage: "qrcode.viewfinder")
                     }
                 }
             } label: {
-                noteBarIcon("plus")
+                noteBarIcon("paperclip", width: slotW, height: capsuleH)
             }
-            .accessibilityLabel("Insert into Note")
+            .accessibilityLabel("Attach Media")
 
-            Button {
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                collapseToolsAfter {
-                    sendAction(.toggleChecklist)
-                }
-            } label: {
-                noteBarIcon("checklist")
-            }
-            .accessibilityLabel("Checklist")
-
+            // 4. Dedicated `Link` Menu (`[[Document]]`, Web Clip & Web URL)
             Menu {
-                Button { collapseToolsAfter { sendAction(.applyLinePrefix("# ")) } } label: {
-                    Label("Title", systemImage: "textformat.size.larger")
+                Button {
+                    linkSearchQuery = ""
+                    showLinkPickerSheet = true
+                } label: {
+                    Label("Document Link…", systemImage: "doc.text")
                 }
-                Button { collapseToolsAfter { sendAction(.applyLinePrefix("## ")) } } label: {
-                    Label("Heading", systemImage: "number")
+
+                Button { showWebClipPickerSheet = true } label: {
+                    Label("Web Clip…", systemImage: "globe")
                 }
-                Button { collapseToolsAfter { sendAction(.applyLinePrefix("### ")) } } label: {
-                    Label("Subheading", systemImage: "textformat.size.smaller")
-                }
-                Divider()
-                Button { collapseToolsAfter { sendAction(.wrapSelection(prefix: "**", suffix: "**", placeholder: "bold")) } } label: {
-                    Label("Bold", systemImage: "bold")
-                }
-                Button { collapseToolsAfter { sendAction(.applyLinePrefix("• ")) } } label: {
-                    Label("Bulleted List", systemImage: "list.bullet")
-                }
-                Button { collapseToolsAfter { sendAction(.insertBlock(.quoteBlock(""))) } } label: {
-                    Label("Quote Block", systemImage: "text.quote")
-                }
-                Button { collapseToolsAfter { sendAction(.wrapSelection(prefix: "`", suffix: "`", placeholder: "code")) } } label: {
-                    Label("Monospaced", systemImage: "curlybraces")
+                .disabled(CurioPrivacyPolicy.shared.isOfflineModeEnabled)
+
+                Button { showWebURLSheet = true } label: {
+                    Label("Web Link…", systemImage: "arrow.up.right.square")
                 }
             } label: {
-                noteBarIcon("textformat")
+                noteBarIcon("link", width: slotW, height: capsuleH)
             }
-            .accessibilityLabel("Format Text")
+            .accessibilityLabel("Insert Link")
         }
-        .padding(.vertical, 6)
         .padding(.horizontal, 4)
 
-        let launcherCircle = Button {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            withAnimation(.spring(response: 0.30, dampingFraction: 0.78)) {
-                isNoteToolsExpanded.toggle()
+        return Group {
+            if #available(iOS 26.0, *) {
+                capsuleRow
+                    .glassEffect(.regular.interactive(), in: Capsule())
+                    .glassEffectID("noteToolsCapsule", in: noteToolsGlassNamespace)
+            } else {
+                capsuleRow
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.75))
+                    .shadow(color: .black.opacity(0.10), radius: 8, y: 3)
             }
+        }
+        .curioTutorialGradientOutline(
+            store.activeTutorialDestination == .notesPreview,
+            shape: .capsule,
+            insetPadding: 1
+        )
+    }
+
+    private var compactBottomAppleNotesBar: some View {
+        let composeCircle = Button {
+            CurioSymbolMicroMotion.fireLightImpact()
+            persistNow()
+            _ = store.createAndOpenNewNote(in: container.id, isSplitView: false)
         } label: {
-            Image(systemName: isNoteToolsExpanded ? "xmark" : "pencil.and.outline")
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(isNoteToolsExpanded ? .primary : Color.accentColor)
-                .contentTransition(.symbolEffect(.replace))
-                .frame(width: 48, height: 48)
+            CurioAppleToolbarIcon("square.and.pencil", weight: .medium)
+                .font(.system(size: 16, weight: .medium))
+                .imageScale(.medium)
+                .foregroundStyle(.primary)
+                .frame(width: 42, height: 42)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isNoteToolsExpanded ? "Close Note Tools" : "Note Editing Tools")
+        .accessibilityLabel("New Note")
 
         return Group {
             if #available(iOS 26.0, *) {
                 GlassEffectContainer(spacing: 10) {
-                    VStack(spacing: 10) {
-                        if isNoteToolsExpanded {
-                            slideUpToolsColumn
-                                .glassEffect(.regular.interactive(), in: Capsule())
-                                .glassEffectID("noteToolsTray", in: noteToolsGlassNamespace)
-                                .transition(
-                                    .asymmetric(
-                                        insertion: .scale(scale: 0.35, anchor: .bottom).combined(with: .offset(y: 26)).combined(with: .opacity),
-                                        removal: .scale(scale: 0.40, anchor: .bottom).combined(with: .offset(y: 22)).combined(with: .opacity)
-                                    )
-                                )
+                    HStack(spacing: 12) {
+                        Spacer(minLength: 0)
+                        appleNotesFormattingCapsule
+                        if !isNoteKeyboardVisible {
+                            composeCircle
+                                .glassEffect(.regular.interactive(), in: Circle())
+                                .glassEffectID("noteComposeCircle", in: noteToolsGlassNamespace)
+                                .transition(.scale(scale: 0.85).combined(with: .opacity))
                         }
-
-                        launcherCircle
-                            .glassEffect(.regular.interactive(), in: Circle())
-                            .glassEffectID("noteToolsLauncher", in: noteToolsGlassNamespace)
-                            .curioTutorialGradientOutline(
-                                store.activeTutorialDestination == .notesPreview,
-                                shape: .circle,
-                                insetPadding: 1
-                            )
+                        Spacer(minLength: 0)
                     }
                 }
             } else {
-                VStack(spacing: 10) {
-                    if isNoteToolsExpanded {
-                        slideUpToolsColumn
-                            .background(.ultraThinMaterial, in: Capsule())
-                            .overlay(Capsule().strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.75))
-                            .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
-                            .transition(
-                                .asymmetric(
-                                    insertion: .scale(scale: 0.4, anchor: .bottom).combined(with: .offset(y: 24)).combined(with: .opacity),
-                                    removal: .scale(scale: 0.45, anchor: .bottom).combined(with: .offset(y: 20)).combined(with: .opacity)
-                                )
-                            )
+                HStack(spacing: 12) {
+                    Spacer(minLength: 0)
+                    appleNotesFormattingCapsule
+                    if !isNoteKeyboardVisible {
+                        composeCircle
+                            .background(.ultraThinMaterial, in: Circle())
+                            .overlay(Circle().strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.75))
+                            .shadow(color: .black.opacity(0.10), radius: 8, y: 3)
+                            .transition(.scale(scale: 0.85).combined(with: .opacity))
                     }
-
-                    launcherCircle
-                        .background(.ultraThinMaterial, in: Circle())
-                        .overlay(Circle().strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.75))
-                        .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
-                        .curioTutorialGradientOutline(
-                            store.activeTutorialDestination == .notesPreview,
-                            shape: .circle,
-                            insetPadding: 1
-                        )
+                    Spacer(minLength: 0)
                 }
             }
         }
     }
 
-    private func noteBarIcon(_ systemName: String) -> some View {
-        CurioAppleToolbarIcon(systemName)
-            .font(.system(size: 17, weight: .semibold))
+    private func noteBarIcon(_ systemName: String, width: CGFloat, height: CGFloat) -> some View {
+        CurioAppleToolbarIcon(systemName, weight: .medium)
+            .font(.system(size: 16, weight: .medium))
+            .imageScale(.medium)
             .foregroundStyle(.primary)
-            .frame(width: 40, height: 38)
-            .contentShape(Circle())
+            .frame(width: width, height: height)
+            .contentShape(Rectangle())
     }
 
     private func mobileLinkedDocPill(_ mention: CurioNoteDocumentMention) -> some View {
@@ -1770,7 +1857,11 @@ public struct MobileNoteCanvasDetailView: View {
     }
 
     private var tagEditorSheet: some View {
-        NavigationStack {
+        let customTags = tagsDraft.filter { tag in
+            !NotesCollectionSpec.defaultTagPresets.contains(where: { $0.name.caseInsensitiveCompare(tag) == .orderedSame })
+        }
+
+        return NavigationStack {
             List {
                 Section {
                     HStack {
@@ -1802,6 +1893,20 @@ public struct MobileNoteCanvasDetailView: View {
                                 Text(opt.name).foregroundStyle(.primary)
                                 Spacer()
                                 if selected { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
+                            }
+                        }
+                    }
+
+                    ForEach(customTags, id: \.self) { custom in
+                        Button {
+                            tagsDraft.removeAll { $0.caseInsensitiveCompare(custom) == .orderedSame }
+                            persistNow()
+                        } label: {
+                            HStack {
+                                Circle().fill(Color(hex: "#FF9500")).frame(width: 10, height: 10)
+                                Text("#\(custom)").foregroundStyle(.primary)
+                                Spacer()
+                                Image(systemName: "checkmark").foregroundStyle(Color.accentColor)
                             }
                         }
                     }

@@ -1850,6 +1850,11 @@ private struct CurioTutorialGradientOutlineModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .anchorPreference(key: CurioOnboardingAnchorPreferenceKey.self, value: .bounds) { anchor in
+                isHighlighted
+                    ? [CurioOnboardingSpotlightAnchor(id: "highlightedOutline", step: nil, bounds: anchor, shape: shape, priority: 1)]
+                    : []
+            }
             .overlay {
                 if isHighlighted {
                     outlinedShape

@@ -1,7 +1,7 @@
 # Curio for Mac — Official Changelog & Release Notes (`v2.9.1`)
 
 > **Product:** Curio for Mac (`com.curiodb.app` · `https://apps.apple.com/app/curio/id6834726486`)  
-> **Latest Version:** `v2.9.1` (Build `34`) — Released `2026-12-19`  
+> **Latest Version:** `v2.9.1` (Build `36`) — Released `2026-12-21`  
 > **Compatibility:** `macOS 15.0` Sequoia or later (styled natively in macOS Liquid Glass)  
 > **Pricing:** **Curio Free** (`$0` forever — unlimited collections & notebooks, up to 100 items per collection, all **26 field types** and every feature unlocked) + **Curio Pro** (`$12.99 USD one-time` Universal Purchase `com.curiodb.app.pro.lifetime` — unlocks unlimited items across Mac, iPhone, and iPad with Apple Family Sharing; zero subscriptions)  
 > **Companion Changelog:** [Curio for iPhone & iPad (`marketing/changelog-ios.md`)](changelog-ios.md) · [Unified Index (`../CHANGELOG.md`)](../CHANGELOG.md)
@@ -23,11 +23,11 @@ Curio 2.9.1 introduces Notes & Notebooks, a full-screen Barcode Studio with 14 p
 
 ---
 
-## 2. Website & GitHub Release Summary (`v2.9.1`, Build `34`)
+## 2. Website & GitHub Release Summary (`v2.9.1`, Build `36`)
 
 Use this concise summary on `download.html`, GitHub Releases, and announcements:
 
-- **Release:** **Curio 2.9.1** (Build `34`) · Released `2026-12-19`
+- **Release:** **Curio 2.9.1** (Build `36`) · Released `2026-12-21`
 - **Distribution:** Apple App Store Universal Purchase (`https://apps.apple.com/app/curio/id6834726486`) & Open Source (`GPLv3`)
 - **System Requirements:** `macOS 15.0+` · `iOS 18.0+` · `iPadOS 18.0+`
 - **Highlights in 2.9.1:**
@@ -40,9 +40,11 @@ Use this concise summary on `download.html`, GitHub Releases, and announcements:
 
 ## 3. Complete macOS Version History
 
-### [2.9.1] — 2026-12-19 (Build 34)
+### [2.9.1] — 2026-12-21 (Build 36)
 
-#### Added & Refined (Builds 27–34)
+#### Added & Refined (Builds 27–36)
+- **First-Open Welcome Card, `OnboardingTourCoordinator` & Dynamic Spotlight Walkthrough (Build 36):**
+  - Added a bullet-only **First-Open Welcome Card** (`Offline Mode ON · Zero accounts required`) and event-driven **`OnboardingTourCoordinator`** state machine connecting **`Make a Collection → Modify Fields & Lists`** as one hands-on schema flow, anchoring non-blocking Liquid Glass spotlight callouts via `Anchor<CGRect>` preferences across `Add & Link Items`, `Views & Charts`, and `Notes & Notebooks`, and leaving self-explanatory stages (`Barcode Studio`, `Web Clips`, `How It All Connects`) unlocked for `1`-click progression.
 - **Full-Screen Barcode Studio (`⌥⌘B`), `Barcode / QR Code` Field Type & Vision/CoreML Engine:**
   - Added `Barcode / QR Code` (`FieldKind.barcode`, **26 field types** total) rendering scannable 1D/2D codes on documents with configurable format, card display size (`Compact`, `Standard`, `Large`), image scanning, and 1-click PNG export.
   - Added full-screen **Barcode Studio** (`Scan`, `Create`, `Saved`) with **14 concrete ISO 1D/2D precision encoders** (pure-Swift `DataMatrix ECC 200` across all 30 symbol sizes, pure-Swift `PDF417` & Compact PDF417 with column/row/EC/compaction controls, `QR Code`, `Aztec`, `Code 128` Auto A/B/C, `GS1-128`, `EAN-13` + 2/5-digit add-ons, `EAN-8`, `UPC-A`, `UPC-E`, `ITF-14`, `Code 39`, `Code 93`, `Codabar`), batch multi-line generation, and a byte-exact **AAMVA Driver's License / ID** credential builder.

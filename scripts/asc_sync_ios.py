@@ -44,8 +44,8 @@ SUPPORT_URL = "https://curiodb.app/docs/"
 # ============================================================================
 
 PROMOTIONAL_TEXT_IOS = (
-    "A private home for everything you track on iPhone, iPad, and Mac. Six views, "
-    "25 field types, Apple Maps, barcode scan, Face ID locks & QR sync. Free up to 100 items."
+    "Track home items, orders & notes offline on Mac, iPhone, and iPad. Skip fragile "
+    "spreadsheets: 26 field types, Barcode Studio, Maps & live Charts. Free up to 100 items."
 )
 
 KEYWORDS_IOS_EN_US = (
@@ -56,44 +56,45 @@ KEYWORDS_IOS_ES_MX = (
     "catalog,table,board,chart,formula,spreadsheet,csv,budget,bill,warranty,asset,isbn,recipe,widget,note"
 )
 
-WHATS_NEW_IOS_2_9_1 = """Curio 2.9.1 expands Curio on iPhone and iPad to 25 field types with interactive Apple Maps and Code Blocks, adds the Save to Curio Share Sheet for Web Clips, introduces interactive Home Screen and Control Center Widgets plus sub-2 ms Offline Catalog Packs, and hardens backups, sync, Shortcuts, and spreadsheet imports.
+WHATS_NEW_IOS_2_9_1 = """Curio 2.9.1 introduces Notes & Notebooks, a full-screen Barcode Studio with 14 precision 1D/2D encoders and an offline 20-standard decoder, expands Curio on Mac, iPhone, and iPad to 26 field types with Barcode / QR Code, Apple Maps, and Code Blocks, adds Full-App Face ID Lock and a live 8-step interactive tour, and ships Save to Curio Web Clips, Widgets, Offline Catalog Packs, and 53 Apple Shortcuts actions.
 
-• 25 Field Types, Apple Maps & Six Inline Views: Pin locations with the new Address / Map field, store syntax-styled Code Blocks, nest Repeating Group fields with conditional visibility, and switch inline between List, Gallery, Map, Table, Board, and Swift Charts—with 1-tap inline checkboxes, ratings, and in-place editing.
-• Web Clips & Interactive Widgets: Clip web pages, images, and CSVs from anywhere in iOS via the Save to Curio Share Sheet, and pin Collection Summary, Chart Pulse, Gallery Slideshow, and Pinned Items widgets to your Home Screen, Lock Screen, and Control Center.
-• Offline Catalog Packs: Auto-fill books, films, vinyl, games, artworks, and reference records in under 2 ms completely offline alongside live camera barcode scanning.
-• 52 Apple Shortcuts Actions, 62 Formula Functions & Hardened Backups: Automate workflows with blind CUR-XXXX aliases (35 starter shortcuts included), compute exact base-10 Currency totals across 62 built-in formula functions, and restore cross-device encrypted .curioarchive backups with bundled photos and vault keys."""
+• Notes & Notebooks + Share to Note: Write Quick Notes and custom Notebooks alongside your collections with Markdown, checklists, tags, photos, embedded barcodes, note moving, two-way [[Document]] links, and direct Share-to-Note clipping from Safari or any app.
+• Barcode Studio & 26 Field Types: Add the new Barcode / QR Code, Address / Map, and Code Block fields, or open Barcode Studio to scan with live camera, Apple Vision + CoreML, decode 20 standards offline (AAMVA IDs, ISBN/ISSN, GS1, FDA UDI/HIBC, boarding passes, Wi-Fi, vCard, 2FA), generate single or batch codes across 14 formats, and match or save directly to items and notes.
+• Six Inline Views, Web Clips & Widgets: Switch inline between List, Gallery, Map, Table, Board, and Swift Charts with 1-tap checkboxes, ratings, and in-place editing, clip web pages via the Save to Curio Share Sheet, and pin Home Screen, Lock Screen, and Control Center widgets.
+• Full-App Face ID Lock, Guided Tour & 53 Shortcuts Actions: Shield the entire app with Face ID or Touch ID, back up your 28-character Decryption Key, auto-fill from sub-2 ms Offline Catalog Packs, explore the live 8-step interactive tour in Help, and automate with 53 Apple Shortcuts actions and 62 formula functions."""
 
-DESCRIPTION_IOS_EN_US = """Curio is a private, local-first home for everything that’s important to you—from home gear, favorite places, and recurring bills to active projects and personal vaults. Built natively for iPhone, iPad, and Mac with no accounts, no cloud servers, and no subscriptions.
+DESCRIPTION_IOS_EN_US = """Curio gives everyday people and small businesses one private, local workspace on Mac, iPhone, and iPad to inventory what matters, connect every detail, and see live analytics at a glance. Built to replace scattered notes, fragile spreadsheets, and monthly cloud subscriptions, Curio keeps your items, barcodes, notes, and numbers 100% yours.
 
-SIX WAYS TO SEE YOUR STUFF
-• Switch between 6 views—List, Gallery, Map (Apple Maps), Table, Board, and Charts—with instant search and in-place editing.
-• Clean four-tab layout on iPhone and a spacious three-column workspace on iPad and Mac.
+FROM EVERYDAY INVENTORY TO SMALL BUSINESS
+• Track household gear, warranties, collectibles, saved places, recurring bills, and active projects—or manage shop stock, SKU catalogs, and eBay orders in one native Liquid Glass workspace.
+• Clean four-tab layout on iPhone (Collections, Sync, Settings, Search) and a spacious three-column workspace on Regular-width iPad and Mac.
 
-SHAPED AROUND WHAT YOU TRACK
-• 25 field types—text, photos, currencies, ratings, dates, checkboxes, map addresses, passwords, code blocks, repeating groups, and smart rules that show or hide fields automatically.
+6 INLINE VIEWS & LIVE ANALYTICS
+• Switch any collection between 6 inline views—List, Gallery, Map (Apple Maps), Table, Board, and Charts (Swift Charts)—with instant FTS5 search, Pinned items, and 1-tap inline updates.
+• Compute profit margins, stock counts, insured values, budgets, and renewal dates automatically with 62 built-in formula functions and live summary totals.
 
-CONNECTED ITEMS & LIVE TOTALS
-• Link items across collections—like tasks to projects or receipts to gear—with automatic two-way backlinks and summary totals.
-• 62 built-in formula functions handle budgets, renewals, and countdowns.
+26 FIELD TYPES & CONNECTED NOTES
+• Shape collections with 26 field types—including Barcode / QR Code, Currency, Address / Map, Code Block, Encrypted Password, repeating Group fields, relational Document / Documents links, Summary, and Formula—plus conditional field visibility.
+• Link items across collections—like eBay orders to inventory SKUs or receipts to home gear—and write Quick Notes and Notebooks with two-way [[Document]] links.
 
-QUICK CAPTURE, SPREADSHEETS & SHORTCUTS
-• Point-and-scan camera barcode auto-fill for books and products—works even offline.
-• Save Web Clips and images via the Save to Curio Share Sheet, pin interactive Widgets, and automate with 52 Apple Shortcuts actions.
-• Copy and paste two-way with Apple Numbers and Excel, plus open CSV, Markdown, JSON, and encrypted .curioarchive backups.
+BARCODE STUDIO, SPREADSHEETS & SHORTCUTS
+• Point and scan products, books, serials, and shipping labels in full-screen Barcode Studio—paired with sub-2 ms Offline Catalog Packs that work with zero signal.
+• Save Web Clips and Share to Note via the Save to Curio Share Sheet, sync two-way with Apple Numbers and Excel, pin interactive Widgets, and automate with 53 Apple Shortcuts actions.
+• Import and export open CSV, TSV, Markdown, JSON, and encrypted .curioarchive backups.
 
-PRIVATE BY DEFAULT & QR DEVICE SYNC
-• Offline Mode is on by default (Data Not Collected) and strips GPS metadata from imported photos.
-• Lock sensitive collections with Face ID or Touch ID, and pair iPhone, iPad, and Mac with a quick QR scan—no account required.
+OFFLINE BY DEFAULT & ENCRYPTED QR SYNC
+• Offline Mode is ON by default (0 outbound packets on launch; Data Not Collected) and strips GPS/EXIF metadata from imported photos.
+• Protect sensitive collections on disk with Touch ID and Face ID collection locks (AES-256-GCM), and sync directly across Mac, iPhone, and iPad via account-free Encrypted QR device sync.
 
-SIMPLE ONE-TIME PRICING
-• Curio Free ($0 forever): unlimited collections, up to 100 items per collection, every feature unlocked.
-• Curio Pro ($12.99 one-time): single Universal Purchase across iPhone, iPad, and Mac with Family Sharing—zero subscriptions."""
+SIMPLE ONE-TIME OWNERSHIP
+• Curio Free ($0 forever): unlimited collections and notebooks, up to 100 items per collection, every feature unlocked.
+• Curio Pro ($12.99 one-time): single Universal Purchase across Mac, iPhone, and iPad with Family Sharing—zero subscriptions."""
 
-REVIEW_NOTES_IOS = """Curio 2.9.1 for iPhone & iPad is a local-first personal database and organizer (Universal Purchase with Curio for Mac under com.curiodb.app). No account, login, or external server is required.
+REVIEW_NOTES_IOS = """Curio 2.9.1 is a local-first personal database and inventory organizer across Mac, iPhone, and iPad (Universal Purchase under com.curiodb.app). No account, login, or external server is required.
 
 1. Testing Curio Free vs. Curio Pro Universal IAP (com.curiodb.app.pro.lifetime):
-   - Starter collections load automatically on first launch so you can test all 25 field types, Repeating Groups, Conditional Visibility, Apple Maps, Galleries, Boards, and Swift Charts right away.
-   - Curio Free includes unlimited collections and up to 100 items per collection with every feature unlocked.
+   - Starter collections load automatically on first launch so you can test all 26 field types, Barcode Studio, Quick Notes & Notebooks with [[Document]] links, Repeating Groups, Conditional Visibility, 6 inline views (List, Gallery, Map, Table, Board, Charts), and 62 built-in formula functions right away.
+   - Curio Free includes unlimited collections and notebooks and up to 100 items per collection with every feature unlocked.
    - To test the StoreKit 2 In-App Purchase screen: open the "Settings" tab -> tap "Curio Pro" -> tap "Unlock Lifetime Pro — $12.99" (or "Restore Purchase").
 
 2. Testing Camera ISBN/Barcode Auto-Fill & Offline Catalog Packs (Including Simulator Fallback):
@@ -119,8 +120,8 @@ REVIEW_NOTES = REVIEW_NOTES_IOS
 # ============================================================================
 
 PROMOTIONAL_TEXT_MACOS = (
-    "A private home for everything you track on Mac, iPhone, and iPad. Six views, "
-    "25 field types, Maps, 62 formula functions, Touch ID locks & QR sync. Free up to 100 items."
+    "Inventory what matters & see live Charts offline on Mac, iPhone, and iPad. Skip fragile "
+    "spreadsheets: 26 field types, Barcode Studio & QR sync. Free up to 100 items."
 )
 
 KEYWORDS_MACOS_EN_US = (
@@ -131,44 +132,45 @@ KEYWORDS_MACOS_ES_MX = (
     "catalog,board,spreadsheet,csv,budget,bill,warranty,asset,client,crm,barcode,isbn,book,recipe,widget"
 )
 
-WHATS_NEW_MACOS_2_9_1 = """Curio 2.9.1 expands Curio to 25 field types with interactive Apple Maps and Code Blocks, adds the Save to Curio Share Sheet for Web Clips, introduces interactive Desktop Widgets and sub-2 ms Offline Catalog Packs, and hardens backups, sync, Shortcuts, and spreadsheet imports across Mac, iPhone, and iPad.
+WHATS_NEW_MACOS_2_9_1 = """Curio 2.9.1 introduces Notes & Notebooks, a full-screen Barcode Studio with 14 precision 1D/2D encoders and an offline 20-standard decoder, expands Curio to 26 field types with Barcode / QR Code, Apple Maps, and Code Blocks, adds Full-App Touch ID Lock and a live 8-step interactive tour, and ships Save to Curio Web Clips, Desktop Widgets, Offline Catalog Packs, and 53 Apple Shortcuts actions.
 
-• 25 Field Types, Apple Maps & Six Inline Views: Pin locations with the new Address / Map field, store syntax-styled Code Blocks, nest Repeating Group fields with conditional visibility, and switch inline between List, Gallery, Map, Table, Board, and Swift Charts—plus in-place item editing (Command-E).
-• Web Clips & Interactive Desktop Widgets: Save web pages, images, and CSVs straight from Safari or Finder via the Save to Curio Share Sheet, and pin Collection Summary, Chart Pulse, Gallery Slideshow, and Pinned Items widgets to your Mac Desktop with automatic lock redaction.
-• Offline Catalog Packs: Auto-fill books, films, vinyl, games, artworks, and reference records in under 2 ms completely offline using local SQLite FTS5 catalog packs.
-• 52 Apple Shortcuts Actions, 62 Formula Functions & Hardened Backups: Automate items, fields, lists, views, and exports with blind CUR-XXXX aliases (35 starter shortcuts included), compute exact base-10 Currency totals across 62 built-in formula functions, and restore large cross-device encrypted .curioarchive backups with bundled photos and vault keys."""
+• Notes & Notebooks + Share to Note: Write Quick Notes (Option-Command-N) and custom Notebooks right alongside your collections with Markdown, checklists, tags, photos, embedded barcodes, note moving, two-way [[Document]] links, and direct Share-to-Note clipping from Safari.
+• Barcode Studio & 26 Field Types: Add the new Barcode / QR Code, Address / Map, and Code Block fields, or open Barcode Studio (Option-Command-B) to scan images via Apple Vision + CoreML, decode 20 standards offline (AAMVA IDs, ISBN/ISSN, GS1, FDA UDI/HIBC, boarding passes, Wi-Fi, vCard, 2FA), generate single or batch codes across 14 formats, and match or save directly to items and notes.
+• Six Inline Views, Web Clips & Desktop Widgets: Switch inline between List, Gallery, Map, Table, Board, and Swift Charts with in-place editing (Command-E), clip web pages from the Save to Curio Share Sheet, and pin interactive Desktop widgets with automatic lock redaction.
+• Full-App Touch ID Lock, Guided Tour & 53 Shortcuts Actions: Shield the entire app with Touch ID (Control-Shift-Command-L), back up your 28-character Decryption Key, auto-fill from sub-2 ms Offline Catalog Packs, explore the live 8-step interactive walkthrough in Help, and automate with 53 Apple Shortcuts actions and 62 formula functions."""
 
-DESCRIPTION_MACOS_EN_US = """Curio is a private, local-first home for everything that’s important to you—from home gear, favorite places, and recurring bills to active projects and personal vaults. Built natively for Mac, iPhone, and iPad with no accounts, no cloud servers, and no subscriptions.
+DESCRIPTION_MACOS_EN_US = """Curio gives everyday people and small businesses one private, local workspace on Mac, iPhone, and iPad to inventory what matters, connect every detail, and see live analytics at a glance. Built to replace scattered notes, fragile spreadsheets, and monthly cloud subscriptions, Curio keeps your items, barcodes, notes, and numbers 100% yours.
 
-SIX WAYS TO SEE YOUR STUFF
-• Spacious three-column workspace on Mac and iPad, paired with a clean four-tab layout on iPhone.
-• Switch between 6 views—List, Gallery, Map (Apple Maps), Table, Board, and Charts—with instant search and in-place editing.
+FROM EVERYDAY INVENTORY TO SMALL BUSINESS
+• Track household gear, warranties, collectibles, saved places, recurring bills, and active projects—or manage shop stock, SKU catalogs, and eBay orders in one native Liquid Glass workspace.
+• Spacious three-column workspace on Mac and Regular-width iPad, paired with a clean four-tab layout on iPhone.
 
-SHAPED AROUND WHAT YOU TRACK
-• 25 field types—text, photos, currencies, ratings, dates, checkboxes, map addresses, passwords, code blocks, repeating groups, and smart rules that show or hide fields automatically.
+6 INLINE VIEWS & LIVE ANALYTICS
+• Switch any collection between 6 inline views—List, Gallery, Map (Apple Maps), Table, Board, and Charts (Swift Charts)—with instant FTS5 search, Pinned items, and in-place editing.
+• Compute profit margins, stock counts, insured values, budgets, and renewal dates automatically with 62 built-in formula functions and live summary totals.
 
-CONNECTED ITEMS & LIVE TOTALS
-• Link items across collections—like tasks to projects or receipts to gear—with automatic two-way backlinks and summary totals.
-• 62 built-in formula functions handle budgets, renewals, and countdowns.
+26 FIELD TYPES & CONNECTED NOTES
+• Shape collections with 26 field types—including Barcode / QR Code, Currency, Address / Map, Code Block, Encrypted Password, repeating Group fields, relational Document / Documents links, Summary, and Formula—plus conditional field visibility.
+• Link items across collections—like eBay orders to inventory SKUs or receipts to home gear—and write Quick Notes and Notebooks with two-way [[Document]] links.
 
-QUICK CAPTURE, SPREADSHEETS & SHORTCUTS
-• Save Web Clips and images via the Save to Curio Share Sheet, auto-fill catalogs offline, and scan barcodes on iPhone and iPad.
-• Copy and paste two-way with Apple Numbers and Excel, pin interactive Widgets, and automate with 52 Apple Shortcuts actions.
-• Import and export open CSV, Markdown, JSON, and encrypted .curioarchive backups.
+BARCODE STUDIO, SPREADSHEETS & SHORTCUTS
+• Scan, encode, and decode offline in full-screen Barcode Studio, and auto-fill items in under 2 ms with Offline Catalog Packs.
+• Save Web Clips and Share to Note via the Save to Curio Share Sheet, sync two-way with Apple Numbers and Excel, pin interactive Widgets, and automate with 53 Apple Shortcuts actions.
+• Import and export open CSV, TSV, Markdown, JSON, and encrypted .curioarchive backups.
 
-PRIVATE BY DEFAULT & QR DEVICE SYNC
-• Offline Mode is on by default (Data Not Collected) and strips GPS metadata from imported photos.
-• Lock sensitive collections with Touch ID or Face ID, and pair Mac, iPhone, and iPad with a quick QR scan—no account required.
+OFFLINE BY DEFAULT & ENCRYPTED QR SYNC
+• Offline Mode is ON by default (0 outbound packets on launch; Data Not Collected) and strips GPS/EXIF metadata from imported photos.
+• Protect sensitive collections on disk with Touch ID and Face ID collection locks (AES-256-GCM), and sync directly across Mac, iPhone, and iPad via account-free Encrypted QR device sync.
 
-SIMPLE ONE-TIME PRICING
-• Curio Free ($0 forever): unlimited collections, up to 100 items per collection, every feature unlocked.
+SIMPLE ONE-TIME OWNERSHIP
+• Curio Free ($0 forever): unlimited collections and notebooks, up to 100 items per collection, every feature unlocked.
 • Curio Pro ($12.99 one-time): single Universal Purchase across Mac, iPhone, and iPad with Family Sharing—zero subscriptions."""
 
-REVIEW_NOTES_MACOS = """Curio 2.9.1 is a local-first personal database and organizer for Mac (Universal Purchase with Curio for iPhone and iPad under bundle ID com.curiodb.app). No account, login, or external server is required.
+REVIEW_NOTES_MACOS = """Curio 2.9.1 is a local-first personal database and inventory organizer across Mac, iPhone, and iPad (Universal Purchase under bundle ID com.curiodb.app). No account, login, or external server is required.
 
 1. Testing Curio Free vs. Curio Pro Universal IAP (com.curiodb.app.pro.lifetime):
-   - Starter collections load automatically on first launch so you can explore all 25 field types, Repeating Groups, Conditional Visibility, Apple Maps, Swift Charts, and linked items immediately.
-   - Curio Free includes unlimited collections and up to 100 items per collection with every feature unlocked.
+   - Starter collections load automatically on first launch so you can explore all 26 field types, Barcode Studio, Quick Notes & Notebooks with [[Document]] links, Repeating Groups, Conditional Visibility, 6 inline views (List, Gallery, Map, Table, Board, Charts), and 62 built-in formula functions immediately.
+   - Curio Free includes unlimited collections and notebooks and up to 100 items per collection with every feature unlocked.
    - To test the StoreKit 2 In-App Purchase screen immediately: click the Settings gear icon in the top-left toolbar (or press Command-Comma) -> select "Curio Pro" -> click "Unlock Lifetime Pro — $12.99" (or "Restore Purchase").
 
 2. Testing Offline Catalog Packs & Optional Online Catalog Auto-Fill:
@@ -840,7 +842,7 @@ def main() -> None:
     parser.add_argument("--app-id", default=os.environ.get("CURIO_ASC_APP_ID", DEFAULT_APP_ID))
     parser.add_argument("--platform", choices=["ios", "macos", "all"], default="all")
     parser.add_argument("--version-string", default=TARGET_VERSION_STRING)
-    parser.add_argument("--build-number", default="26")
+    parser.add_argument("--build-number", default="36")
     parser.add_argument("--sync-metadata", action="store_true")
     parser.add_argument("--sync-screenshots", action="store_true")
     parser.add_argument("--attach-build", action="store_true")

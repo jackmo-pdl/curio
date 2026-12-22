@@ -24,7 +24,7 @@
 
 ## Overview
 
-**Curio** keeps client projects, home and studio inventories, places and tasting logs, media libraries, subscriptions, and private vaults structured in one fast local SQLite workspace on **Mac, iPhone, and iPad**—with zero accounts, zero cloud servers, zero telemetry, and zero subscriptions.
+**Curio** gives everyday people and small businesses one private, local workspace on **Mac, iPhone, and iPad** to inventory what matters, connect every detail, and see live analytics at a glance. Built to replace scattered notes, fragile spreadsheets, and monthly cloud subscriptions, Curio keeps your items, barcodes, notes, and numbers `100%` yours—with zero accounts, zero cloud servers, and zero telemetry.
 
 ### Key Capabilities
 
@@ -93,7 +93,7 @@ xcodebuild -project Curio.xcodeproj \
 │   │   ├── Engine/              # 62-function AST formula, chart & rollup engine
 │   │   ├── Models/              # Typed schemas, 26 FieldKind definitions & Widget snapshots
 │   │   ├── Notes/               # Quick Notes, Notebooks, [[Document]] links & embedded barcodes
-│   │   ├── Onboarding/          # Live 8-step interactive guided tour & Help resources
+│   │   ├── Onboarding/          # First-open welcome, OnboardingTourCoordinator & live 8-step spotlight tour
 │   │   ├── Security/            # AES-256-GCM vault, App Lock, MediaVault, EXIF stripper & SSRF guard
 │   │   ├── Store/               # Unified @Observable CurioVaultSessionStore (<2 ms edits)
 │   │   ├── Sync/                # XWingMLKEM768X25519 ratcheted P2P, iCloud & Mailbox sync

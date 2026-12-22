@@ -289,14 +289,15 @@ public struct MainWorkspaceView: View {
                     }
                 }
 
-                // Non-interactive Moving-Callout Feature Walkthrough Overlay
-                if store.isOnboardingTutorialActive && !store.isAppLocked && !staticSnapshotMode {
-                    MacOnboardingTutorialCalloutOverlay(
+                // Live Non-Blocking Spotlight Anchor & First-Open Welcome Overlay
+                if (store.tourCoordinator.isWelcomePresented || store.isOnboardingTutorialActive)
+                    && !store.isAppLocked
+                    && !staticSnapshotMode {
+                    MacLiveOnboardingLiveWorkspaceBar(
                         store: store,
                         sidebarWidth: isSidebarVisible ? sidebarW : 0
                     )
-                    .transition(.opacity)
-                    .zIndex(75)
+                    .zIndex(74)
                 }
 
                 // Full-Window App Lock Shield (Touch ID / Login Password) or Inactive-Window Privacy Shield
@@ -328,6 +329,18 @@ public struct MainWorkspaceView: View {
                 }
             }
             .frame(width: liveWindowW, height: liveWindowH)
+            .overlayPreferenceValue(CurioOnboardingAnchorPreferenceKey.self) { anchors in
+                if (store.tourCoordinator.isWelcomePresented || store.isOnboardingTutorialActive)
+                    && !store.isAppLocked
+                    && !staticSnapshotMode {
+                    MacOnboardingTutorialCalloutOverlay(
+                        store: store,
+                        sidebarWidth: isSidebarVisible ? sidebarW : 0,
+                        anchors: anchors
+                    )
+                    .transition(.opacity)
+                }
+            }
             .animation(
                 reduceMotion ? .easeOut(duration: 0.14) : CurioMotion.stateSpring,
                 value: store.alertBannerMessage

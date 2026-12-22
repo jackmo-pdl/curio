@@ -26,6 +26,11 @@ public enum CurioHelpResources {
 
 public enum CurioOnboardingState {
     public static let tutorialCompletedDefaultsKey = "curio.onboarding.tutorialCompleted.v1"
+    public static let activePhaseDefaultsKey = "curio.onboarding.activePhase.v2"
+    public static let activeStepRawDefaultsKey = "curio.onboarding.activeStepRaw.v2"
+    public static let satisfiedStepsDefaultsKey = "curio.onboarding.satisfiedSteps.v2"
+    public static let connectedTemplateIDDefaultsKey = "curio.onboarding.connectedTemplateID.v2"
+    public static let connectedTemplateNameDefaultsKey = "curio.onboarding.connectedTemplateName.v2"
 
     public static func hasCompletedTutorial(defaults: UserDefaults = .standard) -> Bool {
         defaults.bool(forKey: tutorialCompletedDefaultsKey)
@@ -33,10 +38,20 @@ public enum CurioOnboardingState {
 
     public static func markTutorialCompleted(defaults: UserDefaults = .standard) {
         defaults.set(true, forKey: tutorialCompletedDefaultsKey)
+        clearInFlightProgress(defaults: defaults)
     }
 
     public static func resetTutorialCompletion(defaults: UserDefaults = .standard) {
         defaults.removeObject(forKey: tutorialCompletedDefaultsKey)
+        clearInFlightProgress(defaults: defaults)
+    }
+
+    public static func clearInFlightProgress(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: activePhaseDefaultsKey)
+        defaults.removeObject(forKey: activeStepRawDefaultsKey)
+        defaults.removeObject(forKey: satisfiedStepsDefaultsKey)
+        defaults.removeObject(forKey: connectedTemplateIDDefaultsKey)
+        defaults.removeObject(forKey: connectedTemplateNameDefaultsKey)
     }
 
     public static func shouldAutoPresentOnLaunch(
@@ -63,7 +78,35 @@ public enum CurioOnboardingState {
     }
 }
 
+// MARK: - First-Open Welcome Card Microcopy (Bullet-Only, 3-8 Words Per Line, Zero Paragraphs)
+
+public enum CurioOnboardingWelcomeCopy {
+    public static let offlineTrustPill = "Offline Mode ON · Zero accounts required"
+    public static let onlineTrustPill = "Local Database · Zero accounts required"
+    public static let headline = "Inventory what matters. Own every number."
+    public static let bullets: [String] = [
+        "Replace scattered notes and fragile spreadsheets",
+        "Track home items, projects, and orders",
+        "See live analytics across 6 inline views",
+        "100% local on Mac, iPhone, and iPad",
+        "Zero cloud logins or monthly subscriptions"
+    ]
+    public static let primaryCTA = "Start 8-Step Live Tour"
+    public static let secondaryCTA = "Explore Starter Workspace Now"
+
+    public static var allCopyLines: [String] {
+        [offlineTrustPill, headline, primaryCTA, secondaryCTA] + bullets
+    }
+}
+
 // MARK: - Live In-App Guided Walkthrough
+
+public enum CurioTutorialInteractionMode: String, Codable, Equatable, Sendable {
+    /// Non-obvious structural or relational mechanic requiring a real hands-on gesture (with accessible keyboard/VoiceOver bypass).
+    case handsOnRequired
+    /// Visually self-explanatory stage where Next / Done is unlocked immediately and live exploration is optional.
+    case guidedOverview
+}
 
 public enum CurioTutorialDestination: String, CaseIterable, Equatable, Sendable {
     case newCollectionPreview
@@ -76,8 +119,7 @@ public enum CurioTutorialDestination: String, CaseIterable, Equatable, Sendable 
     case settingsAndSync
 }
 
-/// Screen region where the tutorial callout card positions itself on each slide so it moves purposefully
-/// across the workspace to emphasize the relevant UI without covering key controls.
+/// Screen region where the tutorial callout card positions itself when fallback zone placement is used.
 public enum CurioTutorialCalloutZone: String, Equatable, Sendable {
     case top
     case bottom
@@ -190,9 +232,9 @@ public extension CurioTutorialDestination {
         case .newCollectionPreview:
             return "Templates & CSV Import"
         case .fieldsDesignerPreview:
-            return "Collection Fields"
+            return "Fields & Select Lists"
         case .documentAndFields:
-            return "Structured Document"
+            return "Items & Linked Fields"
         case .viewsAndCharts:
             return "Toolbar View Switcher"
         case .barcodeStudioPreview:
@@ -211,83 +253,197 @@ public struct CurioTutorialStep: Identifiable, Equatable, Sendable {
     public let id: String
     public let stepNumber: Int
     public let destination: CurioTutorialDestination
+    public let interactionMode: CurioTutorialInteractionMode
+    public let isConnectedCreationFlow: Bool
     public let title: String
-    public let summary: String
-    public let macHowTo: String
-    public let mobileHowTo: String
+    public let problemSolvedWhy: String
+    public let bullets: [String]
+    public let macActionPrompt: String
+    public let padActionPrompt: String
+    public let phoneActionPrompt: String
+    public let macShortcutBadge: String?
+
+    /// Backwards-compatible summary string composed from crisp bullets.
+    public var summary: String {
+        bullets.joined(separator: " · ")
+    }
+
+    /// Backwards-compatible Mac gesture hint.
+    public var macHowTo: String {
+        macActionPrompt
+    }
+
+    /// Backwards-compatible iPhone/iPad gesture hint.
+    public var mobileHowTo: String {
+        phoneActionPrompt
+    }
+
+    public init(
+        id: String,
+        stepNumber: Int,
+        destination: CurioTutorialDestination,
+        interactionMode: CurioTutorialInteractionMode,
+        isConnectedCreationFlow: Bool = false,
+        title: String,
+        problemSolvedWhy: String,
+        bullets: [String],
+        macActionPrompt: String,
+        padActionPrompt: String,
+        phoneActionPrompt: String,
+        macShortcutBadge: String? = nil
+    ) {
+        self.id = id
+        self.stepNumber = stepNumber
+        self.destination = destination
+        self.interactionMode = interactionMode
+        self.isConnectedCreationFlow = isConnectedCreationFlow
+        self.title = title
+        self.problemSolvedWhy = problemSolvedWhy
+        self.bullets = bullets
+        self.macActionPrompt = macActionPrompt
+        self.padActionPrompt = padActionPrompt
+        self.phoneActionPrompt = phoneActionPrompt
+        self.macShortcutBadge = macShortcutBadge
+    }
 
     public static let allSteps: [CurioTutorialStep] = [
         CurioTutorialStep(
             id: "make-collection",
             stepNumber: 1,
             destination: .newCollectionPreview,
+            interactionMode: .handsOnRequired,
+            isConnectedCreationFlow: true,
             title: "Make a Collection",
-            summary: "Start here: a collection stores one kind of item—like books, places, gear, or projects.",
-            macHowTo: "Click + in the sidebar (⇧⌘N) to pick a starter template, import a CSV file, or build from scratch.",
-            mobileHowTo: "Tap + in Collections to pick a starter template, import a CSV file, or build from scratch."
+            problemSolvedWhy: "End scattered lists and messy spreadsheets",
+            bullets: [
+                "Store home gear, collections, or orders",
+                "Pick a template or import CSV",
+                "Free up to 100 items per collection"
+            ],
+            macActionPrompt: "Click a template or press ⇧⌘N",
+            padActionPrompt: "Tap a starter template card",
+            phoneActionPrompt: "Tap a starter template row",
+            macShortcutBadge: "⇧⌘N"
         ),
         CurioTutorialStep(
             id: "modify-fields",
             stepNumber: 2,
             destination: .fieldsDesignerPreview,
-            title: "Modify Fields",
-            summary: "Fields define what every document in a collection tracks—prices, dates, photos, formulas, or two-way links to other collections.",
-            macHowTo: "Open any collection and choose ⋯ → Fields (⇧⌘F) to add, edit, or reorder fields.",
-            mobileHowTo: "Open any collection and tap ⋯ → Fields to add, edit, or reorder fields."
+            interactionMode: .handsOnRequired,
+            isConnectedCreationFlow: true,
+            title: "Modify Fields & Lists",
+            problemSolvedWhy: "Flat notes lack custom fields and dropdowns",
+            bullets: [
+                "Shape items with 26 field types",
+                "Build reusable dropdown options in Lists",
+                "Compute totals with 62 built-in formula functions"
+            ],
+            macActionPrompt: "Click any field or Select List",
+            padActionPrompt: "Tap any field or Select List",
+            phoneActionPrompt: "Tap any field or Select List",
+            macShortcutBadge: "⇧⌘F"
         ),
         CurioTutorialStep(
             id: "documents",
             stepNumber: 3,
             destination: .documentAndFields,
-            title: "Documents",
-            summary: "Documents are the items inside a collection, structured by your fields and linked across related collections.",
-            macHowTo: "Click the compose button (⌘N) to add a document, press ⌘E to edit it, or click a linked item to jump to it.",
-            mobileHowTo: "Tap the compose button to add a document, tap Edit to update values, or tap a linked item to jump to it."
+            interactionMode: .handsOnRequired,
+            title: "Add & Link Items",
+            problemSolvedWhy: "Disconnected receipts, SKUs, and project details",
+            bullets: [
+                "Update checkboxes, ratings, and prices inline",
+                "Pin important items for instant access",
+                "Link items across collections via Document fields"
+            ],
+            macActionPrompt: "Toggle Pin, press ⌘E, or click link",
+            padActionPrompt: "Tap Pin, inline field, or link",
+            phoneActionPrompt: "Tap Pin, inline field, or link",
+            macShortcutBadge: "⌘E"
         ),
         CurioTutorialStep(
             id: "views-and-charts",
             stepNumber: 4,
             destination: .viewsAndCharts,
+            interactionMode: .handsOnRequired,
             title: "Views & Charts",
-            summary: "Switch the same collection between List, Gallery, Table, Board, Map, or Charts—every view reads the same documents.",
-            macHowTo: "Use the view buttons in the toolbar to switch layouts, or click ⋯ for Summary totals and Charts.",
-            mobileHowTo: "Tap the view button in the toolbar to switch layouts, or tap ⋯ for Summary totals and Charts."
+            problemSolvedWhy: "No spreadsheet formulas needed for live analytics",
+            bullets: [
+                "Switch instantly across 6 inline views",
+                "Compare List, Gallery, Map, Table, Board, Charts",
+                "Spot values, margins, and trends immediately"
+            ],
+            macActionPrompt: "Switch toolbar view or press ⇧⌘G",
+            padActionPrompt: "Tap toolbar switcher to change view",
+            phoneActionPrompt: "Tap toolbar switcher to change view",
+            macShortcutBadge: "⇧⌘G"
         ),
         CurioTutorialStep(
             id: "barcode-studio",
             stepNumber: 5,
             destination: .barcodeStudioPreview,
+            interactionMode: .guidedOverview,
             title: "Barcode Studio",
-            summary: "Scan ISBNs, serials, IDs, or QR codes to fill documents fast, or create scannable codes that open a document or note.",
-            macHowTo: "Open Barcode Studio from Settings (⌥⌘B), then save any scanned or created code straight into a document or note.",
-            mobileHowTo: "Open Barcode Studio from Collections (or ⋯ → Scan Barcode) and save codes directly to a document or note."
+            problemSolvedWhy: "Typing serials, ISBNs, and SKUs wastes hours",
+            bullets: [
+                "Scan products, books, and order labels",
+                "Auto-fill from Offline Catalog Packs fast",
+                "Generate or decode 1D and QR codes"
+            ],
+            macActionPrompt: "Try encoder chips or press ⌥⌘B",
+            padActionPrompt: "Try encoder chips or tap Next",
+            phoneActionPrompt: "Try encoder chips or tap Next",
+            macShortcutBadge: "⌥⌘B"
         ),
         CurioTutorialStep(
             id: "notes",
             stepNumber: 6,
             destination: .notesPreview,
+            interactionMode: .handsOnRequired,
             title: "Notes & Notebooks",
-            summary: "Write freeform notes alongside your structured collections, and link notes directly to documents, barcodes, or web clips.",
-            macHowTo: "Select Quick Notes in the sidebar (⌥⌘N) and type @ or click the link button to reference any document inline.",
-            mobileHowTo: "Open Quick Notes or a Notebook in Collections and insert inline links to connect notes to your documents."
+            problemSolvedWhy: "Working notes drift away from structured items",
+            bullets: [
+                "Jot Quick Notes beside your collections",
+                "Connect items with two-way [[Document]] links",
+                "Organize research inside custom local Notebooks"
+            ],
+            macActionPrompt: "Click [[Document]] link in Quick Notes ⌥⌘N",
+            padActionPrompt: "Tap [[Document]] link chip in note",
+            phoneActionPrompt: "Tap [[Document]] link chip in note",
+            macShortcutBadge: "⌥⌘N"
         ),
         CurioTutorialStep(
             id: "web-clips",
             stepNumber: 7,
             destination: .webClipsPreview,
+            interactionMode: .guidedOverview,
             title: "Web Clips",
-            summary: "Save articles, listings, or references from Safari into Curio and link them back to the documents and notes they support.",
-            macHowTo: "Turn off Offline Mode in Settings → Privacy & Security to enable Web Clips, then share any page from Safari.",
-            mobileHowTo: "Turn off Offline Mode in Settings → Privacy & Security to enable Web Clips, then share any page from Safari."
+            problemSolvedWhy: "Saved listings and receipts vanish in tabs",
+            bullets: [
+                "Capture Web Clips from Safari Share Sheet",
+                "Send text straight via Share to Note",
+                "Offline Mode blocks unapproved network traffic"
+            ],
+            macActionPrompt: "Offline guard active · Click Next",
+            padActionPrompt: "Offline guard active · Tap Next",
+            phoneActionPrompt: "Offline guard active · Tap Next",
+            macShortcutBadge: nil
         ),
         CurioTutorialStep(
             id: "how-it-all-connects",
             stepNumber: 8,
             destination: .settingsAndSync,
+            interactionMode: .guidedOverview,
             title: "How It All Connects",
-            summary: "Collections structure your items, Notes add context, and Barcodes and Web Clips feed into both—all stored locally with biometric locks and QR sync.",
-            macHowTo: "Use Settings (⌘,) to lock collections, pair devices by QR code, back up your workspace, or replay this tour in Help.",
-            mobileHowTo: "Use Settings to lock collections, back up your workspace, or replay this tour in Help, and Sync to pair devices by QR code."
+            problemSolvedWhy: "Cloud lock-in, data harvesting, and monthly rent",
+            bullets: [
+                "Lock collections with Touch ID or Face ID",
+                "Pair Mac, iPhone, and iPad via QR",
+                "Automate with 53 Apple Shortcuts actions"
+            ],
+            macActionPrompt: "Replay anytime in Settings ⌘, or ⌘?",
+            padActionPrompt: "Replay anytime in Settings → Help",
+            phoneActionPrompt: "Replay anytime in Settings → Help",
+            macShortcutBadge: "⌘?"
         )
     ]
 }

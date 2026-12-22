@@ -1,11 +1,11 @@
 # Curio — iOS & iPadOS App Store ASO, Description & Custom Product Pages Kit (`v2.9.1`)
 
-> **Release:** `v2.9.1` (Build `26` — iPhone & iPad Universal Purchase synced with Curio 2.9.1 for Mac)  
-> **Platforms:** iOS 18.0+ & iPadOS 18.0+ (`TARGETED_DEVICE_FAMILY = "1,2"`, styled natively in Liquid Glass: four-tab iPhone layout + spacious three-column iPad workspace)  
+> **Release:** `v2.9.1` (Build `36` — Mac, iPhone, and iPad Universal Purchase)  
+> **Platforms:** iOS 18.0+ & iPadOS 18.0+ (`TARGETED_DEVICE_FAMILY = "1,2"`, styled natively in Liquid Glass: four-tab iPhone layout + spacious three-column iPad workspace, paired with Mac)  
 > **Bundle ID:** `com.curiodb.app` (`https://apps.apple.com/app/curio/id6834726486`)  
 > **Primary Category:** Productivity  
 > **Secondary Category:** Business (or Utilities)  
-> **Monetization:** **Curio Free** (`$0` forever — unlimited collections, up to 100 items per collection, every feature unlocked) + **Curio Pro** (`com.curiodb.app.pro.lifetime` — **$12.99 USD one-time** Universal Purchase across iPhone, iPad, and Mac with Apple Family Sharing, zero subscriptions)  
+> **Monetization:** **Curio Free** (`$0` forever — unlimited collections and notebooks, up to 100 items per collection, every feature unlocked) + **Curio Pro** (`com.curiodb.app.pro.lifetime` — **$12.99 USD one-time** Universal Purchase across Mac, iPhone, and iPad with Apple Family Sharing, zero subscriptions)  
 > **Privacy Nutrition Label:** **Data Not Collected** (`NSPrivacyTracking = false`, Offline Mode ON by default with `0` outbound connections on launch, zero third-party analytics or crash SDKs)
 
 ---
@@ -18,7 +18,7 @@
 | **Subtitle (Universal)** | `Projects, Lists, Maps & Sync` | `28 / 30` chars |
 | **Keywords (`en-US`)** | `offline,private,vault,collection,inventory,tracker,home,gear,place,subscription,barcode,scanner,book` | `100 / 100` UTF-8 bytes |
 | **Bonus Secondary Locale (`es-MX` Keywords)** | `catalog,table,board,chart,formula,spreadsheet,csv,budget,bill,warranty,asset,isbn,recipe,widget,note` | `100 / 100` UTF-8 bytes |
-| **Promotional Text** | `A private home for everything you track on iPhone, iPad, and Mac. Six views, 25 field types, Apple Maps, barcode scan, Face ID locks & QR sync. Free up to 100 items.` | `165 / 170` chars |
+| **Promotional Text** | `Track home items, orders & notes offline on Mac, iPhone, and iPad. Skip fragile spreadsheets: 26 field types, Barcode Studio, Maps & live Charts. Free up to 100 items.` | `167 / 170` chars |
 | **Marketing URL** | `https://curiodb.app` | Valid HTTPS |
 | **Support URL** | `https://curiodb.app/docs/` | Valid HTTPS |
 | **Privacy Policy URL** | `https://curiodb.app/privacy.html` | Valid HTTPS |
@@ -35,24 +35,24 @@
 
 | Slide | Filename | Story & Feature Focus |
 |---|---|---|
-| **1** | `01_Organize_Everything_Locally.png` | Four-tab iPhone home showcasing `Home & Gear`, `Favorite Places`, `Subscriptions`, `Projects`, and `Private Vault` |
-| **2** | `02_Gallery_And_Apple_Maps.png` | Visual `Gallery` cards and interactive `Map` pins on Apple Maps for places and collections |
-| **3** | `03_Barcode_Scanner_AutoFill.png` | Point-and-scan camera barcode auto-fill for books and everyday items—works even offline |
+| **1** | `01_Organize_Everything_Locally.png` | *"Your Everyday & Small-Business Inventory—100% Offline."* — Four-tab Liquid Glass iPhone workspace showcasing `Home & Gear`, `Shop Stock & Orders`, `Places & Restaurants`, `Subscriptions`, `Projects`, and `Private Vault` |
+| **2** | `02_Gallery_And_Apple_Maps.png` | *"See Items Across Galleries, Boards, Maps & Charts."* — Visual `Gallery` cards, `Board` stages, `Map` pins on Apple Maps, and live Swift `Charts` |
+| **3** | `03_Barcode_Scanner_AutoFill.png` | *"Scan Barcodes, SKUs & Catalogs—Even Offline."* — Full-screen `Barcode Studio` camera scanner and sub-2 ms `Offline Catalog Packs` for everyday items, books, and eBay stock |
 | **4** | `04_Linked_Items_And_Live_Totals.png` | Two-way linked items across collections with live summary totals and `62 built-in formula functions` |
-| **5** | `05_Interactive_Charts_And_Tables.png` | Inline `Charts` and sortable `Table` views for budgets, recurring bills, and home gear |
-| **6** | `06_Private_QR_Device_Sync.png` | Account-free QR pairing across `iPhone, iPad, and Mac` |
+| **5** | `05_Interactive_Charts_And_Tables.png` | Inline `Charts` and sortable `Table` views for inventory margins, budgets, recurring bills, and home gear |
+| **6** | `06_Private_QR_Device_Sync.png` | Account-free Encrypted QR device sync across `Mac, iPhone, and iPad` |
 | **7** | `07_Offline_And_FaceID_Vault.png` | `Offline Mode` on by default (`Data Not Collected`), GPS-stripped photos, and `Face ID` locked collections |
 
 #### B. iPad Pro 13" Display (`AppStoreConnectScreenshots/iPadOS-iPad-13/`, `2752 × 2064`)
 
 | Slide | Filename | Story & Feature Focus |
 |---|---|---|
-| **1** | `01_Three_Column_Workspace.png` | Spacious three-column iPad workspace with `Pinned items`, everyday collections, and in-place editing |
-| **2** | `02_Gallery_Maps_And_Boards.png` | Switch inline between `Gallery`, `Map` (Apple Maps), and `Board` views |
-| **3** | `03_Barcode_And_Custom_Fields.png` | Camera barcode capture plus `25 field types`, repeating groups, and smart visibility rules |
-| **4** | `04_Linked_Items_And_Live_Totals.png` | Connected items across projects, receipts, and gear with backlinks and `62 built-in formula functions` |
+| **1** | `01_Three_Column_Workspace.png` | *"Replace Scattered Notes & Fragile Spreadsheets."* — Spacious three-column iPad workspace with `Pinned items`, `Quick Notes`, everyday and small-business collections, and in-place editing |
+| **2** | `02_Gallery_Maps_And_Boards.png` | *"Track Stock, Orders & Places Across 6 Inline Views."* — Switch inline between `List`, `Gallery`, `Map` (Apple Maps), `Table`, `Board`, and `Charts` |
+| **3** | `03_Barcode_And_Custom_Fields.png` | *"Barcode Studio + 26 Field Types, Zero Cloud Lock-In."* — Camera `Barcode Studio` capture plus `26 field types`, repeating `Group` fields, and conditional visibility rules |
+| **4** | `04_Linked_Items_And_Live_Totals.png` | Connected items across orders, projects, receipts, and gear with backlinks and `62 built-in formula functions` |
 | **5** | `05_Swift_Charts_And_Spreadsheets.png` | Interactive `Charts`, sortable `Table` view, and two-way copy/paste with Apple Numbers & Excel |
-| **6** | `06_Private_QR_Device_Sync.png` | Quick QR device pairing across `iPhone, iPad, and Mac` with no account required |
+| **6** | `06_Private_QR_Device_Sync.png` | Quick Encrypted QR device sync across `Mac, iPhone, and iPad` with no account required |
 | **7** | `07_Offline_And_FaceID_Vault.png` | `Offline Mode` on by default (`Data Not Collected`) and `Face ID` / `Touch ID` locked vaults |
 
 #### C. App Store Creative Assets (`AppStoreConnectScreenshots/Creative-Assets/`)
@@ -64,41 +64,42 @@
 
 ---
 
-## 2. Full iOS & iPadOS App Store Description (`1,860 / 4,000` characters)
+## 2. Full iOS & iPadOS App Store Description (`2,645 / 4,000` characters)
 
 ```text
-Curio is a private, local-first home for everything that’s important to you—from home gear, favorite places, and recurring bills to active projects and personal vaults. Built natively for iPhone, iPad, and Mac with no accounts, no cloud servers, and no subscriptions.
+Curio gives everyday people and small businesses one private, local workspace on Mac, iPhone, and iPad to inventory what matters, connect every detail, and see live analytics at a glance. Built to replace scattered notes, fragile spreadsheets, and monthly cloud subscriptions, Curio keeps your items, barcodes, notes, and numbers 100% yours.
 
-SIX WAYS TO SEE YOUR STUFF
-• Switch between 6 views—List, Gallery, Map (Apple Maps), Table, Board, and Charts—with instant search and in-place editing.
-• Clean four-tab layout on iPhone and a spacious three-column workspace on iPad and Mac.
+FROM EVERYDAY INVENTORY TO SMALL BUSINESS
+• Track household gear, warranties, collectibles, saved places, recurring bills, and active projects—or manage shop stock, SKU catalogs, and eBay orders in one native Liquid Glass workspace.
+• Clean four-tab layout on iPhone (Collections, Sync, Settings, Search) and a spacious three-column workspace on Regular-width iPad and Mac.
 
-SHAPED AROUND WHAT YOU TRACK
-• 25 field types—text, photos, currencies, ratings, dates, checkboxes, map addresses, passwords, code blocks, repeating groups, and smart rules that show or hide fields automatically.
+6 INLINE VIEWS & LIVE ANALYTICS
+• Switch any collection between 6 inline views—List, Gallery, Map (Apple Maps), Table, Board, and Charts (Swift Charts)—with instant FTS5 search, Pinned items, and 1-tap inline updates.
+• Compute profit margins, stock counts, insured values, budgets, and renewal dates automatically with 62 built-in formula functions and live summary totals.
 
-CONNECTED ITEMS & LIVE TOTALS
-• Link items across collections—like tasks to projects or receipts to gear—with automatic two-way backlinks and summary totals.
-• 62 built-in formula functions handle budgets, renewals, and countdowns.
+26 FIELD TYPES & CONNECTED NOTES
+• Shape collections with 26 field types—including Barcode / QR Code, Currency, Address / Map, Code Block, Encrypted Password, repeating Group fields, relational Document / Documents links, Summary, and Formula—plus conditional field visibility.
+• Link items across collections—like eBay orders to inventory SKUs or receipts to home gear—and write Quick Notes and Notebooks with two-way [[Document]] links.
 
-QUICK CAPTURE, SPREADSHEETS & SHORTCUTS
-• Point-and-scan camera barcode auto-fill for books and products—works even offline.
-• Save Web Clips and images via the Save to Curio Share Sheet, pin interactive Widgets, and automate with 52 Apple Shortcuts actions.
-• Copy and paste two-way with Apple Numbers and Excel, plus open CSV, Markdown, JSON, and encrypted .curioarchive backups.
+BARCODE STUDIO, SPREADSHEETS & SHORTCUTS
+• Point and scan products, books, serials, and shipping labels in full-screen Barcode Studio—paired with sub-2 ms Offline Catalog Packs that work with zero signal.
+• Save Web Clips and Share to Note via the Save to Curio Share Sheet, sync two-way with Apple Numbers and Excel, pin interactive Widgets, and automate with 53 Apple Shortcuts actions.
+• Import and export open CSV, TSV, Markdown, JSON, and encrypted .curioarchive backups.
 
-PRIVATE BY DEFAULT & QR DEVICE SYNC
-• Offline Mode is on by default (Data Not Collected) and strips GPS metadata from imported photos.
-• Lock sensitive collections with Face ID or Touch ID, and pair iPhone, iPad, and Mac with a quick QR scan—no account required.
+OFFLINE BY DEFAULT & ENCRYPTED QR SYNC
+• Offline Mode is ON by default (0 outbound packets on launch; Data Not Collected) and strips GPS/EXIF metadata from imported photos.
+• Protect sensitive collections on disk with Touch ID and Face ID collection locks (AES-256-GCM), and sync directly across Mac, iPhone, and iPad via account-free Encrypted QR device sync.
 
-SIMPLE ONE-TIME PRICING
-• Curio Free ($0 forever): unlimited collections, up to 100 items per collection, every feature unlocked.
-• Curio Pro ($12.99 one-time): single Universal Purchase across iPhone, iPad, and Mac with Family Sharing—zero subscriptions.
+SIMPLE ONE-TIME OWNERSHIP
+• Curio Free ($0 forever): unlimited collections and notebooks, up to 100 items per collection, every feature unlocked.
+• Curio Pro ($12.99 one-time): single Universal Purchase across Mac, iPhone, and iPad with Family Sharing—zero subscriptions.
 ```
 
 ---
 
 ## 3. iOS Custom Product Pages (CPPs) Strategy — 4 Mobile Storefronts
 
-Each iOS Custom Product Page pairs 1-to-1 with a live use-case page on `https://curiodb.app` and uses standardized vocabulary (`items`, `25 field types`, `62 built-in formula functions`, `52 Apple Shortcuts actions`, `iPhone, iPad, and Mac`).
+Each iOS Custom Product Page pairs 1-to-1 with a live use-case page on `https://curiodb.app` and uses standardized vocabulary (`items`, `Pinned items`, `26 field types`, `62 built-in formula functions`, `6 inline views`, `53 Apple Shortcuts actions`, `Mac, iPhone, and iPad`).
 
 ### CPP 1: Projects, Formulas & Mac QR Sync
 - **Internal Name:** `iOS CPP 1 — Mac QR Sync, Connected Items & 62 Formula Functions`
@@ -106,17 +107,17 @@ Each iOS Custom Product Page pairs 1-to-1 with a live use-case page on `https://
 - **Website Pair:** `https://curiodb.app/for/research-and-projects.html`
 - **Target Keywords:** `mac sync database`, `project organizer ipad`, `offline database sync`, `private project tracker`, `spreadsheet organizer`
 - **Custom Promotional Text (`152 / 170` chars):**
-  `Pair iPhone, iPad, and Mac with a quick QR scan. 25 field types, 62 formula functions, linked items, 52 Apple Shortcuts actions, and zero cloud servers.`
+  `Pair Mac, iPhone, and iPad with a quick QR scan. 26 field types, 62 formula functions, linked items, 53 Apple Shortcuts actions, and zero cloud servers.`
 - **Recommended Frame Lead (`iOS-iPhone-6.9/` & `iPadOS-iPad-13/`):**
   `06_Private_QR_Device_Sync.png` → `04_Linked_Items_And_Live_Totals.png` → `05_Interactive_Charts_And_Tables.png` / `05_Swift_Charts_And_Spreadsheets.png`
 
-### CPP 2: Home & Gear Inventory
-- **Internal Name:** `iOS CPP 2 — Home & Gear Inventory, Barcodes & Warranties`
+### CPP 2: Home, Gear & Small-Business Inventory
+- **Internal Name:** `iOS CPP 2 — Home, Gear & Small-Business Inventory, Barcodes & Charts`
 - **PPID Slug:** `?ppid=ios-home-inventory`
 - **Website Pair:** `https://curiodb.app/for/home-inventory.html`
-- **Target Keywords:** `home inventory iphone`, `gear tracker app`, `warranty tracker app`, `barcode inventory scanner`, `appliance receipt organizer`
+- **Target Keywords:** `home inventory iphone`, `small business inventory app`, `gear tracker app`, `warranty tracker app`, `barcode inventory scanner`, `ebay inventory tracker`
 - **Custom Promotional Text (`155 / 170` chars):**
-  `Catalog home gear room by room on iPhone: scan barcodes, attach GPS-stripped receipt photos, track warranties, and sync totals privately with iPad and Mac.`
+  `Inventory home gear, shop stock, and orders on Mac, iPhone, and iPad: scan barcodes in Barcode Studio, attach GPS-stripped receipts, and chart live totals.`
 - **Recommended Frame Lead (`iOS-iPhone-6.9/` & `iPadOS-iPad-13/`):**
   `01_Organize_Everything_Locally.png` / `01_Three_Column_Workspace.png` → `03_Barcode_Scanner_AutoFill.png` / `03_Barcode_And_Custom_Fields.png` → `05_Interactive_Charts_And_Tables.png` / `05_Swift_Charts_And_Spreadsheets.png`
 
@@ -130,13 +131,13 @@ Each iOS Custom Product Page pairs 1-to-1 with a live use-case page on `https://
 - **Recommended Frame Lead (`iOS-iPhone-6.9/` & `iPadOS-iPad-13/`):**
   `07_Offline_And_FaceID_Vault.png` → `05_Interactive_Charts_And_Tables.png` / `05_Swift_Charts_And_Spreadsheets.png` → `06_Private_QR_Device_Sync.png`
 
-### CPP 4: Favorite Places, Books & Barcode Auto-Fill
-- **Internal Name:** `iOS CPP 4 — Apple Maps Places, Camera Barcode Auto-Fill & Galleries`
+### CPP 4: Saved Places, Books & Barcode Studio
+- **Internal Name:** `iOS CPP 4 — Apple Maps Places, Barcode Studio Auto-Fill & Galleries`
 - **PPID Slug:** `?ppid=ios-vinyl-and-books`
 - **Website Pair:** `https://curiodb.app/for/vinyl-and-books.html`
-- **Target Keywords:** `favorite places map`, `isbn book scanner`, `book library catalog`, `offline catalog scanner`, `personal collection app`
-- **Custom Promotional Text (`154 / 170` chars):**
-  `Pin favorite places on Apple Maps, scan book and product barcodes in one tap—even completely offline—browse photo galleries, and sync seamlessly with Mac.`
+- **Target Keywords:** `saved places map`, `isbn book scanner`, `book library catalog`, `offline catalog scanner`, `personal collection app`
+- **Custom Promotional Text (`155 / 170` chars):**
+  `Pin saved places on Apple Maps, scan book and SKU barcodes offline in Barcode Studio, browse photo galleries, and sync via QR across Mac, iPhone, and iPad.`
 - **Recommended Frame Lead (`iOS-iPhone-6.9/` & `iPadOS-iPad-13/`):**
   `02_Gallery_And_Apple_Maps.png` / `02_Gallery_Maps_And_Boards.png` → `03_Barcode_Scanner_AutoFill.png` / `03_Barcode_And_Custom_Fields.png` → `06_Private_QR_Device_Sync.png`
 
@@ -148,19 +149,19 @@ Each iOS Custom Product Page pairs 1-to-1 with a live use-case page on `https://
 |---|---|---|
 | **Reference Name** | `Curio Pro - Lifetime` | Shared Universal Purchase under `com.curiodb.app` |
 | **Product ID** | `com.curiodb.app.pro.lifetime` | Identical across iOS, iPadOS, and macOS (`CurioProStore`) |
-| **Type** | **Non-Consumable** (Universal) | Buy once on iPhone, iPad, or Mac — unlocks all platforms |
+| **Type** | **Non-Consumable** (Universal) | Buy once on Mac, iPhone, or iPad — unlocks Mac, iPhone, and iPad |
 | **Price Schedule** | **$12.99 USD** (auto-equalized across 175 storefronts) | One-time payment, zero subscriptions |
 | **Family Sharing** | **Turn ON** | Supported via `transaction.ownershipType == .familyShared` |
 | **Display Name (`en-US`)** | `Curio Pro - Lifetime` | `20 / 30` chars |
 | **Description (`en-US`)** | `Unlimited items on Mac, iPhone, and iPad.` | `41 / 45` chars (strictly ≤ 45 limit) |
 
-### iOS & iPadOS App Review Notes (Paste into App Store Connect → iOS `v2.9.1` App Review Information)
+### iOS & iPadOS App Review Notes (Paste into App Store Connect → iOS `v2.9.1` Build `36` App Review Information)
 ```text
-Curio 2.9.1 for iPhone & iPad is a local-first personal database and organizer (Universal Purchase with Curio for Mac under com.curiodb.app). No account, login, or external server is required.
+Curio 2.9.1 (Build 36) is a local-first personal database and inventory organizer across Mac, iPhone, and iPad (Universal Purchase under com.curiodb.app). No account, login, or external server is required.
 
 1. Testing Curio Free vs. Curio Pro Universal IAP (com.curiodb.app.pro.lifetime):
-   - Starter collections load automatically on first launch so you can test all 25 field types, Repeating Groups, Conditional Visibility, Apple Maps, Galleries, Boards, and Swift Charts right away.
-   - Curio Free includes unlimited collections and up to 100 items per collection with every feature unlocked.
+   - Starter collections load automatically on first launch so you can test all 26 field types, Barcode Studio, Quick Notes & Notebooks with [[Document]] links, Repeating Groups, Conditional Visibility, 6 inline views (List, Gallery, Map, Table, Board, Charts), and 62 built-in formula functions right away.
+   - Curio Free includes unlimited collections and notebooks and up to 100 items per collection with every feature unlocked.
    - To test the StoreKit 2 In-App Purchase screen: open the "Settings" tab -> tap "Curio Pro" -> tap "Unlock Lifetime Pro — $12.99" (or "Restore Purchase").
 
 2. Testing Camera ISBN/Barcode Auto-Fill & Offline Catalog Packs (Including Simulator Fallback):

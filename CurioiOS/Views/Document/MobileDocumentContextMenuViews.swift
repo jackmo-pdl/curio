@@ -209,6 +209,10 @@ public struct MobileDocumentContextMenuActions: View {
             )
         }
 
+        if isNote, let docCol, store.isCollectionAccessible(docCol) {
+            MobileNoteTagsEllipsisSubmenu(store: store, note: document, showsManageTagsAction: false)
+        }
+
         if !isNote {
             Button {
                 onEditDocument(document)
@@ -367,6 +371,70 @@ public struct MobileDocumentContextMenuActions: View {
             store.deleteDocument(document.id)
         } label: {
             Label(isNote ? "Delete Note" : "Delete Document", systemImage: "trash")
+        }
+    }
+}
+
+/// Shared `Tags` submenu for iOS & iPadOS Note `⋯` and long-press context menus.
+public struct MobileNoteTagsEllipsisSubmenu: View {
+    @Bindable var store: MobileWorkspaceStore
+    public let note: DocumentRecord
+    public var showsManageTagsAction: Bool
+
+    public init(store: MobileWorkspaceStore, note: DocumentRecord, showsManageTagsAction: Bool = true) {
+        self.store = store
+        self.note = note
+        self.showsManageTagsAction = showsManageTagsAction
+    }
+
+    public var body: some View {
+        let latestDoc = store.documentsByID[note.id] ?? note
+        let currentTags = store.coreStore.readNotePayload(for: latestDoc).tags
+        let customTags = currentTags.filter { tag in
+            !NotesCollectionSpec.defaultTagPresets.contains(where: { $0.name.caseInsensitiveCompare(tag) == .orderedSame })
+        }
+
+        Menu {
+            ForEach(NotesCollectionSpec.defaultTagPresets) { opt in
+                let isApplied = currentTags.contains(where: { $0.caseInsensitiveCompare(opt.name) == .orderedSame })
+                Button {
+                    CurioSymbolMicroMotion.fireLightImpact()
+                    MobileNoteCanvasDetailView.toggleNoteTag(opt.name, for: latestDoc, in: store)
+                } label: {
+                    if isApplied {
+                        Label(opt.name, systemImage: "checkmark")
+                    } else {
+                        Text(opt.name)
+                    }
+                }
+            }
+
+            if !customTags.isEmpty {
+                Divider()
+                ForEach(customTags, id: \.self) { custom in
+                    Button {
+                        CurioSymbolMicroMotion.fireLightImpact()
+                        MobileNoteCanvasDetailView.toggleNoteTag(custom, for: latestDoc, in: store)
+                    } label: {
+                        Label("#\(custom)", systemImage: "checkmark")
+                    }
+                }
+            }
+
+            if showsManageTagsAction {
+                Divider()
+                Button {
+                    CurioSymbolMicroMotion.fireLightImpact()
+                    MobileNoteCanvasDetailView.requestPresentTagEditor(for: latestDoc.id)
+                } label: {
+                    Label("Manage Tags…", systemImage: "plus")
+                }
+            }
+        } label: {
+            Label(
+                currentTags.isEmpty ? "Tags" : "Tags (\(currentTags.count))",
+                systemImage: "tag"
+            )
         }
     }
 }

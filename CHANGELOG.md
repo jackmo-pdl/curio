@@ -6,27 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## Platform Changelogs & Release Notes
 
-- **[Curio for Mac Changelog & Release Notes (`marketing/changelog-macos.md`)](marketing/changelog-macos.md)** — Complete release history (`v2.9.1` Build `34` down to `v1.0.0` Build `1`), Mac App Store "What's New" copy, and release summary.
-- **[Curio for iPhone & iPad Changelog & Release Notes (`marketing/changelog-ios.md`)](marketing/changelog-ios.md)** — Complete iOS & iPadOS release history (`v2.9.1` Build `34` down to `v2.6.0` Build `16`) and iOS App Store Connect "What's New" copy.
+- **[Curio for Mac Changelog & Release Notes (`marketing/changelog-macos.md`)](marketing/changelog-macos.md)** — Complete release history (`v2.9.1` Build `36` down to `v1.0.0` Build `1`), Mac App Store "What's New" copy, and release summary.
+- **[Curio for iPhone & iPad Changelog & Release Notes (`marketing/changelog-ios.md`)](marketing/changelog-ios.md)** — Complete iOS & iPadOS release history (`v2.9.1` Build `36` down to `v2.6.0` Build `16`) and iOS App Store Connect "What's New" copy.
 
 ## Product & Distribution Summary
 
 | Attribute | Details |
 |---|---|
-| **Current Release** | **Curio 2.9.1** (`v2.9.1`, Build `34`) — `2026-12-19` |
+| **Current Release** | **Curio 2.9.1** (`v2.9.1`, Build `36`) — `2026-12-21` |
 | **App Store Listing** | `Curio: Database & Organizer` (`com.curiodb.app` · [Universal Purchase](https://apps.apple.com/app/curio/id6834726486) across Mac, iPhone, and iPad) |
 | **System Requirements** | `macOS 15.0+` · `iOS 18.0+` / `iPadOS 18.0+` (styled natively in Liquid Glass) |
 | **Pricing & Licensing** | **Curio Free** (`$0` forever — unlimited collections & notebooks, up to **100 items per collection**, all **26 field types** and every feature unlocked) + **Curio Pro** (**\$12.99 USD one-time** Universal Purchase `com.curiodb.app.pro.lifetime`, unlocks unlimited items across Mac, iPhone, and iPad with Apple Family Sharing, zero subscriptions) |
 
 ---
 
-## [2.9.1] — 2026-12-19 (Build 34 · Mac, iPhone & iPad)
+## [2.9.1] — 2026-12-21 (Build 36 · Mac, iPhone & iPad)
 
 Curio 2.9.1 expands the workspace with **Notes & Notebooks** (including two-way `[[Document]]` links, **Share to Note**, and cross-notebook moving), introduces **Full-Screen Barcode Studio** with **14 precision ISO 1D/2D encoders**, a **2-stage Apple Vision Revision 4 + on-device CoreML detection pipeline**, and a **20-standard offline structured barcode parser** (including **AAMVA Driver's Licenses & IDs**), adds the **26th structured field type (`Barcode / QR Code`)** alongside **Address / Map** and **Code Block**, adds **Full-App Touch ID & Face ID Lock** and a **live 8-step interactive workspace walkthrough**, and ships **Save to Curio Web Clips**, **Interactive Widgets**, **53 Apple Shortcuts actions**, **62 built-in formula functions**, and **Sub-2 ms Offline Catalog Packs** across Mac, iPhone, and iPad.
 
-### Added & Refined (Builds 27–34 · 2026-12-18 – 2026-12-19)
+### Added & Refined (Builds 27–36 · 2026-12-18 – 2026-12-21)
+- **First-Open Welcome Card, `OnboardingTourCoordinator` & Non-Blocking Spotlight Walkthrough (Builds 35–36):**
+  - Added a bullet-only **First-Open Welcome Card** (`Offline Mode ON · Zero accounts required`) and `@MainActor @Observable` **`OnboardingTourCoordinator`** in `CurioCore`, driving a connected **`Make a Collection → Modify Fields & Lists`** creation flow, selective hands-on triggers on non-obvious relational/view mechanics (`Add & Link Items`, `Views & Charts`, `Notes & Notebooks`) paired with zero-friction guided overviews (`Barcode Studio`, `Web Clips`, `How It All Connects`), and dynamic `Anchor<CGRect>` Liquid Glass spotlight anchoring across Mac, iPhone, and iPad.
 - **Full-Screen Barcode Studio (`⌥⌘B`), 14 Precision ISO Encoders & Vision/CoreML Pipeline (Builds 29–34):**
-  - **26th Field Type (`Barcode / QR Code`, `FieldKind.barcode`):** Render scannable 1D and 2D codes directly on any document with configurable symbology, card display size (`Compact`, `Standard`, `Large`), camera/image scanning, and 1-click PNG export. ([Mac →](marketing/changelog-macos.md#291--2026-12-19-build-34) · [iOS →](marketing/changelog-ios.md#291--2026-12-19-build-34))
+  - **26th Field Type (`Barcode / QR Code`, `FieldKind.barcode`):** Render scannable 1D and 2D codes directly on any document with configurable symbology, card display size (`Compact`, `Standard`, `Large`), camera/image scanning, and 1-click PNG export. ([Mac →](marketing/changelog-macos.md#291--2026-12-21-build-36) · [iOS →](marketing/changelog-ios.md#291--2026-12-21-build-36))
   - **14 Concrete 1D & 2D Encoders + Batch Generation:** Pure-Swift ISO/IEC 16022 `DataMatrix (ECC 200)` (all 30 square & rectangular symbol sizes), pure-Swift ISO/IEC 15438 `PDF417` & Compact PDF417 (configurable columns `1–30`, rows `3–90`, error correction `0–8`, Text/Byte/Numeric compaction, and AAMVA preset), `QR Code` (L/M/Q/H), `Aztec`, `Code 128` (Auto A/B/C), `GS1-128` (FNC1), `EAN-13 / ISBN` (with optional 2/5-digit book & magazine add-ons), `EAN-8`, `UPC-A`, `UPC-E`, `ITF-14` (bearer frame bars), `Code 39` (optional Mod-43), `Code 93` (dual Mod-47), and `Codabar` (`A–D` guards)—plus multi-line batch code generation and byte-exact **AAMVA Driver's License / ID** credential building across US & Canadian IIN jurisdictions.
   - **2-Stage Apple Vision Revision 4 + CoreML Detection (`BarcodeVisionPipeline`):** Scans 24 `VNDetectBarcodesRequestRevision4` symbologies with multi-frame consensus (`BarcodeMultiFrameConsensusTracker`) to eliminate motion-blur misreads while preserving true detected symbologies, backed by an on-device Stage-2 `CurioBarcodeRegionDetector` CoreML pre-detector with rectangle localization and perspective/contrast crop enhancement.
   - **20-Standard Offline Structured Parser & Deep-Link Workspace Matching:** Decodes **AAMVA Driver's Licenses / IDs** (CDS v01–v10+), **ISBN** & **ISSN**, **GS1 Digital Link** URIs, **GS1-128** Application Identifiers, **Retail UPC/EAN**, **FDA UDI / HIBC (Mod-43) / ISBT 128** medical labels, **EMVCo & SEPA EPC** payment QRs, **Matter & HomeKit** setup QRs, **IATA** boarding passes, **vCard/MeCard**, **iCalendar**, **Wi-Fi**, **`otpauth://` 2FA**, **Geo**, and **`curio://` workspace links** 100% offline—matching existing workspace documents in one tap or saving straight to a new/existing Document or Note, plus the new **`Open Barcode Studio`** Apple Shortcut (**53 Apple Shortcuts actions** total).
@@ -35,8 +37,8 @@ Curio 2.9.1 expands the workspace with **Notes & Notebooks** (including two-way 
   - **Share to Note (`ShareSheetNoteBridge`):** Save web links, highlighted quotes, text, and images from the **Save to Curio** Share Sheet directly into a **New Note** or **append to an Existing Note** via compact binary v2 `AES-256-GCM` App Group spooling (`CNOT2`).
 - **Full-App Biometric Lock (`⌃⇧⌘L`) & First-Time Decryption Key Backup Prompt (Builds 29–33):**
   - Optional workspace-wide **Touch ID / Face ID App Lock** in `Settings → Privacy & Security` shielding the entire app on launch, background auto-lock timeout, and manual lock (`⌃⇧⌘L`), paired with a guided **first-time 28-character Decryption Key backup prompt** when locking sensitive content for the first time.
-- **Live 8-Step Interactive Walkthrough, Minimalist Help, Sectioned Search & Showcase Polish (Builds 30–34):**
-  - Replaced static onboarding modal with a live, directional **8-step in-app guided walkthrough** (`Make a Collection`, `Modify Fields`, `Documents`, `Views & Charts`, `Barcode Studio`, `Notes & Notebooks`, `Web Clips`, `How It All Connects`) replayable anytime in `Settings → Help` (`⌘?`), added sectioned global search across Collections, Notes, and Web Clips, bundled real showcase photography, and refined Apple HIG toolbar and spacing polish across Mac, iPhone, and iPad.
+- **Live 8-Step Interactive Walkthrough, Minimalist Help, Sectioned Search & Showcase Polish (Builds 30–36):**
+  - Replaced static onboarding modal with a non-blocking, directional **8-step in-app guided walkthrough** (`Make a Collection`, `Modify Fields & Lists`, `Add & Link Items`, `Views & Charts`, `Barcode Studio`, `Notes & Notebooks`, `Web Clips`, `How It All Connects`) replayable anytime in `Settings → Help` (`⌘?`), added sectioned global search across Collections, Notes, and Web Clips, bundled real showcase photography, and refined Apple HIG toolbar and spacing polish across Mac, iPhone, and iPad.
 
 ### Earlier in 2.9.1 (Build 26 · 2026-12-17)
 - **Address / Map, Code Block & Six Inline Views:** Geocoded `.address` fields with interactive Apple Maps views, line-numbered `.codeBlock` fields, in-place item editing (`⌘E`), and six inline workspace views (`List`, `Gallery`, `Map`, `Table`, `Board`, and `Charts`).

@@ -270,6 +270,45 @@ extension MainWorkspaceView {
             )
         }
 
+        if isNote {
+            let latestDoc = store.documentsByID[doc.id] ?? doc
+            let currentTags = store.coreStore.readNotePayload(for: latestDoc).tags
+            let customTags = currentTags.filter { tag in
+                !NotesCollectionSpec.defaultTagPresets.contains(where: { $0.name.caseInsensitiveCompare(tag) == .orderedSame })
+            }
+
+            Menu {
+                ForEach(NotesCollectionSpec.defaultTagPresets) { opt in
+                    let isApplied = currentTags.contains(where: { $0.caseInsensitiveCompare(opt.name) == .orderedSame })
+                    Button {
+                        MacNoteToolbarControlsCluster.toggleNoteTag(opt.name, for: latestDoc, in: store)
+                    } label: {
+                        if isApplied {
+                            Label(opt.name, systemImage: "checkmark")
+                        } else {
+                            Text(opt.name)
+                        }
+                    }
+                }
+
+                if !customTags.isEmpty {
+                    Divider()
+                    ForEach(customTags, id: \.self) { custom in
+                        Button {
+                            MacNoteToolbarControlsCluster.toggleNoteTag(custom, for: latestDoc, in: store)
+                        } label: {
+                            Label("#\(custom)", systemImage: "checkmark")
+                        }
+                    }
+                }
+            } label: {
+                Label(
+                    currentTags.isEmpty ? "Tags" : "Tags (\(currentTags.count))",
+                    systemImage: "tag"
+                )
+            }
+        }
+
         Divider()
 
         if !isNote {

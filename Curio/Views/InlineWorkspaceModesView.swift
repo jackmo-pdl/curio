@@ -152,6 +152,9 @@ extension WorkspaceStore {
         if resolvedMode != .list || !isTrackpadListSwipeAllowed {
             CurioTrackpadSwipeManager.shared.cancelAndCloseAllRows()
         }
+        if !isApplyingTutorialStepTransition {
+            handleOnboardingWorkspaceEvent(.inlineViewSwitched(viewName: resolvedMode.displayName))
+        }
     }
 
     public func setInlineGalleryMode(_ enabled: Bool, for collectionID: UUID) {
