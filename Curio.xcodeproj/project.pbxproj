@@ -230,7 +230,7 @@
 		01B6AEE58E97112C0430F1E0 /* CurioiOSAppTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioiOSAppTests.swift; sourceTree = "<group>"; };
 		044AD02C6C84BCE9EF72E542 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		0735413DC0ED3DD34EC57A43 /* OnboardingAndHelpAppTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingAndHelpAppTests.swift; sourceTree = "<group>"; };
-		0859E65679946CAF96EA6762 /* Curio.storekit */ = {isa = PBXFileReference; lastKnownFileType = text; path = Curio.storekit; sourceTree = "<group>"; };
+		0859E65679946CAF96EA6762 /* Curio.storekit */ = {isa = PBXFileReference; path = Curio.storekit; sourceTree = "<group>"; };
 		0920FB39D2551864B1D4021D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		109710D3DCCEFD475964AE69 /* CurioGallerySlideshowWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioGallerySlideshowWidget.swift; sourceTree = "<group>"; };
 		14F525C8483F7153CC3E5E73 /* MobilePinnedAndNewCollectionViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobilePinnedAndNewCollectionViews.swift; sourceTree = "<group>"; };
@@ -307,7 +307,7 @@
 		AED2DC8BD5C9F94FCC10DF25 /* MarketingAssetRenderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketingAssetRenderTests.swift; sourceTree = "<group>"; };
 		B1E734E5219C72366EE66B18 /* MobileDocumentContextMenuViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileDocumentContextMenuViews.swift; sourceTree = "<group>"; };
 		B2DA01A06DDE22D9C671E0B2 /* CurioCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = CurioCore; path = Packages/CurioCore; sourceTree = SOURCE_ROOT; };
-		B3111BB36DF3549C3EF1F7C8 /* Curio.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Curio.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B3111BB36DF3549C3EF1F7C8 /* CurioiOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = CurioiOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		BF04DB4FBE4E92911BFCA030 /* MacWidgetWorkspaceSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacWidgetWorkspaceSupport.swift; sourceTree = "<group>"; };
 		C0C089BD152FA218631892B6 /* MobileSchemaAndListsSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileSchemaAndListsSheets.swift; sourceTree = "<group>"; };
 		C4E5582FED2820C5A7F0F428 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
@@ -327,7 +327,7 @@
 		E6FC3B5F8CCDD0095A194B13 /* MobileDocumentDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileDocumentDetailView.swift; sourceTree = "<group>"; };
 		E73EE17770AF3134BCC82BAB /* CollectionChartsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollectionChartsView.swift; sourceTree = "<group>"; };
 		E81A882DD46434A8664B2570 /* DocumentInspectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentInspectorView.swift; sourceTree = "<group>"; };
-		E9623BA80D7F84920D64DFB2 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		E9623BA80D7F84920D64DFB2 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		F152A1414F38AD8E5FB8EF34 /* AuditImportingAppBugTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuditImportingAppBugTests.swift; sourceTree = "<group>"; };
 		F1C664369BAE96997EE7BB20 /* CurioiOSRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioiOSRootView.swift; sourceTree = "<group>"; };
 		F938BF1357F494F268FA2818 /* CurioTrackpadSwipeRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioTrackpadSwipeRow.swift; sourceTree = "<group>"; };
@@ -447,7 +447,7 @@
 			isa = PBXGroup;
 			children = (
 				1E052103A87F5F08AC0CB880 /* Curio.app */,
-				B3111BB36DF3549C3EF1F7C8 /* Curio.app */,
+				B3111BB36DF3549C3EF1F7C8 /* CurioiOS.app */,
 				4DFD7AF9D3FCD663AB5986C9 /* CurioiOSShareExtension.appex */,
 				885669FBE81F88D7A2BF53FD /* CurioiOSTests.xctest */,
 				E678F65333050784500FD74E /* CurioiOSWidgets.appex */,
@@ -886,7 +886,7 @@
 				5AF135CEF549C4804F000B22 /* CurioCore */,
 			);
 			productName = CurioiOS;
-			productReference = B3111BB36DF3549C3EF1F7C8 /* Curio.app */;
+			productReference = B3111BB36DF3549C3EF1F7C8 /* CurioiOS.app */;
 			productType = "com.apple.product-type.application";
 		};
 		F9DFEDF278502588CE241F8B /* CurioMacWidgets */ = {
@@ -1501,15 +1501,7 @@
 				ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE = YES;
 				INFOPLIST_FILE = CurioiOS/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Curio;
-				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
-				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = NO;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Curio uses the camera only when you scan a Mac QR pairing code or a book/media ISBN barcode.";
-				INFOPLIST_KEY_NSFaceIDUsageDescription = "Curio uses Face ID to unlock the app, open encrypted collections, and reveal secret fields.";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Curio uses your local network to sync end-to-end encrypted collections directly with your linked Mac or iPad.";
-				INFOPLIST_KEY_UIRequiredDeviceCapabilities = arm64;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1566,15 +1558,7 @@
 				ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE = YES;
 				INFOPLIST_FILE = CurioiOS/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Curio;
-				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
-				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = NO;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Curio uses the camera only when you scan a Mac QR pairing code or a book/media ISBN barcode.";
-				INFOPLIST_KEY_NSFaceIDUsageDescription = "Curio uses Face ID to unlock the app, open encrypted collections, and reveal secret fields.";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Curio uses your local network to sync end-to-end encrypted collections directly with your linked Mac or iPad.";
-				INFOPLIST_KEY_UIRequiredDeviceCapabilities = arm64;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -2147,15 +2131,7 @@
 				ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE = YES;
 				INFOPLIST_FILE = CurioiOS/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Curio;
-				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
-				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = NO;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Curio uses the camera only when you scan a Mac QR pairing code or a book/media ISBN barcode.";
-				INFOPLIST_KEY_NSFaceIDUsageDescription = "Curio uses Face ID to unlock the app, open encrypted collections, and reveal secret fields.";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Curio uses your local network to sync end-to-end encrypted collections directly with your linked Mac or iPad.";
-				INFOPLIST_KEY_UIRequiredDeviceCapabilities = arm64;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
