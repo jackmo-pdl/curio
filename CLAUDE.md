@@ -1,3 +1,3 @@
 # Claude Guidelines
 
-Read `CONSTRAINTS.md` before writing code. Do not weaken it to make a change pass.
+Read `CONSTRAINTS.md` and `AGENTS.md` before writing code. Do not weaken `CONSTRAINTS.md` to make a change pass.

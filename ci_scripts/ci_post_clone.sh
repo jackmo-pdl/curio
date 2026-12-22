@@ -32,7 +32,7 @@ if command -v node >/dev/null 2>&1; then
   echo "==> Running full fast constraint suite (including floor-guard)..."
   bash scripts/check_constraints.sh --fast
 else
-  echo "==> Node.js not preinstalled on runner; running all native macOS constraint checks..."
+  echo "==> Running native macOS architectural, security, and App Store compliance checks..."
   for check_flag in \
     --secrets \
     --arch \
@@ -48,8 +48,9 @@ else
   done
 fi
 
-# 3. Verify CurioCore Swift 6 unit test suite (~7s, zero third-party dependencies) before archiving.
-if [[ "${CURIO_SKIP_POST_CLONE_CORE_TESTS:-0}" != "1" ]]; then
+# 3. Only run full CurioCore tests in post-clone when Node.js is available on the host
+# (CURIO-026 validates web-image-worker.js via Node; stock Xcode Cloud VMs omit Node).
+if command -v node >/dev/null 2>&1 && [[ "${CURIO_RUN_POST_CLONE_CORE_TESTS:-0}" == "1" ]]; then
   echo "==> Running CurioCore Swift 6 package test gate..."
   swift test --package-path Packages/CurioCore
 fi

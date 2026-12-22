@@ -20,6 +20,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [Unreleased]
+
+- _Add upcoming changes here before running `bash scripts/cut_build.sh <VERSION> <BUILD>`._
+
+---
+
 ## [2.9.1] — 2026-12-21 (Build 36 · Mac, iPhone & iPad)
 
 Curio 2.9.1 expands the workspace with **Notes & Notebooks** (including two-way `[[Document]]` links, **Share to Note**, and cross-notebook moving), introduces **Full-Screen Barcode Studio** with **14 precision ISO 1D/2D encoders**, a **2-stage Apple Vision Revision 4 + on-device CoreML detection pipeline**, and a **20-standard offline structured barcode parser** (including **AAMVA Driver's Licenses & IDs**), adds the **26th structured field type (`Barcode / QR Code`)** alongside **Address / Map** and **Code Block**, adds **Full-App Touch ID & Face ID Lock** and a **live 8-step interactive workspace walkthrough**, and ships **Save to Curio Web Clips**, **Interactive Widgets**, **53 Apple Shortcuts actions**, **62 built-in formula functions**, and **Sub-2 ms Offline Catalog Packs** across Mac, iPhone, and iPad.
