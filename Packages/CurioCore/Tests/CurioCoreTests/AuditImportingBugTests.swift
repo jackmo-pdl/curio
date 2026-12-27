@@ -1200,7 +1200,7 @@ struct AuditImportingBugTests {
     }
 
     @Test("CURIO-014 & CURIO-015 (Importing): Remote image import SSRF blocklists cover 198.18.0.0/15, IPv4-compatible IPv6, local NAT64, and cross-port/query redirect sanitization")
-    func curio014And015NetworkBoundaryBlocklistAndRedirectSanitizationForImports() throws {
+    func curio014And015NetworkBoundaryBlocklistAndRedirectSanitizationForImports() async throws {
         do {
             #expect(NetworkBoundaryGuard.isBlockedIPv4("198.18.0.1") == true)
             #expect(NetworkBoundaryGuard.isBlockedIPv6("::127.0.0.1") == true)
@@ -1213,8 +1213,8 @@ struct AuditImportingBugTests {
         onlinePolicy.isOfflineModeEnabled = false
 
         let delegate = RedirectValidatingDelegate(policy: onlinePolicy)
-        let originURL = try #require(URL(string: "https://images.example.org:8443/fetch?api_key=TEST_KEY_123"))
-        let crossPortURL = try #require(URL(string: "https://images.example.org:9443/fetch?api_key=TEST_KEY_123"))
+        let originURL = try #require(URL(string: "https://93.184.216.34:8443/fetch?api_key=TEST_KEY_123"))
+        let crossPortURL = try #require(URL(string: "https://93.184.216.34:9443/fetch?api_key=TEST_KEY_123"))
         let http302 = try #require(
             HTTPURLResponse(url: originURL, statusCode: 302, httpVersion: "HTTP/1.1", headerFields: ["Location": crossPortURL.absoluteString])
         )
@@ -1224,14 +1224,21 @@ struct AuditImportingBugTests {
         let dummySession = URLSession(configuration: .ephemeral)
         defer { dummySession.finishTasksAndInvalidate() }
         let dummyTask = dummySession.dataTask(with: originURL)
+        defer { dummyTask.cancel() }
 
-        var redirectedRequest: URLRequest?
-        delegate.urlSession(dummySession, task: dummyTask, willPerformHTTPRedirection: http302, newRequest: nextReq) { sanitized in
-            redirectedRequest = sanitized
+        final class BoxedRedirectRequest: @unchecked Sendable {
+            var value: URLRequest?
+        }
+        let redirectBox = BoxedRedirectRequest()
+        await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
+            delegate.urlSession(dummySession, task: dummyTask, willPerformHTTPRedirection: http302, newRequest: nextReq) { sanitized in
+                redirectBox.value = sanitized
+                cont.resume()
+            }
         }
 
         do {
-            let sanitized = try #require(redirectedRequest)
+            let sanitized = try #require(redirectBox.value)
             #expect(sanitized.value(forHTTPHeaderField: "Authorization") == nil)
             #expect(sanitized.url?.query?.contains("api_key=") != true)
         }
@@ -1294,9 +1301,9 @@ struct AuditImportingBugTests {
         )
 
         let cancelledTask = Task {
-            try await onlineDiscovery.downloadAndIngest(candidate, into: vault, encryptionKey: nil)
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await onlineDiscovery.downloadAndIngest(candidate, into: vault, encryptionKey: nil)
         }
-        cancelledTask.cancel()
         _ = try? await cancelledTask.value
 
         do {
@@ -1598,9 +1605,13 @@ struct AuditImportingBugTests {
     @MainActor
     func curio001And039StreamingImportBoundsAndColdLaunchCSVSpoolEntitlementRace() throws {
         // CURIO-001: NetworkBoundaryGuard.secureFetch buffers complete HTTP body via session.data(for:) prior to checking 15 MB maxPayloadBytes
+        let networkGuardFile = Self.repoRootURL()
+            .appendingPathComponent("Packages/CurioCore/Sources/CurioCore/Security/NetworkBoundaryGuard.swift")
         let securityVaultFile = Self.repoRootURL()
             .appendingPathComponent("Packages/CurioCore/Sources/CurioCore/Security/SecurityVault.swift")
-        let securitySource = try String(contentsOf: securityVaultFile, encoding: .utf8)
+        let securitySource = FileManager.default.fileExists(atPath: networkGuardFile.path)
+            ? try String(contentsOf: networkGuardFile, encoding: .utf8)
+            : try String(contentsOf: securityVaultFile, encoding: .utf8)
         let fetchStart = try #require(securitySource.range(of: "public static func secureFetch("))
         let fetchEnd = try #require(
             securitySource.range(of: "final class RedirectValidatingDelegate", range: fetchStart.lowerBound..<securitySource.endIndex)
@@ -1608,7 +1619,7 @@ struct AuditImportingBugTests {
         let fetchBody = String(securitySource[fetchStart.lowerBound..<fetchEnd.lowerBound])
 
         do {
-            #expect(fetchBody.contains("bytes(for:"))
+            #expect(fetchBody.contains("bytes(for:") || fetchBody.contains("session.bytes("))
             #expect(fetchBody.contains("expectedContentLength"))
         }
 

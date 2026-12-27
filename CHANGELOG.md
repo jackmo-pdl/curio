@@ -6,17 +6,55 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## Platform Changelogs & Release Notes
 
-- **[Curio for Mac Changelog & Release Notes (`marketing/changelog-macos.md`)](marketing/changelog-macos.md)** — Complete release history (`v2.9.1` Build `38` down to `v1.0.0` Build `1`), Mac App Store "What's New" copy, and release summary.
-- **[Curio for iPhone & iPad Changelog & Release Notes (`marketing/changelog-ios.md`)](marketing/changelog-ios.md)** — Complete iOS & iPadOS release history (`v2.9.1` Build `38` down to `v2.6.0` Build `16`) and iOS App Store Connect "What's New" copy.
+- **[Curio for Mac Changelog & Release Notes (`marketing/changelog-macos.md`)](marketing/changelog-macos.md)** — Complete release history (`v2.9.2` Build `39` down to `v1.0.0` Build `1`), Mac App Store "What's New" copy, and release summary.
+- **[Curio for iPhone & iPad Changelog & Release Notes (`marketing/changelog-ios.md`)](marketing/changelog-ios.md)** — Complete iOS & iPadOS release history (`v2.9.2` Build `39` down to `v2.6.0` Build `16`) and iOS App Store Connect "What's New" copy.
 
 ## Product & Distribution Summary
 
 | Attribute | Details |
 |---|---|
-| **Current Release** | **Curio 2.9.1** (`v2.9.1`, Build `38`) — `2026-12-22` |
+| **Current Release** | **Curio 2.9.2** (`v2.9.2`, Build `39`) — `2026-12-26` |
 | **App Store Listing** | `Curio: Database & Organizer` (`com.curiodb.app` · [Universal Purchase](https://apps.apple.com/app/curio/id6834726486) across Mac, iPhone, and iPad) |
-| **System Requirements** | `macOS 15.0+` · `iOS 18.0+` / `iPadOS 18.0+` (styled natively in Liquid Glass) |
+| **System Requirements** | `macOS 15.0+` (Apple silicon) · `iOS 18.0+` / `iPadOS 18.0+` (styled natively in Liquid Glass) |
 | **Pricing & Licensing** | **Curio Free** (`$0` forever — unlimited collections & notebooks, up to **100 items per collection**, all **26 field types** and every feature unlocked) + **Curio Pro** (**\$12.99 USD one-time** Universal Purchase `com.curiodb.app.pro.lifetime`, unlocks unlimited items across Mac, iPhone, and iPad with Apple Family Sharing, zero subscriptions) |
+
+---
+
+## [Unreleased]
+
+- _Queued for `Build 40+`: Screen-by-screen `#if os(macOS)` `.system(size:)` → `CurioTypography` visual polish segments (`3A`–`3D` in [`tasks/todo.md`](tasks/todo.md))._
+
+---
+
+## [2.9.2] — 2026-12-26 (Build 39 · Mac, iPhone & iPad)
+
+Curio 2.9.2 streamlines first-run onboarding around a single **`Getting Started`** guide collection paired with progressive native Apple **`TipKit`** hints, completes a **10-item Apple HIG, Liquid Glass, Dynamic Type, 4pt Grid, and Accessibility overhaul** across Mac, iPhone, iPad, and Widgets, and resolves **`25 / 25` Security & Privacy Audit findings (`SEC-01` – `SEC-25`)** alongside **`81 / 81` Master Cross-Subsystem Audit findings (`CURIO-001` – `CURIO-081`)**.
+
+### Onboarding & Contextual Discovery (`Shared / CurioCore` · `Mac` · `iPhone & iPad`)
+- **Streamlined `Getting Started` Collection & Native Apple `TipKit` Discovery:**
+  - Simplified onboarding around a single **`Getting Started`** collection (`5` visual guides with `1` pinned welcome item) so first-time workspaces open cleanly without modal lock-in or duplicate guide folders. ([Mac →](marketing/changelog-macos.md#292--2026-12-26-build-39) · [iOS →](marketing/changelog-ios.md#292--2026-12-26-build-39))
+  - Integrated progressive native Apple **`TipKit`** contextual hints (`CurioSwitchViewsTip`, `CurioCustomizeFieldsTip`, `CurioQuickLinkNotesTip`) plus instant reopen and **`Reset Contextual Tips`** actions in `Help` (`⌘?` on Mac) and `Settings → Guides` (iPhone & iPad).
+
+### UI, Apple HIG, Liquid Glass & Accessibility (`Mac` · `iPhone & iPad` · `Widgets & Extensions`)
+- **Dynamic Type (`100%` on iOS & Widgets), Semantic Typography & Monospaced Counts (`Items #1, #7`):**
+  - Migrated `100%` of `CurioiOS` and `CurioWidgetsShared` views onto semantic Dynamic Type styles and `@ScaledMetric` dimensions (`0` fixed `.font(.system(size:))` calls on iOS or widgets), defined `CurioTypography` v2 (`11–22pt` integer token scale on macOS), enabled `.monospacedDigit()` across sidebar counts, numeric table cells, and chart counts, and eliminated `100%` of inline `"•"` / `"·"` / `"∙"` bullet separators across app and widget targets.
+- **4pt Spacing Grid (`CurioSpacing`), Unified `52pt` Headers, Flexible Sheets & Responsive Widgets (`Item #7`):**
+  - Standardized `CurioFormMetrics`, pill button paddings, and sidebar row insets onto a `4pt` base scale, unified all macOS modal headers at `52pt`, replaced rigid fixed-size sheet frames with `.curioFlexibleSheetFrame(...)` across `100%` of macOS modal sheets, and made the 3-cover Medium Widget shelf responsive on compact `320pt` widths.
+- **Toolbar Simplification, Mac Keyboard Navigation & iPad Spatial Split-View Parity (`Items #3, #4, #5, #6`):**
+  - Simplified macOS and iOS/iPadOS top-bar chrome and secondary overflow menus, added progressive disclosure to inspector and editor sections, restored full macOS keyboard focus rings (`0` `.focusEffectDisabled()`) and arrow-key traversal across List, Gallery, Table, Board, and sheets, unified iPad `NavigationSplitView` spatial parity across `Collections`, `Pinned`, `Sync`, and `Settings`, and extracted `MobilePinnedAndNewCollectionViews.swift` so every Swift file stays `< 2,500` lines.
+- **WCAG Contrast, VoiceOver, `AX1–AX5` Layout Reflow & Reduce Motion (`Items #8, #9, #10`):**
+  - Adopted luminance-aware `Color.curioAccessibleForeground(hex:colorScheme:)` across collection/guide badges and link pickers, strengthened Dark Mode card and split-divider contrast, added `accessibilityDifferentiateWithoutColor` `2pt` selection borders, enforced `>= 44×44pt` iOS and `>= 24×24pt` macOS hit targets with explicit VoiceOver labels and `NSAccessibility` / `UIAccessibility` toast announcements (`6.0s` standard / `8.5s` Undo), added `AX1–AX5` vertical form-row stacking and `72pt` iPhone toast clearance (guarding `.tabBarMinimizeBehavior(.onScrollDown)` at accessibility sizes), and gated hover/toast transitions on `accessibilityReduceMotion`.
+
+### Security, Vault, Extensions & Sync Hardening (`SEC-01` – `SEC-25` & `CURIO-001` – `CURIO-081`)
+- **Full-App Lock Across Shortcuts, Widgets, Share Sheet, Deep Links & Active Sheets (`SEC-01`, `SEC-03`, `SEC-07`, `SEC-13`):**
+  - Enforced Full-App Lock (`isAppLockEnabled`) across all **53 Apple Shortcuts / App Intents** (`authorizeShortcutsAccess`), redacted Home Screen & Desktop Widget snapshots (`isWorkspaceLocked`), masked Share Extension target catalogs while locked, and queued incoming `curio://` deep links and file opens until biometric unlock.
+  - Dismiss open modal sheets and scrub `@State` revealed secret fields immediately on lock/background, expanded macOS `blurWhenInactive` privacy blur across active sheets, propagated `NSWindow.sharingType = .none` to attached macOS sheet windows, and added an instant `0`-second auto-lock option on `didResignActiveNotification`.
+- **App Group Share Extension Keychain Unification & Spool Resilience (`SEC-21` – `SEC-24`):**
+  - Unified main-app and Share Extension (`CurioShareExtension` / `CurioiOSShareExtension`) spool encryption via `kSecUseDataProtectionKeychain` with non-destructive `.quarantine/` fallback, per-entry `402` quota isolation so oversized items never wedge valid queued shares, `NSImageRep` / `UIImage` pixel-dimension bomb guards (`<= 12,000 px`, `<= 80 MP`), and `defer`-flushed timestamp-preserving outbound network audit entries.
+- **Authenticated LAN Peer Sync, Out-of-Order Ratchet Window & Atomic Inbound Commits (`SEC-14` – `SEC-20`):**
+  - Added Ed25519 challenge-response authentication on Bonjour LAN `.syncPull` / `.syncAck` frames, required an unlocked vault before `approveJoinRequest` exports `vaultRecoveryKey`, unified a `256`-step FIFO `skippedMessageKeys` out-of-order ratchet window across `SignalSyncEngine` and `CurioSyncKeyring`, upgraded TCP wire framing to byte-safe big-endian `UInt32` with `<= 4 MB` paginated sync envelopes, wrapped `applyInboundEnvelope` in a single atomic SQLite transaction with collection/field/list tombstones, fixed `SQLBind.blob(Data())` non-null empty-blob binding, and added v2 peer safety-number fingerprints binding `kemAlgorithm` + `fallbackX25519PublicKey`.
+- **Vault Integrity, Concealed Barcode Clipboard & Network Boundary Guards (`SEC-02`, `SEC-04`–`06`, `SEC-08`–`12`, `SEC-25`):**
+  - Isolated synced `SavedBarcode` items belonging to locked collections (`SEC-02`), gated `importRecoveryKey` on biometric authentication and existing vault verifier checks (`SEC-04`), blocked locked `upsertDocumentLocked` writes before `DELETE` (`SEC-05`), redacted locked-collection titles in Note backlinks (`SEC-06`), routed sensitive Wi-Fi / `otpauth://` / credential barcode copies in Barcode Studio and `.barcode` item context menus through 45-second expiring `localOnly` `ConcealedClipboard` (`SEC-08`), cleaned up Keychain presence flags on `deleteData` (`SEC-09`), re-verified DNS asynchronously on every HTTP redirect including same-host `307` (`SEC-10`), upgraded showcase `.secret` fields onto the user vault key on edit (`SEC-11`), enforced CSPRNG/Keychain status checks (`SEC-12`), and cancelled active `MKLocalSearch` geocoding immediately when Offline Mode toggles ON (`SEC-25`).
 
 ---
 

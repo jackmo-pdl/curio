@@ -300,7 +300,9 @@ public enum WebClipMetadataParser {
         let (rawData, response) = try await NetworkBoundaryGuard.secureFetch(
             request: req,
             policy: policy,
-            timeoutInterval: 8
+            timeoutInterval: 8,
+            maxBytes: maxHTMLScanBytes * 2,
+            truncateAtMaxBytes: true
         )
         guard (200...299).contains(response.statusCode) else {
             let domain = WebClipDraftPayload.cleanDomain(from: pageURL.absoluteString)
@@ -349,7 +351,8 @@ public enum WebClipMetadataParser {
         let (data, response) = try await NetworkBoundaryGuard.secureFetch(
             request: imgReq,
             policy: policy,
-            timeoutInterval: 7
+            timeoutInterval: 7,
+            maxBytes: maxImageDownloadBytes
         )
         guard (200...299).contains(response.statusCode),
               !data.isEmpty,
@@ -604,7 +607,119 @@ public enum WebClipMetadataParser {
 
 private struct SharedOfflineModeState: Codable, Sendable {
     var isOfflineModeEnabled: Bool
+    var isAppLockEnabled: Bool?
     var updatedAt: Date
+}
+
+/// Typed Keychain error thrown when the shared Data Protection Keychain exists (`isEntitled == true`)
+/// but temporarily denies access (e.g. `errSecInteractionNotAllowed`, `errSecAuthFailed`, `errSecUserCanceled`),
+/// preventing `WebClipSpoolQueue` from silently minting a split-brain file fallback key (`SEC-21`).
+public enum WebClipSpoolKeychainError: LocalizedError, Sendable, Equatable {
+    case transientOrDenied(OSStatus)
+
+    public var errorDescription: String? {
+        switch self {
+        case .transientOrDenied(let status):
+            return "Shared Data Protection Keychain unavailable or denied (OSStatus \(status))."
+        }
+    }
+}
+
+public enum SpoolKeychainReadResult: Sendable, Equatable {
+    case keyData(Data)
+    case itemNotFound
+    case notEntitled
+    case failure(OSStatus)
+}
+
+public enum SpoolKeychainAddResult: Sendable, Equatable {
+    case added
+    case duplicateItem
+    case notEntitled
+    case failure(OSStatus)
+}
+
+/// Injectable shared-group Data Protection Keychain backend for `WebClipSpoolQueue` (`SEC-21`).
+public protocol SpoolKeychainBackendProtocol: Sendable {
+    func readSharedSpoolKey(service: String, account: String, accessGroup: String) -> SpoolKeychainReadResult
+    func addSharedSpoolKey(_ keyData: Data, service: String, account: String, accessGroup: String) -> SpoolKeychainAddResult
+}
+
+/// Production shared-group Keychain backend enforcing `kSecUseDataProtectionKeychain: true` on every query/insert
+/// and verifying runtime `keychain-access-groups` entitlement on macOS so unentitled Direct / Developer-ID builds
+/// never fall through to legacy `login.keychain-db` (`SecACL` password prompts or split-brain keys).
+public struct SystemDataProtectionSpoolKeychainBackend: SpoolKeychainBackendProtocol {
+    public init() {}
+
+    public static func isCurrentProcessEntitledForSharedGroup(_ accessGroup: String) -> Bool {
+        #if os(macOS)
+        guard let task = SecTaskCreateFromSelf(nil) else {
+            return false
+        }
+        if let rawGroups = SecTaskCopyValueForEntitlement(task, "keychain-access-groups" as CFString, nil) as? [String],
+           rawGroups.contains(where: { $0 == accessGroup || $0.hasSuffix(".com.curiodb.app.shared") }) {
+            return true
+        }
+        return false
+        #else
+        return true
+        #endif
+    }
+
+    public func readSharedSpoolKey(service: String, account: String, accessGroup: String) -> SpoolKeychainReadResult {
+        guard Self.isCurrentProcessEntitledForSharedGroup(accessGroup) else {
+            return .notEntitled
+        }
+        let readQuery: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecAttrAccessGroup as String: accessGroup,
+            kSecUseDataProtectionKeychain as String: true,
+            kSecAttrSynchronizable as String: kCFBooleanFalse!,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(readQuery as CFDictionary, &item)
+        if status == errSecSuccess, let keyData = item as? Data, keyData.count == 32 {
+            return .keyData(keyData)
+        }
+        if status == errSecItemNotFound {
+            return .itemNotFound
+        }
+        if status == errSecMissingEntitlement {
+            return .notEntitled
+        }
+        return .failure(status)
+    }
+
+    public func addSharedSpoolKey(_ keyData: Data, service: String, account: String, accessGroup: String) -> SpoolKeychainAddResult {
+        guard Self.isCurrentProcessEntitledForSharedGroup(accessGroup) else {
+            return .notEntitled
+        }
+        let addQuery: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecAttrAccessGroup as String: accessGroup,
+            kSecUseDataProtectionKeychain as String: true,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+            kSecAttrSynchronizable as String: kCFBooleanFalse!,
+            kSecValueData as String: keyData
+        ]
+        let status = SecItemAdd(addQuery as CFDictionary, nil)
+        if status == errSecSuccess {
+            return .added
+        }
+        if status == errSecDuplicateItem {
+            return .duplicateItem
+        }
+        if status == errSecMissingEntitlement {
+            return .notEntitled
+        }
+        return .failure(status)
+    }
 }
 
 private struct SealedWebClipEnvelope: Codable, Sendable {
@@ -647,24 +762,29 @@ public final class WebClipSpoolQueue: @unchecked Sendable {
     public static let darwinQueuedNotificationName = "com.curiodb.app.webclip.queued"
 
     private static let policyFileName = "curio_webclips_policy_v1.json"
+    private static let privacyStateFileName = "curio_privacy_state_v1.json"
     private static let auditLogFileName = "curio_share_outbound_audit_v1.sealed"
     private static let auditAAD = Data("curio.share.outbound.audit.v1".utf8)
     private static let spoolSubdirectory = "PendingWebClips"
     private static let keySubdirectory = ".keys"
+    private static let quarantineSubdirectory = ".quarantine"
     private static let fallbackKeyFileName = "spool_key_v1.bin"
     private static let keychainService = "com.curiodb.app.webclips.spool"
     private static let keychainAccount = "spool_aes256_v1"
 
     private let overrideDirectoryURL: URL?
     private let overrideSymmetricKey: SymmetricKey?
+    private let customKeychainBackend: (any SpoolKeychainBackendProtocol)?
     internal let lock = NSLock()
 
     public init(
         overrideDirectoryURL: URL? = nil,
-        overrideSymmetricKey: SymmetricKey? = nil
+        overrideSymmetricKey: SymmetricKey? = nil,
+        keychainBackend: (any SpoolKeychainBackendProtocol)? = nil
     ) {
         self.overrideDirectoryURL = overrideDirectoryURL
         self.overrideSymmetricKey = overrideSymmetricKey
+        self.customKeychainBackend = keychainBackend
     }
 
     public func resolvedContainerDirectory() -> URL? {
@@ -677,20 +797,91 @@ public final class WebClipSpoolQueue: @unchecked Sendable {
         return nil
     }
 
-    /// Mirrors `isOfflineModeEnabled` into the App Group container so Share Extensions enforce Offline Mode before any network activity.
+    private func loadSharedPrivacyStateUnlocked(in baseDir: URL) -> SharedOfflineModeState? {
+        let primaryURL = baseDir.appendingPathComponent(Self.privacyStateFileName)
+        if let data = try? Data(contentsOf: primaryURL),
+           let decoded = try? JSONDecoder().decode(SharedOfflineModeState.self, from: data) {
+            return decoded
+        }
+        let legacyURL = baseDir.appendingPathComponent(Self.policyFileName)
+        if let data = try? Data(contentsOf: legacyURL),
+           let decoded = try? JSONDecoder().decode(SharedOfflineModeState.self, from: data) {
+            return decoded
+        }
+        return nil
+    }
+
+    private func writeSharedPrivacyStateUnlocked(_ state: SharedOfflineModeState, in baseDir: URL) {
+        do {
+            try FileManager.default.createDirectory(at: baseDir, withIntermediateDirectories: true)
+            let encoded = try JSONEncoder().encode(state)
+            try writeProtectedFile(encoded, to: baseDir.appendingPathComponent(Self.privacyStateFileName))
+            try writeProtectedFile(encoded, to: baseDir.appendingPathComponent(Self.policyFileName))
+        } catch {
+            // Unentitled test or sandboxed environment; safely ignored.
+        }
+    }
+
+    /// Mirrors `isOfflineModeEnabled` into the App Group container (`curio_privacy_state_v1.json`) while preserving `isAppLockEnabled`.
     public func syncOfflineModeFlag(isOffline: Bool) {
         lock.lock()
         defer { lock.unlock() }
         guard let baseDir = resolvedContainerDirectory() else { return }
-        do {
-            try FileManager.default.createDirectory(at: baseDir, withIntermediateDirectories: true)
-            let state = SharedOfflineModeState(isOfflineModeEnabled: isOffline, updatedAt: Date())
-            let encoded = try JSONEncoder().encode(state)
-            let fileURL = baseDir.appendingPathComponent(Self.policyFileName)
-            try encoded.write(to: fileURL, options: .atomic)
-        } catch {
-            // Unentitled test or sandboxed environment; safely ignored.
+        let existingAppLock = loadSharedPrivacyStateUnlocked(in: baseDir)?.isAppLockEnabled ?? false
+        let state = SharedOfflineModeState(
+            isOfflineModeEnabled: isOffline,
+            isAppLockEnabled: existingAppLock,
+            updatedAt: Date()
+        )
+        writeSharedPrivacyStateUnlocked(state, in: baseDir)
+    }
+
+    /// Mirrors `isAppLockEnabled` into the App Group container (`curio_privacy_state_v1.json`) so Share Extensions, Widgets,
+    /// and out-of-process AppIntent runners enforce Full-App Biometric Lock uniformly (`SEC-01`).
+    public func syncAppLockFlag(isAppLockEnabled: Bool) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let baseDir = resolvedContainerDirectory() else { return }
+        let existingOffline = loadSharedPrivacyStateUnlocked(in: baseDir)?.isOfflineModeEnabled ?? true
+        let state = SharedOfflineModeState(
+            isOfflineModeEnabled: existingOffline,
+            isAppLockEnabled: isAppLockEnabled,
+            updatedAt: Date()
+        )
+        writeSharedPrivacyStateUnlocked(state, in: baseDir)
+        if isAppLockEnabled {
+            securelyRemoveFile(at: baseDir.appendingPathComponent(Self.shareCatalogFileName))
         }
+    }
+
+    /// Atomically mirrors both `isOfflineModeEnabled` and `isAppLockEnabled` into `curio_privacy_state_v1.json`.
+    public func syncSharedPrivacyState(isOffline: Bool, isAppLockEnabled: Bool) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let baseDir = resolvedContainerDirectory() else { return }
+        let state = SharedOfflineModeState(
+            isOfflineModeEnabled: isOffline,
+            isAppLockEnabled: isAppLockEnabled,
+            updatedAt: Date()
+        )
+        writeSharedPrivacyStateUnlocked(state, in: baseDir)
+        if isAppLockEnabled {
+            securelyRemoveFile(at: baseDir.appendingPathComponent(Self.shareCatalogFileName))
+        }
+    }
+
+    internal func isAppLockEnabledInSharedContainerUnlocked(in baseDir: URL) -> Bool {
+        loadSharedPrivacyStateUnlocked(in: baseDir)?.isAppLockEnabled ?? false
+    }
+
+    /// Reads the shared Full-App Biometric Lock flag from `curio_privacy_state_v1.json` in the App Group container.
+    public func isAppLockEnabledInSharedContainer() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let baseDir = resolvedContainerDirectory() else {
+            return false
+        }
+        return isAppLockEnabledInSharedContainerUnlocked(in: baseDir)
     }
 
     /// Reads the shared Offline Mode flag, defaulting to `true` (Offline / fail-closed) if uninitialized.
@@ -700,9 +891,7 @@ public final class WebClipSpoolQueue: @unchecked Sendable {
         guard let baseDir = resolvedContainerDirectory() else {
             return CurioPrivacyPolicy.shared.isOfflineModeEnabled
         }
-        let fileURL = baseDir.appendingPathComponent(Self.policyFileName)
-        guard let data = try? Data(contentsOf: fileURL),
-              let decoded = try? JSONDecoder().decode(SharedOfflineModeState.self, from: data) else {
+        guard let decoded = loadSharedPrivacyStateUnlocked(in: baseDir) else {
             return true
         }
         return decoded.isOfflineModeEnabled
@@ -768,6 +957,7 @@ public final class WebClipSpoolQueue: @unchecked Sendable {
 
         guard !files.isEmpty else { return [] }
         let key = try resolveOrCreateSpoolKey(in: baseDir)
+        let candidateKeys = candidateDecryptionKeys(primaryKey: key, in: baseDir)
 
         var entries: [SpooledDraftEntry<WebClipDraftPayload>] = []
         for fileURL in files {
@@ -776,18 +966,18 @@ public final class WebClipSpoolQueue: @unchecked Sendable {
             }
             guard let envelope = try? JSONDecoder().decode(SealedWebClipEnvelope.self, from: rawData),
                   envelope.version == 1 else {
-                securelyRemoveFile(at: fileURL)
+                quarantineCorruptedSpoolFile(at: fileURL, in: baseDir, reason: "Malformed SealedWebClipEnvelope")
                 continue
             }
 
             let aad = Self.aadBytes(for: envelope.clipID)
             if let sealedBox = try? AES.GCM.SealedBox(combined: envelope.combinedSealData),
-               let plaintext = try? AES.GCM.open(sealedBox, using: key, authenticating: aad),
+               let plaintext = openSealedBoxWithCandidates(sealedBox, authenticating: aad, candidateKeys: candidateKeys),
                let draft = try? JSONDecoder().decode(WebClipDraftPayload.self, from: plaintext),
                draft.id == envelope.clipID {
                 entries.append(SpooledDraftEntry(fileURL: fileURL, payload: draft))
             } else {
-                securelyRemoveFile(at: fileURL)
+                quarantineCorruptedSpoolFile(at: fileURL, in: baseDir, reason: "AES-GCM authentication or payload decode mismatch")
             }
         }
 
@@ -811,11 +1001,12 @@ public final class WebClipSpoolQueue: @unchecked Sendable {
         do {
             try FileManager.default.createDirectory(at: baseDir, withIntermediateDirectories: true)
             let key = try resolveOrCreateSpoolKey(in: baseDir)
+            let candidateKeys = candidateDecryptionKeys(primaryKey: key, in: baseDir)
             let fileURL = baseDir.appendingPathComponent(Self.auditLogFileName)
             var combinedRecords: [SharedExtensionOutboundAuditRecord] = []
             if let existingCipher = try? Data(contentsOf: fileURL),
                let box = try? AES.GCM.SealedBox(combined: existingCipher),
-               let clear = try? AES.GCM.open(box, using: key, authenticating: Self.auditAAD),
+               let clear = openSealedBoxWithCandidates(box, authenticating: Self.auditAAD, candidateKeys: candidateKeys),
                let decoded = try? JSONDecoder().decode([SharedExtensionOutboundAuditRecord].self, from: clear) {
                 combinedRecords = decoded
             }
@@ -853,18 +1044,21 @@ public final class WebClipSpoolQueue: @unchecked Sendable {
               let key = try? resolveOrCreateSpoolKey(in: baseDir) else {
             return
         }
-        defer { securelyRemoveFile(at: fileURL) }
+        let candidateKeys = candidateDecryptionKeys(primaryKey: key, in: baseDir)
         guard let box = try? AES.GCM.SealedBox(combined: cipherBytes),
-              let clear = try? AES.GCM.open(box, using: key, authenticating: Self.auditAAD),
+              let clear = openSealedBoxWithCandidates(box, authenticating: Self.auditAAD, candidateKeys: candidateKeys),
               let records = try? JSONDecoder().decode([SharedExtensionOutboundAuditRecord].self, from: clear) else {
+            quarantineCorruptedSpoolFile(at: fileURL, in: baseDir, reason: "audit_decrypt_or_schema_failure")
             return
         }
+        securelyRemoveFile(at: fileURL)
         for rec in records {
             policy.recordOutboundAttempt(
                 host: rec.host,
                 method: rec.method,
                 outcome: rec.outcome,
-                wasBlocked: rec.wasBlocked
+                wasBlocked: rec.wasBlocked,
+                timestamp: rec.timestamp
             )
         }
     }
@@ -878,8 +1072,87 @@ public final class WebClipSpoolQueue: @unchecked Sendable {
         return entries.map(\.payload)
     }
 
+    /// Lists non-destructively quarantined spool envelopes that failed authentication or schema decoding (`SEC-21`).
+    public func quarantinedSpoolFileURLs() -> [URL] {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let baseDir = resolvedContainerDirectory() else { return [] }
+        let quarantineDir = baseDir.appendingPathComponent(Self.quarantineSubdirectory, isDirectory: true)
+        guard let files = try? FileManager.default.contentsOfDirectory(
+            at: quarantineDir,
+            includingPropertiesForKeys: [.creationDateKey],
+            options: [.skipsHiddenFiles]
+        ) else {
+            return []
+        }
+        return files.sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
     private static func aadBytes(for clipID: UUID) -> Data {
         Data("curio.webclip.v1.\(clipID.uuidString)".utf8)
+    }
+
+    internal func openSealedBoxWithCandidates(
+        _ sealedBox: AES.GCM.SealedBox,
+        authenticating aad: Data,
+        candidateKeys: [SymmetricKey]
+    ) -> Data? {
+        for candidate in candidateKeys {
+            if let clear = try? AES.GCM.open(sealedBox, using: candidate, authenticating: aad) {
+                return clear
+            }
+        }
+        return nil
+    }
+
+    internal func readFallbackFileSpoolKeyIfPresent(in baseDir: URL) -> SymmetricKey? {
+        let keyFileURL = baseDir
+            .appendingPathComponent(Self.keySubdirectory, isDirectory: true)
+            .appendingPathComponent(Self.fallbackKeyFileName)
+        guard let existing = try? Data(contentsOf: keyFileURL), existing.count == 32 else {
+            return nil
+        }
+        return SymmetricKey(data: existing)
+    }
+
+    /// Returns `[primaryKey]` followed by `.keys/spool_key_v1.bin` (when present and distinct) so cross-channel
+    /// (`Direct` <-> `App Store`) or pre-entitlement spooled captures recover seamlessly (`SEC-21`).
+    internal func candidateDecryptionKeys(primaryKey: SymmetricKey, in baseDir: URL) -> [SymmetricKey] {
+        guard let fallbackKey = readFallbackFileSpoolKeyIfPresent(in: baseDir) else {
+            return [primaryKey]
+        }
+        let primaryBytes = primaryKey.withUnsafeBytes { Data($0) }
+        let fallbackBytes = fallbackKey.withUnsafeBytes { Data($0) }
+        if primaryBytes == fallbackBytes {
+            return [primaryKey]
+        }
+        return [primaryKey, fallbackKey]
+    }
+
+    internal func quarantineCorruptedSpoolFile(at fileURL: URL, in baseDir: URL, reason: String) {
+        let quarantineDir = baseDir.appendingPathComponent(Self.quarantineSubdirectory, isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(
+                at: quarantineDir,
+                withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700]
+            )
+            let baseName = fileURL.lastPathComponent
+            var destURL = quarantineDir.appendingPathComponent(baseName)
+            if FileManager.default.fileExists(atPath: destURL.path) {
+                destURL = quarantineDir.appendingPathComponent("\(UUID().uuidString.prefix(8))-\(baseName)")
+            }
+            try FileManager.default.moveItem(at: fileURL, to: destURL)
+            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: destURL.path)
+            ZeroTelemetryDiagnostics.shared.record(
+                severity: .warning,
+                subsystem: "WebClipSpool",
+                code: "SPOOL_QUARANTINE",
+                summary: "Moved undecryptable or malformed spool item into quarantine (\(reason))."
+            )
+        } catch {
+            // Leave file untouched rather than zero-wiping user captures if quarantine move fails transiently.
+        }
     }
 
     internal func resolveOrCreateSpoolKey(in baseDir: URL) throws -> SymmetricKey {
@@ -887,50 +1160,73 @@ public final class WebClipSpoolQueue: @unchecked Sendable {
             return overrideSymmetricKey
         }
 
-        // 1. Attempt shared Apple Keychain access group first (`AfterFirstUnlockThisDeviceOnly`, non-synchronizable)
-        if overrideDirectoryURL == nil {
-            let readQuery: [String: Any] = [
-                kSecClass as String: kSecClassGenericPassword,
-                kSecAttrService as String: Self.keychainService,
-                kSecAttrAccount as String: Self.keychainAccount,
-                kSecAttrAccessGroup as String: Self.sharedKeychainAccessGroup,
-                kSecAttrSynchronizable as String: kCFBooleanFalse!,
-                kSecReturnData as String: true,
-                kSecMatchLimit as String: kSecMatchLimitOne
-            ]
-            var item: CFTypeRef?
-            let readStatus = SecItemCopyMatching(readQuery as CFDictionary, &item)
-            if readStatus == errSecSuccess, let keyData = item as? Data, keyData.count == 32 {
+        // 1. Attempt shared Apple Data Protection Keychain access group first (`kSecUseDataProtectionKeychain: true`,
+        //    `AfterFirstUnlockThisDeviceOnly`, non-synchronizable). Transient/auth failures throw instead of minting a split-brain key.
+        let activeBackend: (any SpoolKeychainBackendProtocol)? = customKeychainBackend
+            ?? (overrideDirectoryURL == nil ? SystemDataProtectionSpoolKeychainBackend() : nil)
+
+        if let backend = activeBackend {
+            switch backend.readSharedSpoolKey(
+                service: Self.keychainService,
+                account: Self.keychainAccount,
+                accessGroup: Self.sharedKeychainAccessGroup
+            ) {
+            case .keyData(let keyData) where keyData.count == 32:
                 return SymmetricKey(data: keyData)
-            }
-            if readStatus == errSecItemNotFound {
-                let fresh = SymmetricKey(size: .bits256)
+            case .keyData:
+                ZeroTelemetryDiagnostics.shared.record(
+                    severity: .error,
+                    subsystem: "WebClipSpool",
+                    code: "SPOOL_KEYCHAIN_ERR",
+                    summary: "Shared Data Protection Keychain returned unexpected key byte length."
+                )
+                throw WebClipSpoolKeychainError.transientOrDenied(errSecInvalidData)
+            case .itemNotFound:
+                // Seed from existing App Group fallback key if upgrading from Direct -> App Store so existing items stay unified!
+                let fresh = readFallbackFileSpoolKeyIfPresent(in: baseDir) ?? SymmetricKey(size: .bits256)
                 let rawBytes = fresh.withUnsafeBytes { Data($0) }
-                let addQuery: [String: Any] = [
-                    kSecClass as String: kSecClassGenericPassword,
-                    kSecAttrService as String: Self.keychainService,
-                    kSecAttrAccount as String: Self.keychainAccount,
-                    kSecAttrAccessGroup as String: Self.sharedKeychainAccessGroup,
-                    kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
-                    kSecAttrSynchronizable as String: kCFBooleanFalse!,
-                    kSecValueData as String: rawBytes
-                ]
-                let addStatus = SecItemAdd(addQuery as CFDictionary, nil)
-                if addStatus == errSecSuccess {
+                switch backend.addSharedSpoolKey(
+                    rawBytes,
+                    service: Self.keychainService,
+                    account: Self.keychainAccount,
+                    accessGroup: Self.sharedKeychainAccessGroup
+                ) {
+                case .added:
                     return fresh
-                }
-                if addStatus == errSecDuplicateItem {
-                    var retryItem: CFTypeRef?
-                    if SecItemCopyMatching(readQuery as CFDictionary, &retryItem) == errSecSuccess,
-                       let retryData = retryItem as? Data,
-                       retryData.count == 32 {
+                case .duplicateItem:
+                    if case .keyData(let retryData) = backend.readSharedSpoolKey(
+                        service: Self.keychainService,
+                        account: Self.keychainAccount,
+                        accessGroup: Self.sharedKeychainAccessGroup
+                    ), retryData.count == 32 {
                         return SymmetricKey(data: retryData)
                     }
+                    throw WebClipSpoolKeychainError.transientOrDenied(errSecDuplicateItem)
+                case .notEntitled:
+                    break
+                case .failure(let addStatus):
+                    ZeroTelemetryDiagnostics.shared.record(
+                        severity: .error,
+                        subsystem: "WebClipSpool",
+                        code: "SPOOL_KEYCHAIN_ERR",
+                        summary: "Shared Data Protection Keychain SecItemAdd failed with OSStatus \(addStatus)."
+                    )
+                    throw WebClipSpoolKeychainError.transientOrDenied(addStatus)
                 }
+            case .notEntitled:
+                break
+            case .failure(let readStatus):
+                ZeroTelemetryDiagnostics.shared.record(
+                    severity: .error,
+                    subsystem: "WebClipSpool",
+                    code: "SPOOL_KEYCHAIN_ERR",
+                    summary: "Shared Data Protection Keychain SecItemCopyMatching failed with OSStatus \(readStatus)."
+                )
+                throw WebClipSpoolKeychainError.transientOrDenied(readStatus)
             }
         }
 
-        // 2. Fallback for ad-hoc / Simulator / test builds lacking provisioned `keychain-access-groups` (`-34018`)
+        // 2. Deterministic App Group file key exclusively for unentitled Direct / Developer-ID / Simulator / test builds (`-34018`)
         let keyDir = baseDir.appendingPathComponent(Self.keySubdirectory, isDirectory: true)
         try FileManager.default.createDirectory(
             at: keyDir,
@@ -959,9 +1255,22 @@ public final class WebClipSpoolQueue: @unchecked Sendable {
     internal func securelyRemoveFile(at url: URL) {
         if let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
            let size = attrs[.size] as? Int,
-           size > 0, size <= 16 * 1024 * 1024 {
-            let zeros = Data(repeating: 0, count: size)
-            try? zeros.write(to: url)
+           size > 0, size <= 64 * 1024 * 1024,
+           let handle = try? FileHandle(forWritingTo: url) {
+            let chunkBytes = 64 * 1024
+            let zeroChunk = Data(repeating: 0, count: min(size, chunkBytes))
+            var remaining = size
+            while remaining > 0 {
+                let writeCount = min(remaining, zeroChunk.count)
+                if writeCount == zeroChunk.count {
+                    try? handle.write(contentsOf: zeroChunk)
+                } else {
+                    try? handle.write(contentsOf: zeroChunk.prefix(writeCount))
+                }
+                remaining -= writeCount
+            }
+            try? handle.synchronize()
+            try? handle.close()
         }
         try? FileManager.default.removeItem(at: url)
     }
@@ -1039,7 +1348,8 @@ extension CurioVaultSessionStore {
     @discardableResult
     public func ingestWebClipDraft(
         _ draft: WebClipDraftPayload,
-        scheduleSync: Bool = true
+        scheduleSync: Bool = true,
+        notifyFreeTierDelegate: Bool = true
     ) throws -> DocumentRecord {
         let col = try ensureWebClipsCollection(scheduleSync: false)
         if col.isLocked {
@@ -1051,7 +1361,9 @@ extension CurioVaultSessionStore {
             let currentCount = totalDocumentCount(in: col.id)
             if let delegate = hostDelegate,
                !delegate.vaultSessionCanInsertDocuments(currentCountInCollection: currentCount, adding: 1) {
-                delegate.vaultSessionDidHitFreeTierLimit()
+                if notifyFreeTierDelegate {
+                    delegate.vaultSessionDidHitFreeTierLimit()
+                }
                 throw NSError(
                     domain: "CurioStore",
                     code: 402,
@@ -1130,7 +1442,7 @@ extension CurioVaultSessionStore {
     }
 
     /// Drains any encrypted clips queued by the Share Extension when Online Mode is active.
-    /// Uses non-destructive `peekWebClipDrafts` and zero-wipes each spool file strictly AFTER SQLite commit succeeds.
+    /// Uses non-destructive `peekWebClipDrafts`, isolates per-entry errors (`SEC-22`), and zero-wipes each spool file strictly AFTER SQLite commit succeeds.
     @discardableResult
     public func drainPendingWebClipSpool(
         queue: WebClipSpoolQueue = .shared,
@@ -1142,12 +1454,43 @@ extension CurioVaultSessionStore {
         guard !entries.isEmpty else { return [] }
         var created: [DocumentRecord] = []
         created.reserveCapacity(entries.count)
-        for (idx, entry) in entries.enumerated() {
-            let isLast = (idx == entries.count - 1)
-            let doc = try ingestWebClipDraft(entry.payload, scheduleSync: isLast)
-            queue.acknowledgeProcessedSpoolFile(at: entry.fileURL)
-            created.append(doc)
+        var firstError: Error?
+        var shouldNotifyFreeTierOnce = false
+
+        for entry in entries {
+            do {
+                let doc = try ingestWebClipDraft(
+                    entry.payload,
+                    scheduleSync: false,
+                    notifyFreeTierDelegate: false
+                )
+                queue.acknowledgeProcessedSpoolFile(at: entry.fileURL)
+                notifiedFreeTierBlockedSpoolEntryIDs.remove(entry.payload.id)
+                created.append(doc)
+            } catch {
+                if firstError == nil {
+                    firstError = error
+                }
+                let nsErr = error as NSError
+                if nsErr.code == 402 {
+                    if notifiedFreeTierBlockedSpoolEntryIDs.insert(entry.payload.id).inserted {
+                        shouldNotifyFreeTierOnce = true
+                    }
+                }
+            }
         }
-        return created
+
+        if shouldNotifyFreeTierOnce {
+            hostDelegate?.vaultSessionDidHitFreeTierLimit()
+        }
+        if !created.isEmpty {
+            hostDelegate?.vaultSessionScheduleAutomaticSync()
+            syncShareTargetCatalogToSpool(queue: queue)
+            return created
+        }
+        if let firstError {
+            throw firstError
+        }
+        return []
     }
 }

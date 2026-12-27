@@ -470,8 +470,8 @@ public enum BarcodePayloadParser {
 
         return ParsedBarcodeDocument(
             kind: .isbnBook,
-            title: "Book · \(resolved13)",
-            subtitle: subParts.isEmpty ? pubType : subParts.joined(separator: " · "),
+            title: "Book — \(resolved13)",
+            subtitle: subParts.isEmpty ? pubType : subParts.joined(separator: ", "),
             sections: [ParsedBarcodeSection(title: "Book & ISBN Identifiers", fields: fields)],
             isbn13ForCatalogLookup: resolved13
         )
@@ -544,7 +544,7 @@ public enum BarcodePayloadParser {
                     let formatted = "\(stripped.prefix(4))-\(stripped.suffix(4))"
                     return ParsedBarcodeDocument(
                         kind: .issnPeriodical,
-                        title: "Periodical · ISSN \(formatted)",
+                        title: "Periodical — ISSN \(formatted)",
                         subtitle: "ISSN \(formatted)",
                         sections: [ParsedBarcodeSection(title: "Periodical Identifiers", fields: [
                             ParsedBarcodeField(label: "ISSN", value: formatted, role: .identifier)
@@ -586,8 +586,8 @@ public enum BarcodePayloadParser {
 
         return ParsedBarcodeDocument(
             kind: .issnPeriodical,
-            title: "Periodical · ISSN \(issnFormatted)",
-            subtitle: "ISSN \(issnFormatted) · EAN \(main13)",
+            title: "Periodical — ISSN \(issnFormatted)",
+            subtitle: "ISSN \(issnFormatted), EAN \(main13)",
             sections: [ParsedBarcodeSection(title: "Periodical Identifiers", fields: fields)]
         )
     }
@@ -636,8 +636,8 @@ public enum BarcodePayloadParser {
         }
 
         let gtin = parsedFields.first(where: { $0.codeTag == "AI (01)" })?.value
-        let title = gtin.map { "GS1 Item · \($0)" } ?? "GS1 Logistics Barcode"
-        let summary = parsedFields.prefix(3).map { "\($0.label): \($0.value)" }.joined(separator: " · ")
+        let title = gtin.map { "GS1 Item — \($0)" } ?? "GS1 Logistics Barcode"
+        let summary = parsedFields.prefix(3).map { "\($0.label): \($0.value)" }.joined(separator: ", ")
 
         return ParsedBarcodeDocument(
             kind: .gs1ApplicationIdentifiers,
@@ -795,32 +795,26 @@ public enum BarcodePayloadParser {
             return nil
         }
 
-        // 1. Explicit UPC-E symbology OR zero-suppressed 6/7/8-digit UPC-E expansion to 12-digit UPC-A
+        // 1. Explicit UPC-E symbology OR zero-suppressed 6/7/8-digit UPC-E
         let isExplicitUPCE = (symbology == .upce)
         let isStandardGS1 = [8, 12, 13, 14].contains(digits.count) && BarcodeEngine.verifyGS1Mod10(digits)
         if isExplicitUPCE || !isStandardGS1 {
             if let expandedUPCA = BarcodeLinearEncoders.expandUPCEToUPCA(digits),
                let canonicalUPCE8 = BarcodeLinearEncoders.normalizeToEightDigitUPCE(digits) {
                 let ean13 = "0" + expandedUPCA
-                let gtin14 = "00" + expandedUPCA
                 let region = resolveGS1PrefixRegion(ean13)
                 var fields: [ParsedBarcodeField] = [
-                    ParsedBarcodeField(label: "UPC-E (Zero-Suppressed)", value: canonicalUPCE8, role: .identifier),
-                    ParsedBarcodeField(label: "Expanded UPC-A (12-Digit)", value: expandedUPCA, role: .identifier),
-                    ParsedBarcodeField(label: "EAN-13 (13-Digit)", value: ean13),
-                    ParsedBarcodeField(label: "GTIN-14", value: gtin14)
+                    ParsedBarcodeField(label: "UPC-E", value: canonicalUPCE8, role: .identifier),
+                    ParsedBarcodeField(label: "Retail Lookup Code", value: expandedUPCA, role: .attribute)
                 ]
-                if let region {
-                    fields.append(ParsedBarcodeField(label: "GS1 Number System / Origin", value: region))
-                }
-                if let lastDigit = expandedUPCA.last {
+                if let lastDigit = canonicalUPCE8.last {
                     fields.append(ParsedBarcodeField(label: "Check Digit", value: "\(lastDigit) (Verified Mod-10)"))
                 }
                 return ParsedBarcodeDocument(
                     kind: .gs1RetailProduct,
-                    title: "Product · \(expandedUPCA) (UPC-E \(canonicalUPCE8))",
-                    subtitle: region ?? "UPC-E Expanded to UPC-A",
-                    sections: [ParsedBarcodeSection(title: "Retail Product Identifiers", fields: fields)],
+                    title: "UPC-E — \(canonicalUPCE8)",
+                    subtitle: region ?? "Verified UPC-E",
+                    sections: [ParsedBarcodeSection(title: "Barcode Details", fields: fields)],
                     retailCodeForCatalogLookup: expandedUPCA
                 )
             }
@@ -830,50 +824,41 @@ public enum BarcodePayloadParser {
             return nil
         }
 
-        let ean13: String? = {
+        let singleFormatLabel: String = {
+            switch digits.count {
+            case 8: return "EAN-8"
+            case 12: return "UPC-A"
+            case 13: return "EAN-13"
+            default: return "GTIN-14"
+            }
+        }()
+        let ean13ForRegion: String? = {
             if digits.count == 13 { return digits }
             if digits.count == 12 { return "0" + digits }
             if digits.count == 14 && digits.hasPrefix("0") { return String(digits.dropFirst()) }
             return nil
         }()
-        let upcA: String? = {
+        let catalogLookupCode: String = {
             if digits.count == 12 { return digits }
             if digits.count == 13 && digits.hasPrefix("0") { return String(digits.dropFirst()) }
             if digits.count == 14 && digits.hasPrefix("00") { return String(digits.dropFirst(2)) }
-            return nil
+            return digits
         }()
-        let compressedUPCE: String? = upcA.flatMap { BarcodeLinearEncoders.compressUPCAToUPCE($0) }
-        let gtin14: String = String(repeating: "0", count: max(0, 14 - digits.count)) + digits
 
-        var fields: [ParsedBarcodeField] = []
-        if let upcA {
-            fields.append(ParsedBarcodeField(label: "UPC-A (12-Digit)", value: upcA, role: .identifier))
-        }
-        if let compressedUPCE {
-            fields.append(ParsedBarcodeField(label: "UPC-E (Zero-Suppressed)", value: compressedUPCE))
-        }
-        if let ean13 {
-            fields.append(ParsedBarcodeField(label: "EAN-13 (13-Digit)", value: ean13, role: upcA == nil ? .identifier : .attribute))
-        }
-        if digits.count == 8 {
-            fields.append(ParsedBarcodeField(label: "EAN-8 (8-Digit)", value: digits, role: .identifier))
-        }
-        fields.append(ParsedBarcodeField(label: "GTIN-14", value: gtin14))
-
-        if let ean13, let region = resolveGS1PrefixRegion(ean13) {
-            fields.append(ParsedBarcodeField(label: "GS1 Number System / Origin", value: region))
-        }
+        var fields: [ParsedBarcodeField] = [
+            ParsedBarcodeField(label: singleFormatLabel, value: digits, role: .identifier)
+        ]
         if let lastDigit = digits.last {
             fields.append(ParsedBarcodeField(label: "Check Digit", value: "\(lastDigit) (Verified Mod-10)"))
         }
 
-        let regionLabel = ean13.flatMap(resolveGS1PrefixRegion) ?? "GS1 Verified Retail Code"
+        let regionLabel = ean13ForRegion.flatMap(resolveGS1PrefixRegion) ?? "Verified \(singleFormatLabel)"
         return ParsedBarcodeDocument(
             kind: .gs1RetailProduct,
-            title: "Product · \(digits)",
+            title: "\(singleFormatLabel) — \(digits)",
             subtitle: regionLabel,
-            sections: [ParsedBarcodeSection(title: "Retail Product Identifiers", fields: fields)],
-            retailCodeForCatalogLookup: upcA ?? digits
+            sections: [ParsedBarcodeSection(title: "Barcode Details", fields: fields)],
+            retailCodeForCatalogLookup: catalogLookupCode
         )
     }
 
@@ -993,8 +978,8 @@ public enum BarcodePayloadParser {
 
         return ParsedBarcodeDocument(
             kind: .iataBoardingPass,
-            title: "\(flightCode) · \(origin) → \(destination)",
-            subtitle: [formattedPassenger, cleanSeat.isEmpty ? nil : "Seat \(cleanSeat)", pnr.isEmpty ? nil : "PNR \(pnr)"].compactMap { $0 }.joined(separator: " · "),
+            title: "\(flightCode) — \(origin) → \(destination)",
+            subtitle: [formattedPassenger, cleanSeat.isEmpty ? nil : "Seat \(cleanSeat)", pnr.isEmpty ? nil : "PNR \(pnr)"].compactMap { $0 }.joined(separator: ", "),
             sections: [ParsedBarcodeSection(title: "Flight & Boarding Details", fields: fields)]
         )
     }
@@ -1037,7 +1022,7 @@ public enum BarcodePayloadParser {
                         }
                     }
                 case "ORG":
-                    let cleanOrg = val.replacingOccurrences(of: ";", with: " · ").trimmingCharacters(in: .whitespaces)
+                    let cleanOrg = val.replacingOccurrences(of: ";", with: ", ").trimmingCharacters(in: .whitespaces)
                     org = cleanOrg
                     fields.append(ParsedBarcodeField(label: "Organization", value: cleanOrg))
                 case "TITLE":
@@ -1249,7 +1234,7 @@ public enum BarcodePayloadParser {
         return ParsedBarcodeDocument(
             kind: .otpAuthenticator,
             title: title,
-            subtitle: !account.isEmpty && account != title ? "\(otpKind) · \(account)" : "\(otpKind) Verification Key",
+            subtitle: !account.isEmpty && account != title ? "\(otpKind) — \(account)" : "\(otpKind) Verification Key",
             sections: [ParsedBarcodeSection(title: "Authenticator Details", fields: fields)]
         )
     }

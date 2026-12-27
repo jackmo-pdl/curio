@@ -480,7 +480,7 @@ public enum CollectionChartBuilder {
         var bars: [ChartMetricBarDatum] = sliced.map { item in
             let nextIndex = (seenCounts[item.baseLabel] ?? 0) + 1
             seenCounts[item.baseLabel] = nextIndex
-            let uniqueLabel = nextIndex == 1 ? item.baseLabel : "\(item.baseLabel) · \(nextIndex)"
+            let uniqueLabel = nextIndex == 1 ? item.baseLabel : "\(item.baseLabel) (\(nextIndex))"
             let hex = item.categoryLabel.flatMap { assignedColors[$0] }
             return ChartMetricBarDatum(
                 id: item.id,

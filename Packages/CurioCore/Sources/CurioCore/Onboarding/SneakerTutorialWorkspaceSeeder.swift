@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 
 public enum SneakerTutorialSpec {
     public static let defaultCollectionName = "Sneaker Collection"
-    public static let defaultIconName = "shoe.fill"
+    public static let defaultIconName = "shoe"
     public static let defaultAccentHex = "#FF6B35"
     public static let singularItemName = "sneaker"
     public static let pluralItemName = "sneakers"
@@ -30,7 +30,7 @@ public enum SneakerTutorialSpec {
     ]
 
     public static let presetFieldsPreview: [(name: String, typeBadge: String, symbolName: String)] = [
-        ("Model Name", "Text · Primary Title", "textformat"),
+        ("Model Name", "Text — Primary Title", "textformat"),
         ("Designer", "Text", "person.crop.rectangle"),
         ("Cost", "Currency (USD)", "dollarsign.circle")
     ]
@@ -43,6 +43,7 @@ public enum SneakerTutorialArtworkRenderer {
         case chicagoHighTop
         case greyRunner
         case creamBurgundyTrainer
+        case cobaltRetroLow
     }
 
     public static func renderPNGData(for colorway: Colorway) -> Data? {
@@ -161,7 +162,7 @@ public enum SneakerTutorialArtworkRenderer {
         ctx.saveGState()
         ctx.setFillColor(palette.accent)
         switch colorway {
-        case .chicagoHighTop:
+        case .chicagoHighTop, .cobaltRetroLow:
             let swoosh = CGMutablePath()
             swoosh.move(to: CGPoint(x: 160, y: 218))
             swoosh.addQuadCurve(to: CGPoint(x: 332, y: 176), control: CGPoint(x: 235, y: 162))
@@ -278,6 +279,17 @@ public enum SneakerTutorialArtworkRenderer {
                 overlay: CGColor(srgbRed: 0.88, green: 0.84, blue: 0.76, alpha: 1.0),
                 accent: CGColor(srgbRed: 0.49, green: 0.13, blue: 0.19, alpha: 1.0),
                 laces: CGColor(srgbRed: 0.94, green: 0.91, blue: 0.84, alpha: 1.0)
+            )
+        case .cobaltRetroLow:
+            return Palette(
+                bgTop: CGColor(srgbRed: 0.95, green: 0.97, blue: 1.00, alpha: 1.0),
+                bgBottom: CGColor(srgbRed: 0.88, green: 0.92, blue: 0.98, alpha: 1.0),
+                outsole: CGColor(srgbRed: 0.11, green: 0.31, blue: 0.74, alpha: 1.0),
+                midsole: CGColor(srgbRed: 0.99, green: 0.99, blue: 0.98, alpha: 1.0),
+                upperBase: CGColor(srgbRed: 0.98, green: 0.99, blue: 1.00, alpha: 1.0),
+                overlay: CGColor(srgbRed: 0.12, green: 0.34, blue: 0.78, alpha: 1.0),
+                accent: CGColor(srgbRed: 0.10, green: 0.28, blue: 0.68, alpha: 1.0),
+                laces: CGColor(srgbRed: 0.14, green: 0.34, blue: 0.76, alpha: 1.0)
             )
         }
     }
@@ -463,7 +475,7 @@ public extension CurioVaultSessionStore {
         let specs: [(model: String, designer: String, cost: Decimal, condition: String, colorway: SneakerTutorialArtworkRenderer.Colorway, filename: String)] = [
             (
                 "Air Jordan 1 Retro High OG \"Chicago\"",
-                "Nike · Peter Moore",
+                "Nike — Peter Moore",
                 Decimal(420),
                 deadstockOption,
                 .chicagoHighTop,
@@ -471,7 +483,7 @@ public extension CurioVaultSessionStore {
             ),
             (
                 "New Balance 990v6 Made in USA",
-                "New Balance · Teddy Santis",
+                "New Balance — Teddy Santis",
                 Decimal(210),
                 wornOption,
                 .greyRunner,

@@ -1,44 +1,66 @@
-# Curio for Mac — Official Changelog & Release Notes (`v2.9.1`)
+# Curio for Mac — Official Changelog & Release Notes (`v2.9.2`)
 
 > **Product:** Curio for Mac (`com.curiodb.app` · `https://apps.apple.com/app/curio/id6834726486`)  
-> **Latest Version:** `v2.9.1` (Build `38`) — Released `2026-12-22`  
-> **Compatibility:** `macOS 15.0` Sequoia or later (styled natively in macOS Liquid Glass)  
+> **Latest Version:** `v2.9.2` (Build `39`) — Released `2026-12-26`  
+> **Compatibility:** `macOS 15.0` Sequoia or later (Apple silicon `arm64` / `arm64e`, styled natively in macOS Liquid Glass)  
 > **Pricing:** **Curio Free** (`$0` forever — unlimited collections & notebooks, up to 100 items per collection, all **26 field types** and every feature unlocked) + **Curio Pro** (`$12.99 USD one-time` Universal Purchase `com.curiodb.app.pro.lifetime` — unlocks unlimited items across Mac, iPhone, and iPad with Apple Family Sharing; zero subscriptions)  
 > **Companion Changelog:** [Curio for iPhone & iPad (`marketing/changelog-ios.md`)](changelog-ios.md) · [Unified Index (`../CHANGELOG.md`)](../CHANGELOG.md)
 
 ---
 
-## 1. Mac App Store Connect — "What's New in This Version" (`v2.9.1`)
+## 1. Mac App Store Connect — "What's New in This Version" (`v2.9.2`)
 
-> **Validation:** Plain-text copy-paste block strictly under Apple App Store Connect's `4,000`-character limit (**`1,782 / 4,000` characters** · `1,790` UTF-8 bytes).
+> **Validation:** Plain-text copy-paste block strictly under Apple App Store Connect's `4,000`-character limit (**`1,666 / 4,000` characters** · `1,676` UTF-8 bytes).
 
 ```text
-Curio 2.9.1 introduces Notes & Notebooks, a full-screen Barcode Studio with 14 precision 1D/2D encoders and an offline 20-standard decoder, expands Curio to 26 field types with Barcode / QR Code, Apple Maps, and Code Blocks, adds Full-App Touch ID Lock and a live 8-step interactive tour, and ships Save to Curio Web Clips, Desktop Widgets, Offline Catalog Packs, and 53 Apple Shortcuts actions.
+Curio 2.9.2 streamlines onboarding with a built-in Getting Started guide collection and contextual Apple TipKit hints, delivers a comprehensive Liquid Glass, keyboard navigation, and accessibility refinement across macOS, and hardens Full-App Touch ID Lock, encrypted Share Sheet capture, and peer-to-peer sync security.
 
-• Notes & Notebooks + Share to Note: Write Quick Notes (Option-Command-N) and custom Notebooks right alongside your collections with Markdown, checklists, tags, photos, embedded barcodes, note moving, two-way [[Document]] links, and direct Share-to-Note clipping from Safari.
-• Barcode Studio & 26 Field Types: Add the new Barcode / QR Code, Address / Map, and Code Block fields, or open Barcode Studio (Option-Command-B) to scan images via Apple Vision + CoreML, decode 20 standards offline (AAMVA IDs, ISBN/ISSN, GS1, FDA UDI/HIBC, boarding passes, Wi-Fi, vCard, 2FA), generate single or batch codes across 14 formats (QR, DataMatrix ECC 200, PDF417, Aztec, Code 128, GS1-128, EAN/UPC, ITF-14, Code 39/93, Codabar), and match or save directly to documents and notes.
-• Six Inline Views, Web Clips & Desktop Widgets: Switch inline between List, Gallery, Map, Table, Board, and Swift Charts with in-place editing (Command-E), clip web pages from the Save to Curio Share Sheet, and pin interactive Desktop widgets with automatic lock redaction.
-• Full-App Touch ID Lock, Guided Tour & 53 Shortcuts Actions: Shield the entire app with Touch ID (Control-Shift-Command-L), back up your 28-character Decryption Key, auto-fill from sub-2 ms Offline Catalog Packs, explore the live 8-step interactive walkthrough in Help, and automate with 53 Apple Shortcuts actions and 62 formula functions.
+• Streamlined Getting Started & Contextual Tips: Explore a clean Getting Started collection with 5 visual guides right in your workspace alongside unobtrusive Apple TipKit hints as you use views, fields, and linked notes—with 1-click replay or reset anytime from Help.
+• Refined macOS Liquid Glass, Sheets & Keyboard Flow: Simplified top toolbars and progressive-disclosure inspectors, standardized 4pt spacing and flexible resizable modal sheets across every dialog, full keyboard focus rings and arrow-key navigation across List, Gallery, Table, and Board views, monospaced numeric counts, and cleaner dot-free metadata across the app and Desktop widgets.
+• Accessibility, Contrast & Motion Polish: Luminance-aware badge contrast in Light and Dark Mode, Differentiate Without Color selection borders, complete VoiceOver labels and toast announcements with extended reading time, and full Reduce Motion support.
+• Deeper App Lock, Vault, Clipboard & Sync Security: Full-App Touch ID Lock now shields all 53 Apple Shortcuts actions, Desktop widgets, Share Sheet target lists, and incoming curio:// links while locked, adds screen-capture protection to modal sheets and instant 0-second lock on app switch, clears sensitive Wi-Fi/2FA barcode copies after 45 seconds, and strengthens local Wi-Fi sync authentication and Share Sheet encryption.
 ```
 
 ---
 
-## 2. Website & GitHub Release Summary (`v2.9.1`, Build `38`)
+## 2. Website & GitHub Release Summary (`v2.9.2`, Build `39`)
 
-Use this concise summary on `download.html`, GitHub Releases, and announcements:
+Use this concise summary on GitHub Releases, announcements, and `download.html` *(note: keep `website/download.html` on `v2.9.1` while App Store review is pending)*:
 
-- **Release:** **Curio 2.9.1** (Build `38`) · Released `2026-12-22`
+- **Release:** **Curio 2.9.2** (Build `39`) · Released `2026-12-26`
 - **Distribution:** Apple App Store Universal Purchase (`https://apps.apple.com/app/curio/id6834726486`) & Open Source (`GPLv3`)
-- **System Requirements:** `macOS 15.0+` · `iOS 18.0+` · `iPadOS 18.0+`
-- **Highlights in 2.9.1:**
-  - **Notes & Notebooks + Share to Note:** Built-in `Quick Notes` (`⌥⌘N`) and custom `Notebooks` with Markdown, checklists, tags, photos, embedded barcodes, cross-notebook moving, two-way `[[Document]]` links, and direct Share-to-Note capture from the **Save to Curio** Share Sheet.
-  - **Barcode Studio & 26 Field Types:** Added `Barcode / QR Code` (`FieldKind.barcode`), `Address / Map` (interactive Apple Maps), and `Code Block`, plus full-screen **Barcode Studio** (`⌥⌘B`) with 14 precision ISO 1D/2D encoders (`QR`, `DataMatrix ECC 200`, `PDF417`, `Aztec`, `Code 128`, `GS1-128`, `EAN-13/8`, `UPC-A/E`, `ITF-14`, `Code 39/93`, `Codabar`), 2-stage Apple Vision Revision 4 + CoreML detection, and 20-standard offline decoding (including AAMVA IDs, GS1, UDI/HIBC, and workspace deep-link matching).
-  - **Full-App Touch ID Lock, Hands-On Sneaker Tutorial, Web Clips & Widgets:** Shield the entire workspace with Touch ID (`⌃⇧⌘L`), save **Web Clips** and pin interactive Desktop widgets with automatic lock redaction, walk through the **100% real-UI interactive Sneaker Collection tour** in Help (`⌘?`) with Single-Select grouped Table views and inline `Code 128` barcodes, search sub-2 ms **Offline Catalog Packs**, and automate across **53 Apple Shortcuts actions** and **62 built-in formula functions**.
+- **System Requirements:** `macOS 15.0+` (Apple silicon) · `iOS 18.0+` · `iPadOS 18.0+`
+- **Highlights in 2.9.2:**
+  - **Streamlined `Getting Started` Guides & Contextual `TipKit` Discovery:** Calm first-open onboarding backed by a single **`Getting Started`** collection (`5` visual guides, `1` pinned welcome item) and progressive native Apple **`TipKit`** hints, replayable or resettable anytime from `Help`.
+  - **macOS Liquid Glass, Flexible Sheets, Keyboard Navigation & Accessibility Overhaul:** Simplified top toolbars and progressive-disclosure inspectors, `CurioSpacing` 4pt grid + unified `52pt` modal headers + `.curioFlexibleSheetFrame(...)` across `100%` of macOS modal sheets, full keyboard focus rings and arrow-key traversal across List, Gallery, Table, Board, and sheets, monospaced numeric counts, `100%` Dynamic Type across Desktop widgets, VoiceOver labels + `NSAccessibility` toast announcements, luminance-aware badge contrast, `accessibilityReduceMotion` guards, and zero inline bullet separators across the app and widgets.
+  - **Full-App Touch ID Lock, Share Sheet & E2EE Sync Hardening (`SEC-01` – `SEC-25`):** Enforced Full-App Lock across all **53 Apple Shortcuts actions**, Desktop widgets, Share Sheet target catalogs, and incoming `curio://` links, added sheet-window screen-capture blocking (`NSWindow.sharingType = .none`) and instant `0s` lock on app deactivation, extended 45-second `localOnly` `ConcealedClipboard` protection to sensitive Wi-Fi/`otpauth://` barcode copies, unified App Group Data Protection Keychain Share Sheet spooling, and hardened local Wi-Fi peer authentication and atomic inbound sync commits.
   - **Simple One-Time Pricing:** **Curio Free** (`$0` forever, up to 100 items per collection, every feature unlocked) + **Curio Pro** (`$12.99` one-time Universal Purchase across Mac, iPhone, and iPad with Family Sharing).
 
 ---
 
 ## 3. Complete macOS Version History
+
+### [2.9.2] — 2026-12-26 (Build 39)
+
+#### Onboarding & Contextual Discovery
+- **Streamlined `Getting Started` Collection & Native Apple `TipKit` Hints:**
+  - Simplified first-run onboarding around a single **`Getting Started`** collection (`5` visual guides, `1` pinned welcome guide) paired with progressive native Apple **`TipKit`** contextual discovery (`CurioSwitchViewsTip`, `CurioCustomizeFieldsTip`, `CurioQuickLinkNotesTip`) and instant reopen / **`Reset Contextual Tips`** actions in `Help` (`⌘?`).
+
+#### UI, Apple HIG & Accessibility (`Curio` & `CurioMacWidgets`)
+- **4pt Spacing Grid, Unified `52pt` Modal Headers & Flexible Resizable Sheets:**
+  - Standardized `CurioFormMetrics`, pill button paddings, and sidebar row insets onto `CurioSpacing` (`4pt` base grid), unified macOS modal sheet headers at `52pt`, replaced rigid fixed-size sheet frames with `.curioFlexibleSheetFrame(...)` across `100%` of macOS modal sheets, enabled `.monospacedDigit()` on sidebar counts, numeric table columns, and chart counts, made the 3-cover Medium Desktop Widget shelf responsive, and eliminated `100%` of inline `"•"` / `"·"` / `"∙"` bullet separators across app and widget views.
+- **Toolbar Decluttering, Keyboard Navigation, Contrast & VoiceOver:**
+  - Simplified top-bar chrome and secondary overflow menus with progressive-disclosure inspector sections, restored full macOS keyboard focus rings (`0` `.focusEffectDisabled()`) and arrow-key traversal across List, Gallery, Table, Board, and sheets, adopted luminance-aware `Color.curioAccessibleForeground(hex:colorScheme:)` and stronger Dark Mode card/split-divider contrast with `accessibilityDifferentiateWithoutColor` `2pt` selection borders, enforced `>= 24×24pt` macOS hit targets, added `NSAccessibility` toast announcements (`6.0s` / `8.5s` Undo), and gated hover/selection transitions on `accessibilityReduceMotion`.
+
+#### Security, Vault, Extensions & Sync Hardening (`SEC-01` – `SEC-25`)
+- **Full-App Touch ID Lock Across Shortcuts, Widgets, Share Sheet & Windows:**
+  - Enforced Full-App Lock (`isAppLockEnabled`) across all **53 Apple Shortcuts / App Intents**, redacted Desktop Widget snapshots (`isWorkspaceLocked`), masked `CurioShareExtension` target catalogs while locked, and deferred incoming `curio://` deep links and file opens until biometric unlock (`SEC-01`).
+  - Dismiss open modal sheets and scrub `@State` revealed secrets immediately upon lock (`SEC-03`), expanded `blurWhenInactive` privacy blur across active sheets (`SEC-07`), propagated `NSWindow.sharingType = .none` to attached sheet windows (`SEC-13`), added an instant `0`-second auto-lock option on `didResignActiveNotification` (`SEC-13`), isolated locked-collection `SavedBarcode` items (`SEC-02`), redacted locked-collection titles in Note backlinks (`SEC-06`), and gated `importRecoveryKey` on biometric unlock and verifier verification (`SEC-04`).
+- **Share Sheet Data Protection Keychain, Concealed Clipboard & Authenticated LAN Sync:**
+  - Unified `CurioShareExtension` and main-app spool encryption via `kSecUseDataProtectionKeychain` with non-destructive `.quarantine/` recovery, per-entry `402` quota isolation, `NSImageRep` pixel-dimension bomb checks, and `defer`-flushed outbound network audit logs (`SEC-21` – `SEC-24`).
+  - Extended 45-second expiring `localOnly` `ConcealedClipboard` protection to Wi-Fi, `otpauth://` 2FA, and credential barcodes copied from Barcode Studio parsed details or `.barcode` field context menus (`SEC-08`), cancelled active `MKLocalSearch` geocoding immediately when Offline Mode toggles ON (`SEC-25`), re-verified DNS on every HTTP redirect (`SEC-10`), and added Ed25519 challenge-response LAN peer authentication, `<= 4 MB` paginated sync envelopes, `256`-step out-of-order ratchet windows, and single-transaction inbound sync commits (`SEC-14` – `SEC-20`).
+
+---
 
 ### [2.9.1] — 2026-12-22 (Build 38)
 

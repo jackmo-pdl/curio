@@ -1151,7 +1151,7 @@ public enum SpreadsheetBridgeCodec {
                     }
                 }
                 if !label.isEmpty && !combined.isEmpty {
-                    return "\(label) · \(combined)"
+                    return "\(label) — \(combined)"
                 }
                 if !combined.isEmpty { return combined }
                 if !label.isEmpty { return label }

@@ -29,8 +29,8 @@ packages:
     path: Packages/CurioCore
 settings:
   base:
-    MARKETING_VERSION: "2.9.1"
-    CURRENT_PROJECT_VERSION: "38"
+    MARKETING_VERSION: "2.9.2"
+    CURRENT_PROJECT_VERSION: "39"
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
     ENABLE_ENHANCED_SECURITY: YES
@@ -82,8 +82,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.curiodb.app
         PRODUCT_MODULE_NAME: Curio
         PRODUCT_NAME: Curio
-        MARKETING_VERSION: "2.9.1"
-        CURRENT_PROJECT_VERSION: "38"
+        MARKETING_VERSION: "2.9.2"
+        CURRENT_PROJECT_VERSION: "39"
         DEVELOPMENT_TEAM: "52ZFU5Q53N"
         INFOPLIST_KEY_CFBundleDisplayName: Curio
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
@@ -144,6 +144,7 @@ targets:
           - "**/*.entitlements"
       - path: Curio/DesignSystem/CurioSharedUI.swift
       - path: Curio/DesignSystem/CurioOnboardingSpotlightUI.swift
+      - path: Curio/DesignSystem/CurioContextualTips.swift
       - path: Curio/DesignSystem/CurioSymbolMicroAnimations.swift
       - path: Curio/DesignSystem/CurioAddressMapUI.swift
       - path: Curio/DesignSystem/CurioBarcodeSharedUI.swift
@@ -169,8 +170,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.curiodb.app
         PRODUCT_NAME: Curio
-        MARKETING_VERSION: "2.9.1"
-        CURRENT_PROJECT_VERSION: "38"
+        MARKETING_VERSION: "2.9.2"
+        CURRENT_PROJECT_VERSION: "39"
         DEVELOPMENT_TEAM: "52ZFU5Q53N"
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_ENTITLEMENTS: CurioiOS/CurioiOSAppStore.entitlements
@@ -253,8 +254,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.curiodb.app.share
         PRODUCT_NAME: CurioShareExtension
-        MARKETING_VERSION: "2.9.1"
-        CURRENT_PROJECT_VERSION: "38"
+        MARKETING_VERSION: "2.9.2"
+        CURRENT_PROJECT_VERSION: "39"
         DEVELOPMENT_TEAM: "52ZFU5Q53N"
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_ENTITLEMENTS: CurioShareExtension/CurioShareExtension.entitlements
@@ -306,8 +307,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.curiodb.app.iosshare
         PRODUCT_NAME: CurioiOSShareExtension
-        MARKETING_VERSION: "2.9.1"
-        CURRENT_PROJECT_VERSION: "38"
+        MARKETING_VERSION: "2.9.2"
+        CURRENT_PROJECT_VERSION: "39"
         DEVELOPMENT_TEAM: "52ZFU5Q53N"
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_ENTITLEMENTS: CurioiOSShareExtension/CurioiOSShareExtension.entitlements
@@ -355,8 +356,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.curiodb.app.widgets
         PRODUCT_NAME: CurioMacWidgets
-        MARKETING_VERSION: "2.9.1"
-        CURRENT_PROJECT_VERSION: "38"
+        MARKETING_VERSION: "2.9.2"
+        CURRENT_PROJECT_VERSION: "39"
         DEVELOPMENT_TEAM: "52ZFU5Q53N"
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_ENTITLEMENTS: CurioMacWidgets/CurioMacWidgets.entitlements
@@ -398,8 +399,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.curiodb.app.widgets
         PRODUCT_NAME: CurioiOSWidgets
-        MARKETING_VERSION: "2.9.1"
-        CURRENT_PROJECT_VERSION: "38"
+        MARKETING_VERSION: "2.9.2"
+        CURRENT_PROJECT_VERSION: "39"
         DEVELOPMENT_TEAM: "52ZFU5Q53N"
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_ENTITLEMENTS: CurioiOSWidgets/CurioiOSWidgets.entitlements

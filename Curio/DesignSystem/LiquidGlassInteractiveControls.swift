@@ -465,7 +465,6 @@ public struct CurioToolbarCircleButton: View {
                             : Color.primary.opacity(isEnabled ? 1.0 : 0.35)
                     )
                     .scaleEffect(!reduceMotion && hoverActive && !isProminent ? 1.04 : 1.0)
-                    .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
             }
             .frame(width: size, height: size)
             .contentShape(Circle())
@@ -552,7 +551,6 @@ public struct CurioToolbarCircleMenu<MenuContent: View>: View {
                         : Color.primary
                 )
                 .scaleEffect(!reduceMotion && isHovered && !isMenuOpen ? 1.04 : 1.0)
-                .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                 .allowsHitTesting(false)
 
             Menu {
@@ -653,8 +651,6 @@ public struct CurioToolbarCapsuleActionSlot: View {
                             : Color.primary.opacity(isEnabled ? 1.0 : 0.35)
                     )
                     .scaleEffect(!reduceMotion && hoverActive && !isActive ? 1.04 : 1.0)
-                    .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
-                    .symbolEffect(.bounce, options: .nonRepeating, value: bounceCount)
             }
             .frame(width: slotWidth, height: height)
             .contentShape(Rectangle())
@@ -736,7 +732,6 @@ public struct CurioToolbarCapsuleMenuSlot<MenuContent: View>: View {
                         : Color.primary.opacity(isEnabled ? 1.0 : 0.35)
                 )
                 .scaleEffect(!reduceMotion && hoverActive && !activeOpen ? 1.04 : 1.0)
-                .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                 .allowsHitTesting(false)
 
             Menu {
@@ -1233,8 +1228,8 @@ public struct CurioPillButtonStyle: ButtonStyle {
 
     public func makeBody(configuration: Configuration) -> some View {
         let isDark = colorScheme == .dark
-        let hPad: CGFloat = compact ? 11 : 14
-        let vPad: CGFloat = compact ? 4.5 : 5.5
+        let hPad: CGFloat = compact ? 12 : 16
+        let vPad: CGFloat = compact ? 4 : 6
 
         configuration.label
             .font(.system(size: compact ? 12 : 13, weight: prominent ? .medium : .regular))
@@ -1297,7 +1292,7 @@ public struct AppleShortcutsLinkButton: View {
             HStack(spacing: 8) {
                 shortcutsAppGlyph
                 Text("Open Shortcuts")
-                    .font(.system(size: 13.5, weight: .semibold))
+                    .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(colorScheme == .dark ? Color.black : Color.white)
             }
             .padding(.horizontal, 16)
@@ -1387,18 +1382,18 @@ public struct CurioHeaderInfoButton: View {
         .accessibilityLabel("About \(title)")
         .popover(isPresented: $isShowingPopover, arrowEdge: .bottom) {
             CurioFluidPopoverContainer(anchor: .top) {
-                VStack(alignment: .leading, spacing: 11) {
-                    HStack(spacing: 7) {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 8) {
                         Image(systemName: "info.circle.fill")
-                            .font(.system(size: 14.5, weight: .semibold))
+                            .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(Color.accentColor)
                         Text(title)
-                            .font(.system(size: 13.5, weight: .semibold))
+                            .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(.primary)
                     }
 
                     Text(summary)
-                        .font(.system(size: 12))
+                        .font(CurioTypography.secondaryMeta)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
 
@@ -1409,19 +1404,19 @@ public struct CurioHeaderInfoButton: View {
                             ForEach(Array(steps.enumerated()), id: \.offset) { idx, item in
                                 HStack(alignment: .top, spacing: 8) {
                                     Text("\(idx + 1)")
-                                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                                        .font(.system(size: 11, weight: .bold, design: .rounded))
                                         .foregroundStyle(Color.accentColor)
                                         .frame(width: 18, height: 18)
                                         .background(
                                             Circle()
                                                 .fill(Color.accentColor.opacity(0.12))
                                         )
-                                    VStack(alignment: .leading, spacing: 1.5) {
+                                    VStack(alignment: .leading, spacing: 2) {
                                         Text(item.heading)
-                                            .font(.system(size: 12, weight: .semibold))
+                                            .font(CurioTypography.sectionHeader)
                                             .foregroundStyle(.primary)
                                         Text(item.detail)
-                                            .font(.system(size: 11.5))
+                                            .font(CurioTypography.secondaryMeta)
                                             .foregroundStyle(.secondary)
                                             .fixedSize(horizontal: false, vertical: true)
                                     }
@@ -1432,7 +1427,7 @@ public struct CurioHeaderInfoButton: View {
 
                     if let example, !example.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         Text(example)
-                            .font(.system(size: 11, design: .monospaced))
+                            .font(CurioTypography.codeCaption)
                             .foregroundStyle(.primary)
                             .padding(8)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1470,7 +1465,7 @@ public struct CurioInfoTooltipButton: View {
         message: String,
         steps: [String] = [],
         example: String? = nil,
-        iconSize: CGFloat = 15.5,
+        iconSize: CGFloat = 15,
         hitDiameter: CGFloat = 26
     ) {
         self.title = title
@@ -1499,7 +1494,6 @@ public struct CurioInfoTooltipButton: View {
                     .font(.system(size: iconSize, weight: .medium))
                     .foregroundStyle(isActive ? Color.accentColor : Color.secondary.opacity(0.84))
                     .scaleEffect(!reduceMotion && isHovered && !isShowingPopover ? 1.05 : 1.0)
-                    .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
             }
             .frame(width: hitDiameter, height: hitDiameter)
             .contentShape(Circle())
@@ -1514,10 +1508,10 @@ public struct CurioInfoTooltipButton: View {
         .accessibilityLabel("Info: \(title)")
         .popover(isPresented: $isShowingPopover, arrowEdge: .bottom) {
             CurioFluidPopoverContainer(anchor: .top) {
-                VStack(alignment: .leading, spacing: 9) {
+                VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 6) {
                         Image(systemName: "info.circle.fill")
-                            .font(.system(size: 14.5))
+                            .font(.system(size: 15))
                             .foregroundStyle(Color.accentColor)
                         Text(title)
                             .font(.system(size: 13, weight: .semibold))
@@ -1525,7 +1519,7 @@ public struct CurioInfoTooltipButton: View {
                     }
 
                     Text(message)
-                        .font(.system(size: 12, weight: .regular))
+                        .font(CurioTypography.secondaryMeta)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
 
@@ -1534,10 +1528,10 @@ public struct CurioInfoTooltipButton: View {
                             ForEach(Array(steps.enumerated()), id: \.offset) { idx, step in
                                 HStack(alignment: .top, spacing: 6) {
                                     Text("\(idx + 1).")
-                                        .font(.system(size: 11.5, weight: .semibold))
+                                        .font(CurioTypography.sectionHeader)
                                         .foregroundStyle(Color.accentColor)
                                     Text(step)
-                                        .font(.system(size: 11.5))
+                                        .font(CurioTypography.secondaryMeta)
                                         .foregroundStyle(.secondary)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
@@ -1548,7 +1542,7 @@ public struct CurioInfoTooltipButton: View {
 
                     if let example, !example.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         Text(example)
-                            .font(.system(size: 11.5, design: .monospaced))
+                            .font(CurioTypography.codeCaption)
                             .foregroundStyle(.primary)
                             .padding(8)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1559,7 +1553,7 @@ public struct CurioInfoTooltipButton: View {
                             .textSelection(.enabled)
                     }
                 }
-                .padding(14)
+                .padding(16)
                 .frame(width: 336, alignment: .leading)
             }
         }
@@ -1596,9 +1590,9 @@ public struct CurioSectionHeader: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 5) {
+            HStack(spacing: 4) {
                 Text(title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(CurioTypography.sectionHeader)
                     .foregroundStyle(.primary)
                 if let helpMessage {
                     CurioInfoTooltipButton(
@@ -1611,11 +1605,11 @@ public struct CurioSectionHeader: View {
             }
             if let subtitle, !subtitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Text(subtitle)
-                    .font(.system(size: 11.5, weight: .regular))
+                    .font(CurioTypography.secondaryMeta)
                     .foregroundStyle(.secondary)
             }
         }
-        .padding(.top, 4)
-        .padding(.horizontal, 4)
+        .padding(.top, CurioSpacing.xxs)
+        .padding(.horizontal, CurioSpacing.xxs)
     }
 }

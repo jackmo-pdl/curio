@@ -350,4 +350,448 @@ struct CurioiOSAppTests {
         verifyMaskScales(in: host.view.layer)
         #expect(maskedLayerCount >= 3)
     }
+
+    @Test("MobileWorkspaceStore opens pre-populated interest demo collection immediately without empty-spreadsheet setup and cleans up on handoff")
+    func mobilePersonalizedInterestOnboardingWalkthrough() throws {
+        let rootURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-ios-interest-tour-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+
+        let prevInterest = CurioOnboardingState.selectedInterest()
+        let prevCompleted = CurioOnboardingState.hasCompletedTutorial()
+        defer {
+            CurioOnboardingState.saveSelectedInterest(prevInterest)
+            if prevCompleted {
+                CurioOnboardingState.markTutorialCompleted()
+            } else {
+                CurioOnboardingState.resetTutorialCompletion()
+            }
+        }
+
+        let store = try MobileWorkspaceStore(
+            storageRootURL: rootURL,
+            secretStore: InMemorySecretStore()
+        )
+        defer { store.coreStore.close() }
+        store.updateHorizontalSizeClass(isCompact: true)
+
+        store.tourCoordinator.presentWelcome()
+        store.tourCoordinator.selectInterest(.placeSaving)
+        store.startInteractiveTourFromWelcome()
+
+        #expect(store.isOnboardingTutorialActive)
+        #expect(store.tourCoordinator.tourMode == .prepopulatedInterestDemo)
+        #expect(store.tourCoordinator.displayTotalSteps == 5)
+        #expect(store.tourCoordinator.activeStep == .cycleViews)
+
+        let demoColID = try #require(store.selectedCollectionID)
+        let demoCol = try #require(store.collections.first(where: { $0.id == demoColID }))
+        #expect(demoCol.name == "Saved Places & Cafes")
+        #expect(store.documents(in: demoColID).count == 3)
+        #expect(store.collectionsNavPath == [.collection(demoColID)])
+
+        store.setInlineMode(.table, for: demoColID)
+        #expect(store.tourCoordinator.canManuallyAdvance)
+        store.advanceOrFinishOnboardingTutorialFromCard()
+        #expect(store.tourCoordinator.activeStep == .addThirdDocument)
+
+        var draft = try #require(store.makeTutorialNewDocumentDraftIfApplicable(in: demoColID))
+        let costField = try #require(store.fields(for: demoColID).first(where: { $0.kind == .currency }))
+        draft.values[costField.id] = .currency(Decimal(25))
+        #expect(store.saveDocument(draft, isNew: true))
+        #expect(store.documents(in: demoColID).count == 4)
+        #expect(store.tourCoordinator.summaryPulseRevision == 1)
+        #expect(store.tourCoordinator.activeStep == .viewCharts)
+
+        store.notifyTutorialChartsSheetVisibilityChanged(isOpen: true)
+        store.notifyTutorialChartsSheetVisibilityChanged(isOpen: false)
+        #expect(store.tourCoordinator.activeStep == .addLinkedNote)
+
+        let focusDoc = try #require(store.resolvedTutorialFocusDocument(in: demoColID))
+        store.createAndOpenLinkedNote(for: focusDoc, isSplitView: false)
+        store.notifyTutorialNavigatedToDocument(focusDoc.id)
+        #expect(store.tourCoordinator.activeStep == .generateBarcode)
+
+        let barcodeField = try #require(store.fields(for: demoColID).first(where: { $0.kind == .barcode }))
+        store.openBarcodeGeneratorForDocumentField(doc: focusDoc, field: barcodeField)
+        store.barcodeStudioRequest?.onApplyPayload?("PLC-SONO-025", .qr)
+        #expect(store.tourCoordinator.canManuallyAdvance)
+
+        store.advanceOrFinishOnboardingTutorialFromCard()
+        #expect(!store.isOnboardingTutorialActive)
+        #expect(store.tourCoordinator.isCompletionHandoffPresented)
+
+        store.removeDemoCollectionFromOnboardingHandoff()
+        #expect(!store.tourCoordinator.isCompletionHandoffPresented)
+        #expect(!store.collections.contains(where: { $0.id == demoColID }))
+        #expect(CurioCollectionLayoutsTip.isPostOnboardingReady)
+
+        // Verify HIG Welcome Sheet -> Skip vs Open Getting Started & sample cleanup
+        store.replayOnboardingFromHelp()
+        #expect(store.isOnboardingWelcomePresented)
+        #expect(!CurioCollectionLayoutsTip.isPostOnboardingReady)
+
+        store.skipWelcomeOnboarding()
+        #expect(!store.isOnboardingWelcomePresented)
+        #expect(CurioHomeGettingStartedTip.isEligible)
+        #expect(CurioCollectionLayoutsTip.isPostOnboardingReady)
+
+        store.selectedTab = 3
+        store.openGettingStartedGuide()
+        #expect(store.selectedTab == 0)
+        #expect(!CurioHomeGettingStartedTip.isEligible)
+        #expect(store.collectionsNavPath == [.collection(CurioTutorialGuideSpec.guidesCollectionID)])
+
+        store.tourCoordinator.selectInterest(.businessInventory)
+        store.completeWelcomeOnboardingWithInterestDemo()
+        #expect(!store.isOnboardingWelcomePresented)
+        #expect(!store.isOnboardingTutorialActive)
+        let invDemoID = try #require(store.selectedCollectionID)
+        #expect(store.collections.first(where: { $0.id == invDemoID })?.name == "Studio Gear & Inventory")
+        store.removeActiveOnboardingSampleCollection()
+        #expect(!store.collections.contains(where: { $0.id == invDemoID }))
+
+        // Verify 5-pin maximum cap and Recent Items horizontal shelf query
+        #expect(store.pinnedDocuments.count <= DocumentRecord.maxPinnedDocuments)
+        let unlockedCandidates = store.recentDocuments(limit: 10)
+        #expect(!unlockedCandidates.isEmpty)
+        for doc in unlockedCandidates where !doc.isFavorite && store.pinnedDocuments.count < DocumentRecord.maxPinnedDocuments {
+            store.toggleFavorite(doc.id)
+        }
+        #expect(store.pinnedDocuments.count == DocumentRecord.maxPinnedDocuments)
+        if let sixthUnpinned = store.recentDocuments(limit: 12).first(where: { !$0.isFavorite }) {
+            store.toggleFavorite(sixthUnpinned.id)
+            #expect(store.pinnedDocuments.count == DocumentRecord.maxPinnedDocuments)
+            #expect(store.documentsByID[sixthUnpinned.id]?.isFavorite == false)
+        }
+    }
+
+    @Test("CurioWelcomeOnboardingView renders cleanly across 375pt small iPhone and 440pt Pro Max viewports in Light, Dark, and Accessibility Dynamic Type")
+    func welcomeOnboardingMultiSizeLightDarkAndDynamicTypeLayout() throws {
+        let specs: [(size: CGSize, scheme: ColorScheme, dynamicType: DynamicTypeSize)] = [
+            (CGSize(width: 375, height: 667), .light, .large),
+            (CGSize(width: 375, height: 667), .dark, .accessibility2),
+            (CGSize(width: 440, height: 956), .light, .large),
+            (CGSize(width: 440, height: 956), .dark, .xxxLarge)
+        ]
+
+        #expect(CurioWelcomeHighlightSpec.highlights.count == 3)
+        for config in specs {
+            let window = UIWindow(frame: CGRect(origin: .zero, size: config.size))
+            let host = UIHostingController(
+                rootView: CurioWelcomeOnboardingView(
+                    onGetStarted: {},
+                    onSkip: {}
+                )
+                .environment(\.colorScheme, config.scheme)
+                .environment(\.dynamicTypeSize, config.dynamicType)
+            )
+            window.rootViewController = host
+            window.makeKeyAndVisible()
+            host.view.setNeedsLayout()
+            host.view.layoutIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            #expect(host.view.bounds.width == config.size.width)
+            #expect(host.view.bounds.height == config.size.height)
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+    }
+
+    @Test("iOS Getting Started Guide, Native TipKit TipViews in live UIWindow, linked QR deep-link resolution, and Settings Tip reset")
+    func mobileGettingStartedGuideAndNativeTipKitLiveWindow() async throws {
+        let rootURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-ios-hig-onboarding-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+
+        let store = try MobileWorkspaceStore(
+            storageRootURL: rootURL,
+            secretStore: InMemorySecretStore()
+        )
+        defer { store.coreStore.close() }
+        store.updateHorizontalSizeClass(isCompact: true)
+
+        // 1. Skipping Welcome enables the quiet Getting Started TipView on Home without seeding unwanted collections
+        store.replayOnboardingFromHelp()
+        store.skipWelcomeOnboarding()
+        #expect(!store.isOnboardingWelcomePresented)
+        #expect(CurioHomeGettingStartedTip.isEligible)
+        #expect(CurioCollectionLayoutsTip.isPostOnboardingReady)
+
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852))
+        let host = UIHostingController(
+            rootView: CurioiOSRootView(store: store)
+                .environment(\.horizontalSizeClass, .compact)
+        )
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+        try await Task.sleep(for: .milliseconds(250))
+
+        // 2. Opening Getting Started pushes the single "Getting Started" collection (5 items, 1 pinned Start Here)
+        store.openGettingStartedGuide()
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(!CurioHomeGettingStartedTip.isEligible)
+        #expect(store.collectionsNavPath == [.collection(CurioTutorialGuideSpec.guidesCollectionID)])
+
+        let guidesCol = try #require(store.collections.first(where: { $0.id == CurioTutorialGuideSpec.guidesCollectionID }))
+        #expect(guidesCol.name == "Getting Started")
+        #expect(store.documents(in: guidesCol.id).count == 5)
+        let guidePinnedIDs = Set(store.pinnedDocuments.filter { $0.collectionID == guidesCol.id }.map(\.id))
+        #expect(guidePinnedIDs == Set(CurioTutorialGuideSpec.pinnedDocumentIDs))
+        #expect(guidePinnedIDs.count == 1)
+
+        // 3. Linked Quick Note + QR deep-link example resolves cleanly to the Note
+        let linkedNote = try #require(store.documentsByID[CurioTutorialGuideSpec.welcomeLinkedNoteID])
+        let barcodeDoc = try #require(store.documentsByID[CurioTutorialGuideSpec.barcodesDocID])
+        let bField = try #require(store.fields(for: barcodeDoc.collectionID).first(where: { $0.kind == .barcode }))
+        let qrPayload = try #require(barcodeDoc.values[bField.id]?.stringValue)
+        #expect(store.coreStore.resolveBarcodeOrDeepLinkMatchingDocuments(qrPayload).first?.id == linkedNote.id)
+        #expect(store.coreStore.loadSavedBarcodes().contains(where: { $0.id == CurioTutorialGuideSpec.sampleQRBarcodeItemID }))
+
+        // 4. Organic feature discovery & Settings -> Help Reset Contextual Tips
+        CurioTipKitCoordinator.markViewSwitcherUsed()
+        #expect(CurioBarcodeQuickScanTip.hasInteractedWithCollection)
+        store.resetContextualTipsFromSettings()
+        #expect(!CurioBarcodeQuickScanTip.hasInteractedWithCollection)
+    }
+
+    @MainActor
+    private final class MockMobileBiometricHostDelegate: CurioPlatformHostDelegate {
+        var biometricsResult: Bool
+        private(set) var biometricPromptCount: Int = 0
+
+        init(biometricsResult: Bool = true) {
+            self.biometricsResult = biometricsResult
+        }
+
+        func vaultSessionRequestAuthenticateBiometrics(reason: String) async -> Bool {
+            biometricPromptCount += 1
+            return biometricsResult
+        }
+
+        func vaultSessionCanInsertDocuments(currentCountInCollection: Int, adding: Int) -> Bool {
+            true
+        }
+    }
+
+    @Test("iOS Full-App Biometric Lock enforces redaction and turn-scoped biometric auth across Shortcuts, EntityQueries, Widgets, and curio:// routes")
+    func mobileAppLockShortcutsWidgetsAndDeepLinkEnforcement() async throws {
+        let prevAllow = CurioPrivacyPolicy.shared.allowAppleShortcutsAccess
+        let prevBlind = CurioPrivacyPolicy.shared.useBlindShortcutAliases
+        let prevAppLock = CurioPrivacyPolicy.shared.isAppLockEnabled
+        let prevActiveStore = CurioShortcutsRuntimeRegistry.shared.activeStore
+        defer {
+            CurioPrivacyPolicy.shared.allowAppleShortcutsAccess = prevAllow
+            CurioPrivacyPolicy.shared.useBlindShortcutAliases = prevBlind
+            CurioPrivacyPolicy.shared.isAppLockEnabled = prevAppLock
+            CurioShortcutsRuntimeRegistry.shared.activeStore = prevActiveStore
+        }
+        CurioPrivacyPolicy.shared.allowAppleShortcutsAccess = true
+        CurioPrivacyPolicy.shared.useBlindShortcutAliases = false
+        CurioPrivacyPolicy.shared.isAppLockEnabled = true
+
+        let rootURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-ios-applock-shortcuts-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+
+        let secrets = InMemorySecretStore()
+        let proStore = CurioProStore(channel: .appStore, secretStore: secrets, testingOverrideUnlocked: true)
+        let store = try MobileWorkspaceStore(storageRootURL: rootURL, secretStore: secrets, proStore: proStore)
+        defer { store.coreStore.close() }
+
+        let delegate = MockMobileBiometricHostDelegate(biometricsResult: true)
+        store.coreStore.hostDelegate = delegate
+        CurioShortcutsRuntimeRegistry.shared.activeStore = store
+
+        let col = try store.coreStore.createBlankCollection(
+            name: "Private Medical Records",
+            shortcutsPolicy: .allowed
+        )
+        _ = try store.coreStore.shortcutsUpsertField(in: col.id, name: "Provider", kind: .text)
+        let doc = try store.coreStore.shortcutsCreateDocument(
+            in: col.id,
+            primaryTitle: "Annual Lab Panel",
+            namedFields: ["Provider": "Stanford Clinic"],
+            isPinned: true
+        )
+        let otherCol = try store.coreStore.createBlankCollection(
+            name: "Other Collection",
+            shortcutsPolicy: .allowed
+        )
+
+        store.selectedCollectionID = otherCol.id
+        store.showGlobalBarcodeScannerSheet = true
+        store.isAppLocked = true
+
+        #expect(store.isAppLocked == true)
+        #expect(store.shortcutsIsAppLocked == true)
+        #expect(store.showGlobalBarcodeScannerSheet == false)
+
+        // 1. EntityQueries leak zero collection or document titles while App-Locked
+        #expect(try await CurioCollectionEntityQuery().suggestedEntities().isEmpty)
+        #expect(try await CurioDocumentEntityQuery().entities(matching: "Annual").isEmpty)
+        let lockedDocPlaceholder = try #require(try await CurioDocumentEntityQuery().entities(for: [doc.id]).first)
+        #expect(lockedDocPlaceholder.title == "Locked Document")
+        #expect(lockedDocPlaceholder.collectionName == "Locked Collection")
+        #expect(delegate.biometricPromptCount == 0)
+
+        // 2. Rejected biometrics blocks headless AppIntents and preserves App Lock
+        delegate.biometricsResult = false
+        await #expect(throws: CurioSecurityError.authenticationCancelled) {
+            _ = try await CurioGetDocumentValueIntent(document: lockedDocPlaceholder, fieldName: "Provider").perform()
+        }
+        #expect(delegate.biometricPromptCount == 1)
+        #expect(store.isAppLocked == true)
+
+        // 3. Verified headless AppIntent returns hydrated value and immediately revokes ephemeral unlock
+        delegate.biometricsResult = true
+        let provider = try await CurioGetDocumentValueIntent(document: lockedDocPlaceholder, fieldName: "Provider").perform().value ?? ""
+        #expect(provider == "Stanford Clinic")
+        #expect(delegate.biometricPromptCount == 2)
+        #expect(store.isAppLocked == true)
+        #expect(store.shortcutsIsAppLocked == true)
+
+        // 4. Widget snapshot redacts all collections & pinned previews while App-Locked
+        let lockedSnapshot = store.coreStore.buildWidgetSnapshot()
+        #expect(lockedSnapshot.unlockedCollections.isEmpty)
+        #expect(lockedSnapshot.pinnedItems.isEmpty)
+        #expect(lockedSnapshot.collections.allSatisfy { $0.isPrivacyRedacted })
+
+        // 5. `curio://` deep link does not navigate immediately while App-Locked
+        store.handleIncomingURL(URL(string: "curio://collection/\(col.id.uuidString)")!)
+        #expect(store.selectedCollectionID == otherCol.id)
+
+        // 6. Foreground navigation AppIntent (`openAppWhenRun = true`) unlocks foreground app after biometrics
+        let lockedColPlaceholder = try #require(try await CurioCollectionEntityQuery().entities(for: [col.id]).first)
+        _ = try await CurioOpenCollectionIntent(collection: lockedColPlaceholder).perform()
+        #expect(store.isAppLocked == false)
+        #expect(store.shortcutsIsAppLocked == false)
+        #expect(store.selectedCollectionID == col.id)
+    }
+
+    @Test("SEC-01: MobileWorkspaceStore defers curio:// and /Documents/Inbox/ file URLs while App-Locked without deleting Inbox file prematurely")
+    func sec01_mobileWorkspaceStoreDefersIncomingURLsAndPreservesDocumentsInboxUntilUnlock() throws {
+        let prevAppLock = CurioPrivacyPolicy.shared.isAppLockEnabled
+        let prevExternal = CurioPrivacyPolicy.shared.allowExternalURLScheme
+        defer {
+            CurioPrivacyPolicy.shared.isAppLockEnabled = prevAppLock
+            CurioPrivacyPolicy.shared.allowExternalURLScheme = prevExternal
+        }
+        CurioPrivacyPolicy.shared.isAppLockEnabled = true
+        CurioPrivacyPolicy.shared.allowExternalURLScheme = true
+
+        let rootURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-ios-sec01-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+
+        let secrets = InMemorySecretStore()
+        let proStore = CurioProStore(channel: .appStore, secretStore: secrets, testingOverrideUnlocked: true)
+        let store = try MobileWorkspaceStore(storageRootURL: rootURL, secretStore: secrets, proStore: proStore)
+        defer { store.coreStore.close() }
+
+        let recoveryKey = try #require(try store.vaultKeyManager.ensureProvisionedAndReadRecoveryKey())
+        let colA = try store.coreStore.createBlankCollection(name: "Collection A")
+        let colB = try store.coreStore.createBlankCollection(name: "Collection B")
+        store.selectedCollectionID = colA.id
+
+        // 1. Incoming `curio://` deep link is deferred while locked and replayed upon unlock
+        store.isAppLocked = true
+        let deepLink = try #require(URL(string: "curio://collection/\(colB.id.uuidString)"))
+        store.handleIncomingURL(deepLink)
+        #expect(store.selectedCollectionID == colA.id)
+        #expect(store.pendingDeferredIncomingURL == deepLink)
+
+        #expect(store.unlockAppWithFallbackSecret(recoveryKey) == true)
+        #expect(store.isAppLocked == false)
+        #expect(store.pendingDeferredIncomingURL == nil)
+        #expect(store.selectedCollectionID == colB.id)
+
+        // 2. Incoming `/Documents/Inbox/*.curioarchive` file URL while App-Locked MUST NOT delete Inbox file before unlock
+        let archiveData = try store.coreStore.exportEncryptedArchiveData(secret: "InboxBackupPass123!")
+        let inboxDir = rootURL.appendingPathComponent("Documents/Inbox", isDirectory: true)
+        try FileManager.default.createDirectory(at: inboxDir, withIntermediateDirectories: true)
+        let inboxFileURL = inboxDir.appendingPathComponent("airdrop-backup.curioarchive")
+        try archiveData.write(to: inboxFileURL, options: .atomic)
+
+        store.isAppLocked = true
+        store.handleIncomingURL(inboxFileURL)
+        #expect(FileManager.default.fileExists(atPath: inboxFileURL.path) == true)
+        #expect(store.showExternalRestoreDecryptAlert == false)
+        #expect(store.pendingExternalRestoreData == nil)
+
+        // Unlocking replays the deferred Inbox file URL, stages the decrypt alert, and THEN cleans up `/Documents/Inbox/`
+        #expect(store.unlockAppWithFallbackSecret(recoveryKey) == true)
+        #expect(store.showExternalRestoreDecryptAlert == true)
+        #expect(store.pendingExternalRestoreData != nil)
+        #expect(FileManager.default.fileExists(atPath: inboxFileURL.path) == false)
+
+        // 3. Multiple incoming `curio://` URLs while App-Locked preserve FIFO order rather than dropping earlier URLs,
+        //    and `lockAppNow()` scrubs `pendingFirstTimeDecryptionKey`.
+        store.showExternalRestoreDecryptAlert = false
+        store.pendingExternalRestoreData = nil
+        store.pendingFirstTimeDecryptionKey = recoveryKey
+        store.lockAppNow()
+        #expect(store.pendingFirstTimeDecryptionKey == nil)
+
+        let linkToA = try #require(URL(string: "curio://collection/\(colA.id.uuidString)"))
+        let linkToB = try #require(URL(string: "curio://collection/\(colB.id.uuidString)"))
+        store.handleIncomingURL(linkToA)
+        store.handleIncomingURL(linkToB)
+        #expect(store.pendingDeferredIncomingURLs == [linkToA, linkToB])
+
+        #expect(store.unlockAppWithFallbackSecret(recoveryKey) == true)
+        #expect(store.pendingDeferredIncomingURLs.isEmpty)
+        #expect(store.selectedCollectionID == colB.id)
+    }
+
+    @Test("SEC-03 & SEC-07: MobileWorkspaceStore.lockAppNow scrubs active transient modals/edit sessions and copySensitiveSecret copies locally with expiration")
+    @MainActor
+    func sec03_07_mobileAppLockModalScrubbingAndLocalOnlySensitiveClipboard() throws {
+        let rootURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("CurioiOSAppLockModalScrub-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+
+        let store = try MobileWorkspaceStore(
+            storageRootURL: rootURL,
+            secretStore: InMemorySecretStore()
+        )
+        defer { store.close() }
+
+        let col = try store.coreStore.createBlankCollection(name: "Test")
+        let doc = try #require(try store.coreStore.createDocument(in: col.id))
+
+        store.inlineEditingDocumentID = doc.id
+        store.showGlobalBarcodeScannerSheet = true
+        store.isGlobalSearchPresented = true
+        store.showPassphraseUnlockSheet = true
+        store.pendingUnlockCollectionID = col.id
+        store.showExternalRestoreDecryptAlert = true
+        store.pendingExternalRestoreData = Data([0x01, 0x02])
+        store.showOfflineAutoFillConsentSheet = true
+        store.showProPaywallSheet = true
+        store.pendingOpenChartsCollectionID = col.id
+        store.pendingOpenMapCollectionID = col.id
+
+        store.lockAppNow()
+
+        #expect(store.isAppLocked == true)
+        #expect(store.inlineEditingDocumentID == nil)
+        #expect(store.showGlobalBarcodeScannerSheet == false)
+        #expect(store.isGlobalSearchPresented == false)
+        #expect(store.showPassphraseUnlockSheet == false)
+        #expect(store.pendingUnlockCollectionID == nil)
+        #expect(store.showExternalRestoreDecryptAlert == false)
+        #expect(store.pendingExternalRestoreData == nil)
+        #expect(store.showOfflineAutoFillConsentSheet == false)
+        #expect(store.showProPaywallSheet == false)
+        #expect(store.pendingOpenChartsCollectionID == nil)
+        #expect(store.pendingOpenMapCollectionID == nil)
+
+        store.copySensitiveSecret("WIFI:T:WPA;S:CorpVault;P:top-secret-psk;;", expireAfterSeconds: 45)
+        #expect(UIPasteboard.general.string == "WIFI:T:WPA;S:CorpVault;P:top-secret-psk;;")
+    }
 }

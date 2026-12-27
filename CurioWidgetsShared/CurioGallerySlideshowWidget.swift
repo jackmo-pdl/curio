@@ -237,8 +237,12 @@ struct CurioGallerySlideshowWidgetView: View {
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         )
+                        let watermarkSide = min(geo.size.width, geo.size.height) * 0.44
                         Image(systemName: item.collectionIconName)
-                            .font(.system(size: min(geo.size.width, geo.size.height) * 0.44, weight: .bold))
+                            .resizable()
+                            .scaledToFit()
+                            .fontWeight(.bold)
+                            .frame(width: watermarkSide, height: watermarkSide)
                             .foregroundStyle(Color.white.opacity(0.14))
                             .offset(x: geo.size.width * 0.22, y: -geo.size.height * 0.06)
                     }
@@ -315,9 +319,9 @@ struct CurioGallerySlideshowWidgetView: View {
                 HStack(spacing: 6) {
                     HStack(spacing: 4) {
                         Image(systemName: item.collectionIconName)
-                            .font(.system(size: 9, weight: .bold))
-                        Text("\(item.collectionTitle.uppercased()) • \((entry.activeIndex % max(1, entry.items.count)) + 1)/\(entry.items.count)")
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(.caption2.weight(.bold))
+                        Text("\(item.collectionTitle.uppercased()) — \((entry.activeIndex % max(1, entry.items.count)) + 1)/\(entry.items.count)")
+                            .font(.caption2.weight(.semibold))
                             .monospacedDigit()
                             .lineLimit(1)
                     }
@@ -338,7 +342,7 @@ struct CurioGallerySlideshowWidgetView: View {
                 HStack(alignment: .bottom, spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.title)
-                            .font(.system(size: family == .systemSmall ? 16 : 21, weight: .bold))
+                            .font((family == .systemSmall ? Font.callout : .title3).weight(.bold))
                             .foregroundStyle(textInk)
                             .lineLimit(family == .systemSmall ? 2 : 1)
                             .privacySensitive()
@@ -347,10 +351,10 @@ struct CurioGallerySlideshowWidgetView: View {
                             var parts: [String] = []
                             if !item.subtitle.isEmpty { parts.append(item.subtitle) }
                             if !item.badgeText.isEmpty && item.badgeText != item.subtitle { parts.append(item.badgeText) }
-                            return parts.isEmpty ? item.collectionTitle : parts.joined(separator: " • ")
+                            return parts.isEmpty ? item.collectionTitle : parts.joined(separator: " — ")
                         }()
                         Text(meta.uppercased())
-                            .font(.system(size: 10, weight: .medium))
+                            .font(.caption2.weight(.medium))
                             .foregroundStyle(textInk.opacity(0.82))
                             .lineLimit(1)
                     }
@@ -361,13 +365,15 @@ struct CurioGallerySlideshowWidgetView: View {
                         let btnSize: CGFloat = family == .systemSmall ? 32 : 38
                         Button(intent: CurioStepGallerySlideIntent(scopeKey: entry.scopeKey)) {
                             Image(systemName: "chevron.right")
-                                .font(.system(size: family == .systemSmall ? 12 : 14, weight: .bold))
+                                .font((family == .systemSmall ? Font.caption : .footnote).weight(.bold))
                                 .foregroundStyle(fullColor ? .white : .primary)
                                 .frame(width: btnSize, height: btnSize)
                                 .background(
                                     (fullColor ? Color.white.opacity(0.32) : Color.primary.opacity(0.16)),
                                     in: Circle()
                                 )
+                                .frame(width: 44, height: 44, alignment: .trailing)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .widgetAccentable()
@@ -392,42 +398,50 @@ struct CurioGallerySlideshowWidgetView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Text(headerTitle)
-                    .font(.system(size: 15, weight: .bold, design: .serif))
+                    .font(.system(.subheadline, design: .serif).weight(.bold))
                     .foregroundStyle(fg)
                     .lineLimit(1)
                 Spacer()
                 Image(systemName: headerIcon)
+                    .symbolVariant(.fill)
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(fg.opacity(0.9))
                     .widgetAccentable()
             }
 
-            HStack(spacing: 22) {
-                ForEach(shelfItems) { item in
+            HStack(spacing: 12) {
+                ForEach(Array(shelfItems.enumerated()), id: \.element.id) { idx, item in
                     Link(destination: item.deepLinkURL(scheme: entry.snapshot.urlScheme)) {
                         shelfCoverCard(item, fullColor: fullColor)
                     }
+                    if idx < shelfItems.count - 1 {
+                        Spacer(minLength: 4)
+                    }
                 }
-                Spacer(minLength: 0)
+                if shelfItems.count < 3 {
+                    Spacer(minLength: 0)
+                }
             }
             .frame(maxHeight: .infinity)
 
-            HStack(spacing: 6) {
+            HStack(spacing: 10) {
                 if let progress = entry.selectedCollection?.gaugeProgress {
-                    Image(systemName: "circle.lefthalf.filled")
-                        .font(.system(size: 10, weight: .semibold))
-                        .widgetAccentable()
-                    Text("\(Int((progress * 100).rounded()))% completed")
-                        .font(.system(size: 11, weight: .semibold))
-                    Text("•")
-                        .font(.system(size: 11, weight: .semibold))
+                    HStack(spacing: 4) {
+                        Image(systemName: "circle.lefthalf.filled")
+                            .font(.caption2.weight(.semibold))
+                            .widgetAccentable()
+                        Text("\(Int((progress * 100).rounded()))% completed")
+                            .font(.caption2.weight(.semibold))
+                    }
                 }
-                Image(systemName: "sparkles")
-                    .font(.system(size: 10, weight: .semibold))
-                    .widgetAccentable()
-                Text(entry.selectedCollection?.formattedItemCount ?? "\(entry.items.count) featured items")
-                    .font(.system(size: 11, weight: .semibold))
-                    .lineLimit(1)
+                HStack(spacing: 4) {
+                    Image(systemName: "square.stack")
+                        .font(.caption2.weight(.semibold))
+                        .widgetAccentable()
+                    Text(entry.selectedCollection?.formattedItemCount ?? "\(entry.items.count) featured items")
+                        .font(.caption2.weight(.semibold))
+                        .lineLimit(1)
+                }
             }
             .foregroundStyle(fg.opacity(0.84))
         }
@@ -453,7 +467,7 @@ struct CurioGallerySlideshowWidgetView: View {
                         endPoint: .bottomTrailing
                     )
                     Text(item.title)
-                        .font(.system(size: 9, weight: .bold, design: .serif))
+                        .font(.system(.caption2, design: .serif).weight(.bold))
                         .foregroundStyle(fullColor ? .white : .primary)
                         .lineLimit(3)
                         .padding(5)
@@ -487,7 +501,7 @@ struct CurioGallerySlideshowWidgetView: View {
                         .frame(height: 64, alignment: .bottom)
 
                         Text(item.title)
-                            .font(.system(size: 11, weight: .regular))
+                            .font(.caption2)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                             .truncationMode(.middle)
@@ -512,7 +526,7 @@ struct CurioGallerySlideshowWidgetView: View {
                 ZStack {
                     (renderingMode == .fullColor ? accent.opacity(0.88) : Color.primary.opacity(0.16))
                     Image(systemName: item.collectionIconName)
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.callout.weight(.semibold))
                         .foregroundStyle(renderingMode == .fullColor ? .white : .primary)
                         .widgetAccentable()
                 }

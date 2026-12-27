@@ -166,7 +166,6 @@ struct MobileBarcodeScanResultModalView: View {
                                 Image(systemName: didCopyScannedPayload ? "checkmark" : "doc.on.doc")
                                     .font(.body.weight(.medium))
                                     .foregroundStyle(didCopyScannedPayload ? CurioSymbolMicroMotion.confirmGreen : .primary)
-                                    .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace.downUp))
                                     .frame(width: 24)
 
                                 Text(didCopyScannedPayload ? "Copied" : "Copy Barcode")
@@ -250,7 +249,6 @@ struct MobileBarcodeScanResultModalView: View {
                                         .foregroundStyle(
                                             (matchedDoc == nil && preferredCollection == nil) ? Color.blue : Color.primary
                                         )
-                                        .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                                         .frame(width: 24)
 
                                     Text(didSaveToStudio ? "Saved in Studio" : "Save to Barcode")

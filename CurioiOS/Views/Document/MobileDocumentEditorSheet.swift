@@ -63,6 +63,7 @@ public struct MobileDocumentEditorSheet: View {
     @State private var pendingUnsavedCoverField: FieldDefinition?
     @State private var draftIngestedMediaRefs: [MediaReference] = []
     @State private var didCommitSave: Bool = false
+    @State private var isEditorKeyboardVisible: Bool = false
 
     private let swatchChoices = [
         "#007AFF", "#5856D6", "#AF52DE", "#FF2D55", "#FF3B30",
@@ -211,10 +212,18 @@ public struct MobileDocumentEditorSheet: View {
             .curioMobileTutorialModalGuide(
                 store: store,
                 step: .addThirdDocument,
-                title: "Add 3rd Sneaker",
+                title: store.tourCoordinator.activeInterestBlueprint.addItemModalTitle,
                 instruction: mobileTutorialDraftHasPositiveCost
-                    ? "Tap the glowing ✓ check button in the top-right to save."
-                    : "Enter 300 in the glowing Cost field."
+                    ? "Tap ✓ Save in the top-right."
+                    : "Enter \(store.tourCoordinator.activeInterestBlueprint.formattedSuggestedAmountInt) in \(store.tourCoordinator.activeInterestBlueprint.amountFieldName) (or tap Fill).",
+                primaryActionTitle: mobileTutorialDraftHasPositiveCost ? nil : "Fill $\(store.tourCoordinator.activeInterestBlueprint.formattedSuggestedAmountInt)",
+                onPrimaryAction: mobileTutorialDraftHasPositiveCost ? nil : {
+                    if let cf = store.fields(for: collectionID).first(where: { $0.kind == .currency || $0.kind == .decimal }) {
+                        let amt = store.tourCoordinator.activeInterestBlueprint.interactiveDraftItem.amount
+                        draft.values[cf.id] = cf.kind == .currency ? .currency(amt) : .decimal(NSDecimalNumber(decimal: amt).doubleValue)
+                        numericInputs[cf.id] = store.tourCoordinator.activeInterestBlueprint.formattedSuggestedAmountInt
+                    }
+                }
             )
         }
     }
@@ -348,7 +357,7 @@ public struct MobileDocumentEditorSheet: View {
                                             item.creator.isEmpty ? nil : item.creator,
                                             item.year.map(String.init),
                                             item.providerName
-                                        ].compactMap { $0 }.joined(separator: " • ")
+                                        ].compactMap { $0 }.joined(separator: ", ")
                                         if !sub.isEmpty {
                                             Text(sub)
                                                 .font(.caption)
@@ -430,7 +439,7 @@ public struct MobileDocumentEditorSheet: View {
                                 draft.coverBanner = nil
                             } label: {
                                 Image(systemName: "trash")
-                                    .font(.system(size: 13, weight: .medium))
+                                    .font(.footnote.weight(.medium))
                                     .frame(width: 28, height: 28)
                             }
                             .buttonStyle(.borderless)
@@ -462,7 +471,23 @@ public struct MobileDocumentEditorSheet: View {
             }
 
             Section {
-                Toggle("Pin", isOn: $draft.isFavorite)
+                Toggle(
+                    "Pin",
+                    isOn: Binding(
+                        get: { draft.isFavorite },
+                        set: { shouldPin in
+                            if shouldPin {
+                                let otherPinnedCount = store.pinnedDocuments.filter { $0.id != draft.id }.count
+                                if otherPinnedCount >= DocumentRecord.maxPinnedDocuments {
+                                    UINotificationFeedbackGenerator().notificationOccurred(.warning)
+                                    store.showToast("Up to \(DocumentRecord.maxPinnedDocuments) items can be pinned — unpin one first")
+                                    return
+                                }
+                            }
+                            draft.isFavorite = shouldPin
+                        }
+                    )
+                )
             }
 
             if !isNewDocument {
@@ -481,34 +506,59 @@ public struct MobileDocumentEditorSheet: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            isEditorKeyboardVisible = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            isEditorKeyboardVisible = false
+        }
         .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                let focusOrder = focusableScalarFieldIDs(in: editableFields)
-                if focusOrder.count > 1 {
-                    Button {
-                        moveFieldFocus(by: -1, in: focusOrder)
-                    } label: {
-                        CurioAppleToolbarIcon("chevron.up")
+            if isEditorKeyboardVisible || focusedFieldID != nil || isAutoFillSearchFocused {
+                ToolbarItem(placement: .principal) {
+                    let focusOrder = focusableScalarFieldIDs(in: editableFields)
+                    HStack(spacing: 4) {
+                        if focusOrder.count > 1 && focusedFieldID != nil {
+                            Button {
+                                moveFieldFocus(by: -1, in: focusOrder)
+                            } label: {
+                                CurioAppleToolbarIcon("chevron.up")
+                                    .frame(width: 32, height: 32)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Previous field")
+                            .disabled(!canMoveFieldFocus(by: -1, in: focusOrder))
+                            .curioKeepKeyboardOpenRegion()
+
+                            Button {
+                                moveFieldFocus(by: 1, in: focusOrder)
+                            } label: {
+                                CurioAppleToolbarIcon("chevron.down")
+                                    .frame(width: 32, height: 32)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Next field")
+                            .disabled(!canMoveFieldFocus(by: 1, in: focusOrder))
+                            .curioKeepKeyboardOpenRegion()
+                        }
+
+                        Button {
+                            focusedFieldID = nil
+                            isAutoFillSearchFocused = false
+                            CurioMobileKeyboardDismisser.dismiss()
+                        } label: {
+                            CurioAppleToolbarIcon("keyboard.chevron.compact.down")
+                                .frame(width: 34, height: 32)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Hide Keyboard")
                     }
-                    .accessibilityLabel("Previous field")
-                    .disabled(!canMoveFieldFocus(by: -1, in: focusOrder))
-
-                    Button {
-                        moveFieldFocus(by: 1, in: focusOrder)
-                    } label: {
-                        CurioAppleToolbarIcon("chevron.down")
-                    }
-                    .accessibilityLabel("Next field")
-                    .disabled(!canMoveFieldFocus(by: 1, in: focusOrder))
+                    .padding(.horizontal, 6)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.75))
                 }
-
-                Spacer()
-
-                Button("Done") {
-                    focusedFieldID = nil
-                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-                }
-                .fontWeight(.semibold)
             }
         }
         .curioMobileListEdgeBlur()
@@ -720,7 +770,7 @@ public struct MobileDocumentEditorSheet: View {
         case .timeInterval:
             return "1h 30m or 90m"
         default:
-            return (field.isPrimaryTitle || field.isRequired) ? "Required" : "Optional"
+            return (field.isPrimaryTitle || field.isRequired) ? "Required" : ""
         }
     }
 
@@ -1077,17 +1127,19 @@ public struct MobileDocumentEditorSheet: View {
 
         case .rating:
             let stars = FieldValue.clampedInt((current.numericValue ?? 0).rounded())
-            HStack {
-                Text(field.name)
-                Spacer()
-                ForEach(1...5, id: \.self) { idx in
-                    Button {
-                        draft.values[field.id] = .integer(Int64(idx == stars ? 0 : idx))
-                    } label: {
-                        Image(systemName: idx <= stars ? "star.fill" : "star")
-                            .foregroundStyle(idx <= stars ? Color.yellow : Color.secondary)
+            LabeledContent(field.name) {
+                HStack(spacing: 0) {
+                    ForEach(1...5, id: \.self) { idx in
+                        Button {
+                            draft.values[field.id] = .integer(Int64(idx == stars ? 0 : idx))
+                        } label: {
+                            Image(systemName: idx <= stars ? "star.fill" : "star")
+                                .foregroundStyle(idx <= stars ? Color.yellow : Color.secondary)
+                                .frame(width: 34, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
             }
             .accessibilityElement(children: .ignore)
@@ -1111,9 +1163,9 @@ public struct MobileDocumentEditorSheet: View {
             }()
             LabeledContent {
                 if hasDate {
-                    HStack(spacing: 8) {
+                    HStack(spacing: 4) {
                         DatePicker(
-                            "",
+                            field.name,
                             selection: Binding(
                                 get: {
                                     if case .date(let d) = current { return d }
@@ -1124,12 +1176,15 @@ public struct MobileDocumentEditorSheet: View {
                             displayedComponents: .date
                         )
                         .labelsHidden()
+                        .accessibilityLabel(field.name)
 
                         Button {
                             draft.values.removeValue(forKey: field.id)
                         } label: {
                             Image(systemName: "xmark.circle.fill")
                                 .foregroundStyle(.secondary)
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.borderless)
                         .accessibilityLabel("Clear \(field.name)")
@@ -1145,11 +1200,9 @@ public struct MobileDocumentEditorSheet: View {
             }
 
         case .color:
-            HStack {
-                Text(field.name)
-                Spacer()
+            LabeledContent(field.name) {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
+                    HStack(spacing: 0) {
                         ForEach(swatchChoices, id: \.self) { hex in
                             Button {
                                 draft.values[field.id] = .color(hex)
@@ -1163,13 +1216,14 @@ public struct MobileDocumentEditorSheet: View {
                                             lineWidth: 2
                                         )
                                     )
+                                    .frame(width: 34, height: 44)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("\(field.name) color: \(CurioColorAccessibility.colorName(forHex: hex))")
                             .accessibilityAddTraits(current.stringValue.caseInsensitiveCompare(hex) == .orderedSame ? .isSelected : [])
                         }
                     }
-                    .padding(.horizontal, 4)
                 }
                 .curioMobileFluidScroll(axes: .horizontal, edgeFadeLength: 16)
             }
@@ -1213,6 +1267,7 @@ public struct MobileDocumentEditorSheet: View {
                             }
                         }
                     }
+                    .accessibilityAddTraits(has ? .isSelected : [])
                 }
                 .curioMobileListEdgeBlur()
                 .navigationTitle(field.name)
@@ -1228,33 +1283,33 @@ public struct MobileDocumentEditorSheet: View {
                 guard case .media(let ref) = current else { return nil }
                 return store.loadUIImage(for: ref, in: collectionID, preferOriginal: false)
             }()
-            HStack(alignment: .center, spacing: 8) {
-                Text(field.name)
-                Spacer(minLength: 8)
-                if let img = loadedImage {
-                    Image(uiImage: img)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: 38, height: 38)
-                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                }
-                PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
-                    EditorImageActionPillLabel(title: "Upload", systemImage: "arrow.up.to.line")
-                }
-                .buttonStyle(.borderless)
-                .help("Upload")
-                .simultaneousGesture(TapGesture().onEnded {
-                    activeImageSlotTarget = EditorImageSlotTarget(field: field, groupIndex: nil)
-                })
-
-                if field.configuration.allowWebImageSearch {
-                    Button {
-                        triggerWebImageSearch(for: field, groupIndex: nil)
-                    } label: {
-                        EditorImageActionPillLabel(title: "Search", systemImage: "magnifyingglass")
+            LabeledContent(field.name) {
+                HStack(alignment: .center, spacing: 8) {
+                    if let img = loadedImage {
+                        Image(uiImage: img)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 38, height: 38)
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
+                    PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
+                        EditorImageActionPillLabel(title: "Upload", systemImage: "arrow.up.to.line")
                     }
                     .buttonStyle(.borderless)
-                    .help("Search")
+                    .help("Upload")
+                    .simultaneousGesture(TapGesture().onEnded {
+                        activeImageSlotTarget = EditorImageSlotTarget(field: field, groupIndex: nil)
+                    })
+
+                    if field.configuration.allowWebImageSearch {
+                        Button {
+                            triggerWebImageSearch(for: field, groupIndex: nil)
+                        } label: {
+                            EditorImageActionPillLabel(title: "Search", systemImage: "magnifyingglass")
+                        }
+                        .buttonStyle(.borderless)
+                        .help("Search")
+                    }
                 }
             }
             .contextMenu {
@@ -1348,7 +1403,8 @@ public struct MobileDocumentEditorSheet: View {
                 } label: {
                     Image(systemName: isRevealed ? "eye.slash" : "eye")
                         .foregroundStyle(.secondary)
-                        .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
                 .help(isRevealed ? "Hide" : "Reveal")
@@ -1396,6 +1452,8 @@ public struct MobileDocumentEditorSheet: View {
                 } label: {
                     Image(systemName: "plus.circle")
                         .foregroundStyle(Color.accentColor)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel("New Linked Document")
@@ -1429,6 +1487,7 @@ public struct MobileDocumentEditorSheet: View {
                                     }
                                 }
                             }
+                            .accessibilityAddTraits(has ? .isSelected : [])
                         }
                     }
                     Section {
@@ -1859,7 +1918,7 @@ public struct MobileDocumentEditorSheet: View {
         var body: some View {
             HStack(alignment: .center, spacing: 4.5) {
                 Image(systemName: systemImage)
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .font(.caption.weight(.semibold))
                     .frame(width: 13, height: 13, alignment: .center)
                 Text(title)
                     .font(.footnote.weight(.medium))

@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import Curio
 
-@Suite("macOS Real-App Sneaker Walkthrough & Help Settings Suite")
+@Suite("macOS Real-App Sneaker Walkthrough & Help Settings Suite", .serialized)
 @MainActor
 struct OnboardingAndHelpAppTests {
 
@@ -165,5 +165,185 @@ struct OnboardingAndHelpAppTests {
         )
         #expect(phonePlacement.pointerEdge == .top)
         #expect(phonePlacement.cardOrigin.y >= 154)
+    }
+
+    @Test("WorkspaceStore personalizes onboarding by chosen interest, opens a filled database immediately, gates TipKit, and sweeps demo artifacts on request")
+    func workspaceStorePersonalizedInterestWalkthroughAndTipKit() throws {
+        let rootURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-mac-interest-tour-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+
+        let prevInterest = CurioOnboardingState.selectedInterest()
+        let prevCompleted = CurioOnboardingState.hasCompletedTutorial()
+        defer {
+            CurioOnboardingState.saveSelectedInterest(prevInterest)
+            if prevCompleted {
+                CurioOnboardingState.markTutorialCompleted()
+            } else {
+                CurioOnboardingState.resetTutorialCompletion()
+            }
+        }
+
+        let store = try WorkspaceStore(
+            storageRootURL: rootURL,
+            secretStore: InMemorySecretStore()
+        )
+        defer { store.close() }
+
+        store.replayOnboardingFromHelp()
+        store.tourCoordinator.selectInterest(.businessInventory)
+        #expect(store.tourCoordinator.selectedInterest == .businessInventory)
+        #expect(!CurioCollectionLayoutsTip.isPostOnboardingReady)
+
+        store.startInteractiveTourFromWelcome()
+        #expect(store.isOnboardingTutorialActive)
+        #expect(store.tourCoordinator.tourMode == .prepopulatedInterestDemo)
+        #expect(store.tourCoordinator.displayTotalSteps == 5)
+        #expect(store.tourCoordinator.activeStep == .cycleViews)
+
+        let demoColID = try #require(store.selectedCollectionID)
+        let demoCol = try #require(store.collections.first(where: { $0.id == demoColID }))
+        #expect(demoCol.name == "Studio Gear & Inventory")
+        #expect(store.documents(in: demoColID).count == 3)
+        #expect(demoCol.showSummaryRibbon)
+
+        // Step 1 of 5 -> Step 2 of 5 -> Add item -> Summary pulse -> Step 3 -> Step 4 -> Step 5 -> Handoff cleanup
+        store.setInlineWorkspaceMode(.table, for: demoColID)
+        #expect(store.tourCoordinator.canManuallyAdvance)
+        store.advanceOrFinishOnboardingTutorialFromCard()
+        #expect(store.tourCoordinator.activeStep == .addThirdDocument)
+
+        store.beginNewDocumentSheet(in: demoColID)
+        var session = try #require(store.documentEditorSession)
+        let costField = try #require(store.fieldsByCollection[demoColID]?.first(where: { $0.kind == .currency }))
+        session.draftDocument.values[costField.id] = .currency(Decimal(300))
+        #expect(store.commitDocumentEditorSession(session))
+        #expect(store.tourCoordinator.summaryPulseRevision == 1)
+        #expect(store.documents(in: demoColID).count == 4)
+        #expect(store.tourCoordinator.activeStep == .viewCharts)
+
+        store.notifyTutorialChartsSheetVisibilityChanged(isOpen: true)
+        store.notifyTutorialChartsSheetVisibilityChanged(isOpen: false)
+        #expect(store.tourCoordinator.activeStep == .addLinkedNote)
+
+        let focusDoc = try #require(store.resolvedTutorialFocusDocument(in: demoColID))
+        store.createLinkedNote(for: focusDoc)
+        store.navigateToDocument(id: focusDoc.id)
+        #expect(store.tourCoordinator.activeStep == .generateBarcode)
+
+        let barcodeField = try #require(store.fieldsByCollection[demoColID]?.first(where: { $0.kind == .barcode }))
+        store.openBarcodeGeneratorForDocumentField(doc: focusDoc, field: barcodeField)
+        store.barcodeStudioRequest?.onApplyPayload?("INV-AKR-0300", .code128)
+        #expect(store.tourCoordinator.canManuallyAdvance)
+
+        store.advanceOrFinishOnboardingTutorialFromCard()
+        #expect(!store.isOnboardingTutorialActive)
+        #expect(store.tourCoordinator.isCompletionHandoffPresented)
+
+        store.removeDemoCollectionFromOnboardingHandoff()
+        #expect(!store.tourCoordinator.isCompletionHandoffPresented)
+        #expect(!store.collections.contains(where: { $0.id == demoColID }))
+        #expect(CurioCollectionLayoutsTip.isPostOnboardingReady)
+
+        // Verify replay Welcome -> Skip vs Open Getting Started & interest demo cleanup
+        store.replayOnboardingFromHelp()
+        #expect(store.isOnboardingWelcomePresented)
+        #expect(!CurioCollectionLayoutsTip.isPostOnboardingReady)
+
+        store.skipWelcomeOnboarding()
+        #expect(!store.isOnboardingWelcomePresented)
+        #expect(CurioHomeGettingStartedTip.isEligible)
+        #expect(CurioCollectionLayoutsTip.isPostOnboardingReady)
+
+        store.openGettingStartedGuide()
+        #expect(!CurioHomeGettingStartedTip.isEligible)
+        #expect(store.selectedCollectionID == CurioTutorialGuideSpec.guidesCollectionID)
+        #expect(store.selectedDocumentIDs.contains(CurioTutorialGuideSpec.startHereDocID))
+
+        // Verify optional sample interest collection creation & clean removal
+        store.tourCoordinator.selectInterest(.organizingNotes)
+        store.completeWelcomeOnboardingWithInterestDemo()
+        let notesDemoID = try #require(store.selectedCollectionID)
+        #expect(store.collections.first(where: { $0.id == notesDemoID })?.name == "Research & Reading Hub")
+        store.removeActiveOnboardingSampleCollection()
+        #expect(!store.collections.contains(where: { $0.id == notesDemoID }))
+    }
+
+    @Test("HIG Single-Screen Welcome, Single Progressive 'Getting Started' Collection (5 interactive items, 1 pinned Start Here, linked Quick Note, QR deep-link), and Native TipKit invalidation/reset")
+    func singleScreenWelcomeProgressiveGettingStartedAndNativeTipKit() throws {
+        let rootURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-mac-hig-onboarding-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+
+        let store = try WorkspaceStore(
+            storageRootURL: rootURL,
+            secretStore: InMemorySecretStore()
+        )
+        defer { store.close() }
+
+        // 1. Single-screen HIG Welcome highlights (3 scannable value propositions)
+        #expect(CurioWelcomeHighlightSpec.highlights.count == 3)
+        for highlight in CurioWelcomeHighlightSpec.highlights {
+            #expect(!highlight.title.isEmpty)
+            #expect(!highlight.detail.isEmpty)
+            #expect(!highlight.systemImage.isEmpty)
+        }
+
+        // 2. Primary CTA ("Open Getting Started") completes Welcome and opens the single "Getting Started" collection
+        store.replayOnboardingFromHelp()
+        #expect(store.isOnboardingWelcomePresented)
+        store.completeWelcomeAndOpenGettingStarted()
+        #expect(!store.isOnboardingWelcomePresented)
+        #expect(!CurioHomeGettingStartedTip.isEligible)
+        #expect(CurioCollectionLayoutsTip.isPostOnboardingReady)
+        #expect(!CurioBarcodeQuickScanTip.hasInteractedWithCollection)
+
+        // 3. Single progressive "Getting Started" collection (replaces dual "Curio Guides" containers)
+        let guidesCol = try #require(store.collections.first(where: { $0.id == CurioTutorialGuideSpec.guidesCollectionID }))
+        #expect(guidesCol.name == "Getting Started")
+        #expect(guidesCol.containerKind == .collection)
+        #expect(!store.collections.contains(where: { $0.containerKind == .notebook && $0.name == "Curio Guides" }))
+
+        let guideDocs = store.documents(in: guidesCol.id)
+        #expect(guideDocs.count == 5)
+        #expect(Set(guideDocs.map(\.id)) == Set(CurioTutorialGuideSpec.allGuideDocumentIDs))
+
+        // Only "Start Here" in Getting Started is pinned by default, leaving 4 of 5 pin slots free for the user's own items
+        let pinnedIDs = Set(store.allPinnedDocuments.filter { $0.collectionID == guidesCol.id }.map(\.id))
+        #expect(pinnedIDs == Set(CurioTutorialGuideSpec.pinnedDocumentIDs))
+        #expect(pinnedIDs.count == 1)
+
+        // Interactive progress summary & checkbox schema
+        #expect(guidesCol.showSummaryRibbon)
+        #expect(guidesCol.showItemCountInSummary)
+        #expect(guidesCol.summaryEntries.count == 1)
+        let fields = try #require(store.fieldsByCollection[guidesCol.id])
+        let triedField = try #require(fields.first(where: { $0.kind == .checkbox }))
+        let startHereDoc = try #require(store.documentsByID[CurioTutorialGuideSpec.startHereDocID])
+        #expect(startHereDoc.values[triedField.id] == .boolean(false))
+
+        // 4. Linked Quick Note backlink + saved QR deep-link resolving directly to the Note
+        let linkedNote = try #require(store.documentsByID[CurioTutorialGuideSpec.welcomeLinkedNoteID])
+        let barcodeDoc = try #require(store.documentsByID[CurioTutorialGuideSpec.barcodesDocID])
+        let barcodeField = try #require(fields.first(where: { $0.kind == .barcode }))
+        let qrPayload = try #require(barcodeDoc.values[barcodeField.id]?.stringValue)
+        #expect(qrPayload == CurioTutorialGuideSpec.sampleQRDeepLinkPayload)
+        #expect(store.coreStore.resolveBarcodeOrDeepLinkMatchingDocuments(qrPayload).first?.id == linkedNote.id)
+
+        let savedBarcodes = store.coreStore.loadSavedBarcodes()
+        #expect(savedBarcodes.contains(where: { $0.id == CurioTutorialGuideSpec.sampleQRBarcodeItemID }))
+
+        // 5. Organic feature discovery unlocks secondary TipKit rule and invalidates cleanly without custom banners
+        CurioTipKitCoordinator.markViewSwitcherUsed()
+        #expect(CurioBarcodeQuickScanTip.hasInteractedWithCollection)
+        CurioTipKitCoordinator.markBarcodeStudioUsed()
+
+        // 6. Restore Getting Started Guides & Reset Contextual Tips from Settings -> Help
+        store.restorePreSavedTutorialGuidesAndPins()
+        #expect(store.selectedCollectionID == guidesCol.id)
+        #expect(store.documents(in: guidesCol.id).count == 5)
+        store.resetContextualTipsFromSettings()
+        #expect(!CurioBarcodeQuickScanTip.hasInteractedWithCollection)
+        #expect(CurioCollectionLayoutsTip.isPostOnboardingReady)
     }
 }

@@ -16,6 +16,7 @@ struct EditFieldView: View {
     var onDelete: (UUID) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
     @State private var newOptionText: String = ""
     @State private var draftSharedPicklist: PicklistDefinition?
     @State private var showCreateSharedListInput: Bool = false
@@ -176,7 +177,7 @@ struct EditFieldView: View {
                                 CurioFormDivider()
 
                                 CurioFormControlRow("Number of lines") {
-                                    Picker("", selection: $field.configuration.multipleLinesInList) {
+                                    Picker("Number of lines", selection: $field.configuration.multipleLinesInList) {
                                         Text("Single line").tag(false)
                                         Text("Multiple lines").tag(true)
                                     }
@@ -277,10 +278,10 @@ struct EditFieldView: View {
                 }
 
                 Text(isExisting ? "Edit field" : "New field")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(CurioTypography.sheetTitle)
             }
-            .padding(.horizontal, 20)
-            .frame(height: 54)
+            .padding(.horizontal, CurioSpacing.lg)
+            .frame(height: CurioSpacing.sheetHeaderHeight)
         }
         .task(id: draftSharedPicklist) {
             guard let pending = draftSharedPicklist else { return }
@@ -380,7 +381,7 @@ struct EditFieldView: View {
                         helpTitle: "Barcode Format",
                         helpMessage: CurioBarcodeFriendlyCopy.plainSubtitle(for: field.configuration.barcodeSymbology)
                     ) {
-                        Picker("", selection: $field.configuration.barcodeSymbology) {
+                        Picker("Format", selection: $field.configuration.barcodeSymbology) {
                             ForEach(BarcodeSymbologyKind.allCases) { sym in
                                 Text(CurioBarcodeFriendlyCopy.friendlyTitle(for: sym)).tag(sym)
                             }
@@ -392,7 +393,7 @@ struct EditFieldView: View {
                     CurioFormDivider()
 
                     CurioFormControlRow("Size in Document") {
-                        Picker("", selection: $field.configuration.barcodeDisplaySize) {
+                        Picker("Size in Document", selection: $field.configuration.barcodeDisplaySize) {
                             ForEach(BarcodeDisplaySize.allCases) { size in
                                 Text(size.displayName).tag(size)
                             }
@@ -409,7 +410,7 @@ struct EditFieldView: View {
 
                 CurioFormCard {
                     CurioFormControlRow("Map in Document") {
-                        Picker("", selection: $field.configuration.documentMapDisplay) {
+                        Picker("Map in Document", selection: $field.configuration.documentMapDisplay) {
                             ForEach(AddressMapDisplaySize.allCases) { size in
                                 Text(size.displayName).tag(size)
                             }
@@ -421,7 +422,7 @@ struct EditFieldView: View {
                     CurioFormDivider()
 
                     CurioFormControlRow("Map in Collection") {
-                        Picker("", selection: $field.configuration.collectionMapDisplay) {
+                        Picker("Map in Collection", selection: $field.configuration.collectionMapDisplay) {
                             ForEach(AddressMapDisplaySize.allCases) { size in
                                 Text(size.displayName).tag(size)
                             }
@@ -482,7 +483,7 @@ struct EditFieldView: View {
                 "Selection Options",
                 helpTitle: "Single-Select vs Multi-Select & Shared Lists",
                 helpMessage: "• Single-Select: picks ONE option per document (ideal for Status or Kanban columns).\n• Multi-Select: toggles MULTIPLE color-coded options or tags per document.\n• Shared List: reuses the same option set across multiple collections.",
-                helpExample: "CONTAINS({Genres}, \"Sci-Fi\")  •  COUNT_ITEMS({Genres})"
+                helpExample: "CONTAINS({Genres}, \"Sci-Fi\")\nCOUNT_ITEMS({Genres})"
             )
 
             CurioFormCard {
@@ -506,7 +507,7 @@ struct EditFieldView: View {
                 CurioFormDivider()
 
                 CurioFormControlRow("Options Source") {
-                    Picker("", selection: $field.configuration.sharedPicklistID) {
+                    Picker("Options Source", selection: $field.configuration.sharedPicklistID) {
                         Text("Custom").tag(UUID?.none)
                         ForEach(store.picklists) { list in
                             Text("Shared: \(list.name)").tag(UUID?.some(list.id))
@@ -625,8 +626,11 @@ struct EditFieldView: View {
                             } label: {
                                 Image(systemName: "xmark.circle.fill")
                                     .foregroundStyle(.secondary)
+                                    .frame(width: 24, height: 24)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
+                            .accessibilityLabel("Remove option \(opt.name)")
                         }
                         .frame(maxWidth: .infinity, minHeight: 38)
                         .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
@@ -683,8 +687,11 @@ struct EditFieldView: View {
                             } label: {
                                 Image(systemName: "xmark.circle.fill")
                                     .foregroundStyle(.secondary)
+                                    .frame(width: 24, height: 24)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
+                            .accessibilityLabel("Remove option \(opt.name)")
                         }
                         .frame(maxWidth: .infinity, minHeight: 38)
                         .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
@@ -737,7 +744,7 @@ struct EditFieldView: View {
 
             CurioFormCard {
                 CurioFormControlRow("Target Collection") {
-                    Picker("", selection: $field.configuration.targetCollectionID) {
+                    Picker("Target Collection", selection: $field.configuration.targetCollectionID) {
                         Text("Select…").tag(UUID?.none)
                         let isOffline = CurioPrivacyPolicy.shared.isOfflineModeEnabled
                         ForEach(store.collections.filter { col in
@@ -764,7 +771,7 @@ struct EditFieldView: View {
 
                 CurioFormControlRow("Link Type") {
                     Picker(
-                        "",
+                        "Link Type",
                         selection: Binding(
                             get: { field.kind == .documents },
                             set: { multi in
@@ -909,7 +916,7 @@ struct EditFieldView: View {
                 }
 
                 CurioFormControlRow("Source Collection") {
-                    Picker("", selection: $field.configuration.inverseSourceCollectionID) {
+                    Picker("Source Collection", selection: $field.configuration.inverseSourceCollectionID) {
                         Text("Select…").tag(UUID?.none)
                         ForEach(store.collections.filter { store.isCollectionUnlocked($0) }) { col in
                             Text(col.name).tag(UUID?.some(col.id))
@@ -925,7 +932,7 @@ struct EditFieldView: View {
                     }
                     CurioFormDivider()
                     CurioFormControlRow("Reference Field") {
-                        Picker("", selection: $field.configuration.inverseSourceFieldID) {
+                        Picker("Reference Field", selection: $field.configuration.inverseSourceFieldID) {
                             Text("Select…").tag(UUID?.none)
                             ForEach(refFields) { rf in
                                 Text(rf.name).tag(UUID?.some(rf.id))
@@ -1195,7 +1202,7 @@ struct EditFieldView: View {
                     .padding(CurioFormMetrics.rowLeadingPadding)
                 } else {
                     CurioFormControlRow("Relationship Field") {
-                        Picker("", selection: $field.configuration.rollupLinkFieldID) {
+                        Picker("Relationship Field", selection: $field.configuration.rollupLinkFieldID) {
                             Text("Select…").tag(UUID?.none)
                             ForEach(linkFields) { lf in
                                 Text(lf.name).tag(UUID?.some(lf.id))
@@ -1220,7 +1227,7 @@ struct EditFieldView: View {
 
                     CurioFormControlRow("Function") {
                         Picker(
-                            "",
+                            "Function",
                             selection: Binding(
                                 get: { field.configuration.rollupFunction ?? .count },
                                 set: { newFn in
@@ -1250,7 +1257,7 @@ struct EditFieldView: View {
                         ) {
                             if !targetFields.isEmpty {
                                 Picker(
-                                    "",
+                                    "Target Field",
                                     selection: Binding(
                                         get: { field.configuration.rollupTargetFieldName ?? "" },
                                         set: { field.configuration.rollupTargetFieldName = $0.isEmpty ? nil : $0 }
@@ -1276,6 +1283,7 @@ struct EditFieldView: View {
                                 .textFieldStyle(.plain)
                                 .font(.system(size: 13))
                                 .frame(width: 150)
+                                .accessibilityLabel("Target Field")
                             }
                         }
                     }
@@ -1284,7 +1292,7 @@ struct EditFieldView: View {
 
                     CurioFormControlRow("Format") {
                         Picker(
-                            "",
+                            "Format",
                             selection: Binding(
                                 get: {
                                     if let c = field.configuration.currencyCode, !c.isEmpty { return "CURR:\(c)" }
@@ -1389,13 +1397,13 @@ struct EditFieldView: View {
                     "Group Configuration",
                     helpTitle: "Repeating Group Fields",
                     helpMessage: "Create either a dynamic list ('+ Add \(field.groupSingularItemLabel)') or an exact fixed count of numbered fields on every document.",
-                    helpExample: "COUNT_ITEMS({\(field.name)})  •  ITEM_AT({\(field.name)}, 1)"
+                    helpExample: "COUNT_ITEMS({\(field.name)})\nITEM_AT({\(field.name)}, 1)"
                 )
 
                 CurioFormCard {
                     CurioFormControlRow("Item Type") {
                         Picker(
-                            "",
+                            "Item Type",
                             selection: Binding(
                                 get: { field.configuration.groupItemKind ?? .text },
                                 set: { newKind in
@@ -1440,7 +1448,7 @@ struct EditFieldView: View {
                     CurioFormDivider()
 
                     CurioFormControlRow("Repeat Mode") {
-                        Picker("", selection: $field.configuration.groupRepeatMode) {
+                        Picker("Repeat Mode", selection: $field.configuration.groupRepeatMode) {
                             ForEach(GroupRepeatMode.allCases) { mode in
                                 Text(mode.displayName).tag(mode)
                             }
@@ -1458,7 +1466,7 @@ struct EditFieldView: View {
                                     .font(.system(size: 13.5, weight: .semibold, design: .monospaced))
                                     .foregroundStyle(.primary)
                                 Stepper(
-                                    "",
+                                    "Number of Fields",
                                     value: Binding(
                                         get: { max(1, min(50, field.configuration.groupFixedCount)) },
                                         set: { field.configuration.groupFixedCount = max(1, min(50, $0)) }
@@ -1479,7 +1487,7 @@ struct EditFieldView: View {
                     CurioFormCard {
                         CurioFormControlRow("Currency Code") {
                             Picker(
-                                "",
+                                "Currency Code",
                                 selection: Binding(
                                     get: { field.configuration.currencyCode ?? "USD" },
                                     set: { field.configuration.currencyCode = $0 }
@@ -1503,7 +1511,7 @@ struct EditFieldView: View {
                     CurioSectionHeader("Target Collection")
                     CurioFormCard {
                         CurioFormControlRow("Collection") {
-                            Picker("", selection: $field.configuration.targetCollectionID) {
+                            Picker("Collection", selection: $field.configuration.targetCollectionID) {
                                 Text("Select…").tag(UUID?.none)
                                 ForEach(store.collections.filter { store.isCollectionUnlocked($0) }) { col in
                                     Text(col.name).tag(UUID?.some(col.id))

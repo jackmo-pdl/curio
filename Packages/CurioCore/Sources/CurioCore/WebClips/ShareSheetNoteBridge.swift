@@ -170,16 +170,24 @@ extension WebClipSpoolQueue {
 
         guard !files.isEmpty else { return [] }
         let key = try resolveOrCreateSpoolKey(in: baseDir)
+        let candidateKeys = candidateDecryptionKeys(primaryKey: key, in: baseDir)
 
         var entries: [SpooledDraftEntry<ShareNoteDraftPayload>] = []
         for fileURL in files {
             guard let rawData = try? Data(contentsOf: fileURL) else {
                 continue
             }
-            if let decoded = Self.decodeBinaryNoteEnvelope(rawData, using: key) {
+            var matchedPayload: ShareNoteDraftPayload?
+            for candidateKey in candidateKeys {
+                if let decoded = Self.decodeBinaryNoteEnvelope(rawData, using: candidateKey) {
+                    matchedPayload = decoded
+                    break
+                }
+            }
+            if let decoded = matchedPayload {
                 entries.append(SpooledDraftEntry(fileURL: fileURL, payload: decoded))
             } else {
-                securelyRemoveFile(at: fileURL)
+                quarantineCorruptedSpoolFile(at: fileURL, in: baseDir, reason: "ShareNoteDraftPayload authentication or framing mismatch")
             }
         }
 
@@ -281,6 +289,14 @@ extension CurioVaultSessionStore {
     ) {
         var containers: [ShareTargetNoteContainerDescriptor] = []
 
+        func containerIsAtCap(_ containerID: UUID) -> Bool {
+            guard let delegate = hostDelegate else { return false }
+            return !delegate.vaultSessionCanInsertDocuments(
+                currentCountInCollection: totalDocumentCount(in: containerID),
+                adding: 1
+            )
+        }
+
         if let existingQuick = collections.first(where: { $0.containerKind == .quickNotesInbox }) {
             if !existingQuick.isLocked && existingQuick.effectiveShortcutsPolicy != .disabled {
                 containers.append(
@@ -290,7 +306,8 @@ extension CurioVaultSessionStore {
                         iconName: existingQuick.iconName,
                         accentHex: existingQuick.accentHex,
                         isQuickNotesInbox: true,
-                        sortOrder: -1000
+                        sortOrder: -1000,
+                        isAtFreeTierCap: containerIsAtCap(existingQuick.id)
                     )
                 )
             }
@@ -324,7 +341,8 @@ extension CurioVaultSessionStore {
                     iconName: nb.iconName,
                     accentHex: nb.accentHex,
                     isQuickNotesInbox: false,
-                    sortOrder: nb.sortOrder
+                    sortOrder: nb.sortOrder,
+                    isAtFreeTierCap: containerIsAtCap(nb.id)
                 )
             )
         }
@@ -386,7 +404,8 @@ extension CurioVaultSessionStore {
     @discardableResult
     public func ingestShareNoteDraft(
         _ draft: ShareNoteDraftPayload,
-        scheduleSync: Bool = true
+        scheduleSync: Bool = true,
+        notifyFreeTierDelegate: Bool = true
     ) throws -> ShareNoteIngestionOutcome {
         let addition = ShareNoteDraftPayload.composeNoteMarkdownSegment(
             bodyMarkdown: draft.bodyMarkdown,
@@ -460,7 +479,9 @@ extension CurioVaultSessionStore {
         let currentCount = totalDocumentCount(in: targetContainer.id)
         if let delegate = hostDelegate,
            !delegate.vaultSessionCanInsertDocuments(currentCountInCollection: currentCount, adding: 1) {
-            delegate.vaultSessionDidHitFreeTierLimit()
+            if notifyFreeTierDelegate {
+                delegate.vaultSessionDidHitFreeTierLimit()
+            }
             throw NSError(
                 domain: "CurioNotes",
                 code: 402,
@@ -529,7 +550,7 @@ extension CurioVaultSessionStore {
     }
 
     /// Drains all encrypted `ShareNoteDraftPayload` items queued by the Share Extension.
-    /// Zero-wipes each spooled `.curionotetask` file strictly AFTER SQLite persistence commits.
+    /// Isolates per-entry errors (`SEC-22`) and zero-wipes each spooled `.curionotetask` file strictly AFTER SQLite persistence commits.
     @discardableResult
     public func drainPendingShareNoteSpool(
         queue: WebClipSpoolQueue = .shared
@@ -540,18 +561,43 @@ extension CurioVaultSessionStore {
 
         var outcomes: [ShareNoteIngestionOutcome] = []
         outcomes.reserveCapacity(entries.count)
-        defer {
-            if !outcomes.isEmpty {
-                syncShareTargetCatalogToSpool(queue: queue)
+        var firstError: Error?
+        var shouldNotifyFreeTierOnce = false
+
+        for entry in entries {
+            do {
+                let outcome = try ingestShareNoteDraft(
+                    entry.payload,
+                    scheduleSync: false,
+                    notifyFreeTierDelegate: false
+                )
+                queue.acknowledgeProcessedSpoolFile(at: entry.fileURL)
+                notifiedFreeTierBlockedSpoolEntryIDs.remove(entry.payload.id)
+                outcomes.append(outcome)
+            } catch {
+                if firstError == nil {
+                    firstError = error
+                }
+                let nsErr = error as NSError
+                if nsErr.code == 402 {
+                    if notifiedFreeTierBlockedSpoolEntryIDs.insert(entry.payload.id).inserted {
+                        shouldNotifyFreeTierOnce = true
+                    }
+                }
             }
         }
 
-        for (idx, entry) in entries.enumerated() {
-            let isLast = (idx == entries.count - 1)
-            let outcome = try ingestShareNoteDraft(entry.payload, scheduleSync: isLast)
-            queue.acknowledgeProcessedSpoolFile(at: entry.fileURL)
-            outcomes.append(outcome)
+        if shouldNotifyFreeTierOnce {
+            hostDelegate?.vaultSessionDidHitFreeTierLimit()
         }
-        return outcomes
+        if !outcomes.isEmpty {
+            hostDelegate?.vaultSessionScheduleAutomaticSync()
+            syncShareTargetCatalogToSpool(queue: queue)
+            return outcomes
+        }
+        if let firstError {
+            throw firstError
+        }
+        return []
     }
 }

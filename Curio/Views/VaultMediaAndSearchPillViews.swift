@@ -1054,7 +1054,6 @@ public struct CurioToolbarShareAndEllipsisCapsule<MenuContent: View>: View {
                         .imageScale(CurioTopBarMetrics.iconImageScale)
                         .foregroundStyle(Color.primary.opacity(isShareEnabled ? 1.0 : 0.35))
                         .scaleEffect(!reduceMotion && shareHighlight ? 1.04 : 1.0)
-                        .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                 }
                 .frame(width: slotWidth, height: height)
                 .contentShape(Rectangle())
@@ -1085,7 +1084,6 @@ public struct CurioToolbarShareAndEllipsisCapsule<MenuContent: View>: View {
                             : Color.primary
                     )
                     .scaleEffect(!reduceMotion && isMenuHovered && !isMenuOpen ? 1.05 : 1.0)
-                    .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                     .allowsHitTesting(false)
 
                 Menu {

@@ -216,10 +216,10 @@ if hits:
 }
 
 check_core_tests() {
-  local min_tests=192
+  local min_tests=239
   local test_out
   test_out="$(mktemp /tmp/curio_core_tests.XXXXXX)"
-  if ! swift test --package-path Packages/CurioCore 2>&1 | tee "$test_out"; then
+  if ! swift test --no-parallel --package-path Packages/CurioCore 2>&1 | tee "$test_out"; then
     rm -f "$test_out"
     return 1
   fi

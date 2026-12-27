@@ -48,7 +48,7 @@ public enum PadSettingsCategory: String, CaseIterable, Identifiable, Hashable {
         case .shortcuts: return "sparkles.rectangle.stack.fill"
         case .urlAutomation: return "link"
         case .catalogAPIKeys: return "sparkles"
-        case .lists: return "list.bullet.rectangle"
+        case .lists: return "list.bullet.clipboard"
         case .privacyAndSecurity: return "lock.shield.fill"
         case .storageUsage: return "externaldrive.fill"
         case .curioPro: return "crown.fill"
@@ -335,8 +335,7 @@ struct ShowPairingCodePage: View {
                     .padding(.vertical, 10)
 
                     Button {
-                        UIPasteboard.general.string = session.qrURIString
-                        store.showToast("Copied pairing code")
+                        store.copySensitiveSecret(session.qrURIString)
                     } label: {
                         Label("Copy Pairing Link", systemImage: "doc.on.doc")
                     }
@@ -390,6 +389,21 @@ struct ShowPairingCodePage: View {
                 generateSession()
             }
         }
+        .onDisappear {
+            if activeSession != nil {
+                store.syncKeyring.cancelAllActivePairingSessions()
+            }
+        }
+        .onChange(of: store.isAppLocked) { _, locked in
+            if locked {
+                activeSession = nil
+            }
+        }
+        .onChange(of: store.privacyRefreshRevision) { _, _ in
+            if store.vaultKeyManager.hasExistingVaultConfiguration && !store.vaultKeyManager.isVaultKeyAvailable {
+                activeSession = nil
+            }
+        }
         .task(id: activeSession?.sessionID) {
             guard let session = activeSession else { return }
             while !Task.isCancelled {
@@ -415,8 +429,25 @@ struct ShowPairingCodePage: View {
 
     private func generateSession() {
         Task {
+            let hasProtected = store.collections.contains(where: \.isLocked)
+            if hasProtected && !store.vaultKeyManager.isVaultKeyAvailable {
+                store.showToast("Unlock a protected collection before linking a new device")
+                return
+            }
+            if store.vaultKeyManager.isRAMOnlyPassphraseMode && !store.vaultKeyManager.isVaultKeyAvailable {
+                store.showToast("Unlock your RAM-Only Vault Passphrase before linking a new device")
+                return
+            }
             let ok = await store.authenticateBiometricsOrPasscode(reason: "Generate a Curio QR pairing code")
             guard ok else { return }
+            if store.vaultKeyManager.hasExistingVaultConfiguration && !store.vaultKeyManager.isVaultKeyAvailable {
+                do {
+                    _ = try store.vaultKeyManager.resolveOrCreateActiveKey()
+                } catch {
+                    store.showToast("Unlock your Vault Decryption Key before linking a new device")
+                    return
+                }
+            }
             let syncSettings = CurioSyncSettings.shared
             let cloudRelayActive = syncSettings.isEncryptediCloudRelayEnabled
                 && !CurioPrivacyPolicy.shared.isOfflineModeEnabled
@@ -455,7 +486,7 @@ struct PeerDeviceSafetyDetailPage: View {
 
             Section {
                 Text(safety)
-                    .font(.system(size: 17, weight: .semibold, design: .monospaced))
+                    .font(.system(.body, design: .monospaced).weight(.semibold))
                     .multilineTextAlignment(.center)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity)
@@ -832,13 +863,13 @@ public struct PadSettingsContentColumnView: View {
 
             Section {
                 padHelpActionRow(
-                    icon: "list.number",
+                    icon: "sparkles",
                     hex: "#636366",
-                    title: "Run Tutorial",
+                    title: "Getting Started",
                     trailingSymbol: "chevron.forward"
                 ) {
                     DispatchQueue.main.async {
-                        store.openOnboardingTutorial()
+                        store.openGettingStartedGuide()
                     }
                 }
 
@@ -905,7 +936,7 @@ public struct PadSettingsContentColumnView: View {
                 Spacer(minLength: 6)
                 if let value, !value.isEmpty {
                     Text(value)
-                        .font(.footnote)
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
@@ -936,13 +967,11 @@ public struct PadSettingsContentColumnView: View {
                 Spacer(minLength: 6)
                 if let value, !value.isEmpty {
                     Text(value)
-                        .font(.footnote)
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
-                Image(systemName: trailingSymbol)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.tertiary)
+                CurioAppleTrailingAccessoryIcon(systemName: trailingSymbol)
             }
         }
         .buttonStyle(CurioMobileInteractiveRowButtonStyle())
@@ -1003,6 +1032,7 @@ public struct PadSettingsDetailColumnView: View {
 
 public struct MobileSettingsView: View {
     @Bindable var store: MobileWorkspaceStore
+    @State private var activeDestination: PadSettingsCategory?
 
     public init(store: MobileWorkspaceStore) {
         self.store = store
@@ -1016,181 +1046,120 @@ public struct MobileSettingsView: View {
             List {
                 // Group 1: Spreadsheets, Import & Export
                 Section {
-                    NavigationLink {
-                        SpreadsheetsImportExportSettingsPage(store: store)
-                    } label: {
-                        settingsRootRow(
-                            icon: "tablecells.fill",
-                            hex: "#34C759",
-                            title: "Spreadsheets, Import & Export"
-                        )
+                    settingsButtonRow(
+                        icon: "tablecells.fill",
+                        title: "Spreadsheets, Import & Export"
+                    ) {
+                        activeDestination = .spreadsheets
                     }
                 }
 
                 // Group 2: Siri & Apple Shortcuts, URL & Automation, Catalog API Keys
                 Section {
-                    NavigationLink {
-                        ShortcutsSettingsPage(store: store)
-                    } label: {
-                        settingsRootRow(
-                            icon: "sparkles.rectangle.stack.fill",
-                            hex: "#5856D6",
-                            title: "Siri & Apple Shortcuts"
-                        )
+                    settingsButtonRow(
+                        icon: "sparkles.rectangle.stack.fill",
+                        title: "Siri & Apple Shortcuts"
+                    ) {
+                        activeDestination = .shortcuts
                     }
 
-                    NavigationLink {
-                        URLAutomationSettingsPage(store: store)
-                    } label: {
-                        settingsRootRow(
-                            icon: "link",
-                            hex: "#00C7BE",
-                            title: "URL & Automation"
-                        )
+                    settingsButtonRow(
+                        icon: "link",
+                        title: "URL & Automation"
+                    ) {
+                        activeDestination = .urlAutomation
                     }
 
-                    NavigationLink {
-                        CatalogAPIKeysSettingsPage(store: store)
-                    } label: {
-                        settingsRootRow(
-                            icon: "sparkles",
-                            hex: "#007AFF",
-                            title: "Catalog Packs & API Keys"
-                        )
+                    settingsButtonRow(
+                        icon: "sparkles",
+                        title: "Catalog Packs & API Keys"
+                    ) {
+                        activeDestination = .catalogAPIKeys
                     }
                 }
 
                 // Group 3: Lists, Privacy & Security, Storage Usage, Curio Pro
                 Section {
-                    NavigationLink {
-                        MobileListsManagerView(store: store)
-                    } label: {
-                        settingsRootRow(
-                            icon: "list.bullet.rectangle",
-                            hex: "#32ADE6",
-                            title: "Lists"
-                        )
+                    settingsButtonRow(
+                        icon: "list.bullet.clipboard",
+                        title: "Lists"
+                    ) {
+                        activeDestination = .lists
                     }
 
-                    NavigationLink {
-                        PrivacyAndSecuritySettingsPage(store: store)
-                    } label: {
-                        settingsRootRow(
-                            icon: CurioPrivacyPolicy.shared.isOfflineModeEnabled ? "lock.shield.fill" : "wifi",
-                            hex: "#007AFF",
-                            title: "Privacy & Security",
-                            value: CurioPrivacyPolicy.shared.isOfflineModeEnabled ? "Offline" : nil
-                        )
+                    settingsButtonRow(
+                        icon: CurioPrivacyPolicy.shared.isOfflineModeEnabled ? "lock.shield.fill" : "wifi",
+                        title: "Privacy & Security",
+                        value: CurioPrivacyPolicy.shared.isOfflineModeEnabled ? "Offline" : nil
+                    ) {
+                        activeDestination = .privacyAndSecurity
                     }
 
-                    NavigationLink {
-                        StorageUsageSettingsPage(store: store)
-                    } label: {
-                        settingsRootRow(
-                            icon: "externaldrive.fill",
-                            hex: "#FF9500",
-                            title: "Storage Usage",
-                            value: dbBytes > 0 ? ByteCountFormatter.string(fromByteCount: dbBytes, countStyle: .file) : nil
-                        )
+                    settingsButtonRow(
+                        icon: "externaldrive.fill",
+                        title: "Storage Usage",
+                        value: dbBytes > 0 ? ByteCountFormatter.string(fromByteCount: dbBytes, countStyle: .file) : nil
+                    ) {
+                        activeDestination = .storageUsage
                     }
 
-                    NavigationLink {
-                        CurioProSettingsPage(store: store)
-                    } label: {
-                        settingsRootRow(
-                            icon: "crown.fill",
-                            hex: "#5856D6",
-                            title: "Curio Pro",
-                            value: store.proStore.isProUnlocked ? "Lifetime Active" : "Free Tier"
-                        )
+                    settingsButtonRow(
+                        icon: "crown.fill",
+                        title: "Curio Pro",
+                        value: store.proStore.isProUnlocked ? "Lifetime Active" : "Free Tier"
+                    ) {
+                        activeDestination = .curioPro
                     }
                 }
 
                 // Group 4: Help
                 Section {
-                    Button {
+                    settingsButtonRow(
+                        icon: "sparkles",
+                        title: "Getting Started"
+                    ) {
                         DispatchQueue.main.async {
-                            store.openOnboardingTutorial()
-                        }
-                    } label: {
-                        HStack(spacing: 12) {
-                            settingsRootRow(
-                                icon: "list.number",
-                                hex: "#636366",
-                                title: "Run Tutorial"
-                            )
-                            CurioAppleDisclosureChevron()
+                            store.openGettingStartedGuide()
                         }
                     }
-                    .buttonStyle(CurioMobileInteractiveRowButtonStyle())
 
-                    NavigationLink {
-                        QuickGuideSettingsPage()
-                    } label: {
-                        settingsRootRow(
-                            icon: "book.fill",
-                            hex: "#636366",
-                            title: "Quick Guide"
-                        )
+                    settingsButtonRow(
+                        icon: "book.fill",
+                        title: "Quick Guide"
+                    ) {
+                        activeDestination = .quickGuide
                     }
 
-                    NavigationLink {
-                        MobileHelpSettingsPage(store: store)
-                    } label: {
-                        settingsRootRow(
-                            icon: "questionmark.circle.fill",
-                            hex: "#636366",
-                            title: "Help"
-                        )
+                    settingsButtonRow(
+                        icon: "questionmark.circle.fill",
+                        title: "Help"
+                    ) {
+                        activeDestination = .help
                     }
 
-                    Button {
+                    settingsButtonRow(
+                        icon: "book.closed.fill",
+                        title: "Learn",
+                        trailingSymbol: "arrow.up.right"
+                    ) {
                         CurioMobileHelpActions.openExternalURL(CurioHelpResources.learnURL)
-                    } label: {
-                        HStack(spacing: 12) {
-                            settingsRootRow(
-                                icon: "book.closed.fill",
-                                hex: "#636366",
-                                title: "Learn"
-                            )
-                            Image(systemName: "arrow.up.right")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.tertiary)
-                        }
                     }
-                    .buttonStyle(CurioMobileInteractiveRowButtonStyle())
 
-                    Button {
+                    settingsButtonRow(
+                        icon: "doc.text.fill",
+                        title: "Documentation",
+                        trailingSymbol: "arrow.up.right"
+                    ) {
                         CurioMobileHelpActions.openExternalURL(CurioHelpResources.documentationURL)
-                    } label: {
-                        HStack(spacing: 12) {
-                            settingsRootRow(
-                                icon: "doc.text.fill",
-                                hex: "#636366",
-                                title: "Documentation"
-                            )
-                            Image(systemName: "arrow.up.right")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.tertiary)
-                        }
                     }
-                    .buttonStyle(CurioMobileInteractiveRowButtonStyle())
 
-                    Button {
+                    settingsButtonRow(
+                        icon: "envelope.fill",
+                        title: "Contact",
+                        trailingSymbol: "arrow.up.right"
+                    ) {
                         CurioMobileHelpActions.openSupportEmail(store: store)
-                    } label: {
-                        HStack(spacing: 12) {
-                            settingsRootRow(
-                                icon: "envelope.fill",
-                                hex: "#636366",
-                                title: "Contact"
-                            )
-                            Image(systemName: "arrow.up.right")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.tertiary)
-                        }
                     }
-                    .buttonStyle(CurioMobileInteractiveRowButtonStyle())
                     .contextMenu {
                         Button {
                             CurioMobileHelpActions.copySupportEmail(store: store)
@@ -1208,27 +1177,59 @@ public struct MobileSettingsView: View {
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.large)
             .curioMobileCompactNavigationTitle("Settings")
+            .navigationDestination(item: $activeDestination) { category in
+                switch category {
+                case .spreadsheets:
+                    SpreadsheetsImportExportSettingsPage(store: store)
+                case .shortcuts:
+                    ShortcutsSettingsPage(store: store)
+                case .urlAutomation:
+                    URLAutomationSettingsPage(store: store)
+                case .catalogAPIKeys:
+                    CatalogAPIKeysSettingsPage(store: store)
+                case .lists:
+                    MobileListsManagerView(store: store)
+                case .privacyAndSecurity:
+                    PrivacyAndSecuritySettingsPage(store: store)
+                case .storageUsage:
+                    StorageUsageSettingsPage(store: store)
+                case .curioPro:
+                    CurioProSettingsPage(store: store)
+                case .quickGuide:
+                    QuickGuideSettingsPage()
+                case .help:
+                    MobileHelpSettingsPage(store: store)
+                }
+            }
         }
         .id(store.settingsNavigationResetID)
     }
 
-    private func settingsRootRow(
+    private func settingsButtonRow(
         icon: String,
-        hex: String,
         title: String,
-        value: String? = nil
+        value: String? = nil,
+        trailingSymbol: String = "chevron.forward",
+        action: @escaping () -> Void
     ) -> some View {
-        HStack(spacing: 12) {
-            CurioMobileBadgeIcon(systemName: icon, colorHex: "#007AFF")
-            Text(title)
-                .foregroundStyle(.primary)
-            Spacer()
-            if let value, !value.isEmpty {
-                Text(value)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+        Button(action: action) {
+            HStack(spacing: 12) {
+                CurioMobileBadgeIcon(systemName: icon, colorHex: "#007AFF", size: 28)
+                Text(title)
+                    .font(.body)
+                    .foregroundStyle(.primary)
+                Spacer(minLength: 8)
+                if let value, !value.isEmpty {
+                    Text(value)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                CurioAppleTrailingAccessoryIcon(systemName: trailingSymbol)
             }
+            .contentShape(Rectangle())
         }
+        .buttonStyle(CurioMobileInteractiveRowButtonStyle())
     }
 }
 
@@ -2075,7 +2076,7 @@ struct ShortcutsActivityLogPage: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(entry.actionName)
                                     .font(.subheadline.weight(.medium))
-                                Text("\(entry.targetLabel) • \(entry.status)")
+                                Text("\(entry.targetLabel) — \(entry.status)")
                                     .font(.caption)
                                     .foregroundStyle(entry.status.contains("Blocked") ? .orange : .secondary)
                             }
@@ -2135,16 +2136,14 @@ struct URLAutomationSettingsPage: View {
                 if policy.allowExternalURLScheme {
                     Button {
                         let token = store.ensureURLAutomationToken()
-                        UIPasteboard.general.string = token
-                        store.showToast("Copied curio:// automation token")
+                        store.copySensitiveSecret(token)
                     } label: {
                         Label("Copy URL Automation Token", systemImage: "key.fill")
                     }
 
                     Button {
                         let token = store.rotateURLAutomationToken()
-                        UIPasteboard.general.string = token
-                        store.showToast("Rotated & copied curio:// automation token")
+                        store.copySensitiveSecret(token)
                     } label: {
                         Label("Rotate URL Automation Token", systemImage: "arrow.clockwise")
                     }
@@ -2247,7 +2246,7 @@ struct CatalogAPIKeysSettingsPage: View {
             Section {
                 mobileAPIKeyRow(
                     label: "TMDB",
-                    prompt: "Optional API Key or Read Token",
+                    prompt: "API Key or Read Token",
                     infoTitle: "TMDB (Movies & TV)",
                     infoSummary: "Adds high-resolution movie and TV posters, cast lists, and release metadata from The Movie Database when Online Mode is active. Curio uses the TMDB API when configured, but is not endorsed or certified by TMDB.",
                     text: $tmdbKey,
@@ -2256,7 +2255,7 @@ struct CatalogAPIKeysSettingsPage: View {
 
                 mobileAPIKeyRow(
                     label: "Brandfetch",
-                    prompt: "Optional Client ID or pk_…",
+                    prompt: "Client ID or pk_…",
                     infoTitle: "Brandfetch / Logo.dev",
                     infoSummary: "Fetches company icons and wordmarks when cataloging subscriptions, apps, or vendors online.",
                     text: $brandfetchKey,
@@ -2265,7 +2264,7 @@ struct CatalogAPIKeysSettingsPage: View {
 
                 mobileAPIKeyRow(
                     label: "Discogs",
-                    prompt: "Optional Personal Token",
+                    prompt: "Personal Token",
                     infoTitle: "Discogs (Vinyl & Music)",
                     infoSummary: "Unlocks detailed vinyl, CD, and cassette pressing editions, catalog numbers, and tracklists from Discogs.",
                     text: $discogsKey,
@@ -2274,7 +2273,7 @@ struct CatalogAPIKeysSettingsPage: View {
 
                 mobileAPIKeyRow(
                     label: "Google Books",
-                    prompt: "Optional API Key",
+                    prompt: "API Key",
                     infoTitle: "Google Books",
                     infoSummary: "Supplements Open Library book and ISBN lookups with additional editions, page counts, and book covers.",
                     text: $googleBooksKey,
@@ -2283,7 +2282,7 @@ struct CatalogAPIKeysSettingsPage: View {
 
                 mobileAPIKeyRow(
                     label: "Brave Search",
-                    prompt: "Optional Web Image Key",
+                    prompt: "Web Image Key",
                     infoTitle: "Brave Web Image Search",
                     infoSummary: "Enables direct web image search inside Curio's image picker using your own Brave Search API key.",
                     text: $braveSearchKey,
@@ -2292,7 +2291,7 @@ struct CatalogAPIKeysSettingsPage: View {
 
                 mobileAPIKeyRow(
                     label: "Proxy URL",
-                    prompt: "Optional https://proxy.example.com",
+                    prompt: "https://proxy.example.com",
                     infoTitle: "Custom Catalog Proxy URL",
                     infoSummary: "Optional self-hosted HTTPS proxy server for routing online catalog lookups through your own endpoint.",
                     text: $catalogProxyURL,

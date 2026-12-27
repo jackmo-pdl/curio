@@ -29,7 +29,7 @@ struct MobileParsedBarcodeDisclosureRow: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 Image(systemName: parsed.kind.symbolName)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Color(hex: colorScheme == .dark ? "#5AC8FA" : "#007AFF"))
                     .frame(width: 24)
 
@@ -216,7 +216,10 @@ struct MobileBarcodeParsedDetailsSheet: View {
                     }
 
                     Button {
-                        UIPasteboard.general.string = doc.formattedKeyValueText()
+                        CurioBarcodeClipboardHelper.copyText(
+                            doc.formattedKeyValueText(),
+                            forceSensitive: doc.allFields.contains(where: \.isSensitive)
+                        )
                         UINotificationFeedbackGenerator().notificationOccurred(.success)
                         withAnimation(CurioSymbolMicroMotion.quickSpring) {
                             didCopyAllFields = true
@@ -280,7 +283,7 @@ struct MobileBarcodeParsedDetailsSheet: View {
 
         HStack(alignment: .top, spacing: 12) {
             Button {
-                UIPasteboard.general.string = field.value
+                CurioBarcodeClipboardHelper.copyText(field.value, forceSensitive: field.isSensitive)
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 withAnimation(.snappy(duration: 0.16, extraBounce: 0)) {
                     copiedFieldID = field.id

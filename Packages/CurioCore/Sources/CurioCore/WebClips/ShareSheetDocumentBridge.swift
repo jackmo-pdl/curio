@@ -223,6 +223,7 @@ public struct ShareTargetCollectionDescriptor: Codable, Hashable, Sendable, Iden
     public var accentHex: String
     public var sortOrder: Int
     public var fields: [ShareTargetFieldDescriptor]
+    public var isAtFreeTierCap: Bool
 
     public init(
         id: UUID,
@@ -230,7 +231,8 @@ public struct ShareTargetCollectionDescriptor: Codable, Hashable, Sendable, Iden
         iconName: String = "folder",
         accentHex: String = "#007AFF",
         sortOrder: Int = 0,
-        fields: [ShareTargetFieldDescriptor] = []
+        fields: [ShareTargetFieldDescriptor] = [],
+        isAtFreeTierCap: Bool = false
     ) {
         self.id = id
         self.name = name
@@ -238,6 +240,22 @@ public struct ShareTargetCollectionDescriptor: Codable, Hashable, Sendable, Iden
         self.accentHex = accentHex
         self.sortOrder = sortOrder
         self.fields = fields
+        self.isAtFreeTierCap = isAtFreeTierCap
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, iconName, accentHex, sortOrder, fields, isAtFreeTierCap
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try c.decode(UUID.self, forKey: .id)
+        self.name = try c.decode(String.self, forKey: .name)
+        self.iconName = try c.decodeIfPresent(String.self, forKey: .iconName) ?? "folder"
+        self.accentHex = try c.decodeIfPresent(String.self, forKey: .accentHex) ?? "#007AFF"
+        self.sortOrder = try c.decodeIfPresent(Int.self, forKey: .sortOrder) ?? 0
+        self.fields = try c.decodeIfPresent([ShareTargetFieldDescriptor].self, forKey: .fields) ?? []
+        self.isAtFreeTierCap = try c.decodeIfPresent(Bool.self, forKey: .isAtFreeTierCap) ?? false
     }
 
     public func compatibleFields(for slot: ShareInputSlotKind) -> [ShareTargetFieldDescriptor] {
@@ -252,6 +270,7 @@ public struct ShareTargetNoteContainerDescriptor: Codable, Hashable, Sendable, I
     public var accentHex: String
     public var isQuickNotesInbox: Bool
     public var sortOrder: Int
+    public var isAtFreeTierCap: Bool
 
     public init(
         id: UUID,
@@ -259,7 +278,8 @@ public struct ShareTargetNoteContainerDescriptor: Codable, Hashable, Sendable, I
         iconName: String = "note.text",
         accentHex: String = "#FF9500",
         isQuickNotesInbox: Bool = false,
-        sortOrder: Int = 0
+        sortOrder: Int = 0,
+        isAtFreeTierCap: Bool = false
     ) {
         self.id = id
         self.name = name
@@ -267,6 +287,22 @@ public struct ShareTargetNoteContainerDescriptor: Codable, Hashable, Sendable, I
         self.accentHex = accentHex
         self.isQuickNotesInbox = isQuickNotesInbox
         self.sortOrder = sortOrder
+        self.isAtFreeTierCap = isAtFreeTierCap
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, iconName, accentHex, isQuickNotesInbox, sortOrder, isAtFreeTierCap
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try c.decode(UUID.self, forKey: .id)
+        self.name = try c.decode(String.self, forKey: .name)
+        self.iconName = try c.decodeIfPresent(String.self, forKey: .iconName) ?? "note.text"
+        self.accentHex = try c.decodeIfPresent(String.self, forKey: .accentHex) ?? "#FF9500"
+        self.isQuickNotesInbox = try c.decodeIfPresent(Bool.self, forKey: .isQuickNotesInbox) ?? false
+        self.sortOrder = try c.decodeIfPresent(Int.self, forKey: .sortOrder) ?? 0
+        self.isAtFreeTierCap = try c.decodeIfPresent(Bool.self, forKey: .isAtFreeTierCap) ?? false
     }
 }
 
@@ -303,17 +339,26 @@ public struct ShareTargetCatalog: Codable, Hashable, Sendable {
     public var collections: [ShareTargetCollectionDescriptor]
     public var noteContainers: [ShareTargetNoteContainerDescriptor]
     public var existingNotes: [ShareTargetExistingNoteDescriptor]
+    public var isWebClipsAtFreeTierCap: Bool
+    public var isAtFreeTierCap: Bool
 
     public init(
         generatedAt: Date = Date(),
         collections: [ShareTargetCollectionDescriptor] = [],
         noteContainers: [ShareTargetNoteContainerDescriptor] = [],
-        existingNotes: [ShareTargetExistingNoteDescriptor] = []
+        existingNotes: [ShareTargetExistingNoteDescriptor] = [],
+        isWebClipsAtFreeTierCap: Bool = false,
+        isAtFreeTierCap: Bool? = nil
     ) {
         self.generatedAt = generatedAt
         self.collections = collections
         self.noteContainers = noteContainers
         self.existingNotes = existingNotes
+        self.isWebClipsAtFreeTierCap = isWebClipsAtFreeTierCap
+        self.isAtFreeTierCap = isAtFreeTierCap
+            ?? (isWebClipsAtFreeTierCap
+                || collections.contains(where: \.isAtFreeTierCap)
+                || noteContainers.contains(where: \.isAtFreeTierCap))
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -321,14 +366,22 @@ public struct ShareTargetCatalog: Codable, Hashable, Sendable {
         case collections
         case noteContainers
         case existingNotes
+        case isWebClipsAtFreeTierCap
+        case isAtFreeTierCap
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.generatedAt = try c.decodeIfPresent(Date.self, forKey: .generatedAt) ?? Date()
-        self.collections = try c.decodeIfPresent([ShareTargetCollectionDescriptor].self, forKey: .collections) ?? []
-        self.noteContainers = try c.decodeIfPresent([ShareTargetNoteContainerDescriptor].self, forKey: .noteContainers) ?? []
+        let cols = try c.decodeIfPresent([ShareTargetCollectionDescriptor].self, forKey: .collections) ?? []
+        let notes = try c.decodeIfPresent([ShareTargetNoteContainerDescriptor].self, forKey: .noteContainers) ?? []
+        self.collections = cols
+        self.noteContainers = notes
         self.existingNotes = try c.decodeIfPresent([ShareTargetExistingNoteDescriptor].self, forKey: .existingNotes) ?? []
+        let webCap = try c.decodeIfPresent(Bool.self, forKey: .isWebClipsAtFreeTierCap) ?? false
+        self.isWebClipsAtFreeTierCap = webCap
+        self.isAtFreeTierCap = try c.decodeIfPresent(Bool.self, forKey: .isAtFreeTierCap)
+            ?? (webCap || cols.contains(where: \.isAtFreeTierCap) || notes.contains(where: \.isAtFreeTierCap))
     }
 }
 
@@ -667,7 +720,7 @@ private struct BinaryDocSpoolHeaderMetadata: Codable, Sendable {
 }
 
 extension WebClipSpoolQueue {
-    private static let shareCatalogFileName = "curio_share_catalog_v1.sealed"
+    internal static let shareCatalogFileName = "curio_share_catalog_v1.sealed"
     private static let shareDocumentSubdirectory = "PendingShareDocuments"
     private static let shareCSVSubdirectory = "PendingShareSpreadsheets"
     private static let catalogAAD = Data("curio.share.catalog.v1".utf8)
@@ -683,23 +736,36 @@ extension WebClipSpoolQueue {
     }
 
     /// Encrypts and writes the privacy-filtered unlocked collection/field catalog into the App Group bridge.
+    /// Enforces `SEC-01` fail-closed redaction whenever Full-App Biometric Lock (`isAppLockEnabled`) is active in the shared container.
     public func syncShareTargetCatalog(_ catalog: ShareTargetCatalog) {
         lock.lock()
         defer { lock.unlock() }
         guard let baseDir = resolvedContainerDirectory() else { return }
+        let fileURL = baseDir.appendingPathComponent(Self.shareCatalogFileName)
+        let effectiveCatalog: ShareTargetCatalog
+        if isAppLockEnabledInSharedContainerUnlocked(in: baseDir) {
+            securelyRemoveFile(at: fileURL)
+            effectiveCatalog = ShareTargetCatalog(
+                generatedAt: catalog.generatedAt,
+                collections: [],
+                noteContainers: [],
+                existingNotes: []
+            )
+        } else {
+            effectiveCatalog = catalog
+        }
         do {
             try FileManager.default.createDirectory(at: baseDir, withIntermediateDirectories: true)
             let key = try resolveOrCreateSpoolKey(in: baseDir)
-            let plaintext = try JSONEncoder().encode(catalog)
+            let plaintext = try JSONEncoder().encode(effectiveCatalog)
             let sealedBox = try AES.GCM.seal(plaintext, using: key, authenticating: Self.catalogAAD)
             guard let combined = sealedBox.combined else { return }
             let envelope = SealedShareCatalogEnvelope(
                 version: 1,
-                updatedAt: catalog.generatedAt,
+                updatedAt: effectiveCatalog.generatedAt,
                 combinedSealData: combined
             )
             let encoded = try JSONEncoder().encode(envelope)
-            let fileURL = baseDir.appendingPathComponent(Self.shareCatalogFileName)
             try writeProtectedFile(encoded, to: fileURL)
         } catch {
             // Unentitled test or sandboxed environment; safely ignored.
@@ -707,17 +773,25 @@ extension WebClipSpoolQueue {
     }
 
     /// Decrypts and loads the unlocked collection/field catalog inside the Share Extension.
+    /// Fails closed to an empty catalog whenever Full-App Biometric Lock (`isAppLockEnabled`) is active (`SEC-01`).
     public func loadShareTargetCatalog() -> ShareTargetCatalog? {
         lock.lock()
         defer { lock.unlock() }
         guard let baseDir = resolvedContainerDirectory() else { return nil }
+        if isAppLockEnabledInSharedContainerUnlocked(in: baseDir) {
+            return ShareTargetCatalog(collections: [], noteContainers: [], existingNotes: [])
+        }
         let fileURL = baseDir.appendingPathComponent(Self.shareCatalogFileName)
         guard let rawData = try? Data(contentsOf: fileURL),
               let envelope = try? JSONDecoder().decode(SealedShareCatalogEnvelope.self, from: rawData),
               envelope.version == 1,
               let key = try? resolveOrCreateSpoolKey(in: baseDir),
               let sealedBox = try? AES.GCM.SealedBox(combined: envelope.combinedSealData),
-              let plaintext = try? AES.GCM.open(sealedBox, using: key, authenticating: Self.catalogAAD),
+              let plaintext = openSealedBoxWithCandidates(
+                  sealedBox,
+                  authenticating: Self.catalogAAD,
+                  candidateKeys: candidateDecryptionKeys(primaryKey: key, in: baseDir)
+              ),
               let catalog = try? JSONDecoder().decode(ShareTargetCatalog.self, from: plaintext) else {
             return nil
         }
@@ -791,6 +865,7 @@ extension WebClipSpoolQueue {
 
         guard !files.isEmpty else { return [] }
         let key = try resolveOrCreateSpoolKey(in: baseDir)
+        let candidateKeys = candidateDecryptionKeys(primaryKey: key, in: baseDir)
 
         var entries: [SpooledDraftEntry<ShareDocumentDraftPayload>] = []
         for fileURL in files {
@@ -798,24 +873,31 @@ extension WebClipSpoolQueue {
             guard let rawData = try? Data(contentsOf: fileURL) else {
                 continue
             }
-            if let decodedV2 = Self.decodeBinaryDocumentEnvelope(rawData, using: key) {
+            var matchedV2: ShareDocumentDraftPayload?
+            for candidateKey in candidateKeys {
+                if let decodedV2 = Self.decodeBinaryDocumentEnvelope(rawData, using: candidateKey) {
+                    matchedV2 = decodedV2
+                    break
+                }
+            }
+            if let decodedV2 = matchedV2 {
                 entries.append(SpooledDraftEntry(fileURL: fileURL, payload: decodedV2))
                 continue
             }
             guard let envelope = try? JSONDecoder().decode(SealedShareDocumentEnvelope.self, from: rawData),
                   envelope.version == 1 else {
-                securelyRemoveFile(at: fileURL)
+                quarantineCorruptedSpoolFile(at: fileURL, in: baseDir, reason: "Malformed SealedShareDocumentEnvelope")
                 continue
             }
 
             let aad = Self.documentAADBytes(for: envelope.draftID)
             if let sealedBox = try? AES.GCM.SealedBox(combined: envelope.combinedSealData),
-               let plaintext = try? AES.GCM.open(sealedBox, using: key, authenticating: aad),
+               let plaintext = openSealedBoxWithCandidates(sealedBox, authenticating: aad, candidateKeys: candidateKeys),
                let draft = try? JSONDecoder().decode(ShareDocumentDraftPayload.self, from: plaintext),
                draft.id == envelope.draftID {
                 entries.append(SpooledDraftEntry(fileURL: fileURL, payload: draft))
             } else {
-                securelyRemoveFile(at: fileURL)
+                quarantineCorruptedSpoolFile(at: fileURL, in: baseDir, reason: "ShareDocumentDraftPayload AES-GCM mismatch")
             }
         }
 
@@ -889,29 +971,37 @@ extension WebClipSpoolQueue {
 
         guard !files.isEmpty else { return [] }
         let key = try resolveOrCreateSpoolKey(in: baseDir)
+        let candidateKeys = candidateDecryptionKeys(primaryKey: key, in: baseDir)
 
         var entries: [SpooledDraftEntry<ShareCSVImportDraftPayload>] = []
         for fileURL in files {
             guard let rawData = try? Data(contentsOf: fileURL) else {
                 continue
             }
-            if let decodedV2 = Self.decodeBinaryCSVEnvelope(rawData, using: key) {
+            var matchedV2: ShareCSVImportDraftPayload?
+            for candidateKey in candidateKeys {
+                if let decodedV2 = Self.decodeBinaryCSVEnvelope(rawData, using: candidateKey) {
+                    matchedV2 = decodedV2
+                    break
+                }
+            }
+            if let decodedV2 = matchedV2 {
                 entries.append(SpooledDraftEntry(fileURL: fileURL, payload: decodedV2))
                 continue
             }
             guard let envelope = try? JSONDecoder().decode(SealedShareDocumentEnvelope.self, from: rawData),
                   envelope.version == 1 else {
-                securelyRemoveFile(at: fileURL)
+                quarantineCorruptedSpoolFile(at: fileURL, in: baseDir, reason: "Malformed CSV SealedShareDocumentEnvelope")
                 continue
             }
             let aad = Self.csvAADBytes(for: envelope.draftID)
             if let sealedBox = try? AES.GCM.SealedBox(combined: envelope.combinedSealData),
-               let plaintext = try? AES.GCM.open(sealedBox, using: key, authenticating: aad),
+               let plaintext = openSealedBoxWithCandidates(sealedBox, authenticating: aad, candidateKeys: candidateKeys),
                let draft = try? JSONDecoder().decode(ShareCSVImportDraftPayload.self, from: plaintext),
                draft.id == envelope.draftID {
                 entries.append(SpooledDraftEntry(fileURL: fileURL, payload: draft))
             } else {
-                securelyRemoveFile(at: fileURL)
+                quarantineCorruptedSpoolFile(at: fileURL, in: baseDir, reason: "ShareCSVImportDraftPayload AES-GCM mismatch")
             }
         }
 
@@ -1041,7 +1131,20 @@ extension WebClipSpoolQueue {
 
 extension CurioVaultSessionStore {
     /// Builds an unlocked, secret-free schema catalog for the Share Extension's `Add Document` picker and field mapper.
-    public func buildShareTargetCatalog(now: Date = Date()) -> ShareTargetCatalog {
+    /// Redacts the entire catalog whenever Full-App Biometric Lock (`isAppLockEnabled` / `isAppLocked`) is active (`SEC-01`).
+    public func buildShareTargetCatalog(
+        now: Date = Date(),
+        policy: CurioPrivacyPolicy? = nil
+    ) -> ShareTargetCatalog {
+        let resolvedPolicy = policy ?? privacyPolicy
+        if isAppLocked || resolvedPolicy.effectiveIsAppLockEnabled {
+            return ShareTargetCatalog(
+                generatedAt: now,
+                collections: [],
+                noteContainers: [],
+                existingNotes: []
+            )
+        }
         let picklistsByID = Dictionary(uniqueKeysWithValues: picklists.map { ($0.id, $0) })
         var descriptors: [ShareTargetCollectionDescriptor] = []
 
@@ -1089,6 +1192,14 @@ extension CurioVaultSessionStore {
                 )
             }
 
+            let colAtCap: Bool = {
+                guard let delegate = hostDelegate else { return false }
+                return !delegate.vaultSessionCanInsertDocuments(
+                    currentCountInCollection: totalDocumentCount(in: col.id),
+                    adding: 1
+                )
+            }()
+
             descriptors.append(
                 ShareTargetCollectionDescriptor(
                     id: col.id,
@@ -1096,17 +1207,26 @@ extension CurioVaultSessionStore {
                     iconName: col.iconName,
                     accentHex: col.accentHex,
                     sortOrder: col.sortOrder,
-                    fields: fieldDescriptors
+                    fields: fieldDescriptors,
+                    isAtFreeTierCap: colAtCap
                 )
             )
         }
 
         let noteCatalog = buildShareTargetNoteCatalogEntries()
+        let webClipsCapped: Bool = {
+            guard let delegate = hostDelegate, let wc = webClipsCollection else { return false }
+            return !delegate.vaultSessionCanInsertDocuments(
+                currentCountInCollection: totalDocumentCount(in: wc.id),
+                adding: 1
+            )
+        }()
         return ShareTargetCatalog(
             generatedAt: now,
             collections: descriptors,
             noteContainers: noteCatalog.containers,
-            existingNotes: noteCatalog.existingNotes
+            existingNotes: noteCatalog.existingNotes,
+            isWebClipsAtFreeTierCap: webClipsCapped
         )
     }
 
@@ -1120,7 +1240,8 @@ extension CurioVaultSessionStore {
     @discardableResult
     public func ingestShareDocumentDraft(
         _ draft: ShareDocumentDraftPayload,
-        scheduleSync: Bool = true
+        scheduleSync: Bool = true,
+        notifyFreeTierDelegate: Bool = true
     ) throws -> ShareDocumentIngestionOutcome {
         let targetCollection: CollectionSchema
         let slotToFieldID: [ShareInputSlotKind: UUID]
@@ -1136,7 +1257,9 @@ extension CurioVaultSessionStore {
                     let currentCount = totalDocumentCount(in: existing.id)
                     if let delegate = hostDelegate,
                        !delegate.vaultSessionCanInsertDocuments(currentCountInCollection: currentCount, adding: 1) {
-                        delegate.vaultSessionDidHitFreeTierLimit()
+                        if notifyFreeTierDelegate {
+                            delegate.vaultSessionDidHitFreeTierLimit()
+                        }
                         throw NSError(
                             domain: "CurioStore",
                             code: 402,
@@ -1247,7 +1370,7 @@ extension CurioVaultSessionStore {
     }
 
     /// Drains all encrypted `Add Document` drafts queued by the Share Extension.
-    /// Zero-wipes each spooled `.curiodoctask` file strictly AFTER its SQLite transaction commits.
+    /// Isolates per-entry errors (`SEC-22`) and zero-wipes each spooled `.curiodoctask` file strictly AFTER its SQLite transaction commits.
     @discardableResult
     public func drainPendingShareDocumentSpool(
         queue: WebClipSpoolQueue = .shared
@@ -1257,22 +1380,48 @@ extension CurioVaultSessionStore {
         guard !entries.isEmpty else { return [] }
         var outcomes: [ShareDocumentIngestionOutcome] = []
         outcomes.reserveCapacity(entries.count)
-        defer {
-            if !outcomes.isEmpty {
-                syncShareTargetCatalogToSpool(queue: queue)
+        var firstError: Error?
+        var shouldNotifyFreeTierOnce = false
+
+        for entry in entries {
+            do {
+                let outcome = try ingestShareDocumentDraft(
+                    entry.payload,
+                    scheduleSync: false,
+                    notifyFreeTierDelegate: false
+                )
+                queue.acknowledgeProcessedSpoolFile(at: entry.fileURL)
+                notifiedFreeTierBlockedSpoolEntryIDs.remove(entry.payload.id)
+                outcomes.append(outcome)
+            } catch {
+                if firstError == nil {
+                    firstError = error
+                }
+                let nsErr = error as NSError
+                if nsErr.code == 402 {
+                    if notifiedFreeTierBlockedSpoolEntryIDs.insert(entry.payload.id).inserted {
+                        shouldNotifyFreeTierOnce = true
+                    }
+                }
             }
         }
-        for (idx, entry) in entries.enumerated() {
-            let isLast = (idx == entries.count - 1)
-            let outcome = try ingestShareDocumentDraft(entry.payload, scheduleSync: isLast)
-            queue.acknowledgeProcessedSpoolFile(at: entry.fileURL)
-            outcomes.append(outcome)
+
+        if shouldNotifyFreeTierOnce {
+            hostDelegate?.vaultSessionDidHitFreeTierLimit()
         }
-        return outcomes
+        if !outcomes.isEmpty {
+            hostDelegate?.vaultSessionScheduleAutomaticSync()
+            syncShareTargetCatalogToSpool(queue: queue)
+            return outcomes
+        }
+        if let firstError {
+            throw firstError
+        }
+        return []
     }
 
     /// Drains all encrypted CSV/TSV spreadsheet files queued via the Share Extension.
-    /// Zero-wipes each spooled `.curiocsvtask` file strictly AFTER SQLite persistence commits, surfacing ingestion errors rather than swallowing them.
+    /// Isolates per-entry errors (`SEC-22`) and zero-wipes each spooled `.curiocsvtask` file strictly AFTER SQLite persistence commits.
     @discardableResult
     public func drainPendingShareCSVSpool(
         freeTierCapPerCollection: Int? = nil,
@@ -1294,25 +1443,47 @@ extension CurioVaultSessionStore {
         }()
 
         var createdCollections: [CollectionSchema] = []
-        defer {
-            if !createdCollections.isEmpty {
-                syncShareTargetCatalogToSpool(queue: queue)
-            }
-        }
+        var firstError: Error?
+        var shouldNotifyFreeTierOnce = false
+
         for entry in entries {
-            let draft = entry.payload
-            let imported = try importCSVDataAsCollection(
-                draft.csvData,
-                suggestedName: draft.suggestedName.isEmpty ? "Shared Spreadsheet" : draft.suggestedName,
-                freeTierCapPerCollection: resolvedCap
-            )
-            if imported.didCapRows {
-                hostDelegate?.vaultSessionDidHitFreeTierLimit()
+            do {
+                let draft = entry.payload
+                let imported = try importCSVDataAsCollection(
+                    draft.csvData,
+                    suggestedName: draft.suggestedName.isEmpty ? "Shared Spreadsheet" : draft.suggestedName,
+                    freeTierCapPerCollection: resolvedCap
+                )
+                if imported.didCapRows {
+                    shouldNotifyFreeTierOnce = true
+                }
+                queue.acknowledgeProcessedSpoolFile(at: entry.fileURL)
+                notifiedFreeTierBlockedSpoolEntryIDs.remove(entry.payload.id)
+                createdCollections.append(imported.collection)
+            } catch {
+                if firstError == nil {
+                    firstError = error
+                }
+                let nsErr = error as NSError
+                if nsErr.code == 402 {
+                    if notifiedFreeTierBlockedSpoolEntryIDs.insert(entry.payload.id).inserted {
+                        shouldNotifyFreeTierOnce = true
+                    }
+                }
             }
-            queue.acknowledgeProcessedSpoolFile(at: entry.fileURL)
-            createdCollections.append(imported.collection)
         }
-        return createdCollections
+
+        if shouldNotifyFreeTierOnce {
+            hostDelegate?.vaultSessionDidHitFreeTierLimit()
+        }
+        if !createdCollections.isEmpty {
+            syncShareTargetCatalogToSpool(queue: queue)
+            return createdCollections
+        }
+        if let firstError {
+            throw firstError
+        }
+        return []
     }
 
     private func createShareTargetCollection(

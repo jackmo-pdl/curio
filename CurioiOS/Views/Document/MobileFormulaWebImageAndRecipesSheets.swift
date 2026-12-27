@@ -453,8 +453,11 @@ public struct MobileWebImageSearchSheet: View {
                                 } label: {
                                     Image(systemName: "xmark.circle.fill")
                                         .foregroundStyle(.tertiary)
+                                        .frame(minWidth: 36, minHeight: 36)
+                                        .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
+                                .accessibilityLabel("Clear search")
                             }
                         }
                         .padding(.horizontal, 12)
@@ -542,7 +545,7 @@ public struct MobileWebImageSearchSheet: View {
 
                                             if let badge = candidate.badgeLabel, !badge.isEmpty {
                                                 Text(badge)
-                                                    .font(.system(size: 9.5, weight: .semibold))
+                                                    .font(.caption2.weight(.semibold))
                                                     .foregroundStyle(.white)
                                                     .padding(.horizontal, 5.5)
                                                     .padding(.vertical, 2)
@@ -628,7 +631,7 @@ public struct MobileWebImageSearchSheet: View {
             VStack(spacing: 16) {
                 VStack(spacing: 6) {
                     Image(systemName: "sparkle.magnifyingglass")
-                        .font(.system(size: 28, weight: .medium))
+                        .font(.title.weight(.medium))
                         .foregroundStyle(Color.accentColor)
                     Text("Which search would you like to use?")
                         .font(.headline)
@@ -642,7 +645,7 @@ public struct MobileWebImageSearchSheet: View {
                         } label: {
                             HStack(alignment: .center, spacing: 8) {
                                 Image(systemName: scope.symbolName)
-                                    .font(.system(size: 13.5, weight: .semibold))
+                                    .font(.footnote.weight(.semibold))
                                     .foregroundStyle(Color.accentColor)
                                     .frame(width: 26, height: 26)
                                     .background(
@@ -854,7 +857,7 @@ public struct MobileQuickRecipesSheet: View {
             }
             .listStyle(.insetGrouped)
             .curioMobileListEdgeBlur()
-            .navigationTitle(activeCol.map { "Quick Recipes · \($0.name)" } ?? "Quick Recipes")
+            .navigationTitle(activeCol.map { "Quick Recipes — \($0.name)" } ?? "Quick Recipes")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -1175,6 +1178,7 @@ struct MobileCodeBlockEditorCard: View {
     @Binding var rawText: String
 
     @Environment(\.colorScheme) private var colorScheme
+    @ScaledMetric(relativeTo: .footnote) private var scaledCodeLineHeight: CGFloat = ceil(UIFont.monospacedSystemFont(ofSize: 13, weight: .regular).lineHeight)
     @State private var isPreviewingHighlight: Bool = false
 
     var body: some View {
@@ -1199,7 +1203,11 @@ struct MobileCodeBlockEditorCard: View {
                         Button {
                             rawText = CodeBlockParsedContent.encode(code: parsed.code, overrideLanguage: nil)
                         } label: {
-                            Label("Auto-Detect", systemImage: activeOverride == nil ? "checkmark" : "")
+                            if activeOverride == nil {
+                                Label("Auto-Detect", systemImage: "checkmark")
+                            } else {
+                                Text("Auto-Detect")
+                            }
                         }
                         Divider()
                         ForEach(CodeBlockLanguage.allCases.filter { $0 != .auto }) { lang in
@@ -1216,13 +1224,13 @@ struct MobileCodeBlockEditorCard: View {
                     } label: {
                         HStack(spacing: 5) {
                             Image(systemName: "curlybraces")
-                                .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                                .font(.system(.caption2, design: .monospaced).weight(.bold))
                                 .foregroundStyle(langColor)
                             Text(displayLang.displayName)
-                                .font(.system(size: 12, weight: .semibold))
+                                .font(.caption.weight(.semibold))
                                 .foregroundStyle(.primary)
                             Image(systemName: "chevron.up.chevron.down")
-                                .font(.system(size: 9.5, weight: .semibold))
+                                .font(.caption2.weight(.semibold))
                                 .foregroundStyle(.secondary)
                         }
                         .padding(.horizontal, 9)
@@ -1237,9 +1245,9 @@ struct MobileCodeBlockEditorCard: View {
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: isPreviewingHighlight ? "pencil" : "sparkles")
-                                .font(.system(size: 10.5, weight: .semibold))
+                                .font(.caption2.weight(.semibold))
                             Text(isPreviewingHighlight ? "Edit" : "Highlight")
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(.caption2.weight(.semibold))
                         }
                         .foregroundStyle(isPreviewingHighlight ? Color.accentColor : .secondary)
                         .padding(.horizontal, 8)
@@ -1255,9 +1263,9 @@ struct MobileCodeBlockEditorCard: View {
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "doc.on.clipboard")
-                                .font(.system(size: 10.5, weight: .semibold))
+                                .font(.caption2.weight(.semibold))
                             Text("Paste")
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(.caption2.weight(.semibold))
                         }
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 8)
@@ -1280,14 +1288,14 @@ struct MobileCodeBlockEditorCard: View {
                     )
                     .padding(8)
                 } else {
-                    let exactLineHeight = ceil(UIFont.monospacedSystemFont(ofSize: 13, weight: .regular).lineHeight)
+                    let exactLineHeight = ceil(scaledCodeLineHeight)
                     ScrollView(.vertical, showsIndicators: true) {
                         HStack(alignment: .top, spacing: 0) {
                             if showLineNumbers {
                                 VStack(alignment: .trailing, spacing: 0) {
                                     ForEach(1...max(1, lines.count), id: \.self) { num in
                                         Text("\(num)")
-                                            .font(.system(size: 12, weight: .regular, design: .monospaced))
+                                            .font(.system(.caption, design: .monospaced))
                                             .foregroundStyle(.tertiary)
                                             .frame(height: exactLineHeight, alignment: .trailing)
                                     }
@@ -1315,7 +1323,7 @@ struct MobileCodeBlockEditorCard: View {
                                     axis: .vertical
                                 )
                                 .lineLimit(5...500)
-                                .font(.system(size: 13, weight: .regular, design: .monospaced))
+                                .font(.system(.footnote, design: .monospaced))
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled(true)
                                 .fixedSize(horizontal: true, vertical: true)
@@ -1333,12 +1341,12 @@ struct MobileCodeBlockEditorCard: View {
                 Divider().opacity(0.45)
 
                 HStack {
-                    Text("SF Mono · \(lines.count) \(lines.count == 1 ? "line" : "lines")")
-                        .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                    Text("SF Mono, \(lines.count) \(lines.count == 1 ? "line" : "lines")")
+                        .font(.system(.caption2, design: .monospaced).weight(.medium))
                         .foregroundStyle(.tertiary)
                     Spacer()
                     Text("\(charCount) chars")
-                        .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                        .font(.system(.caption2, design: .monospaced).weight(.medium))
                         .foregroundStyle(.tertiary)
                 }
                 .padding(.horizontal, 11)

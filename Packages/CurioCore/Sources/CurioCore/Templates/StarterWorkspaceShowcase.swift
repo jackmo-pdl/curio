@@ -813,7 +813,7 @@ public enum StarterWorkspaceShowcase {
         var personMaya = DocumentRecord(
             id: detUUID(601),
             collectionID: peopleCol.id,
-            isFavorite: true,
+            isFavorite: false,
             createdAt: epoch,
             updatedAt: epoch,
             values: [
@@ -856,7 +856,7 @@ public enum StarterWorkspaceShowcase {
             updatedAt: epoch,
             values: [
                 plName.id: .text("Ceres Wood-Fired Pizza"),
-                plPhoto.id: makeMedia(vault: mediaVault, filename: "starter-place-ceres.png", primaryHex: "#DC2626", secondaryHex: "#7F1D1D", badgeText: "Ceres", captionText: "West Village · Wood-Fired", motif: .mapPin),
+                plPhoto.id: makeMedia(vault: mediaVault, filename: "starter-place-ceres.png", primaryHex: "#DC2626", secondaryHex: "#7F1D1D", badgeText: "Ceres", captionText: "West Village — Wood-Fired", motif: .mapPin),
                 plCategory.id: .select("Dinner"),
                 plStatus.id: .select("Favorite"),
                 plNeighborhood.id: .text("West Village"),
@@ -883,7 +883,7 @@ public enum StarterWorkspaceShowcase {
             updatedAt: epoch.addingTimeInterval(-900),
             values: [
                 plName.id: .text("Maru Espresso & Pastry Bar"),
-                plPhoto.id: makeMedia(vault: mediaVault, filename: "starter-place-maru.png", primaryHex: "#D97706", secondaryHex: "#451A03", badgeText: "Maru", captionText: "Arts District · Cream Top", motif: .mapPin),
+                plPhoto.id: makeMedia(vault: mediaVault, filename: "starter-place-maru.png", primaryHex: "#D97706", secondaryHex: "#451A03", badgeText: "Maru", captionText: "Arts District — Cream Top", motif: .mapPin),
                 plCategory.id: .select("Coffee & Bakery"),
                 plStatus.id: .select("Favorite"),
                 plNeighborhood.id: .text("Arts District"),
@@ -906,7 +906,7 @@ public enum StarterWorkspaceShowcase {
         var placeShiru = DocumentRecord(
             id: detUUID(613),
             collectionID: placesCol.id,
-            isFavorite: true,
+            isFavorite: false,
             createdAt: epoch.addingTimeInterval(-1800),
             updatedAt: epoch.addingTimeInterval(-1800),
             values: [
@@ -938,7 +938,7 @@ public enum StarterWorkspaceShowcase {
             updatedAt: epoch.addingTimeInterval(-2700),
             values: [
                 plName.id: .text("Taqueria Cuatro Vientos"),
-                plPhoto.id: makeMedia(vault: mediaVault, filename: "starter-place-tacos.png", primaryHex: "#EA580C", secondaryHex: "#7C2D12", badgeText: "Asada", captionText: "Pilsen · Mesquite Grill", motif: .mapPin),
+                plPhoto.id: makeMedia(vault: mediaVault, filename: "starter-place-tacos.png", primaryHex: "#EA580C", secondaryHex: "#7C2D12", badgeText: "Asada", captionText: "Pilsen — Mesquite Grill", motif: .mapPin),
                 plCategory.id: .select("Dinner"),
                 plStatus.id: .select("Want to Try"),
                 plNeighborhood.id: .text("Pilsen"),
@@ -967,7 +967,7 @@ public enum StarterWorkspaceShowcase {
             updatedAt: epoch.addingTimeInterval(-300),
             values: [
                 wItem.id: .text("Fellow Ode Brew Grinder Gen 2"),
-                wPhoto.id: makeMedia(vault: mediaVault, filename: "starter-wish-ode.png", primaryHex: "#1E293B", secondaryHex: "#0F172A", badgeText: "Ode 2", captionText: "Matte Black · 64mm Burrs", motif: .showcaseFrame),
+                wPhoto.id: makeMedia(vault: mediaVault, filename: "starter-wish-ode.png", primaryHex: "#1E293B", secondaryHex: "#0F172A", badgeText: "Ode 2", captionText: "Matte Black — 64mm Burrs", motif: .showcaseFrame),
                 wForRef.id: .documentRef(personMaya.id),
                 wPriority.id: .select("Picked Up"),
                 wPrice.id: .decimal(345.00),
@@ -986,7 +986,7 @@ public enum StarterWorkspaceShowcase {
             updatedAt: epoch.addingTimeInterval(-1100),
             values: [
                 wItem.id: .text("Le Labo Santal 33 Eau de Parfum"),
-                wPhoto.id: makeMedia(vault: mediaVault, filename: "starter-wish-santal.png", primaryHex: "#B45309", secondaryHex: "#451A03", badgeText: "No. 33", captionText: "50ml · Custom Label", motif: .showcaseFrame),
+                wPhoto.id: makeMedia(vault: mediaVault, filename: "starter-wish-santal.png", primaryHex: "#B45309", secondaryHex: "#451A03", badgeText: "No. 33", captionText: "50ml — Custom Label", motif: .showcaseFrame),
                 wForRef.id: .documentRef(personMaya.id),
                 wPriority.id: .select("Must Get"),
                 wPrice.id: .decimal(235.00),
@@ -1000,12 +1000,12 @@ public enum StarterWorkspaceShowcase {
         var wishTurntable = DocumentRecord(
             id: detUUID(623),
             collectionID: wishlistCol.id,
-            isFavorite: true,
+            isFavorite: false,
             createdAt: epoch.addingTimeInterval(-1900),
             updatedAt: epoch.addingTimeInterval(-1900),
             values: [
                 wItem.id: .text("Technics SL-1500C Direct-Drive Turntable"),
-                wPhoto.id: makeMedia(vault: mediaVault, filename: "starter-wish-technics.png", primaryHex: "#7C3AED", secondaryHex: "#1E1B4B", badgeText: "1500C", captionText: "Ortofon 2M Red · Silver", motif: .showcaseFrame),
+                wPhoto.id: makeMedia(vault: mediaVault, filename: "starter-wish-technics.png", primaryHex: "#7C3AED", secondaryHex: "#1E1B4B", badgeText: "1500C", captionText: "Ortofon 2M Red — Silver", motif: .showcaseFrame),
                 wForRef.id: .documentRef(personSelf.id),
                 wPriority.id: .select("Grail"),
                 wPrice.id: .decimal(1299.00),

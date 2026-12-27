@@ -13,6 +13,7 @@ public enum CurioSecurityError: LocalizedError, CustomLocalizedStringResourceCon
     case providerDisabled(String)
     case vaultLocked
     case invalidRecoveryKey
+    case vaultKeyMismatchRequiresDestructiveReset
     case invalidBackupArchive
     case externalAccessDisabled(String)
     case unsafeURL(String)
@@ -41,6 +42,8 @@ public enum CurioSecurityError: LocalizedError, CustomLocalizedStringResourceCon
             return "Collection is locked. Authenticate in Curio to unlock protected collections."
         case .invalidRecoveryKey:
             return "Enter a valid 28-character Curio Decryption Key."
+        case .vaultKeyMismatchRequiresDestructiveReset:
+            return "This Decryption Key does not match the active Vault on this device. Replacing it would make existing protected collections unreadable unless explicitly reset."
         case .invalidBackupArchive:
             return "Unable to decrypt backup archive. Verify your passphrase or Decryption Key."
         case .externalAccessDisabled(let surface):
@@ -50,7 +53,10 @@ public enum CurioSecurityError: LocalizedError, CustomLocalizedStringResourceCon
         case .blockedPrivateAddress(let host):
             return "Blocked non-public network destination: \(host)"
         case .responseTooLarge(let limit):
-            return "Remote payload exceeded \(limit / (1024 * 1024)) MB safety limit."
+            if limit >= 1024 * 1024 {
+                return "Remote payload exceeded \(limit / (1024 * 1024)) MB safety limit."
+            }
+            return "Remote payload exceeded \(max(1, limit / 1024)) KB safety limit."
         case .invalidImagePayload:
             return "File is not a valid decodable image."
         case .imageDimensionsExceeded(let w, let h):
@@ -80,6 +86,8 @@ public enum CurioSecurityError: LocalizedError, CustomLocalizedStringResourceCon
             return "Decryption key is locked. Authenticate to unlock protected collections."
         case .invalidRecoveryKey:
             return "Enter a valid 28-character Curio Decryption Key."
+        case .vaultKeyMismatchRequiresDestructiveReset:
+            return "This Decryption Key does not match the active Vault on this device. Replacing it would make existing protected collections unreadable unless explicitly reset."
         case .invalidBackupArchive:
             return "Unable to decrypt backup archive. Verify your passphrase or Decryption Key."
         case .externalAccessDisabled(let surface):
@@ -89,7 +97,10 @@ public enum CurioSecurityError: LocalizedError, CustomLocalizedStringResourceCon
         case .blockedPrivateAddress(let host):
             return "Blocked non-public network destination: \(host)"
         case .responseTooLarge(let limit):
-            return "Remote payload exceeded \(limit / (1024 * 1024)) MB safety limit."
+            if limit >= 1024 * 1024 {
+                return "Remote payload exceeded \(limit / (1024 * 1024)) MB safety limit."
+            }
+            return "Remote payload exceeded \(max(1, limit / 1024)) KB safety limit."
         case .invalidImagePayload:
             return "File is not a valid decodable image."
         case .imageDimensionsExceeded(let w, let h):

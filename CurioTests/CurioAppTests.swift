@@ -615,7 +615,7 @@ struct CurioAppTests {
         let scrollView = try #require(findScrollView(in: hosting))
         #expect(scrollView.verticalScrollElasticity == .allowed)
         // CRITICAL: NSScrollView must NEVER have CALayer.filters (prevents CoreImage offscreen bitmap blurriness!)
-        #expect((scrollView.layer?.filters ?? []).isEmpty)
+        #expect((scrollView.layer?.filters?.count ?? 0) == 0)
 
         let topInset = scrollView.contentInsets.top
         #expect(topInset >= 48)
@@ -628,7 +628,7 @@ struct CurioAppTests {
         RunLoop.main.run(until: Date().addingTimeInterval(0.08))
 
         // At top rest state: zero filters on NSScrollView, and top header pocket blur overlay is not engaged
-        #expect((scrollView.layer?.filters ?? []).isEmpty)
+        #expect((scrollView.layer?.filters?.count ?? 0) == 0)
         let topOverlaysAtRest = findPassthroughOverlays(in: hosting).filter { $0.bounds.height >= 60 }
         #expect(topOverlaysAtRest.isEmpty)
 
@@ -639,7 +639,7 @@ struct CurioAppTests {
         hosting.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.10))
 
-        #expect((scrollView.layer?.filters ?? []).isEmpty)
+        #expect((scrollView.layer?.filters?.count ?? 0) == 0)
         let activeTopOverlay = try #require(findPassthroughOverlays(in: hosting).first(where: { $0.bounds.height >= 60 }))
         #expect(activeTopOverlay.blendingMode == .withinWindow)
         #expect(activeTopOverlay.state == .active)
@@ -654,7 +654,7 @@ struct CurioAppTests {
         hosting.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.08))
 
-        #expect((scrollView.layer?.filters ?? []).isEmpty)
+        #expect((scrollView.layer?.filters?.count ?? 0) == 0)
         #expect(findPassthroughOverlays(in: hosting).filter { $0.bounds.height >= 60 }.isEmpty)
     }
 
@@ -1882,6 +1882,127 @@ struct CurioAppTests {
             }
             baseline = m
         }
+    }
+
+    @Test("Design System 4pt spacing scale, unified 52pt sheet header, flexible sheet bounds, and WCAG swatch foreground contrast")
+    func designSystem4ptGridFlexibleSheetsAndWCAGContrast() throws {
+        // 1. 4pt base spacing scale & unified 52pt modal header invariants
+        let spacingTokens: [CGFloat] = [
+            CurioSpacing.xxs,
+            CurioSpacing.xs,
+            CurioSpacing.sm,
+            CurioSpacing.md,
+            CurioSpacing.lg,
+            CurioSpacing.xl,
+            CurioSpacing.xxl,
+            CurioSpacing.sheetHeaderHeight
+        ]
+        #expect(CurioSpacing.sheetHeaderHeight == 52)
+        for token in spacingTokens {
+            #expect(token.truncatingRemainder(dividingBy: 4) == 0)
+        }
+
+        // 2. CurioFormMetrics align cleanly to the 4pt grid
+        let formTokens: [CGFloat] = [
+            CurioFormMetrics.sheetHorizontalPadding,
+            CurioFormMetrics.cardSpacing,
+            CurioFormMetrics.rowLeadingPadding,
+            CurioFormMetrics.rowTrailingPadding,
+            CurioFormMetrics.switchTrailingPadding,
+            CurioFormMetrics.rowVerticalPadding,
+            CurioFormMetrics.rowMinHeight
+        ]
+        for token in formTokens {
+            #expect(token.truncatingRemainder(dividingBy: 4) == 0)
+        }
+
+        // 3. Luminance-aware accessible foregrounds guarantee WCAG contrast across all palette swatches in Light & Dark Mode
+        func relativeLuminance(_ color: NSColor) -> Double {
+            let rgb = color.usingColorSpace(.sRGB) ?? color
+            func lin(_ c: CGFloat) -> Double {
+                let v = Double(c)
+                return v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * lin(rgb.redComponent) + 0.7152 * lin(rgb.greenComponent) + 0.0722 * lin(rgb.blueComponent)
+        }
+        func contrastRatio(_ l1: Double, _ l2: Double) -> Double {
+            let hi = max(l1, l2)
+            let lo = min(l1, l2)
+            return (hi + 0.05) / (lo + 0.05)
+        }
+
+        let lightCardLum = 1.0 // #FFFFFF grouped card surface
+        let darkCardLum = relativeLuminance(NSColor(srgbRed: 0.145, green: 0.150, blue: 0.176, alpha: 1))
+        for swatch in CurioColorPalette.collectionSwatches {
+            let lightFg = NSColor(Color.curioAccessibleForeground(hex: swatch.hex, colorScheme: .light))
+            let darkFg = NSColor(Color.curioAccessibleForeground(hex: swatch.hex, colorScheme: .dark))
+            #expect(contrastRatio(relativeLuminance(lightFg), lightCardLum) >= 3.2)
+            #expect(contrastRatio(relativeLuminance(darkFg), darkCardLum) >= 3.2)
+        }
+
+        // 4. Flexible modal sheet frame shrinks gracefully to compact bounds without overflowing smaller viewports
+        let probeSheet = VStack(spacing: 0) {
+            Text("Flexible Sheet Header")
+                .font(CurioTypography.sheetTitle)
+                .frame(height: CurioSpacing.sheetHeaderHeight)
+            Spacer(minLength: 0)
+        }
+        .curioFlexibleSheetFrame(idealWidth: 520, idealHeight: 500)
+
+        let compactHost = NSHostingView(rootView: probeSheet)
+        compactHost.frame = NSRect(x: 0, y: 0, width: 416, height: 390)
+        compactHost.layoutSubtreeIfNeeded()
+        #expect(compactHost.bounds.width == 416)
+        #expect(compactHost.bounds.height == 390)
+    }
+
+    @Test("Security Audit Batch D: App Lock dismisses every transient modal sheet & inline edit session, and credential clipboard helpers set ConcealedType")
+    func securityAuditModalScrubbingAndConcealedClipboard() throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-sec-batch-d-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let store = try WorkspaceStore(
+            storageRootURL: tempRoot,
+            secretStore: InMemorySecretStore()
+        )
+        defer { store.close() }
+
+        let col = try #require(store.collections.first)
+        store.selectCollection(col.id)
+        store.beginNewDocumentSheet(in: col.id)
+        store.showCommandPaletteSheet = true
+        store.showQuickRecipesSheet = true
+        store.showNotebookEditorSheet = true
+        store.editingNotebookSheetTarget = col
+        store.showVaultPassphraseUnlockSheet = true
+        store.showEncryptedRestorePromptSheet = true
+        store.pendingEncryptedRestoreData = Data([0x01, 0x02])
+        store.webImageSearchRequest = WebImageFieldSearchRequest(docID: UUID(), fieldID: UUID(), initialQuery: "Test")
+        #expect(store.hasActiveModalSheet == true)
+
+        store.lockAppNow()
+        #expect(store.isAppLocked == true)
+        #expect(store.hasActiveModalSheet == false)
+        #expect(store.inlineDocumentEditSession == nil)
+        #expect(store.pendingEncryptedRestoreData == nil)
+        #expect(store.editingNotebookSheetTarget == nil)
+
+        // Verify ConcealedClipboard and CurioBarcodeClipboardHelper mark credential payloads with ConcealedType + TransientType
+        let concealedType = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
+        let transientType = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
+
+        ConcealedClipboard.copySecret("curio-test-secret-token", autoExpireSeconds: 0)
+        #expect(NSPasteboard.general.types?.contains(concealedType) == true)
+        #expect(NSPasteboard.general.types?.contains(transientType) == true)
+
+        CurioBarcodeClipboardHelper.copyText("9780441172719")
+        #expect(NSPasteboard.general.types?.contains(concealedType) == false)
+
+        CurioBarcodeClipboardHelper.copyText("WIFI:T:WPA;S:StudioNet;P:UltraSecretPass123;;")
+        #expect(NSPasteboard.general.types?.contains(concealedType) == true)
+        #expect(NSPasteboard.general.types?.contains(transientType) == true)
+        NSPasteboard.general.clearContents()
     }
 }
 

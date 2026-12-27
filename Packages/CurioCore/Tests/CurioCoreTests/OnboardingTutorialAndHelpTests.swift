@@ -316,4 +316,135 @@ struct OnboardingTutorialAndHelpTests {
         #expect(coordinator.activeStep == .makeCollection)
         #expect(coordinator.satisfiedSteps.isEmpty)
     }
+
+    @Test("Pre-populated interest demo tracks (Business & Inventory, Place Saving, Collecting, Organizing Notes) materialize filled databases immediately and update live totals")
+    @MainActor
+    func prepopulatedInterestDemoTracksAndFiveStepCoordinatorFlow() throws {
+        let rootURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-interest-demos-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+
+        let store = try CurioVaultSessionStore(storageRootURL: rootURL, secretStore: InMemorySecretStore())
+        defer { store.close() }
+
+        for interest in CurioOnboardingInterest.allCases {
+            let bp = interest.blueprint
+            let result = try store.createPrepopulatedInterestDemoCollection(for: interest, scheduleSync: false)
+            #expect(result.collection.name == bp.collectionName)
+            #expect(result.collection.showSummaryRibbon)
+            #expect(result.seededDocuments.count == 3)
+            #expect(result.starterNoteID != nil)
+
+            let colFields = store.fields(for: result.collection.id)
+            let imageField = try #require(colFields.first(where: { $0.kind == .image }))
+            let amountField = try #require(colFields.first(where: { $0.kind == .currency }))
+            let categoryField = try #require(colFields.first(where: { $0.kind == .select }))
+
+            for doc in result.seededDocuments {
+                #expect(doc.values[imageField.id] != nil)
+                #expect(doc.values[categoryField.id] != nil)
+                #expect((doc.values[amountField.id]?.numericValue ?? 0) > 0)
+            }
+
+            let summaryEntry = try #require(result.collection.summaryEntries.first)
+            let initialTotalStr = store.evaluateSummaryEntry(
+                summaryEntry,
+                in: result.collection,
+                documents: store.documents(in: result.collection.id)
+            )
+            #expect(!initialTotalStr.isEmpty)
+
+            // Interactive 4th item draft leaves currency blank -> filling suggested amount updates live total
+            var draft = store.makeInterestTutorialInteractiveDraft(in: result.collection.id, for: interest)
+            #expect(draft.values[amountField.id] == nil)
+            draft.values[amountField.id] = .currency(bp.interactiveDraftItem.amount)
+            _ = try store.upsertDocument(draft, scheduleSync: false)
+            #expect(store.documents(in: result.collection.id).count == 4)
+
+            let updatedTotalStr = store.evaluateSummaryEntry(
+                summaryEntry,
+                in: result.collection,
+                documents: store.documents(in: result.collection.id)
+            )
+            #expect(updatedTotalStr != initialTotalStr)
+
+            // Cleanup sweeps away both the demo collection and its starter linked Quick Note
+            var notesToClean = Set<UUID>()
+            if let nid = result.starterNoteID { notesToClean.insert(nid) }
+            store.removeOnboardingDemoArtifacts(
+                collectionID: result.collection.id,
+                noteIDs: notesToClean,
+                scheduleSync: false
+            )
+            #expect(!store.collections.contains(where: { $0.id == result.collection.id }))
+            if let nid = result.starterNoteID {
+                #expect(store.documentsByID[nid] == nil)
+            }
+        }
+
+        // Verify 5-step pre-populated coordinator progression + completion handoff
+        let suiteName = "com.curiodb.tests.interest-coord.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let coord = OnboardingTourCoordinator(defaults: defaults)
+        coord.selectInterest(.businessInventory)
+        #expect(coord.selectedInterest == .businessInventory)
+        #expect(CurioOnboardingState.selectedInterest(defaults: defaults) == .businessInventory)
+
+        let demoColID = UUID()
+        let focusID = UUID()
+        let noteID = UUID()
+        coord.startPrepopulatedInterestDemo(
+            interest: .businessInventory,
+            collectionID: demoColID,
+            focusDocumentID: focusID,
+            starterNoteID: noteID
+        )
+        #expect(coord.tourMode == .prepopulatedInterestDemo)
+        #expect(coord.displayTotalSteps == 5)
+        #expect(coord.displayStepNumber == 1)
+        #expect(coord.activeStep == .cycleViews)
+
+        // Step 1 of 5: Switch to grouped Table
+        #expect(coord.handleWorkspaceEvent(.inlineViewSwitched(viewName: "Table")))
+        #expect(coord.canManuallyAdvance)
+        #expect(coord.advanceIfAllowed())
+
+        // Step 2 of 5: Save interactive item -> increments summaryPulseRevision & advances to Charts
+        #expect(coord.activeStep == .addThirdDocument)
+        #expect(coord.displayStepNumber == 2)
+        let addedDocID = UUID()
+        #expect(coord.handleWorkspaceEvent(.thirdDocumentSaved(documentID: addedDocID, enteredCost: Decimal(300))))
+        #expect(coord.summaryPulseRevision == 1)
+
+        // Step 3 of 5: Charts
+        #expect(coord.activeStep == .viewCharts)
+        #expect(coord.displayStepNumber == 3)
+        #expect(coord.handleWorkspaceEvent(.chartsOpened))
+        #expect(coord.handleWorkspaceEvent(.chartsClosed))
+
+        // Step 4 of 5: Linked Note
+        #expect(coord.activeStep == .addLinkedNote)
+        #expect(coord.displayStepNumber == 4)
+        let createdNoteID = UUID()
+        #expect(coord.handleWorkspaceEvent(.linkedNoteCreated(noteID: createdNoteID, targetDocumentID: addedDocID)))
+        #expect(coord.handleWorkspaceEvent(.noteBacklinkFollowed(targetDocumentID: addedDocID)))
+
+        // Step 5 of 5: Generate Barcode -> Finish with Handoff
+        #expect(coord.activeStep == .generateBarcode)
+        #expect(coord.displayStepNumber == 5)
+        #expect(coord.isOnFinalTrackStep)
+        #expect(coord.handleWorkspaceEvent(.barcodeGeneratedForDocument(documentID: addedDocID, payload: "INV-AKR-0300")))
+        coord.presentCompletionHandoffAndFinish()
+        #expect(coord.phase == .inactive)
+        #expect(coord.hasCompletedTutorial)
+        #expect(coord.isCompletionHandoffPresented)
+        #expect(coord.completedDemoCollectionID == demoColID)
+        #expect(coord.completedDemoNoteIDs.contains(noteID))
+        #expect(coord.completedDemoNoteIDs.contains(createdNoteID))
+
+        coord.dismissCompletionHandoff()
+        #expect(!coord.isCompletionHandoffPresented)
+    }
 }

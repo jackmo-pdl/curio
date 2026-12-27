@@ -4,6 +4,7 @@ import CryptoKit
 import CurioCore
 import PhotosUI
 import SwiftUI
+import TipKit
 import UIKit
 
 // MARK: - 3. Fields Manager Sheet (`Fields` -> `Edit field` / `New field`, 1:1 Mac Verbiage)
@@ -28,15 +29,15 @@ public struct MobileFieldsManagerSheet: View {
 
     private var mobileFieldsTutorialInstruction: String {
         if store.isTutorialStepActive(.addBarcodeField) {
-            return "Tap the glowing Barcode / QR Code row."
+            return "Tap Barcode / QR Code."
         }
         let prog = store.tourCoordinator.schemaProgress
         if !prog.hasConditionDropdown {
-            return "Tap the glowing Single-Select row to add Condition."
+            return "Tap Single-Select to add Condition."
         } else if !prog.hasPhotoField {
-            return "Tap the glowing Image row to add Photo."
+            return "Tap Image to add Photo."
         } else {
-            return "Tap the glowing Collection Summary Totals row."
+            return "Tap Collection Summary Totals."
         }
     }
 
@@ -89,7 +90,7 @@ public struct MobileFieldsManagerSheet: View {
                                             Spacer()
 
                                             if !isEditMode {
-                                                Text(field.isPrimaryTitle ? "\(field.kind.displayName) · Title" : field.kind.displayName)
+                                                Text(field.isPrimaryTitle ? "\(field.kind.displayName), Title" : field.kind.displayName)
                                                     .font(.footnote)
                                                     .foregroundStyle(field.isPrimaryTitle ? Color.accentColor : Color.secondary)
                                                 CurioAppleDisclosureChevron()
@@ -230,7 +231,7 @@ public struct MobileFieldsManagerSheet: View {
                     }
                     .accessibilityLabel("Close")
                 }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         withAnimation(CurioMobileAppleMotion.selectionSpring) {
                             isEditMode.toggle()
@@ -961,7 +962,7 @@ struct MobileEditSingleFieldSheet: View {
             store: store,
             step: store.isTutorialStepActive(.addBarcodeField) ? .addBarcodeField : .configureFieldsAndSummary,
             title: "Save Field",
-            instruction: "Tap the glowing ✓ check button in the top-right.",
+            instruction: "Tap ✓ Save in the top-right.",
             checklistItems: store.tutorialStep2ChecklistPills
         )
     }
@@ -1656,7 +1657,7 @@ public struct MobileSummaryConfigSheet: View {
                                         VStack(alignment: .leading, spacing: 2) {
                                             Text(entry.title.isEmpty ? fName : entry.title)
                                                 .font(.body)
-                                            Text("\(fName) • \(entry.function.displayName)")
+                                            Text("\(fName) — \(entry.function.displayName)")
                                                 .font(.caption)
                                                 .foregroundStyle(.secondary)
                                         }
@@ -1693,7 +1694,7 @@ public struct MobileSummaryConfigSheet: View {
                                     }
                                 }
 
-                                TextField("Custom label (optional)", text: $newCustomLabel)
+                                TextField("Custom label", text: $newCustomLabel)
 
                                 Button("Add Metric") {
                                     guard let fid = newFieldID ?? fields.first?.id else { return }
@@ -1771,7 +1772,7 @@ public struct MobileSummaryConfigSheet: View {
             store: store,
             step: .configureFieldsAndSummary,
             title: "Add Total Value Summary",
-            instruction: "Tap the glowing Add Metric button.",
+            instruction: "Tap Add Metric.",
             checklistItems: store.tutorialStep2ChecklistPills
         )
     }

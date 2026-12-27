@@ -311,7 +311,7 @@ public enum BarcodePayloadSemanticKind: Hashable, Sendable {
         case .paymentQR: return "Payment QR"
         case .smartHomeSetup: return "Smart Home Setup"
         case .aamvaID: return "AAMVA ID"
-        case .wifiNetwork(let ssid, _): return ssid.isEmpty ? "Wi-Fi" : "Wi-Fi · \(ssid)"
+        case .wifiNetwork(let ssid, _): return ssid.isEmpty ? "Wi-Fi" : "Wi-Fi — \(ssid)"
         case .email: return "Email"
         case .phone: return "Phone"
         case .plainText: return "Code"

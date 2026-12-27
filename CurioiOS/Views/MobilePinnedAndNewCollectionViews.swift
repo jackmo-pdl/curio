@@ -1,5 +1,6 @@
 import CurioCore
 import SwiftUI
+import TipKit
 import UIKit
 import UniformTypeIdentifiers
 
@@ -269,7 +270,8 @@ struct MobileUniformGalleryCardView: View {
 
     private var pinBadge: some View {
         Image(systemName: "pin.fill")
-            .font(.system(size: 8.5, weight: .bold))
+            .font(.caption2.weight(.bold))
+            .imageScale(.small)
             .foregroundStyle(.white)
             .frame(width: 20, height: 20)
             .background(Color(hex: "#FF9500").opacity(0.92), in: Circle())
@@ -582,7 +584,7 @@ struct MobileCollectionGalleryCardView: View {
             }
             let countLabel = collection.formattedItemCount(docs.count)
             if let parentCollectionName, !parentCollectionName.isEmpty {
-                return "\(parentCollectionName) • \(countLabel)"
+                return "\(parentCollectionName), \(countLabel)"
             }
             return countLabel
         }()
@@ -668,7 +670,7 @@ struct MobileCollectionGalleryCardView: View {
                                                     .fill(accent.opacity(0.75))
                                                     .frame(width: 3, height: 9)
                                                 Text(entry.title)
-                                                    .font(.system(size: 10.5, weight: .medium))
+                                                    .font(.caption2.weight(.medium))
                                                     .foregroundStyle(.primary.opacity(0.88))
                                                     .curioSmoothFadeTruncation(fadeLength: 16)
                                             }
@@ -794,7 +796,7 @@ private struct MobileSearchFeedCardCell: View {
                             store.requestUnlockCollection(col)
                         }
                     } label: {
-                        Label("New Document", systemImage: "square.and.pencil")
+                        Label("New Document", systemImage: "doc.badge.plus")
                     }
 
                     if col.containerKind == .collection {
@@ -817,7 +819,7 @@ private struct MobileSearchFeedCardCell: View {
                                 store.requestUnlockCollection(col)
                             }
                         } label: {
-                            Label("Fields", systemImage: "list.bullet")
+                            Label("Fields", systemImage: "slider.horizontal.3")
                         }
 
                         Button {
@@ -1565,17 +1567,8 @@ struct MobileNewCollectionSheet: View {
     @State private var cardPreviewFieldID: UUID?
     @State private var showMoreOptions: Bool = false
 
-    private let iconChoices = [
-        "shoe.fill", "folder.fill", "fork.knife", "gift.fill", "flame.fill", "cup.and.saucer.fill",
-        "sparkles", "airplane", "wineglass.fill", "film.fill", "opticaldisc.fill",
-        "gamecontroller.fill", "creditcard.fill", "shippingbox.fill", "lock.shield.fill",
-        "star.fill", "briefcase.fill", "tag.fill", "camera.fill", "house.fill", "book.fill"
-    ]
-    private let colorChoices = [
-        "#FF6B35", "#007AFF", "#5856D6", "#AF52DE", "#FF6B8B", "#FF2D55",
-        "#FF3B30", "#FF9500", "#FFCC00", "#34C759", "#00C7BE",
-        "#64748B", "#8E8E93"
-    ]
+    private let iconChoices = CurioCollectionIcons.all
+    private let colorChoices = CurioCollectionIcons.swatches.map(\.hex)
 
     init(
         store: MobileWorkspaceStore,
@@ -1587,7 +1580,7 @@ struct MobileNewCollectionSheet: View {
         if let col = editingCollection {
             _showFormStep = State(initialValue: true)
             _name = State(initialValue: col.name)
-            _iconName = State(initialValue: col.iconName)
+            _iconName = State(initialValue: CurioCollectionIcons.outlineName(for: col.iconName))
             _accentHex = State(initialValue: col.accentHex)
             _parentID = State(initialValue: col.parentID)
             _isLocked = State(initialValue: col.isLocked)
@@ -1607,7 +1600,7 @@ struct MobileNewCollectionSheet: View {
             let isTutorialSneaker = store.isTutorialStepActive(.makeCollection)
             _showFormStep = State(initialValue: isTutorialSneaker)
             _name = State(initialValue: isTutorialSneaker ? SneakerTutorialSpec.defaultCollectionName : "")
-            _iconName = State(initialValue: isTutorialSneaker ? SneakerTutorialSpec.defaultIconName : "folder.fill")
+            _iconName = State(initialValue: isTutorialSneaker ? SneakerTutorialSpec.defaultIconName : CurioCollectionIcons.defaultIconName)
             _accentHex = State(initialValue: isTutorialSneaker ? SneakerTutorialSpec.defaultAccentHex : "#007AFF")
             _parentID = State(initialValue: initialParentID)
             _isLocked = State(initialValue: false)
@@ -1765,33 +1758,37 @@ struct MobileNewCollectionSheet: View {
 
                     Section {
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 12) {
+                            HStack(spacing: 8) {
                                 ForEach(iconChoices, id: \.self) { sym in
+                                    let isSelected = CurioCollectionIcons.outlineName(for: iconName) == sym
                                     Button {
                                         iconName = sym
                                     } label: {
                                         Image(systemName: sym)
+                                            .symbolVariant(.fill)
                                             .font(.headline)
-                                            .foregroundStyle(iconName == sym ? .white : .primary)
+                                            .foregroundStyle(isSelected ? .white : .primary)
                                             .frame(width: 38, height: 38)
                                             .background(
-                                                iconName == sym ? Color(hex: accentHex) : Color(.tertiarySystemGroupedBackground),
+                                                isSelected ? Color(hex: accentHex) : Color(.tertiarySystemGroupedBackground),
                                                 in: Circle()
                                             )
+                                            .frame(width: 44, height: 44)
+                                            .contentShape(Rectangle())
                                     }
                                     .buttonStyle(.plain)
-                                    .accessibilityLabel("Icon \(sym.replacingOccurrences(of: ".fill", with: ""))")
-                                    .accessibilityAddTraits(iconName == sym ? .isSelected : [])
+                                    .accessibilityLabel(CurioCollectionIcons.label(for: sym))
+                                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                                 }
                             }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 4)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 2)
                         }
                         .curioMobileFluidScroll(axes: .horizontal, edgeFadeLength: 26)
                         .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
 
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 12) {
+                            HStack(spacing: 6) {
                                 ForEach(colorChoices, id: \.self) { hex in
                                     Button {
                                         accentHex = hex
@@ -1806,14 +1803,16 @@ struct MobileNewCollectionSheet: View {
                                                     .foregroundStyle(hex.uppercased() == "#FFCC00" ? Color.black.opacity(0.82) : .white)
                                             }
                                         }
+                                        .frame(width: 44, height: 44)
+                                        .contentShape(Rectangle())
                                     }
                                     .buttonStyle(.plain)
                                     .accessibilityLabel("Accent color \(CurioColorAccessibility.colorName(forHex: hex))")
                                     .accessibilityAddTraits(accentHex.caseInsensitiveCompare(hex) == .orderedSame ? .isSelected : [])
                                 }
                             }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 4)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 2)
                         }
                         .curioMobileFluidScroll(axes: .horizontal, edgeFadeLength: 26)
                         .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
@@ -1990,7 +1989,7 @@ struct MobileNewCollectionSheet: View {
             store: store,
             step: .makeCollection,
             title: "Create Sneaker Collection",
-            instruction: "Tap the glowing ✓ check button in the top-right."
+            instruction: "Tap ✓ Save in the top-right."
         )
     }
 
@@ -2071,6 +2070,327 @@ struct MobileNewCollectionSheet: View {
                 }
                 dismiss()
             }
+        }
+    }
+}
+
+// MARK: - Main Home Tab Dynamic Sections: Daily Home Tip, Unified Full-Width Pinned Cards & Horizontal Recent Gallery Shelf
+
+private struct MobileHomeDirectTapStyle: PrimitiveButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        MobileHomeDirectTapBody(configuration: configuration)
+    }
+
+    private struct MobileHomeDirectTapBody: View {
+        let configuration: Configuration
+        @State private var isPressed: Bool = false
+
+        var body: some View {
+            configuration.label
+                .scaleEffect(isPressed ? 0.985 : 1.0)
+                .opacity(isPressed ? 0.92 : 1.0)
+                .animation(.easeOut(duration: 0.12), value: isPressed)
+                .onTapGesture {
+                    isPressed = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.10) {
+                        isPressed = false
+                    }
+                    configuration.trigger()
+                }
+        }
+    }
+}
+
+struct MobileHomeTipSection: View {
+    @Bindable var store: MobileWorkspaceStore
+
+    var body: some View {
+        if !store.isOnboardingTutorialActive {
+            CurioNativeHomeGettingStartedTipView {
+                store.openGettingStartedGuide()
+            }
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+        }
+    }
+}
+
+struct MobileHomePinnedShowcaseSection: View {
+    @Bindable var store: MobileWorkspaceStore
+    @Binding var isExpanded: Bool
+    var onEditDocument: (DocumentRecord) -> Void
+    var onNewDocument: (UUID) -> Void
+    var onQuickRecipes: (DocumentRecord) -> Void
+    var onShareDocument: (DocumentRecord) -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    private let columns: [GridItem] = [
+        GridItem(.flexible(minimum: 120), spacing: 8),
+        GridItem(.flexible(minimum: 120), spacing: 8)
+    ]
+
+    var body: some View {
+        let pins = Array(store.pinnedDocuments.prefix(DocumentRecord.maxPinnedDocuments))
+        if !pins.isEmpty {
+            Section {
+                if isExpanded {
+                    LazyVGrid(columns: columns, spacing: 8) {
+                        ForEach(pins) { doc in
+                            pinnedGridTile(for: doc)
+                        }
+                    }
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                }
+            } header: {
+                CurioMobileCollapsibleSectionHeader("Pinned", isExpanded: $isExpanded)
+            }
+            .textCase(nil)
+        }
+    }
+
+    private func pinnedGridTile(for doc: DocumentRecord) -> some View {
+        let col = store.collections.first(where: { $0.id == doc.collectionID })
+        let fields = store.fields(for: doc.collectionID)
+        let activeFields = fields.filter { store.isFieldConditionallyVisible($0, on: doc) }
+        let media = doc.coverMedia(fields: activeFields)
+        let title = doc.primaryTitle(fields: fields)
+        let mapAddress: AddressFieldValue? = activeFields
+            .first(where: { $0.kind == .address })
+            .flatMap { f in
+                let addr = AddressFieldValue.from(doc.values[f.id])
+                return addr.isEmpty ? nil : addr
+            }
+        let fallbackSymbol = col?.iconName ?? "doc.text.fill"
+        let accentHex = col?.accentHex ?? "#007AFF"
+
+        return Button {
+            store.selectedCollectionID = doc.collectionID
+            store.selectedDocumentID = doc.id
+            store.collectionsNavPath.append(.document(doc.id))
+        } label: {
+            VStack(alignment: .leading, spacing: 7) {
+                GeometryReader { geo in
+                    let stageSize = CGSize(width: max(1, geo.size.width), height: 82)
+                    MobileVaultThumbnailView(
+                        store: store,
+                        mediaRef: media,
+                        collectionID: doc.collectionID,
+                        preferOriginal: false,
+                        maxPixelDimension: 360
+                    ) { uiImg in
+                        if let cgImg = uiImg.cgImage {
+                            CurioUniformCGImageStageContent(
+                                cgImage: cgImg,
+                                stageSize: stageSize,
+                                reservesBottomOverlaySpace: false
+                            )
+                        }
+                    } placeholder: {
+                        if let mapAddress {
+                            CurioCardMapPreviewStage(
+                                addressValue: mapAddress,
+                                accentHex: accentHex,
+                                stageSize: stageSize,
+                                reservesBottomOverlaySpace: false
+                            )
+                        } else {
+                            CurioCraftDocumentPreviewStage(
+                                snippets: [],
+                                fallbackSymbol: fallbackSymbol,
+                                accentHex: accentHex,
+                                stageSize: stageSize,
+                                reservesBottomOverlaySpace: false
+                            )
+                        }
+                    }
+                }
+                .frame(height: 82)
+                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+
+                HStack(alignment: .center, spacing: 6) {
+                    Text(title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    Spacer(minLength: 4)
+
+                    CurioAppleDisclosureChevron()
+                }
+                .frame(height: 38, alignment: .center)
+                .padding(.horizontal, 2)
+            }
+            .padding(8)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .background(
+                Color(.secondarySystemGroupedBackground),
+                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(
+                        Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.05),
+                        lineWidth: 0.75
+                    )
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(MobileHomeDirectTapStyle())
+        .contextMenu {
+            MobileDocumentContextMenuActions(
+                store: store,
+                document: doc,
+                showsShowInCollection: true,
+                onEditDocument: onEditDocument,
+                onNewDocument: onNewDocument,
+                onQuickRecipes: onQuickRecipes,
+                onShareDocument: onShareDocument
+            )
+        } preview: {
+            MobileDocumentContextPreviewCard(store: store, document: doc)
+        }
+    }
+}
+
+struct MobileHomeRecentGallerySection: View {
+    @Bindable var store: MobileWorkspaceStore
+    @Binding var isExpanded: Bool
+    var onEditDocument: (DocumentRecord) -> Void
+    var onNewDocument: (UUID) -> Void
+    var onQuickRecipes: (DocumentRecord) -> Void
+    var onShareDocument: (DocumentRecord) -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let recent = store.recentDocuments(limit: 10)
+        if !recent.isEmpty {
+            Section {
+                if isExpanded {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 10) {
+                            ForEach(recent) { doc in
+                                if let col = store.collections.first(where: { $0.id == doc.collectionID }) {
+                                    recentGalleryCard(doc: doc, col: col)
+                                }
+                            }
+                        }
+                        .scrollTargetLayout()
+                    }
+                    .scrollTargetBehavior(.viewAligned)
+                    .scrollClipDisabled()
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                }
+            } header: {
+                CurioMobileCollapsibleSectionHeader("Recent", isExpanded: $isExpanded)
+            }
+            .textCase(nil)
+        }
+    }
+
+    private func recentGalleryCard(doc: DocumentRecord, col: CollectionSchema) -> some View {
+        let fields = store.fields(for: col.id)
+        let activeFields = fields.filter { store.isFieldConditionallyVisible($0, on: doc) }
+        let media = doc.coverMedia(fields: activeFields)
+        let mapAddress = (media == nil) ? doc.resolvedCardPreviewAddress(in: col, fields: activeFields) : nil
+        let title = doc.primaryTitle(fields: fields)
+
+        return Button {
+            store.selectedCollectionID = doc.collectionID
+            store.selectedDocumentID = doc.id
+            store.collectionsNavPath.append(.document(doc.id))
+        } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                CurioUniformFourThreeStage(cornerRadius: 9) { stageSize in
+                    MobileVaultThumbnailView(
+                        store: store,
+                        mediaRef: media,
+                        collectionID: col.id,
+                        preferOriginal: false,
+                        maxPixelDimension: 420
+                    ) { uiImg in
+                        if let cgImg = uiImg.cgImage {
+                            CurioUniformCGImageStageContent(
+                                cgImage: cgImg,
+                                stageSize: stageSize,
+                                reservesBottomOverlaySpace: false
+                            )
+                        }
+                    } placeholder: {
+                        if let mapAddress {
+                            CurioCardMapPreviewStage(
+                                addressValue: mapAddress,
+                                accentHex: col.accentHex,
+                                stageSize: stageSize,
+                                reservesBottomOverlaySpace: false
+                            )
+                        } else {
+                            CurioCraftDocumentPreviewStage(
+                                snippets: [],
+                                fallbackSymbol: col.iconName,
+                                accentHex: col.accentHex,
+                                stageSize: stageSize,
+                                reservesBottomOverlaySpace: false
+                            )
+                        }
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    Text(col.name)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+
+                    Spacer(minLength: 0)
+                }
+                .frame(height: 54, alignment: .topLeading)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .padding(.horizontal, 2)
+            }
+            .padding(8)
+            .frame(width: 176)
+            .background(
+                Color(.secondarySystemGroupedBackground),
+                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(
+                        Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.05),
+                        lineWidth: 0.75
+                    )
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(MobileHomeDirectTapStyle())
+        .contextMenu {
+            MobileDocumentContextMenuActions(
+                store: store,
+                document: doc,
+                showsShowInCollection: true,
+                onEditDocument: onEditDocument,
+                onNewDocument: onNewDocument,
+                onQuickRecipes: onQuickRecipes,
+                onShareDocument: onShareDocument
+            )
+        } preview: {
+            MobileDocumentContextPreviewCard(store: store, document: doc)
         }
     }
 }

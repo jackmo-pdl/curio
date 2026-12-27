@@ -78,6 +78,117 @@ public extension Color {
         let luminance = 0.2126 * linearize(r) + 0.7152 * linearize(g) + 0.0722 * linearize(b)
         return luminance > 0.52 ? Color(.sRGB, red: 0.11, green: 0.10, blue: 0.09, opacity: 1.0) : .white
     }
+
+    /// Returns a human-readable color name (e.g. `"Blue"`, `"Coral"`, `"Dark Teal"`) for VoiceOver announcements.
+    static func curioAccessibleColorName(forHex rawHex: String) -> String {
+        let cleaned = rawHex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted).uppercased()
+        let normalized: String
+        if cleaned.count == 3 {
+            normalized = cleaned.map { "\($0)\($0)" }.joined()
+        } else {
+            normalized = cleaned
+        }
+        guard normalized.count == 6 else { return "Custom color" }
+
+        let namedSwatches: [String: String] = [
+            "007AFF": "Blue",
+            "FF3B30": "Red",
+            "FF9500": "Orange",
+            "FFCC00": "Yellow",
+            "34C759": "Green",
+            "5856D6": "Indigo",
+            "AF52DE": "Purple",
+            "FF6B8B": "Coral",
+            "FF2D55": "Pink",
+            "00C7BE": "Teal",
+            "30B0C7": "Cyan",
+            "A2845E": "Brown",
+            "8E8E93": "Gray"
+        ]
+        if let exact = namedSwatches[normalized] {
+            return exact
+        }
+
+        var int: UInt64 = 0
+        Scanner(string: normalized).scanHexInt64(&int)
+        let r = Double((int >> 16) & 0xFF) / 255.0
+        let g = Double((int >> 8) & 0xFF) / 255.0
+        let b = Double(int & 0xFF) / 255.0
+
+        let maxC = max(r, g, b)
+        let minC = min(r, g, b)
+        let delta = maxC - minC
+        let lightness = (maxC + minC) / 2.0
+
+        if delta < 0.08 {
+            if lightness <= 0.10 { return "Black" }
+            if lightness <= 0.32 { return "Dark Gray" }
+            if lightness <= 0.68 { return "Gray" }
+            if lightness <= 0.90 { return "Light Gray" }
+            return "White"
+        }
+
+        let saturation = lightness > 0.5
+            ? delta / max(0.0001, 2.0 - maxC - minC)
+            : delta / max(0.0001, maxC + minC)
+
+        if saturation < 0.10 {
+            if lightness <= 0.32 { return "Dark Gray" }
+            if lightness <= 0.72 { return "Gray" }
+            return "Light Gray"
+        }
+
+        var hue: Double = 0
+        if maxC == r {
+            hue = ((g - b) / delta).truncatingRemainder(dividingBy: 6.0)
+        } else if maxC == g {
+            hue = ((b - r) / delta) + 2.0
+        } else {
+            hue = ((r - g) / delta) + 4.0
+        }
+        hue *= 60.0
+        if hue < 0 { hue += 360.0 }
+
+        let baseHueName: String
+        if hue >= 15 && hue < 52 && saturation < 0.50 && lightness < 0.56 {
+            baseHueName = "Brown"
+        } else if hue < 15 || hue >= 345 {
+            baseHueName = "Red"
+        } else if hue < 42 {
+            baseHueName = "Orange"
+        } else if hue < 68 {
+            baseHueName = "Yellow"
+        } else if hue < 155 {
+            baseHueName = "Green"
+        } else if hue < 192 {
+            baseHueName = "Teal"
+        } else if hue < 215 {
+            baseHueName = "Cyan"
+        } else if hue < 252 {
+            baseHueName = "Blue"
+        } else if hue < 275 {
+            baseHueName = "Indigo"
+        } else if hue < 312 {
+            baseHueName = "Purple"
+        } else {
+            baseHueName = "Pink"
+        }
+
+        if lightness < 0.28 {
+            return "Dark \(baseHueName)"
+        } else if lightness > 0.76 {
+            return "Light \(baseHueName)"
+        }
+        return baseHueName
+    }
+
+    /// Returns a human-readable color name paired with the normalized hex code (e.g. `"Blue, #007AFF"`).
+    static func curioAccessibleColorDescription(hex rawHex: String) -> String {
+        let cleaned = rawHex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted).uppercased()
+        guard !cleaned.isEmpty else { return "Empty" }
+        let name = curioAccessibleColorName(forHex: cleaned)
+        return "\(name), #\(cleaned)"
+    }
 }
 
 // MARK: - Unified Cross-Platform Nearest-Neighbor QR Code Renderer (Shared CIContext)
@@ -207,6 +318,9 @@ public struct CurioCodeBlockCardView: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    #if !os(macOS)
+    @ScaledMetric(relativeTo: .footnote) private var iosLineRowHeight: CGFloat = 18
+    #endif
     @State private var didCopy: Bool = false
     @State private var isCopyHovered: Bool = false
 
@@ -231,7 +345,49 @@ public struct CurioCodeBlockCardView: View {
             #if os(macOS)
             return 17
             #else
-            return 18
+            return ceil(iosLineRowHeight)
+            #endif
+        }()
+        let braceFont: Font = {
+            #if os(macOS)
+            return CurioTypography.codeCaption.weight(.bold)
+            #else
+            return .system(.caption2, design: .monospaced).weight(.bold)
+            #endif
+        }()
+        let badgeFont: Font = {
+            #if os(macOS)
+            return CurioTypography.sectionHeader
+            #else
+            return .caption.weight(.semibold)
+            #endif
+        }()
+        let metaFont: Font = {
+            #if os(macOS)
+            return .system(size: 11, weight: .medium)
+            #else
+            return .caption2.weight(.medium)
+            #endif
+        }()
+        let copyFont: Font = {
+            #if os(macOS)
+            return CurioTypography.badge
+            #else
+            return .caption2.weight(.semibold)
+            #endif
+        }()
+        let lineNumberFont: Font = {
+            #if os(macOS)
+            return .system(size: 12, weight: .regular, design: .monospaced)
+            #else
+            return .system(.caption, design: .monospaced)
+            #endif
+        }()
+        let codeFont: Font = {
+            #if os(macOS)
+            return CurioTypography.codeValue
+            #else
+            return .system(.footnote, design: .monospaced)
             #endif
         }()
 
@@ -239,10 +395,10 @@ public struct CurioCodeBlockCardView: View {
             HStack(spacing: 8) {
                 HStack(spacing: 5) {
                     Image(systemName: "curlybraces")
-                        .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                        .font(braceFont)
                         .foregroundStyle(langColor)
                     Text(lang.badgeLabel)
-                        .font(.system(size: 11.5, weight: .semibold))
+                        .font(badgeFont)
                         .foregroundStyle(.primary.opacity(0.88))
                 }
                 .padding(.horizontal, 8)
@@ -250,7 +406,7 @@ public struct CurioCodeBlockCardView: View {
                 .background(langColor.opacity(colorScheme == .dark ? 0.18 : 0.11), in: Capsule())
 
                 Text("\(lines.count) \(lines.count == 1 ? "line" : "lines")")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(metaFont)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
 
@@ -269,10 +425,9 @@ public struct CurioCodeBlockCardView: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: didCopy ? "checkmark" : "doc.on.doc")
-                            .font(.system(size: 10.5, weight: .semibold))
-                            .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace.downUp))
+                            .font(copyFont)
                         Text(didCopy ? "Copied" : "Copy")
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(copyFont)
                     }
                     .foregroundStyle(didCopy ? Color(hex: "#10B981") : (isCopyHovered ? .primary : .secondary))
                     .padding(.horizontal, 8)
@@ -303,7 +458,7 @@ public struct CurioCodeBlockCardView: View {
                     VStack(alignment: .trailing, spacing: 3) {
                         ForEach(Array(lines.indices), id: \.self) { idx in
                             Text("\(idx + 1)")
-                                .font(.system(size: 12, weight: .regular, design: .monospaced))
+                                .font(lineNumberFont)
                                 .foregroundStyle(.tertiary)
                                 .frame(height: lineRowHeight, alignment: .trailing)
                         }
@@ -323,7 +478,7 @@ public struct CurioCodeBlockCardView: View {
                     VStack(alignment: .leading, spacing: 3) {
                         ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                             Text(highlightedAttributedLine(line, language: lang))
-                                .font(.system(size: 12.5, weight: .regular, design: .monospaced))
+                                .font(codeFont)
                                 .textSelection(.enabled)
                                 .frame(height: lineRowHeight, alignment: .leading)
                         }
@@ -622,7 +777,7 @@ public struct CurioPendingRemoteImageStatusCard: View {
         let host = remoteURL.host?.replacingOccurrences(of: "^www\\.", with: "", options: .regularExpression) ?? ""
         let leaf = remoteURL.lastPathComponent
         if !host.isEmpty && !leaf.isEmpty && leaf != "/" {
-            return "\(host) · \(leaf)"
+            return "\(host)/\(leaf)"
         }
         return host.isEmpty ? remoteURL.absoluteString : host
     }
@@ -652,7 +807,7 @@ public struct CurioPendingRemoteImageStatusCard: View {
 
     private var statusTextFont: Font {
         #if os(macOS)
-        .system(size: compact ? 12.5 : 13.5)
+        compact ? CurioTypography.secondaryMeta : CurioTypography.fieldValue
         #else
         compact ? .subheadline : .body
         #endif
@@ -732,10 +887,14 @@ public enum CurioColorAccessibility {
     public static func colorName(forHex rawHex: String) -> String {
         let normalized = rawHex.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         let fullHex = normalized.hasPrefix("#") ? normalized : "#\(normalized)"
+        if let swatch = CurioCollectionIcons.swatches.first(where: { $0.hex.uppercased() == fullHex }) {
+            return swatch.name
+        }
         switch fullHex {
         case "#007AFF": return "Blue"
         case "#FF3B30": return "Red"
         case "#FF9500": return "Orange"
+        case "#FF6B35": return "Amber"
         case "#FFCC00": return "Yellow"
         case "#34C759": return "Green"
         case "#5856D6": return "Indigo"
@@ -1813,32 +1972,19 @@ public enum CurioTutorialHighlightShape: Equatable, Sendable {
 }
 
 public enum CurioTutorialGradientPalette {
-    public static let ringColors: [Color] = [
-        Color(hex: "#64D2FF"),
-        Color(hex: "#0A84FF"),
-        Color(hex: "#5E5CE6"),
-        Color(hex: "#BF5AF2"),
-        Color(hex: "#FF375F"),
-        Color(hex: "#5AC8FA"),
-        Color(hex: "#64D2FF")
-    ]
+    public static let ringColors: [Color] = [Color.accentColor]
 
     public static func rotatingGradient(angleDegrees: Double) -> AngularGradient {
         AngularGradient(
-            colors: ringColors,
+            colors: [Color.accentColor, Color.accentColor],
             center: .center,
-            angle: .degrees(angleDegrees)
+            angle: .degrees(0)
         )
     }
 
     public static var outlineGradient: LinearGradient {
         LinearGradient(
-            colors: [
-                Color(hex: "#64D2FF"),
-                Color(hex: "#0A84FF"),
-                Color(hex: "#BF5AF2"),
-                Color(hex: "#FF375F")
-            ],
+            colors: [Color.accentColor.opacity(0.35), Color.accentColor.opacity(0.35)],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
@@ -1846,123 +1992,47 @@ public enum CurioTutorialGradientPalette {
 
     public static var accentDotGradient: LinearGradient {
         LinearGradient(
-            colors: [
-                Color(hex: "#5AC8FA"),
-                Color(hex: "#0A84FF"),
-                Color(hex: "#BF5AF2")
-            ],
+            colors: [Color.accentColor, Color.accentColor],
             startPoint: .leading,
             endPoint: .trailing
         )
     }
 }
 
-/// Unified size-preserving animated gradient outline & soft pulsing light halo used across every tutorial-emphasized button, card, and input box.
+/// Clean, crisp single-color Apple accent outline around an emphasized control—zero rainbow gradient, zero blurry glow, zero spinning motion.
 public struct CurioTutorialPulsingGlowOverlayView: View {
     public let shape: CurioTutorialHighlightShape
     public let lineWidth: CGFloat
     public let insetPadding: CGFloat
 
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var pulsePhase: Bool = false
-    @State private var spinPhase: Bool = false
-
     public init(
         shape: CurioTutorialHighlightShape,
-        lineWidth: CGFloat = 2.2,
+        lineWidth: CGFloat = 1.75,
         insetPadding: CGFloat = 2
     ) {
         self.shape = shape
-        self.lineWidth = lineWidth
+        self.lineWidth = min(lineWidth, 2.0)
         self.insetPadding = insetPadding
     }
 
     public var body: some View {
-        let angle: Double = reduceMotion ? 35 : (spinPhase ? 395 : 35)
-        let outerOutset: CGFloat = insetPadding + (reduceMotion ? 4.0 : (pulsePhase ? 7.5 : 2.0))
-        let midOutset: CGFloat = insetPadding + (reduceMotion ? 2.0 : (pulsePhase ? 4.0 : 1.0))
-        let activeLineWidth: CGFloat = reduceMotion ? (lineWidth + 0.3) : (pulsePhase ? (lineWidth + 0.7) : lineWidth)
-
-        ZStack {
-            // Soft outer ambient gradient light bloom (pulses outward without changing control size)
-            strokedContour(
-                width: lineWidth + (pulsePhase ? 4.2 : 2.0),
-                extraRadius: max(0, outerOutset),
-                angleDegrees: angle
-            )
-            .padding(-outerOutset)
-            .opacity(
-                reduceMotion
-                    ? 0.48
-                    : (pulsePhase ? (colorScheme == .dark ? 0.90 : 0.78) : 0.24)
-            )
-            .blur(radius: reduceMotion ? 7 : (pulsePhase ? 12 : 5))
-
-            // Mid soft gradient glow hugging the outline
-            strokedContour(
-                width: lineWidth + (pulsePhase ? 2.2 : 1.0),
-                extraRadius: max(0, midOutset),
-                angleDegrees: angle
-            )
-            .padding(-midOutset)
-            .opacity(reduceMotion ? 0.62 : (pulsePhase ? 0.96 : 0.38))
-            .blur(radius: reduceMotion ? 3 : (pulsePhase ? 5.5 : 2.0))
-
-            // Crisp contour-hugging gradient border
-            strokedContour(
-                width: activeLineWidth,
-                extraRadius: max(0, insetPadding),
-                angleDegrees: angle
-            )
+        strokedContour(width: lineWidth, extraRadius: max(0, insetPadding))
             .padding(-insetPadding)
-            .opacity(reduceMotion ? 0.95 : (pulsePhase ? 1.0 : 0.76))
-        }
-        .shadow(
-            color: Color(hex: "#0A84FF").opacity(
-                colorScheme == .dark
-                    ? (pulsePhase ? 0.78 : 0.36)
-                    : (pulsePhase ? 0.56 : 0.24)
-            ),
-            radius: pulsePhase ? 14 : 6,
-            x: 0,
-            y: 0
-        )
-        .allowsHitTesting(false)
-        .onAppear {
-            startAnimationsIfNeeded()
-        }
-    }
-
-    private func startAnimationsIfNeeded() {
-        guard !reduceMotion else {
-            pulsePhase = false
-            spinPhase = false
-            return
-        }
-        pulsePhase = false
-        spinPhase = false
-        withAnimation(.easeInOut(duration: 0.90).repeatForever(autoreverses: true)) {
-            pulsePhase = true
-        }
-        withAnimation(.linear(duration: 3.0).repeatForever(autoreverses: false)) {
-            spinPhase = true
-        }
+            .allowsHitTesting(false)
     }
 
     @ViewBuilder
-    private func strokedContour(width: CGFloat, extraRadius: CGFloat, angleDegrees: Double) -> some View {
-        let grad = CurioTutorialGradientPalette.rotatingGradient(angleDegrees: angleDegrees)
+    private func strokedContour(width: CGFloat, extraRadius: CGFloat) -> some View {
         switch shape {
         case .circle:
             Circle()
-                .strokeBorder(grad, lineWidth: width)
+                .strokeBorder(Color.accentColor, lineWidth: width)
         case .capsule:
             Capsule(style: .continuous)
-                .strokeBorder(grad, lineWidth: width)
+                .strokeBorder(Color.accentColor, lineWidth: width)
         case .roundedRect(let radius):
-            RoundedRectangle(cornerRadius: max(4, radius + extraRadius * 0.55), style: .continuous)
-                .strokeBorder(grad, lineWidth: width)
+            RoundedRectangle(cornerRadius: max(4, radius + extraRadius * 0.5), style: .continuous)
+                .strokeBorder(Color.accentColor, lineWidth: width)
         }
     }
 }
@@ -1973,29 +2043,9 @@ private struct CurioTutorialGradientOutlineModifier: ViewModifier {
     let lineWidth: CGFloat
     let insetPadding: CGFloat
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     func body(content: Content) -> some View {
+        // Native TipKit handles all in-app feature highlighting—no custom row or button outlines.
         content
-            .anchorPreference(key: CurioOnboardingAnchorPreferenceKey.self, value: .bounds) { anchor in
-                isHighlighted
-                    ? [CurioOnboardingSpotlightAnchor(id: "highlightedOutline", step: nil, bounds: anchor, shape: shape, priority: 1)]
-                    : []
-            }
-            .overlay {
-                if isHighlighted {
-                    CurioTutorialPulsingGlowOverlayView(
-                        shape: shape,
-                        lineWidth: lineWidth,
-                        insetPadding: insetPadding
-                    )
-                    .transition(.opacity)
-                }
-            }
-            .animation(
-                reduceMotion ? .easeInOut(duration: 0.16) : .easeInOut(duration: 0.24),
-                value: isHighlighted
-            )
     }
 }
 
@@ -2016,4 +2066,153 @@ public extension View {
             )
         )
     }
+
+    /// Flexible modal sheet frame with sensible `min / ideal / max` bounds so macOS sheets adapt gracefully to narrower screens, zoomed displays, and taller content without clipping.
+    func curioFlexibleSheetFrame(
+        idealWidth: CGFloat,
+        idealHeight: CGFloat,
+        minWidth: CGFloat? = nil,
+        maxWidth: CGFloat? = nil,
+        minHeight: CGFloat? = nil,
+        maxHeight: CGFloat? = nil
+    ) -> some View {
+        let resolvedMinW = minWidth ?? max(360, (idealWidth - 56).rounded())
+        let resolvedMaxW = maxWidth ?? (idealWidth + 140).rounded()
+        let resolvedMinH = minHeight ?? max(320, (idealHeight - 80).rounded())
+        let resolvedMaxH = maxHeight ?? (idealHeight + 180).rounded()
+        return self.frame(
+            minWidth: min(resolvedMinW, idealWidth),
+            idealWidth: idealWidth,
+            maxWidth: max(resolvedMaxW, idealWidth),
+            minHeight: min(resolvedMinH, idealHeight),
+            idealHeight: idealHeight,
+            maxHeight: max(resolvedMaxH, idealHeight)
+        )
+    }
+}
+
+// MARK: - Unified Cross-Platform Semantic Typography & 4pt Spacing Scale
+
+/// Cross-platform semantic type scale: maps to Dynamic Type styles on iOS/iPadOS/Widgets and crisp integer point sizes (`11–22pt`) on macOS.
+public enum CurioTypography {
+    /// Brand / Collection Display (`22pt bold` on macOS, `.title2.bold()` on iOS).
+    public static var brandDisplay: Font {
+        #if os(macOS)
+        .system(size: 22, weight: .bold)
+        #else
+        .title2.weight(.bold)
+        #endif
+    }
+
+    /// Unified Modal / Sheet Title (`15pt semibold` on `52pt` macOS sheet headers, `.headline` on iOS).
+    public static var sheetTitle: Font {
+        #if os(macOS)
+        .system(size: 15, weight: .semibold)
+        #else
+        .headline
+        #endif
+    }
+
+    /// Grouped Section Header (`12pt semibold` on macOS, `.subheadline.semibold()` on iOS).
+    public static var sectionHeader: Font {
+        #if os(macOS)
+        .system(size: 12, weight: .semibold)
+        #else
+        .subheadline.weight(.semibold)
+        #endif
+    }
+
+    /// Primary Row / Sidebar Title (`13pt regular` on macOS, `.body` on iOS).
+    public static var rowTitle: Font {
+        #if os(macOS)
+        .system(size: 13, weight: .regular)
+        #else
+        .body
+        #endif
+    }
+
+    /// Selected or Emphasized Row Title (`13pt medium` on macOS, `.body.semibold()` on iOS).
+    public static var rowTitleSelected: Font {
+        #if os(macOS)
+        .system(size: 13, weight: .medium)
+        #else
+        .body.weight(.semibold)
+        #endif
+    }
+
+    /// Form Input & Inspector Field Value (`14pt regular` on macOS, `.body` on iOS).
+    public static var fieldValue: Font {
+        #if os(macOS)
+        .system(size: 14, weight: .regular)
+        #else
+        .body
+        #endif
+    }
+
+    /// Emphasized Form Label or Inspector Field Value (`14pt medium` on macOS, `.body.medium()` on iOS).
+    public static var fieldValueMedium: Font {
+        #if os(macOS)
+        .system(size: 14, weight: .medium)
+        #else
+        .body.weight(.medium)
+        #endif
+    }
+
+    /// Secondary Metadata / Subtitle (`12pt regular` on macOS, `.footnote` on iOS).
+    public static var secondaryMeta: Font {
+        #if os(macOS)
+        .system(size: 12, weight: .regular)
+        #else
+        .footnote
+        #endif
+    }
+
+    /// Medium-Weight Secondary Metadata (`12pt medium` on macOS, `.footnote.medium()` on iOS).
+    public static var secondaryMetaMedium: Font {
+        #if os(macOS)
+        .system(size: 12, weight: .medium)
+        #else
+        .footnote.weight(.medium)
+        #endif
+    }
+
+    /// Tag / Status Badge (`11pt semibold` minimum floor on macOS, `.caption2.semibold()` on iOS).
+    public static var badge: Font {
+        #if os(macOS)
+        .system(size: 11, weight: .semibold)
+        #else
+        .caption2.weight(.semibold)
+        #endif
+    }
+
+    /// Monospaced Code / Secret / Formula Value (`13pt monospaced` on macOS, `.callout.monospaced()` on iOS).
+    public static var codeValue: Font {
+        #if os(macOS)
+        .system(size: 13, weight: .regular, design: .monospaced)
+        #else
+        .callout.monospaced()
+        #endif
+    }
+
+    /// Compact Monospaced Example / Hex / Badge (`11pt monospaced` on macOS, `.caption.monospaced()` on iOS).
+    public static var codeCaption: Font {
+        #if os(macOS)
+        .system(size: 11, weight: .regular, design: .monospaced)
+        #else
+        .caption.monospaced()
+        #endif
+    }
+}
+
+/// Standardized 4pt base spacing scale across macOS, iOS, iPadOS, and Widget targets.
+public enum CurioSpacing {
+    public static let xxs: CGFloat = 4
+    public static let xs: CGFloat = 8
+    public static let sm: CGFloat = 12
+    public static let md: CGFloat = 16
+    public static let lg: CGFloat = 20
+    public static let xl: CGFloat = 24
+    public static let xxl: CGFloat = 32
+    /// Unified macOS modal sheet header bar height (`52pt`).
+    public static let sheetHeaderHeight: CGFloat = 52
 }

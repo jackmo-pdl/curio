@@ -92,12 +92,12 @@ extension CurioSettingsContent {
                         ForEach(Array(store.collections.enumerated()), id: \.element.id) { idx, col in
                             HStack(spacing: 10) {
                                 Image(systemName: col.iconName)
-                                    .font(.system(size: 12.5, weight: .semibold))
-                                    .foregroundStyle(Color(hex: col.accentHex))
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(Color.curioAccessibleForeground(hex: col.accentHex, colorScheme: colorScheme))
                                     .frame(width: 20)
 
                                 Text(col.name)
-                                    .font(.system(size: 13.5, weight: .regular))
+                                    .font(CurioTypography.rowTitle)
                                     .foregroundStyle(.primary)
                                     .lineLimit(1)
 
@@ -206,7 +206,7 @@ extension CurioSettingsContent {
                     )
                     CurioFormDivider(leadingInset: 54)
                     shortcutCompactActionRow(
-                        symbol: "list.bullet.rectangle",
+                        symbol: "list.bullet.clipboard",
                         color: "#5856D6",
                         title: "Manage Shared Lists & List Items",
                         shortcutFileName: "Add List in Curio",
@@ -342,17 +342,15 @@ extension CurioSettingsContent {
                         HStack(spacing: 6) {
                             Button("Copy Token") {
                                 let token = store.cipher.ensureURLAutomationToken()
-                                NSPasteboard.general.clearContents()
-                                NSPasteboard.general.setString(token, forType: .string)
-                                store.alertBannerMessage = "Copied Keychain curio:// URL automation token."
+                                ConcealedClipboard.copySecret(token)
+                                store.alertBannerMessage = "Copied Keychain curio:// URL automation token (clears in 45s)."
                             }
                             .curioPillButton(compact: true)
 
                             Button("Rotate") {
                                 let token = store.cipher.rotateURLAutomationToken()
-                                NSPasteboard.general.clearContents()
-                                NSPasteboard.general.setString(token, forType: .string)
-                                store.alertBannerMessage = "Rotated and copied new curio:// URL automation token."
+                                ConcealedClipboard.copySecret(token)
+                                store.alertBannerMessage = "Rotated and copied new curio:// URL automation token (clears in 45s)."
                             }
                             .curioPillButton(compact: true)
                         }
@@ -619,8 +617,8 @@ extension CurioSettingsContent {
                     ForEach(Array(topic.steps.enumerated()), id: \.offset) { idx, step in
                         HStack(alignment: .top, spacing: 11) {
                             Text("\(idx + 1)")
-                                .font(.system(size: 11.5, weight: .bold, design: .rounded))
-                                .foregroundStyle(Color(hex: topic.colorHex))
+                                .font(.system(size: 12, weight: .bold, design: .rounded))
+                                .foregroundStyle(Color.curioAccessibleForeground(hex: topic.colorHex, colorScheme: colorScheme))
                                 .frame(width: 22, height: 22)
                                 .background(
                                     Circle()

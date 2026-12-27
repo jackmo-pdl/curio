@@ -346,6 +346,8 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
     public var webClipsTotalCount: Int
     /// Mirrors whether Curio's Offline Mode is currently active so Web Clips widget views fail closed cleanly.
     public var isOfflineModeEnabled: Bool
+    /// Mirrors whether Full-App Biometric Lock is enabled so out-of-process Widget/Control lock actions redact all collections.
+    public var isAppLockEnabled: Bool
 
     public init(
         generatedAt: Date = Date(),
@@ -359,7 +361,8 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
         workspaceHealth: CurioWidgetHealthArcs? = nil,
         webClipsItems: [CurioWidgetItemPreview] = [],
         webClipsTotalCount: Int = 0,
-        isOfflineModeEnabled: Bool = false
+        isOfflineModeEnabled: Bool = false,
+        isAppLockEnabled: Bool = false
     ) {
         self.generatedAt = generatedAt
         self.urlScheme = urlScheme
@@ -373,6 +376,7 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
         self.webClipsItems = webClipsItems
         self.webClipsTotalCount = webClipsTotalCount
         self.isOfflineModeEnabled = isOfflineModeEnabled
+        self.isAppLockEnabled = isAppLockEnabled
     }
 
     enum CodingKeys: String, CodingKey {
@@ -388,6 +392,7 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
         case webClipsItems
         case webClipsTotalCount
         case isOfflineModeEnabled
+        case isAppLockEnabled
     }
 
     public init(from decoder: Decoder) throws {
@@ -404,6 +409,7 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
         self.webClipsItems = try c.decodeIfPresent([CurioWidgetItemPreview].self, forKey: .webClipsItems) ?? []
         self.webClipsTotalCount = try c.decodeIfPresent(Int.self, forKey: .webClipsTotalCount) ?? self.webClipsItems.count
         self.isOfflineModeEnabled = try c.decodeIfPresent(Bool.self, forKey: .isOfflineModeEnabled) ?? false
+        self.isAppLockEnabled = try c.decodeIfPresent(Bool.self, forKey: .isAppLockEnabled) ?? false
     }
 
     /// Eligible unlocked collections available for Widget / Control pickers and default display.
@@ -456,13 +462,20 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
         formulaContext: FormulaEvaluationContext,
         unlockedCollectionIDs: Set<UUID>,
         mediaVault: MediaVault? = nil,
+        isAppLocked: Bool = false,
+        isAppLockEnabled: Bool = CurioPrivacyPolicy.shared.effectiveIsAppLockEnabled,
         useBlindAliases: Bool = CurioPrivacyPolicy.shared.useBlindShortcutAliases,
         isOfflineModeEnabled: Bool = CurioPrivacyPolicy.shared.isOfflineModeEnabled,
         urlScheme: String = CurioRuntimeProfile.primaryURLScheme,
         now: Date = Date()
     ) -> CurioWidgetSnapshot {
+        // SEC-01: Full-App Biometric Lock always redacts persisted WidgetKit snapshots and WidgetMedia thumbnails,
+        // even while Curio is unlocked in the foreground, so Lock Screen / Desktop / App Group disk caches never store plaintext.
+        let appLockRedactsAll = isAppLocked || isAppLockEnabled
         let protectedCollections = collections.filter(\.isLocked)
-        let unlockedProtectedCount = protectedCollections.filter { unlockedCollectionIDs.contains($0.id) }.count
+        let unlockedProtectedCount = appLockRedactsAll
+            ? 0
+            : protectedCollections.filter { unlockedCollectionIDs.contains($0.id) }.count
 
         var builtSummaries: [CurioWidgetCollectionSummary] = []
         var candidatePinned: [CurioWidgetItemPreview] = []
@@ -482,7 +495,7 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
 
         for col in collections.sorted(by: { $0.sortOrder < $1.sortOrder }) {
             if col.containerKind == .webClips {
-                if !isOfflineModeEnabled && !col.isLocked {
+                if !isOfflineModeEnabled && !col.isLocked && !appLockRedactsAll {
                     let safeWebFields = (fieldsByCollection[col.id] ?? [])
                         .filter { field in
                             guard field.kind != .secret else { return false }
@@ -518,9 +531,9 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
                 continue
             }
 
-            if col.isLocked {
-                // Never persist decrypted titles, counts, charts, or media of locked vaults into WidgetKit's timeline cache —
-                // even while the collection is temporarily unlocked in volatile app RAM!
+            if col.isLocked || appLockRedactsAll {
+                // Never persist decrypted titles, counts, charts, or media of locked vaults (or any collection while full-app biometric lock is enabled)
+                // into WidgetKit's timeline cache.
                 if col.shortcutsPolicy == .disabled {
                     continue
                 }
@@ -794,16 +807,53 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
         return CurioWidgetSnapshot(
             generatedAt: now,
             urlScheme: urlScheme,
-            hasProtectedVaults: !protectedCollections.isEmpty,
+            hasProtectedVaults: appLockRedactsAll || !protectedCollections.isEmpty,
             unlockedProtectedCount: unlockedProtectedCount,
             collections: builtSummaries,
-            pinnedItems: topPinned,
-            galleryItems: topGallery,
-            rediscoverItems: topRediscover,
-            workspaceHealth: workspaceHealth,
-            webClipsItems: candidateWebClips,
-            webClipsTotalCount: resolvedWebClipsTotalCount,
-            isOfflineModeEnabled: isOfflineModeEnabled
+            pinnedItems: appLockRedactsAll ? [] : topPinned,
+            galleryItems: appLockRedactsAll ? [] : topGallery,
+            rediscoverItems: appLockRedactsAll ? [] : topRediscover,
+            workspaceHealth: appLockRedactsAll ? nil : workspaceHealth,
+            webClipsItems: appLockRedactsAll ? [] : candidateWebClips,
+            webClipsTotalCount: appLockRedactsAll ? 0 : resolvedWebClipsTotalCount,
+            isOfflineModeEnabled: isOfflineModeEnabled,
+            isAppLockEnabled: appLockRedactsAll
+        )
+    }
+
+    /// Returns a 100% privacy-redacted copy of this snapshot whenever Full-App Biometric Lock is active (`SEC-01`).
+    public func redactedForAppLock() -> CurioWidgetSnapshot {
+        let redactedSummaries = collections.map { summary in
+            CurioWidgetCollectionSummary(
+                id: summary.id,
+                displayTitle: "Locked Collection",
+                subtitle: "Protected with biometrics",
+                iconName: "lock.fill",
+                accentHex: summary.accentHex,
+                itemCount: 0,
+                formattedItemCount: "Locked",
+                primaryRollupLabel: "Status",
+                primaryRollupValue: "Locked",
+                secondaryRollups: [],
+                gaugeProgress: nil,
+                recentItems: [],
+                isPrivacyRedacted: true
+            )
+        }
+        return CurioWidgetSnapshot(
+            generatedAt: generatedAt,
+            urlScheme: urlScheme,
+            hasProtectedVaults: true,
+            unlockedProtectedCount: 0,
+            collections: redactedSummaries,
+            pinnedItems: [],
+            galleryItems: [],
+            rediscoverItems: [],
+            workspaceHealth: nil,
+            webClipsItems: [],
+            webClipsTotalCount: 0,
+            isOfflineModeEnabled: isOfflineModeEnabled,
+            isAppLockEnabled: true
         )
     }
 
@@ -1352,15 +1402,20 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
         return shas
     }
 
-    /// Immediately scrubs newly-locked (or all protected) collection items and metadata from this snapshot in place.
-    /// Pass `nil` for `lockedCollectionIDs` when locking all protected vaults, or pass specific collection UUIDs when locking individual collections.
+    /// Immediately scrubs newly-locked (or all protected / app-locked) collection items and metadata from this snapshot in place.
+    /// Pass `nil` for `lockedCollectionIDs` when locking all protected vaults, or set `scrubAllCollectionsForAppLock: true` when full-app biometric lock engages.
     public mutating func scrubLockedCollections(
         lockedCollectionIDs: Set<UUID>? = nil,
+        scrubAllCollectionsForAppLock: Bool = false,
         useBlindAliases: Bool = CurioPrivacyPolicy.shared.useBlindShortcutAliases,
         now: Date = Date()
     ) {
         let targetIDs: Set<UUID>
-        if let lockedCollectionIDs {
+        if scrubAllCollectionsForAppLock {
+            unlockedProtectedCount = 0
+            hasProtectedVaults = true
+            targetIDs = Set(collections.map(\.id))
+        } else if let lockedCollectionIDs {
             targetIDs = lockedCollectionIDs
             let newlyLockedCount = collections.filter { lockedCollectionIDs.contains($0.id) }.count
             unlockedProtectedCount = max(0, unlockedProtectedCount - max(1, newlyLockedCount))
@@ -1374,7 +1429,9 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
 
         let redactedTitle = useBlindAliases ? "Vault" : "Locked Collection"
         collections = collections.enumerated().map { idx, summary in
-            guard targetIDs.contains(summary.id) || (lockedCollectionIDs == nil && summary.isPrivacyRedacted) else {
+            guard scrubAllCollectionsForAppLock
+                || targetIDs.contains(summary.id)
+                || (lockedCollectionIDs == nil && summary.isPrivacyRedacted) else {
                 return summary
             }
             let resolvedLabel = useBlindAliases && summary.isPrivacyRedacted
@@ -1403,7 +1460,14 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
             )
         }
 
-        if !targetIDs.isEmpty {
+        if scrubAllCollectionsForAppLock {
+            pinnedItems.removeAll()
+            galleryItems.removeAll()
+            rediscoverItems.removeAll()
+            webClipsItems.removeAll()
+            webClipsTotalCount = 0
+            workspaceHealth = nil
+        } else if !targetIDs.isEmpty {
             pinnedItems.removeAll { targetIDs.contains($0.collectionID) }
             galleryItems.removeAll { targetIDs.contains($0.collectionID) }
             rediscoverItems.removeAll { targetIDs.contains($0.collectionID) }
@@ -1420,6 +1484,7 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
     /// Loads, scrubs, purges orphaned `WidgetMedia/` thumbnails, and atomically re-saves the shared widget snapshot on vault lock.
     public static func scrubPersistedSnapshotForVaultLock(
         lockedCollectionIDs: Set<UUID>? = nil,
+        scrubAllCollectionsForAppLock: Bool = CurioPrivacyPolicy.shared.isAppLockEnabled,
         appGroupIdentifier: String = Self.platformAppGroupIdentifier,
         fallbackDirectoryURL: URL? = nil,
         preferFallbackInTests: Bool = false
@@ -1427,7 +1492,10 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
         guard var snap = load(appGroupIdentifier: appGroupIdentifier, fallbackDirectoryURL: fallbackDirectoryURL) else {
             return
         }
-        snap.scrubLockedCollections(lockedCollectionIDs: lockedCollectionIDs)
+        snap.scrubLockedCollections(
+            lockedCollectionIDs: lockedCollectionIDs,
+            scrubAllCollectionsForAppLock: scrubAllCollectionsForAppLock || snap.isAppLockEnabled
+        )
         purgeUnreferencedWidgetThumbnails(
             allowedSHAs: snap.referencedUnlockedMediaSHAs(),
             appGroupIdentifier: appGroupIdentifier,
@@ -1721,17 +1789,20 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
 
     public static func load(
         appGroupIdentifier: String = Self.platformAppGroupIdentifier,
-        fallbackDirectoryURL: URL? = nil
+        fallbackDirectoryURL: URL? = nil,
+        policy: CurioPrivacyPolicy = .shared
     ) -> CurioWidgetSnapshot? {
+        let appLockActive = policy.effectiveIsAppLockEnabled
         if let groupDir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier),
            let data = try? Data(contentsOf: groupDir.appendingPathComponent(Self.snapshotFileName)),
            let decoded = try? JSONDecoder().decode(CurioWidgetSnapshot.self, from: data) {
-            return decoded
+            return (decoded.isAppLockEnabled || appLockActive) ? decoded.redactedForAppLock() : decoded
         }
         guard let fallbackDirectoryURL,
-              let data = try? Data(contentsOf: fallbackDirectoryURL.appendingPathComponent(Self.snapshotFileName)) else {
+              let data = try? Data(contentsOf: fallbackDirectoryURL.appendingPathComponent(Self.snapshotFileName)),
+              let decoded = try? JSONDecoder().decode(CurioWidgetSnapshot.self, from: data) else {
             return nil
         }
-        return try? JSONDecoder().decode(CurioWidgetSnapshot.self, from: data)
+        return (decoded.isAppLockEnabled || appLockActive) ? decoded.redactedForAppLock() : decoded
     }
 }

@@ -336,6 +336,16 @@ public enum CurioNoteMarkdownEngine {
         return "[[\(safeTitle)]]"
     }
 
+    /// SEC-06: Redacted wiki-link token referencing a protected document strictly by opaque shortID without persisting its plaintext title in unlocked notebooks.
+    public static func makeRedactedProtectedDocumentToken(shortID: String) -> String {
+        let cleaned = shortID
+            .replacingOccurrences(of: "[[", with: "")
+            .replacingOccurrences(of: "]]", with: "")
+            .replacingOccurrences(of: "|", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return "[[doc:\(cleaned)]]"
+    }
+
     public static func makeBarcodeEmbedToken(
         payload: String,
         symbology: BarcodeSymbologyKind,
@@ -423,13 +433,21 @@ public enum CurioNoteMarkdownEngine {
                 && !inner.trimmingCharacters(in: .whitespaces).isEmpty
                 && !inner.lowercased().hasPrefix("barcode:") {
                 let fullToken = String(markdown[openRange.lowerBound..<closeRange.upperBound])
-                let parts = inner.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false).map {
-                    String($0).trimmingCharacters(in: .whitespaces)
-                }
-                let title = parts.first ?? ""
-                let qualifier: String? = (parts.count > 1 && !parts[1].isEmpty) ? parts[1] : nil
-                if !title.isEmpty || qualifier != nil {
-                    results.append((fullToken, title, qualifier))
+                let trimmedInner = inner.trimmingCharacters(in: .whitespaces)
+                if trimmedInner.lowercased().hasPrefix("doc:") {
+                    let rawShortID = String(trimmedInner.dropFirst(4)).trimmingCharacters(in: .whitespaces)
+                    if !rawShortID.isEmpty {
+                        results.append((fullToken, "Protected Item (\(rawShortID))", rawShortID))
+                    }
+                } else {
+                    let parts = inner.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false).map {
+                        String($0).trimmingCharacters(in: .whitespaces)
+                    }
+                    let title = parts.first ?? ""
+                    let qualifier: String? = (parts.count > 1 && !parts[1].isEmpty) ? parts[1] : nil
+                    if !title.isEmpty || qualifier != nil {
+                        results.append((fullToken, title, qualifier))
+                    }
                 }
             }
             cursor = closeRange.upperBound
@@ -685,6 +703,17 @@ public enum CurioNoteInlineLinkCodec {
                         flushPlain()
                         if inner.lowercased().hasPrefix("barcode:") {
                             // Inline barcode token is rendered as a visual barcode block, never raw text
+                        } else if inner.trimmingCharacters(in: .whitespaces).lowercased().hasPrefix("doc:") {
+                            let shortID = String(inner.trimmingCharacters(in: .whitespaces).dropFirst(4))
+                                .trimmingCharacters(in: .whitespaces)
+                            if !shortID.isEmpty {
+                                segments.append(
+                                    CurioNoteInlineTextSegment(
+                                        text: "Protected Item (\(shortID))",
+                                        linkTarget: .document(qualifier: shortID)
+                                    )
+                                )
+                            }
                         } else {
                             let rawParts = inner.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
                             let displayTitle = (rawParts.first ?? "").trimmingCharacters(in: .whitespaces)
@@ -1437,10 +1466,19 @@ extension CurioVaultSessionStore {
                 }
             }
             let col = matchedDoc.flatMap { unlockedCols[$0.collectionID] }
+            let effectiveDisplayTitle: String
+            if let matchedDoc,
+               token.rawToken.lowercased().hasPrefix("[[doc:") {
+                let targetFields = fieldsByCollection[matchedDoc.collectionID] ?? []
+                let liveTitle = matchedDoc.primaryTitle(fields: targetFields).trimmingCharacters(in: .whitespacesAndNewlines)
+                effectiveDisplayTitle = liveTitle.isEmpty ? token.title : liveTitle
+            } else {
+                effectiveDisplayTitle = token.title
+            }
             mentions.append(
                 CurioNoteDocumentMention(
                     rawToken: token.rawToken,
-                    displayTitle: token.title,
+                    displayTitle: effectiveDisplayTitle,
                     resolvedDocumentID: matchedDoc?.id,
                     collectionName: col?.name,
                     accentHex: col?.accentHex
@@ -1729,9 +1767,9 @@ public struct SavedBarcodeItem: Codable, Identifiable, Hashable, Sendable {
             }
             return "Web Link"
         case .isbn13(let isbn):
-            return "Book · \(isbn)"
+            return "Book — \(isbn)"
         case .gs1Retail(let code):
-            return "Product · \(code)"
+            return "Product — \(code)"
         case .medicalUDI, .paymentQR, .smartHomeSetup, .aamvaID:
             let parsed = BarcodePayloadParser.parse(payload, symbology: symbology)
             return parsed.isStructured ? parsed.title : diag.semanticKind.badgeLabel
@@ -1770,7 +1808,55 @@ extension CurioVaultSessionStore {
         guard let decoded = try? decoder.decode([SavedBarcodeItem].self, from: raw) else {
             return []
         }
+        // SEC-02: Scrub any SavedBarcodeItem linked to a deleted document or a document inside a protected (`isLocked`) collection
+        // so locked or deleted document barcodes never linger in plaintext `saved_barcodes_v1.json`.
+        if !collections.isEmpty {
+            let lockedCollectionIDs = Set(collections.filter(\.isLocked).map(\.id))
+            let scrubbed = decoded.filter { item in
+                guard let linkedID = item.linkedDocumentID else {
+                    return true
+                }
+                guard let linkedDoc = documentsByID[linkedID] else {
+                    return false
+                }
+                return !lockedCollectionIDs.contains(linkedDoc.collectionID)
+            }
+            if scrubbed.count != decoded.count {
+                try? writeSavedBarcodes(scrubbed)
+                return scrubbed.sorted { $0.updatedAt > $1.updatedAt }
+            }
+        }
         return decoded.sorted { $0.updatedAt > $1.updatedAt }
+    }
+
+    /// SEC-02: Immediately scrubs plaintext `saved_barcodes_v1.json` on disk if any linked document became locked or deleted (e.g. via sync or move).
+    internal func scrubSavedBarcodesOnDiskIfNeeded() {
+        guard !collections.isEmpty,
+              FileManager.default.fileExists(atPath: savedBarcodesFileURL.path) else {
+            return
+        }
+        _ = loadSavedBarcodes()
+    }
+
+    /// SEC-02: Purges any plaintext `saved_barcodes_v1.json` entries linked to `documentIDs` (e.g. when locking or deleting a collection/document).
+    public func purgeSavedBarcodes(forDocumentIDs documentIDs: Set<UUID>) {
+        guard !documentIDs.isEmpty,
+              let raw = try? Data(contentsOf: savedBarcodesFileURL),
+              !raw.isEmpty else {
+            return
+        }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        guard let decoded = try? decoder.decode([SavedBarcodeItem].self, from: raw) else {
+            return
+        }
+        let filtered = decoded.filter { item in
+            guard let linkedID = item.linkedDocumentID else { return true }
+            return !documentIDs.contains(linkedID)
+        }
+        if filtered.count != decoded.count {
+            try? writeSavedBarcodes(filtered)
+        }
     }
 
     private func writeSavedBarcodes(_ items: [SavedBarcodeItem]) throws {
@@ -1800,6 +1886,13 @@ extension CurioVaultSessionStore {
     ) throws -> SavedBarcodeItem {
         guard !payload.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw NSError(domain: "CurioBarcodes", code: 400, userInfo: [NSLocalizedDescriptionKey: "Barcode content cannot be empty."])
+        }
+        // SEC-02: Never persist barcodes linked to a document in a protected (`isLocked`) collection into plaintext `saved_barcodes_v1.json`.
+        if let linkedDocumentID,
+           let linkedDoc = documentsByID[linkedDocumentID],
+           let linkedCol = collections.first(where: { $0.id == linkedDoc.collectionID }),
+           linkedCol.isLocked {
+            throw CurioSecurityError.vaultLocked
         }
         var current = loadSavedBarcodes()
         let now = Date()
@@ -1851,9 +1944,15 @@ extension CurioVaultSessionStore {
         additionalNoteText: String = ""
     ) {
         guard let doc = documentsByID[documentID],
-              let col = collections.first(where: { $0.id == doc.collectionID }),
-              col.containerKind == .collection,
-              !col.isLocked else {
+              let col = collections.first(where: { $0.id == doc.collectionID }) else {
+            purgeSavedBarcodes(forDocumentIDs: [documentID])
+            return
+        }
+        if col.isLocked {
+            purgeSavedBarcodes(forDocumentIDs: [documentID])
+            return
+        }
+        guard col.containerKind == .collection else {
             return
         }
         let colFields = fieldsByCollection[col.id] ?? []
@@ -2161,6 +2260,9 @@ extension CurioVaultSessionStore {
         doc.updatedAt = Date()
         let moved = try upsertDocument(doc, editedFieldIDs: Set(remapped.keys), scheduleSync: scheduleSync)
 
+        if targetCol.isLocked {
+            purgeSavedBarcodes(forDocumentIDs: [moved.id])
+        }
         if sourceCol.isLocked != targetCol.isLocked, (moved.coverBanner != nil || !attachments.isEmpty) {
             let key = try vaultKeyManager.resolveOrCreateActiveKey()
             mediaVault.reconcileEncryptionDomains(
@@ -2187,17 +2289,46 @@ extension CurioVaultSessionStore {
         guard isCollectionUnlocked(targetCol) else {
             throw CurioSecurityError.vaultLocked
         }
+        // SEC-06: When linking a protected document with no explicit destination container, prefer an unlocked-in-session
+        // Protected Notebook if one exists; whenever the destination notebook is NOT protected (`!destCol.isLocked`),
+        // store an opaque `[[doc:<shortID>]]` token and redacted title so the secret document title is never persisted in plaintext.
+        let resolvedDestinationID: UUID? = {
+            if let containerID {
+                return containerID
+            }
+            if targetCol.isLocked,
+               let protectedNotebook = collections.first(where: {
+                   $0.containerKind.isNoteContainer && $0.isLocked && isCollectionUnlocked($0)
+               }) {
+                return protectedNotebook.id
+            }
+            return nil
+        }()
+        let destinationIsProtected: Bool = {
+            if let resolvedDestinationID,
+               let destCol = collections.first(where: { $0.id == resolvedDestinationID }) {
+                return destCol.isLocked
+            }
+            return false
+        }()
+
         let colFields = fieldsByCollection[targetDoc.collectionID] ?? []
         let docTitle = targetDoc.primaryTitle(fields: colFields)
-        let token = CurioNoteMarkdownEngine.makeWikiLinkToken(title: docTitle, shortID: targetDoc.shortID)
+        let shouldRedactPlaintextTitle = targetCol.isLocked && !destinationIsProtected
+        let token = shouldRedactPlaintextTitle
+            ? CurioNoteMarkdownEngine.makeRedactedProtectedDocumentToken(shortID: targetDoc.shortID)
+            : CurioNoteMarkdownEngine.makeWikiLinkToken(title: docTitle, shortID: targetDoc.shortID)
+        let noteTitle = shouldRedactPlaintextTitle
+            ? "Notes: Protected Item (\(targetDoc.shortID))"
+            : "Notes: \(docTitle)"
         let body = """
         Linked to \(token)
 
         ○ Add notes or action items…
         """
         let createdNote = try createNote(
-            in: containerID,
-            title: "Notes: \(docTitle)",
+            in: resolvedDestinationID,
+            title: noteTitle,
             bodyMarkdown: body,
             tags: ["Reference"],
             explicitLinkedDocumentIDs: [targetDoc.id],
@@ -2224,7 +2355,10 @@ extension CurioVaultSessionStore {
         }
         let current = readNotePayload(for: existingNote)
         let docTitle = targetDoc.primaryTitle(fields: fieldsByCollection[targetDoc.collectionID] ?? [])
-        let token = CurioNoteMarkdownEngine.makeWikiLinkToken(title: docTitle, shortID: targetDoc.shortID)
+        let shouldRedactPlaintextTitle = targetCol.isLocked && !noteCol.isLocked
+        let token = shouldRedactPlaintextTitle
+            ? CurioNoteMarkdownEngine.makeRedactedProtectedDocumentToken(shortID: targetDoc.shortID)
+            : CurioNoteMarkdownEngine.makeWikiLinkToken(title: docTitle, shortID: targetDoc.shortID)
         let linkLine = "Linked to \(token)"
         let nextBody: String
         if current.bodyMarkdown.contains(targetDoc.shortID) {

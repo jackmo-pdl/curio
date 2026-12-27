@@ -298,7 +298,7 @@ struct AuditAppleShortcutsAppBugTests {
 
         // 2. CurioGetDocumentsByIDsIntent
         store.lockAllProtectedCollections()
-        var byIDsIntent = CurioGetDocumentsByIDsIntent()
+        let byIDsIntent = CurioGetDocumentsByIDsIntent()
         byIDsIntent.documentIDs = [contractDoc.shortID]
         let byIDs: [CurioDocumentEntity] = try await byIDsIntent.perform().value ?? []
 
@@ -308,35 +308,35 @@ struct AuditAppleShortcutsAppBugTests {
 
         // 4. CurioGetDecimalValueIntent
         store.lockAllProtectedCollections()
-        var decIntent = CurioGetDecimalValueIntent()
+        let decIntent = CurioGetDecimalValueIntent()
         decIntent.document = docParamEntity
         decIntent.fieldName = "Amount"
         let decVal: Double? = (try await decIntent.perform().value).flatMap { $0 }
 
         // 5. CurioGetIntegerValueIntent
         store.lockAllProtectedCollections()
-        var intIntent = CurioGetIntegerValueIntent()
+        let intIntent = CurioGetIntegerValueIntent()
         intIntent.document = docParamEntity
         intIntent.fieldName = "Seats"
         let intVal: Int? = (try await intIntent.perform().value).flatMap { $0 }
 
         // 6. CurioGetBooleanValueIntent
         store.lockAllProtectedCollections()
-        var boolIntent = CurioGetBooleanValueIntent()
+        let boolIntent = CurioGetBooleanValueIntent()
         boolIntent.document = docParamEntity
         boolIntent.fieldName = "Active"
         let boolVal: Bool = try await boolIntent.perform().value ?? false
 
         // 7. CurioGetDateValueIntent
         store.lockAllProtectedCollections()
-        var dateIntent = CurioGetDateValueIntent()
+        let dateIntent = CurioGetDateValueIntent()
         dateIntent.document = docParamEntity
         dateIntent.fieldName = "SignedOn"
         let dateVal: Date? = (try await dateIntent.perform().value).flatMap { $0 }
 
         // 8. CurioGetTimeValueIntent
         store.lockAllProtectedCollections()
-        var timeIntent = CurioGetTimeValueIntent()
+        let timeIntent = CurioGetTimeValueIntent()
         timeIntent.document = docParamEntity
         timeIntent.fieldName = "Duration"
         timeIntent.unit = .seconds
@@ -344,35 +344,35 @@ struct AuditAppleShortcutsAppBugTests {
 
         // 9. CurioGetLinkedDocumentValueIntent
         store.lockAllProtectedCollections()
-        var linkOneIntent = CurioGetLinkedDocumentValueIntent()
+        let linkOneIntent = CurioGetLinkedDocumentValueIntent()
         linkOneIntent.document = docParamEntity
         linkOneIntent.fieldName = "PrimaryVendor"
         let linkOneVal: CurioDocumentEntity? = (try await linkOneIntent.perform().value).flatMap { $0 }
 
         // 10. CurioGetLinkedDocumentsValueIntent
         store.lockAllProtectedCollections()
-        var linkManyIntent = CurioGetLinkedDocumentsValueIntent()
+        let linkManyIntent = CurioGetLinkedDocumentsValueIntent()
         linkManyIntent.document = docParamEntity
         linkManyIntent.fieldName = "AllVendors"
         let linkManyVal: [CurioDocumentEntity] = try await linkManyIntent.perform().value ?? []
 
         // 11. CurioGetGroupValuesIntent
         store.lockAllProtectedCollections()
-        var groupIntent = CurioGetGroupValuesIntent()
+        let groupIntent = CurioGetGroupValuesIntent()
         groupIntent.document = docParamEntity
         groupIntent.fieldName = "Tags"
         let groupVal: [String] = try await groupIntent.perform().value ?? []
 
         // 12. CurioGetImageOrFileValueIntent
         store.lockAllProtectedCollections()
-        var imgIntent = CurioGetImageOrFileValueIntent()
+        let imgIntent = CurioGetImageOrFileValueIntent()
         imgIntent.document = docParamEntity
         imgIntent.fieldName = "Cover"
         let imgVal: IntentFile? = (try await imgIntent.perform().value).flatMap { $0 }
 
         // 13. CurioGetLocationValueIntent
         store.lockAllProtectedCollections()
-        var locIntent = CurioGetLocationValueIntent()
+        let locIntent = CurioGetLocationValueIntent()
         locIntent.document = docParamEntity
         locIntent.fieldName = "HQ"
         let locVal: CurioLocationEntity? = (try await locIntent.perform().value).flatMap { $0 }
@@ -480,7 +480,7 @@ struct AuditAppleShortcutsAppBugTests {
         let openCol = try store.coreStore.createBlankCollection(name: "Public Directory", shortcutsPolicy: .allowed)
 
         // 1. `CurioUpsertCollectionFieldIntent` injects reciprocal field into `.requireBiometrics` target even when biometrics are rejected (`biometricsResult = false`)
-        var upsertFieldIntent = CurioUpsertCollectionFieldIntent()
+        let upsertFieldIntent = CurioUpsertCollectionFieldIntent()
         upsertFieldIntent.collection = CurioCollectionEntity.from(collection: openCol, in: store)
         upsertFieldIntent.fieldName = "PayrollRef"
         upsertFieldIntent.fieldType = .documentReference
@@ -672,5 +672,321 @@ struct AuditAppleShortcutsAppBugTests {
         do {
             #expect(exposedTemplateIDs.contains("notes"))
         }
+    }
+
+    // MARK: - CURIO-042: Full-App Biometric Lock Across EntityQueries, Headless & Foreground AppIntents, Widgets, and Deep Links
+
+    @Test("CURIO-042: Full-App Biometric Lock gates all Shortcuts EntityQueries, headless & foreground AppIntents, Widget snapshots, and curio:// deep links")
+    func curio042_fullAppBiometricLockGatesEntityQueriesIntentsWidgetsAndDeepLinks() async throws {
+        let prevAllow = CurioPrivacyPolicy.shared.allowAppleShortcutsAccess
+        let prevBlind = CurioPrivacyPolicy.shared.useBlindShortcutAliases
+        let prevAppLock = CurioPrivacyPolicy.shared.isAppLockEnabled
+        defer {
+            CurioPrivacyPolicy.shared.allowAppleShortcutsAccess = prevAllow
+            CurioPrivacyPolicy.shared.useBlindShortcutAliases = prevBlind
+            CurioPrivacyPolicy.shared.isAppLockEnabled = prevAppLock
+            CurioAppEnvironment.shared.setTestingStoreOverride(nil)
+        }
+        CurioPrivacyPolicy.shared.allowAppleShortcutsAccess = true
+        CurioPrivacyPolicy.shared.useBlindShortcutAliases = false
+        CurioPrivacyPolicy.shared.isAppLockEnabled = true
+
+        let (rootURL, _, store, delegate) = try Self.makeTempWorkspace(biometricsResult: true)
+        defer {
+            store.close()
+            try? FileManager.default.removeItem(at: rootURL)
+        }
+
+        var openCol = try store.coreStore.createBlankCollection(
+            name: "Board Compensation",
+            shortcutsPolicy: .allowed
+        )
+        let bonusField = try store.coreStore.shortcutsUpsertField(
+            in: openCol.id,
+            name: "Bonus",
+            kind: .currency,
+            currencyCode: "USD"
+        )
+        let officeField = try store.coreStore.shortcutsUpsertField(
+            in: openCol.id,
+            name: "Office",
+            kind: .address
+        )
+        openCol.summaryEntries = [
+            CollectionSummaryEntry(title: "Total Bonus", fieldID: bonusField.id, function: .sum)
+        ]
+        try store.coreStore.updateCollection(openCol)
+
+        let boardDoc = try store.coreStore.shortcutsCreateDocument(
+            in: openCol.id,
+            primaryTitle: "CEO Grant 2026",
+            namedFields: ["Bonus": "175000"],
+            isPinned: true
+        )
+        try store.coreStore.updateDocumentValue(
+            docID: boardDoc.id,
+            fieldID: officeField.id,
+            value: .address(AddressFieldValue(address: "1 Apple Park Way", label: "HQ", latitude: 37.3349, longitude: -122.0090))
+        )
+
+        let hiddenCol = try store.coreStore.createBlankCollection(
+            name: "Disabled Secret HR",
+            shortcutsPolicy: .disabled
+        )
+        let vaultCol = try store.coreStore.createBlankCollection(
+            name: "Encrypted M&A Targets",
+            isLocked: true,
+            shortcutsPolicy: .requireBiometrics
+        )
+        _ = try store.coreStore.shortcutsUpsertField(in: vaultCol.id, name: "DealSize", kind: .integer)
+        let vaultDoc = try store.coreStore.shortcutsCreateDocument(
+            in: vaultCol.id,
+            primaryTitle: "Project Horizon",
+            namedFields: ["DealSize": "950"],
+            isPinned: false
+        )
+
+        let picklist = try store.coreStore.shortcutsCreateList(
+            name: "Confidential Tiers",
+            initialItems: ["Tier Alpha", "Tier Beta"]
+        )
+        let firstOpt = try #require(picklist.options.first)
+        let compositeOptID = "\(picklist.id.uuidString)::\(firstOpt.id.uuidString)"
+
+        let savedView = SavedViewDefinition(
+            collectionID: openCol.id,
+            name: "Executive Grants View",
+            layout: .table
+        )
+        try store.coreStore.saveSavedView(savedView, scheduleSync: false)
+        let summarySnapshot = try #require(store.coreStore.shortcutsEvaluatedSummaries().first)
+
+        // Activate Full-App Lock (also locks protected collections and dismisses transient modal sheets)
+        store.showNewCollectionSheet = true
+        store.lockAllProtectedCollections()
+        store.isAppLocked = true
+
+        #expect(store.isAppLocked == true)
+        #expect(store.shortcutsIsAppLocked == true)
+        #expect(store.showNewCollectionSheet == false)
+
+        // 1. All EntityQueries return empty suggestions/search results and redacted appLockedPlaceholders without prompting biometrics
+        #expect(try await CurioCollectionEntityQuery().suggestedEntities().isEmpty)
+        #expect(try await CurioCollectionEntityQuery().entities(matching: "Board").isEmpty)
+        let lockedCols = try await CurioCollectionEntityQuery().entities(for: [openCol.id, hiddenCol.id])
+        #expect(lockedCols.count == 1)
+        #expect(lockedCols.first?.name == "Locked Collection")
+        #expect(lockedCols.first?.deepLinkURL == nil)
+
+        #expect(try await CurioDocumentEntityQuery().suggestedEntities().isEmpty)
+        #expect(try await CurioDocumentEntityQuery().entities(matching: "CEO").isEmpty)
+        let lockedDocs = try await CurioDocumentEntityQuery().entities(for: [boardDoc.id])
+        let placeholderDoc = try #require(lockedDocs.first)
+        #expect(placeholderDoc.title == "Locked Document")
+        #expect(placeholderDoc.shortID.isEmpty)
+        #expect(placeholderDoc.collectionName == "Locked Collection")
+        #expect(placeholderDoc.deepLinkURL == nil)
+
+        #expect(try await CurioListEntityQuery().suggestedEntities().isEmpty)
+        #expect(try await CurioListEntityQuery().entities(matching: "Confidential").isEmpty)
+        let placeholderList = try #require(try await CurioListEntityQuery().entities(for: [picklist.id]).first)
+        #expect(placeholderList.name == "Locked List")
+        #expect(placeholderList.itemCount == 0)
+
+        #expect(try await CurioListItemEntityQuery().suggestedEntities().isEmpty)
+        #expect(try await CurioListItemEntityQuery().entities(matching: "Alpha").isEmpty)
+        let placeholderItem = try #require(try await CurioListItemEntityQuery().entities(for: [compositeOptID]).first)
+        #expect(placeholderItem.name == "Locked Item")
+        #expect(placeholderItem.listName == "Locked List")
+
+        #expect(try await CurioSavedViewEntityQuery().suggestedEntities().isEmpty)
+        #expect(try await CurioSavedViewEntityQuery().entities(matching: "Executive").isEmpty)
+        let placeholderView = try #require(try await CurioSavedViewEntityQuery().entities(for: [savedView.id]).first)
+        #expect(placeholderView.name == "Locked View")
+        #expect(placeholderView.collectionName == "Locked Collection")
+
+        #expect(try await CurioSummaryEntityQuery().suggestedEntities().isEmpty)
+        #expect(try await CurioSummaryEntityQuery().entities(matching: "Bonus").isEmpty)
+        #expect(try await CurioSummaryEntityQuery().entities(for: [summarySnapshot.id]).isEmpty)
+
+        #expect(try await CurioFieldEntityQuery().suggestedEntities().isEmpty)
+        #expect(try await CurioFieldEntityQuery().entities(matching: "Bonus").isEmpty)
+        let placeholderField = try #require(try await CurioFieldEntityQuery().entities(for: [bonusField.id]).first)
+        #expect(placeholderField.name == "Locked Field")
+        #expect(placeholderField.collectionName == "Locked Collection")
+
+        #expect(try await CurioLocationEntityQuery().suggestedEntities().isEmpty)
+        #expect(try await CurioLocationEntityQuery().entities(for: [boardDoc.id.uuidString]).isEmpty)
+        #expect(delegate.biometricPromptCount == 0)
+
+        // 2. Cancelled / failed biometrics blocks headless AppIntents and keeps App Lock sealed
+        delegate.biometricsResult = false
+        await #expect(throws: CurioSecurityError.authenticationCancelled) {
+            _ = try await CurioGetDocumentValueIntent(document: placeholderDoc, fieldName: "Bonus").perform()
+        }
+        #expect(delegate.biometricPromptCount == 1)
+        #expect(store.isAppLocked == true)
+        #expect(store.shortcutsIsAppLocked == true)
+
+        // 3. Successful headless AppIntents hydrate post-unlock data in a single biometric prompt and immediately re-lock on return
+        delegate.biometricsResult = true
+        let bonusText = try await CurioGetDocumentValueIntent(document: placeholderDoc, fieldName: "Bonus").perform().value ?? ""
+        #expect(bonusText.contains("175"))
+        #expect(delegate.biometricPromptCount == 2)
+        #expect(store.isAppLocked == true)
+        #expect(store.shortcutsIsAppLocked == true)
+
+        let docsByViewIntent = CurioGetDocumentsByViewIntent()
+        docsByViewIntent.savedView = placeholderView
+        let viewDocs = try await docsByViewIntent.perform().value ?? []
+        #expect(viewDocs.map(\.title) == ["CEO Grant 2026"])
+        #expect(delegate.biometricPromptCount == 3)
+        #expect(store.shortcutsIsAppLocked == true)
+
+        let listItems = try await CurioGetListItemsIntent(list: placeholderList).perform().value ?? []
+        #expect(listItems.map(\.name) == ["Tier Alpha", "Tier Beta"])
+        #expect(delegate.biometricPromptCount == 4)
+        #expect(store.shortcutsIsAppLocked == true)
+
+        // Accessing an encrypted `.requireBiometrics` vault while App-Locked prompts biometrics ONCE (not twice!) and re-locks immediately
+        let vaultPlaceholder = try #require(try await CurioDocumentEntityQuery().entities(for: [vaultDoc.id]).first)
+        let promptsBeforeVault = delegate.biometricPromptCount
+        let dealVal = try await CurioGetDocumentValueIntent(document: vaultPlaceholder, fieldName: "DealSize").perform().value ?? ""
+        #expect(dealVal == "950")
+        #expect(delegate.biometricPromptCount == promptsBeforeVault + 1)
+        #expect(store.isAppLocked == true)
+        #expect(store.shortcutsIsAppLocked == true)
+        #expect(store.coreStore.isCollectionUnlocked(vaultCol) == false)
+
+        // 4. Widget snapshot & Binder widget presentation redact all titles, counts, and cached target names while App-Locked
+        let lockedSnap = store.coreStore.buildWidgetSnapshot()
+        #expect(lockedSnap.isAppLockEnabled == true)
+        #expect(lockedSnap.unlockedCollections.isEmpty)
+        #expect(lockedSnap.pinnedItems.isEmpty)
+        #expect(lockedSnap.galleryItems.isEmpty)
+        #expect(lockedSnap.webClipsItems.isEmpty)
+        #expect(lockedSnap.collections.allSatisfy { $0.isPrivacyRedacted })
+        #expect(!lockedSnap.collections.map(\.displayTitle).contains("Board Compensation"))
+
+        let cachedTarget = CurioBinderSourceEntity(
+            id: openCol.id,
+            title: "Board Compensation",
+            subtitle: "1 item",
+            iconName: "folder.fill"
+        )
+        let binderPresentation = CurioResolvedBinderPresentation.resolve(
+            snapshot: lockedSnap,
+            configuration: CurioBinderWidgetConfigurationIntent(target: cachedTarget),
+            maxRows: 4
+        )
+        #expect(binderPresentation.headerTitle == "Locked Collection")
+        #expect(binderPresentation.items.isEmpty)
+
+        // 5. `curio://` deep link does not bypass App Lock while locked
+        let prevSelectedCol = store.selectedCollectionID
+        store.selectCollection(hiddenCol.id, recordHistory: false)
+        store.handleIncomingURL(URL(string: "curio://collection/\(openCol.id.uuidString)")!)
+        #expect(store.selectedCollectionID == hiddenCol.id)
+        if let prevSelectedCol {
+            store.selectCollection(prevSelectedCol, recordHistory: false)
+        }
+
+        // 6. Foreground navigation AppIntent (`persistForegroundUnlock: true`) unlocks the foreground app after biometrics
+        let openViewIntent = CurioOpenSavedViewIntent()
+        openViewIntent.savedView = placeholderView
+        _ = try await openViewIntent.perform()
+        #expect(store.isAppLocked == false)
+        #expect(store.shortcutsIsAppLocked == false)
+        #expect(store.selectedCollectionID == openCol.id)
+    }
+
+    @Test("SEC-01: WorkspaceStore blocks CSV/JSON export & Settings modal while App-Locked and defers curio:// + file:// URLs until unlock")
+    func sec01_workspaceStoreDefersIncomingURLsAndBlocksExportAndSettingsWhileAppLocked() throws {
+        let prevAppLock = CurioPrivacyPolicy.shared.isAppLockEnabled
+        let prevExternal = CurioPrivacyPolicy.shared.allowExternalURLScheme
+        defer {
+            CurioPrivacyPolicy.shared.isAppLockEnabled = prevAppLock
+            CurioPrivacyPolicy.shared.allowExternalURLScheme = prevExternal
+            CurioAppEnvironment.shared.setTestingStoreOverride(nil)
+        }
+        CurioPrivacyPolicy.shared.isAppLockEnabled = true
+        CurioPrivacyPolicy.shared.allowExternalURLScheme = true
+
+        let (rootURL, _, store, _) = try Self.makeTempWorkspace(biometricsResult: true)
+        store.coreStore.hostDelegate = store
+        defer {
+            store.close()
+            try? FileManager.default.removeItem(at: rootURL)
+        }
+
+        let recoveryKey = try #require(try store.vaultKeyManager.ensureProvisionedAndReadRecoveryKey())
+        let colA = try store.coreStore.createBlankCollection(name: "Collection Alpha")
+        let colB = try store.coreStore.createBlankCollection(name: "Collection Beta")
+        _ = try store.coreStore.shortcutsCreateDocument(in: colA.id, primaryTitle: "Alpha Doc", namedFields: [:], isPinned: false)
+
+        store.selectCollection(colA.id, recordHistory: false)
+        store.isAppLocked = true
+
+        // 1. Export & Settings modal entrypoints are blocked while App-Locked
+        store.openSettingsModal(subpage: "security")
+        #expect(store.showAppSettingsSheet == false)
+        #expect(store.exportActiveCollectionCSV(for: colA.id) == nil)
+        #expect(throws: CurioSecurityError.vaultLocked) {
+            _ = try store.exportFullWorkspaceArchiveData()
+        }
+        #expect(throws: CurioSecurityError.vaultLocked) {
+            _ = try store.exportEncryptedWorkspaceArchiveData(secret: "ValidPassphrase123!")
+        }
+
+        // 2. Incoming `curio://` deep link is deferred while locked and replayed upon unlock
+        let deepLink = try #require(URL(string: "curio://collection/\(colB.id.uuidString)"))
+        store.handleIncomingURL(deepLink)
+        #expect(store.selectedCollectionID == colA.id)
+        #expect(store.pendingDeferredIncomingURL == deepLink)
+
+        #expect(store.unlockAppWithFallbackSecret(recoveryKey) == true)
+        #expect(store.isAppLocked == false)
+        #expect(store.pendingDeferredIncomingURL == nil)
+        #expect(store.selectedCollectionID == colB.id)
+
+        // 3. Incoming `file://` `.curioarchive` URL is deferred while locked (no decrypt sheet shown) and replayed upon unlock
+        let archiveData = try store.exportEncryptedWorkspaceArchiveData(secret: "ArchiveSecret123!")
+        let archiveFileURL = rootURL.appendingPathComponent("deferred-backup.curioarchive")
+        try archiveData.write(to: archiveFileURL, options: .atomic)
+        store.isAppLocked = true
+        store.handleIncomingURL(archiveFileURL)
+        #expect(store.showEncryptedRestorePromptSheet == false)
+        #expect(store.pendingEncryptedRestoreData == nil)
+        #expect(store.pendingDeferredIncomingURL != nil)
+
+        #expect(store.unlockAppWithFallbackSecret(recoveryKey) == true)
+        #expect(store.pendingDeferredIncomingURL == nil)
+        #expect(store.showEncryptedRestorePromptSheet == true)
+        #expect(store.pendingEncryptedRestoreData != nil)
+
+        // 4. Multiple incoming URLs while App-Locked queue in bounded FIFO order (without overwriting earlier URLs or leaking staged files),
+        //    and locking scrubs fileImporter dialog flags & `pendingFirstTimeDecryptionKey`.
+        store.showEncryptedRestorePromptSheet = false
+        store.pendingEncryptedRestoreData = nil
+        store.requestCSVImportDialog = true
+        store.requestSpreadsheetSyncDialog = true
+        store.requestWorkspaceImportDialog = true
+        store.pendingFirstTimeDecryptionKey = recoveryKey
+
+        store.lockAppNow()
+        #expect(store.requestCSVImportDialog == false)
+        #expect(store.requestSpreadsheetSyncDialog == false)
+        #expect(store.requestWorkspaceImportDialog == false)
+        #expect(store.pendingFirstTimeDecryptionKey == nil)
+
+        let linkToA = try #require(URL(string: "curio://collection/\(colA.id.uuidString)"))
+        let linkToB = try #require(URL(string: "curio://collection/\(colB.id.uuidString)"))
+        store.handleIncomingURL(linkToA)
+        store.handleIncomingURL(linkToB)
+        #expect(store.pendingDeferredIncomingURLs == [linkToA, linkToB])
+
+        #expect(store.unlockAppWithFallbackSecret(recoveryKey) == true)
+        #expect(store.pendingDeferredIncomingURLs.isEmpty)
+        #expect(store.selectedCollectionID == colB.id)
     }
 }

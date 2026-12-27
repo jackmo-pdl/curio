@@ -30,11 +30,8 @@ public enum CurioSymbolMicroMotion {
 // MARK: - 1. Copy Confirmation Checkmark Morph (`doc.on.doc` ↔ `checkmark`)
 
 private struct CurioCopyCheckmarkTransitionModifier: ViewModifier {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     func body(content: Content) -> some View {
         content
-            .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace.downUp))
     }
 }
 
@@ -113,12 +110,10 @@ public struct CurioCopyFeedbackButton: View {
                         ? AnyShapeStyle(CurioSymbolMicroMotion.confirmGreen)
                         : (normalForeground.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.primary))
                 )
-                .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace.downUp))
         case .labeledCapsule(let normalTitle, let copiedTitle):
             HStack(spacing: 4.5) {
                 Image(systemName: didCopy ? "checkmark" : normalSymbol)
                     .font(iconFont)
-                    .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace.downUp))
                 Text(didCopy ? copiedTitle : normalTitle)
                     .font(.footnote.weight(.semibold))
             }
@@ -186,28 +181,17 @@ public struct CurioVaultPadlockIcon: View {
 
 private struct CurioLockSymbolEffectsModifier: ViewModifier {
     let failedAttemptCount: Int
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @ViewBuilder
     func body(content: Content) -> some View {
-        if reduceMotion {
-            content
-        } else {
-            content
-                .contentTransition(.symbolEffect(.replace.upUp))
-                .symbolEffect(.wiggle, options: .nonRepeating, value: failedAttemptCount)
-        }
+        content
     }
 }
 
 // MARK: - 3. Secret Field Eye Reveal (`eye` ↔ `eye.slash` + Blur-to-Sharp Crossfade)
 
 private struct CurioEyeRevealTransitionModifier: ViewModifier {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     func body(content: Content) -> some View {
         content
-            .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
     }
 }
 
@@ -307,7 +291,6 @@ public struct CurioAnimatedSecretValueRow: View {
         } label: {
             Image(systemName: isRevealed ? "eye.slash" : "eye")
                 .font(iconFont)
-                .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
         }
         .help(isRevealed ? "Hide" : "Reveal")
         .accessibilityLabel(isRevealed ? "Hide \(fieldName)" : "Reveal \(fieldName)")
@@ -346,29 +329,17 @@ private struct CurioSecretBlurUnredactModifier: ViewModifier {
 
 private struct CurioPinSymbolEffectsModifier: ViewModifier {
     let isPinned: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @ViewBuilder
     func body(content: Content) -> some View {
-        let base = content.sensoryFeedback(.selection, trigger: isPinned)
-        if reduceMotion {
-            base
-        } else {
-            base
-                .contentTransition(.symbolEffect(.replace))
-                .symbolEffect(.bounce.up, options: .nonRepeating, value: isPinned)
-        }
+        content.sensoryFeedback(.selection, trigger: isPinned)
     }
 }
 
 // MARK: - 5. View Switcher & General Symbol Replace Morph
 
 private struct CurioSymbolReplaceTransitionModifier: ViewModifier {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     func body(content: Content) -> some View {
         content
-            .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
     }
 }
 
@@ -401,8 +372,7 @@ public struct CurioAnimatedCheckboxGlyph: View {
         let glyph = Image(systemName: isChecked ? "checkmark.circle.fill" : "circle")
             .font(font)
             .foregroundStyle(isChecked ? checkedColor : uncheckedColor)
-            .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace.downUp.byLayer))
-            .animation(reduceMotion ? .easeOut(duration: 0.12) : CurioSymbolMicroMotion.quickSpring, value: isChecked)
+            .accessibilityLabel(isChecked ? "Checked" : "Unchecked")
 
         if playsSensoryFeedback {
             glyph.sensoryFeedback(.selection, trigger: isChecked)
@@ -417,26 +387,20 @@ public struct CurioAnimatedCheckboxGlyph: View {
 public struct CurioOfflineModeStatusIcon: View {
     public let isOffline: Bool
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     public init(isOffline: Bool) {
         self.isOffline = isOffline
     }
 
     public var body: some View {
         Image(systemName: isOffline ? "lock.shield.fill" : "wifi")
-            .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
-            .animation(reduceMotion ? .easeOut(duration: 0.14) : CurioSymbolMicroMotion.quickSpring, value: isOffline)
     }
 }
 
 private struct CurioActiveSyncRotationModifier: ViewModifier {
     let isActive: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
-            .symbolEffect(.rotate.byLayer, options: .repeating, isActive: isActive && !reduceMotion)
     }
 }
 

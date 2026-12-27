@@ -213,9 +213,31 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
     public var activeSavedViewByCollectionID: [UUID: UUID] = [:]
     public var pendingOfflineRotations: [EpochRotationEnvelope] = []
     public var isSceneActive: Bool = true
-    public var isAppLocked: Bool = false
+    @ObservationIgnored private var isCompletingWorkspaceInit: Bool = true
+    public var isAppLocked: Bool = false {
+        didSet {
+            coreStore.isAppLocked = isAppLocked
+            if isAppLocked {
+                dismissTransientSheetsForAppLock()
+            } else if oldValue {
+                lastAppUnlockTimestamp = Date().timeIntervalSince1970
+            }
+            if !isCompletingWorkspaceInit && isAppLocked != oldValue {
+                if isDefaultAppStorageRoot && ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+                    WebClipSpoolQueue.shared.syncAppLockFlag(
+                        isAppLockEnabled: isAppLocked || CurioPrivacyPolicy.shared.isAppLockEnabled
+                    )
+                }
+                refreshWidgetSnapshotNow()
+            }
+        }
+    }
     public var isAppUnlockInProgress: Bool = false
     public var appLockStatusMessage: String?
+    @ObservationIgnored public internal(set) var pendingDeferredIncomingURLs: [URL] = []
+    public var pendingDeferredIncomingURL: URL? {
+        pendingDeferredIncomingURLs.last
+    }
     public var toastMessage: String?
     public var showUndoDeleteToast: Bool = false
     public var centerGlassNotice: MobileCenterGlassNotice?
@@ -242,6 +264,8 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
     public var onboardingTutorialStepIndex: Int = 0
     public var tutorialPresentedFieldsCollectionID: UUID?
     public var tutorialPresentedSummaryCollectionID: UUID?
+    public var tutorialPresentedChartsCollectionID: UUID?
+    public var showMobileNewCollectionSheetFromOnboarding: Bool = false
     public var activeTutorialModalSheetCount: Int = 0
     public var settingsNavigationResetID: Int = 0
     @ObservationIgnored internal var isApplyingTutorialStepTransition: Bool = false
@@ -260,6 +284,7 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
     public private(set) var isSynchronizingInFlight: Bool = false
     public private(set) var passphraseFailureRevision: Int = 0
     @ObservationIgnored private var syncWaiters: [CheckedContinuation<Void, Never>] = []
+    @ObservationIgnored private var lastAppUnlockTimestamp: TimeInterval = 0
     @ObservationIgnored private var lastVaultUnlockTimestamp: TimeInterval = 0
     @ObservationIgnored private var webClipNotificationTokens: [NSObjectProtocol] = []
 
@@ -279,6 +304,10 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
             : (UserDefaults(suiteName: "com.curiodb.mobile.onboarding.\(UUID().uuidString)") ?? .standard)
         self.tourCoordinator = OnboardingTourCoordinator(defaults: onboardingDefaults)
         if storageRootURL == nil {
+            WebClipSpoolQueue.shared.syncSharedPrivacyState(
+                isOffline: CurioPrivacyPolicy.shared.isOfflineModeEnabled,
+                isAppLockEnabled: CurioPrivacyPolicy.shared.isAppLockEnabled
+            )
             if let rawPinMode = UserDefaults.standard.string(forKey: Self.pinnedLayoutDefaultsKey),
                let decodedMode = PinnedLayoutMode(rawValue: rawPinMode) {
                 self.pinnedLayoutMode = decodedMode
@@ -357,7 +386,12 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
             queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.lockAllProtectedCollections()
+                guard let self else { return }
+                if CurioPrivacyPolicy.shared.isAppLockEnabled {
+                    self.lockAppNow()
+                } else {
+                    self.lockAllProtectedCollections()
+                }
             }
         }
         webClipNotificationTokens = [darwinToken, offlineToken, lockVaultsToken]
@@ -383,12 +417,14 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
             selectedDocumentID = documents(in: colID).first?.id
         }
         CurioShortcutsRuntimeRegistry.shared.activeStore = self
-        configureWidgetsAndQuickActionsOnLaunch()
-        configureOnboardingTourCoordinator()
         let isUnderXCTest = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
         if storageRootURL == nil && !isSnapshotRun && !isUnderXCTest && CurioPrivacyPolicy.shared.isAppLockEnabled {
             self.isAppLocked = true
+            self.coreStore.isAppLocked = true
         }
+        isCompletingWorkspaceInit = false
+        configureWidgetsAndQuickActionsOnLaunch()
+        configureOnboardingTourCoordinator()
     }
 
     public func close() {
@@ -422,6 +458,7 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
     }
 
     public func vaultSessionDidHitFreeTierLimit() {
+        guard !isAppLocked else { return }
         showProPaywallSheet = true
     }
 
@@ -528,6 +565,38 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
                   isCollectionAccessible(col) else { return nil }
             return doc
         }
+    }
+
+    public func recentDocuments(limit: Int = 10) -> [DocumentRecord] {
+        let isOffline = CurioPrivacyPolicy.shared.isOfflineModeEnabled
+        let candidates = documentsByID.values.filter { doc in
+            guard let col = collections.first(where: { $0.id == doc.collectionID }),
+                  isCollectionAccessible(col) else {
+                return false
+            }
+            if col.containerKind == .webClips && isOffline {
+                return false
+            }
+            if col.containerKind.isNoteContainer {
+                let payload = coreStore.readNotePayload(for: doc)
+                let cleanTitle = payload.title.trimmingCharacters(in: .whitespacesAndNewlines)
+                let cleanBody = payload.bodyMarkdown.trimmingCharacters(in: .whitespacesAndNewlines)
+                if cleanBody.isEmpty && (cleanTitle.isEmpty || cleanTitle == "New Note") {
+                    return false
+                }
+            }
+            return true
+        }
+        let sorted = candidates.sorted { lhs, rhs in
+            if lhs.updatedAt != rhs.updatedAt {
+                return lhs.updatedAt > rhs.updatedAt
+            }
+            if lhs.createdAt != rhs.createdAt {
+                return lhs.createdAt > rhs.createdAt
+            }
+            return lhs.id.uuidString < rhs.id.uuidString
+        }
+        return Array(sorted.prefix(max(1, limit)))
     }
 
     public var databaseSizeBytes: Int64 {
@@ -782,10 +851,22 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
     }
 
     public func checkPendingExternalLockOnResume() {
-        guard !unlockedCollectionIDs.isEmpty || vaultKeyManager.isVaultKeyAvailable else { return }
+        let appLockShouldRespond = CurioPrivacyPolicy.shared.isAppLockEnabled && !isAppLocked
+        guard appLockShouldRespond || !unlockedCollectionIDs.isEmpty || vaultKeyManager.isVaultKeyAvailable else { return }
+        let applyExternalLock: () -> Void = {
+            if CurioPrivacyPolicy.shared.isAppLockEnabled {
+                self.lockAppNow()
+            } else {
+                self.lockAllProtectedCollections()
+            }
+        }
         let recordedLockAt = CurioWidgetSnapshot.lastRequestedVaultLockTimestamp(fallbackDirectoryURL: storageRootURL)
-        if recordedLockAt > lastVaultUnlockTimestamp {
-            lockAllProtectedCollections()
+        if appLockShouldRespond && recordedLockAt > lastAppUnlockTimestamp {
+            applyExternalLock()
+            return
+        }
+        if (!unlockedCollectionIDs.isEmpty || vaultKeyManager.isVaultKeyAvailable) && recordedLockAt > lastVaultUnlockTimestamp {
+            applyExternalLock()
             return
         }
         let candidateKeys = [
@@ -804,8 +885,10 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
         for key in candidateKeys {
             latestLockRequestedAt = max(latestLockRequestedAt, UserDefaults.standard.double(forKey: key))
         }
-        if latestLockRequestedAt > 0 && latestLockRequestedAt > lastVaultUnlockTimestamp {
-            lockAllProtectedCollections()
+        if latestLockRequestedAt > 0
+            && ((appLockShouldRespond && latestLockRequestedAt > lastAppUnlockTimestamp)
+                || ((!unlockedCollectionIDs.isEmpty || vaultKeyManager.isVaultKeyAvailable) && latestLockRequestedAt > lastVaultUnlockTimestamp)) {
+            applyExternalLock()
             return
         }
         let unlockedProtectedCountInMemory = collections.filter {
@@ -816,7 +899,7 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
            let snapshot = CurioWidgetSnapshot.load(fallbackDirectoryURL: storageRootURL),
            snapshot.unlockedProtectedCount == 0,
            snapshot.generatedAt.timeIntervalSince1970 >= lastVaultUnlockTimestamp {
-            lockAllProtectedCollections()
+            applyExternalLock()
         }
     }
 
@@ -849,8 +932,43 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
         }
     }
 
+    internal func dismissTransientSheetsForAppLock() {
+        pendingURLDraftDocument = nil
+        pendingQuickNewDocRequest = nil
+        inlineEditingDocumentID = nil
+        showGlobalBarcodeScannerSheet = false
+        pendingBarcodeTargetCollectionID = nil
+        barcodeStudioRequest = nil
+        isGlobalSearchPresented = false
+        showPassphraseUnlockSheet = false
+        pendingUnlockCollectionID = nil
+        pendingFirstTimeDecryptionKey = nil
+        showExternalRestoreDecryptAlert = false
+        pendingExternalRestoreData = nil
+        pendingConfirmationPrompt = nil
+        showOfflineAutoFillConsentSheet = false
+        showProPaywallSheet = false
+        pendingOpenChartsCollectionID = nil
+        pendingOpenMapCollectionID = nil
+    }
+
+    public func performAfterAppUnlockIfNeeded(_ action: @escaping @MainActor () -> Void) {
+        guard isAppLocked else {
+            action()
+            return
+        }
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let unlocked = await self.unlockAppWithBiometrics()
+            if unlocked && !self.isAppLocked {
+                action()
+            }
+        }
+    }
+
     public func lockAppNow() {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        dismissTransientSheetsForAppLock()
         lockAllProtectedCollections()
         appLockStatusMessage = nil
         suppressNextAutoUnlockOnActive = true
@@ -881,6 +999,7 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
             backgroundEnteredAt = nil
             isAppLocked = false
             privacyRefreshRevision &+= 1
+            replayDeferredIncomingURLAfterUnlock()
             return true
         case .cancelled:
             return false
@@ -899,6 +1018,7 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
             backgroundEnteredAt = nil
             isAppLocked = false
             privacyRefreshRevision &+= 1
+            replayDeferredIncomingURLAfterUnlock()
             return true
         } catch {
             passphraseFailureRevision &+= 1
@@ -931,6 +1051,7 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
                 appLockStatusMessage = nil
                 showToast("Turned off \(bioName) App Lock")
             }
+            refreshWidgetSnapshotNow()
             privacyRefreshRevision &+= 1
             return true
         case .cancelled:
@@ -999,6 +1120,8 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
     }
 
     public func lockAllProtectedCollections() {
+        pendingFirstTimeDecryptionKey = nil
+        syncKeyring.cancelAllActivePairingSessions()
         let lockedColIDs = Set(collections.filter(\.isLocked).map(\.id))
         let hadUnlocked = coreStore.lockAllProtectedCollections()
         if hadUnlocked {
@@ -1078,15 +1201,15 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
         }
     }
 
-    public func copySensitiveSecret(_ secret: String) {
+    public func copySensitiveSecret(_ secret: String, expireAfterSeconds: TimeInterval = 45) {
         UIPasteboard.general.setItems(
             [[UIPasteboard.typeAutomatic: secret]],
             options: [
                 .localOnly: true,
-                .expirationDate: Date().addingTimeInterval(30)
+                .expirationDate: Date().addingTimeInterval(expireAfterSeconds)
             ]
         )
-        showToast("Copied (clears in 30s)")
+        showToast("Copied (local only — clears in \(Int(expireAfterSeconds))s)")
     }
 
     public func applyBackupExclusionPolicy() {
@@ -1499,6 +1622,13 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
     }
 
     public func toggleFavorite(_ docID: UUID) {
+        if let doc = documentsByID[docID],
+           !doc.isFavorite,
+           pinnedDocuments.count >= DocumentRecord.maxPinnedDocuments {
+            UINotificationFeedbackGenerator().notificationOccurred(.warning)
+            showToast("Up to \(DocumentRecord.maxPinnedDocuments) items can be pinned — unpin one first")
+            return
+        }
         try? coreStore.toggleFavorite(docID: docID)
     }
 
@@ -1767,7 +1897,7 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
             }
 
             try reloadFromDatabase()
-            let summaryText = parts.isEmpty ? "Up to date" : parts.joined(separator: " • ")
+            let summaryText = parts.isEmpty ? "Up to date" : parts.joined(separator: ", ")
             if !parts.isEmpty {
                 ZeroTelemetryDiagnostics.shared.record(
                     severity: .info,
@@ -1864,13 +1994,14 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
     public var pendingExternalRestoreData: Data? = nil
     public var showExternalRestoreDecryptAlert: Bool = false
 
-    private static func isDocumentsInboxURL(_ url: URL) -> Bool {
+    internal static func isDocumentsInboxURL(_ url: URL) -> Bool {
         let standardized = url.standardizedFileURL.path
         return standardized.contains("/Documents/Inbox/")
             || url.deletingLastPathComponent().lastPathComponent == "Inbox"
     }
 
     public func handleIncomingURL(_ url: URL) {
+        if deferIncomingURLIfAppLocked(url) { return }
         if url.isFileURL {
             let ext = url.pathExtension.lowercased()
             let isInboxCopy = Self.isDocumentsInboxURL(url)
@@ -2163,8 +2294,10 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
     public func showToast(_ text: String) {
         showUndoDeleteToast = false
         toastMessage = text
+        UIAccessibility.post(notification: .announcement, argument: text)
+        let delayNanos: UInt64 = UIAccessibility.isVoiceOverRunning ? 6_000_000_000 : 2_800_000_000
         Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: 2_800_000_000)
+            try? await Task.sleep(nanoseconds: delayNanos)
             if self?.toastMessage == text {
                 self?.toastMessage = nil
             }
@@ -2174,8 +2307,10 @@ public final class MobileWorkspaceStore: CurioPlatformHostDelegate, CurioShortcu
     public func showUndoToast(_ text: String) {
         showUndoDeleteToast = true
         toastMessage = text
+        UIAccessibility.post(notification: .announcement, argument: text)
+        let delayNanos: UInt64 = UIAccessibility.isVoiceOverRunning ? 8_500_000_000 : 4_500_000_000
         Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: 4_500_000_000)
+            try? await Task.sleep(nanoseconds: delayNanos)
             if self?.toastMessage == text {
                 self?.showUndoDeleteToast = false
                 self?.toastMessage = nil

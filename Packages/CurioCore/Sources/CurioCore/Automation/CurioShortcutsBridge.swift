@@ -61,6 +61,8 @@ public protocol CurioShortcutsHostStore: AnyObject {
     ) throws -> SpreadsheetUpsertPlan
 
     var shortcutsCoreVaultStore: CurioVaultSessionStore? { get }
+    var shortcutsIsAppLocked: Bool { get }
+    func shortcutsUnlockAppForAction(actionName: String, persistForegroundUnlock: Bool) async throws
     func shortcutsOpenSavedView(id: UUID)
     func shortcutsOpenCollectionMap(id: UUID)
     func shortcutsOpenNewDocumentForm(
@@ -73,6 +75,34 @@ public protocol CurioShortcutsHostStore: AnyObject {
 @MainActor
 extension CurioShortcutsHostStore {
     public var shortcutsCoreVaultStore: CurioVaultSessionStore? { nil }
+    public var shortcutsIsAppLocked: Bool { shortcutsCoreVaultStore?.shortcutsIsAppLocked ?? false }
+
+    public func shortcutsUnlockAppForAction(actionName: String, persistForegroundUnlock: Bool = false) async throws {
+        guard shortcutsIsAppLocked else { return }
+        if let core = shortcutsCoreVaultStore {
+            try await core.shortcutsUnlockAppForAction(
+                actionName: actionName,
+                persistForegroundUnlock: persistForegroundUnlock
+            )
+            return
+        }
+        let ok = await shortcutsAuthenticateBiometrics(
+            reason: "Allow Apple Shortcuts to access locked Curio (\(actionName))"
+        )
+        guard ok else {
+            CurioPrivacyPolicy.shared.recordShortcutsActivity(
+                actionName: actionName,
+                targetLabel: "Curio App Lock",
+                status: "Blocked (App Lock Biometrics Cancelled)"
+            )
+            throw CurioSecurityError.authenticationCancelled
+        }
+        CurioPrivacyPolicy.shared.recordShortcutsActivity(
+            actionName: actionName,
+            targetLabel: "Curio App Lock",
+            status: "Verified via App Lock Biometrics"
+        )
+    }
 
     public func shortcutsOpenSavedView(id: UUID) {
         if let core = shortcutsCoreVaultStore,
@@ -119,9 +149,10 @@ extension CurioShortcutsHostStore {
         shortcutsCollections().first { $0.id == id }
     }
 
-    /// Collections eligible to appear in Shortcuts entity pickers (excludes `.disabled` and locked/`localOnly` collections unless `.requireBiometrics`).
+    /// Collections eligible to appear in Shortcuts entity pickers (excludes `.disabled`, locked/`localOnly` collections unless `.requireBiometrics`, and returns empty while full-app lock is active).
     public func shortcutsEligibleCollections() -> [CollectionSchema] {
-        shortcutsCollections().filter { col in
+        guard !shortcutsIsAppLocked else { return [] }
+        return shortcutsCollections().filter { col in
             switch col.effectiveShortcutsPolicy {
             case .disabled:
                 return false
@@ -134,6 +165,7 @@ extension CurioShortcutsHostStore {
     }
 
     public func shortcutsDocument(id: UUID) -> DocumentRecord? {
+        guard !shortcutsIsAppLocked else { return nil }
         let ctx = shortcutsFormulaContext()
         if let hit = ctx.documentsByID[id] {
             return hit
@@ -234,6 +266,10 @@ extension CurioShortcutsHostStore {
             throw CurioSecurityError.externalAccessDisabled("Apple Shortcuts & Siri")
         }
 
+        if shortcutsIsAppLocked {
+            try await shortcutsUnlockAppForAction(actionName: actionName, persistForegroundUnlock: false)
+        }
+
         switch collection.effectiveShortcutsPolicy {
         case .disabled:
             policy.recordShortcutsActivity(
@@ -303,7 +339,7 @@ extension CurioShortcutsHostStore {
                 return targets.map { target in
                     let targetFields = ctx.fieldsByCollection[target.collectionID] ?? []
                     return target.primaryTitle(fields: targetFields)
-                }.joined(separator: " • ")
+                }.joined(separator: ", ")
             }
             return (document.values[field.id] ?? .empty).scrubbedForPlaintextExport.formatted(for: field)
         case .secret:
@@ -323,7 +359,7 @@ extension CurioShortcutsHostStore {
             }
             if snippets.count >= 4 { break }
         }
-        return snippets.joined(separator: " • ")
+        return snippets.joined(separator: ", ")
     }
 }
 
@@ -1112,7 +1148,7 @@ public enum CurioShortcutShowcaseCatalog {
         CurioShortcutWorkflowSpec(
             id: "iphone-trigger-event-logger",
             title: "Auto-Log iPhone Trigger or Receipt",
-            badge: "Apple Pay • Messages • NFC",
+            badge: "Apple Pay, Messages & NFC",
             symbol: "bell.badge.fill",
             colorHex: "#FF9500",
             shortcutFileName: "Auto-Log iPhone Trigger Event to Curio",

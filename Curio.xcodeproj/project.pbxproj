@@ -59,6 +59,7 @@
 		623CEAC0B44C0D7DC72920D8 /* MobileDocumentContextMenuViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1E734E5219C72366EE66B18 /* MobileDocumentContextMenuViews.swift */; };
 		6292075746F45B6CC67BFDE6 /* MobileWebClipsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68F83E046549820CEE0189FF /* MobileWebClipsViews.swift */; };
 		644062647472FCC259D2CC0E /* AppIntents.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E5F2AEDCC94A620A82B3D91D /* AppIntents.framework */; };
+		678EB44F800B8298380C9D47 /* CurioContextualTips.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9447B177C5E75353387597 /* CurioContextualTips.swift */; };
 		67E3581191C0F0AB211F33A0 /* VaultMediaAndSearchPillViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F2A278D1E74AF4865FB40A6 /* VaultMediaAndSearchPillViews.swift */; };
 		6A3339E67FA3CA070D174AE5 /* FieldDesignerModal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8618FCABCCB07ED7CAF515F1 /* FieldDesignerModal.swift */; };
 		6AD81BD934AAA8FEA21CC51E /* CurioProStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A90B8E1F3A59DE4577665FF1 /* CurioProStore.swift */; };
@@ -124,6 +125,7 @@
 		D734A3D8EEF780FA69272684 /* DocumentInspectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E81A882DD46434A8664B2570 /* DocumentInspectorView.swift */; };
 		D7EA2C9D47D37EA4FEA992B5 /* CurioDocumentValueAndNavigationIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA87698C35E027FEFC5FF462 /* CurioDocumentValueAndNavigationIntents.swift */; };
 		DA6959BB55D9FA684E06B112 /* CollectionChartBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D60DF597A5CCE1CB6F02DC5 /* CollectionChartBuilder.swift */; };
+		DB793EBD14A92B9DC3302E52 /* CurioContextualTips.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9447B177C5E75353387597 /* CurioContextualTips.swift */; };
 		DC7ABBAFB6C96B301A7B1A6B /* CollectionAndSidebarModals.swift in Sources */ = {isa = PBXBuildFile; fileRef = 875EF217C093BB225B14D7D7 /* CollectionAndSidebarModals.swift */; };
 		DCAEE2E90DF43F67ECF128F9 /* CurioAppEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CB781F0A5CA57FFD5791D7B /* CurioAppEnvironment.swift */; };
 		DF61E7C505533067B638E672 /* CurioProStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A90B8E1F3A59DE4577665FF1 /* CurioProStore.swift */; };
@@ -266,6 +268,7 @@
 		5CE1CF490AD261B81030536D /* CurioApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioApp.swift; sourceTree = "<group>"; };
 		5E66BE3177A641B583B823D9 /* CurioUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = CurioUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		5E94232E8EA32A4CF870D6BE /* MobileDestinationPickerSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileDestinationPickerSheets.swift; sourceTree = "<group>"; };
+		5E9447B177C5E75353387597 /* CurioContextualTips.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurioContextualTips.swift; sourceTree = "<group>"; };
 		61D13FA60A443BA3AA20DFC3 /* StarterShortcuts */ = {isa = PBXFileReference; lastKnownFileType = folder; name = StarterShortcuts; path = Curio/Resources/StarterShortcuts; sourceTree = SOURCE_ROOT; };
 		68076CCD06C04402714EE482 /* MobileBarcodeParsedDetailsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileBarcodeParsedDetailsSheet.swift; sourceTree = "<group>"; };
 		6897D88BFF3B39513A503241 /* BarcodeStudioWorkspaceViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarcodeStudioWorkspaceViews.swift; sourceTree = "<group>"; };
@@ -422,6 +425,7 @@
 			children = (
 				CFA1B9AD30B9DD2F7B91A8DB /* CurioAddressMapUI.swift */,
 				76439DCC806BC296590D45C4 /* CurioBarcodeSharedUI.swift */,
+				5E9447B177C5E75353387597 /* CurioContextualTips.swift */,
 				33FEADE584DC98371CABAD03 /* CurioOnboardingSpotlightUI.swift */,
 				7A72EAE528B46D5A8A7F2713 /* CurioSharedUI.swift */,
 				73E26B37FFE29F6D3D57E9A2 /* CurioSymbolMicroAnimations.swift */,
@@ -1102,6 +1106,7 @@
 				DCAEE2E90DF43F67ECF128F9 /* CurioAppEnvironment.swift in Sources */,
 				32932A2FB4E5B50452F01CA2 /* CurioAppIntents.swift in Sources */,
 				09B6CDC1ECB9A3119F8E77E0 /* CurioBarcodeSharedUI.swift in Sources */,
+				678EB44F800B8298380C9D47 /* CurioContextualTips.swift in Sources */,
 				D7EA2C9D47D37EA4FEA992B5 /* CurioDocumentValueAndNavigationIntents.swift in Sources */,
 				B30768B1937A549624FCF490 /* CurioExtendedEntitiesAndFindIntents.swift in Sources */,
 				04999574CE09A24FA9AAF761 /* CurioOnboardingSpotlightUI.swift in Sources */,
@@ -1165,6 +1170,7 @@
 				42107FE0894E32007BD6FC41 /* CurioAddressMapUI.swift in Sources */,
 				13DBB6D263C64CC97CDB97AA /* CurioAppIntents.swift in Sources */,
 				4563705F46CC885F74441CFD /* CurioBarcodeSharedUI.swift in Sources */,
+				DB793EBD14A92B9DC3302E52 /* CurioContextualTips.swift in Sources */,
 				C8E5D4D227F2276B88B72B9F /* CurioDocumentValueAndNavigationIntents.swift in Sources */,
 				70CF07737D3074313E56C66A /* CurioExtendedEntitiesAndFindIntents.swift in Sources */,
 				992F6471DD92170C913F5ACC /* CurioOnboardingSpotlightUI.swift in Sources */,
@@ -1260,7 +1266,7 @@
 				CODE_SIGN_ENTITLEMENTS = Curio/Curio.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 38;
+				CURRENT_PROJECT_VERSION = 39;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -1274,7 +1280,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 2.9.1;
+				MARKETING_VERSION = 2.9.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app;
 				PRODUCT_MODULE_NAME = Curio;
 				PRODUCT_NAME = Curio;
@@ -1321,7 +1327,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 38;
+				CURRENT_PROJECT_VERSION = 39;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_ENHANCED_SECURITY = YES;
@@ -1348,7 +1354,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 2.9.1;
+				MARKETING_VERSION = 2.9.2;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -1367,7 +1373,7 @@
 				CODE_SIGN_ENTITLEMENTS = CurioMacWidgets/CurioMacWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 38;
+				CURRENT_PROJECT_VERSION = 39;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -1380,7 +1386,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 2.9.1;
+				MARKETING_VERSION = 2.9.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app.widgets;
 				PRODUCT_NAME = CurioMacWidgets;
 				SDKROOT = macosx;
@@ -1427,7 +1433,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 38;
+				CURRENT_PROJECT_VERSION = 39;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_ENHANCED_SECURITY = YES;
@@ -1448,7 +1454,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 2.9.1;
+				MARKETING_VERSION = 2.9.2;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -1466,7 +1472,7 @@
 				CODE_SIGN_ENTITLEMENTS = CurioShareExtension/CurioShareExtensionAppStore.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 38;
+				CURRENT_PROJECT_VERSION = 39;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -1479,7 +1485,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 2.9.1;
+				MARKETING_VERSION = 2.9.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app.share;
 				PRODUCT_NAME = CurioShareExtension;
 				SDKROOT = macosx;
@@ -1496,7 +1502,7 @@
 				CODE_SIGN_ENTITLEMENTS = CurioiOS/CurioiOSAppStore.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 38;
+				CURRENT_PROJECT_VERSION = 39;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE = YES;
 				INFOPLIST_FILE = CurioiOS/Info.plist;
@@ -1507,7 +1513,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.9.1;
+				MARKETING_VERSION = 2.9.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app;
 				PRODUCT_NAME = Curio;
 				SDKROOT = iphoneos;
@@ -1523,7 +1529,7 @@
 				CODE_SIGN_ENTITLEMENTS = CurioMacWidgets/CurioMacWidgetsAppStore.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 38;
+				CURRENT_PROJECT_VERSION = 39;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -1536,7 +1542,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 2.9.1;
+				MARKETING_VERSION = 2.9.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app.widgets;
 				PRODUCT_NAME = CurioMacWidgets;
 				SDKROOT = macosx;
@@ -1553,7 +1559,7 @@
 				CODE_SIGN_ENTITLEMENTS = CurioiOS/CurioiOSAppStore.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 38;
+				CURRENT_PROJECT_VERSION = 39;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE = YES;
 				INFOPLIST_FILE = CurioiOS/Info.plist;
@@ -1564,7 +1570,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.9.1;
+				MARKETING_VERSION = 2.9.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app;
 				PRODUCT_NAME = Curio;
 				SDKROOT = iphoneos;
@@ -1580,7 +1586,7 @@
 				CODE_SIGN_ENTITLEMENTS = Curio/CurioAppStore.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 38;
+				CURRENT_PROJECT_VERSION = 39;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -1594,7 +1600,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 2.9.1;
+				MARKETING_VERSION = 2.9.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app;
 				PRODUCT_MODULE_NAME = Curio;
 				PRODUCT_NAME = Curio;
@@ -1611,7 +1617,7 @@
 				CODE_SIGN_ENTITLEMENTS = Curio/Curio.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 38;
+				CURRENT_PROJECT_VERSION = 39;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -1625,7 +1631,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 2.9.1;
+				MARKETING_VERSION = 2.9.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app;
 				PRODUCT_MODULE_NAME = Curio;
 				PRODUCT_NAME = Curio;
@@ -1639,7 +1645,7 @@
 				APP_INTENTS_METADATA_GENERATION = NO;
 				CODE_SIGN_ENTITLEMENTS = CurioiOSShareExtension/CurioiOSShareExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 38;
+				CURRENT_PROJECT_VERSION = 39;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE = YES;
 				INFOPLIST_FILE = CurioiOSShareExtension/Info.plist;
@@ -1650,7 +1656,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.9.1;
+				MARKETING_VERSION = 2.9.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app.iosshare;
 				PRODUCT_NAME = CurioiOSShareExtension;
 				SDKROOT = iphoneos;
@@ -1737,7 +1743,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 38;
+				CURRENT_PROJECT_VERSION = 39;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_ENHANCED_SECURITY = YES;
@@ -1758,7 +1764,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 2.9.1;
+				MARKETING_VERSION = 2.9.2;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -1852,7 +1858,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = CurioiOSWidgets/CurioiOSWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 38;
+				CURRENT_PROJECT_VERSION = 39;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE = YES;
 				INFOPLIST_FILE = CurioiOSWidgets/Info.plist;
@@ -1863,7 +1869,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.9.1;
+				MARKETING_VERSION = 2.9.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app.widgets;
 				PRODUCT_NAME = CurioiOSWidgets;
 				SDKROOT = iphoneos;
@@ -1879,7 +1885,7 @@
 				CODE_SIGN_ENTITLEMENTS = CurioShareExtension/CurioShareExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 38;
+				CURRENT_PROJECT_VERSION = 39;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -1892,7 +1898,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 2.9.1;
+				MARKETING_VERSION = 2.9.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app.share;
 				PRODUCT_NAME = CurioShareExtension;
 				SDKROOT = macosx;
@@ -1906,7 +1912,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = CurioiOSWidgets/CurioiOSWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 38;
+				CURRENT_PROJECT_VERSION = 39;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE = YES;
 				INFOPLIST_FILE = CurioiOSWidgets/Info.plist;
@@ -1917,7 +1923,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.9.1;
+				MARKETING_VERSION = 2.9.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app.widgets;
 				PRODUCT_NAME = CurioiOSWidgets;
 				SDKROOT = iphoneos;
@@ -1933,7 +1939,7 @@
 				CODE_SIGN_ENTITLEMENTS = CurioMacWidgets/CurioMacWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 38;
+				CURRENT_PROJECT_VERSION = 39;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -1946,7 +1952,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 2.9.1;
+				MARKETING_VERSION = 2.9.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app.widgets;
 				PRODUCT_NAME = CurioMacWidgets;
 				SDKROOT = macosx;
@@ -1999,7 +2005,7 @@
 				APP_INTENTS_METADATA_GENERATION = NO;
 				CODE_SIGN_ENTITLEMENTS = CurioiOSShareExtension/CurioiOSShareExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 38;
+				CURRENT_PROJECT_VERSION = 39;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE = YES;
 				INFOPLIST_FILE = CurioiOSShareExtension/Info.plist;
@@ -2010,7 +2016,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.9.1;
+				MARKETING_VERSION = 2.9.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app.iosshare;
 				PRODUCT_NAME = CurioiOSShareExtension;
 				SDKROOT = iphoneos;
@@ -2025,7 +2031,7 @@
 				APP_INTENTS_METADATA_GENERATION = NO;
 				CODE_SIGN_ENTITLEMENTS = CurioiOSShareExtension/CurioiOSShareExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 38;
+				CURRENT_PROJECT_VERSION = 39;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE = YES;
 				INFOPLIST_FILE = CurioiOSShareExtension/Info.plist;
@@ -2036,7 +2042,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.9.1;
+				MARKETING_VERSION = 2.9.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app.iosshare;
 				PRODUCT_NAME = CurioiOSShareExtension;
 				SDKROOT = iphoneos;
@@ -2070,7 +2076,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = CurioiOSWidgets/CurioiOSWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 38;
+				CURRENT_PROJECT_VERSION = 39;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE = YES;
 				INFOPLIST_FILE = CurioiOSWidgets/Info.plist;
@@ -2081,7 +2087,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.9.1;
+				MARKETING_VERSION = 2.9.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app.widgets;
 				PRODUCT_NAME = CurioiOSWidgets;
 				SDKROOT = iphoneos;
@@ -2097,7 +2103,7 @@
 				CODE_SIGN_ENTITLEMENTS = CurioShareExtension/CurioShareExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 38;
+				CURRENT_PROJECT_VERSION = 39;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -2110,7 +2116,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 2.9.1;
+				MARKETING_VERSION = 2.9.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app.share;
 				PRODUCT_NAME = CurioShareExtension;
 				SDKROOT = macosx;
@@ -2126,7 +2132,7 @@
 				CODE_SIGN_ENTITLEMENTS = CurioiOS/CurioiOSAppStore.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 38;
+				CURRENT_PROJECT_VERSION = 39;
 				DEVELOPMENT_TEAM = 52ZFU5Q53N;
 				ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE = YES;
 				INFOPLIST_FILE = CurioiOS/Info.plist;
@@ -2137,7 +2143,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.9.1;
+				MARKETING_VERSION = 2.9.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.curiodb.app;
 				PRODUCT_NAME = Curio;
 				SDKROOT = iphoneos;

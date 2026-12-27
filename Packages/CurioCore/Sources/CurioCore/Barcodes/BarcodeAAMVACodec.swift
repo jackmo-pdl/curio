@@ -430,7 +430,7 @@ public enum BarcodeAAMVACodec {
                         let jurSuffix = jurisdictionVersion.map { String(format: " (Jurisdiction v%02d)", $0) } ?? ""
                         headerParts.append(String(format: "CDS v%02d", aamvaVersion) + jurSuffix)
                     }
-                    appendOrderedField(label: "Credential Header", value: headerParts.joined(separator: " · "))
+                    appendOrderedField(label: "Credential Header", value: headerParts.joined(separator: ", "))
                 } else if hasSubfileHeader {
                     appendOrderedField(label: "Credential Type", value: docTypeLabel)
                 }
@@ -448,10 +448,10 @@ public enum BarcodeAAMVACodec {
 
         let resolvedTitle: String = {
             if !fullName.isEmpty {
-                return stateCode.isEmpty ? fullName : "\(fullName) · \(stateCode) ID"
+                return stateCode.isEmpty ? fullName : "\(fullName) — \(stateCode) ID"
             }
             if !licenseNumber.isEmpty {
-                return "\(jurisdictionName ?? "AAMVA") ID · \(licenseNumber)"
+                return "\(jurisdictionName ?? "AAMVA") ID — \(licenseNumber)"
             }
             return "\(jurisdictionName ?? "AAMVA") \(docTypeLabel)"
         }()
@@ -464,7 +464,7 @@ public enum BarcodeAAMVACodec {
         return ParsedBarcodeDocument(
             kind: .aamvaDriverLicense,
             title: resolvedTitle,
-            subtitle: subtitleParts.joined(separator: " · "),
+            subtitle: subtitleParts.joined(separator: ", "),
             sections: [ParsedBarcodeSection(title: "Encoded Fields", fields: orderedFields)],
             inferredPersonName: fullName.isEmpty ? nil : fullName,
             inferredAddress: fullAddress.isEmpty ? nil : fullAddress

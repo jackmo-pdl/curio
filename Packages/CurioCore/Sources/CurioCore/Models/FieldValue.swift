@@ -471,7 +471,7 @@ public struct AddressFieldValue: Codable, Hashable, Sendable {
             if singleAddr.localizedCaseInsensitiveContains(cleanLabel) {
                 return singleAddr
             }
-            return "\(cleanLabel) · \(singleAddr)"
+            return "\(cleanLabel) — \(singleAddr)"
         }
         if !cleanLabel.isEmpty { return cleanLabel }
         return singleAddr
@@ -546,7 +546,7 @@ public struct AddressFieldValue: Codable, Hashable, Sendable {
     public static func parse(from raw: String) -> AddressFieldValue {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return AddressFieldValue(address: "") }
-        if let sepRange = trimmed.range(of: " · ") {
+        if let sepRange = trimmed.range(of: " — ") ?? trimmed.range(of: " · ") {
             let candidateLabel = String(trimmed[..<sepRange.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
             let candidateBody = String(trimmed[sepRange.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
             if !candidateLabel.isEmpty && !candidateBody.isEmpty {
@@ -1235,7 +1235,7 @@ public enum FieldValue: Codable, Hashable, Sendable {
                 .filter { !$0.isEmpty }
                 .map(\.stringValue)
                 .filter { !$0.isEmpty }
-                .joined(separator: " • ")
+                .joined(separator: ", ")
         }
     }
 
@@ -1266,7 +1266,7 @@ public enum FieldValue: Codable, Hashable, Sendable {
                 .filter { !$0.isEmpty }
                 .map { $0.formatted(for: syntheticItemField) }
                 .filter { !$0.isEmpty }
-                .joined(separator: " • ")
+                .joined(separator: ", ")
         case (.currency, .currency(let amount)):
             let code = field.configuration.currencyCode ?? "USD"
             return amount.formatted(.currency(code: code))

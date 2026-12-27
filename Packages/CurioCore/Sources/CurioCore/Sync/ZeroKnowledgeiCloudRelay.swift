@@ -516,13 +516,16 @@ public final class ZeroKnowledgeiCloudRelay: @unchecked Sendable {
             }
         }
 
-        // 5. Seal & upload our outbound fixed-bucket `PaddedSealedEnvelope`, confirming `"cloudkit"` cursor ONLY after upload succeeds!
-        if let outbound = try coordinator.produceOutboundEnvelopeIfNeeded(
-            includeFullOriginals: syncSettings.downloadOriginalsAutomatically,
-            transportID: "cloudkit",
-            channel: .mesh,
-            deferCursorCommit: true
-        ) {
+        // 5. Seal & upload our outbound fixed-bucket `PaddedSealedEnvelope`(s), confirming `"cloudkit"` cursor ONLY after upload succeeds (`SEC-17`)!
+        for _ in 0..<64 {
+            guard let outbound = try coordinator.produceOutboundEnvelopeIfNeeded(
+                includeFullOriginals: syncSettings.downloadOriginalsAutomatically,
+                transportID: "cloudkit",
+                channel: .mesh,
+                deferCursorCommit: true
+            ) else {
+                break
+            }
             let encodedBytes = try JSONEncoder().encode(outbound)
             let outRecord = CloudKitZoneStoredRecord(
                 recordName: outbound.blindedEnvelopeID,
@@ -534,6 +537,9 @@ public final class ZeroKnowledgeiCloudRelay: @unchecked Sendable {
             try await modifyZoneRecordsWithZoneRecovery(backend: backend, saving: [outRecord], deleting: [])
             try coordinator.confirmOutboundDelivery(forTransport: "cloudkit")
             pushed += 1
+            if !coordinator.hasMorePendingOutboundPages(forTransport: "cloudkit") {
+                break
+            }
         }
 
         privacyPolicy.recordSyncRelayActivity(

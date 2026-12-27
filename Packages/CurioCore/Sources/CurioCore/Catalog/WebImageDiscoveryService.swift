@@ -650,7 +650,7 @@ public struct WebImageDiscoveryService: Sendable {
                     WebImageCandidate(
                         id: "tmdb-backdrop-\(mediaType)-\(rawID)",
                         title: title,
-                        subtitle: [yearStr, "16:9 Still"].filter { !$0.isEmpty }.joined(separator: " • "),
+                        subtitle: [yearStr, "16:9 Still"].filter { !$0.isEmpty }.joined(separator: ", "),
                         sourceName: "TMDB",
                         previewURL: thumb,
                         downloadURL: full,
@@ -863,7 +863,7 @@ public struct WebImageDiscoveryService: Sendable {
                let coverID = doc["cover_i"] as? Int,
                let downloadURL = URL(string: "https://covers.openlibrary.org/b/id/\(coverID)-L.jpg?default=false"),
                let previewURL = URL(string: "https://covers.openlibrary.org/b/id/\(coverID)-M.jpg?default=false") {
-                let sub = [authorName, year].filter { !$0.isEmpty }.joined(separator: " • ")
+                let sub = [authorName, year].filter { !$0.isEmpty }.joined(separator: ", ")
                 covers.append(
                     WebImageCandidate(
                         id: "openlibrary-cover-\(coverID)",
@@ -992,7 +992,7 @@ public struct WebImageDiscoveryService: Sendable {
                 WebImageCandidate(
                     id: "logodev-\(domain)-\(themeSlug)",
                     title: brandName,
-                    subtitle: "\(domain) • \(prefersDarkTheme ? "Dark" : "Light")",
+                    subtitle: "\(domain) (\(prefersDarkTheme ? "Dark" : "Light"))",
                     sourceName: "Logo.dev",
                     previewURL: url,
                     downloadURL: url,
@@ -1014,7 +1014,7 @@ public struct WebImageDiscoveryService: Sendable {
             WebImageCandidate(
                 id: "brandfetch-icon-\(domain)-\(themeSlug)",
                 title: brandName,
-                subtitle: "Square Icon • \(domain)",
+                subtitle: "Square Icon — \(domain)",
                 sourceName: "Brandfetch",
                 previewURL: iconURL,
                 downloadURL: iconURL,
@@ -1025,7 +1025,7 @@ public struct WebImageDiscoveryService: Sendable {
             WebImageCandidate(
                 id: "brandfetch-wordmark-\(domain)-\(themeSlug)",
                 title: brandName,
-                subtitle: "Wordmark (\(prefersDarkTheme ? "Dark" : "Light")) • \(domain)",
+                subtitle: "Wordmark (\(prefersDarkTheme ? "Dark" : "Light")) — \(domain)",
                 sourceName: "Brandfetch",
                 previewURL: wordmarkURL,
                 downloadURL: wordmarkURL,
@@ -1584,7 +1584,7 @@ public struct WebImageDiscoveryService: Sendable {
                 WebImageCandidate(
                     id: "domain-touch-\(item.url.absoluteString)",
                     title: brandTitle,
-                    subtitle: "Touch Icon • \(hostLabel)",
+                    subtitle: "Touch Icon — \(hostLabel)",
                     sourceName: hostLabel,
                     previewURL: item.url,
                     downloadURL: item.url,
@@ -1599,7 +1599,7 @@ public struct WebImageDiscoveryService: Sendable {
                 WebImageCandidate(
                     id: "domain-og-\(ogURL.absoluteString)",
                     title: brandTitle,
-                    subtitle: "Brand Card • \(hostLabel)",
+                    subtitle: "Brand Card — \(hostLabel)",
                     sourceName: hostLabel,
                     previewURL: ogURL,
                     downloadURL: ogURL,
@@ -1614,7 +1614,7 @@ public struct WebImageDiscoveryService: Sendable {
                 WebImageCandidate(
                     id: "domain-icon-\(item.url.absoluteString)",
                     title: brandTitle,
-                    subtitle: "Site Icon • \(hostLabel)",
+                    subtitle: "Site Icon — \(hostLabel)",
                     sourceName: hostLabel,
                     previewURL: item.url,
                     downloadURL: item.url,
@@ -1841,7 +1841,7 @@ public struct WebImageDiscoveryService: Sendable {
             return WebImageCandidate(
                 id: "imdb-\(id)",
                 title: title,
-                subtitle: subParts.joined(separator: " • "),
+                subtitle: subParts.joined(separator: ", "),
                 sourceName: "IMDb",
                 previewURL: previewURL,
                 downloadURL: downloadURL,

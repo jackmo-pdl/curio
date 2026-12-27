@@ -69,7 +69,7 @@ extension CurioDatabase {
                     let s = item.stringValue
                     return s.isEmpty ? nil : s
                 }
-                .joined(separator: " • ")
+                .joined(separator: ", ")
             return EncodedValueRow(
                 tag: "group",
                 text: nonSecretText.isEmpty ? nil : nonSecretText,
@@ -147,13 +147,13 @@ extension CurioDatabase {
     // MARK: - Sync Change Log & Hybrid Logical Clock (HLC) Persistence
 
     public func maxChangeLogSequence() throws -> Int64 {
-        try queue.sync {
+        try withSerialQueue {
             Int64(try querySingleInt("SELECT COALESCE(MAX(seq), 0) FROM sync_change_log;"))
         }
     }
 
     public func fetchChangeLogEntries(afterSeq: Int64) throws -> [SyncChangeRecord] {
-        try queue.sync {
+        try withSerialQueue {
             var rows: [SyncChangeRecord] = []
             try queryPrepared(
                 """
@@ -176,8 +176,141 @@ extension CurioDatabase {
         }
     }
 
+    /// Compacts `sync_change_log` rows at or below the minimum confirmed peer sequence watermark (`SEC-20`),
+    /// always preserving the single highest `seq` watermark row so `maxChangeLogSequence()` never resets to `0`.
+    public func pruneChangeLog(throughSeq: Int64) throws {
+        guard throughSeq > 0 else { return }
+        try withSerialQueue {
+            try inTransaction {
+                try runPrepared(
+                    "DELETE FROM sync_change_log WHERE seq <= ? AND seq < (SELECT COALESCE(MAX(seq), 0) FROM sync_change_log);",
+                    bindings: [.int(throughSeq)]
+                )
+            }
+        }
+    }
+
+    /// Ensures at least one positive sequence watermark exists in `sync_change_log` when bootstrapping
+    /// a newly paired peer (`startSeq == 0`) from a workspace populated via inbound sync.
+    public func ensureNonZeroChangeLogWatermark() throws -> Int64 {
+        try withSerialQueue {
+            var resolvedSeq: Int64 = 0
+            try inTransaction {
+                let current = Int64(try querySingleInt("SELECT COALESCE(MAX(seq), 0) FROM sync_change_log;"))
+                if current > 0 {
+                    resolvedSeq = current
+                    return
+                }
+                try runPrepared(
+                    "INSERT INTO sync_change_log (entity_type, entity_id, operation, changed_at) VALUES (?, ?, ?, ?);",
+                    bindings: [
+                        .text("watermark"),
+                        .text("00000000-0000-0000-0000-000000000000"),
+                        .text("bootstrap"),
+                        .double(Date().timeIntervalSince1970)
+                    ]
+                )
+                resolvedSeq = Int64(try querySingleInt("SELECT COALESCE(MAX(seq), 0) FROM sync_change_log;"))
+            }
+            return resolvedSeq
+        }
+    }
+
+    /// Compacts aged `deleted_entities` tombstones older than `olderThanPhysicalMillis` (`SEC-20`).
+    public func pruneTombstones(olderThanPhysicalMillis: Int64) throws {
+        guard olderThanPhysicalMillis > 0 else { return }
+        try withSerialQueue {
+            try inTransaction {
+                try runPrepared(
+                    "DELETE FROM deleted_entities WHERE physical_ms > 0 AND physical_ms < ?;",
+                    bindings: [.int(olderThanPhysicalMillis)]
+                )
+            }
+        }
+    }
+
+    /// Persists the local sync device identifier used when database-level field clear operations tick `field_hlc` (`SEC-19`).
+    public func setLocalSyncDeviceID(_ deviceID: String) {
+        let trimmed = deviceID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        withSerialQueue {
+            cachedLocalSyncDeviceID = trimmed
+            try? runPrepared(
+                """
+                INSERT INTO sync_meta (key, value_text) VALUES ('local_hlc_device_id', ?)
+                ON CONFLICT(key) DO UPDATE SET value_text = excluded.value_text;
+                """,
+                bindings: [.text(trimmed)]
+            )
+        }
+    }
+
+    internal func resolvedLocalSyncDeviceIDLocked() -> String {
+        if let cached = cachedLocalSyncDeviceID, !cached.isEmpty {
+            return cached
+        }
+        var stored: String?
+        try? queryPrepared(
+            "SELECT value_text FROM sync_meta WHERE key = 'local_hlc_device_id' LIMIT 1;"
+        ) { stmt in
+            stored = colText(stmt, 0)
+        }
+        if let stored, !stored.isEmpty {
+            cachedLocalSyncDeviceID = stored
+            return stored
+        }
+        let generated = UUID().uuidString
+        cachedLocalSyncDeviceID = generated
+        try? runPrepared(
+            """
+            INSERT INTO sync_meta (key, value_text) VALUES ('local_hlc_device_id', ?)
+            ON CONFLICT(key) DO UPDATE SET value_text = excluded.value_text;
+            """,
+            bindings: [.text(generated)]
+        )
+        return generated
+    }
+
+    internal func nextLocalFieldHLCStampLocked(minimumPhysicalMillis: Int64 = 0) -> FieldHLCStamp {
+        let deviceID = resolvedLocalSyncDeviceIDLocked()
+        if minimumPhysicalMillis > 0 {
+            localHLC.observe(FieldHLCStamp(physicalMillis: minimumPhysicalMillis, counter: 0, deviceID: ""))
+        }
+        return localHLC.next(deviceID: deviceID)
+    }
+
+    internal func upsertMonotonicFieldHLCStampLocked(docID: UUID, fieldID: UUID, stamp: FieldHLCStamp) throws {
+        try runPrepared(
+            """
+            INSERT INTO field_hlc (doc_id, field_id, physical_ms, counter, device_id)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(doc_id, field_id) DO UPDATE SET
+                device_id = CASE
+                    WHEN excluded.physical_ms > field_hlc.physical_ms
+                      OR (excluded.physical_ms = field_hlc.physical_ms AND excluded.counter > field_hlc.counter)
+                      OR (excluded.physical_ms = field_hlc.physical_ms AND excluded.counter = field_hlc.counter AND excluded.device_id > field_hlc.device_id)
+                    THEN excluded.device_id
+                    ELSE field_hlc.device_id
+                END,
+                counter = CASE
+                    WHEN excluded.physical_ms > field_hlc.physical_ms THEN excluded.counter
+                    WHEN excluded.physical_ms = field_hlc.physical_ms THEN MAX(field_hlc.counter, excluded.counter)
+                    ELSE field_hlc.counter
+                END,
+                physical_ms = MAX(field_hlc.physical_ms, excluded.physical_ms);
+            """,
+            bindings: [
+                .text(docID.uuidString),
+                .text(fieldID.uuidString),
+                .int(stamp.physicalMillis),
+                .int(Int64(stamp.counter)),
+                .text(stamp.deviceID)
+            ]
+        )
+    }
+
     public func fetchFieldHLCMap(for docID: UUID) throws -> [UUID: FieldHLCStamp] {
-        try queue.sync {
+        try withSerialQueue {
             var map: [UUID: FieldHLCStamp] = [:]
             try queryPrepared(
                 "SELECT field_id, physical_ms, counter, device_id FROM field_hlc WHERE doc_id = ?;",
@@ -199,38 +332,12 @@ extension CurioDatabase {
         stamp: FieldHLCStamp
     ) throws {
         guard !entries.isEmpty else { return }
-        try queue.sync {
+        localHLC.observe(stamp)
+        try withSerialQueue {
             try inTransaction {
                 for entry in entries where !entry.fieldIDs.isEmpty {
-                    let docStr = entry.docID.uuidString
                     for fid in entry.fieldIDs {
-                        try runPrepared(
-                            """
-                            INSERT INTO field_hlc (doc_id, field_id, physical_ms, counter, device_id)
-                            VALUES (?, ?, ?, ?, ?)
-                            ON CONFLICT(doc_id, field_id) DO UPDATE SET
-                                device_id = CASE
-                                    WHEN excluded.physical_ms > field_hlc.physical_ms
-                                      OR (excluded.physical_ms = field_hlc.physical_ms AND excluded.counter > field_hlc.counter)
-                                      OR (excluded.physical_ms = field_hlc.physical_ms AND excluded.counter = field_hlc.counter AND excluded.device_id > field_hlc.device_id)
-                                    THEN excluded.device_id
-                                    ELSE field_hlc.device_id
-                                END,
-                                counter = CASE
-                                    WHEN excluded.physical_ms > field_hlc.physical_ms THEN excluded.counter
-                                    WHEN excluded.physical_ms = field_hlc.physical_ms THEN MAX(field_hlc.counter, excluded.counter)
-                                    ELSE field_hlc.counter
-                                END,
-                                physical_ms = MAX(field_hlc.physical_ms, excluded.physical_ms);
-                            """,
-                            bindings: [
-                                .text(docStr),
-                                .text(fid.uuidString),
-                                .int(stamp.physicalMillis),
-                                .int(Int64(stamp.counter)),
-                                .text(stamp.deviceID)
-                            ]
-                        )
+                        try upsertMonotonicFieldHLCStampLocked(docID: entry.docID, fieldID: fid, stamp: stamp)
                     }
                 }
             }
@@ -238,7 +345,10 @@ extension CurioDatabase {
     }
 
     public func upsertFieldHLCMap(_ map: [UUID: FieldHLCStamp], for docID: UUID) throws {
-        try queue.sync {
+        for stamp in map.values {
+            localHLC.observe(stamp)
+        }
+        try withSerialQueue {
             try inTransaction {
                 for (fid, stamp) in map {
                     try runPrepared(
@@ -281,8 +391,30 @@ extension CurioDatabase {
         try block()
     }
 
+    /// Executes a multi-entity operation atomically inside a single SQLite `BEGIN IMMEDIATE` transaction (`SEC-18`).
+    @discardableResult
+    public func performInTransaction<T>(_ block: () throws -> T) throws -> T {
+        try withSerialQueue {
+            var outcome: Result<T, Error>!
+            try inTransaction {
+                outcome = Result { try block() }
+                if case .failure(let err) = outcome {
+                    throw err
+                }
+            }
+            return try outcome.get()
+        }
+    }
+
+    internal func withSerialQueue<T>(_ body: () throws -> T) rethrows -> T {
+        if DispatchQueue.getSpecific(key: Self.queueSpecificKey) == ObjectIdentifier(self) {
+            return try body()
+        }
+        return try queue.sync(execute: body)
+    }
+
     public func fetchDeletedEntityTombstones(entityType: String) throws -> [UUID: FieldHLCStamp] {
-        try queue.sync {
+        try withSerialQueue {
             var map: [UUID: FieldHLCStamp] = [:]
             try queryPrepared(
                 "SELECT entity_id, physical_ms, counter, device_id FROM deleted_entities WHERE entity_type = ?;",
@@ -299,7 +431,8 @@ extension CurioDatabase {
     }
 
     public func upsertDeletedEntityTombstone(entityType: String, entityID: UUID, stamp: FieldHLCStamp) throws {
-        try queue.sync {
+        localHLC.observe(stamp)
+        try withSerialQueue {
             try inTransaction {
                 try recordDeletedEntityTombstoneLocked(entityType: entityType, entityID: entityID, explicitStamp: stamp)
             }
@@ -312,9 +445,12 @@ extension CurioDatabase {
         explicitStamp: FieldHLCStamp? = nil
     ) throws {
         let nowSec = Date().timeIntervalSince1970
-        let phys = explicitStamp?.physicalMillis ?? FieldValue.clampedInt64(nowSec * 1000.0)
-        let ctr = Int64(explicitStamp?.counter ?? 0)
-        let dev = explicitStamp?.deviceID ?? ""
+        let resolvedStamp = explicitStamp ?? nextLocalFieldHLCStampLocked(
+            minimumPhysicalMillis: FieldValue.clampedInt64(nowSec * 1000.0)
+        )
+        let phys = resolvedStamp.physicalMillis
+        let ctr = Int64(resolvedStamp.counter)
+        let dev = resolvedStamp.deviceID
         try runPrepared(
             """
             INSERT INTO deleted_entities (entity_type, entity_id, deleted_at, physical_ms, counter, device_id)
@@ -367,13 +503,32 @@ extension CurioDatabase {
     }
 
     internal func inTransaction(_ block: () throws -> Void) throws {
-        try execRaw("BEGIN IMMEDIATE TRANSACTION;")
-        do {
-            try block()
-            try execRaw("COMMIT;")
-        } catch {
-            try? execRaw("ROLLBACK;")
-            throw error
+        if transactionDepth == 0 {
+            try execRaw("BEGIN IMMEDIATE TRANSACTION;")
+            transactionDepth = 1
+            do {
+                try block()
+                transactionDepth = 0
+                try execRaw("COMMIT;")
+            } catch {
+                transactionDepth = 0
+                try? execRaw("ROLLBACK;")
+                throw error
+            }
+        } else {
+            let savepoint = "curio_sp_\(transactionDepth)"
+            try execRaw("SAVEPOINT \(savepoint);")
+            transactionDepth += 1
+            do {
+                try block()
+                transactionDepth -= 1
+                try execRaw("RELEASE SAVEPOINT \(savepoint);")
+            } catch {
+                transactionDepth -= 1
+                try? execRaw("ROLLBACK TO SAVEPOINT \(savepoint);")
+                try? execRaw("RELEASE SAVEPOINT \(savepoint);")
+                throw error
+            }
         }
     }
 
@@ -451,8 +606,21 @@ extension CurioDatabase {
                     sqlite3_bind_text(stmt, col, cStr, -1, sqliteTransient)
                 }
             case .blob(let data):
-                rc = data.withUnsafeBytes { rawBuf in
-                    sqlite3_bind_blob(stmt, col, rawBuf.baseAddress, Int32(data.count), sqliteTransient)
+                if data.isEmpty {
+                    var emptyByte: UInt8 = 0
+                    rc = withUnsafePointer(to: &emptyByte) { ptr in
+                        sqlite3_bind_blob(stmt, col, ptr, 0, sqliteTransient)
+                    }
+                } else {
+                    rc = data.withUnsafeBytes { rawBuf in
+                        if let base = rawBuf.baseAddress {
+                            return sqlite3_bind_blob(stmt, col, base, Int32(data.count), sqliteTransient)
+                        }
+                        var emptyByte: UInt8 = 0
+                        return withUnsafePointer(to: &emptyByte) { ptr in
+                            sqlite3_bind_blob(stmt, col, ptr, 0, sqliteTransient)
+                        }
+                    }
                 }
             }
             if rc != SQLITE_OK {

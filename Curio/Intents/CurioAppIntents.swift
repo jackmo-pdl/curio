@@ -29,6 +29,65 @@ internal func resolveShortcutsCoreVaultStore() throws -> (host: any CurioShortcu
     return (host, core)
 }
 
+/// Gates an `AppIntent.perform()` behind Full-App Biometric Lock (`shortcutsIsAppLocked`) when active,
+/// holding a turn-scoped Shortcuts access lease across any internal `await` points (such as `requestConfirmation`)
+/// and deterministically cleaning up ephemeral unlocks on exit.
+@MainActor
+internal struct ShortcutsScopedAccessLease {
+    private let core: CurioVaultSessionStore?
+
+    init(core: CurioVaultSessionStore?) {
+        self.core = core
+        core?.beginShortcutsScopedAccess()
+    }
+
+    func end() {
+        core?.endShortcutsScopedAccess()
+    }
+}
+
+@MainActor
+internal func resolveAuthorizedShortcutsHostStore(
+    actionName: String,
+    persistForegroundUnlock: Bool = false
+) async throws -> (any CurioShortcutsHostStore, ShortcutsScopedAccessLease) {
+    let host = try resolveShortcutsHostStore()
+    let lease = ShortcutsScopedAccessLease(core: host.shortcutsCoreVaultStore)
+    do {
+        if host.shortcutsIsAppLocked {
+            try await host.shortcutsUnlockAppForAction(
+                actionName: actionName,
+                persistForegroundUnlock: persistForegroundUnlock
+            )
+        }
+        return (host, lease)
+    } catch {
+        lease.end()
+        throw error
+    }
+}
+
+@MainActor
+internal func resolveAuthorizedShortcutsCoreVaultStore(
+    actionName: String,
+    persistForegroundUnlock: Bool = false
+) async throws -> (any CurioShortcutsHostStore, CurioVaultSessionStore, ShortcutsScopedAccessLease) {
+    let (host, core) = try resolveShortcutsCoreVaultStore()
+    let lease = ShortcutsScopedAccessLease(core: core)
+    do {
+        if host.shortcutsIsAppLocked {
+            try await host.shortcutsUnlockAppForAction(
+                actionName: actionName,
+                persistForegroundUnlock: persistForegroundUnlock
+            )
+        }
+        return (host, core, lease)
+    } catch {
+        lease.end()
+        throw error
+    }
+}
+
 @MainActor
 internal func authorizeShortcutsCollection(
     _ col: CollectionSchema,
@@ -144,12 +203,24 @@ public struct CurioCollectionEntity: AppEntity, Identifiable, Sendable {
         )
     }
 
+    fileprivate static func appLockedPlaceholder(id: UUID) -> CurioCollectionEntity {
+        let placeholder = CurioCollectionEntity(
+            id: id,
+            name: "Locked Collection",
+            documentCount: 0,
+            iconName: "lock.fill",
+            requiresBiometricsPrompt: true
+        )
+        placeholder.deepLinkURL = nil
+        return placeholder
+    }
+
     public var displayRepresentation: DisplayRepresentation {
         let countLabel = "\(documentCount) document\(documentCount == 1 ? "" : "s")"
         let subtitleText: String
         if requiresBiometricsPrompt {
             subtitleText = documentCount > 0
-                ? "\(countLabel) • Requires Biometrics"
+                ? "\(countLabel), Requires Biometrics"
                 : "Requires Biometrics"
         } else {
             subtitleText = countLabel
@@ -169,6 +240,16 @@ public struct CurioCollectionEntityQuery: EntityStringQuery {
     @MainActor
     public func entities(for identifiers: [UUID]) async throws -> [CurioCollectionEntity] {
         let store = try resolveShortcutsHostStore()
+        if store.shortcutsIsAppLocked {
+            return identifiers.compactMap { id in
+                guard let col = store.shortcutsCollection(id: id),
+                      col.effectiveShortcutsPolicy != .disabled,
+                      !(col.containerKind == .webClips && CurioPrivacyPolicy.shared.isOfflineModeEnabled) else {
+                    return nil
+                }
+                return CurioCollectionEntity.appLockedPlaceholder(id: col.id)
+            }
+        }
         let eligibleByID = Dictionary(
             uniqueKeysWithValues: store.shortcutsEligibleCollections().map { ($0.id, $0) }
         )
@@ -181,6 +262,7 @@ public struct CurioCollectionEntityQuery: EntityStringQuery {
     @MainActor
     public func entities(matching string: String) async throws -> [CurioCollectionEntity] {
         let store = try resolveShortcutsHostStore()
+        guard !store.shortcutsIsAppLocked else { return [] }
         let eligible = store.shortcutsEligibleCollections()
         let rawQuery = string.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !rawQuery.isEmpty else {
@@ -220,6 +302,7 @@ public struct CurioCollectionEntityQuery: EntityStringQuery {
     @MainActor
     public func suggestedEntities() async throws -> [CurioCollectionEntity] {
         let store = try resolveShortcutsHostStore()
+        guard !store.shortcutsIsAppLocked else { return [] }
         return store.shortcutsEligibleCollections().map {
             CurioCollectionEntity.from(collection: $0, in: store)
         }
@@ -319,7 +402,7 @@ public struct CurioDocumentEntity: AppEntity, Identifiable, Sendable {
         for document: DocumentRecord,
         in collection: CollectionSchema
     ) -> CurioDocumentEntity {
-        CurioDocumentEntity(
+        let entity = CurioDocumentEntity(
             id: document.id,
             title: "Locked Document",
             shortID: document.shortID,
@@ -328,6 +411,22 @@ public struct CurioDocumentEntity: AppEntity, Identifiable, Sendable {
             summaryText: "",
             fieldsJSON: "{}"
         )
+        entity.deepLinkURL = nil
+        return entity
+    }
+
+    fileprivate static func appLockedPlaceholder(id: UUID) -> CurioDocumentEntity {
+        let entity = CurioDocumentEntity(
+            id: id,
+            title: "Locked Document",
+            shortID: "",
+            collectionName: "Locked Collection",
+            isPinned: false,
+            summaryText: "",
+            fieldsJSON: "{}"
+        )
+        entity.deepLinkURL = nil
+        return entity
     }
 
     public var displayRepresentation: DisplayRepresentation {
@@ -345,6 +444,18 @@ public struct CurioDocumentEntityQuery: EntityStringQuery {
     @MainActor
     public func entities(for identifiers: [UUID]) async throws -> [CurioDocumentEntity] {
         let store = try resolveShortcutsHostStore()
+        if store.shortcutsIsAppLocked {
+            let core = store.shortcutsCoreVaultStore
+            return identifiers.compactMap { id in
+                guard let doc = core?.documentsByID[id],
+                      let col = store.shortcutsCollection(id: doc.collectionID),
+                      col.effectiveShortcutsPolicy != .disabled,
+                      !(col.containerKind == .webClips && CurioPrivacyPolicy.shared.isOfflineModeEnabled) else {
+                    return nil
+                }
+                return CurioDocumentEntity.appLockedPlaceholder(id: doc.id)
+            }
+        }
         let eligibleByID = Dictionary(
             uniqueKeysWithValues: store.shortcutsEligibleCollections().map { ($0.id, $0) }
         )
@@ -371,6 +482,7 @@ public struct CurioDocumentEntityQuery: EntityStringQuery {
     @MainActor
     public func entities(matching string: String) async throws -> [CurioDocumentEntity] {
         let store = try resolveShortcutsHostStore()
+        guard !store.shortcutsIsAppLocked else { return [] }
         let eligible = store.shortcutsEligibleCollections()
         let rawQuery = string.trimmingCharacters(in: .whitespacesAndNewlines)
 
@@ -434,6 +546,7 @@ public struct CurioDocumentEntityQuery: EntityStringQuery {
     @MainActor
     public func suggestedEntities() async throws -> [CurioDocumentEntity] {
         let store = try resolveShortcutsHostStore()
+        guard !store.shortcutsIsAppLocked else { return [] }
         var suggestions: [CurioDocumentEntity] = []
         for col in store.shortcutsEligibleCollections()
         where col.effectiveShortcutsPolicy == .allowed && store.shortcutsIsCollectionUnlocked(col) {
@@ -621,7 +734,8 @@ public struct CurioAddDocumentIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<CurioDocumentEntity> & ProvidesDialog {
-        let store = try resolveShortcutsHostStore()
+        let (store, lease) = try await resolveAuthorizedShortcutsHostStore(actionName: "Add Document")
+        defer { lease.end() }
         guard let col = store.shortcutsCollection(id: collection.id) else {
             throw CurioSecurityError.vaultLocked
         }
@@ -678,13 +792,12 @@ public struct CurioAutoFillCatalogIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<CurioDocumentEntity> & ProvidesDialog {
-        let store = try resolveShortcutsHostStore()
+        let (store, lease) = try await resolveAuthorizedShortcutsHostStore(actionName: "Auto-Fill from Catalog")
+        defer { lease.end() }
         guard let col = store.shortcutsCollection(id: collection.id) else {
             throw CurioSecurityError.vaultLocked
         }
         try await authorizeShortcutsCollection(col, in: store, actionName: "Auto-Fill from Catalog")
-        store.shortcutsCoreVaultStore?.beginShortcutsScopedAccess()
-        defer { store.shortcutsCoreVaultStore?.endShortcutsScopedAccess() }
 
         let created = try await store.shortcutsAutoFillDocument(
             in: col.id,
@@ -744,7 +857,8 @@ public struct CurioFindDocumentsIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<[CurioDocumentEntity]> {
-        let store = try resolveShortcutsHostStore()
+        let (store, lease) = try await resolveAuthorizedShortcutsHostStore(actionName: "Find Documents")
+        defer { lease.end() }
         let targetCollections: [CollectionSchema]
 
         if let targetColEntity = collection {
@@ -845,14 +959,15 @@ public struct CurioGetDocumentValueIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<String> {
-        let store = try resolveShortcutsHostStore()
+        let trimmedField = fieldName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let actionLabel = trimmedField.isEmpty ? "Get Document JSON" : "Get Document Field (\(trimmedField))"
+        let (store, lease) = try await resolveAuthorizedShortcutsHostStore(actionName: actionLabel)
+        defer { lease.end() }
         guard let doc = store.shortcutsDocument(id: document.id),
               let col = store.shortcutsCollection(id: doc.collectionID) else {
             throw CurioSecurityError.vaultLocked
         }
 
-        let trimmedField = fieldName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let actionLabel = trimmedField.isEmpty ? "Get Document JSON" : "Get Document Field (\(trimmedField))"
         try await authorizeShortcutsCollection(col, in: store, actionName: actionLabel)
         let hydratedDoc = store.shortcutsCoreVaultStore?.documentsByID[doc.id] ?? store.shortcutsDocument(id: doc.id) ?? doc
 
@@ -863,8 +978,8 @@ public struct CurioGetDocumentValueIntent: AppIntent {
         let useBlind = CurioPrivacyPolicy.shared.useBlindShortcutAliases
         let colLabel = col.shortcutsDisplayTitle(useBlindAlias: useBlind)
         let targetAuditPrefix = useBlind
-            ? "\(colLabel) • DOC-\(hydratedDoc.shortID)"
-            : "\(colLabel) • \(hydratedDoc.primaryTitle(fields: safeFields))"
+            ? "\(colLabel) — DOC-\(hydratedDoc.shortID)"
+            : "\(colLabel) — \(hydratedDoc.primaryTitle(fields: safeFields))"
         let scopedCtx = store.shortcutsCoreVaultStore?.shortcutsScopedFormulaContext(
             authorizedCollectionIDs: [col.id]
         ) ?? store.shortcutsFormulaContext()
@@ -959,7 +1074,8 @@ public struct CurioUpdateDocumentIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<CurioDocumentEntity> & ProvidesDialog {
-        let store = try resolveShortcutsHostStore()
+        let (store, lease) = try await resolveAuthorizedShortcutsHostStore(actionName: "Update Document")
+        defer { lease.end() }
         guard let existing = store.shortcutsDocument(id: document.id),
               let col = store.shortcutsCollection(id: existing.collectionID) else {
             throw CurioSecurityError.vaultLocked
@@ -1027,11 +1143,13 @@ public struct CurioCalculateSummaryIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
-        let store = try resolveShortcutsHostStore()
+        let actionLabel = "Calculate Summary (\(metric.rawValue))"
+        let (store, lease) = try await resolveAuthorizedShortcutsHostStore(actionName: actionLabel)
+        defer { lease.end() }
         guard let col = store.shortcutsCollection(id: collection.id) else {
             throw CurioSecurityError.vaultLocked
         }
-        try await authorizeShortcutsCollection(col, in: store, actionName: "Calculate Summary (\(metric.rawValue))")
+        try await authorizeShortcutsCollection(col, in: store, actionName: actionLabel)
 
         let docs = store.shortcutsDocuments(in: col.id)
         let allFields = store.shortcutsFields(for: col.id)
@@ -1070,7 +1188,7 @@ public struct CurioCalculateSummaryIntent: AppIntent {
                     }
                 }
             }
-            let summaryLine = "\(colLabel) — " + parts.joined(separator: " • ")
+            let summaryLine = "\(colLabel) — " + parts.joined(separator: ", ")
             return .result(value: summaryLine, dialog: "\(summaryLine)")
         }
 
@@ -1188,7 +1306,8 @@ public struct CurioSyncSpreadsheetIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
-        let store = try resolveShortcutsHostStore()
+        let (store, lease) = try await resolveAuthorizedShortcutsHostStore(actionName: "Sync Spreadsheet")
+        defer { lease.end() }
         guard let col = store.shortcutsCollection(id: collection.id) else {
             throw CurioSecurityError.vaultLocked
         }
@@ -1247,14 +1366,16 @@ public struct CurioExportSpreadsheetIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> {
-        let store = try resolveShortcutsHostStore()
+        let actionLabel = "Export Spreadsheet (\(format.coreFormat.displayName))"
+        let (store, lease) = try await resolveAuthorizedShortcutsHostStore(actionName: actionLabel)
+        defer { lease.end() }
         guard let col = store.shortcutsCollection(id: collection.id) else {
             throw CurioSecurityError.vaultLocked
         }
         try await authorizeShortcutsCollection(
             col,
             in: store,
-            actionName: "Export Spreadsheet (\(format.coreFormat.displayName))"
+            actionName: actionLabel
         )
 
         let exported = try store.shortcutsExportSpreadsheet(
@@ -1298,7 +1419,8 @@ public struct CurioCreateCollectionIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<CurioCollectionEntity> & ProvidesDialog {
-        let store = try resolveShortcutsHostStore()
+        let (store, lease) = try await resolveAuthorizedShortcutsHostStore(actionName: "Create Collection")
+        defer { lease.end() }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let resolvedName = trimmed.isEmpty ? "New Collection" : trimmed
 
@@ -1354,14 +1476,19 @@ public struct CurioOpenCollectionIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult {
-        let store = try resolveShortcutsHostStore()
+        let actionLabel = openCharts ? "Open Collection Charts" : "Open Collection"
+        let (store, lease) = try await resolveAuthorizedShortcutsHostStore(
+            actionName: actionLabel,
+            persistForegroundUnlock: true
+        )
+        defer { lease.end() }
         guard let col = store.shortcutsCollection(id: collection.id) else {
             throw CurioSecurityError.vaultLocked
         }
         try await authorizeShortcutsCollection(
             col,
             in: store,
-            actionName: openCharts ? "Open Collection Charts" : "Open Collection"
+            actionName: actionLabel
         )
         if openCharts {
             store.shortcutsOpenCollection(id: col.id, openCharts: true)
@@ -1401,7 +1528,11 @@ public struct CurioOpenDocumentIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult {
-        let store = try resolveShortcutsHostStore()
+        let (store, lease) = try await resolveAuthorizedShortcutsHostStore(
+            actionName: "Open Document",
+            persistForegroundUnlock: true
+        )
+        defer { lease.end() }
         guard let doc = store.shortcutsDocument(id: document.id),
               let col = store.shortcutsCollection(id: doc.collectionID) else {
             throw CurioSecurityError.vaultLocked
@@ -1446,14 +1577,13 @@ public struct CurioDeleteDocumentIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ProvidesDialog {
-        let store = try resolveShortcutsHostStore()
+        let (store, lease) = try await resolveAuthorizedShortcutsHostStore(actionName: "Delete Document")
+        defer { lease.end() }
         guard let doc = store.shortcutsDocument(id: document.id),
               let col = store.shortcutsCollection(id: doc.collectionID) else {
             throw CurioSecurityError.vaultLocked
         }
         try await authorizeShortcutsCollection(col, in: store, actionName: "Delete Document")
-        store.shortcutsCoreVaultStore?.beginShortcutsScopedAccess()
-        defer { store.shortcutsCoreVaultStore?.endShortcutsScopedAccess() }
 
         let hydratedDoc = store.shortcutsCoreVaultStore?.documentsByID[doc.id] ?? store.shortcutsDocument(id: doc.id) ?? doc
         let safeFields = store.shortcutsFields(for: col.id).filter {

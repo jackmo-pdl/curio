@@ -5,8 +5,9 @@ import Foundation
 @MainActor
 extension CurioVaultSessionStore {
     public func buildWidgetSnapshot(
-        useBlindAliases: Bool = CurioPrivacyPolicy.shared.useBlindShortcutAliases,
-        isOfflineModeEnabled: Bool = CurioPrivacyPolicy.shared.isOfflineModeEnabled,
+        useBlindAliases: Bool? = nil,
+        isOfflineModeEnabled: Bool? = nil,
+        isAppLockEnabled: Bool? = nil,
         urlScheme: String = CurioRuntimeProfile.primaryURLScheme,
         now: Date = Date()
     ) -> CurioWidgetSnapshot {
@@ -18,8 +19,10 @@ extension CurioVaultSessionStore {
             formulaContext: formulaContext,
             unlockedCollectionIDs: unlockedCollectionIDs,
             mediaVault: mediaVault,
-            useBlindAliases: useBlindAliases,
-            isOfflineModeEnabled: isOfflineModeEnabled,
+            isAppLocked: isAppLocked,
+            isAppLockEnabled: isAppLockEnabled ?? privacyPolicy.effectiveIsAppLockEnabled,
+            useBlindAliases: useBlindAliases ?? privacyPolicy.useBlindShortcutAliases,
+            isOfflineModeEnabled: isOfflineModeEnabled ?? privacyPolicy.isOfflineModeEnabled,
             urlScheme: urlScheme,
             now: now
         )
@@ -46,6 +49,16 @@ extension CurioVaultSessionStore {
         }
         guard policy.allowExternalURLScheme else {
             let msg = CurioSecurityError.externalAccessDisabled("curio:// URL Scheme").localizedDescription
+            hostDelegate?.vaultSessionDidEncounterError(msg)
+            return .blocked(msg)
+        }
+        guard !shortcutsIsAppLocked else {
+            let msg = "Curio is locked. Unlock Curio with biometrics before opening curio:// links."
+            policy.recordShortcutsActivity(
+                actionName: "curio://\((url.host ?? "link").lowercased())",
+                targetLabel: "Curio App Lock",
+                status: "Blocked (App Locked)"
+            )
             hostDelegate?.vaultSessionDidEncounterError(msg)
             return .blocked(msg)
         }

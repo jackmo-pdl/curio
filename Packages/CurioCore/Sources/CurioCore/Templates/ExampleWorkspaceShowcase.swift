@@ -821,7 +821,7 @@ public enum CurioExampleShowcase {
             values: [
                 oTitle.id: .text("In Rainbows (45 RPM Deluxe Discbox)"),
                 oArt.id: mediaInRainbows.map(FieldValue.media) ?? .empty,
-                oMaker.id: .text("Radiohead · Stanley Donwood"),
+                oMaker.id: .text("Radiohead & Stanley Donwood"),
                 oColor.id: .color("#E05A47"),
                 oTags.id: .multiSelect(["First Pressing", "180g Audiophile", "Original Packaging"]),
                 oDims.id: .group([.decimal(12.6), .decimal(12.6), .decimal(0.9)]),
@@ -874,7 +874,7 @@ public enum CurioExampleShowcase {
             values: [
                 oTitle.id: .text("Akari 1A Light Sculpture"),
                 oArt.id: mediaAkari.map(FieldValue.media) ?? .empty,
-                oMaker.id: .text("Isamu Noguchi · Ozeki & Co."),
+                oMaker.id: .text("Isamu Noguchi — Ozeki & Co."),
                 oColor.id: .color("#F59E0B"),
                 oTags.id: .multiSelect(["Museum Permanent Collection", "Original Packaging"]),
                 oDims.id: .group([.decimal(10.2), .decimal(10.2), .decimal(16.9)]),

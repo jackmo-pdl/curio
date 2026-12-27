@@ -66,7 +66,8 @@ public struct MobileDocumentDetailView: View {
                 if !accessible {
                     VStack(spacing: 16) {
                         Image(systemName: "lock.shield.fill")
-                            .font(.system(size: 48))
+                            .font(.largeTitle)
+                            .imageScale(.large)
                             .foregroundStyle(Color.blue)
                             .curioLockSymbolEffects(failedAttemptCount: store.passphraseFailureRevision)
                         Text("\(col.name) Is Protected")
@@ -235,6 +236,13 @@ public struct MobileDocumentDetailView: View {
                 revealedSecrets = [:]
                 revealedGroupSecrets = [:]
             }
+            .onChange(of: store.isAppLocked) { _, locked in
+                if locked {
+                    revealedSecrets = [:]
+                    revealedGroupSecrets = [:]
+                    isEditingInline = false
+                }
+            }
             .onChange(of: store.unlockedCollectionIDs) { _, _ in
                 if !store.isCollectionAccessible(col) {
                     revealedSecrets = [:]
@@ -334,7 +342,7 @@ public struct MobileDocumentDetailView: View {
                                     isEditingInline = true
                                     store.inlineEditingDocumentID = doc.id
                                 } label: {
-                                    Label("Edit Document", systemImage: "slider.horizontal.3")
+                                    Label("Edit Document", systemImage: "pencil")
                                 }
                             }
 
@@ -345,14 +353,14 @@ public struct MobileDocumentDetailView: View {
                                     showNewDocSheet = true
                                 }
                             } label: {
-                                Label(isNote ? "New Note" : "New Document", systemImage: "square.and.pencil")
+                                Label(isNote ? "New Note" : "New Document", systemImage: isNote ? "square.and.pencil" : "doc.badge.plus")
                             }
 
                             if !isNote {
                                 Button {
                                     showFieldsSheet = true
                                 } label: {
-                                    Label("Fields", systemImage: "list.bullet")
+                                    Label("Fields", systemImage: "slider.horizontal.3")
                                 }
                             }
 
@@ -655,9 +663,16 @@ public struct MobileDocumentDetailView: View {
         }()
 
         if !plainValue.isEmpty {
+            let rawBarcodePayload = doc.values[field.id]?.stringValue ?? plainValue
+            let isSensitiveBarcode = field.kind == .barcode
+                && CurioBarcodeClipboardHelper.containsSensitiveBarcodeCredentials(rawBarcodePayload)
+
             Button {
                 if field.kind == .secret {
                     store.copySensitiveSecret(plainValue)
+                } else if field.kind == .barcode {
+                    CurioBarcodeClipboardHelper.copyText(rawBarcodePayload, forceSensitive: isSensitiveBarcode)
+                    store.showToast(isSensitiveBarcode ? "Copied (local only — clears in 45s)" : "Copied \(field.name)")
                 } else {
                     UIPasteboard.general.string = plainValue
                     store.showToast("Copied \(field.name)")
@@ -667,9 +682,13 @@ public struct MobileDocumentDetailView: View {
             }
 
             Button {
-                let pair = "\(field.name): \(plainValue)"
+                let valueToCopy = field.kind == .barcode ? rawBarcodePayload : plainValue
+                let pair = "\(field.name): \(valueToCopy)"
                 if field.kind == .secret {
                     store.copySensitiveSecret(pair)
+                } else if field.kind == .barcode {
+                    CurioBarcodeClipboardHelper.copyText(pair, forceSensitive: isSensitiveBarcode)
+                    store.showToast(isSensitiveBarcode ? "Copied (local only — clears in 45s)" : "Copied field & value")
                 } else {
                     UIPasteboard.general.string = pair
                     store.showToast("Copied field & value")
@@ -1172,6 +1191,10 @@ public struct MobileDocumentDetailView: View {
                 .buttonStyle(.plain)
                 .hoverEffect(.highlight)
                 .disabled(!store.isCollectionAccessible(col))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(field.name)
+                .accessibilityValue(checked ? "Checked" : "Unchecked")
+                .accessibilityAddTraits(.isButton)
 
             case .multiSelect:
                 let selected: [String] = {
@@ -1253,6 +1276,9 @@ public struct MobileDocumentDetailView: View {
                             .font(.system(.subheadline, design: .monospaced).weight(.medium))
                             .foregroundStyle(.primary)
                     }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(field.name)
+                    .accessibilityValue(Color.curioAccessibleColorDescription(hex: str))
                 }
 
             case .url:
@@ -1331,7 +1357,7 @@ public struct MobileDocumentDetailView: View {
                         symbology: field.configuration.barcodeSymbology,
                         displaySize: field.configuration.barcodeDisplaySize,
                         onOpenInStudio: {
-                            store.openBarcodeGeneratorForDocumentField(doc: doc, field: field, initialCodeOverride: rawCode)
+                            store.openBarcodeStudioFromDocumentField(doc: doc, field: field, payload: rawCode)
                         }
                     )
                     .padding(.top, 2)
@@ -1643,6 +1669,17 @@ public struct MobileDocumentDetailView: View {
                 .buttonStyle(.borderless)
                 .disabled(!store.isCollectionAccessible(col))
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(field.name)
+            .accessibilityValue(checked ? "Checked" : "Unchecked")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction {
+                guard store.isCollectionAccessible(col) else { return }
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                withAnimation(CurioSymbolMicroMotion.quickSpring) {
+                    store.updateDocumentField(doc.id, fieldID: field.id, value: .boolean(!checked))
+                }
+            }
             .contextMenu {
                 fieldRowContextMenu(field: field, doc: doc)
             }
@@ -1803,6 +1840,9 @@ public struct MobileDocumentDetailView: View {
                     Text("—").foregroundStyle(.tertiary)
                 }
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(field.name)
+            .accessibilityValue(str.isEmpty ? "Empty" : Color.curioAccessibleColorDescription(hex: str))
             .contextMenu {
                 fieldRowContextMenu(field: field, doc: doc)
             }
@@ -1863,7 +1903,7 @@ public struct MobileDocumentDetailView: View {
                         symbology: field.configuration.barcodeSymbology,
                         displaySize: field.configuration.barcodeDisplaySize,
                         onOpenInStudio: {
-                            store.openBarcodeGeneratorForDocumentField(doc: doc, field: field, initialCodeOverride: rawCode)
+                            store.openBarcodeStudioFromDocumentField(doc: doc, field: field, payload: rawCode)
                         }
                     )
                 }
@@ -2076,6 +2116,9 @@ public struct MobileDocumentDetailView: View {
                                             .foregroundStyle(i <= stars ? Color.yellow : Color.secondary)
                                     }
                                 }
+                                .accessibilityElement(children: .ignore)
+                                .accessibilityLabel(itemField.name)
+                                .accessibilityValue("\(stars) of 5 stars")
 
                             case .color:
                                 let hex = item.stringValue
@@ -2087,6 +2130,9 @@ public struct MobileDocumentDetailView: View {
                                         .font(.system(.footnote, design: .monospaced))
                                         .foregroundStyle(.secondary)
                                 }
+                                .accessibilityElement(children: .ignore)
+                                .accessibilityLabel(itemField.name)
+                                .accessibilityValue(Color.curioAccessibleColorDescription(hex: hex))
 
                             case .codeBlock:
                                 CurioCodeBlockCardView(
@@ -2243,7 +2289,7 @@ private struct MobileDocumentDetailToolbarModifier<MenuItems: View>: ViewModifie
                         ToolbarItemGroup(placement: .topBarTrailing) {
                             if showsNewDocumentButton {
                                 Button(action: onNewDocument) {
-                                    CurioAppleToolbarIcon("square.and.pencil")
+                                    CurioAppleToolbarIcon("doc.badge.plus")
                                 }
                                 .keyboardShortcut("n", modifiers: [.command])
                                 .accessibilityLabel("New Document")
@@ -2251,7 +2297,7 @@ private struct MobileDocumentDetailToolbarModifier<MenuItems: View>: ViewModifie
 
                             if showsInlineEditButton {
                                 Button(action: onStartInlineEdit) {
-                                    CurioAppleToolbarIcon("slider.horizontal.3")
+                                    CurioAppleToolbarIcon("pencil")
                                 }
                                 .keyboardShortcut("e", modifiers: [.command])
                                 .accessibilityLabel("Edit Document")
@@ -2271,7 +2317,7 @@ private struct MobileDocumentDetailToolbarModifier<MenuItems: View>: ViewModifie
                         if isAccessible {
                             if showsNewDocumentButton {
                                 Button(action: onNewDocument) {
-                                    CurioAppleToolbarIcon("square.and.pencil")
+                                    CurioAppleToolbarIcon("doc.badge.plus")
                                 }
                                 .keyboardShortcut("n", modifiers: [.command])
                                 .accessibilityLabel("New Document")
@@ -2279,7 +2325,7 @@ private struct MobileDocumentDetailToolbarModifier<MenuItems: View>: ViewModifie
 
                             if showsInlineEditButton {
                                 Button(action: onStartInlineEdit) {
-                                    CurioAppleToolbarIcon("slider.horizontal.3")
+                                    CurioAppleToolbarIcon("pencil")
                                 }
                                 .keyboardShortcut("e", modifiers: [.command])
                                 .accessibilityLabel("Edit Document")
@@ -2330,7 +2376,7 @@ private struct MobileDocumentDetailToolbarModifier<MenuItems: View>: ViewModifie
                     if showsNewDocumentButton {
                         ToolbarItem(placement: .topBarTrailing) {
                             Button(action: onNewDocument) {
-                                CurioAppleToolbarIcon("square.and.pencil")
+                                CurioAppleToolbarIcon("doc.badge.plus")
                             }
                             .keyboardShortcut("n", modifiers: [.command])
                             .accessibilityLabel("New Document")
@@ -2342,7 +2388,7 @@ private struct MobileDocumentDetailToolbarModifier<MenuItems: View>: ViewModifie
                     ToolbarItemGroup(placement: .topBarTrailing) {
                         if showsInlineEditButton {
                             Button(action: onStartInlineEdit) {
-                                CurioAppleToolbarIcon("slider.horizontal.3")
+                                CurioAppleToolbarIcon("pencil")
                             }
                             .keyboardShortcut("e", modifiers: [.command])
                             .accessibilityLabel("Edit Document")
@@ -2383,13 +2429,13 @@ private struct MobileDocumentDetailToolbarModifier<MenuItems: View>: ViewModifie
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     if isAccessible {
                         Button(action: onNewDocument) {
-                            CurioAppleToolbarIcon("square.and.pencil")
+                            CurioAppleToolbarIcon(isNoteContainer ? "square.and.pencil" : "doc.badge.plus")
                         }
                         .accessibilityLabel(isNoteContainer ? "New Note" : "New Document")
 
                         if showsInlineEditButton {
                             Button(action: onStartInlineEdit) {
-                                CurioAppleToolbarIcon("slider.horizontal.3")
+                                CurioAppleToolbarIcon("pencil")
                             }
                             .accessibilityLabel("Edit Document")
                         }

@@ -2,6 +2,7 @@
 import AppKit
 import CurioCore
 import SwiftUI
+import TipKit
 import UniformTypeIdentifiers
 import Vision
 
@@ -293,6 +294,9 @@ public struct MacBarcodeStudioSheet: View {
                     ? store.activeCollection?.id
                     : store.rootCollections.first?.id
             }
+            if !store.isOnboardingTutorialActive {
+                CurioTipKitCoordinator.markBarcodeStudioUsed()
+            }
         }
         .fileImporter(
             isPresented: $showImageImporter,
@@ -318,8 +322,8 @@ public struct MacBarcodeStudioSheet: View {
         .curioMacTutorialModalGuide(
             store: store,
             step: .generateBarcode,
-            title: "Printable Shoebox Barcode",
-            instruction: "Click the glowing Use Barcode button below."
+            title: store.tourCoordinator.activeInterestBlueprint.barcodeModalTitle,
+            instruction: "Click Use Barcode below."
         )
     }
 
@@ -566,6 +570,8 @@ public struct MacBarcodeStudioSheet: View {
                             Image(systemName: "xmark.circle.fill")
                                 .font(.system(size: 13))
                                 .foregroundStyle(.tertiary)
+                                .frame(width: 24, height: 24)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Clear code")
@@ -961,7 +967,7 @@ public struct MacBarcodeStudioSheet: View {
                     TextField(
                         "",
                         text: $generatorTitle,
-                        prompt: Text("Optional name (e.g. Studio Wi-Fi, Shelf Tag)…").foregroundStyle(.secondary.opacity(0.55))
+                        prompt: Text("Name (e.g. Studio Wi-Fi, Shelf Tag)…").foregroundStyle(.secondary.opacity(0.55))
                     )
                     .textFieldStyle(.plain)
                     .font(.system(size: 13.5))
@@ -1181,9 +1187,12 @@ public struct MacBarcodeStudioSheet: View {
                             Image(systemName: "xmark.circle.fill")
                                 .font(.system(size: 12.5))
                                 .foregroundStyle(.tertiary)
+                                .frame(width: 24, height: 24)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .help("Clear barcode content")
+                        .accessibilityLabel("Clear barcode content")
                     }
                 }
 
@@ -1231,6 +1240,7 @@ public struct MacBarcodeStudioSheet: View {
                 TextField("", text: $wifiSSID, prompt: Text("Wi-Fi Network Name (SSID)").foregroundStyle(.secondary.opacity(0.55)))
                     .textFieldStyle(.plain)
                     .font(.system(size: 13.5))
+                    .accessibilityLabel("Wi-Fi Network Name")
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
                     .background(
@@ -1248,9 +1258,11 @@ public struct MacBarcodeStudioSheet: View {
                 HStack(spacing: 8) {
                     Group {
                         if isWiFiPasswordRevealed {
-                            TextField("", text: $wifiPassword, prompt: Text("Password (optional)").foregroundStyle(.secondary.opacity(0.55)))
+                            TextField("", text: $wifiPassword, prompt: Text("Password").foregroundStyle(.secondary.opacity(0.55)))
+                                .accessibilityLabel("Wi-Fi Password")
                         } else {
-                            SecureField("", text: $wifiPassword, prompt: Text("Password (optional)").foregroundStyle(.secondary.opacity(0.55)))
+                            SecureField("", text: $wifiPassword, prompt: Text("Password").foregroundStyle(.secondary.opacity(0.55)))
+                                .accessibilityLabel("Wi-Fi Password")
                         }
                     }
                     .textFieldStyle(.plain)
@@ -1271,8 +1283,11 @@ public struct MacBarcodeStudioSheet: View {
                             .font(.system(size: 12.5))
                             .foregroundStyle(.secondary)
                             .curioEyeRevealTransition()
+                            .frame(width: 24, height: 24)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(isWiFiPasswordRevealed ? "Hide Wi-Fi password" : "Show Wi-Fi password")
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
@@ -1287,6 +1302,7 @@ public struct MacBarcodeStudioSheet: View {
                 TextField("", text: $skuPrefix, prompt: Text("Prefix (ITEM)").foregroundStyle(.secondary.opacity(0.55)))
                     .textFieldStyle(.plain)
                     .font(.system(size: 13.5, design: .monospaced))
+                    .accessibilityLabel("SKU Prefix")
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
                     .background(
@@ -1479,7 +1495,7 @@ public struct MacBarcodeStudioSheet: View {
                     CurioSectionHeader("Save to Collection")
                     CurioFormCard {
                         CurioFormControlRow("Collection") {
-                            Picker("", selection: $selectedTargetCollectionID) {
+                            Picker("Collection", selection: $selectedTargetCollectionID) {
                                 ForEach(targetCols) { col in
                                     Text(col.name).tag(Optional(col.id))
                                 }
@@ -1752,6 +1768,14 @@ public struct MacBarcodeStudioSheet: View {
         withAnimation(.snappy(duration: 0.20, extraBounce: 0)) {
             toastBannerText = message
         }
+        NSAccessibility.post(
+            element: NSApp as Any,
+            notification: .announcementRequested,
+            userInfo: [
+                .announcement: message,
+                .priority: NSAccessibilityPriorityLevel.high.rawValue
+            ]
+        )
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 1_900_000_000)
             if toastBannerText == message {
@@ -1785,6 +1809,7 @@ public struct MacBarcodeStudioSheet: View {
         capturedImage: NSImage? = nil,
         fromLiveCamera: Bool = false
     ) {
+        let statusAnnouncement = "Scanned \(CurioBarcodeFriendlyCopy.shortTitle(for: symbology)): \(payload)"
         withAnimation(.spring(duration: 0.36, bounce: 0.0)) {
             scanInputText = payload
             scannedSymbology = symbology
@@ -1797,9 +1822,17 @@ public struct MacBarcodeStudioSheet: View {
             isLiveCameraActive = false
             didSaveCurrentScanToStudio = false
             activeSavedScanID = nil
-            scanStatusText = "Scanned \(CurioBarcodeFriendlyCopy.shortTitle(for: symbology)): \(payload)"
+            scanStatusText = statusAnnouncement
         }
         NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        NSAccessibility.post(
+            element: NSApp as Any,
+            notification: .announcementRequested,
+            userInfo: [
+                .announcement: statusAnnouncement,
+                .priority: NSAccessibilityPriorityLevel.high.rawValue
+            ]
+        )
     }
 
     private func decodeImageData(_ data: Data, sourceLabel: String) {
@@ -2106,7 +2139,7 @@ public struct MacNotebookEditorSheet: View {
                 CurioFormCard {
                     CurioFormLabeledTextFieldRow("Name", text: $name, prompt: "Field Notes, Research…", isRequired: true)
                     CurioFormDivider()
-                    CurioFormLabeledTextFieldRow("Subtitle", text: $subtitle, prompt: "Optional description")
+                    CurioFormLabeledTextFieldRow("Subtitle", text: $subtitle, prompt: "Description")
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
@@ -2180,7 +2213,7 @@ public struct MacNotebookEditorSheet: View {
                 .keyboardShortcut(.cancelAction)
 
                 Text(existingNotebook == nil ? "New Notebook" : "Edit Notebook")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(CurioTypography.sheetTitle)
 
                 Spacer()
 
@@ -2191,10 +2224,10 @@ public struct MacNotebookEditorSheet: View {
                 .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .keyboardShortcut(.defaultAction)
             }
-            .padding(.horizontal, 20)
-            .frame(height: 52)
+            .padding(.horizontal, CurioSpacing.lg)
+            .frame(height: CurioSpacing.sheetHeaderHeight)
         }
-        .frame(width: 456, height: 420)
+        .curioFlexibleSheetFrame(idealWidth: 456, idealHeight: 420)
     }
 
     private func commitNotebook() {

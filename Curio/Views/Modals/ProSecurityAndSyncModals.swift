@@ -27,7 +27,7 @@ public struct CurioProPaywallSheet: View {
 
     public var body: some View {
         paywallMainBody
-            .frame(width: 468, height: 496)
+            .curioFlexibleSheetFrame(idealWidth: 468, idealHeight: 496)
             .task {
                 if proStore.lifetimeProduct == nil {
                     await proStore.refreshStoreKitState()
@@ -291,9 +291,8 @@ public struct CurioProPaywallSheet: View {
     }
 
     private var legalFooter: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 20) {
             Link("Privacy Policy", destination: URL(string: "https://curiodb.app/privacy.html")!)
-            Text("·")
             Link("Terms of Use", destination: URL(string: "https://curiodb.app/terms.html")!)
         }
         .font(.system(size: 11.5))
@@ -563,6 +562,8 @@ struct VaultDecryptionKeySheet: View {
     @State private var newPassphrase: String = ""
     @State private var confirmPassphrase: String = ""
     @State private var recoveryKeyInput: String = ""
+    @State private var pendingDestructiveImportKey: String?
+    @State private var showDestructiveImportAlert: Bool = false
     @State private var statusMessage: String?
     @State private var isError: Bool = false
 
@@ -728,15 +729,11 @@ struct VaultDecryptionKeySheet: View {
                                 .font(.system(size: 13))
 
                                 Button("Import") {
-                                    do {
-                                        let canonical = try store.vaultKeyManager.importRecoveryKey(recoveryKeyInput)
-                                        CurioPrivacyPolicy.shared.hasAcknowledgedDecryptionKeyBackup = true
-                                        recoveryKeyInput = ""
-                                        revealedRecoveryKey = canonical
-                                        try? store.reloadFromDatabase()
-                                        setFeedback("Imported 28-character Decryption Key.", error: false)
-                                    } catch {
-                                        setFeedback(error.localizedDescription, error: true)
+                                    Task {
+                                        await performAuthenticatedRecoveryKeyImport(
+                                            candidateKey: recoveryKeyInput,
+                                            allowDestructiveReset: false
+                                        )
                                     }
                                 }
                                 .curioPillButton()
@@ -781,12 +778,98 @@ struct VaultDecryptionKeySheet: View {
                     )
                 }
                 Text("Decryption Key & Passphrase")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(CurioTypography.sheetTitle)
             }
-            .padding(.horizontal, 20)
-            .frame(height: 52)
+            .padding(.horizontal, CurioSpacing.lg)
+            .frame(height: CurioSpacing.sheetHeaderHeight)
         }
-        .frame(width: 468, height: 488)
+        .curioFlexibleSheetFrame(idealWidth: 468, idealHeight: 488)
+        .onDisappear {
+            scrubSensitiveKeyState()
+        }
+        .onChange(of: store.isAppLocked) { _, locked in
+            if locked {
+                scrubSensitiveKeyState()
+            }
+        }
+        .onChange(of: store.isApplicationActive) { _, active in
+            if !active {
+                scrubSensitiveKeyState()
+            }
+        }
+        .onChange(of: store.isAppLocked) { _, locked in
+            if locked {
+                scrubSensitiveKeyState()
+            }
+        }
+        .onChange(of: store.privacyRefreshRevision) { _, _ in
+            if !store.vaultKeyManager.isVaultKeyAvailable {
+                scrubSensitiveKeyState()
+            }
+        }
+        .alert("Replace Existing Vault Key?", isPresented: $showDestructiveImportAlert) {
+            Button("Cancel", role: .cancel) {
+                pendingDestructiveImportKey = nil
+            }
+            Button("Replace Vault Key", role: .destructive) {
+                if let candidate = pendingDestructiveImportKey {
+                    pendingDestructiveImportKey = nil
+                    Task {
+                        await performAuthenticatedRecoveryKeyImport(
+                            candidateKey: candidate,
+                            allowDestructiveReset: true,
+                            skipBiometricPrompt: true
+                        )
+                    }
+                }
+            }
+        } message: {
+            Text("The 28-character Decryption Key you entered does not match the active Vault on this Mac. Replacing it will leave any existing protected collections or encrypted media unreadable unless restored from backup.")
+        }
+    }
+
+    private func performAuthenticatedRecoveryKeyImport(
+        candidateKey: String,
+        allowDestructiveReset: Bool,
+        skipBiometricPrompt: Bool = false
+    ) async {
+        let trimmed = candidateKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+
+        if !skipBiometricPrompt && store.vaultKeyManager.hasExistingVaultConfiguration {
+            do {
+                let ok = try await BiometricGate.authenticate(reason: "Import a 28-character Curio Decryption Key")
+                guard ok else { return }
+            } catch {
+                setFeedback("Authentication cancelled.", error: true)
+                return
+            }
+        }
+
+        do {
+            _ = try store.vaultKeyManager.importRecoveryKey(
+                trimmed,
+                allowDestructiveReset: allowDestructiveReset
+            )
+            CurioPrivacyPolicy.shared.hasAcknowledgedDecryptionKeyBackup = true
+            store.pendingFirstTimeDecryptionKey = nil
+            recoveryKeyInput = ""
+            pendingDestructiveImportKey = nil
+            revealedRecoveryKey = nil
+            try? store.reloadFromDatabase()
+            store.privacyRefreshRevision &+= 1
+            setFeedback(
+                allowDestructiveReset
+                    ? "Replaced Vault Decryption Key."
+                    : "Imported 28-character Decryption Key.",
+                error: false
+            )
+        } catch CurioSecurityError.vaultKeyMismatchRequiresDestructiveReset {
+            pendingDestructiveImportKey = trimmed
+            showDestructiveImportAlert = true
+        } catch {
+            setFeedback(error.localizedDescription, error: true)
+        }
     }
 
     private func enableRAMOnlyMode() {
@@ -812,6 +895,14 @@ struct VaultDecryptionKeySheet: View {
     private func setFeedback(_ text: String, error: Bool) {
         statusMessage = text
         isError = error
+    }
+
+    private func scrubSensitiveKeyState() {
+        revealedRecoveryKey = nil
+        newPassphrase = ""
+        confirmPassphrase = ""
+        recoveryKeyInput = ""
+        pendingDestructiveImportKey = nil
     }
 }
 
@@ -1047,12 +1138,12 @@ struct OutboundNetworkActivitySheet: View {
                     Spacer()
                 }
                 Text("Catalog Providers & Network Log")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(CurioTypography.sheetTitle)
             }
-            .padding(.horizontal, 20)
-            .frame(height: 52)
+            .padding(.horizontal, CurioSpacing.lg)
+            .frame(height: CurioSpacing.sheetHeaderHeight)
         }
-        .frame(width: 468, height: 530)
+        .curioFlexibleSheetFrame(idealWidth: 468, idealHeight: 530)
     }
 }
 
@@ -1133,18 +1224,18 @@ struct PrivacyAuditProofSheet: View {
                     )
                 }
                 Text("Security & Privacy Audit")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(CurioTypography.sheetTitle)
             }
-            .padding(.horizontal, 20)
-            .frame(height: 52)
+            .padding(.horizontal, CurioSpacing.lg)
+            .frame(height: CurioSpacing.sheetHeaderHeight)
         }
-        .frame(width: 476, height: 496)
+        .curioFlexibleSheetFrame(idealWidth: 476, idealHeight: 496)
     }
 
     private func auditStatusRow(_ label: String, value: String) -> some View {
         CurioFormControlRow(label, trailingInset: CurioFormMetrics.rowTrailingPadding) {
             Text(value)
-                .font(.system(size: 12.5, weight: .medium))
+                .font(CurioTypography.secondaryMetaMedium)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.trailing)
         }
@@ -1197,7 +1288,7 @@ public struct LinkedDevicesSyncSheet: View {
                 mainSyncPage(syncSettings: syncSettings, peers: peers, localDeviceName: localDesc.deviceName)
             }
         }
-        .frame(width: 478, height: 556)
+        .curioFlexibleSheetFrame(idealWidth: 478, idealHeight: 556)
         .alert("Turn Off Offline Mode for Encrypted iCloud Relay?", isPresented: $showiCloudOfflineConsentAlert) {
             Button("Keep Offline", role: .cancel) {}
             Button("Disable Offline Mode") {
@@ -1207,6 +1298,23 @@ public struct LinkedDevicesSyncSheet: View {
             }
         } message: {
             Text("Encrypted iCloud Relay sends only QR-keyed post-quantum padded ciphertext over iCloud — never collection names, document titles, or encryption keys.")
+        }
+        .onDisappear {
+            if activeSession != nil {
+                store.syncKeyring.cancelAllActivePairingSessions()
+            }
+        }
+        .onChange(of: store.isAppLocked) { _, locked in
+            if locked {
+                activeSession = nil
+                offlineOfferToken = nil
+            }
+        }
+        .onChange(of: store.privacyRefreshRevision) { _, _ in
+            if store.vaultKeyManager.hasExistingVaultConfiguration && !store.vaultKeyManager.isVaultKeyAvailable {
+                activeSession = nil
+                offlineOfferToken = nil
+            }
         }
         .task(id: activeSession?.sessionID) {
             guard let session = activeSession else { return }
@@ -1258,9 +1366,8 @@ public struct LinkedDevicesSyncSheet: View {
 
                             HStack(spacing: 8) {
                                 Button("Copy Link") {
-                                    NSPasteboard.general.clearContents()
-                                    NSPasteboard.general.setString(session.qrURIString, forType: .string)
-                                    statusBanner = "Copied pairing link."
+                                    ConcealedClipboard.copySecret(session.qrURIString)
+                                    statusBanner = "Copied pairing link (concealed, clears in 45s)."
                                 }
                                 .curioPillButton()
 
@@ -1564,10 +1671,10 @@ public struct LinkedDevicesSyncSheet: View {
                     )
                 }
                 Text("Linked Devices & QR Sync")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(CurioTypography.sheetTitle)
             }
-            .padding(.horizontal, 20)
-            .frame(height: 52)
+            .padding(.horizontal, CurioSpacing.lg)
+            .frame(height: CurioSpacing.sheetHeaderHeight)
         }
     }
 
@@ -1580,19 +1687,19 @@ public struct LinkedDevicesSyncSheet: View {
                 CurioFormCard {
                     CurioFormControlRow("Name", trailingInset: CurioFormMetrics.rowTrailingPadding) {
                         Text(peer.deviceName)
-                            .font(.system(size: 13))
+                            .font(CurioTypography.rowTitle)
                             .foregroundStyle(.secondary)
                     }
                     CurioFormDivider()
                     CurioFormControlRow("Platform", trailingInset: CurioFormMetrics.rowTrailingPadding) {
                         Text(peer.platform)
-                            .font(.system(size: 13))
+                            .font(CurioTypography.rowTitle)
                             .foregroundStyle(.secondary)
                     }
                     CurioFormDivider()
                     CurioFormControlRow("Status", trailingInset: CurioFormMetrics.rowTrailingPadding) {
                         Text(peer.lastSyncedAt.map { "Synced \($0.formatted(.relative(presentation: .named)))" } ?? "Linked")
-                            .font(.system(size: 13))
+                            .font(CurioTypography.rowTitle)
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -1609,7 +1716,7 @@ public struct LinkedDevicesSyncSheet: View {
                             .padding(.top, 4)
 
                         Text("Compare these 60 digits with Curio on \"\(peer.deviceName)\" to verify your encrypted connection.")
-                            .font(.system(size: 11.5))
+                            .font(CurioTypography.secondaryMeta)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                     }
@@ -1685,10 +1792,10 @@ public struct LinkedDevicesSyncSheet: View {
                     Spacer()
                 }
                 Text(peer.deviceName)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(CurioTypography.sheetTitle)
             }
-            .padding(.horizontal, 20)
-            .frame(height: 52)
+            .padding(.horizontal, CurioSpacing.lg)
+            .frame(height: CurioSpacing.sheetHeaderHeight)
         }
     }
 
@@ -1699,10 +1806,23 @@ public struct LinkedDevicesSyncSheet: View {
                 statusBanner = "Authentication cancelled."
                 return
             }
-            if store.collections.contains(where: { $0.isLocked && !$0.localOnly }),
+            if store.collections.contains(where: \.isLocked),
                !store.vaultKeyManager.isVaultKeyAvailable {
                 statusBanner = "Unlock a protected collection first so your decryption key can be encapsulated for the new device."
                 return
+            }
+            if store.vaultKeyManager.hasExistingVaultConfiguration,
+               !store.vaultKeyManager.isVaultKeyAvailable {
+                if store.vaultKeyManager.isRAMOnlyPassphraseMode {
+                    statusBanner = "Unlock your RAM-Only Vault Passphrase first so your decryption key can be encapsulated for the new device."
+                    return
+                }
+                do {
+                    _ = try store.vaultKeyManager.resolveOrCreateActiveKey()
+                } catch {
+                    statusBanner = "Unlock your Vault Decryption Key first before linking a new device."
+                    return
+                }
             }
             let syncSettings = CurioSyncSettings.shared
             let cloudRelayActive = syncSettings.isEncryptediCloudRelayEnabled && !CurioPrivacyPolicy.shared.isOfflineModeEnabled
@@ -1889,27 +2009,27 @@ public struct LocalDiagnosticsReportSheet: View {
                     Spacer()
                 }
                 Text("Local Diagnostic Report")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(CurioTypography.sheetTitle)
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 12)
+            .padding(.horizontal, CurioSpacing.lg)
+            .frame(height: CurioSpacing.sheetHeaderHeight)
 
             Text("Zero telemetry: Curio never uploads crash logs or diagnostics automatically. Inspect every line below — paths, UUIDs, keys, and collection/document names are automatically scrubbed.")
-                .font(.system(size: 12))
+                .font(CurioTypography.secondaryMeta)
                 .foregroundStyle(.secondary)
-                .padding(.horizontal, 20)
+                .padding(.horizontal, CurioSpacing.lg)
 
             ScrollView {
                 Text(reportText)
-                    .font(.system(size: 11.5, design: .monospaced))
+                    .font(CurioTypography.codeCaption)
                     .foregroundStyle(.primary)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(14)
+                    .padding(CurioSpacing.md)
             }
             .curioFluidScroll(edgeBlurLength: 18)
             .curioGroupedCard(cornerRadius: 12)
-            .padding(.horizontal, 20)
+            .padding(.horizontal, CurioSpacing.lg)
 
             HStack(spacing: 8) {
                 Button("Clear") {
@@ -1944,10 +2064,10 @@ public struct LocalDiagnosticsReportSheet: View {
                 }
                 .curioPillButton(prominent: true)
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 16)
+            .padding(.horizontal, CurioSpacing.lg)
+            .padding(.bottom, CurioSpacing.md)
         }
-        .frame(width: 520, height: 470)
+        .curioFlexibleSheetFrame(idealWidth: 520, idealHeight: 470)
         .onAppear {
             reportText = store.generateInspectableDiagnosticReport()
         }

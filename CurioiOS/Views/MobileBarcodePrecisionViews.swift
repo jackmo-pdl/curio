@@ -8,6 +8,7 @@ struct MobileBarcodePrecisionOptionsRowsView: View {
     let resolvedSymbology: BarcodeSymbologyKind
     @Binding var options: BarcodeGenerationOptions
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var columnsText: String = ""
     @State private var rowsText: String = ""
 
@@ -123,48 +124,36 @@ struct MobileBarcodePrecisionOptionsRowsView: View {
             )
         }
 
-        HStack(spacing: 12) {
-            labelWithInfo(
-                "Columns",
-                infoTitle: "PDF417 Data Columns (1–30)",
-                summary: "Leave blank for Automatic (13 columns for AAMVA IDs), or enter an exact column count from 1 to 30."
-            )
-            Spacer(minLength: 12)
-            TextField("Auto (1–30)", text: $columnsText)
-                .keyboardType(.numberPad)
-                .multilineTextAlignment(.trailing)
-                .foregroundStyle(.primary)
-                .onChange(of: columnsText) { _, next in
-                    let digits = next.filter(\.isWholeNumber)
-                    if digits != next { columnsText = digits }
-                    if let val = Int(digits), val > 0 {
-                        options.pdf417.dataColumns = min(30, max(1, val))
-                    } else {
-                        options.pdf417.dataColumns = nil
-                    }
-                }
+        adaptiveNumberFieldRow(
+            title: "Columns",
+            infoTitle: "PDF417 Data Columns (1–30)",
+            summary: "Leave blank for Automatic (13 columns for AAMVA IDs), or enter an exact column count from 1 to 30.",
+            prompt: "Auto (1–30)",
+            text: $columnsText
+        ) { next in
+            let digits = next.filter(\.isWholeNumber)
+            if digits != next { columnsText = digits }
+            if let val = Int(digits), val > 0 {
+                options.pdf417.dataColumns = min(30, max(1, val))
+            } else {
+                options.pdf417.dataColumns = nil
+            }
         }
 
-        HStack(spacing: 12) {
-            labelWithInfo(
-                "Rows",
-                infoTitle: "PDF417 Rows (3–90)",
-                summary: "Leave blank to size rows automatically from your content and error recovery level, or enter 3 to 90."
-            )
-            Spacer(minLength: 12)
-            TextField("Auto (3–90)", text: $rowsText)
-                .keyboardType(.numberPad)
-                .multilineTextAlignment(.trailing)
-                .foregroundStyle(.primary)
-                .onChange(of: rowsText) { _, next in
-                    let digits = next.filter(\.isWholeNumber)
-                    if digits != next { rowsText = digits }
-                    if let val = Int(digits), val >= 3 {
-                        options.pdf417.rows = min(90, val)
-                    } else {
-                        options.pdf417.rows = nil
-                    }
-                }
+        adaptiveNumberFieldRow(
+            title: "Rows",
+            infoTitle: "PDF417 Rows (3–90)",
+            summary: "Leave blank to size rows automatically from your content and error recovery level, or enter 3 to 90.",
+            prompt: "Auto (3–90)",
+            text: $rowsText
+        ) { next in
+            let digits = next.filter(\.isWholeNumber)
+            if digits != next { rowsText = digits }
+            if let val = Int(digits), val >= 3 {
+                options.pdf417.rows = min(90, val)
+            } else {
+                options.pdf417.rows = nil
+            }
         }
 
         Toggle(isOn: $options.pdf417.isCompact) {
@@ -186,6 +175,37 @@ struct MobileBarcodePrecisionOptionsRowsView: View {
         .tint(Color(hex: "#007AFF"))
     }
 
+    @ViewBuilder
+    private func adaptiveNumberFieldRow(
+        title: String,
+        infoTitle: String,
+        summary: String,
+        prompt: String,
+        text: Binding<String>,
+        onChanged: @escaping (String) -> Void
+    ) -> some View {
+        let field = TextField(prompt, text: text)
+            .keyboardType(.numberPad)
+            .multilineTextAlignment(dynamicTypeSize.isAccessibilitySize ? .leading : .trailing)
+            .foregroundStyle(.primary)
+            .accessibilityLabel(title)
+            .onChange(of: text.wrappedValue) { _, next in onChanged(next) }
+
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 4) {
+                labelWithInfo(title, infoTitle: infoTitle, summary: summary)
+                field
+            }
+            .padding(.vertical, 2)
+        } else {
+            HStack(spacing: 12) {
+                labelWithInfo(title, infoTitle: infoTitle, summary: summary)
+                Spacer(minLength: 12)
+                field
+            }
+        }
+    }
+
     private func labelWithInfo(_ title: String, infoTitle: String, summary: String) -> some View {
         HStack(spacing: 6) {
             Text(title)
@@ -200,6 +220,7 @@ struct MobileBarcodePrecisionOptionsRowsView: View {
 struct MobileBarcodeAAMVAPresetRowsView: View {
     @Binding var draft: AAMVACredentialDraft
     var onChanged: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         labeledRow("First Name", prompt: "JANE", text: $draft.firstName, caps: .characters)
@@ -226,21 +247,34 @@ struct MobileBarcodeAAMVAPresetRowsView: View {
         .onChange(of: draft.isRealIDCompliant) { _, _ in onChanged() }
     }
 
+    @ViewBuilder
     private func labeledRow(
         _ label: String,
         prompt: String,
         text: Binding<String>,
         caps: TextInputAutocapitalization
     ) -> some View {
-        HStack(spacing: 12) {
-            Text(label)
-                .foregroundStyle(.primary)
-            Spacer(minLength: 12)
-            TextField(prompt, text: text)
-                .multilineTextAlignment(.trailing)
-                .textInputAutocapitalization(caps)
-                .autocorrectionDisabled()
-                .onChange(of: text.wrappedValue) { _, _ in onChanged() }
+        let field = TextField(prompt, text: text)
+            .multilineTextAlignment(dynamicTypeSize.isAccessibilitySize ? .leading : .trailing)
+            .textInputAutocapitalization(caps)
+            .autocorrectionDisabled()
+            .accessibilityLabel(label)
+            .onChange(of: text.wrappedValue) { _, _ in onChanged() }
+
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(label)
+                    .foregroundStyle(.primary)
+                field
+            }
+            .padding(.vertical, 2)
+        } else {
+            HStack(spacing: 12) {
+                Text(label)
+                    .foregroundStyle(.primary)
+                Spacer(minLength: 12)
+                field
+            }
         }
     }
 }
@@ -256,12 +290,13 @@ struct MobileGS1PresetState: Hashable, Sendable {
 struct MobileBarcodeGS1PresetRowsView: View {
     @Binding var state: MobileGS1PresetState
     var onChanged: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         row("GTIN-14", prompt: "09501101530003", text: $state.gtin)
         row("Expiry (YYMMDD)", prompt: "280229", text: $state.expirationYYMMDD)
         row("Batch / Lot", prompt: "LOT101", text: $state.lotNumber)
-        row("Serial Number", prompt: "Optional", text: $state.serialNumber)
+        row("Serial Number", prompt: "Serial Number", text: $state.serialNumber)
 
         Toggle(isOn: $state.useDigitalLinkURL) {
             HStack(spacing: 6) {
@@ -277,16 +312,29 @@ struct MobileBarcodeGS1PresetRowsView: View {
         .onChange(of: state.useDigitalLinkURL) { _, _ in onChanged() }
     }
 
+    @ViewBuilder
     private func row(_ label: String, prompt: String, text: Binding<String>) -> some View {
-        HStack(spacing: 12) {
-            Text(label)
-                .foregroundStyle(.primary)
-            Spacer(minLength: 12)
-            TextField(prompt, text: text)
-                .multilineTextAlignment(.trailing)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .onChange(of: text.wrappedValue) { _, _ in onChanged() }
+        let field = TextField(prompt, text: text)
+            .multilineTextAlignment(dynamicTypeSize.isAccessibilitySize ? .leading : .trailing)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .accessibilityLabel(label)
+            .onChange(of: text.wrappedValue) { _, _ in onChanged() }
+
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(label)
+                    .foregroundStyle(.primary)
+                field
+            }
+            .padding(.vertical, 2)
+        } else {
+            HStack(spacing: 12) {
+                Text(label)
+                    .foregroundStyle(.primary)
+                Spacer(minLength: 12)
+                field
+            }
         }
     }
 }

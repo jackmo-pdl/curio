@@ -662,7 +662,7 @@ public enum CatalogCategory: String, Codable, CaseIterable, Sendable, Identifiab
     public var shortName: String {
         switch self {
         case .books: return "Books"
-        case .moviesAndTV: return "IMDb · Movies & TV"
+        case .moviesAndTV: return "IMDb — Movies & TV"
         case .musicAndVinyl: return "Music & Vinyl"
         case .videoGames: return "Video Games"
         case .generalWiki: return "Wikipedia"
@@ -748,6 +748,118 @@ public enum CollectionShortcutsPolicy: String, Codable, CaseIterable, Sendable, 
         case .allowed: return "checkmark.circle"
         case .requireBiometrics: return "touchid"
         case .disabled: return "eye.slash"
+        }
+    }
+}
+
+/// Canonical cross-platform collection icon catalog & accent swatches (`CurioCore`).
+/// Stores base outline SF Symbol names (default `"folder"`); UI surfaces apply `.symbolVariant(.none)` in macOS outline sidebars
+/// and `.symbolVariant(.fill)` inside filled badge icons on iOS/Widgets, excluding `"lock.shield"` from decorative choices so Vault security badges remain unambiguous.
+public enum CurioCollectionIcons {
+    public static let defaultIconName: String = "folder"
+
+    public static let all: [String] = [
+        "folder",
+        "shoe",
+        "fork.knife",
+        "gift",
+        "flame",
+        "cup.and.saucer",
+        "wineglass",
+        "sparkles",
+        "airplane",
+        "mappin.and.ellipse",
+        "clock.arrow.circlepath",
+        "opticaldisc",
+        "film",
+        "gamecontroller",
+        "creditcard",
+        "shippingbox",
+        "key",
+        "person.crop.circle",
+        "book.closed",
+        "note.text",
+        "book.pages",
+        "bubble.left.and.text.bubble.right",
+        "pencil.and.scribble",
+        "star",
+        "tag",
+        "briefcase",
+        "house",
+        "heart",
+        "camera",
+        "music.note.list",
+        "graduationcap",
+        "globe"
+    ]
+
+    public static let swatches: [(name: String, hex: String)] = [
+        ("Blue", "#007AFF"),
+        ("Red", "#FF3B30"),
+        ("Orange", "#FF9500"),
+        ("Amber", "#FF6B35"),
+        ("Yellow", "#FFCC00"),
+        ("Green", "#34C759"),
+        ("Teal", "#00C7BE"),
+        ("Indigo", "#5856D6"),
+        ("Purple", "#AF52DE"),
+        ("Coral", "#FF6B8B"),
+        ("Pink", "#FF2D55"),
+        ("Slate", "#64748B")
+    ]
+
+    /// Normalizes legacy `.fill` collection symbol names (e.g. `"folder.fill"` -> `"folder"`, `"book.fill"` -> `"book.closed"`)
+    /// to their canonical base outline symbol so macOS sidebars and iOS badges render uniformly across synced devices.
+    public static func outlineName(for symbol: String) -> String {
+        let trimmed = symbol.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return defaultIconName }
+        switch trimmed {
+        case "book.fill", "book":
+            return "book.closed"
+        default:
+            if trimmed.hasSuffix(".fill") {
+                return String(trimmed.dropLast(5))
+            }
+            return trimmed
+        }
+    }
+
+    public static func label(for symbol: String) -> String {
+        switch outlineName(for: symbol) {
+        case "folder": return "Folder"
+        case "shoe": return "Sneakers & Footwear"
+        case "fork.knife": return "Dining & Places"
+        case "gift": return "Wishlist & Gifts"
+        case "flame": return "Recipes & Cooking"
+        case "cup.and.saucer": return "Coffee & Tasting"
+        case "wineglass": return "Wine & Spirits"
+        case "sparkles": return "Grails & Collectibles"
+        case "airplane": return "Trips & Travel"
+        case "mappin.and.ellipse": return "Map Pin"
+        case "clock.arrow.circlepath": return "Subscriptions"
+        case "book.closed": return "Book"
+        case "person.crop.circle": return "Person"
+        case "creditcard": return "Card"
+        case "shippingbox": return "Box"
+        case "key": return "Key"
+        case "opticaldisc": return "Disc"
+        case "film": return "Film"
+        case "gamecontroller": return "Controller"
+        case "note.text": return "Note"
+        case "book.pages": return "Notebook"
+        case "bubble.left.and.text.bubble.right": return "Meeting"
+        case "pencil.and.scribble": return "Sketch"
+        case "star": return "Star"
+        case "tag": return "Tag"
+        case "briefcase": return "Work"
+        case "house": return "Home"
+        case "heart": return "Heart"
+        case "camera": return "Camera"
+        case "music.note.list": return "Music"
+        case "graduationcap": return "Study"
+        case "globe": return "Web"
+        case "lock.shield": return "Protected Vault"
+        default: return "Icon"
         }
     }
 }
@@ -1782,6 +1894,10 @@ public enum NoteCoverDisplaySize: String, Codable, Hashable, Sendable, CaseItera
 public struct DocumentRecord: Codable, Hashable, Sendable, Identifiable {
     /// Deterministic AAD UUID used when sealing `coverBanner` inside locked collections.
     public static let coverBannerEncryptionContextID = UUID(uuidString: "00000000-0000-4000-8000-00000000C07E")!
+    /// Deterministic AAD UUID used when sealing presentation metadata (`coverBanner` + card layout columns) inside locked collections (`SEC-20`).
+    public static let presentationEncryptionContextID = UUID(uuidString: "00000000-0000-4000-8000-00000000C07F")!
+
+    public static let maxPinnedDocuments: Int = 6
 
     public var id: UUID
     public var shortID: String

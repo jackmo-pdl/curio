@@ -1,95 +1,21 @@
 import AppKit
 import CoreImage
 import CoreImage.CIFilterBuiltins
+import CurioCore
 import SwiftUI
 
 // MARK: - Collections Database Swatches
 
 public enum CurioColorPalette {
     /// Circular color swatches matching Collections Database's `New collection` palette.
-    public static let collectionSwatches: [(name: String, hex: String)] = [
-        ("Blue", "#007AFF"),
-        ("Red", "#FF3B30"),
-        ("Orange", "#FF9500"),
-        ("Yellow", "#FFCC00"),
-        ("Green", "#34C759"),
-        ("Indigo", "#5856D6"),
-        ("Purple", "#AF52DE"),
-        ("Coral", "#FF6B8B"),
-        ("Pink", "#FF2D55"),
-        ("Teal", "#00C7BE"),
-        ("Slate", "#64748B")
-    ]
+    public static let collectionSwatches: [(name: String, hex: String)] = CurioCollectionIcons.swatches
 
     public static let dropdownPresets: [(name: String, hex: String)] = collectionSwatches
 
-    public static let collectionIcons: [String] = [
-        "folder",
-        "fork.knife",
-        "gift",
-        "flame",
-        "cup.and.saucer",
-        "sparkles",
-        "airplane",
-        "mappin.and.ellipse",
-        "clock.arrow.circlepath",
-        "opticaldisc",
-        "film",
-        "gamecontroller",
-        "creditcard",
-        "shippingbox",
-        "key",
-        "person.crop.circle",
-        "book.closed",
-        "note.text",
-        "book.pages",
-        "bubble.left.and.text.bubble.right",
-        "pencil.and.scribble",
-        "star",
-        "tag",
-        "briefcase",
-        "house",
-        "heart",
-        "camera",
-        "music.note.list",
-        "graduationcap",
-        "globe"
-    ]
+    public static let collectionIcons: [String] = CurioCollectionIcons.all
 
     public static func iconLabel(for symbol: String) -> String {
-        switch symbol {
-        case "folder": return "Folder"
-        case "fork.knife": return "Dining & Places"
-        case "gift": return "Wishlist & Gifts"
-        case "flame": return "Recipes & Cooking"
-        case "cup.and.saucer": return "Coffee & Tasting"
-        case "sparkles": return "Grails & Collectibles"
-        case "airplane": return "Trips & Travel"
-        case "mappin.and.ellipse": return "Map Pin"
-        case "clock.arrow.circlepath": return "Subscriptions"
-        case "book.closed": return "Book"
-        case "person.crop.circle": return "Person"
-        case "creditcard": return "Card"
-        case "shippingbox": return "Box"
-        case "key": return "Key"
-        case "opticaldisc": return "Disc"
-        case "film": return "Film"
-        case "gamecontroller": return "Controller"
-        case "note.text": return "Note"
-        case "book.pages": return "Notebook"
-        case "bubble.left.and.text.bubble.right": return "Meeting"
-        case "pencil.and.scribble": return "Sketch"
-        case "star": return "Star"
-        case "tag": return "Tag"
-        case "briefcase": return "Work"
-        case "house": return "Home"
-        case "heart": return "Heart"
-        case "camera": return "Camera"
-        case "music.note.list": return "Music"
-        case "graduationcap": return "Study"
-        case "globe": return "Web"
-        default: return "Icon"
-        }
+        CurioCollectionIcons.label(for: symbol)
     }
 }
 
@@ -150,7 +76,6 @@ public struct CurioMacToolbarIcon: View {
         Image(systemName: systemName)
             .font(.system(size: CurioTopBarMetrics.iconFontSize, weight: CurioTopBarMetrics.iconFontWeight))
             .imageScale(CurioTopBarMetrics.iconImageScale)
-            .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
     }
 }
 
@@ -263,6 +188,8 @@ public struct CurioGroupedCardModifier: ViewModifier {
     public var accentColor: Color
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(
         cornerRadius: CGFloat = CurioConcentricMetrics.cardRadius,
@@ -297,19 +224,24 @@ public struct CurioGroupedCardModifier: ViewModifier {
         }()
 
         let borderOpacity: Double = {
-            if isSelected { return colorScheme == .dark ? 0.18 : 0.125 }
-            if isHovered { return colorScheme == .dark ? 0.145 : 0.095 }
-            if contrast == .increased { return colorScheme == .dark ? 0.28 : 0.20 }
-            return colorScheme == .dark ? 0.09 : 0.055
+            if isSelected { return colorScheme == .dark ? 0.24 : 0.14 }
+            if isHovered { return colorScheme == .dark ? 0.18 : 0.10 }
+            if contrast == .increased { return colorScheme == .dark ? 0.30 : 0.22 }
+            return colorScheme == .dark ? 0.13 : 0.065
         }()
+
+        let strokeColor: Color = (isSelected && differentiateWithoutColor)
+            ? accentColor.opacity(0.88)
+            : (colorScheme == .dark ? Color.white.opacity(borderOpacity) : Color.black.opacity(borderOpacity))
+        let strokeLineWidth: CGFloat = (isSelected && differentiateWithoutColor) ? 2.0 : 0.75
 
         content
             .background(shape.fill(fillStyle))
             .clipShape(shape)
             .overlay(
                 shape.strokeBorder(
-                    colorScheme == .dark ? Color.white.opacity(borderOpacity) : Color.black.opacity(borderOpacity),
-                    lineWidth: 0.75
+                    strokeColor,
+                    lineWidth: strokeLineWidth
                 )
             )
             .shadow(
@@ -318,8 +250,8 @@ public struct CurioGroupedCardModifier: ViewModifier {
                 x: 0,
                 y: isHovered ? 2.2 : 1.5
             )
-            .animation(CurioMotion.hoverAnimation, value: isHovered)
-            .animation(CurioMotion.hoverAnimation, value: isSelected)
+            .animation(reduceMotion ? nil : CurioMotion.hoverAnimation, value: isHovered)
+            .animation(reduceMotion ? nil : CurioMotion.hoverAnimation, value: isSelected)
     }
 }
 
@@ -341,8 +273,8 @@ public struct CurioSidebarSectionCardModifier: ViewModifier {
                 ? Color.white.opacity(0.055)
                 : Color.white.opacity(0.68)
             let borderOpacity: Double = contrast == .increased
-                ? (colorScheme == .dark ? 0.24 : 0.16)
-                : (colorScheme == .dark ? 0.085 : 0.065)
+                ? (colorScheme == .dark ? 0.26 : 0.18)
+                : (colorScheme == .dark ? 0.12 : 0.07)
 
             content
                 .padding(.horizontal, 6)

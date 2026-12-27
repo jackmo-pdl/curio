@@ -2,7 +2,8 @@
 
 **Subsystems Audited:** `API` · `Importing` · `Exporting` · `Apple Shortcuts` · `CSV Handling`  
 **Targets Covered:** `CurioCore` · `Curio` (macOS) · `CurioiOS` (iOS/iPadOS) · `CurioWatch` (watchOS) · `CurioShareExtension` / `CurioiOSShareExtension` · `CurioMacWidgets` / `CurioiOSWidgets` / `CurioWidgetsShared` · `CurioWebImagesWorker` · Starter `.shortcut` Workflows  
-**Total Verified Findings:** **81** (`13` Critical · `39` High · `24` Medium · `5` Low)
+**Total Verified Findings:** **81** (`13` Critical · `39` High · `24` Medium · `5` Low)  
+**Remediation Status:** **ALL 81 FINDINGS RESOLVED (`81 / 81`)** — Verified in `v2.9.2` (Build `39`) across `AuditAPIBugTests`, `AuditImportingBugTests`, `AuditExportingBugTests`, `AuditAppleShortcutsBugTests`, `AuditCSVHandlingBugTests`, `AuditWave2And3BugTests`, and live macOS/iOS targets (note: watchOS companion target `CurioWatch` is retired; `CURIO-012` & `CURIO-060` sync framing invariants remain covered in `CurioCoreTests`).
 
 ---
 
@@ -26,6 +27,20 @@ Master cross-subsystem audit of the Curio codebase across all 5 target subsystem
 | **Apple Shortcuts** | 2 | 8 | 3 | 0 | **13** | 40 |
 | **CSV Handling** | 1 | 8 | 6 | 1 | **16** | 36 |
 | **Total** | **13** | **39** | **24** | **5** | **81** | — |
+
+---
+
+## 1.5 Category × Platform Audit Segment Matrix (`Build 39` Baseline -> `Build 40+` Bite-Size Segments)
+
+To keep future audits, QA sweeps, and polish passes modular across Curio's multi-target workspace, findings and ongoing checks are organized by **Category × Platform**:
+
+| Category | Shared / `CurioCore` | `macOS` (`Curio`) | `iPhone & iPad` (`CurioiOS`) | `Widgets & Extensions` |
+| :--- | :--- | :--- | :--- | :--- |
+| **1. Security, Vault & Privacy** | `CURIO-003`–`006`, `CURIO-009`, `CURIO-010`, `CURIO-014`, `CURIO-015`, `CURIO-017`–`019`, `CURIO-026`, `CURIO-027`, `CURIO-031`, `CURIO-032`, `CURIO-035`–`038`, `CURIO-063`, `CURIO-065` (`RESOLVED`) | `CURIO-025`, `CURIO-030` (`RESOLVED`) | `CURIO-029`, `CURIO-030` (`RESOLVED`) | `CURIO-008`, `CURIO-016`, `CURIO-029`, `CURIO-066` (`RESOLVED`) |
+| **2. Onboarding, Guides & Help** | `CurioTutorialGuidesSeeder` (`Getting Started` 5-guide collection, 1 pinned welcome doc) & starter `.shortcut` workflows (`CURIO-041` — `RESOLVED`) | `CurioContextualTips` (`TipKit`) + Help menu (`Getting Started` reopen/reset) | `CurioContextualTips` (`TipKit`) + Settings -> Guides (`Getting Started` reopen/reset) | Starter Shortcuts catalog & Widget empty-state onboarding prompts |
+| **3. UI, HIG & Accessibility** | Off-main-actor thumbnailing, cancellation & geocoding pacing (`CURIO-028`, `CURIO-057`–`059` — `RESOLVED`) | `.curioFlexibleSheetFrame(...)`, keyboard focus rings (`0` `.focusEffectDisabled()`), `CurioTypography` (`Build 40` follow-up: remaining ad-hoc `.system(size: 9–10.5 / *.5)` sites) | 100% Dynamic Type (`0` `.system(size:`), 44pt hit targets, VoiceOver labels, split `MobilePinnedAndNewCollectionViews.swift` (`< 2,500` lines) | 100% Dynamic Type (`0` `.system(size:`), zero inline `"•"` separators, redacted App Lock cards |
+| **4. Collections, Notes, Barcodes & Media** | `CURIO-018`–`020`, `CURIO-033`, `CURIO-042`–`045`, `CURIO-049`, `CURIO-062`, `CURIO-080` (`RESOLVED`) | `CURIO-058`, `CURIO-068` (original-format MediaVault export — `RESOLVED`) | `CURIO-058`, `CURIO-059`, `CURIO-079` (`RESOLVED`) | `CURIO-007`, `CURIO-008`, `CURIO-016`, `CURIO-066` (`RESOLVED`) |
+| **5. Sync, Import/Export & Automation** | `CURIO-001`, `CURIO-002`, `CURIO-011`–`013`, `CURIO-021`–`024`, `CURIO-034`, `CURIO-039`, `CURIO-040`, `CURIO-046`–`048`, `CURIO-050`–`056`, `CURIO-060`, `CURIO-061`, `CURIO-064`, `CURIO-067`, `CURIO-070`–`075`, `CURIO-077` (`RESOLVED`) | `CURIO-055`, `CURIO-069`, `CURIO-070`, `CURIO-076` (`RESOLVED`) | `CURIO-039`, `CURIO-055`, `CURIO-069`, `CURIO-070`, `CURIO-078`, `CURIO-081` (`RESOLVED`) | `CURIO-007`, `CURIO-029`, `CURIO-034`–`041`, `CURIO-066` (`RESOLVED`) |
 
 ---
 
@@ -54,7 +69,7 @@ flowchart LR
 
 ---
 
-## 3. Prioritized Remediation Roadmap
+## 3. Executed Remediation Roadmap (`v2.9.2` / Build `39` — Waves 0, 1 & 2 Complete)
 
 ### Wave 0 — Immediate Ship-Stoppers (`Critical`: `CURIO-001` – `CURIO-013`)
 1. **Backup & Vault At-Rest Integrity (`CURIO-002` – `CURIO-006`):** Pass `maxArchiveBytes` + streaming bounded LZFSE decompression to `.curioarchive` restore (`CURIO-002`); fail closed in `makeEncryptedArchiveSnapshot()` when `isVaultKeyAvailable == false` (`CURIO-003`); rebind `.secret`/`.group([.secret])` envelopes and locked `.cenc` media to the destination Vault DEK (`CURIO-004`); filter `mediaAssets` strictly to imported documents before writing plaintext assets (`CURIO-005`); and forbid `upsertCollectionLocked` from downgrading `is_locked = 1 -> 0` (`CURIO-006`).
@@ -75,89 +90,89 @@ flowchart LR
 
 ## 4. Master Prioritized Findings Index
 
-| ID | Severity | Primary Subsystem | Affected Subsystems | File & Lines | Module | Title |
-|---|---|---|---|---|---|---|
-| **CURIO-001** | **Critical** | `API` | `API`, `Importing`, `Apple Shortcuts`, `CSV Handling` | `Packages/CurioCore/Sources/CurioCore/Security/SecurityVault.swift:1867-1871` | `CurioCore` | Unbounded In-Memory Buffering Before 15 MB Check in NetworkBoundaryGuard.secureFetch Causes OOM / Share Extension Jetsam |
-| **CURIO-002** | **Critical** | `Exporting` | `Exporting`, `Importing`, `API`, `CSV Handling` | `Packages/CurioCore/Sources/CurioCore/Codecs/CSVAndJSONCodec.swift:434-564` | `CurioCore` | Encrypted .curioarchive Backups >25 MB Decompressed JSON Permanently Fail Restore, Lack Bounded LZFSE Decompression, Freeze @MainActor During 600k-Round PBKDF2, and Lose Post-Restore Sync HLC Conflicts |
-| **CURIO-003** | **Critical** | `Exporting` | `Exporting`, `Importing` | `Packages/CurioCore/Sources/CurioCore/Store/CurioVaultArchiveSupport.swift:148-223` | `CurioCore` | Silent Data Loss in Encrypted Backup (.curioarchive): makeEncryptedArchiveSnapshot() Exports Empty Shell Documents and Nil Vault DEK When RAM-Only Vault Is Locked, Permanently Wiping Protected Collections on Restore |
-| **CURIO-004** | **Critical** | `Importing` | `Importing`, `Exporting` | `Packages/CurioCore/Sources/CurioCore/Store/CurioVaultArchiveSupport.swift:10-111` | `CurioCore` | Cross-Device .curioarchive Restore Causes Split-Key Corruption on Vault DEK Mismatch (Undecryptable .secret Envelopes and .cenc Media) and Lacks Atomic SQLite/MediaVault Rollback |
-| **CURIO-005** | **Critical** | `Importing` | `Importing`, `Exporting` | `Packages/CurioCore/Sources/CurioCore/Store/CurioVaultArchiveSupport.swift:10-119` | `CurioCore` | bulkImportArchive leaks locked-collection media as unencrypted plaintext on disk when Free Tier cap truncates documents |
-| **CURIO-006** | **Critical** | `Importing` | `Importing`, `Exporting` | `Packages/CurioCore/Sources/CurioCore/Database/SQLiteDatabase.swift:666-722` | `CurioCore` | Locked-Collection Downgrade and Split-Ciphertext Corruption When Importing Plaintext JSON Workspace Archive |
-| **CURIO-007** | **Critical** | `Importing` | `Importing`, `API`, `CSV Handling` | `Packages/CurioCore/Sources/CurioCore/WebClips/ShareSheetDocumentBridge.swift:664-1000` | `CurioCore` | Destructive Pre-Commit App Group Spool Wiping and Swallowed Ingestion Failures Permanently Destroy Shared Web Clips, Documents, and CSV Imports |
-| **CURIO-008** | **Critical** | `Importing` | `Importing`, `API`, `CSV Handling` | `Curio/ShareExtensionShared/WebClipShareSheetUI.swift:218-254, 828-875` | `CurioShareExtension / CurioiOSShareExtension` | Share Extension Jetsam via Unbounded Image/CSV Spool Amplification & Missing Pixel-Bomb Guards, Plus Isolated Ephemeral Privacy Policy Bypassing Audit Logs |
-| **CURIO-009** | **Critical** | `Apple Shortcuts` | `Apple Shortcuts`, `Exporting` | `Curio/Intents/CurioAppIntents.swift:8-24, 102-115, 152-187, 280-293` | `Curio, CurioiOS, CurioWatch` | Blind Shortcut Aliases Force-Disabled in Production and Pre-Auth Name Probing Leaks Locked `.requireBiometrics` Collection Titles |
-| **CURIO-010** | **Critical** | `Apple Shortcuts` | `Apple Shortcuts`, `API`, `Exporting` | `Packages/CurioCore/Sources/CurioCore/Store/CurioVaultSessionStore.swift:1650-1664` | `CurioCore` | Headless Biometric Shortcuts Auth Permanently Unlocks Protected Vaults and 256-Bit Session DEK in Background RAM |
-| **CURIO-011** | **Critical** | `CSV Handling` | `CSV Handling`, `Importing`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Codecs/SpreadsheetBridgeCodec.swift:59-156` | `CurioCore` | Unquoted mid-cell double quotes toggle inQuotes mid-field and swallow subsequent spreadsheet rows and delimiters |
-| **CURIO-012** | **Critical** | `API` | `API` | `Packages/CurioCore/Sources/CurioCore/Sync/WatchSyncEnvelopeBridge.swift:193-280` | `CurioCore` | WatchConnectivity Base64-Padded Envelopes Exceed 65 KB WCSession Limits While Prematurely Committing Watch Sync Cursors |
-| **CURIO-013** | **Critical** | `API` | `API` | `Packages/CurioCore/Sources/CurioCore/Sync/ZeroKnowledgeiCloudRelay.swift:911-1015` | `CurioCore` | CloudKit Relay Backend Silently Discards Per-Record Save/Fetch Failures, Masks partialFailure Zone Errors, and Lacks Retry-After Backoff |
-| **CURIO-014** | **High** | `API` | `API`, `Importing`, `CSV Handling` | `Packages/CurioCore/Sources/CurioCore/Security/SecurityVault.swift:1712-1844` | `CurioCore` | Blocking C getaddrinfo Starves Cooperative Thread Pool, Bypasses Timeouts, and Leaves DNS-Rebinding TOCTOU and IP Blocklist Gaps |
-| **CURIO-015** | **High** | `API` | `API`, `Importing` | `Packages/CurioCore/Sources/CurioCore/Security/SecurityVault.swift:1886-1916` | `CurioCore` | RedirectValidatingDelegate Silently Returns 3xx on Blocked SSRF/Downgrade Redirects and Misses Port/Query Credential Isolation |
-| **CURIO-016** | **High** | `Importing` | `Importing`, `API` | `Curio/ShareExtensionShared/WebClipShareSheetUI.swift:828-855` | `CurioShareExtension` | Share Extension Image Fallback Performs Unguarded Synchronous Network Fetch (Offline-Mode & SSRF Bypass) and Omits Security-Scoped File Access |
-| **CURIO-017** | **High** | `Importing` | `Importing`, `API`, `CSV Handling`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Store/CurioVaultRemoteImageImportSupport.swift:74-395` | `CurioCore` | Fail-Open try? Vault Key Resolution Writes Unencrypted Media to Disk for Locked Collections Across Image Import Paths, and Mid-Flight Lock/Offline Transitions Orphan Downloads |
-| **CURIO-018** | **High** | `Importing` | `Importing`, `API` | `Packages/CurioCore/Sources/CurioCore/Security/MediaVault.swift:283-328` | `CurioCore` | MediaVault.writeIncomingSyncedMedia and bulkImportArchive bypass SHA-256 verification, extension allowlisting, and image bomb checks |
-| **CURIO-019** | **High** | `Importing` | `Importing` | `Packages/CurioCore/Sources/CurioCore/Security/MediaVault.swift:52-93` | `CurioCore` | Multi-Frame Animated Image Decompression Bomb, Fail-Open EXIF/GPS Persistence, and Frame-Timing Stripping in MediaVault.ingestImageData |
-| **CURIO-020** | **High** | `Importing` | `Importing`, `API`, `Exporting` | `Packages/CurioCore/Sources/CurioCore/Security/MediaVault.swift:337-487` | `CurioCore` | Premature Deletion of Shared Content-Addressed Media Blobs in deleteUnreferencedMedia and Missing Reference-Counted Orphan Cleanup on Delete, Overwrite, or Lock |
-| **CURIO-021** | **High** | `Importing` | `Importing`, `Exporting` | `Packages/CurioCore/Sources/CurioCore/Database/SQLiteDatabase.swift:1438-1471` | `CurioCore` | Self-Referential Foreign Key Ordering Violation Aborts Workspace Backup Restore for Sub-Collections and Partial Plaintext Archives |
-| **CURIO-022** | **High** | `API` | `API` | `Packages/CurioCore/Sources/CurioCore/Sync/CurioSyncCoordinatorAndTransports.swift:1278-1307` | `CurioCore` | LocalPeerSyncService.sendSingleEndpointRequest Hangs Indefinitely on Unreachable LAN Endpoints, Leaking Continuations and Breaking Remote iCloud QR Pairing |
-| **CURIO-023** | **High** | `API` | `API` | `Packages/CurioCore/Sources/CurioCore/Sync/CurioSyncCoordinatorAndTransports.swift:1125-1259` | `CurioCore` | Shared Global "lan" Transport Cursor Skips Offline Multi-Peer Deltas and Commits Before TCP Send Confirmation |
-| **CURIO-024** | **High** | `API` | `API` | `Curio/ViewModels/WorkspaceStore.swift:2182-2238` | `Curio` | Ephemeral EpochRotationEnvelope Loss on Offline or Watch Unlink Permanently Desynchronizes Remaining Peers, Plus Concurrent Sync Re-Entrancy Race |
-| **CURIO-025** | **High** | `Importing` | `Importing`, `API`, `Exporting` | `Curio/Views/Modals/ProSecurityAndSyncModals.swift:1641-1654` | `Curio` | Missing Security-Scoped Bookmark Persistence and startAccessingSecurityScopedResource() Breaks Sandboxed macOS Blind Mailbox Folder Sync/Import Across Relaunches |
-| **CURIO-026** | **High** | `API` | `API`, `Importing` | `website/workers/web-image-worker.js:15-123` | `CurioWebImagesWorker` | Unauthenticated, Un-Rate-Limited Public Cloudflare Worker Brave Proxy and Disconnected Client Worker Bearer Auth / TMDB Route |
-| **CURIO-027** | **High** | `API` | `API`, `Importing` | `Packages/CurioCore/Sources/CurioCore/Catalog/WebImageDiscoveryService.swift:1274-1321` | `CurioCore` | WebImageDiscoveryService Leaks BYOK / Custom-Proxy Queries to Default Curio Workers and Cascades 2-3x Brave Requests on Empty or 429 Responses |
-| **CURIO-028** | **High** | `API` | `API`, `Apple Shortcuts`, `Importing` | `Packages/CurioCore/Sources/CurioCore/Catalog/CatalogService.swift:201-247` | `CurioCore` | CatalogService.resolveAndIngestArtwork Swallows CancellationError and Cascades 100s+ Fallbacks Past Shortcuts Watchdog While Leaking Undisclosed Logo Queries |
-| **CURIO-029** | **High** | `Apple Shortcuts` | `Apple Shortcuts`, `Exporting`, `API` | `CurioWidgetsShared/CurioWidgetEntitiesAndIntents.swift:952-1069` | `CurioMacWidgets / CurioiOSWidgets` | Out-of-Process CurioLockVaultsIntent Falsely Reports Vaults Locked While Suspended iOS App Retains Unlocked Keys, and Control/Watch Intents Bypass Policy & Cold-Launch Routing |
-| **CURIO-030** | **High** | `Exporting` | `Exporting` | `CurioiOS/Views/Document/MobileDocumentDetailView.swift:854-886` | `CurioiOS` | Revealed .secret and .group([.secret]) Passwords Persist in View @State Across Auto-Lock and Manual Vault Lock, Allowing Unauthenticated Clipboard Export From Locked Documents |
-| **CURIO-031** | **High** | `Exporting` | `Exporting`, `CSV Handling` | `CurioiOS/Views/MobilePinnedAndNewCollectionViews.swift:1205-1241` | `CurioiOS` | iOS Search Tab File Export Writes Plaintext Protected-Collection Data to temporaryDirectory/CurioExports Without FileProtectionType.complete and Never Cleans Up Temp Files on Share Dismissal or Vault Lock |
-| **CURIO-032** | **High** | `Exporting` | `Exporting`, `Importing`, `API` | `Packages/CurioCore/Sources/CurioCore/Store/CurioVaultArchiveSupport.swift:121-146` | `CurioCore` | Plaintext Workspace JSON Export (exportPlaintextArchiveData) Leaks CustomRESTCatalogConfig Endpoint Credentials/API Keys and Emits Dangling MediaReference Records Without Bundled Media |
-| **CURIO-033** | **High** | `Exporting` | `Exporting`, `Importing`, `API`, `Apple Shortcuts`, `CSV Handling` | `Packages/CurioCore/Sources/CurioCore/Codecs/SpreadsheetBridgeCodec.swift:209-215, 390-405` | `CurioCore` | Unhydrated Pending Remote Image URLs Are Lost or Stranded Across JSON/CSV Exports, Document Moves, Dictionary Shortcuts, Background AppIntents, and Multi-Device Sync |
-| **CURIO-034** | **High** | `Apple Shortcuts` | `Apple Shortcuts`, `Exporting` | `Curio/Intents/CurioDocumentValueAndNavigationIntents.swift:84-93, 118-138, 326-335, 362-371, 398-407, 434-443, 490-508, 536-545, 573-582, 610-619, 649-664, 692-706` | `Curio, CurioiOS` | 13 Read & Typed-Value AppIntents Capture Unhydrated Pre-Unlock `DocumentRecord` Struct Before `authorizeShortcutsAccess`, Returning Empty/`nil` After Touch ID Succeeds |
-| **CURIO-035** | **High** | `Apple Shortcuts` | `Apple Shortcuts`, `Exporting` | `Packages/CurioCore/Sources/CurioCore/Automation/CurioVaultSessionShortcutsExtensions.swift:135-256` | `CurioCore, Curio, CurioiOS` | `.secret` Schema Type-Downgrade, Enumeration, and Deletion via `Add or Configure Field`, `Delete Field`, and Secret Group Assignment Stripping Gaps |
-| **CURIO-036** | **High** | `Apple Shortcuts` | `Apple Shortcuts`, `Exporting`, `CSV Handling`, `Importing` | `Packages/CurioCore/Sources/CurioCore/Automation/CurioVaultSessionShortcutsExtensions.swift:190-196, 233-235, 711-731` | `CurioCore, Curio, CurioiOS` | Cross-Collection Links, Reciprocal Inverse Injection, and Formula/Rollup Exports Bypass Target Collection .disabled/.requireBiometrics Policies and Leak Locked Document Short IDs & Counts |
-| **CURIO-037** | **High** | `Exporting` | `Exporting`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Automation/CurioVaultSessionShortcutsExtensions.swift:258-269` | `CurioCore` | Apple Shortcuts .requireBiometrics Authentication Bypass in shortcutsEligibleSavedViews, CurioSavedViewEntityQuery, CurioFieldEntityQuery, and CurioFindViewsIntent Exports Saved Views, Schema Fields, and Formulas Without Biometric Prompt |
-| **CURIO-038** | **High** | `Apple Shortcuts` | `Apple Shortcuts` | `Curio/Intents/CurioExtendedEntitiesAndFindIntents.swift:51-175, 623-707, 1049-1317` | `Curio, CurioiOS` | All 10 Shared List (`PicklistDefinition`) EntityQueries and AppIntents Bypass Vault Lock State, Per-Collection Shortcuts Policy, and Read Audit Logging |
-| **CURIO-039** | **High** | `Apple Shortcuts` | `Apple Shortcuts`, `Importing`, `CSV Handling`, `API` | `Curio/Store/CurioProStore.swift:145-186, 242-286` | `Curio, CurioiOS, CurioCore, CurioWatch` | Cold-Launch CurioProStore StoreKit 2 Entitlement Race Falsely Caps or Blocks Paid Pro Subscribers in Headless Shortcuts and Cold-Launch Share Extension CSV Drains |
-| **CURIO-040** | **High** | `Apple Shortcuts` | `Apple Shortcuts` | `Curio/Intents/CurioAppIntents.swift:946-1023` | `Curio, CurioiOS` | `CurioCalculateSummaryIntent` Silently Returns Total Document Count for Non-Existent Field Names and Ignores `.checkbox` Fields on `.percentTrue` |
-| **CURIO-041** | **High** | `Apple Shortcuts` | `Apple Shortcuts`, `Importing`, `CSV Handling` | `scripts/generate_starter_shortcuts.py:66-68, 250-299, 345-397, 420-440, 480-539` | `Curio, CurioiOS, CurioCore` | Bundled Showcase `.shortcut` Workflows Drop/Erase `.date` Fields on Unformatted `CurrentDate` Tokens, Target Non-Existent Template Columns, and Misconfigure `WFPropertyVariableAggrandizement` |
-| **CURIO-042** | **High** | `Importing` | `Importing`, `CSV Handling`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Codecs/SpreadsheetBridgeCodec.swift:581-688` | `CurioCore` | Intra-batch duplicate collision in planSpreadsheetUpsert emits duplicate UUIDs and clobbers later row updates with stale Row 1 data |
-| **CURIO-043** | **High** | `Importing` | `Importing`, `CSV Handling`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Store/CurioVaultSessionStore.swift:1040-1092` | `CurioCore` | upsertSpreadsheetData leaks created schema fields on failure, drops forward intra-batch links in memory, and over-stamps sync HLCs |
-| **CURIO-044** | **High** | `Importing` | `Importing`, `CSV Handling`, `API`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Database/SQLiteDatabase.swift:1256-1300` | `CurioCore` | Cross-collection Short ID collisions silently desynchronize in-memory DocumentRecord.shortID from SQLite and emit 8-char IDs |
-| **CURIO-045** | **High** | `CSV Handling` | `CSV Handling`, `Importing`, `Exporting`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Codecs/SpreadsheetBridgeCodec.swift:628-648` | `CurioCore` | Spreadsheet upsert unconditionally overwrites unchanged .address cells, wiping stored GPS coordinates, place labels, and map overrides |
-| **CURIO-046** | **High** | `CSV Handling` | `CSV Handling`, `Importing`, `Exporting`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Codecs/CSVAndJSONCodec.swift:45-63` | `CurioCore` | Formula-injection neutralization bypass (+inf/-nan/+0x floats, fullwidth triggers, CRLF) and incomplete stripFormulaEscapePrefix corrupting '= cells, headers, and links |
-| **CURIO-047** | **High** | `CSV Handling` | `CSV Handling`, `Importing`, `Exporting` | `Packages/CurioCore/Sources/CurioCore/Models/FieldValue.swift:1125-1140` | `CurioCore` | Locale-dependent and 4-decimal-capped .decimal / .currency CSV export causes 1,000x multiplication on round-trip in comma-decimal locales |
-| **CURIO-048** | **High** | `CSV Handling` | `CSV Handling`, `Importing`, `Apple Shortcuts`, `API` | `Packages/CurioCore/Sources/CurioCore/Models/FieldValue.swift:1294-1394` | `CurioCore` | parseFlexibleNumberString flips negative currency with leading symbol ("$-45.00", "USD -45.00") to positive, parses arbitrary text/dates as numbers, and admits NaN/Infinity |
-| **CURIO-049** | **High** | `CSV Handling` | `CSV Handling`, `Importing`, `Exporting`, `Apple Shortcuts`, `API` | `Packages/CurioCore/Sources/CurioCore/Codecs/SpreadsheetBridgeCodec.swift:758-766` | `CurioCore` | Multi-document relationship (.documents) round-trip splits on commas and deletes links to records whose titles contain commas |
-| **CURIO-050** | **High** | `CSV Handling` | `CSV Handling`, `Importing`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Codecs/CSVAndJSONCodec.swift:152-163` | `CurioCore` | UTF-16 Excel exports, Windows-1252 characters (€), binary files, and European semicolon CSVs are corrupted by CSV/delimited decoders |
-| **CURIO-051** | **High** | `CSV Handling` | `CSV Handling`, `Importing`, `Exporting`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Models/FieldValue.swift:1455-1564` | `CurioCore` | Two-digit year CSV dates ("5/1/26") parse as 0026 AD (2,000 years ago) and UTC ISO timestamps shift calendar days across timezones |
-| **CURIO-052** | **High** | `CSV Handling` | `CSV Handling`, `Importing`, `Exporting`, `Apple Shortcuts`, `API` | `Packages/CurioCore/Sources/CurioCore/Codecs/SpreadsheetBridgeCodec.swift:694-740` | `CurioCore` | parseKeyValueAssignments, stringifyJSONValue, and parseKeyValueOrDelimitedClipboard Corrupt 'Key: URL?a=b' Lines, Single-Document JSON Array Envelopes, and Nested JSON Objects (NextSTEP Plists) |
-| **CURIO-053** | **Medium** | `API` | `API`, `Importing`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Catalog/CatalogService.swift:80-170` | `CurioCore` | Missing HTTP Status Validation, Zero 429/503 Backoff, and Misleading providerDisabled Error Masking Across CatalogService |
-| **CURIO-054** | **Medium** | `API` | `API`, `Importing`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Catalog/CatalogService.swift:863-875` | `CurioCore` | Unescaped Query and Path Delimiters in Custom REST Catalog Templates and Brandfetch Search URLs |
-| **CURIO-055** | **Medium** | `API` | `API`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Store/CurioVaultSessionURLRouter.swift:28-210` | `CurioCore` | curio:// URL Router Bypasses Per-Collection Automation Policies, and URL Automation Token / Brave & Proxy Keychain Controls Have Zero UI Wiring |
-| **CURIO-056** | **Medium** | `Apple Shortcuts` | `Apple Shortcuts`, `Exporting`, `Importing`, `API` | `Curio/ViewModels/WorkspaceStore.swift:1205-1264` | `Curio / CurioiOS / CurioCore` | Split-Brain curio:// Deep-Link Interception Drops Widget Chart, Saved-View, and iOS Search Parameters and Bypasses macOS Offline Web Clips Guard |
-| **CURIO-057** | **Medium** | `API` | `API` | `Curio/DesignSystem/CurioAddressMapUI.swift:63-150` | `Curio` | Unthrottled MKLocalSearch Batch Geocoding Triggers MKError.loadingThrottled and Permanently Poisons Session failedQueries Cache |
-| **CURIO-058** | **Medium** | `API` | `API`, `Importing` | `Curio/Views/Modals/FormulaWebImageAndRecipesModals.swift:322-368` | `Curio` | Unbounded Main-Actor Full-Resolution Bitmap Decompression Without 12,000px / 100MP Bomb Guards in Remote Image Preview Grids |
-| **CURIO-059** | **Medium** | `API` | `API`, `Importing` | `CurioiOS/Views/Document/MobileDocumentEditorSheet.swift:147-164, 1824-1886` | `CurioiOS / Curio` | Uncancelled Editor & Web-Image Tasks Race Stale Results, Mutate Collection Schemas Before Save, Drop Late Covers on iOS Save, and Orphan MediaVault Files |
-| **CURIO-060** | **Medium** | `API` | `API`, `Importing`, `Apple Shortcuts` | `CurioWatch/ViewModels/WatchWorkspaceStore.swift:142-149, 205-246` | `CurioWatch / CurioiOS` | Pre-Pairing Watch Starter Seeding Creates Divergent Duplicate Collections After iPhone Pairing, and WCSessionDelegate Blocks WatchConnectivity Delivery Thread Synchronously |
-| **CURIO-061** | **Medium** | `Importing` | `Importing`, `CSV Handling`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/WebClips/ShareSheetDocumentBridge.swift:851-976` | `CurioCore` | Inconsistent Free-Tier 100-Document Cap Enforcement: Silent Truncation in upsertSpreadsheetData, Misleading Error in Clone Document, and Cap Bypasses in Share Spools, Watch Shortcuts, and Cross-Collection Archive Reassignment |
-| **CURIO-062** | **Medium** | `Importing` | `Importing`, `API` | `Packages/CurioCore/Sources/CurioCore/WebClips/WebClipService.swift:216-307` | `CurioCore` | WebClipMetadataParser Mid-Scalar UTF-8 Slice Mojibake, Double HTML-Entity Unescaping, Quoted-'>' Meta Truncation, and og:image HTTP Shadowing |
-| **CURIO-063** | **Medium** | `Importing` | `Importing`, `CSV Handling` | `Packages/CurioCore/Sources/CurioCore/Database/SQLiteDatabase.swift:1491-1559` | `CurioCore` | bulkUpsertDocumentsLocked Falsely Stamps field_hlc Clear Events on Relationship Fields and Exposes Locked-Collection document_links While Locked |
-| **CURIO-064** | **Medium** | `Exporting` | `Exporting`, `Apple Shortcuts`, `API`, `CSV Handling` | `Packages/CurioCore/Sources/CurioCore/Codecs/SpreadsheetBridgeCodec.swift:349-425` | `CurioCore` | SpreadsheetBridgeCodec.encodeJSONRecordsData Coerces Boolean, Date, Empty, and Leading-Zero String Formulas via numericValue and Overwrites Duplicate Field Names |
-| **CURIO-065** | **Medium** | `Exporting` | `Exporting`, `Apple Shortcuts`, `Importing` | `Packages/CurioCore/Sources/CurioCore/Store/CurioVaultSessionStore.swift:2201-2248` | `CurioCore` | .group of .secret (groupItemKind == .secret) Scrubbing & Redaction Gaps in moveDocument, Apple Shortcuts Summary Aggregates, and stripSecretFieldAssignments |
-| **CURIO-066** | **Medium** | `Exporting` | `Exporting` | `Packages/CurioCore/Sources/CurioCore/Models/CurioWidgetSnapshot.swift:1333-1406` | `CurioCore` | Widget Snapshot Export Bugs: referencedUnlockedMediaSHAs() Deletes rediscoverItems Thumbnails, macOS lockCollectionSession Leaves Widget Snapshot & Selection Stale, and App Group Files Bypass excludeFromSystemBackups |
-| **CURIO-067** | **Medium** | `Exporting` | `Exporting` | `Packages/CurioCore/Sources/CurioCore/Store/CurioVaultArchiveSupport.swift:186-222` | `CurioCore` | makeEncryptedArchiveSnapshot() Synchronously Loads and Base64-Encodes All Full-Resolution MediaVault Files Into RAM Simultaneously (~4x MediaVault Size Peak Heap / iOS Jetsam OOM) |
-| **CURIO-068** | **Medium** | `Exporting` | `Exporting` | `Curio/Views/DocumentInspectorView.swift:1234-1252` | `Curio` | macOS Image Export (saveMediaReferenceToDisk & saveImageToDisk) Writes Re-Encoded PNG Bytes Into .jpg/.heic/.gif/.webp Filenames Instead of Exporting Original MediaVault Bytes |
-| **CURIO-069** | **Medium** | `Apple Shortcuts` | `Apple Shortcuts` | `CurioiOS/ViewModels/MobileWorkspaceStore.swift:84-92, 387-390, 1598-1602, 1650-1657` | `Curio, CurioiOS` | Direct `coreStore` Shortcuts Mutations Desynchronize Live UI State, iOS `Open View` Drops Saved View Filters/Sort, and Background Debounce Tasks Race Process Suspension |
-| **CURIO-070** | **Medium** | `Apple Shortcuts` | `Apple Shortcuts` | `Curio/Intents/CurioAppIntents.swift:689-743` | `Curio, CurioiOS, CurioCore` | `CurioFindDocumentsIntent` Bypasses SQLite FTS5 Index with O(N*M) Formula Evaluation and `shortcutsDocumentsInSavedView` Sorts Relationship Columns by Random UUID Strings |
-| **CURIO-071** | **Medium** | `CSV Handling` | `CSV Handling`, `Importing` | `Packages/CurioCore/Sources/CurioCore/Codecs/CSVAndJSONCodec.swift:273-418` | `CurioCore` | CSV schema inference never infers .date columns, strips leading zeros from codes, turns 0/1 integer counts into .checkbox, truncates .select options at row 40, and wipes non-numeric 'Price'/'Cost'/'Amount' columns |
-| **CURIO-072** | **Medium** | `CSV Handling` | `CSV Handling`, `Importing`, `Exporting` | `Packages/CurioCore/Sources/CurioCore/Models/FieldValue.swift:1144-1152` | `CurioCore` | Spreadsheet round-trip drops seconds on .timeInterval >= 1 hour, wipes Group-of-Rating ('★★★★☆') cells, fails to clamp .rating to 0...5, and fragments single-item Groups containing semicolons |
-| **CURIO-073** | **Medium** | `CSV Handling` | `CSV Handling`, `Importing`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Codecs/SpreadsheetBridgeCodec.swift:504-560` | `CurioCore` | planSpreadsheetUpsert binds duplicate column headers to the same field (allowing blank duplicate columns to erase values) and re-creates >80-char headers on every sync |
-| **CURIO-074** | **Medium** | `CSV Handling` | `CSV Handling`, `Importing`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Automation/CurioShortcutsBridge.swift:805-839` | `CurioCore` | Quick Recipes clipboard parser misclassifies RFC-4180 quoted-header CSVs and semicolon CSVs as plain lines, creating garbage documents |
-| **CURIO-075** | **Medium** | `CSV Handling` | `CSV Handling`, `Exporting`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Codecs/SpreadsheetBridgeCodec.swift:291-296` | `CurioCore` | escapeMarkdownCell leaves backslashes before pipes unescaped (\| -> \\|) and misses standalone CR / Unicode line breaks, corrupting Markdown table columns and rows |
-| **CURIO-076** | **Medium** | `CSV Handling` | `CSV Handling`, `Importing`, `Exporting` | `Curio/Views/Modals/SettingsModalSheet.swift:836-885` | `Curio` | macOS Spreadsheet actions and Settings subpage read/overwrite hidden background collection when viewing Pinned or fail against fallback collection |
-| **CURIO-077** | **Low** | `Exporting` | `Exporting`, `CSV Handling`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Store/CurioVaultSessionStore.swift:1015-1037` | `CurioCore` | ASCII-Only Export Filename Sanitization Collapses Non-Latin / Unicode Names to Underscores ('__.csv') and documentJSONString Allows Fields Named 'id'/'shortID' to Overwrite Metadata |
-| **CURIO-078** | **Low** | `CSV Handling` | `CSV Handling`, `Exporting` | `CurioiOS/Views/MobileSyncAndSettingsViews.swift:1005-1212` | `CurioiOS` | iOS SpreadsheetsImportExportSettingsPage .fileExporter hardcodes UTType.data instead of format-specific CSV/TSV/Markdown/JSON content types |
-| **CURIO-079** | **Low** | `Exporting` | `Exporting`, `CSV Handling` | `CurioiOS/Views/CurioiOSRootView.swift:1470-1474` | `CurioiOS` | iOS Collection & Document Share Actions Ignore Active Search/Sort Filters and Concatenate Raw Internal JSON Payloads Alongside Human-Readable Summaries |
-| **CURIO-080** | **Low** | `Importing` | `Importing` | `Packages/CurioCore/Sources/CurioCore/WebClips/ShareSheetDocumentBridge.swift:1065-1138` | `CurioCore` | ShareSheetDocumentBridge.buildMappedFieldValue Injects Untyped .text Values Into Numeric, Currency, and Computed Columns on Parse Failure |
-| **CURIO-081** | **Low** | `Importing` | `Importing`, `CSV Handling` | `CurioiOS/ViewModels/MobileWorkspaceStore.swift:1435-1453` | `CurioiOS` | iOS onOpenURL Retains Uncleaned .curioarchive Copies in Documents/Inbox and Drops Incoming .json / .csv Files |
+| ID | Severity | Status | Primary Subsystem | Affected Subsystems | File & Lines | Module | Title |
+|---|---|---|---|---|---|---|---|
+| **CURIO-001** | **Critical** | `RESOLVED` (`v2.9.2`) | `API` | `API`, `Importing`, `Apple Shortcuts`, `CSV Handling` | `Packages/CurioCore/Sources/CurioCore/Security/SecurityVault.swift:1867-1871` | `CurioCore` | Unbounded In-Memory Buffering Before 15 MB Check in NetworkBoundaryGuard.secureFetch Causes OOM / Share Extension Jetsam |
+| **CURIO-002** | **Critical** | `RESOLVED` (`v2.9.2`) | `Exporting` | `Exporting`, `Importing`, `API`, `CSV Handling` | `Packages/CurioCore/Sources/CurioCore/Codecs/CSVAndJSONCodec.swift:434-564` | `CurioCore` | Encrypted .curioarchive Backups >25 MB Decompressed JSON Permanently Fail Restore, Lack Bounded LZFSE Decompression, Freeze @MainActor During 600k-Round PBKDF2, and Lose Post-Restore Sync HLC Conflicts |
+| **CURIO-003** | **Critical** | `RESOLVED` (`v2.9.2`) | `Exporting` | `Exporting`, `Importing` | `Packages/CurioCore/Sources/CurioCore/Store/CurioVaultArchiveSupport.swift:148-223` | `CurioCore` | Silent Data Loss in Encrypted Backup (.curioarchive): makeEncryptedArchiveSnapshot() Exports Empty Shell Documents and Nil Vault DEK When RAM-Only Vault Is Locked, Permanently Wiping Protected Collections on Restore |
+| **CURIO-004** | **Critical** | `RESOLVED` (`v2.9.2`) | `Importing` | `Importing`, `Exporting` | `Packages/CurioCore/Sources/CurioCore/Store/CurioVaultArchiveSupport.swift:10-111` | `CurioCore` | Cross-Device .curioarchive Restore Causes Split-Key Corruption on Vault DEK Mismatch (Undecryptable .secret Envelopes and .cenc Media) and Lacks Atomic SQLite/MediaVault Rollback |
+| **CURIO-005** | **Critical** | `RESOLVED` (`v2.9.2`) | `Importing` | `Importing`, `Exporting` | `Packages/CurioCore/Sources/CurioCore/Store/CurioVaultArchiveSupport.swift:10-119` | `CurioCore` | bulkImportArchive leaks locked-collection media as unencrypted plaintext on disk when Free Tier cap truncates documents |
+| **CURIO-006** | **Critical** | `RESOLVED` (`v2.9.2`) | `Importing` | `Importing`, `Exporting` | `Packages/CurioCore/Sources/CurioCore/Database/SQLiteDatabase.swift:666-722` | `CurioCore` | Locked-Collection Downgrade and Split-Ciphertext Corruption When Importing Plaintext JSON Workspace Archive |
+| **CURIO-007** | **Critical** | `RESOLVED` (`v2.9.2`) | `Importing` | `Importing`, `API`, `CSV Handling` | `Packages/CurioCore/Sources/CurioCore/WebClips/ShareSheetDocumentBridge.swift:664-1000` | `CurioCore` | Destructive Pre-Commit App Group Spool Wiping and Swallowed Ingestion Failures Permanently Destroy Shared Web Clips, Documents, and CSV Imports |
+| **CURIO-008** | **Critical** | `RESOLVED` (`v2.9.2`) | `Importing` | `Importing`, `API`, `CSV Handling` | `Curio/ShareExtensionShared/WebClipShareSheetUI.swift:218-254, 828-875` | `CurioShareExtension / CurioiOSShareExtension` | Share Extension Jetsam via Unbounded Image/CSV Spool Amplification & Missing Pixel-Bomb Guards, Plus Isolated Ephemeral Privacy Policy Bypassing Audit Logs |
+| **CURIO-009** | **Critical** | `RESOLVED` (`v2.9.2`) | `Apple Shortcuts` | `Apple Shortcuts`, `Exporting` | `Curio/Intents/CurioAppIntents.swift:8-24, 102-115, 152-187, 280-293` | `Curio, CurioiOS, CurioWatch` | Blind Shortcut Aliases Force-Disabled in Production and Pre-Auth Name Probing Leaks Locked `.requireBiometrics` Collection Titles |
+| **CURIO-010** | **Critical** | `RESOLVED` (`v2.9.2`) | `Apple Shortcuts` | `Apple Shortcuts`, `API`, `Exporting` | `Packages/CurioCore/Sources/CurioCore/Store/CurioVaultSessionStore.swift:1650-1664` | `CurioCore` | Headless Biometric Shortcuts Auth Permanently Unlocks Protected Vaults and 256-Bit Session DEK in Background RAM |
+| **CURIO-011** | **Critical** | `RESOLVED` (`v2.9.2`) | `CSV Handling` | `CSV Handling`, `Importing`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Codecs/SpreadsheetBridgeCodec.swift:59-156` | `CurioCore` | Unquoted mid-cell double quotes toggle inQuotes mid-field and swallow subsequent spreadsheet rows and delimiters |
+| **CURIO-012** | **Critical** | `RESOLVED` (`v2.9.2`) | `API` | `API` | `Packages/CurioCore/Sources/CurioCore/Sync/WatchSyncEnvelopeBridge.swift:193-280` | `CurioCore` | WatchConnectivity Base64-Padded Envelopes Exceed 65 KB WCSession Limits While Prematurely Committing Watch Sync Cursors |
+| **CURIO-013** | **Critical** | `RESOLVED` (`v2.9.2`) | `API` | `API` | `Packages/CurioCore/Sources/CurioCore/Sync/ZeroKnowledgeiCloudRelay.swift:911-1015` | `CurioCore` | CloudKit Relay Backend Silently Discards Per-Record Save/Fetch Failures, Masks partialFailure Zone Errors, and Lacks Retry-After Backoff |
+| **CURIO-014** | **High** | `RESOLVED` (`v2.9.2`) | `API` | `API`, `Importing`, `CSV Handling` | `Packages/CurioCore/Sources/CurioCore/Security/SecurityVault.swift:1712-1844` | `CurioCore` | Blocking C getaddrinfo Starves Cooperative Thread Pool, Bypasses Timeouts, and Leaves DNS-Rebinding TOCTOU and IP Blocklist Gaps |
+| **CURIO-015** | **High** | `RESOLVED` (`v2.9.2`) | `API` | `API`, `Importing` | `Packages/CurioCore/Sources/CurioCore/Security/SecurityVault.swift:1886-1916` | `CurioCore` | RedirectValidatingDelegate Silently Returns 3xx on Blocked SSRF/Downgrade Redirects and Misses Port/Query Credential Isolation |
+| **CURIO-016** | **High** | `RESOLVED` (`v2.9.2`) | `Importing` | `Importing`, `API` | `Curio/ShareExtensionShared/WebClipShareSheetUI.swift:828-855` | `CurioShareExtension` | Share Extension Image Fallback Performs Unguarded Synchronous Network Fetch (Offline-Mode & SSRF Bypass) and Omits Security-Scoped File Access |
+| **CURIO-017** | **High** | `RESOLVED` (`v2.9.2`) | `Importing` | `Importing`, `API`, `CSV Handling`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Store/CurioVaultRemoteImageImportSupport.swift:74-395` | `CurioCore` | Fail-Open try? Vault Key Resolution Writes Unencrypted Media to Disk for Locked Collections Across Image Import Paths, and Mid-Flight Lock/Offline Transitions Orphan Downloads |
+| **CURIO-018** | **High** | `RESOLVED` (`v2.9.2`) | `Importing` | `Importing`, `API` | `Packages/CurioCore/Sources/CurioCore/Security/MediaVault.swift:283-328` | `CurioCore` | MediaVault.writeIncomingSyncedMedia and bulkImportArchive bypass SHA-256 verification, extension allowlisting, and image bomb checks |
+| **CURIO-019** | **High** | `RESOLVED` (`v2.9.2`) | `Importing` | `Importing` | `Packages/CurioCore/Sources/CurioCore/Security/MediaVault.swift:52-93` | `CurioCore` | Multi-Frame Animated Image Decompression Bomb, Fail-Open EXIF/GPS Persistence, and Frame-Timing Stripping in MediaVault.ingestImageData |
+| **CURIO-020** | **High** | `RESOLVED` (`v2.9.2`) | `Importing` | `Importing`, `API`, `Exporting` | `Packages/CurioCore/Sources/CurioCore/Security/MediaVault.swift:337-487` | `CurioCore` | Premature Deletion of Shared Content-Addressed Media Blobs in deleteUnreferencedMedia and Missing Reference-Counted Orphan Cleanup on Delete, Overwrite, or Lock |
+| **CURIO-021** | **High** | `RESOLVED` (`v2.9.2`) | `Importing` | `Importing`, `Exporting` | `Packages/CurioCore/Sources/CurioCore/Database/SQLiteDatabase.swift:1438-1471` | `CurioCore` | Self-Referential Foreign Key Ordering Violation Aborts Workspace Backup Restore for Sub-Collections and Partial Plaintext Archives |
+| **CURIO-022** | **High** | `RESOLVED` (`v2.9.2`) | `API` | `API` | `Packages/CurioCore/Sources/CurioCore/Sync/CurioSyncCoordinatorAndTransports.swift:1278-1307` | `CurioCore` | LocalPeerSyncService.sendSingleEndpointRequest Hangs Indefinitely on Unreachable LAN Endpoints, Leaking Continuations and Breaking Remote iCloud QR Pairing |
+| **CURIO-023** | **High** | `RESOLVED` (`v2.9.2`) | `API` | `API` | `Packages/CurioCore/Sources/CurioCore/Sync/CurioSyncCoordinatorAndTransports.swift:1125-1259` | `CurioCore` | Shared Global "lan" Transport Cursor Skips Offline Multi-Peer Deltas and Commits Before TCP Send Confirmation |
+| **CURIO-024** | **High** | `RESOLVED` (`v2.9.2`) | `API` | `API` | `Curio/ViewModels/WorkspaceStore.swift:2182-2238` | `Curio` | Ephemeral EpochRotationEnvelope Loss on Offline or Watch Unlink Permanently Desynchronizes Remaining Peers, Plus Concurrent Sync Re-Entrancy Race |
+| **CURIO-025** | **High** | `RESOLVED` (`v2.9.2`) | `Importing` | `Importing`, `API`, `Exporting` | `Curio/Views/Modals/ProSecurityAndSyncModals.swift:1641-1654` | `Curio` | Missing Security-Scoped Bookmark Persistence and startAccessingSecurityScopedResource() Breaks Sandboxed macOS Blind Mailbox Folder Sync/Import Across Relaunches |
+| **CURIO-026** | **High** | `RESOLVED` (`v2.9.2`) | `API` | `API`, `Importing` | `website/workers/web-image-worker.js:15-123` | `CurioWebImagesWorker` | Unauthenticated, Un-Rate-Limited Public Cloudflare Worker Brave Proxy and Disconnected Client Worker Bearer Auth / TMDB Route |
+| **CURIO-027** | **High** | `RESOLVED` (`v2.9.2`) | `API` | `API`, `Importing` | `Packages/CurioCore/Sources/CurioCore/Catalog/WebImageDiscoveryService.swift:1274-1321` | `CurioCore` | WebImageDiscoveryService Leaks BYOK / Custom-Proxy Queries to Default Curio Workers and Cascades 2-3x Brave Requests on Empty or 429 Responses |
+| **CURIO-028** | **High** | `RESOLVED` (`v2.9.2`) | `API` | `API`, `Apple Shortcuts`, `Importing` | `Packages/CurioCore/Sources/CurioCore/Catalog/CatalogService.swift:201-247` | `CurioCore` | CatalogService.resolveAndIngestArtwork Swallows CancellationError and Cascades 100s+ Fallbacks Past Shortcuts Watchdog While Leaking Undisclosed Logo Queries |
+| **CURIO-029** | **High** | `RESOLVED` (`v2.9.2`) | `Apple Shortcuts` | `Apple Shortcuts`, `Exporting`, `API` | `CurioWidgetsShared/CurioWidgetEntitiesAndIntents.swift:952-1069` | `CurioMacWidgets / CurioiOSWidgets` | Out-of-Process CurioLockVaultsIntent Falsely Reports Vaults Locked While Suspended iOS App Retains Unlocked Keys, and Control/Watch Intents Bypass Policy & Cold-Launch Routing |
+| **CURIO-030** | **High** | `RESOLVED` (`v2.9.2`) | `Exporting` | `Exporting` | `CurioiOS/Views/Document/MobileDocumentDetailView.swift:854-886` | `CurioiOS` | Revealed .secret and .group([.secret]) Passwords Persist in View @State Across Auto-Lock and Manual Vault Lock, Allowing Unauthenticated Clipboard Export From Locked Documents |
+| **CURIO-031** | **High** | `RESOLVED` (`v2.9.2`) | `Exporting` | `Exporting`, `CSV Handling` | `CurioiOS/Views/MobilePinnedAndNewCollectionViews.swift:1205-1241` | `CurioiOS` | iOS Search Tab File Export Writes Plaintext Protected-Collection Data to temporaryDirectory/CurioExports Without FileProtectionType.complete and Never Cleans Up Temp Files on Share Dismissal or Vault Lock |
+| **CURIO-032** | **High** | `RESOLVED` (`v2.9.2`) | `Exporting` | `Exporting`, `Importing`, `API` | `Packages/CurioCore/Sources/CurioCore/Store/CurioVaultArchiveSupport.swift:121-146` | `CurioCore` | Plaintext Workspace JSON Export (exportPlaintextArchiveData) Leaks CustomRESTCatalogConfig Endpoint Credentials/API Keys and Emits Dangling MediaReference Records Without Bundled Media |
+| **CURIO-033** | **High** | `RESOLVED` (`v2.9.2`) | `Exporting` | `Exporting`, `Importing`, `API`, `Apple Shortcuts`, `CSV Handling` | `Packages/CurioCore/Sources/CurioCore/Codecs/SpreadsheetBridgeCodec.swift:209-215, 390-405` | `CurioCore` | Unhydrated Pending Remote Image URLs Are Lost or Stranded Across JSON/CSV Exports, Document Moves, Dictionary Shortcuts, Background AppIntents, and Multi-Device Sync |
+| **CURIO-034** | **High** | `RESOLVED` (`v2.9.2`) | `Apple Shortcuts` | `Apple Shortcuts`, `Exporting` | `Curio/Intents/CurioDocumentValueAndNavigationIntents.swift:84-93, 118-138, 326-335, 362-371, 398-407, 434-443, 490-508, 536-545, 573-582, 610-619, 649-664, 692-706` | `Curio, CurioiOS` | 13 Read & Typed-Value AppIntents Capture Unhydrated Pre-Unlock `DocumentRecord` Struct Before `authorizeShortcutsAccess`, Returning Empty/`nil` After Touch ID Succeeds |
+| **CURIO-035** | **High** | `RESOLVED` (`v2.9.2`) | `Apple Shortcuts` | `Apple Shortcuts`, `Exporting` | `Packages/CurioCore/Sources/CurioCore/Automation/CurioVaultSessionShortcutsExtensions.swift:135-256` | `CurioCore, Curio, CurioiOS` | `.secret` Schema Type-Downgrade, Enumeration, and Deletion via `Add or Configure Field`, `Delete Field`, and Secret Group Assignment Stripping Gaps |
+| **CURIO-036** | **High** | `RESOLVED` (`v2.9.2`) | `Apple Shortcuts` | `Apple Shortcuts`, `Exporting`, `CSV Handling`, `Importing` | `Packages/CurioCore/Sources/CurioCore/Automation/CurioVaultSessionShortcutsExtensions.swift:190-196, 233-235, 711-731` | `CurioCore, Curio, CurioiOS` | Cross-Collection Links, Reciprocal Inverse Injection, and Formula/Rollup Exports Bypass Target Collection .disabled/.requireBiometrics Policies and Leak Locked Document Short IDs & Counts |
+| **CURIO-037** | **High** | `RESOLVED` (`v2.9.2`) | `Exporting` | `Exporting`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Automation/CurioVaultSessionShortcutsExtensions.swift:258-269` | `CurioCore` | Apple Shortcuts .requireBiometrics Authentication Bypass in shortcutsEligibleSavedViews, CurioSavedViewEntityQuery, CurioFieldEntityQuery, and CurioFindViewsIntent Exports Saved Views, Schema Fields, and Formulas Without Biometric Prompt |
+| **CURIO-038** | **High** | `RESOLVED` (`v2.9.2`) | `Apple Shortcuts` | `Apple Shortcuts` | `Curio/Intents/CurioExtendedEntitiesAndFindIntents.swift:51-175, 623-707, 1049-1317` | `Curio, CurioiOS` | All 10 Shared List (`PicklistDefinition`) EntityQueries and AppIntents Bypass Vault Lock State, Per-Collection Shortcuts Policy, and Read Audit Logging |
+| **CURIO-039** | **High** | `RESOLVED` (`v2.9.2`) | `Apple Shortcuts` | `Apple Shortcuts`, `Importing`, `CSV Handling`, `API` | `Curio/Store/CurioProStore.swift:145-186, 242-286` | `Curio, CurioiOS, CurioCore, CurioWatch` | Cold-Launch CurioProStore StoreKit 2 Entitlement Race Falsely Caps or Blocks Paid Pro Subscribers in Headless Shortcuts and Cold-Launch Share Extension CSV Drains |
+| **CURIO-040** | **High** | `RESOLVED` (`v2.9.2`) | `Apple Shortcuts` | `Apple Shortcuts` | `Curio/Intents/CurioAppIntents.swift:946-1023` | `Curio, CurioiOS` | `CurioCalculateSummaryIntent` Silently Returns Total Document Count for Non-Existent Field Names and Ignores `.checkbox` Fields on `.percentTrue` |
+| **CURIO-041** | **High** | `RESOLVED` (`v2.9.2`) | `Apple Shortcuts` | `Apple Shortcuts`, `Importing`, `CSV Handling` | `scripts/generate_starter_shortcuts.py:66-68, 250-299, 345-397, 420-440, 480-539` | `Curio, CurioiOS, CurioCore` | Bundled Showcase `.shortcut` Workflows Drop/Erase `.date` Fields on Unformatted `CurrentDate` Tokens, Target Non-Existent Template Columns, and Misconfigure `WFPropertyVariableAggrandizement` |
+| **CURIO-042** | **High** | `RESOLVED` (`v2.9.2`) | `Importing` | `Importing`, `CSV Handling`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Codecs/SpreadsheetBridgeCodec.swift:581-688` | `CurioCore` | Intra-batch duplicate collision in planSpreadsheetUpsert emits duplicate UUIDs and clobbers later row updates with stale Row 1 data |
+| **CURIO-043** | **High** | `RESOLVED` (`v2.9.2`) | `Importing` | `Importing`, `CSV Handling`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Store/CurioVaultSessionStore.swift:1040-1092` | `CurioCore` | upsertSpreadsheetData leaks created schema fields on failure, drops forward intra-batch links in memory, and over-stamps sync HLCs |
+| **CURIO-044** | **High** | `RESOLVED` (`v2.9.2`) | `Importing` | `Importing`, `CSV Handling`, `API`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Database/SQLiteDatabase.swift:1256-1300` | `CurioCore` | Cross-collection Short ID collisions silently desynchronize in-memory DocumentRecord.shortID from SQLite and emit 8-char IDs |
+| **CURIO-045** | **High** | `RESOLVED` (`v2.9.2`) | `CSV Handling` | `CSV Handling`, `Importing`, `Exporting`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Codecs/SpreadsheetBridgeCodec.swift:628-648` | `CurioCore` | Spreadsheet upsert unconditionally overwrites unchanged .address cells, wiping stored GPS coordinates, place labels, and map overrides |
+| **CURIO-046** | **High** | `RESOLVED` (`v2.9.2`) | `CSV Handling` | `CSV Handling`, `Importing`, `Exporting`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Codecs/CSVAndJSONCodec.swift:45-63` | `CurioCore` | Formula-injection neutralization bypass (+inf/-nan/+0x floats, fullwidth triggers, CRLF) and incomplete stripFormulaEscapePrefix corrupting '= cells, headers, and links |
+| **CURIO-047** | **High** | `RESOLVED` (`v2.9.2`) | `CSV Handling` | `CSV Handling`, `Importing`, `Exporting` | `Packages/CurioCore/Sources/CurioCore/Models/FieldValue.swift:1125-1140` | `CurioCore` | Locale-dependent and 4-decimal-capped .decimal / .currency CSV export causes 1,000x multiplication on round-trip in comma-decimal locales |
+| **CURIO-048** | **High** | `RESOLVED` (`v2.9.2`) | `CSV Handling` | `CSV Handling`, `Importing`, `Apple Shortcuts`, `API` | `Packages/CurioCore/Sources/CurioCore/Models/FieldValue.swift:1294-1394` | `CurioCore` | parseFlexibleNumberString flips negative currency with leading symbol ("$-45.00", "USD -45.00") to positive, parses arbitrary text/dates as numbers, and admits NaN/Infinity |
+| **CURIO-049** | **High** | `RESOLVED` (`v2.9.2`) | `CSV Handling` | `CSV Handling`, `Importing`, `Exporting`, `Apple Shortcuts`, `API` | `Packages/CurioCore/Sources/CurioCore/Codecs/SpreadsheetBridgeCodec.swift:758-766` | `CurioCore` | Multi-document relationship (.documents) round-trip splits on commas and deletes links to records whose titles contain commas |
+| **CURIO-050** | **High** | `RESOLVED` (`v2.9.2`) | `CSV Handling` | `CSV Handling`, `Importing`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Codecs/CSVAndJSONCodec.swift:152-163` | `CurioCore` | UTF-16 Excel exports, Windows-1252 characters (€), binary files, and European semicolon CSVs are corrupted by CSV/delimited decoders |
+| **CURIO-051** | **High** | `RESOLVED` (`v2.9.2`) | `CSV Handling` | `CSV Handling`, `Importing`, `Exporting`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Models/FieldValue.swift:1455-1564` | `CurioCore` | Two-digit year CSV dates ("5/1/26") parse as 0026 AD (2,000 years ago) and UTC ISO timestamps shift calendar days across timezones |
+| **CURIO-052** | **High** | `RESOLVED` (`v2.9.2`) | `CSV Handling` | `CSV Handling`, `Importing`, `Exporting`, `Apple Shortcuts`, `API` | `Packages/CurioCore/Sources/CurioCore/Codecs/SpreadsheetBridgeCodec.swift:694-740` | `CurioCore` | parseKeyValueAssignments, stringifyJSONValue, and parseKeyValueOrDelimitedClipboard Corrupt 'Key: URL?a=b' Lines, Single-Document JSON Array Envelopes, and Nested JSON Objects (NextSTEP Plists) |
+| **CURIO-053** | **Medium** | `RESOLVED` (`v2.9.2`) | `API` | `API`, `Importing`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Catalog/CatalogService.swift:80-170` | `CurioCore` | Missing HTTP Status Validation, Zero 429/503 Backoff, and Misleading providerDisabled Error Masking Across CatalogService |
+| **CURIO-054** | **Medium** | `RESOLVED` (`v2.9.2`) | `API` | `API`, `Importing`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Catalog/CatalogService.swift:863-875` | `CurioCore` | Unescaped Query and Path Delimiters in Custom REST Catalog Templates and Brandfetch Search URLs |
+| **CURIO-055** | **Medium** | `RESOLVED` (`v2.9.2`) | `API` | `API`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Store/CurioVaultSessionURLRouter.swift:28-210` | `CurioCore` | curio:// URL Router Bypasses Per-Collection Automation Policies, and URL Automation Token / Brave & Proxy Keychain Controls Have Zero UI Wiring |
+| **CURIO-056** | **Medium** | `RESOLVED` (`v2.9.2`) | `Apple Shortcuts` | `Apple Shortcuts`, `Exporting`, `Importing`, `API` | `Curio/ViewModels/WorkspaceStore.swift:1205-1264` | `Curio / CurioiOS / CurioCore` | Split-Brain curio:// Deep-Link Interception Drops Widget Chart, Saved-View, and iOS Search Parameters and Bypasses macOS Offline Web Clips Guard |
+| **CURIO-057** | **Medium** | `RESOLVED` (`v2.9.2`) | `API` | `API` | `Curio/DesignSystem/CurioAddressMapUI.swift:63-150` | `Curio` | Unthrottled MKLocalSearch Batch Geocoding Triggers MKError.loadingThrottled and Permanently Poisons Session failedQueries Cache |
+| **CURIO-058** | **Medium** | `RESOLVED` (`v2.9.2`) | `API` | `API`, `Importing` | `Curio/Views/Modals/FormulaWebImageAndRecipesModals.swift:322-368` | `Curio` | Unbounded Main-Actor Full-Resolution Bitmap Decompression Without 12,000px / 100MP Bomb Guards in Remote Image Preview Grids |
+| **CURIO-059** | **Medium** | `RESOLVED` (`v2.9.2`) | `API` | `API`, `Importing` | `CurioiOS/Views/Document/MobileDocumentEditorSheet.swift:147-164, 1824-1886` | `CurioiOS / Curio` | Uncancelled Editor & Web-Image Tasks Race Stale Results, Mutate Collection Schemas Before Save, Drop Late Covers on iOS Save, and Orphan MediaVault Files |
+| **CURIO-060** | **Medium** | `RESOLVED` (`v2.9.2`) | `API` | `API`, `Importing`, `Apple Shortcuts` | `CurioWatch/ViewModels/WatchWorkspaceStore.swift:142-149, 205-246` | `CurioWatch / CurioiOS` | Pre-Pairing Watch Starter Seeding Creates Divergent Duplicate Collections After iPhone Pairing, and WCSessionDelegate Blocks WatchConnectivity Delivery Thread Synchronously |
+| **CURIO-061** | **Medium** | `RESOLVED` (`v2.9.2`) | `Importing` | `Importing`, `CSV Handling`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/WebClips/ShareSheetDocumentBridge.swift:851-976` | `CurioCore` | Inconsistent Free-Tier 100-Document Cap Enforcement: Silent Truncation in upsertSpreadsheetData, Misleading Error in Clone Document, and Cap Bypasses in Share Spools, Watch Shortcuts, and Cross-Collection Archive Reassignment |
+| **CURIO-062** | **Medium** | `RESOLVED` (`v2.9.2`) | `Importing` | `Importing`, `API` | `Packages/CurioCore/Sources/CurioCore/WebClips/WebClipService.swift:216-307` | `CurioCore` | WebClipMetadataParser Mid-Scalar UTF-8 Slice Mojibake, Double HTML-Entity Unescaping, Quoted-'>' Meta Truncation, and og:image HTTP Shadowing |
+| **CURIO-063** | **Medium** | `RESOLVED` (`v2.9.2`) | `Importing` | `Importing`, `CSV Handling` | `Packages/CurioCore/Sources/CurioCore/Database/SQLiteDatabase.swift:1491-1559` | `CurioCore` | bulkUpsertDocumentsLocked Falsely Stamps field_hlc Clear Events on Relationship Fields and Exposes Locked-Collection document_links While Locked |
+| **CURIO-064** | **Medium** | `RESOLVED` (`v2.9.2`) | `Exporting` | `Exporting`, `Apple Shortcuts`, `API`, `CSV Handling` | `Packages/CurioCore/Sources/CurioCore/Codecs/SpreadsheetBridgeCodec.swift:349-425` | `CurioCore` | SpreadsheetBridgeCodec.encodeJSONRecordsData Coerces Boolean, Date, Empty, and Leading-Zero String Formulas via numericValue and Overwrites Duplicate Field Names |
+| **CURIO-065** | **Medium** | `RESOLVED` (`v2.9.2`) | `Exporting` | `Exporting`, `Apple Shortcuts`, `Importing` | `Packages/CurioCore/Sources/CurioCore/Store/CurioVaultSessionStore.swift:2201-2248` | `CurioCore` | .group of .secret (groupItemKind == .secret) Scrubbing & Redaction Gaps in moveDocument, Apple Shortcuts Summary Aggregates, and stripSecretFieldAssignments |
+| **CURIO-066** | **Medium** | `RESOLVED` (`v2.9.2`) | `Exporting` | `Exporting` | `Packages/CurioCore/Sources/CurioCore/Models/CurioWidgetSnapshot.swift:1333-1406` | `CurioCore` | Widget Snapshot Export Bugs: referencedUnlockedMediaSHAs() Deletes rediscoverItems Thumbnails, macOS lockCollectionSession Leaves Widget Snapshot & Selection Stale, and App Group Files Bypass excludeFromSystemBackups |
+| **CURIO-067** | **Medium** | `RESOLVED` (`v2.9.2`) | `Exporting` | `Exporting` | `Packages/CurioCore/Sources/CurioCore/Store/CurioVaultArchiveSupport.swift:186-222` | `CurioCore` | makeEncryptedArchiveSnapshot() Synchronously Loads and Base64-Encodes All Full-Resolution MediaVault Files Into RAM Simultaneously (~4x MediaVault Size Peak Heap / iOS Jetsam OOM) |
+| **CURIO-068** | **Medium** | `RESOLVED` (`v2.9.2`) | `Exporting` | `Exporting` | `Curio/Views/DocumentInspectorView.swift:1234-1252` | `Curio` | macOS Image Export (saveMediaReferenceToDisk & saveImageToDisk) Writes Re-Encoded PNG Bytes Into .jpg/.heic/.gif/.webp Filenames Instead of Exporting Original MediaVault Bytes |
+| **CURIO-069** | **Medium** | `RESOLVED` (`v2.9.2`) | `Apple Shortcuts` | `Apple Shortcuts` | `CurioiOS/ViewModels/MobileWorkspaceStore.swift:84-92, 387-390, 1598-1602, 1650-1657` | `Curio, CurioiOS` | Direct `coreStore` Shortcuts Mutations Desynchronize Live UI State, iOS `Open View` Drops Saved View Filters/Sort, and Background Debounce Tasks Race Process Suspension |
+| **CURIO-070** | **Medium** | `RESOLVED` (`v2.9.2`) | `Apple Shortcuts` | `Apple Shortcuts` | `Curio/Intents/CurioAppIntents.swift:689-743` | `Curio, CurioiOS, CurioCore` | `CurioFindDocumentsIntent` Bypasses SQLite FTS5 Index with O(N*M) Formula Evaluation and `shortcutsDocumentsInSavedView` Sorts Relationship Columns by Random UUID Strings |
+| **CURIO-071** | **Medium** | `RESOLVED` (`v2.9.2`) | `CSV Handling` | `CSV Handling`, `Importing` | `Packages/CurioCore/Sources/CurioCore/Codecs/CSVAndJSONCodec.swift:273-418` | `CurioCore` | CSV schema inference never infers .date columns, strips leading zeros from codes, turns 0/1 integer counts into .checkbox, truncates .select options at row 40, and wipes non-numeric 'Price'/'Cost'/'Amount' columns |
+| **CURIO-072** | **Medium** | `RESOLVED` (`v2.9.2`) | `CSV Handling` | `CSV Handling`, `Importing`, `Exporting` | `Packages/CurioCore/Sources/CurioCore/Models/FieldValue.swift:1144-1152` | `CurioCore` | Spreadsheet round-trip drops seconds on .timeInterval >= 1 hour, wipes Group-of-Rating ('★★★★☆') cells, fails to clamp .rating to 0...5, and fragments single-item Groups containing semicolons |
+| **CURIO-073** | **Medium** | `RESOLVED` (`v2.9.2`) | `CSV Handling` | `CSV Handling`, `Importing`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Codecs/SpreadsheetBridgeCodec.swift:504-560` | `CurioCore` | planSpreadsheetUpsert binds duplicate column headers to the same field (allowing blank duplicate columns to erase values) and re-creates >80-char headers on every sync |
+| **CURIO-074** | **Medium** | `RESOLVED` (`v2.9.2`) | `CSV Handling` | `CSV Handling`, `Importing`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Automation/CurioShortcutsBridge.swift:805-839` | `CurioCore` | Quick Recipes clipboard parser misclassifies RFC-4180 quoted-header CSVs and semicolon CSVs as plain lines, creating garbage documents |
+| **CURIO-075** | **Medium** | `RESOLVED` (`v2.9.2`) | `CSV Handling` | `CSV Handling`, `Exporting`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Codecs/SpreadsheetBridgeCodec.swift:291-296` | `CurioCore` | escapeMarkdownCell leaves backslashes before pipes unescaped (\| -> \\|) and misses standalone CR / Unicode line breaks, corrupting Markdown table columns and rows |
+| **CURIO-076** | **Medium** | `RESOLVED` (`v2.9.2`) | `CSV Handling` | `CSV Handling`, `Importing`, `Exporting` | `Curio/Views/Modals/SettingsModalSheet.swift:836-885` | `Curio` | macOS Spreadsheet actions and Settings subpage read/overwrite hidden background collection when viewing Pinned or fail against fallback collection |
+| **CURIO-077** | **Low** | `RESOLVED` (`v2.9.2`) | `Exporting` | `Exporting`, `CSV Handling`, `Apple Shortcuts` | `Packages/CurioCore/Sources/CurioCore/Store/CurioVaultSessionStore.swift:1015-1037` | `CurioCore` | ASCII-Only Export Filename Sanitization Collapses Non-Latin / Unicode Names to Underscores ('__.csv') and documentJSONString Allows Fields Named 'id'/'shortID' to Overwrite Metadata |
+| **CURIO-078** | **Low** | `RESOLVED` (`v2.9.2`) | `CSV Handling` | `CSV Handling`, `Exporting` | `CurioiOS/Views/MobileSyncAndSettingsViews.swift:1005-1212` | `CurioiOS` | iOS SpreadsheetsImportExportSettingsPage .fileExporter hardcodes UTType.data instead of format-specific CSV/TSV/Markdown/JSON content types |
+| **CURIO-079** | **Low** | `RESOLVED` (`v2.9.2`) | `Exporting` | `Exporting`, `CSV Handling` | `CurioiOS/Views/CurioiOSRootView.swift:1470-1474` | `CurioiOS` | iOS Collection & Document Share Actions Ignore Active Search/Sort Filters and Concatenate Raw Internal JSON Payloads Alongside Human-Readable Summaries |
+| **CURIO-080** | **Low** | `RESOLVED` (`v2.9.2`) | `Importing` | `Importing` | `Packages/CurioCore/Sources/CurioCore/WebClips/ShareSheetDocumentBridge.swift:1065-1138` | `CurioCore` | ShareSheetDocumentBridge.buildMappedFieldValue Injects Untyped .text Values Into Numeric, Currency, and Computed Columns on Parse Failure |
+| **CURIO-081** | **Low** | `RESOLVED` (`v2.9.2`) | `Importing` | `Importing`, `CSV Handling` | `CurioiOS/ViewModels/MobileWorkspaceStore.swift:1435-1453` | `CurioiOS` | iOS onOpenURL Retains Uncleaned .curioarchive Copies in Documents/Inbox and Drops Incoming .json / .csv Files |
 
 ---
 
@@ -165,6 +180,7 @@ flowchart LR
 
 ### CURIO-001: Unbounded In-Memory Buffering Before 15 MB Check in NetworkBoundaryGuard.secureFetch Causes OOM / Share Extension Jetsam
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `Critical`
 - **Primary Subsystem:** `API`
 - **Affected Subsystems:** `API`, `Importing`, `Apple Shortcuts`, `CSV Handling`
@@ -212,6 +228,7 @@ for try await byte in asyncBytes {
 
 ### CURIO-002: Encrypted .curioarchive Backups >25 MB Decompressed JSON Permanently Fail Restore, Lack Bounded LZFSE Decompression, Freeze @MainActor During 600k-Round PBKDF2, and Lose Post-Restore Sync HLC Conflicts
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `Critical`
 - **Primary Subsystem:** `Exporting`
 - **Affected Subsystems:** `Exporting`, `Importing`, `API`, `CSV Handling`
@@ -317,6 +334,7 @@ return try decodeWorkspaceArchive(plainJSON, maxBytes: maxDecompressedArchiveByt
 
 ### CURIO-003: Silent Data Loss in Encrypted Backup (.curioarchive): makeEncryptedArchiveSnapshot() Exports Empty Shell Documents and Nil Vault DEK When RAM-Only Vault Is Locked, Permanently Wiping Protected Collections on Restore
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `Critical`
 - **Primary Subsystem:** `Exporting`
 - **Affected Subsystems:** `Exporting`, `Importing`
@@ -425,6 +443,7 @@ public func makeEncryptedArchiveSnapshot() throws -> CurioWorkspaceArchive {
 
 ### CURIO-004: Cross-Device .curioarchive Restore Causes Split-Key Corruption on Vault DEK Mismatch (Undecryptable .secret Envelopes and .cenc Media) and Lacks Atomic SQLite/MediaVault Rollback
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `Critical`
 - **Primary Subsystem:** `Importing`
 - **Affected Subsystems:** `Importing`, `Exporting`
@@ -524,6 +543,7 @@ if let restoredVaultKey {
 
 ### CURIO-005: bulkImportArchive leaks locked-collection media as unencrypted plaintext on disk when Free Tier cap truncates documents
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `Critical`
 - **Primary Subsystem:** `Importing`
 - **Affected Subsystems:** `Importing`, `Exporting`
@@ -610,6 +630,7 @@ for asset in bundledMedia {
 
 ### CURIO-006: Locked-Collection Downgrade and Split-Ciphertext Corruption When Importing Plaintext JSON Workspace Archive
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `Critical`
 - **Primary Subsystem:** `Importing`
 - **Affected Subsystems:** `Importing`, `Exporting`
@@ -655,6 +676,7 @@ private func upsertCollectionLocked(_ collection: CollectionSchema) throws {
 
 ### CURIO-007: Destructive Pre-Commit App Group Spool Wiping and Swallowed Ingestion Failures Permanently Destroy Shared Web Clips, Documents, and CSV Imports
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `Critical`
 - **Primary Subsystem:** `Importing`
 - **Affected Subsystems:** `Importing`, `API`, `CSV Handling`
@@ -737,6 +759,7 @@ public func acknowledgeProcessedSpoolFile(at fileURL: URL) {
 
 ### CURIO-008: Share Extension Jetsam via Unbounded Image/CSV Spool Amplification & Missing Pixel-Bomb Guards, Plus Isolated Ephemeral Privacy Policy Bypassing Audit Logs
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `Critical`
 - **Primary Subsystem:** `Importing`
 - **Affected Subsystems:** `Importing`, `API`, `CSV Handling`
@@ -764,6 +787,7 @@ public func acknowledgeProcessedSpoolFile(at fileURL: URL) {
 
 ### CURIO-009: Blind Shortcut Aliases Force-Disabled in Production and Pre-Auth Name Probing Leaks Locked `.requireBiometrics` Collection Titles
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `Critical`
 - **Primary Subsystem:** `Apple Shortcuts`
 - **Affected Subsystems:** `Apple Shortcuts`, `Exporting`
@@ -810,6 +834,7 @@ let matchesName = canMatchPlaintextName && (
 
 ### CURIO-010: Headless Biometric Shortcuts Auth Permanently Unlocks Protected Vaults and 256-Bit Session DEK in Background RAM
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `Critical`
 - **Primary Subsystem:** `Apple Shortcuts`
 - **Affected Subsystems:** `Apple Shortcuts`, `API`, `Exporting`
@@ -853,6 +878,7 @@ public func shortcutsAuthenticateBiometrics(for collection: CollectionSchema, re
 
 ### CURIO-011: Unquoted mid-cell double quotes toggle inQuotes mid-field and swallow subsequent spreadsheet rows and delimiters
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `Critical`
 - **Primary Subsystem:** `CSV Handling`
 - **Affected Subsystems:** `CSV Handling`, `Importing`, `Apple Shortcuts`
@@ -915,6 +941,7 @@ if s == "\"" && currentCell.isEmpty {
 
 ### CURIO-012: WatchConnectivity Base64-Padded Envelopes Exceed 65 KB WCSession Limits While Prematurely Committing Watch Sync Cursors
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Core framing/cursor invariants covered in `CurioCoreTests`; `CurioWatch` watchOS target retired
 - **Severity:** `Critical`
 - **Primary Subsystem:** `API`
 - **Affected Subsystems:** `API`
@@ -942,6 +969,7 @@ if s == "\"" && currentCell.isEmpty {
 
 ### CURIO-013: CloudKit Relay Backend Silently Discards Per-Record Save/Fetch Failures, Masks partialFailure Zone Errors, and Lacks Retry-After Backoff
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `Critical`
 - **Primary Subsystem:** `API`
 - **Affected Subsystems:** `API`
@@ -999,6 +1027,7 @@ In `modifyZoneRecords`, check every `(recordID, result)` in `saveResults`: if an
 
 ### CURIO-014: Blocking C getaddrinfo Starves Cooperative Thread Pool, Bypasses Timeouts, and Leaves DNS-Rebinding TOCTOU and IP Blocklist Gaps
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `API`
 - **Affected Subsystems:** `API`, `Importing`, `CSV Handling`
@@ -1025,6 +1054,7 @@ In `modifyZoneRecords`, check every `(recordID, result)` in `saveResults`: if an
 
 ### CURIO-015: RedirectValidatingDelegate Silently Returns 3xx on Blocked SSRF/Downgrade Redirects and Misses Port/Query Credential Isolation
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `API`
 - **Affected Subsystems:** `API`, `Importing`
@@ -1118,6 +1148,7 @@ Then in `secureFetch`, inspect `if let blocked = delegate.blockedError` in the `
 
 ### CURIO-016: Share Extension Image Fallback Performs Unguarded Synchronous Network Fetch (Offline-Mode & SSRF Bypass) and Omits Security-Scoped File Access
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `Importing`
 - **Affected Subsystems:** `Importing`, `API`
@@ -1164,6 +1195,7 @@ if let url = item as? URL {
 
 ### CURIO-017: Fail-Open try? Vault Key Resolution Writes Unencrypted Media to Disk for Locked Collections Across Image Import Paths, and Mid-Flight Lock/Offline Transitions Orphan Downloads
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `Importing`
 - **Affected Subsystems:** `Importing`, `API`, `CSV Handling`, `Apple Shortcuts`
@@ -1199,6 +1231,7 @@ If key resolution throws `CurioSecurityError.vaultLocked`, abort before calling 
 
 ### CURIO-018: MediaVault.writeIncomingSyncedMedia and bulkImportArchive bypass SHA-256 verification, extension allowlisting, and image bomb checks
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `Importing`
 - **Affected Subsystems:** `Importing`, `API`
@@ -1288,6 +1321,7 @@ public func writeIncomingSyncedMedia(
 
 ### CURIO-019: Multi-Frame Animated Image Decompression Bomb, Fail-Open EXIF/GPS Persistence, and Frame-Timing Stripping in MediaVault.ingestImageData
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `Importing`
 - **Affected Subsystems:** `Importing`
@@ -1348,6 +1382,7 @@ if shouldStrip {
 
 ### CURIO-020: Premature Deletion of Shared Content-Addressed Media Blobs in deleteUnreferencedMedia and Missing Reference-Counted Orphan Cleanup on Delete, Overwrite, or Lock
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `Importing`
 - **Affected Subsystems:** `Importing`, `API`, `Exporting`
@@ -1381,6 +1416,7 @@ And in `CurioVaultSessionStore`, pass `removeOrphanedFiles: true` when compactin
 
 ### CURIO-021: Self-Referential Foreign Key Ordering Violation Aborts Workspace Backup Restore for Sub-Collections and Partial Plaintext Archives
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `Importing`
 - **Affected Subsystems:** `Importing`, `Exporting`
@@ -1441,6 +1477,7 @@ public func bulkUpsertArchive(_ archive: CurioWorkspaceArchive) throws {
 
 ### CURIO-022: LocalPeerSyncService.sendSingleEndpointRequest Hangs Indefinitely on Unreachable LAN Endpoints, Leaking Continuations and Breaking Remote iCloud QR Pairing
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `API`
 - **Affected Subsystems:** `API`
@@ -1515,6 +1552,7 @@ private func sendSingleEndpointRequest(
 
 ### CURIO-023: Shared Global "lan" Transport Cursor Skips Offline Multi-Peer Deltas and Commits Before TCP Send Confirmation
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `API`
 - **Affected Subsystems:** `API`
@@ -1553,6 +1591,7 @@ if endpoints.count >= coordinator.keyring.trustedPeers.count && syncedPeers == e
 
 ### CURIO-024: Ephemeral EpochRotationEnvelope Loss on Offline or Watch Unlink Permanently Desynchronizes Remaining Peers, Plus Concurrent Sync Re-Entrancy Race
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `API`
 - **Affected Subsystems:** `API`
@@ -1582,6 +1621,7 @@ if endpoints.count >= coordinator.keyring.trustedPeers.count && syncedPeers == e
 
 ### CURIO-025: Missing Security-Scoped Bookmark Persistence and startAccessingSecurityScopedResource() Breaks Sandboxed macOS Blind Mailbox Folder Sync/Import Across Relaunches
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `Importing`
 - **Affected Subsystems:** `Importing`, `API`, `Exporting`
@@ -1650,6 +1690,7 @@ if let mailboxURL {
 
 ### CURIO-026: Unauthenticated, Un-Rate-Limited Public Cloudflare Worker Brave Proxy and Disconnected Client Worker Bearer Auth / TMDB Route
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `API`
 - **Affected Subsystems:** `API`, `Importing`
@@ -1677,6 +1718,7 @@ if let mailboxURL {
 
 ### CURIO-027: WebImageDiscoveryService Leaks BYOK / Custom-Proxy Queries to Default Curio Workers and Cascades 2-3x Brave Requests on Empty or 429 Responses
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `API`
 - **Affected Subsystems:** `API`, `Importing`
@@ -1745,6 +1787,7 @@ if allowBrave {
 
 ### CURIO-028: CatalogService.resolveAndIngestArtwork Swallows CancellationError and Cascades 100s+ Fallbacks Past Shortcuts Watchdog While Leaking Undisclosed Logo Queries
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `API`
 - **Affected Subsystems:** `API`, `Apple Shortcuts`, `Importing`
@@ -1774,6 +1817,7 @@ if allowBrave {
 
 ### CURIO-029: Out-of-Process CurioLockVaultsIntent Falsely Reports Vaults Locked While Suspended iOS App Retains Unlocked Keys, and Control/Watch Intents Bypass Policy & Cold-Launch Routing
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `Apple Shortcuts`
 - **Affected Subsystems:** `Apple Shortcuts`, `Exporting`, `API`
@@ -1803,6 +1847,7 @@ if allowBrave {
 
 ### CURIO-030: Revealed .secret and .group([.secret]) Passwords Persist in View @State Across Auto-Lock and Manual Vault Lock, Allowing Unauthenticated Clipboard Export From Locked Documents
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `Exporting`
 - **Affected Subsystems:** `Exporting`
@@ -1880,6 +1925,7 @@ private func fieldRowContextMenu(field: FieldDefinition, doc: DocumentRecord) ->
 
 ### CURIO-031: iOS Search Tab File Export Writes Plaintext Protected-Collection Data to temporaryDirectory/CurioExports Without FileProtectionType.complete and Never Cleans Up Temp Files on Share Dismissal or Vault Lock
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `Exporting`
 - **Affected Subsystems:** `Exporting`, `CSV Handling`
@@ -1941,6 +1987,7 @@ public func makeUIViewController(context: Context) -> UIActivityViewController {
 
 ### CURIO-032: Plaintext Workspace JSON Export (exportPlaintextArchiveData) Leaks CustomRESTCatalogConfig Endpoint Credentials/API Keys and Emits Dangling MediaReference Records Without Bundled Media
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `Exporting`
 - **Affected Subsystems:** `Exporting`, `Importing`, `API`
@@ -2039,6 +2086,7 @@ public func exportPlaintextArchiveData(includeUnlockedMediaAssets: Bool = true) 
 
 ### CURIO-033: Unhydrated Pending Remote Image URLs Are Lost or Stranded Across JSON/CSV Exports, Document Moves, Dictionary Shortcuts, Background AppIntents, and Multi-Device Sync
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `Exporting`
 - **Affected Subsystems:** `Exporting`, `Importing`, `API`, `Apple Shortcuts`, `CSV Handling`
@@ -2067,6 +2115,7 @@ Unhydrated remote images are represented by overloading `.text("https://...")` i
 
 ### CURIO-034: 13 Read & Typed-Value AppIntents Capture Unhydrated Pre-Unlock `DocumentRecord` Struct Before `authorizeShortcutsAccess`, Returning Empty/`nil` After Touch ID Succeeds
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `Apple Shortcuts`
 - **Affected Subsystems:** `Apple Shortcuts`, `Exporting`
@@ -2101,6 +2150,7 @@ guard let doc = host.shortcutsDocument(id: shellDoc.id) else {
 
 ### CURIO-035: `.secret` Schema Type-Downgrade, Enumeration, and Deletion via `Add or Configure Field`, `Delete Field`, and Secret Group Assignment Stripping Gaps
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `Apple Shortcuts`
 - **Affected Subsystems:** `Apple Shortcuts`, `Exporting`
@@ -2145,6 +2195,7 @@ And in `Curio/Intents/CurioAppIntents.swift:37-51, 791, 810`, treat `field.kind 
 
 ### CURIO-036: Cross-Collection Links, Reciprocal Inverse Injection, and Formula/Rollup Exports Bypass Target Collection .disabled/.requireBiometrics Policies and Leak Locked Document Short IDs & Counts
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `Apple Shortcuts`
 - **Affected Subsystems:** `Apple Shortcuts`, `Exporting`, `CSV Handling`, `Importing`
@@ -2173,6 +2224,7 @@ And in `Curio/Intents/CurioAppIntents.swift:37-51, 791, 810`, treat `field.kind 
 
 ### CURIO-037: Apple Shortcuts .requireBiometrics Authentication Bypass in shortcutsEligibleSavedViews, CurioSavedViewEntityQuery, CurioFieldEntityQuery, and CurioFindViewsIntent Exports Saved Views, Schema Fields, and Formulas Without Biometric Prompt
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `Exporting`
 - **Affected Subsystems:** `Exporting`, `Apple Shortcuts`
@@ -2221,6 +2273,7 @@ public func shortcutsEligibleSavedViews(
 
 ### CURIO-038: All 10 Shared List (`PicklistDefinition`) EntityQueries and AppIntents Bypass Vault Lock State, Per-Collection Shortcuts Policy, and Read Audit Logging
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `Apple Shortcuts`
 - **Affected Subsystems:** `Apple Shortcuts`
@@ -2260,6 +2313,7 @@ Before mutating or deleting a Shared List in `CurioAddListItemIntent`, `CurioFin
 
 ### CURIO-039: Cold-Launch CurioProStore StoreKit 2 Entitlement Race Falsely Caps or Blocks Paid Pro Subscribers in Headless Shortcuts and Cold-Launch Share Extension CSV Drains
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `Apple Shortcuts`
 - **Affected Subsystems:** `Apple Shortcuts`, `Importing`, `CSV Handling`, `API`
@@ -2288,6 +2342,7 @@ In `AppStoreRelease` (`CURIO_APP_STORE`), `CurioProStore.hasPurchasedStoreKitPro
 
 ### CURIO-040: `CurioCalculateSummaryIntent` Silently Returns Total Document Count for Non-Existent Field Names and Ignores `.checkbox` Fields on `.percentTrue`
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `Apple Shortcuts`
 - **Affected Subsystems:** `Apple Shortcuts`
@@ -2343,6 +2398,7 @@ if !trimmedField.isEmpty {
 
 ### CURIO-041: Bundled Showcase `.shortcut` Workflows Drop/Erase `.date` Fields on Unformatted `CurrentDate` Tokens, Target Non-Existent Template Columns, and Misconfigure `WFPropertyVariableAggrandizement`
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `Apple Shortcuts`
 - **Affected Subsystems:** `Apple Shortcuts`, `Importing`, `CSV Handling`
@@ -2382,6 +2438,7 @@ def current_date_token() -> dict:
 
 ### CURIO-042: Intra-batch duplicate collision in planSpreadsheetUpsert emits duplicate UUIDs and clobbers later row updates with stale Row 1 data
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `Importing`
 - **Affected Subsystems:** `Importing`, `CSV Handling`, `Apple Shortcuts`
@@ -2446,6 +2503,7 @@ return SpreadsheetUpsertPlan(
 
 ### CURIO-043: upsertSpreadsheetData leaks created schema fields on failure, drops forward intra-batch links in memory, and over-stamps sync HLCs
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `Importing`
 - **Affected Subsystems:** `Importing`, `CSV Handling`, `Apple Shortcuts`
@@ -2508,6 +2566,7 @@ for d in combinedDocs {
 
 ### CURIO-044: Cross-collection Short ID collisions silently desynchronize in-memory DocumentRecord.shortID from SQLite and emit 8-char IDs
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `Importing`
 - **Affected Subsystems:** `Importing`, `CSV Handling`, `API`, `Apple Shortcuts`
@@ -2572,6 +2631,7 @@ private func upsertDocumentLocked(
 
 ### CURIO-045: Spreadsheet upsert unconditionally overwrites unchanged .address cells, wiping stored GPS coordinates, place labels, and map overrides
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `CSV Handling`
 - **Affected Subsystems:** `CSV Handling`, `Importing`, `Exporting`, `Apple Shortcuts`
@@ -2625,6 +2685,7 @@ if let midDotRange = trimmed.range(of: " · ") {
 
 ### CURIO-046: Formula-injection neutralization bypass (+inf/-nan/+0x floats, fullwidth triggers, CRLF) and incomplete stripFormulaEscapePrefix corrupting '= cells, headers, and links
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `CSV Handling`
 - **Affected Subsystems:** `CSV Handling`, `Importing`, `Exporting`, `Apple Shortcuts`
@@ -2710,6 +2771,7 @@ public static func neutralizeFormulaInjection(_ cell: String) -> String {
 
 ### CURIO-047: Locale-dependent and 4-decimal-capped .decimal / .currency CSV export causes 1,000x multiplication on round-trip in comma-decimal locales
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `CSV Handling`
 - **Affected Subsystems:** `CSV Handling`, `Importing`, `Exporting`
@@ -2752,6 +2814,7 @@ case .currency:
 
 ### CURIO-048: parseFlexibleNumberString flips negative currency with leading symbol ("$-45.00", "USD -45.00") to positive, parses arbitrary text/dates as numbers, and admits NaN/Infinity
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `CSV Handling`
 - **Affected Subsystems:** `CSV Handling`, `Importing`, `Apple Shortcuts`, `API`
@@ -2814,6 +2877,7 @@ return (isNegative && finalDouble != 0) ? ("-" + normalized) : normalized
 
 ### CURIO-049: Multi-document relationship (.documents) round-trip splits on commas and deletes links to records whose titles contain commas
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `CSV Handling`
 - **Affected Subsystems:** `CSV Handling`, `Importing`, `Exporting`, `Apple Shortcuts`, `API`
@@ -2855,6 +2919,7 @@ case .documents:
 
 ### CURIO-050: UTF-16 Excel exports, Windows-1252 characters (€), binary files, and European semicolon CSVs are corrupted by CSV/delimited decoders
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `CSV Handling`
 - **Affected Subsystems:** `CSV Handling`, `Importing`, `Apple Shortcuts`
@@ -2912,6 +2977,7 @@ public static func decodeSpreadsheetText(_ data: Data) throws -> String {
 
 ### CURIO-051: Two-digit year CSV dates ("5/1/26") parse as 0026 AD (2,000 years ago) and UTC ISO timestamps shift calendar days across timezones
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `CSV Handling`
 - **Affected Subsystems:** `CSV Handling`, `Importing`, `Exporting`, `Apple Shortcuts`
@@ -2976,6 +3042,7 @@ private static func parseCachedCSVDate(_ raw: String) -> Date? {
 
 ### CURIO-052: parseKeyValueAssignments, stringifyJSONValue, and parseKeyValueOrDelimitedClipboard Corrupt 'Key: URL?a=b' Lines, Single-Document JSON Array Envelopes, and Nested JSON Objects (NextSTEP Plists)
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `Audit*BugTests.swift` (`CurioCoreTests` & `CurioTests`)
 - **Severity:** `High`
 - **Primary Subsystem:** `CSV Handling`
 - **Affected Subsystems:** `CSV Handling`, `Importing`, `Exporting`, `Apple Shortcuts`, `API`
@@ -3086,6 +3153,7 @@ public static func stringifyJSONValue(_ value: Any) -> String {
 
 ### CURIO-053: Missing HTTP Status Validation, Zero 429/503 Backoff, and Misleading providerDisabled Error Masking Across CatalogService
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `AuditWave2And3BugTests.swift` & live platform targets
 - **Severity:** `Medium`
 - **Primary Subsystem:** `API`
 - **Affected Subsystems:** `API`, `Importing`, `Apple Shortcuts`
@@ -3153,6 +3221,7 @@ In `CatalogService.search`, track `var attemptedEnabledProvider = false` when a 
 
 ### CURIO-054: Unescaped Query and Path Delimiters in Custom REST Catalog Templates and Brandfetch Search URLs
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `AuditWave2And3BugTests.swift` & live platform targets
 - **Severity:** `Medium`
 - **Primary Subsystem:** `API`
 - **Affected Subsystems:** `API`, `Importing`, `Apple Shortcuts`
@@ -3193,6 +3262,7 @@ if let encodedPath = trimmed.addingPercentEncoding(withAllowedCharacters: Self.s
 
 ### CURIO-055: curio:// URL Router Bypasses Per-Collection Automation Policies, and URL Automation Token / Brave & Proxy Keychain Controls Have Zero UI Wiring
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `AuditWave2And3BugTests.swift` & live platform targets
 - **Severity:** `Medium`
 - **Primary Subsystem:** `API`
 - **Affected Subsystems:** `API`, `Apple Shortcuts`
@@ -3219,6 +3289,7 @@ if let encodedPath = trimmed.addingPercentEncoding(withAllowedCharacters: Self.s
 
 ### CURIO-056: Split-Brain curio:// Deep-Link Interception Drops Widget Chart, Saved-View, and iOS Search Parameters and Bypasses macOS Offline Web Clips Guard
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `AuditWave2And3BugTests.swift` & live platform targets
 - **Severity:** `Medium`
 - **Primary Subsystem:** `Apple Shortcuts`
 - **Affected Subsystems:** `Apple Shortcuts`, `Exporting`, `Importing`, `API`
@@ -3248,6 +3319,7 @@ Unify `curio://` URL handling by routing all `curio://` deep links through `Curi
 
 ### CURIO-057: Unthrottled MKLocalSearch Batch Geocoding Triggers MKError.loadingThrottled and Permanently Poisons Session failedQueries Cache
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `AuditWave2And3BugTests.swift` & live platform targets
 - **Severity:** `Medium`
 - **Primary Subsystem:** `API`
 - **Affected Subsystems:** `API`
@@ -3290,6 +3362,7 @@ Only insert `key` into `failedQueries` when `cacheNegative == true`.
 
 ### CURIO-058: Unbounded Main-Actor Full-Resolution Bitmap Decompression Without 12,000px / 100MP Bomb Guards in Remote Image Preview Grids
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `AuditWave2And3BugTests.swift` & live platform targets
 - **Severity:** `Medium`
 - **Primary Subsystem:** `API`
 - **Affected Subsystems:** `API`, `Importing`
@@ -3316,6 +3389,7 @@ Only insert `key` into `failedQueries` when `cacheNegative == true`.
 
 ### CURIO-059: Uncancelled Editor & Web-Image Tasks Race Stale Results, Mutate Collection Schemas Before Save, Drop Late Covers on iOS Save, and Orphan MediaVault Files
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `AuditWave2And3BugTests.swift` & live platform targets
 - **Severity:** `Medium`
 - **Primary Subsystem:** `API`
 - **Affected Subsystems:** `API`, `Importing`
@@ -3345,6 +3419,7 @@ Both platform Document Editors (`DocumentEditorModal.swift:1544-1610`, `MobileDo
 
 ### CURIO-060: Pre-Pairing Watch Starter Seeding Creates Divergent Duplicate Collections After iPhone Pairing, and WCSessionDelegate Blocks WatchConnectivity Delivery Thread Synchronously
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Core framing/cursor invariants covered in `CurioCoreTests`; `CurioWatch` watchOS target retired
 - **Severity:** `Medium`
 - **Primary Subsystem:** `API`
 - **Affected Subsystems:** `API`, `Importing`, `Apple Shortcuts`
@@ -3371,6 +3446,7 @@ Both platform Document Editors (`DocumentEditorModal.swift:1544-1610`, `MobileDo
 
 ### CURIO-061: Inconsistent Free-Tier 100-Document Cap Enforcement: Silent Truncation in upsertSpreadsheetData, Misleading Error in Clone Document, and Cap Bypasses in Share Spools, Watch Shortcuts, and Cross-Collection Archive Reassignment
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `AuditWave2And3BugTests.swift` & live platform targets
 - **Severity:** `Medium`
 - **Primary Subsystem:** `Importing`
 - **Affected Subsystems:** `Importing`, `CSV Handling`, `Apple Shortcuts`
@@ -3441,6 +3517,7 @@ if let cap = freeTierCapPerCollection {
 
 ### CURIO-062: WebClipMetadataParser Mid-Scalar UTF-8 Slice Mojibake, Double HTML-Entity Unescaping, Quoted-'>' Meta Truncation, and og:image HTTP Shadowing
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `AuditWave2And3BugTests.swift` & live platform targets
 - **Severity:** `Medium`
 - **Primary Subsystem:** `Importing`
 - **Affected Subsystems:** `Importing`, `API`
@@ -3473,6 +3550,7 @@ if let cap = freeTierCapPerCollection {
 
 ### CURIO-063: bulkUpsertDocumentsLocked Falsely Stamps field_hlc Clear Events on Relationship Fields and Exposes Locked-Collection document_links While Locked
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `AuditWave2And3BugTests.swift` & live platform targets
 - **Severity:** `Medium`
 - **Primary Subsystem:** `Importing`
 - **Affected Subsystems:** `Importing`, `CSV Handling`
@@ -3503,6 +3581,7 @@ if let cap = freeTierCapPerCollection {
 
 ### CURIO-064: SpreadsheetBridgeCodec.encodeJSONRecordsData Coerces Boolean, Date, Empty, and Leading-Zero String Formulas via numericValue and Overwrites Duplicate Field Names
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `AuditWave2And3BugTests.swift` & live platform targets
 - **Severity:** `Medium`
 - **Primary Subsystem:** `Exporting`
 - **Affected Subsystems:** `Exporting`, `Apple Shortcuts`, `API`, `CSV Handling`
@@ -3545,6 +3624,7 @@ case .formula, .summary:
 
 ### CURIO-065: .group of .secret (groupItemKind == .secret) Scrubbing & Redaction Gaps in moveDocument, Apple Shortcuts Summary Aggregates, and stripSecretFieldAssignments
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `AuditWave2And3BugTests.swift` & live platform targets
 - **Severity:** `Medium`
 - **Primary Subsystem:** `Exporting`
 - **Affected Subsystems:** `Exporting`, `Apple Shortcuts`, `Importing`
@@ -3602,6 +3682,7 @@ if sf.containsEncryptedSecrets {
 
 ### CURIO-066: Widget Snapshot Export Bugs: referencedUnlockedMediaSHAs() Deletes rediscoverItems Thumbnails, macOS lockCollectionSession Leaves Widget Snapshot & Selection Stale, and App Group Files Bypass excludeFromSystemBackups
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `AuditWave2And3BugTests.swift` & live platform targets
 - **Severity:** `Medium`
 - **Primary Subsystem:** `Exporting`
 - **Affected Subsystems:** `Exporting`
@@ -3657,6 +3738,7 @@ public func lockCollectionSession(_ collectionID: UUID) {
 
 ### CURIO-067: makeEncryptedArchiveSnapshot() Synchronously Loads and Base64-Encodes All Full-Resolution MediaVault Files Into RAM Simultaneously (~4x MediaVault Size Peak Heap / iOS Jetsam OOM)
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `AuditWave2And3BugTests.swift` & live platform targets
 - **Severity:** `Medium`
 - **Primary Subsystem:** `Exporting`
 - **Affected Subsystems:** `Exporting`
@@ -3708,6 +3790,7 @@ for sha in orderedHashes {
 
 ### CURIO-068: macOS Image Export (saveMediaReferenceToDisk & saveImageToDisk) Writes Re-Encoded PNG Bytes Into .jpg/.heic/.gif/.webp Filenames Instead of Exporting Original MediaVault Bytes
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `AuditWave2And3BugTests.swift` & live platform targets
 - **Severity:** `Medium`
 - **Primary Subsystem:** `Exporting`
 - **Affected Subsystems:** `Exporting`
@@ -3773,6 +3856,7 @@ private func saveMediaReferenceToDisk(_ mediaRef: MediaReference) {
 
 ### CURIO-069: Direct `coreStore` Shortcuts Mutations Desynchronize Live UI State, iOS `Open View` Drops Saved View Filters/Sort, and Background Debounce Tasks Race Process Suspension
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `AuditWave2And3BugTests.swift` & live platform targets
 - **Severity:** `Medium`
 - **Primary Subsystem:** `Apple Shortcuts`
 - **Affected Subsystems:** `Apple Shortcuts`
@@ -3801,6 +3885,7 @@ private func saveMediaReferenceToDisk(_ mediaRef: MediaReference) {
 
 ### CURIO-070: `CurioFindDocumentsIntent` Bypasses SQLite FTS5 Index with O(N*M) Formula Evaluation and `shortcutsDocumentsInSavedView` Sorts Relationship Columns by Random UUID Strings
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `AuditWave2And3BugTests.swift` & live platform targets
 - **Severity:** `Medium`
 - **Primary Subsystem:** `Apple Shortcuts`
 - **Affected Subsystems:** `Apple Shortcuts`
@@ -3828,6 +3913,7 @@ private func saveMediaReferenceToDisk(_ mediaRef: MediaReference) {
 
 ### CURIO-071: CSV schema inference never infers .date columns, strips leading zeros from codes, turns 0/1 integer counts into .checkbox, truncates .select options at row 40, and wipes non-numeric 'Price'/'Cost'/'Amount' columns
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `AuditWave2And3BugTests.swift` & live platform targets
 - **Severity:** `Medium`
 - **Primary Subsystem:** `CSV Handling`
 - **Affected Subsystems:** `CSV Handling`, `Importing`
@@ -3868,6 +3954,7 @@ if !samples.isEmpty && samples.allSatisfy({ sample in
 
 ### CURIO-072: Spreadsheet round-trip drops seconds on .timeInterval >= 1 hour, wipes Group-of-Rating ('★★★★☆') cells, fails to clamp .rating to 0...5, and fragments single-item Groups containing semicolons
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `AuditWave2And3BugTests.swift` & live platform targets
 - **Severity:** `Medium`
 - **Primary Subsystem:** `CSV Handling`
 - **Affected Subsystems:** `CSV Handling`, `Importing`, `Exporting`
@@ -3914,6 +4001,7 @@ case .rating:
 
 ### CURIO-073: planSpreadsheetUpsert binds duplicate column headers to the same field (allowing blank duplicate columns to erase values) and re-creates >80-char headers on every sync
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `AuditWave2And3BugTests.swift` & live platform targets
 - **Severity:** `Medium`
 - **Primary Subsystem:** `CSV Handling`
 - **Affected Subsystems:** `CSV Handling`, `Importing`, `Apple Shortcuts`
@@ -3965,6 +4053,7 @@ for (colIdx, rawH) in rawHeaders.enumerated() {
 
 ### CURIO-074: Quick Recipes clipboard parser misclassifies RFC-4180 quoted-header CSVs and semicolon CSVs as plain lines, creating garbage documents
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `AuditWave2And3BugTests.swift` & live platform targets
 - **Severity:** `Medium`
 - **Primary Subsystem:** `CSV Handling`
 - **Affected Subsystems:** `CSV Handling`, `Importing`, `Apple Shortcuts`
@@ -4007,6 +4096,7 @@ if nonEmptyLines.count >= 2,
 
 ### CURIO-075: escapeMarkdownCell leaves backslashes before pipes unescaped (\| -> \\|) and misses standalone CR / Unicode line breaks, corrupting Markdown table columns and rows
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `AuditWave2And3BugTests.swift` & live platform targets
 - **Severity:** `Medium`
 - **Primary Subsystem:** `CSV Handling`
 - **Affected Subsystems:** `CSV Handling`, `Exporting`, `Apple Shortcuts`
@@ -4041,6 +4131,7 @@ private static func escapeMarkdownCell(_ raw: String) -> String {
 
 ### CURIO-076: macOS Spreadsheet actions and Settings subpage read/overwrite hidden background collection when viewing Pinned or fail against fallback collection
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `AuditWave2And3BugTests.swift` & live platform targets
 - **Severity:** `Medium`
 - **Primary Subsystem:** `CSV Handling`
 - **Affected Subsystems:** `CSV Handling`, `Importing`, `Exporting`
@@ -4077,6 +4168,7 @@ public var activeSpreadsheetCollection: CollectionSchema? {
 
 ### CURIO-077: ASCII-Only Export Filename Sanitization Collapses Non-Latin / Unicode Names to Underscores ('__.csv') and documentJSONString Allows Fields Named 'id'/'shortID' to Overwrite Metadata
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `AuditWave2And3BugTests.swift` & live platform targets
 - **Severity:** `Low`
 - **Primary Subsystem:** `Exporting`
 - **Affected Subsystems:** `Exporting`, `CSV Handling`, `Apple Shortcuts`
@@ -4120,6 +4212,7 @@ return ("\(safeName).\(format.fileExtension)", format.mimeType, exported)
 
 ### CURIO-078: iOS SpreadsheetsImportExportSettingsPage .fileExporter hardcodes UTType.data instead of format-specific CSV/TSV/Markdown/JSON content types
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `AuditWave2And3BugTests.swift` & live platform targets
 - **Severity:** `Low`
 - **Primary Subsystem:** `CSV Handling`
 - **Affected Subsystems:** `CSV Handling`, `Exporting`
@@ -4162,6 +4255,7 @@ struct ExportBinaryFileDocument: FileDocument {
 
 ### CURIO-079: iOS Collection & Document Share Actions Ignore Active Search/Sort Filters and Concatenate Raw Internal JSON Payloads Alongside Human-Readable Summaries
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `AuditWave2And3BugTests.swift` & live platform targets
 - **Severity:** `Low`
 - **Primary Subsystem:** `Exporting`
 - **Affected Subsystems:** `Exporting`, `CSV Handling`
@@ -4199,6 +4293,7 @@ public func exportCollectionTable(
 
 ### CURIO-080: ShareSheetDocumentBridge.buildMappedFieldValue Injects Untyped .text Values Into Numeric, Currency, and Computed Columns on Parse Failure
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `AuditWave2And3BugTests.swift` & live platform targets
 - **Severity:** `Low`
 - **Primary Subsystem:** `Importing`
 - **Affected Subsystems:** `Importing`
@@ -4234,6 +4329,7 @@ default:
 
 ### CURIO-081: iOS onOpenURL Retains Uncleaned .curioarchive Copies in Documents/Inbox and Drops Incoming .json / .csv Files
 
+- **Status:** `RESOLVED` in `v2.9.2` (Build `39`) — Regression-verified in `AuditWave2And3BugTests.swift` & live platform targets
 - **Severity:** `Low`
 - **Primary Subsystem:** `Importing`
 - **Affected Subsystems:** `Importing`, `CSV Handling`

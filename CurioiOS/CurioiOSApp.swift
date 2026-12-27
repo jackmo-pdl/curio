@@ -53,6 +53,7 @@ struct CurioiOSApp: App {
             CurioPrivacyPolicy.shared.useBlindShortcutAliases = false
             sharedStore.proStore.startLifecycleListeners()
             CurioShortcutsProvider.updateAppShortcutParameters()
+            CurioTipKitCoordinator.configureIfNeeded()
         }
     }
 

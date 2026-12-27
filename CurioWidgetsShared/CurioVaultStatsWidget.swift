@@ -242,7 +242,7 @@ struct CurioVaultStatsWidgetView: View {
                     .rotationEffect(.degrees(-90))
 
                 Text("\(health.overallScore)")
-                    .font(.system(size: 23, weight: .semibold, design: .rounded))
+                    .font(.system(.title2, design: .rounded).weight(.semibold))
                     .monospacedDigit()
                     .contentTransition(.numericText())
             }
@@ -256,7 +256,7 @@ struct CurioVaultStatsWidgetView: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                 Text(health.qualityLabel)
-                    .font(.system(size: 18, weight: .semibold, design: .rounded))
+                    .font(.system(.headline, design: .rounded).weight(.semibold))
                     .lineLimit(1)
             }
         }
@@ -323,7 +323,7 @@ struct CurioVaultStatsWidgetView: View {
 
                 let count = outlier?.outlierCount ?? 0
                 Text(count == 0 ? "All Typical" : (count == 1 ? "1 Outlier" : "\(count) Outliers"))
-                    .font(.system(size: 18, weight: .semibold, design: .rounded))
+                    .font(.system(.headline, design: .rounded).weight(.semibold))
                     .foregroundStyle(count > 0 ? violet : blue)
                     .lineLimit(1)
                     .widgetAccentable()
@@ -364,7 +364,7 @@ struct CurioVaultStatsWidgetView: View {
             }()
 
             Text(snippet)
-                .font(.system(size: 13.5, weight: .bold))
+                .font(.footnote.weight(.bold))
                 .foregroundStyle(promptInk)
                 .lineLimit(3)
                 .minimumScaleFactor(0.85)
@@ -374,7 +374,7 @@ struct CurioVaultStatsWidgetView: View {
             HStack {
                 Link(destination: entry.snapshot.quickAddDeepLinkURL(collectionID: entry.selectedCollection?.id)) {
                     Image(systemName: "plus")
-                        .font(.system(size: 12, weight: .bold))
+                        .font(.caption.weight(.bold))
                         .foregroundStyle(btnTint)
                         .frame(width: 28, height: 28)
                         .background(btnTint.opacity(0.20), in: Circle())
@@ -386,7 +386,7 @@ struct CurioVaultStatsWidgetView: View {
 
                 Button(intent: CurioShuffleRediscoverIntent(scopeKey: entry.scopeKey)) {
                     Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 11, weight: .bold))
+                        .font(.caption2.weight(.bold))
                         .foregroundStyle(btnTint)
                         .frame(width: 28, height: 28)
                         .background(btnTint.opacity(0.20), in: Circle())
@@ -422,7 +422,7 @@ struct CurioVaultStatsWidgetView: View {
                     Text("\(Int((health.curatedRatio * 100).rounded()))% CURATED")
                         .foregroundStyle(rCyan)
                 }
-                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .font(.system(.caption, design: .rounded).weight(.bold))
                 .monospacedDigit()
                 .lineLimit(1)
             }
@@ -459,11 +459,11 @@ struct CurioVaultStatsWidgetView: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("CURIO STUDIO")
-                        .font(.system(size: 10, weight: .bold))
+                        .font(.caption2.weight(.bold))
                         .foregroundStyle(full ? Color.cyan : .secondary)
                         .widgetAccentable()
                     Text("\(entry.snapshot.totalUnlockedDocumentsCount) Documents")
-                        .font(.system(size: 22, weight: .semibold))
+                        .font(.title2.weight(.semibold))
                         .monospacedDigit()
                         .foregroundStyle(fg)
                 }
@@ -526,15 +526,15 @@ struct CurioVaultStatsWidgetView: View {
             VStack(alignment: .leading, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("CURIO STUDIO")
-                        .font(.system(size: 11, weight: .bold))
+                        .font(.caption2.weight(.bold))
                         .foregroundStyle(full ? Color(.sRGB, red: 0.04, green: 0.52, blue: 1.0, opacity: 1.0) : .secondary)
                         .widgetAccentable()
                     Text("\(entry.snapshot.totalUnlockedDocumentsCount) Documents")
-                        .font(.system(size: 24, weight: .semibold))
+                        .font(.title2.weight(.semibold))
                         .monospacedDigit()
                         .foregroundStyle(fg)
                         .lineLimit(1)
-                    Text("\(entry.snapshot.unlockedCollections.count) unlocked • \(entry.snapshot.protectedVaultsCount) vaults protected")
+                    Text("\(entry.snapshot.unlockedCollections.count) unlocked, \(entry.snapshot.protectedVaultsCount) vaults protected")
                         .font(.caption2)
                         .foregroundStyle(sub)
                         .lineLimit(1)
@@ -552,7 +552,7 @@ struct CurioVaultStatsWidgetView: View {
                                     .foregroundStyle(sub)
                                     .lineLimit(1)
                                 Text(col.primaryRollupValue)
-                                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                                    .font(.system(.subheadline, design: .rounded).weight(.bold))
                                     .monospacedDigit()
                                     .foregroundStyle(fg)
                                     .lineLimit(1)
@@ -650,7 +650,7 @@ struct CurioVaultStatsWidgetView: View {
                                         .font(.caption.weight(.semibold))
                                         .foregroundStyle(fg)
                                         .lineLimit(1)
-                                    Text("\(item.collectionTitle) • \(item.badgeText.isEmpty ? item.subtitle : item.badgeText)")
+                                    Text("\(item.collectionTitle) — \(item.badgeText.isEmpty ? item.subtitle : item.badgeText)")
                                         .font(.caption2)
                                         .foregroundStyle(sub)
                                         .lineLimit(1)
@@ -736,7 +736,7 @@ struct CurioVaultStatsWidgetView: View {
         let normalized = counts.isEmpty ? Array(repeating: 1, count: 12) : counts
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .font(.system(size: 9.5, weight: .semibold))
+                .font(.caption2.weight(.semibold))
                 .foregroundStyle(labelColor)
                 .lineLimit(1)
 
@@ -787,7 +787,7 @@ struct CurioVaultStatsWidgetView: View {
             }
 
             Text("Zero-Knowledge ✓")
-                .font(.system(size: 11, weight: .semibold))
+                .font(.caption2.weight(.semibold))
                 .foregroundStyle(full ? CurioWidgetColor.stocksGreen : fg)
                 .padding(.horizontal, 9)
                 .padding(.vertical, 4)

@@ -2,6 +2,7 @@ import AVFoundation
 import CurioCore
 import PhotosUI
 import SwiftUI
+import TipKit
 import UIKit
 import Vision
 import VisionKit
@@ -388,6 +389,11 @@ public struct MobileBarcodeStudioSheet: View {
                 cameraAuthStatus = granted ? .authorized : .denied
             }
         }
+        .onAppear {
+            if !store.isOnboardingTutorialActive {
+                CurioTipKitCoordinator.markBarcodeStudioUsed()
+            }
+        }
         .onDisappear {
             setTorch(false)
         }
@@ -674,13 +680,15 @@ public struct MobileBarcodeStudioSheet: View {
                 }
             }
             .safeAreaInset(edge: .top, spacing: 0) {
-                Picker("Barcode Studio Mode", selection: $selectedTab) {
-                    Text("Scan").tag(MobileBarcodeStudioRequest.Tab.scan)
-                    Text("Create").tag(MobileBarcodeStudioRequest.Tab.generate)
-                    Text(savedCount > 0 ? "Saved (\(savedCount))" : "Saved")
-                        .tag(MobileBarcodeStudioRequest.Tab.saved)
+                VStack(spacing: 8) {
+                    Picker("Barcode Studio Mode", selection: $selectedTab) {
+                        Text("Scan").tag(MobileBarcodeStudioRequest.Tab.scan)
+                        Text("Create").tag(MobileBarcodeStudioRequest.Tab.generate)
+                        Text(savedCount > 0 ? "Saved (\(savedCount))" : "Saved")
+                            .tag(MobileBarcodeStudioRequest.Tab.saved)
+                    }
+                    .pickerStyle(.segmented)
                 }
-                .pickerStyle(.segmented)
                 .padding(.horizontal, 16)
                 .padding(.top, 4)
                 .padding(.bottom, 8)
@@ -696,8 +704,8 @@ public struct MobileBarcodeStudioSheet: View {
             .curioMobileTutorialModalGuide(
                 store: store,
                 step: .generateBarcode,
-                title: "Printable Shoebox Barcode",
-                instruction: "Tap the glowing Use button below."
+                title: store.tourCoordinator.activeInterestBlueprint.barcodeModalTitle,
+                instruction: "Tap Use below."
             )
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -1000,6 +1008,10 @@ public struct MobileBarcodeStudioSheet: View {
         }
         generatorPayload = clean
         generatorSymbology = resolved
+        UIAccessibility.post(
+            notification: .announcement,
+            argument: "Scanned \(CurioBarcodeFriendlyCopy.shortTitle(for: resolved)): \(clean)"
+        )
     }
 
     private func handleScannedImageData(_ data: Data) {
@@ -1186,6 +1198,7 @@ public struct MobileBarcodeStudioSheet: View {
         withAnimation(.snappy(duration: 0.18, extraBounce: 0)) {
             toastBannerText = message
         }
+        UIAccessibility.post(notification: .announcement, argument: message)
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 1_900_000_000)
             if toastBannerText == message {
@@ -1454,7 +1467,7 @@ private struct BarcodeStudioCreateListView: View {
                     Text("Label")
                         .foregroundStyle(.primary)
                     Spacer(minLength: 12)
-                    TextField("Optional", text: $title)
+                    TextField("Label", text: $title)
                         .multilineTextAlignment(.trailing)
                         .foregroundStyle(.primary)
                 }
@@ -1506,7 +1519,7 @@ private struct BarcodeStudioCreateListView: View {
                         Text("Password")
                             .foregroundStyle(.primary)
                         Spacer(minLength: 12)
-                        SecureField("Optional", text: $wifiPassword)
+                        SecureField("Password", text: $wifiPassword)
                             .multilineTextAlignment(.trailing)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
@@ -1736,7 +1749,7 @@ private struct BarcodeStudioSavedListView: View {
     var body: some View {
         if items.isEmpty {
             ContentUnavailableView {
-                Label("No Saved Barcodes", systemImage: "qrcode.viewfinder")
+                Label("No Saved Barcodes", systemImage: "barcode.viewfinder")
             } description: {
                 Text("Scan or create a barcode and tap Save to Barcode to keep it handy here.")
             } actions: {
@@ -1783,7 +1796,7 @@ private struct BarcodeStudioSavedListView: View {
                                 Button {
                                     onEditItemInDetail(item)
                                 } label: {
-                                    Label("Edit Details…", systemImage: "slider.horizontal.3")
+                                    Label("Edit Details…", systemImage: "pencil")
                                 }
                             }
                             Button {

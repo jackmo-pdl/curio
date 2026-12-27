@@ -19,7 +19,7 @@ struct MobileInlineInfoButton: View {
             showSheet = true
         } label: {
             Image(systemName: "info.circle")
-                .font(.system(size: 15, weight: .medium))
+                .font(.subheadline.weight(.medium))
                 .foregroundStyle(.secondary)
                 .padding(.vertical, 2)
                 .padding(.horizontal, 2)
@@ -137,7 +137,7 @@ struct PrivacyAndSecuritySettingsPage: View {
                         summary: "Controls how long Curio and unlocked protected collections stay open in the background before requiring \(bioName) or your passphrase again."
                     )
                     Spacer()
-                    Picker("", selection: Binding(
+                    Picker("Auto-Lock", selection: Binding(
                         get: { policy.autoLockTimeoutSeconds },
                         set: { val in
                             Task { @MainActor in
@@ -184,6 +184,29 @@ struct PrivacyAndSecuritySettingsPage: View {
                         summary: "Immediately locks every currently unlocked collection and notebook and clears active decryption keys from memory."
                     )
                     Spacer()
+                }
+
+                if store.coreStore.blockedFreeTierShareSpoolCount > 0 {
+                    HStack {
+                        Text("Paused Shared Items (\(store.coreStore.blockedFreeTierShareSpoolCount))")
+                            .font(.subheadline)
+                        Spacer()
+                        Button("Retry") {
+                            store.coreStore.resetFreeTierBlockedShareSpoolNotifications()
+                            store.ingestPendingShareItems(silent: false)
+                            store.privacyRefreshRevision &+= 1
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+
+                        Button("Clear", role: .destructive) {
+                            store.coreStore.discardBlockedFreeTierShareSpoolEntries()
+                            store.privacyRefreshRevision &+= 1
+                            store.showToast("Cleared paused shared items")
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
                 }
             } header: {
                 CurioMobileSectionHeaderWithInfo(
@@ -493,6 +516,9 @@ struct VaultDecryptionKeyPage: View {
     @State private var revealedKey: String?
     @State private var newPassphrase: String = ""
     @State private var recoveryInput: String = ""
+    @State private var importKeyInput: String = ""
+    @State private var pendingDestructiveImportKey: String?
+    @State private var showDestructiveImportAlert: Bool = false
 
     var body: some View {
         Form {
@@ -506,7 +532,7 @@ struct VaultDecryptionKeyPage: View {
                         store.copySensitiveSecret(key)
                         CurioPrivacyPolicy.shared.hasAcknowledgedDecryptionKeyBackup = true
                     } label: {
-                        Label("Copy Key (Clears in 30s)", systemImage: "doc.on.doc")
+                        Label("Copy Key (Clears in 45s)", systemImage: "doc.on.doc")
                     }
 
                     Button {
@@ -579,10 +605,64 @@ struct VaultDecryptionKeyPage: View {
                 CurioMobileSectionHeader("RAM-Only Passphrase Mode")
             }
             .textCase(nil)
+
+            if !store.vaultKeyManager.isRAMOnlyPassphraseMode {
+                Section {
+                    SecureField("XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX", text: $importKeyInput)
+                        .font(.system(.footnote, design: .monospaced))
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                        .privacySensitive()
+
+                    Button("Import Decryption Key") {
+                        let candidate = importKeyInput
+                        Task { @MainActor in
+                            await performAuthenticatedRecoveryKeyImport(candidate, allowDestructiveReset: false)
+                        }
+                    }
+                    .disabled(importKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                } header: {
+                    CurioMobileSectionHeaderWithInfo(
+                        title: "Import Existing Decryption Key",
+                        summary: "Import a 28-character Decryption Key saved from a previous Curio backup or another device."
+                    )
+                }
+                .textCase(nil)
+            }
         }
         .curioMobileListEdgeBlur()
         .navigationTitle("Decryption Key")
         .navigationBarTitleDisplayMode(.inline)
+        .onDisappear {
+            scrubSensitiveKeyState()
+        }
+        .onChange(of: store.isAppLocked) { _, locked in
+            if locked {
+                scrubSensitiveKeyState()
+            }
+        }
+        .onChange(of: store.privacyRefreshRevision) { _, _ in
+            if !store.vaultKeyManager.isVaultKeyAvailable {
+                scrubSensitiveKeyState()
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
+            scrubSensitiveKeyState()
+        }
+        .alert("Replace Existing Vault Key?", isPresented: $showDestructiveImportAlert) {
+            Button("Cancel", role: .cancel) {
+                pendingDestructiveImportKey = nil
+            }
+            Button("Replace Vault Key", role: .destructive) {
+                guard let key = pendingDestructiveImportKey else { return }
+                pendingDestructiveImportKey = nil
+                Task { @MainActor in
+                    await performAuthenticatedRecoveryKeyImport(key, allowDestructiveReset: true)
+                }
+            }
+        } message: {
+            Text("The Decryption Key you entered does not match the encrypted collections currently stored on this device. Replacing the vault key will make existing local protected items unreadable unless you still have their original key.")
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 MobileInfoGuideButton(
@@ -594,6 +674,47 @@ struct VaultDecryptionKeyPage: View {
                     ]
                 )
             }
+        }
+    }
+
+    private func scrubSensitiveKeyState() {
+        revealedKey = nil
+        newPassphrase = ""
+        recoveryInput = ""
+        importKeyInput = ""
+        pendingDestructiveImportKey = nil
+    }
+
+    @MainActor
+    private func performAuthenticatedRecoveryKeyImport(_ rawKey: String, allowDestructiveReset: Bool) async {
+        let trimmed = rawKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+
+        if !allowDestructiveReset && store.vaultKeyManager.hasExistingVaultConfiguration {
+            let ok = await store.authenticateBiometricsOrPasscode(
+                reason: "Import a 28-character Curio Decryption Key"
+            )
+            guard ok else { return }
+        }
+
+        do {
+            _ = try store.vaultKeyManager.importRecoveryKey(trimmed, allowDestructiveReset: allowDestructiveReset)
+            CurioPrivacyPolicy.shared.hasAcknowledgedDecryptionKeyBackup = true
+            store.pendingFirstTimeDecryptionKey = nil
+            importKeyInput = ""
+            revealedKey = nil
+            try? store.reloadFromDatabase()
+            store.privacyRefreshRevision &+= 1
+            store.showToast(
+                allowDestructiveReset
+                    ? "Replaced device vault key"
+                    : "Imported Decryption Key"
+            )
+        } catch CurioSecurityError.vaultKeyMismatchRequiresDestructiveReset {
+            pendingDestructiveImportKey = trimmed
+            showDestructiveImportAlert = true
+        } catch {
+            store.showToast(error.localizedDescription)
         }
     }
 }
@@ -652,7 +773,7 @@ struct LocalDiagnosticsPage: View {
         List {
             Section {
                 Text(report)
-                    .font(.system(size: 11.5, design: .monospaced))
+                    .font(.system(.caption, design: .monospaced))
                     .textSelection(.enabled)
                     .padding(.vertical, 4)
             } header: {
@@ -882,9 +1003,8 @@ struct MobileProPaywallContent: View {
                         .foregroundStyle(.orange)
                 }
             } footer: {
-                HStack(spacing: 12) {
+                HStack(spacing: 20) {
                     Link("Privacy Policy", destination: URL(string: "https://curiodb.app/privacy.html")!)
-                    Text("·")
                     Link("Terms of Use", destination: URL(string: "https://curiodb.app/terms.html")!)
                 }
                 .font(.caption)
@@ -1028,7 +1148,7 @@ enum MobileQuickGuideTopic: String, CaseIterable, Identifiable {
         case .documentsAndLinks:
             return "curio://open?id=AB12CD"
         case .summaryExplorerCharts:
-            return "View Mode → List • Gallery • Table • Board  |  ⋯ → Charts"
+            return "View Mode → List, Gallery, Table, Board  |  ⋯ → Charts"
         case .spreadsheetsImportExport:
             return "Matched columns on Paste/Sync: Short ID, Title, and Field Names"
         case .shortcutsAndDeepLinks:
@@ -1063,6 +1183,7 @@ struct QuickGuideSettingsPage: View {
 
 struct QuickGuideTopicDetailPage: View {
     let topic: MobileQuickGuideTopic
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         List {
@@ -1080,7 +1201,7 @@ struct QuickGuideTopicDetailPage: View {
                     HStack(alignment: .top, spacing: 12) {
                         Text("\(idx + 1)")
                             .font(.caption.weight(.bold))
-                            .foregroundStyle(Color(hex: topic.colorHex))
+                            .foregroundStyle(Color.curioAccessibleForeground(hex: topic.colorHex, colorScheme: colorScheme))
                             .frame(width: 22, height: 22)
                             .background(Color(hex: topic.colorHex).opacity(0.14), in: Circle())
 
@@ -1547,14 +1668,14 @@ struct MobileAppLockOverlayView: View {
                         )
 
                     Image(systemName: bioSymbol)
-                        .font(.system(size: 38, weight: .medium))
+                        .font(.largeTitle.weight(.medium))
                         .foregroundStyle(Color.accentColor)
                         .curioLockSymbolEffects(failedAttemptCount: store.passphraseFailureRevision)
                 }
 
                 VStack(spacing: 8) {
                     Text("Curio Locked")
-                        .font(.system(size: 26, weight: .bold))
+                        .font(.title.weight(.bold))
                         .foregroundStyle(.primary)
 
                     Text("Unlock with \(bioName) to access your collections, notes, and barcodes.")
@@ -1647,6 +1768,157 @@ struct MobileAppLockOverlayView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text("That passphrase or decryption key did not match.")
+        }
+    }
+}
+
+// MARK: - Top-Level Privacy & App Lock UIWindow Shield (`SEC-03`)
+
+struct MobileInactivePrivacyBlurShieldView: View {
+    var body: some View {
+        ZStack {
+            Rectangle()
+                .fill(.ultraThinMaterial)
+                .ignoresSafeArea()
+            VStack(spacing: 10) {
+                Image(systemName: "lock.shield.fill")
+                    .font(.largeTitle)
+                    .imageScale(.large)
+                    .foregroundStyle(Color.accentColor)
+                Text("Curio Protected")
+                    .font(.headline)
+            }
+        }
+    }
+}
+
+private struct MobileTopLevelPrivacyShieldContent: View {
+    @Bindable var store: MobileWorkspaceStore
+
+    var body: some View {
+        if store.isAppLocked {
+            MobileAppLockOverlayView(store: store)
+        } else if !store.isSceneActive && CurioPrivacyPolicy.shared.blurWhenInactive {
+            MobileInactivePrivacyBlurShieldView()
+        } else {
+            Color.clear.allowsHitTesting(false)
+        }
+    }
+}
+
+struct MobileTopLevelPrivacyShieldWindowHost: UIViewRepresentable {
+    @Bindable var store: MobileWorkspaceStore
+    let isShieldActive: Bool
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
+
+    func makeUIView(context: Context) -> AnchorView {
+        let view = AnchorView()
+        view.isUserInteractionEnabled = false
+        view.backgroundColor = .clear
+        let coord = context.coordinator
+        view.onWindowDidMove = { [weak coord] window in
+            coord?.syncShieldWindow(anchorWindow: window)
+        }
+        coord.updateState(store: store, isShieldActive: isShieldActive, anchorView: view)
+        return view
+    }
+
+    func updateUIView(_ uiView: AnchorView, context: Context) {
+        context.coordinator.updateState(store: store, isShieldActive: isShieldActive, anchorView: uiView)
+    }
+
+    static func dismantleUIView(_ uiView: AnchorView, coordinator: Coordinator) {
+        coordinator.tearDownShieldWindow()
+    }
+
+    final class AnchorView: UIView {
+        var onWindowDidMove: ((UIWindow?) -> Void)?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            onWindowDidMove?(window)
+        }
+    }
+
+    @MainActor
+    final class Coordinator {
+        private var shieldWindow: UIWindow?
+        private var hostingController: UIHostingController<MobileTopLevelPrivacyShieldContent>?
+        private weak var previousKeyWindow: UIWindow?
+        private weak var latestStore: MobileWorkspaceStore?
+        private var latestShieldActive: Bool = false
+
+        func updateState(store: MobileWorkspaceStore, isShieldActive: Bool, anchorView: UIView) {
+            latestStore = store
+            latestShieldActive = isShieldActive
+            syncShieldWindow(anchorWindow: anchorView.window)
+        }
+
+        func syncShieldWindow(anchorWindow: UIWindow?) {
+            guard let store = latestStore else { return }
+            guard latestShieldActive else {
+                hideShieldWindow()
+                return
+            }
+
+            let resolvedScene = anchorWindow?.windowScene
+                ?? UIApplication.shared.connectedScenes
+                    .compactMap { $0 as? UIWindowScene }
+                    .first { $0.activationState == .foregroundActive || $0.activationState == .foregroundInactive }
+                ?? UIApplication.shared.connectedScenes
+                    .compactMap { $0 as? UIWindowScene }
+                    .first
+            guard let scene = resolvedScene else { return }
+
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+
+            let window: UIWindow
+            if let existing = shieldWindow, existing.windowScene === scene {
+                window = existing
+            } else {
+                shieldWindow?.isHidden = true
+                let created = UIWindow(windowScene: scene)
+                created.windowLevel = .alert + 1
+                created.backgroundColor = .clear
+                let host = UIHostingController(rootView: MobileTopLevelPrivacyShieldContent(store: store))
+                host.view.backgroundColor = .clear
+                created.rootViewController = host
+                self.hostingController = host
+                self.shieldWindow = created
+                window = created
+            }
+
+            hostingController?.rootView = MobileTopLevelPrivacyShieldContent(store: store)
+            window.isUserInteractionEnabled = true
+
+            if window.isHidden {
+                if let currentKey = scene.windows.first(where: { $0.isKeyWindow && $0 !== window }) {
+                    previousKeyWindow = currentKey
+                }
+                window.isHidden = false
+            }
+            if store.isAppLocked && !window.isKeyWindow {
+                window.makeKeyAndVisible()
+            }
+        }
+
+        private func hideShieldWindow() {
+            guard let window = shieldWindow, !window.isHidden else { return }
+            let restoreTarget = previousKeyWindow
+            previousKeyWindow = nil
+            window.isHidden = true
+            if let restoreTarget, !restoreTarget.isHidden {
+                restoreTarget.makeKey()
+            }
+        }
+
+        func tearDownShieldWindow() {
+            hideShieldWindow()
+            hostingController = nil
+            shieldWindow = nil
         }
     }
 }

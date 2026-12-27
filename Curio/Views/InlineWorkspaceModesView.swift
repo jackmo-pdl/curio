@@ -1,6 +1,7 @@
 import AppKit
 import CurioCore
 import SwiftUI
+import TipKit
 
 public enum WorkspaceInlineMode: String, CaseIterable, Sendable, Identifiable {
     case list
@@ -305,6 +306,12 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
             Color.clear
                 .frame(height: CurioTopBarMetrics.height)
                 .allowsHitTesting(false)
+
+            MacSampleReadyInlineTipBanner(
+                store: store,
+                collectionID: collection.id,
+                insets: EdgeInsets(top: 6, leading: isSplitMode ? 12 : 16, bottom: 0, trailing: isSplitMode ? 12 : 16)
+            )
 
             if !selectCandidates.isEmpty && !docs.isEmpty {
                 HStack(spacing: 8) {
@@ -614,6 +621,15 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
                     .contentShape(Rectangle())
             }
             .frame(width: 8, height: 34)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Resize \(f.name) column")
+            .accessibilityValue("\(Int(displayWidth.rounded())) points")
+            .accessibilityAdjustableAction { direction in
+                let curBase = baseColumnWidth(for: f, docs: docs, allFields: allFields, tableFields: tableFields)
+                let step: CGFloat = (direction == .increment) ? 16 : -16
+                let next = min(560, max(84, curBase + step))
+                customColumnWidths[f.id] = next
+            }
             .onHover { hovering in
                 if hovering {
                     hoveringDividerFieldID = f.id
@@ -787,10 +803,10 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
                     return 0
                 }()
                 if stars > 0 {
-                    HStack(spacing: 1.5) {
+                    HStack(spacing: 2) {
                         ForEach(0..<stars, id: \.self) { _ in
                             Image(systemName: "star.fill")
-                                .font(.system(size: 10.5))
+                                .font(.system(size: 11))
                                 .foregroundStyle(Color(hex: "#FF9F0A"))
                         }
                     }
@@ -802,7 +818,7 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
                 if isNumericAligned {
                     Spacer(minLength: 4)
                     Text(display)
-                        .font(.system(size: 12.5, weight: .regular).monospacedDigit())
+                        .font(CurioTypography.fieldValue.monospacedDigit())
                         .foregroundStyle(isPlaceholder ? Color.secondary.opacity(0.45) : Color.primary.opacity(0.9))
                         .lineLimit(1)
                 } else {
@@ -823,12 +839,12 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
                         )
                     }
                     Text(display)
-                        .font(.system(size: 13, weight: f.isPrimaryTitle ? .semibold : .regular))
+                        .font(f.isPrimaryTitle ? CurioTypography.rowTitleSelected : CurioTypography.rowTitle)
                         .foregroundStyle(isPlaceholder ? Color.secondary.opacity(0.45) : (f.isPrimaryTitle ? Color.primary : Color.primary.opacity(0.86)))
                         .lineLimit(1)
                     if f.isPrimaryTitle && doc.isFavorite {
                         Image(systemName: "pin.fill")
-                            .font(.system(size: 9.5))
+                            .font(.system(size: 11))
                             .foregroundStyle(Color.blue)
                     }
                 }
@@ -870,6 +886,12 @@ struct InlineWorkspaceKanbanPane<ContextMenuContent: View>: View {
             Color.clear
                 .frame(height: CurioTopBarMetrics.height)
                 .allowsHitTesting(false)
+
+            MacSampleReadyInlineTipBanner(
+                store: store,
+                collectionID: collection.id,
+                insets: EdgeInsets(top: 6, leading: isSplitMode ? 14 : 18, bottom: 6, trailing: isSplitMode ? 14 : 18)
+            )
 
             Divider().opacity(0.5)
 
@@ -1169,6 +1191,7 @@ struct InlineWorkspaceKanbanPane<ContextMenuContent: View>: View {
 public struct CollectionChartsSheet: View {
     @Bindable var store: WorkspaceStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
 
     public init(store: WorkspaceStore) {
         self.store = store
@@ -1203,17 +1226,17 @@ public struct CollectionChartsSheet: View {
                 if let col {
                     Image(systemName: col.iconName)
                         .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Color(hex: col.accentHex))
+                        .foregroundStyle(Color.curioAccessibleForeground(hex: col.accentHex, colorScheme: colorScheme))
                         .frame(width: 28, height: 28)
                         .background(Color(hex: col.accentHex).opacity(0.14), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 }
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(col.map { "\($0.name) — Charts" } ?? "Collection Charts")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(CurioTypography.sheetTitle)
                         .foregroundStyle(.primary)
                     Text("\(docCount) \(docCount == 1 ? "document" : "documents")")
-                        .font(.system(size: 12))
+                        .font(CurioTypography.secondaryMeta.monospacedDigit())
                         .foregroundStyle(.secondary)
                 }
 
@@ -1238,7 +1261,7 @@ public struct CollectionChartsSheet: View {
             store: store,
             step: .viewCharts,
             title: "Live Collection Charts",
-            instruction: "Click the glowing ✕ button in the top-left when ready."
+            instruction: "Click ✕ in the top-left when ready."
         )
     }
 }

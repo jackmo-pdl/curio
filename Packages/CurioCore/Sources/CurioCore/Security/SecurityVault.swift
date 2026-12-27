@@ -16,6 +16,7 @@ public final class CurioPrivacyPolicy: @unchecked Sendable {
 
     private let lock = NSLock()
     private let defaults: UserDefaults
+    private let customSpoolMirror: WebClipSpoolQueue?
     private var requestLog: [OutboundRequestLogEntry] = []
     private var shortcutsLog: [ShortcutsActivityLogEntry] = []
     private let maxLogEntries = 100
@@ -36,8 +37,9 @@ public final class CurioPrivacyPolicy: @unchecked Sendable {
         static let disabledProviders = "curio.privacy.disabledCatalogProviders"
     }
 
-    public init(defaults: UserDefaults = .standard) {
+    public init(defaults: UserDefaults = .standard, customSpoolMirror: WebClipSpoolQueue? = nil) {
         self.defaults = defaults
+        self.customSpoolMirror = customSpoolMirror
     }
 
     /// **Offline Mode is ON by default** so Curio emits zero network or DNS packets out of the box.
@@ -54,11 +56,14 @@ public final class CurioPrivacyPolicy: @unchecked Sendable {
             lock.lock()
             defaults.set(newValue, forKey: Keys.offlineMode)
             let isStandardDefaults = (defaults === UserDefaults.standard)
+            let mirror = customSpoolMirror ?? (isStandardDefaults ? WebClipSpoolQueue.shared : nil)
             lock.unlock()
-            if isStandardDefaults {
-                WebClipSpoolQueue.shared.syncOfflineModeFlag(isOffline: newValue)
-                NotificationCenter.default.post(name: .curioOfflineModeDidChange, object: self)
-            }
+            mirror?.syncOfflineModeFlag(isOffline: newValue)
+            NotificationCenter.default.post(
+                name: .curioOfflineModeDidChange,
+                object: self,
+                userInfo: ["isOffline": newValue]
+            )
         }
     }
 
@@ -194,8 +199,30 @@ public final class CurioPrivacyPolicy: @unchecked Sendable {
         set {
             lock.lock()
             defaults.set(newValue, forKey: Keys.appLockEnabled)
+            let isStandardDefaults = (defaults === UserDefaults.standard)
+            let mirror = customSpoolMirror ?? (isStandardDefaults ? WebClipSpoolQueue.shared : nil)
             lock.unlock()
+            mirror?.syncAppLockFlag(isAppLockEnabled: newValue)
         }
+    }
+
+    /// Cross-process App Lock policy check combining local `UserDefaults` with the App Group `curio_privacy_state_v1.json` mirror
+    /// so Share Extensions, Widgets, and out-of-process AppIntent runners enforce Full-App Biometric Lock uniformly.
+    public var effectiveIsAppLockEnabled: Bool {
+        if isAppLockEnabled {
+            return true
+        }
+        lock.lock()
+        let isStandardDefaults = (defaults === UserDefaults.standard)
+        let hasExplicitLocalSetting = (defaults.object(forKey: Keys.appLockEnabled) != nil)
+        let hasCustomMirror = (customSpoolMirror != nil)
+        let mirror = customSpoolMirror ?? (isStandardDefaults ? WebClipSpoolQueue.shared : nil)
+        lock.unlock()
+        let isExtensionProcess = Bundle.main.bundleURL.pathExtension == "appex"
+        if (hasCustomMirror || isExtensionProcess || !hasExplicitLocalSetting), let mirror {
+            return mirror.isAppLockEnabledInSharedContainer()
+        }
+        return false
     }
 
     /// Idle/background auto-lock timeout in seconds (`1` = Immediately on Hide/Sleep, `60` = 1m, `300` = 5m, `900` = 15m, `0` = On Quit Only).
@@ -263,9 +290,16 @@ public final class CurioPrivacyPolicy: @unchecked Sendable {
         lock.unlock()
     }
 
-    public func recordOutboundAttempt(host: String, method: String = "GET", outcome: String, wasBlocked: Bool) {
+    public func recordOutboundAttempt(
+        host: String,
+        method: String = "GET",
+        outcome: String,
+        wasBlocked: Bool,
+        timestamp: Date = Date()
+    ) {
         lock.lock()
         let entry = OutboundRequestLogEntry(
+            timestamp: timestamp,
             host: host.isEmpty ? "unknown" : host,
             method: method,
             outcome: outcome,
@@ -423,6 +457,14 @@ public struct KeychainSecretStore: SecretStoreProtocol {
         UserDefaults.standard.set(Array(accounts).sorted(), forKey: presentAccountsDefaultsKey)
     }
 
+    private func removeAccountFromPresentDefaults(_ account: String) {
+        guard var current = knownPresentAccountsFromDefaults(), current.contains(account) else {
+            return
+        }
+        current.remove(account)
+        savePresentAccountsToDefaults(current)
+    }
+
     /// Silent metadata-only lookup (`kSecReturnData: false`) — never decrypts secret payload and never triggers a macOS Keychain password dialog.
     private func rawKeychainItemExists(account: String) -> Bool {
         let query: [String: Any] = [
@@ -488,13 +530,15 @@ public struct KeychainSecretStore: SecretStoreProtocol {
         throw CurioSecurityError.encryptionFailed
     }
 
-    private func rawDeleteKeychainItem(account: String) {
+    @discardableResult
+    private func rawDeleteKeychainItem(account: String) -> Bool {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account
         ]
-        SecItemDelete(query as CFDictionary)
+        let status = SecItemDelete(query as CFDictionary)
+        return status == errSecSuccess || status == errSecItemNotFound
     }
 
     private func decodeBundle(_ raw: Data) -> [String: Data] {
@@ -644,14 +688,20 @@ public struct KeychainSecretStore: SecretStoreProtocol {
     }
 
     public func deleteData(account: String) throws {
+        var removedFromBundle = false
         if KeychainBundleSessionCache.shared.cachedBundle(service: service) != nil || rawKeychainItemExists(account: Self.bundleAccount) {
             var bundle = try loadOrInitializeBundle()
             if bundle.removeValue(forKey: account) != nil {
                 try persistBundle(bundle)
+                removedFromBundle = true
             }
         }
-        if account != Self.bundleAccount && rawKeychainItemExists(account: account) {
-            rawDeleteKeychainItem(account: account)
+        var rawDeleted = true
+        if account != Self.bundleAccount {
+            rawDeleted = rawDeleteKeychainItem(account: account)
+        }
+        if removedFromBundle || rawDeleted {
+            removeAccountFromPresentDefaults(account)
         }
     }
 }
@@ -732,6 +782,16 @@ public final class CurioVaultKeyManager: VaultRecordCipherProtocol, @unchecked S
         lock.lock()
         defer { lock.unlock() }
         return store.hasAccount(recoveryKeyAccount) || store.hasAccount(rawDEKAccount)
+    }
+
+    /// True when any local Vault configuration exists (Everyday Keychain key, RAM-Only wrapped DEK, or cryptographic verifier tag).
+    public var hasExistingVaultConfiguration: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return store.hasAccount(verifierAccount)
+            || store.hasAccount(wrappedDEKAccount)
+            || store.hasAccount(recoveryKeyAccount)
+            || store.hasAccount(rawDEKAccount)
     }
 
     public var isVaultKeyAvailable: Bool {
@@ -900,13 +960,40 @@ public final class CurioVaultKeyManager: VaultRecordCipherProtocol, @unchecked S
         volatileSessionKey = derived
     }
 
-    /// Imports a 28-character Decryption Key on a fresh installation (e.g., before restoring encrypted data).
-    public func importRecoveryKey(_ rawRecoveryKey: String) throws -> String {
+    /// Imports a 28-character Decryption Key onto this device.
+    ///
+    /// Security invariant (`SEC-04`): If a Vault verifier, RAM-Only wrapped DEK, or recovery key already exists on this device,
+    /// `importRecoveryKey` verifies cryptographic compatibility against the existing Vault before mutating Keychain state,
+    /// throwing `CurioSecurityError.vaultKeyMismatchRequiresDestructiveReset` on mismatch unless `allowDestructiveReset == true`.
+    public func importRecoveryKey(
+        _ rawRecoveryKey: String,
+        allowDestructiveReset: Bool = false
+    ) throws -> String {
         let canonical = try CrockfordRecoveryKey.normalizeFormattedKey(rawRecoveryKey)
         let derived = try CrockfordRecoveryKey.deriveVaultSymmetricKey(fromRecoveryKey: canonical)
 
         lock.lock()
         defer { lock.unlock() }
+
+        if !allowDestructiveReset {
+            if let existingVerifier = try store.readData(account: verifierAccount), !existingVerifier.isEmpty {
+                let expected = computeVerifierTag(for: derived)
+                guard expected == existingVerifier else {
+                    throw CurioSecurityError.vaultKeyMismatchRequiresDestructiveReset
+                }
+            } else if let existingRKData = try store.readData(account: recoveryKeyAccount),
+                      let existingRK = String(data: existingRKData, encoding: .utf8),
+                      let existingCanonical = try? CrockfordRecoveryKey.normalizeFormattedKey(existingRK),
+                      existingCanonical != canonical {
+                throw CurioSecurityError.vaultKeyMismatchRequiresDestructiveReset
+            } else if let existingRaw = try store.readData(account: rawDEKAccount),
+                      existingRaw.count == 32,
+                      computeVerifierTag(for: SymmetricKey(data: existingRaw)) != computeVerifierTag(for: derived) {
+                throw CurioSecurityError.vaultKeyMismatchRequiresDestructiveReset
+            } else if (try store.readData(account: wrappedDEKAccount)) != nil {
+                throw CurioSecurityError.vaultKeyMismatchRequiresDestructiveReset
+            }
+        }
 
         try store.writeData(Data(canonical.utf8), account: recoveryKeyAccount)
         try store.deleteData(account: wrappedDEKAccount)
@@ -1252,11 +1339,26 @@ public struct SecretFieldCipher: Sendable {
     ) -> FieldValue {
         switch value {
         case .secret(let env):
-            if env.keyIdentifier == Self.demoShowcaseKeyIdentifier && fromCollectionID == toCollectionID && fromFieldID == toFieldID {
+            let canUpgradeDemoEnvelope: Bool = {
+                guard env.keyIdentifier == Self.demoShowcaseKeyIdentifier else { return true }
+                if let mgr = vaultKeyManager {
+                    return mgr.isVaultKeyAvailable || mgr.hasKeychainProvisionedKey
+                }
+                return store.hasAccount(standaloneRecoveryKeyAccount) || store.hasAccount(standaloneRawDEKAccount)
+            }()
+            if env.keyIdentifier == Self.demoShowcaseKeyIdentifier
+                && !canUpgradeDemoEnvelope
+                && fromCollectionID == toCollectionID
+                && fromFieldID == toFieldID {
                 return .secret(env)
             }
             guard let plain = try? decrypt(envelope: env, collectionID: fromCollectionID, fieldID: fromFieldID, docID: fromDocID),
                   let reEncrypted = try? encrypt(plaintext: plain, collectionID: toCollectionID, fieldID: toFieldID, docID: toDocID) else {
+                if env.keyIdentifier == Self.demoShowcaseKeyIdentifier
+                    && fromCollectionID == toCollectionID
+                    && fromFieldID == toFieldID {
+                    return .secret(env)
+                }
                 return .empty
             }
             return .secret(reEncrypted)
@@ -1406,18 +1508,41 @@ public struct SecretFieldCipher: Sendable {
         return rotateURLAutomationToken()
     }
 
-    /// Generates and persists a fresh 192-bit Keychain token for headless `curio://add?token=...` automation.
-    @discardableResult
-    public func rotateURLAutomationToken() -> String {
+    /// Generates and persists a fresh 192-bit Keychain token for headless `curio://add?token=...` automation, throwing if CSPRNG or Keychain write fails.
+    public func rotateURLAutomationTokenThrowing() throws -> String {
         var randomBytes = [UInt8](repeating: 0, count: 24)
-        _ = SecRandomCopyBytes(kSecRandomDefault, randomBytes.count, &randomBytes)
+        let rngStatus = SecRandomCopyBytes(kSecRandomDefault, randomBytes.count, &randomBytes)
+        if rngStatus != errSecSuccess {
+            let fallbackKey = SymmetricKey(size: .bits192)
+            randomBytes = fallbackKey.withUnsafeBytes { Array($0) }
+        }
+        guard randomBytes.contains(where: { $0 != 0 }) else {
+            throw CurioSecurityError.encryptionFailed
+        }
         let encoded = Data(randomBytes).base64EncodedString()
             .replacingOccurrences(of: "+", with: "-")
             .replacingOccurrences(of: "/", with: "_")
             .replacingOccurrences(of: "=", with: "")
         let token = "curio_url_\(encoded)"
-        try? store.writeData(Data(token.utf8), account: Self.urlAutomationTokenAccount)
+        try store.writeData(Data(token.utf8), account: Self.urlAutomationTokenAccount)
         return token
+    }
+
+    /// Generates and persists a fresh 192-bit Keychain token for headless `curio://add?token=...` automation.
+    /// Never returns an unpersisted ephemeral token (`SEC-12`): if Keychain persistence fails, preserves any existing persisted token or returns empty.
+    @discardableResult
+    public func rotateURLAutomationToken() -> String {
+        do {
+            return try rotateURLAutomationTokenThrowing()
+        } catch {
+            if store.hasAccount(Self.urlAutomationTokenAccount),
+               let existingData = try? store.readData(account: Self.urlAutomationTokenAccount),
+               let existing = String(data: existingData, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !existing.isEmpty {
+                return existing
+            }
+            return ""
+        }
     }
 
     /// Constant-time verification of a `curio://add?token=...` query parameter against Keychain without triggering prompts if unconfigured.
@@ -1441,880 +1566,5 @@ public struct SecretFieldCipher: Sendable {
     }
 }
 
-// MARK: - NetworkBoundaryGuard (Offline Lockdown + SSRF Blocker + Ephemeral URLSession)
-
-/// SSRF & outbound URL validator blocking Offline Mode, non-HTTPS schemes, loopback, link-local, metadata, and RFC1918 addresses.
-public enum NetworkBoundaryGuard {
-    public static let maxPayloadBytes = 15 * 1024 * 1024
-    private static let dnsResolutionQueue = DispatchQueue(
-        label: "com.curiodb.network.dns-guard",
-        qos: .userInitiated,
-        attributes: .concurrent
-    )
-
-    private final class AsyncDNSContinuationGate: @unchecked Sendable {
-        private let lock = NSLock()
-        private var continuation: CheckedContinuation<Void, Error>?
-
-        init(_ continuation: CheckedContinuation<Void, Error>) {
-            self.continuation = continuation
-        }
-
-        func resume(with result: Result<Void, Error>) {
-            lock.lock()
-            let pending = continuation
-            continuation = nil
-            lock.unlock()
-            pending?.resume(with: result)
-        }
-    }
-
-    private final class SyncDNSOutcomeBox: @unchecked Sendable {
-        private let lock = NSLock()
-        private var result: Result<Void, Error>?
-
-        func store(_ outcome: Result<Void, Error>) {
-            lock.lock()
-            if result == nil {
-                result = outcome
-            }
-            lock.unlock()
-        }
-
-        func take() -> Result<Void, Error>? {
-            lock.lock()
-            defer { lock.unlock() }
-            return result
-        }
-    }
-
-    private static func normalizedCleanHostname(from url: URL) throws -> String {
-        guard let scheme = url.scheme?.lowercased(), scheme == "https" else {
-            throw CurioSecurityError.unsafeURL("Only HTTPS URLs are permitted.")
-        }
-        guard url.user == nil, url.password == nil else {
-            throw CurioSecurityError.unsafeURL("Embedded URL credentials are forbidden.")
-        }
-        guard let host = url.host?.lowercased(), !host.isEmpty else {
-            throw CurioSecurityError.unsafeURL("Missing hostname.")
-        }
-
-        var cleanHost = host.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
-        while cleanHost.hasSuffix(".") {
-            cleanHost.removeLast()
-        }
-        guard !cleanHost.isEmpty else {
-            throw CurioSecurityError.unsafeURL("Missing hostname.")
-        }
-        if cleanHost == "localhost"
-            || cleanHost.hasSuffix(".localhost")
-            || cleanHost.hasSuffix(".local")
-            || cleanHost.hasSuffix(".internal")
-            || cleanHost.hasSuffix(".arpa") {
-            throw CurioSecurityError.blockedPrivateAddress(cleanHost)
-        }
-        if cleanHost == "invalid" || cleanHost.hasSuffix(".invalid") {
-            throw CurioSecurityError.unsafeURL("Reserved invalid domain: \(cleanHost)")
-        }
-        return cleanHost
-    }
-
-    public static func validateOutgoingHTTPSURL(_ url: URL, resolveDNS: Bool = true) throws {
-        let cleanHost = try normalizedCleanHostname(from: url)
-
-        if isIPv4Literal(cleanHost) {
-            if isBlockedIPv4(cleanHost) {
-                throw CurioSecurityError.blockedPrivateAddress(cleanHost)
-            }
-            return
-        }
-
-        if cleanHost.contains(":") {
-            if isBlockedIPv6(cleanHost) {
-                throw CurioSecurityError.blockedPrivateAddress(cleanHost)
-            }
-            return
-        }
-
-        if resolveDNS {
-            try verifyResolvedAddressesArePublic(hostname: cleanHost)
-        }
-    }
-
-    private static func validateOutgoingHTTPSURLAsync(_ url: URL, timeoutSeconds: TimeInterval) async throws {
-        let cleanHost = try normalizedCleanHostname(from: url)
-
-        if isIPv4Literal(cleanHost) {
-            if isBlockedIPv4(cleanHost) {
-                throw CurioSecurityError.blockedPrivateAddress(cleanHost)
-            }
-            return
-        }
-
-        if cleanHost.contains(":") {
-            if isBlockedIPv6(cleanHost) {
-                throw CurioSecurityError.blockedPrivateAddress(cleanHost)
-            }
-            return
-        }
-
-        try await verifyResolvedAddressesArePublicAsync(
-            hostname: cleanHost,
-            timeoutSeconds: max(0.5, min(timeoutSeconds, 5.0))
-        )
-    }
-
-    public static func isIPv4Literal(_ host: String) -> Bool {
-        var addr = in_addr()
-        return host.withCString { inet_pton(AF_INET, $0, &addr) == 1 }
-    }
-
-    public static func isBlockedIPv4(_ ipString: String) -> Bool {
-        var addr = in_addr()
-        guard ipString.withCString({ inet_pton(AF_INET, $0, &addr) }) == 1 else {
-            return true
-        }
-        let ip = UInt32(bigEndian: addr.s_addr)
-        let a = (ip >> 24) & 0xFF
-        let b = (ip >> 16) & 0xFF
-        let c = (ip >> 8) & 0xFF
-
-        if a == 0 { return true }                             // 0.0.0.0/8 Unspecified / This network
-        if a == 10 { return true }                            // 10.0.0.0/8 RFC 1918
-        if a == 100 && (64...127).contains(b) { return true } // 100.64.0.0/10 RFC 6598 CGNAT
-        if a == 127 { return true }                           // 127.0.0.0/8 Loopback
-        if a == 169 && b == 254 { return true }               // 169.254.0.0/16 Link-local / Cloud Metadata
-        if a == 172 && (16...31).contains(b) { return true }  // 172.16.0.0/12 RFC 1918
-        if a == 192 && b == 0 && c == 0 { return true }       // 192.0.0.0/24 RFC 6890 IETF Protocol Assignments
-        if a == 192 && b == 0 && c == 2 { return true }       // 192.0.2.0/24 RFC 5737 TEST-NET-1
-        if a == 192 && b == 88 && c == 99 { return true }     // 192.88.99.0/24 RFC 7526 6to4 Relay Anycast
-        if a == 192 && b == 168 { return true }               // 192.168.0.0/16 RFC 1918
-        if a == 198 && (b == 18 || b == 19) { return true }   // 198.18.0.0/15 RFC 2544 Benchmarking / VM Bridge
-        if a == 198 && b == 51 && c == 100 { return true }    // 198.51.100.0/24 RFC 5737 TEST-NET-2
-        if a == 203 && b == 0 && c == 113 { return true }     // 203.0.113.0/24 RFC 5737 TEST-NET-3
-        if a >= 224 { return true }                           // 224.0.0.0/4 Multicast & 240.0.0.0/4 Reserved/Broadcast
-        return false
-    }
-
-    public static func isBlockedIPv6(_ ipString: String) -> Bool {
-        if ipString.contains("%") {
-            return true
-        }
-        var addr = in6_addr()
-        guard ipString.withCString({ inet_pton(AF_INET6, $0, &addr) }) == 1 else {
-            return true
-        }
-        let bytes = withUnsafeBytes(of: &addr) { Array($0) }
-        guard bytes.count == 16 else { return true }
-
-        // Unspecified ::, Loopback ::1, and RFC 4291 deprecated IPv4-compatible ::a.b.c.d (::/96)
-        if bytes[0..<12].allSatisfy({ $0 == 0 }) {
-            return true
-        }
-        // IPv4-mapped ::ffff:a.b.c.d (::ffff:0:0/96)
-        let isV4Mapped = bytes[0..<10].allSatisfy({ $0 == 0 }) && bytes[10] == 0xFF && bytes[11] == 0xFF
-        if isV4Mapped {
-            let v4 = "\(bytes[12]).\(bytes[13]).\(bytes[14]).\(bytes[15])"
-            return isBlockedIPv4(v4)
-        }
-        // IPv4-translated ::ffff:0:a.b.c.d (::ffff:0:0:0/96)
-        if bytes[0..<8].allSatisfy({ $0 == 0 }) && bytes[8] == 0xFF && bytes[9] == 0xFF && bytes[10] == 0 && bytes[11] == 0 {
-            let v4 = "\(bytes[12]).\(bytes[13]).\(bytes[14]).\(bytes[15])"
-            return isBlockedIPv4(v4)
-        }
-        // RFC 8215 Local-Use NAT64 64:ff9b:1::/48 (entire /48 is private/local-use)
-        if bytes[0] == 0x00 && bytes[1] == 0x64 && bytes[2] == 0xFF && bytes[3] == 0x9B && bytes[4] == 0x00 && bytes[5] == 0x01 {
-            return true
-        }
-        // RFC 6052 Well-Known NAT64 64:ff9b::/96
-        if bytes[0] == 0x00 && bytes[1] == 0x64 && bytes[2] == 0xFF && bytes[3] == 0x9B {
-            if bytes[4..<12].allSatisfy({ $0 == 0 }) {
-                let v4 = "\(bytes[12]).\(bytes[13]).\(bytes[14]).\(bytes[15])"
-                return isBlockedIPv4(v4)
-            }
-            return true
-        }
-        // Discard-Only 100::/64 (RFC 6666)
-        if bytes[0] == 0x01 && bytes[1] == 0x00 && bytes[2..<8].allSatisfy({ $0 == 0 }) {
-            return true
-        }
-        // Documentation 2001:db8::/32 (RFC 3849)
-        if bytes[0] == 0x20 && bytes[1] == 0x01 && bytes[2] == 0x0D && bytes[3] == 0xB8 {
-            return true
-        }
-        // Teredo 2001:0000::/32 (client IPv4 XORed with 0xFF in bytes[12..15])
-        if bytes[0] == 0x20 && bytes[1] == 0x01 && bytes[2] == 0x00 && bytes[3] == 0x00 {
-            let v4 = "\(bytes[12] ^ 0xFF).\(bytes[13] ^ 0xFF).\(bytes[14] ^ 0xFF).\(bytes[15] ^ 0xFF)"
-            return isBlockedIPv4(v4)
-        }
-        // 6to4 2002::/16 embedding IPv4 in bytes[2..5]
-        if bytes[0] == 0x20 && bytes[1] == 0x02 {
-            let v4 = "\(bytes[2]).\(bytes[3]).\(bytes[4]).\(bytes[5])"
-            return isBlockedIPv4(v4)
-        }
-        // Unique local fc00::/7
-        if (bytes[0] & 0xFE) == 0xFC { return true }
-        // Link-local fe80::/10 & deprecated site-local fec0::/10
-        if bytes[0] == 0xFE && ((bytes[1] & 0xC0) == 0x80 || (bytes[1] & 0xC0) == 0xC0) { return true }
-        // Multicast ff00::/8
-        if bytes[0] == 0xFF { return true }
-        return false
-    }
-
-    private static func performBlockingDNSVerification(hostname: String) throws {
-        var hints = addrinfo()
-        hints.ai_socktype = SOCK_STREAM
-        hints.ai_family = AF_UNSPEC
-        var res: UnsafeMutablePointer<addrinfo>?
-        let status = hostname.withCString { getaddrinfo($0, nil, &hints, &res) }
-        guard status == 0, let head = res else {
-            throw CurioSecurityError.unsafeURL("Unable to resolve hostname: \(hostname)")
-        }
-        defer { freeaddrinfo(head) }
-
-        var sawAddress = false
-        var ptr: UnsafeMutablePointer<addrinfo>? = head
-        while let info = ptr {
-            if info.pointee.ai_family == AF_INET,
-               let sockIn = info.pointee.ai_addr?.withMemoryRebound(to: sockaddr_in.self, capacity: 1, { $0.pointee }) {
-                var addr = sockIn.sin_addr
-                var buffer = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
-                inet_ntop(AF_INET, &addr, &buffer, socklen_t(INET_ADDRSTRLEN))
-                let bytes = buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
-                let str = String(decoding: bytes, as: UTF8.self)
-                sawAddress = true
-                if isBlockedIPv4(str) {
-                    throw CurioSecurityError.blockedPrivateAddress("\(hostname) -> \(str)")
-                }
-            } else if info.pointee.ai_family == AF_INET6,
-                      let sockIn6 = info.pointee.ai_addr?.withMemoryRebound(to: sockaddr_in6.self, capacity: 1, { $0.pointee }) {
-                var addr = sockIn6.sin6_addr
-                var buffer = [CChar](repeating: 0, count: Int(INET6_ADDRSTRLEN))
-                inet_ntop(AF_INET6, &addr, &buffer, socklen_t(INET6_ADDRSTRLEN))
-                let bytes = buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
-                let str = String(decoding: bytes, as: UTF8.self)
-                sawAddress = true
-                if isBlockedIPv6(str) {
-                    throw CurioSecurityError.blockedPrivateAddress("\(hostname) -> \(str)")
-                }
-            }
-            ptr = info.pointee.ai_next
-        }
-
-        guard sawAddress else {
-            throw CurioSecurityError.unsafeURL("No public addresses resolved for \(hostname)")
-        }
-    }
-
-    private static func verifyResolvedAddressesArePublic(
-        hostname: String,
-        timeoutSeconds: TimeInterval = 4.0
-    ) throws {
-        let sem = DispatchSemaphore(value: 0)
-        let box = SyncDNSOutcomeBox()
-        dnsResolutionQueue.async {
-            do {
-                try performBlockingDNSVerification(hostname: hostname)
-                box.store(.success(()))
-            } catch {
-                box.store(.failure(error))
-            }
-            sem.signal()
-        }
-        let waitOutcome = sem.wait(timeout: .now() + max(0.5, timeoutSeconds))
-        if waitOutcome == .timedOut {
-            throw CurioSecurityError.unsafeURL("DNS resolution timed out for \(hostname)")
-        }
-        if let res = box.take() {
-            try res.get()
-        }
-    }
-
-    private static func verifyResolvedAddressesArePublicAsync(
-        hostname: String,
-        timeoutSeconds: TimeInterval
-    ) async throws {
-        try Task.checkCancellation()
-        final class GateHolder: @unchecked Sendable {
-            private let lock = NSLock()
-            private var gate: AsyncDNSContinuationGate?
-            private var preCancelled = false
-
-            func install(_ newGate: AsyncDNSContinuationGate) {
-                lock.lock()
-                let cancelled = preCancelled
-                if !cancelled {
-                    gate = newGate
-                }
-                lock.unlock()
-                if cancelled {
-                    newGate.resume(with: .failure(CancellationError()))
-                }
-            }
-
-            func cancel() {
-                lock.lock()
-                preCancelled = true
-                let current = gate
-                gate = nil
-                lock.unlock()
-                current?.resume(with: .failure(CancellationError()))
-            }
-        }
-
-        let holder = GateHolder()
-        try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
-                let gate = AsyncDNSContinuationGate(cont)
-                holder.install(gate)
-
-                dnsResolutionQueue.async {
-                    do {
-                        try performBlockingDNSVerification(hostname: hostname)
-                        gate.resume(with: .success(()))
-                    } catch {
-                        gate.resume(with: .failure(error))
-                    }
-                }
-
-                dnsResolutionQueue.asyncAfter(deadline: .now() + max(0.5, timeoutSeconds)) {
-                    gate.resume(with: .failure(CurioSecurityError.unsafeURL("DNS resolution timed out for \(hostname)")))
-                }
-            }
-        } onCancel: {
-            holder.cancel()
-        }
-    }
-
-    public static func secureFetch(
-        request: URLRequest,
-        policy: CurioPrivacyPolicy = .shared,
-        timeoutInterval: TimeInterval? = nil
-    ) async throws -> (Data, HTTPURLResponse) {
-        try Task.checkCancellation()
-        guard let url = request.url else {
-            throw CurioSecurityError.unsafeURL("Missing request URL.")
-        }
-        let host = url.host?.lowercased() ?? "unknown"
-        let method = request.httpMethod ?? "GET"
-
-        // Hard air-gap check BEFORE any DNS lookup (`getaddrinfo`) or socket creation!
-        if policy.isOfflineModeEnabled {
-            policy.recordOutboundAttempt(
-                host: host,
-                method: method,
-                outcome: "Blocked (Offline Mode)",
-                wasBlocked: true
-            )
-            throw CurioSecurityError.offlineModeActive
-        }
-
-        let resolvedTimeout: TimeInterval = {
-            if let timeoutInterval, timeoutInterval > 0 {
-                return timeoutInterval
-            }
-            if request.timeoutInterval > 0 && request.timeoutInterval < 60 {
-                return request.timeoutInterval
-            }
-            return 12
-        }()
-
-        do {
-            try await validateOutgoingHTTPSURLAsync(url, timeoutSeconds: resolvedTimeout)
-        } catch let cancelErr as CancellationError {
-            throw cancelErr
-        } catch {
-            policy.recordOutboundAttempt(
-                host: host,
-                method: method,
-                outcome: "Blocked (\(error.localizedDescription))",
-                wasBlocked: true
-            )
-            throw error
-        }
-
-        let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = resolvedTimeout
-        config.timeoutIntervalForResource = max(resolvedTimeout + 3, resolvedTimeout * 1.4)
-        config.httpCookieAcceptPolicy = .never
-        config.httpShouldSetCookies = false
-        config.urlCache = nil
-
-        let delegate = RedirectValidatingDelegate(policy: policy)
-        let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
-        defer { session.finishTasksAndInvalidate() }
-
-        do {
-            let (data, http) = try await session.bytes(for: request, streamingWith: delegate, maxPayloadBytes: maxPayloadBytes, fallbackHost: host, fallbackMethod: method)
-            if let blocked = delegate.blockedError {
-                throw blocked
-            }
-            if http.expectedContentLength > Int64(maxPayloadBytes) || data.count > maxPayloadBytes {
-                policy.recordOutboundAttempt(
-                    host: host,
-                    method: method,
-                    outcome: "Blocked (Payload > 15MB)",
-                    wasBlocked: true
-                )
-                throw CurioSecurityError.responseTooLarge(maxPayloadBytes)
-            }
-
-            let kb = max(1, data.count / 1024)
-            policy.recordOutboundAttempt(
-                host: host,
-                method: method,
-                outcome: "HTTP \(http.statusCode) (\(kb) KB)",
-                wasBlocked: false
-            )
-            return (data, http)
-        } catch {
-            if let blocked = delegate.blockedError {
-                if !delegate.didRecordBlockedAttempt {
-                    policy.recordOutboundAttempt(
-                        host: host,
-                        method: method,
-                        outcome: "Blocked (\(blocked.localizedDescription))",
-                        wasBlocked: true
-                    )
-                }
-                throw blocked
-            }
-            throw error
-        }
-    }
-}
-
-final class RedirectValidatingDelegate: NSObject, URLSessionDataDelegate, @unchecked Sendable {
-    private let policy: CurioPrivacyPolicy
-    private let lock = NSLock()
-    private var _blockedError: CurioSecurityError?
-    private var _didRecordBlockedAttempt = false
-    private var streamingActive = false
-    private var streamingCompleted = false
-    private var streamingPreCancelled = false
-    private var streamingMaxBytes = NetworkBoundaryGuard.maxPayloadBytes
-    private var streamingFallbackHost = "unknown"
-    private var streamingFallbackMethod = "GET"
-    private var streamingResponse: HTTPURLResponse?
-    private var streamingBuffer = Data()
-    private var streamingContinuation: CheckedContinuation<(Data, HTTPURLResponse), Error>?
-    private weak var streamingDataTask: URLSessionDataTask?
-
-    private static let sensitiveHeaderNames: [String] = [
-        "Authorization",
-        "X-Subscription-Token",
-        "Cookie",
-        "X-API-Key",
-        "Proxy-Authorization"
-    ]
-
-    private static let sensitiveQueryParamNames: Set<String> = [
-        "api_key",
-        "apikey",
-        "key",
-        "token",
-        "access_token",
-        "auth_token",
-        "refresh_token",
-        "secret",
-        "client_secret",
-        "client_id",
-        "password",
-        "passwd",
-        "bearer",
-        "sig",
-        "signature",
-        "c"
-    ]
-
-    var blockedError: CurioSecurityError? {
-        lock.lock()
-        defer { lock.unlock() }
-        return _blockedError
-    }
-
-    var didRecordBlockedAttempt: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return _didRecordBlockedAttempt
-    }
-
-    init(policy: CurioPrivacyPolicy = .shared) {
-        self.policy = policy
-    }
-
-    private func recordBlockedRedirectOrPeer(
-        error: CurioSecurityError,
-        host: String,
-        method: String,
-        outcome: String,
-        task: URLSessionTask
-    ) {
-        var shouldLog = false
-        lock.lock()
-        if _blockedError == nil {
-            _blockedError = error
-            _didRecordBlockedAttempt = true
-            shouldLog = true
-        }
-        lock.unlock()
-        if shouldLog {
-            policy.recordOutboundAttempt(
-                host: host,
-                method: method,
-                outcome: outcome,
-                wasBlocked: true
-            )
-        }
-        task.cancel()
-    }
-
-    func urlSession(
-        _ session: URLSession,
-        task: URLSessionTask,
-        willPerformHTTPRedirection response: HTTPURLResponse,
-        newRequest request: URLRequest,
-        completionHandler: @escaping (URLRequest?) -> Void
-    ) {
-        let method = request.httpMethod ?? "GET"
-        let targetHost = request.url?.host?.lowercased() ?? response.url?.host?.lowercased() ?? "redirect"
-
-        if policy.isOfflineModeEnabled {
-            recordBlockedRedirectOrPeer(
-                error: .offlineModeActive,
-                host: targetHost,
-                method: method,
-                outcome: "Blocked Redirect (Offline Mode)",
-                task: task
-            )
-            completionHandler(nil)
-            return
-        }
-
-        guard let newURL = request.url else {
-            recordBlockedRedirectOrPeer(
-                error: .unsafeURL("Missing redirect URL."),
-                host: targetHost,
-                method: method,
-                outcome: "Blocked Redirect (Missing URL)",
-                task: task
-            )
-            completionHandler(nil)
-            return
-        }
-
-        let origHost = response.url?.host?.lowercased()
-        let nextHost = newURL.host?.lowercased()
-        let shouldResolveRedirectDNS = (origHost == nil) || (origHost != nextHost)
-
-        do {
-            try NetworkBoundaryGuard.validateOutgoingHTTPSURL(newURL, resolveDNS: shouldResolveRedirectDNS)
-        } catch let secErr as CurioSecurityError {
-            recordBlockedRedirectOrPeer(
-                error: secErr,
-                host: nextHost ?? targetHost,
-                method: method,
-                outcome: "Blocked Redirect (\(secErr.localizedDescription))",
-                task: task
-            )
-            completionHandler(nil)
-            return
-        } catch {
-            let wrapped = CurioSecurityError.unsafeURL(error.localizedDescription)
-            recordBlockedRedirectOrPeer(
-                error: wrapped,
-                host: nextHost ?? targetHost,
-                method: method,
-                outcome: "Blocked Redirect (\(error.localizedDescription))",
-                task: task
-            )
-            completionHandler(nil)
-            return
-        }
-
-        var sanitized = request
-        let origScheme = response.url?.scheme?.lowercased() ?? "https"
-        let nextScheme = newURL.scheme?.lowercased() ?? "https"
-        let origPort = response.url?.port ?? (origScheme == "http" ? 80 : 443)
-        let nextPort = newURL.port ?? (nextScheme == "http" ? 80 : 443)
-        let isSameOrigin = (origScheme == nextScheme) && (origHost == nextHost) && (origPort == nextPort)
-
-        if !isSameOrigin {
-            for headerName in Self.sensitiveHeaderNames {
-                sanitized.setValue(nil, forHTTPHeaderField: headerName)
-            }
-            if let allHeaders = sanitized.allHTTPHeaderFields {
-                let lowerSensitive = Set(Self.sensitiveHeaderNames.map { $0.lowercased() })
-                for key in allHeaders.keys where lowerSensitive.contains(key.lowercased()) {
-                    sanitized.setValue(nil, forHTTPHeaderField: key)
-                }
-            }
-            if var comps = URLComponents(url: newURL, resolvingAgainstBaseURL: false),
-               let items = comps.queryItems {
-                let filtered = items.filter { !Self.sensitiveQueryParamNames.contains($0.name.lowercased()) }
-                if filtered.count != items.count {
-                    comps.queryItems = filtered.isEmpty ? nil : filtered
-                    if let cleanedURL = comps.url {
-                        sanitized.url = cleanedURL
-                    }
-                }
-            }
-        }
-        completionHandler(sanitized)
-    }
-
-    func urlSession(
-        _ session: URLSession,
-        task: URLSessionTask,
-        didFinishCollecting metrics: URLSessionTaskMetrics
-    ) {
-        for tx in metrics.transactionMetrics {
-            guard let rawRemote = tx.remoteAddress, !rawRemote.isEmpty else { continue }
-            let cleanIP = rawRemote.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
-            if NetworkBoundaryGuard.isIPv4Literal(cleanIP) {
-                if NetworkBoundaryGuard.isBlockedIPv4(cleanIP) {
-                    recordBlockedRedirectOrPeer(
-                        error: .blockedPrivateAddress(cleanIP),
-                        host: tx.request.url?.host?.lowercased() ?? cleanIP,
-                        method: tx.request.httpMethod ?? "GET",
-                        outcome: "Blocked Peer IP (\(cleanIP))",
-                        task: task
-                    )
-                    return
-                }
-            } else if cleanIP.contains(":") {
-                if NetworkBoundaryGuard.isBlockedIPv6(cleanIP) {
-                    recordBlockedRedirectOrPeer(
-                        error: .blockedPrivateAddress(cleanIP),
-                        host: tx.request.url?.host?.lowercased() ?? cleanIP,
-                        method: tx.request.httpMethod ?? "GET",
-                        outcome: "Blocked Peer IP (\(cleanIP))",
-                        task: task
-                    )
-                    return
-                }
-            }
-        }
-    }
-
-    fileprivate func beginChunkStreaming(
-        task: URLSessionDataTask,
-        maxPayloadBytes: Int,
-        fallbackHost: String,
-        fallbackMethod: String,
-        continuation: CheckedContinuation<(Data, HTTPURLResponse), Error>
-    ) {
-        lock.lock()
-        if streamingPreCancelled {
-            lock.unlock()
-            task.cancel()
-            continuation.resume(with: .failure(CancellationError()))
-            return
-        }
-        streamingActive = true
-        streamingCompleted = false
-        streamingMaxBytes = maxPayloadBytes
-        streamingFallbackHost = fallbackHost
-        streamingFallbackMethod = fallbackMethod
-        streamingResponse = nil
-        streamingBuffer.removeAll(keepingCapacity: false)
-        streamingDataTask = task
-        streamingContinuation = continuation
-        lock.unlock()
-        task.resume()
-    }
-
-    fileprivate func cancelStreamingFromTaskCancellation() {
-        lock.lock()
-        streamingPreCancelled = true
-        let taskToCancel = streamingDataTask
-        guard streamingActive, !streamingCompleted else {
-            lock.unlock()
-            taskToCancel?.cancel()
-            return
-        }
-        streamingCompleted = true
-        let cont = streamingContinuation
-        streamingContinuation = nil
-        streamingBuffer.removeAll(keepingCapacity: false)
-        lock.unlock()
-        taskToCancel?.cancel()
-        cont?.resume(with: .failure(CancellationError()))
-    }
-
-    private func finishStreamingOnce(with result: Result<(Data, HTTPURLResponse), Error>) {
-        lock.lock()
-        guard streamingActive, !streamingCompleted else {
-            lock.unlock()
-            return
-        }
-        streamingCompleted = true
-        let cont = streamingContinuation
-        streamingContinuation = nil
-        streamingBuffer.removeAll(keepingCapacity: false)
-        lock.unlock()
-        cont?.resume(with: result)
-    }
-
-    func urlSession(
-        _ session: URLSession,
-        dataTask: URLSessionDataTask,
-        didReceive response: URLResponse,
-        completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
-    ) {
-        lock.lock()
-        let isStreaming = streamingActive
-        let isCompleted = streamingCompleted
-        let maxBytes = streamingMaxBytes
-        let host = dataTask.currentRequest?.url?.host?.lowercased() ?? streamingFallbackHost
-        let method = dataTask.currentRequest?.httpMethod ?? streamingFallbackMethod
-        let preBlocked = _blockedError
-        lock.unlock()
-
-        guard isStreaming else {
-            completionHandler(.allow)
-            return
-        }
-        if isCompleted {
-            completionHandler(.cancel)
-            return
-        }
-        if let preBlocked {
-            completionHandler(.cancel)
-            dataTask.cancel()
-            finishStreamingOnce(with: .failure(preBlocked))
-            return
-        }
-        guard let http = response as? HTTPURLResponse else {
-            let err = CurioSecurityError.unsafeURL("Invalid HTTP response.")
-            completionHandler(.cancel)
-            dataTask.cancel()
-            finishStreamingOnce(with: .failure(err))
-            return
-        }
-        if http.expectedContentLength > Int64(maxBytes) {
-            let err = CurioSecurityError.responseTooLarge(maxBytes)
-            recordBlockedRedirectOrPeer(
-                error: err,
-                host: host,
-                method: method,
-                outcome: "Blocked (Content-Length > 15MB)",
-                task: dataTask
-            )
-            completionHandler(.cancel)
-            finishStreamingOnce(with: .failure(err))
-            return
-        }
-
-        lock.lock()
-        streamingResponse = http
-        if http.expectedContentLength > 0 {
-            streamingBuffer.reserveCapacity(min(Int(http.expectedContentLength), maxBytes))
-        }
-        lock.unlock()
-        completionHandler(.allow)
-    }
-
-    func urlSession(
-        _ session: URLSession,
-        dataTask: URLSessionDataTask,
-        didReceive data: Data
-    ) {
-        lock.lock()
-        guard streamingActive, !streamingCompleted else {
-            lock.unlock()
-            return
-        }
-        if let preBlocked = _blockedError {
-            lock.unlock()
-            dataTask.cancel()
-            finishStreamingOnce(with: .failure(preBlocked))
-            return
-        }
-        let maxBytes = streamingMaxBytes
-        let host = dataTask.currentRequest?.url?.host?.lowercased() ?? streamingFallbackHost
-        let method = dataTask.currentRequest?.httpMethod ?? streamingFallbackMethod
-        if streamingBuffer.count + data.count > maxBytes {
-            lock.unlock()
-            let err = CurioSecurityError.responseTooLarge(maxBytes)
-            recordBlockedRedirectOrPeer(
-                error: err,
-                host: host,
-                method: method,
-                outcome: "Blocked (Payload > 15MB)",
-                task: dataTask
-            )
-            finishStreamingOnce(with: .failure(err))
-            return
-        }
-        streamingBuffer.append(data)
-        lock.unlock()
-    }
-
-    func urlSession(
-        _ session: URLSession,
-        task: URLSessionTask,
-        didCompleteWithError error: Error?
-    ) {
-        lock.lock()
-        guard streamingActive, !streamingCompleted else {
-            lock.unlock()
-            return
-        }
-        streamingCompleted = true
-        let cont = streamingContinuation
-        streamingContinuation = nil
-        let blocked = _blockedError
-        let resp = streamingResponse
-        let maxBytes = streamingMaxBytes
-        let payload = streamingBuffer
-        streamingBuffer = Data()
-        lock.unlock()
-
-        if let blocked {
-            cont?.resume(with: .failure(blocked))
-            return
-        }
-        if let error {
-            cont?.resume(with: .failure(error))
-            return
-        }
-        guard let resp else {
-            cont?.resume(with: .failure(CurioSecurityError.unsafeURL("Invalid HTTP response.")))
-            return
-        }
-        if resp.expectedContentLength > Int64(maxBytes) || payload.count > maxBytes {
-            cont?.resume(with: .failure(CurioSecurityError.responseTooLarge(maxBytes)))
-            return
-        }
-        cont?.resume(with: .success((payload, resp)))
-    }
-}
-
-private extension URLSession {
-    func bytes(
-        for request: URLRequest,
-        streamingWith delegate: RedirectValidatingDelegate,
-        maxPayloadBytes: Int,
-        fallbackHost: String,
-        fallbackMethod: String
-    ) async throws -> (Data, HTTPURLResponse) {
-        try Task.checkCancellation()
-        return try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { continuation in
-                let task = self.dataTask(with: request)
-                delegate.beginChunkStreaming(
-                    task: task,
-                    maxPayloadBytes: maxPayloadBytes,
-                    fallbackHost: fallbackHost,
-                    fallbackMethod: fallbackMethod,
-                    continuation: continuation
-                )
-            }
-        } onCancel: {
-            delegate.cancelStreamingFromTaskCancellation()
-        }
-    }
-}
 
 

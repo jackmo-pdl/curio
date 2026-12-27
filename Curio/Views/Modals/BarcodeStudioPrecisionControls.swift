@@ -67,13 +67,14 @@ struct MacBarcodeFormatOptionsSubpageView: View {
                             helpTitle: "QR Error Recovery",
                             helpMessage: "Higher levels keep a QR code readable even if a printed sticker is scuffed or partially covered."
                         ) {
-                            Picker("", selection: $options.qrCorrectionLevel) {
+                            Picker("Error Recovery", selection: $options.qrCorrectionLevel) {
                                 ForEach(BarcodeQRCorrectionLevel.allCases) { lvl in
                                     Text(lvl.displayName).tag(lvl)
                                 }
                             }
                             .labelsHidden()
                             .fixedSize()
+                            .accessibilityLabel("Error Recovery")
                         }
                     }
                 }
@@ -132,7 +133,7 @@ struct MacBarcodeFormatOptionsSubpageView: View {
                             helpTitle: "Codabar Start Character",
                             helpMessage: "Codabar frames data between A, B, C, or D start/stop symbols (libraries typically use A; blood banks often use D)."
                         ) {
-                            guardPicker(selection: $options.codabarStartGuard)
+                            guardPicker(label: "Start Guard", selection: $options.codabarStartGuard)
                         }
                         CurioFormDivider()
                         CurioFormControlRow(
@@ -140,7 +141,7 @@ struct MacBarcodeFormatOptionsSubpageView: View {
                             helpTitle: "Codabar Stop Character",
                             helpMessage: "Selects the trailing A, B, C, or D stop symbol when your input does not already specify start/stop letters."
                         ) {
-                            guardPicker(selection: $options.codabarStopGuard)
+                            guardPicker(label: "Stop Guard", selection: $options.codabarStopGuard)
                         }
                     }
                 }
@@ -167,14 +168,15 @@ struct MacBarcodeFormatOptionsSubpageView: View {
         }
     }
 
-    private func guardPicker(selection: Binding<String>) -> some View {
-        Picker("", selection: selection) {
+    private func guardPicker(label: String, selection: Binding<String>) -> some View {
+        Picker(label, selection: selection) {
             ForEach(["A", "B", "C", "D"], id: \.self) { g in
                 Text(g).tag(g)
             }
         }
         .labelsHidden()
         .fixedSize()
+        .accessibilityLabel(label)
     }
 
     private var pdf417PrecisionCard: some View {
@@ -191,13 +193,14 @@ struct MacBarcodeFormatOptionsSubpageView: View {
                     helpTitle: "PDF417 Compaction Mode",
                     helpMessage: "Automatic switches optimally between Text, Byte, and Numeric modes (and uses single-byte shifts for AAMVA control delimiters)."
                 ) {
-                    Picker("", selection: $options.pdf417.compactionMode) {
+                    Picker("Compaction", selection: $options.pdf417.compactionMode) {
                         ForEach(BarcodePDF417CompactionMode.allCases) { mode in
                             Text(mode.displayName).tag(mode)
                         }
                     }
                     .labelsHidden()
                     .fixedSize()
+                    .accessibilityLabel("Compaction")
                 }
 
                 CurioFormDivider()
@@ -207,7 +210,7 @@ struct MacBarcodeFormatOptionsSubpageView: View {
                     helpTitle: "PDF417 Error Correction (0–8)",
                     helpMessage: "Controls the number of Mod-929 Reed-Solomon recovery codewords (2 to 512). Automatic selects Level 5 for AAMVA IDs."
                 ) {
-                    Picker("", selection: eccBinding) {
+                    Picker("Error Recovery", selection: eccBinding) {
                         Text("Automatic").tag(-1)
                         ForEach(0...8, id: \.self) { lvl in
                             Text("Level \(lvl)").tag(lvl)
@@ -215,6 +218,7 @@ struct MacBarcodeFormatOptionsSubpageView: View {
                     }
                     .labelsHidden()
                     .fixedSize()
+                    .accessibilityLabel("Error Recovery")
                 }
 
                 CurioFormDivider()
@@ -234,6 +238,7 @@ struct MacBarcodeFormatOptionsSubpageView: View {
                     .multilineTextAlignment(.trailing)
                     .font(.system(size: 13.5))
                     .frame(width: 112)
+                    .accessibilityLabel("Data Columns")
                     .onChange(of: columnsText) { _, next in
                         let digits = next.filter(\.isWholeNumber)
                         if digits != next { columnsText = digits }
@@ -262,6 +267,7 @@ struct MacBarcodeFormatOptionsSubpageView: View {
                     .multilineTextAlignment(.trailing)
                     .font(.system(size: 13.5))
                     .frame(width: 112)
+                    .accessibilityLabel("Rows")
                     .onChange(of: rowsText) { _, next in
                         let digits = next.filter(\.isWholeNumber)
                         if digits != next { rowsText = digits }
@@ -340,10 +346,11 @@ struct MacBarcodeAAMVAPresetInputsView: View {
                     message: "Encodes DDA compliance ('F' for REAL ID compliant, 'N' for non-compliant) inside a byte-accurate AAMVA CDS v10 PDF417 subfile."
                 )
                 Spacer()
-                Toggle("", isOn: $draft.isRealIDCompliant)
+                Toggle("REAL ID Compliant", isOn: $draft.isRealIDCompliant)
                     .labelsHidden()
                     .toggleStyle(.switch)
                     .tint(Color(hex: "#007AFF"))
+                    .accessibilityLabel("REAL ID Compliant")
                     .onChange(of: draft.isRealIDCompliant) { _, _ in onChanged() }
             }
             .padding(.horizontal, 12)
@@ -363,6 +370,7 @@ struct MacBarcodeAAMVAPresetInputsView: View {
         )
         .textFieldStyle(.plain)
         .font(.system(size: 13.5, design: monospaced ? .monospaced : .default))
+        .accessibilityLabel(prompt)
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .background(
@@ -392,7 +400,7 @@ struct MacBarcodeGS1PresetInputsView: View {
                 presetField("Batch / Lot", text: $lotNumber)
             }
 
-            presetField("Serial Number (optional)", text: $serialNumber)
+            presetField("Serial Number", text: $serialNumber)
 
             HStack(spacing: 12) {
                 Text("GS1 Digital Link URL")
@@ -403,10 +411,11 @@ struct MacBarcodeGS1PresetInputsView: View {
                     message: "Turn on to encode a web-resolvable https://id.gs1.org/01/... QR or DataMatrix URI; leave off for an FNC1 GS1-128 logistics barcode."
                 )
                 Spacer()
-                Toggle("", isOn: $useDigitalLinkURL)
+                Toggle("GS1 Digital Link URL", isOn: $useDigitalLinkURL)
                     .labelsHidden()
                     .toggleStyle(.switch)
                     .tint(Color(hex: "#007AFF"))
+                    .accessibilityLabel("GS1 Digital Link URL")
                     .onChange(of: useDigitalLinkURL) { _, _ in onChanged() }
             }
             .padding(.horizontal, 12)
@@ -426,6 +435,7 @@ struct MacBarcodeGS1PresetInputsView: View {
         )
         .textFieldStyle(.plain)
         .font(.system(size: 13.5, design: .monospaced))
+        .accessibilityLabel(prompt)
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .background(

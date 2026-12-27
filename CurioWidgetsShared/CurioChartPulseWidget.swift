@@ -221,7 +221,7 @@ struct CurioChartPulseWidgetView: View {
                     .minimumScaleFactor(0.72)
                     .privacySensitive()
 
-                Text("\(card.primaryRollupLabel) • \(card.formattedItemCount)")
+                Text("\(card.primaryRollupLabel) — \(card.formattedItemCount)")
                     .font(.caption2.weight(.medium))
                     .foregroundStyle(secondaryInk)
                     .lineLimit(1)
@@ -256,7 +256,7 @@ struct CurioChartPulseWidgetView: View {
                         .foregroundStyle(primaryInk)
                         .lineLimit(1)
                         .privacySensitive()
-                    Text("\(card.primaryRollupLabel) • \(card.formattedItemCount)")
+                    Text("\(card.primaryRollupLabel) — \(card.formattedItemCount)")
                         .font(.caption2.weight(.medium))
                         .foregroundStyle(secondaryInk)
                         .lineLimit(1)
@@ -285,7 +285,7 @@ struct CurioChartPulseWidgetView: View {
                     }
 
                     Text(card.primaryRollupValue)
-                        .font(.system(size: 26, weight: .regular, design: .default))
+                        .font(.title)
                         .monospacedDigit()
                         .contentTransition(.numericText())
                         .foregroundStyle(primaryInk)
@@ -447,7 +447,7 @@ struct CurioChartPulseWidgetView: View {
                         .widgetAccentable()
 
                     Text(card.primaryRollupValue)
-                        .font(.system(size: 26, weight: .regular, design: .default))
+                        .font(.title)
                         .monospacedDigit()
                         .contentTransition(.numericText())
                         .lineLimit(1)
@@ -481,7 +481,7 @@ struct CurioChartPulseWidgetView: View {
                         AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { _ in
                             AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
                             AxisValueLabel()
-                                .font(.system(size: 10))
+                                .font(.caption2)
                         }
                     }
                     .frame(height: 68)
@@ -588,7 +588,7 @@ struct CurioChartPulseWidgetView: View {
     private var cycleModeButton: some View {
         Button(intent: CurioCycleChartModeIntent(scopeKey: entry.scopeKey)) {
             Image(systemName: "arrow.left.arrow.right")
-                .font(.system(size: 10, weight: .bold))
+                .font(.caption2.weight(.bold))
                 .foregroundStyle(primaryInk)
                 .frame(width: 26, height: 26)
                 .background(primaryInk.opacity(0.16), in: Circle())
@@ -669,7 +669,7 @@ struct CurioChartPulseWidgetView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         } else {
             Image(systemName: item.collectionIconName)
-                .font(.system(size: 12, weight: .semibold))
+                .font(.caption.weight(.semibold))
                 .foregroundStyle(renderingMode == .fullColor ? .white : .primary)
                 .frame(width: 28, height: 28)
                 .background(

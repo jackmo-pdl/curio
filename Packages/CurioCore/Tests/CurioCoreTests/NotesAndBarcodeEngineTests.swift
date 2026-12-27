@@ -432,8 +432,8 @@ struct NotesAndBarcodeEngineTests {
 
         #expect(SavedBarcodeItem.suggestedTitle(for: "https://developer.apple.com/design", symbology: .qr) == "developer.apple.com")
         #expect(SavedBarcodeItem.suggestedTitle(for: "WIFI:T:WPA;S:StudioMesh;P:secret;;", symbology: .qr) == "StudioMesh")
-        #expect(SavedBarcodeItem.suggestedTitle(for: "9780441172719", symbology: .ean13) == "Book · 9780441172719")
-        #expect(SavedBarcodeItem.suggestedTitle(for: "850015648472", symbology: .upca) == "Product · 850015648472")
+        #expect(SavedBarcodeItem.suggestedTitle(for: "9780441172719", symbology: .ean13) == "Book — 9780441172719")
+        #expect(SavedBarcodeItem.suggestedTitle(for: "850015648472", symbology: .upca) == "Product — 850015648472")
 
         let secrets = InMemorySecretStore()
         do {
@@ -604,8 +604,8 @@ struct NotesAndBarcodeEngineTests {
         let parsedAAMVA = BarcodePayloadParser.parse(aamvaPayload, symbology: .pdf417)
         #expect(parsedAAMVA.kind == .aamvaDriverLicense)
         #expect(parsedAAMVA.isStructured == true)
-        #expect(parsedAAMVA.title == "John Michael Doe · IL ID")
-        #expect(SavedBarcodeItem.suggestedTitle(for: aamvaPayload, symbology: .pdf417) == "John Michael Doe · IL ID")
+        #expect(parsedAAMVA.title == "John Michael Doe — IL ID")
+        #expect(SavedBarcodeItem.suggestedTitle(for: aamvaPayload, symbology: .pdf417) == "John Michael Doe — IL ID")
 
         #expect(parsedAAMVA.sections.count == 1)
         #expect(parsedAAMVA.inferredPersonName == "John Michael Doe")
@@ -680,7 +680,7 @@ struct NotesAndBarcodeEngineTests {
         let bcbp = "M1DOE/JOHN            EABC123 SFOJFKUA 0842 165Y014A0025 147"
         let parsedBCBP = BarcodePayloadParser.parse(bcbp, symbology: .aztec)
         #expect(parsedBCBP.kind == .iataBoardingPass)
-        #expect(parsedBCBP.title == "UA 842 · SFO → JFK")
+        #expect(parsedBCBP.title == "UA 842 — SFO → JFK")
         let bcbpMap = Dictionary(uniqueKeysWithValues: parsedBCBP.allFields.map { ($0.label, $0.value) })
         #expect(bcbpMap["Passenger"] == "John Doe")
         #expect(bcbpMap["Booking Reference (PNR)"] == "ABC123")

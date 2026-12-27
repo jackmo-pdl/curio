@@ -18,7 +18,7 @@ public struct SettingsModalSheet: View {
 
     public var body: some View {
         CurioSettingsContent(store: store, onClose: { dismiss() })
-            .frame(width: 476, height: 590)
+            .curioFlexibleSheetFrame(idealWidth: 476, idealHeight: 590)
     }
 }
 
@@ -26,6 +26,7 @@ struct CurioSettingsContent: View {
     @Bindable var store: WorkspaceStore
     var onClose: (() -> Void)?
     @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @Environment(\.colorScheme) var colorScheme
     @State var subpage: Subpage?
     @State var selectedGuideTopic: QuickGuideTopic?
     @State var isNavigatingForward: Bool = true
@@ -431,7 +432,7 @@ struct CurioSettingsContent: View {
             }
 
             Text(headerTitle)
-                .font(.system(size: 14, weight: .semibold))
+                .font(CurioTypography.sheetTitle)
                 .lineLimit(1)
 
             Spacer()
@@ -445,8 +446,8 @@ struct CurioSettingsContent: View {
                 )
             }
         }
-        .padding(.horizontal, 20)
-        .frame(height: onClose == nil ? CurioTopBarMetrics.height : 58)
+        .padding(.horizontal, CurioSpacing.lg)
+        .frame(height: onClose == nil ? CurioTopBarMetrics.height : CurioSpacing.sheetHeaderHeight)
     }
 
     var headerTitle: String {
@@ -637,7 +638,7 @@ struct CurioSettingsContent: View {
                 // Group 3: Workspace, Security, Storage & Curio Pro
                 VStack(spacing: 0) {
                     settingsRow(
-                        icon: "list.bullet.rectangle",
+                        icon: "list.bullet.clipboard",
                         hex: "#32ADE6",
                         title: "Lists"
                     ) {
@@ -648,7 +649,7 @@ struct CurioSettingsContent: View {
                     }
                     Divider().padding(.leading, 54)
                     settingsRow(
-                        icon: "qrcode.viewfinder",
+                        icon: "barcode.viewfinder",
                         hex: "#5856D6",
                         title: "Barcode Studio"
                     ) {
@@ -698,11 +699,11 @@ struct CurioSettingsContent: View {
 
                     VStack(spacing: 0) {
                         settingsRow(
-                            icon: "list.number",
+                            icon: "sparkles",
                             hex: "#636366",
-                            title: "Run Tutorial"
+                            title: "Open Getting Started"
                         ) {
-                            launchOnboardingTutorialFromSettings()
+                            launchGettingStartedFromSettings()
                         }
                         Divider().padding(.leading, 54)
                         settingsRow(
@@ -718,7 +719,7 @@ struct CurioSettingsContent: View {
                         settingsRow(
                             icon: "questionmark.circle.fill",
                             hex: "#636366",
-                            title: "Help"
+                            title: "Help & Tips"
                         ) {
                             isNavigatingForward = true
                             CurioMotion.performStateChange(reduceMotion: reduceMotion) { subpage = .help }
@@ -858,7 +859,7 @@ struct CurioSettingsContent: View {
                     CurioFormCard {
                         catalogSecretRow(
                             providerLabel: "TMDB",
-                            placeholder: "Optional API Key or Read Token",
+                            placeholder: "API Key or Read Token",
                             helpTitle: "TMDB (Movies & TV)",
                             helpMessage: "Adds high-resolution movie and TV posters, cast credits, and release metadata from The Movie Database when Online Mode is active. Curio uses the TMDB API when configured, but is not endorsed or certified by TMDB.",
                             text: $tmdbKey
@@ -868,7 +869,7 @@ struct CurioSettingsContent: View {
 
                         catalogSecretRow(
                             providerLabel: "Brandfetch",
-                            placeholder: "Optional Client ID or Logo.dev pk_…",
+                            placeholder: "Client ID or Logo.dev pk_…",
                             helpTitle: "Brandfetch / Logo.dev",
                             helpMessage: "Fetches high-resolution company icons and wordmarks when cataloging subscriptions, apps, or vendors online.",
                             text: $brandfetchKey
@@ -878,7 +879,7 @@ struct CurioSettingsContent: View {
 
                         catalogSecretRow(
                             providerLabel: "Discogs",
-                            placeholder: "Optional Personal Token",
+                            placeholder: "Personal Token",
                             helpTitle: "Discogs (Vinyl & Music)",
                             helpMessage: "Unlocks detailed vinyl, CD, and cassette pressing editions, catalog numbers, and tracklists from Discogs.",
                             text: $discogsKey
@@ -888,7 +889,7 @@ struct CurioSettingsContent: View {
 
                         catalogSecretRow(
                             providerLabel: "Google Books",
-                            placeholder: "Optional API Key",
+                            placeholder: "API Key",
                             helpTitle: "Google Books",
                             helpMessage: "Supplements Open Library book and ISBN searches with extra publisher editions, page counts, and book covers.",
                             text: $googleBooksKey
@@ -898,7 +899,7 @@ struct CurioSettingsContent: View {
 
                         catalogSecretRow(
                             providerLabel: "Brave Search",
-                            placeholder: "Optional Web Image API Key",
+                            placeholder: "Web Image API Key",
                             helpTitle: "Brave Web Image Search",
                             helpMessage: "Lets you search web images directly inside Curio's cover and image picker using your own Brave Search API key.",
                             text: $braveSearchKey
@@ -908,7 +909,7 @@ struct CurioSettingsContent: View {
 
                         catalogPlainTextRow(
                             providerLabel: "Proxy URL",
-                            placeholder: "Optional https://proxy.example.com",
+                            placeholder: "https://proxy.example.com",
                             helpTitle: "Custom Catalog Proxy URL",
                             helpMessage: "Optional self-hosted HTTPS proxy endpoint for routing online catalog requests through your own server instead of connecting directly to providers.",
                             text: $catalogProxyURL
@@ -1652,17 +1653,42 @@ struct CurioSettingsContent: View {
                             HStack(spacing: 6) {
                                 Button("Copy Token") {
                                     let token = store.cipher.ensureURLAutomationToken()
-                                    NSPasteboard.general.clearContents()
-                                    NSPasteboard.general.setString(token, forType: .string)
-                                    store.alertBannerMessage = "Copied Keychain curio:// URL automation token."
+                                    ConcealedClipboard.copySecret(token)
+                                    store.alertBannerMessage = "Copied Keychain curio:// URL automation token (clears in 45s)."
                                 }
                                 .curioPillButton(compact: true)
 
                                 Button("Rotate") {
                                     let token = store.cipher.rotateURLAutomationToken()
-                                    NSPasteboard.general.clearContents()
-                                    NSPasteboard.general.setString(token, forType: .string)
-                                    store.alertBannerMessage = "Rotated and copied new curio:// URL automation token."
+                                    ConcealedClipboard.copySecret(token)
+                                    store.alertBannerMessage = "Rotated and copied new curio:// URL automation token (clears in 45s)."
+                                }
+                                .curioPillButton(compact: true)
+                            }
+                        }
+                    }
+
+                    if store.coreStore.blockedFreeTierShareSpoolCount > 0 {
+                        CurioFormDivider()
+
+                        CurioFormControlRow(
+                            "Paused Shared Items (\(store.coreStore.blockedFreeTierShareSpoolCount))",
+                            helpTitle: "Shared Items Paused at Free Limit",
+                            helpMessage: "Items shared while a destination collection was at the 100-item Free limit remain encrypted in Curio's local spool until you unlock Curio Pro or clear them here.",
+                            trailingInset: CurioFormMetrics.rowTrailingPadding
+                        ) {
+                            HStack(spacing: 6) {
+                                Button("Retry") {
+                                    store.coreStore.resetFreeTierBlockedShareSpoolNotifications()
+                                    store.ingestPendingShareItems(silent: false)
+                                    store.privacyRefreshRevision &+= 1
+                                }
+                                .curioPillButton(compact: true)
+
+                                Button("Clear") {
+                                    store.coreStore.discardBlockedFreeTierShareSpoolEntries()
+                                    store.privacyRefreshRevision &+= 1
+                                    store.alertBannerMessage = "Cleared paused shared items."
                                 }
                                 .curioPillButton(compact: true)
                             }
@@ -1758,7 +1784,7 @@ struct CurioSettingsContent: View {
                     helpMessage: "Encrypted Archive (.curioarchive) uses AES-256-GCM with 600,000-round PBKDF2-HMAC-SHA256 — keep your passphrase or 28-character Decryption Key safe. JSON creates an unencrypted portable file.",
                     trailingInset: CurioFormMetrics.switchTrailingPadding
                 ) {
-                    Picker("", selection: $backupUseEncryption) {
+                    Picker("Format", selection: $backupUseEncryption) {
                         Text("Encrypted Archive").tag(true)
                         Text("JSON").tag(false)
                     }
@@ -1779,6 +1805,7 @@ struct CurioSettingsContent: View {
                         )
                         .textFieldStyle(.plain)
                         .font(.system(size: 13))
+                        .accessibilityLabel("Backup Passphrase or Decryption Key")
 
                         if !store.vaultKeyManager.isRAMOnlyPassphraseMode {
                             Button("Use Key") {
@@ -1851,7 +1878,7 @@ struct CurioSettingsContent: View {
                     helpMessage: exportFormatSubtitle(selectedExportFormat),
                     trailingInset: CurioFormMetrics.switchTrailingPadding
                 ) {
-                    Picker("", selection: $selectedExportFormat) {
+                    Picker("Format", selection: $selectedExportFormat) {
                         Text("CSV").tag(SpreadsheetExportFormat.csvExcelBOM)
                         Text("TSV").tag(SpreadsheetExportFormat.tsv)
                         Text("Markdown").tag(SpreadsheetExportFormat.markdownTable)

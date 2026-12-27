@@ -254,10 +254,10 @@ public struct ListsManagerSheet: View {
             }
 
             Text(selectedList?.name ?? "Lists")
-                .font(.system(size: 14, weight: .semibold))
+                .font(CurioTypography.sheetTitle)
         }
-        .padding(.horizontal, 20)
-        .frame(height: 54)
+        .padding(.horizontal, CurioSpacing.lg)
+        .frame(height: CurioSpacing.sheetHeaderHeight)
 
         Group {
                 if var editing = selectedList {
@@ -442,7 +442,7 @@ public struct ListsManagerSheet: View {
                     .curioFluidScroll { listsHeader }
                 }
         }
-        .frame(width: 432, height: 490)
+        .curioFlexibleSheetFrame(idealWidth: 432, idealHeight: 490)
         .alert(
             listDeletionPrompt?.title ?? "Delete Shared List?",
             isPresented: Binding(
@@ -499,10 +499,10 @@ public struct SummaryConfigSheet: View {
                         Spacer()
                     }
                     Text("Summary")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(CurioTypography.sheetTitle)
                 }
-                .padding(.horizontal, 20)
-                .frame(height: 54)
+                .padding(.horizontal, CurioSpacing.lg)
+                .frame(height: CurioSpacing.sheetHeaderHeight)
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: CurioFormMetrics.cardSpacing) {
@@ -547,7 +547,7 @@ public struct SummaryConfigSheet: View {
                                                 Text(entry.title)
                                                     .font(.system(size: 13.5, weight: .medium))
                                                 let fName = fields.first(where: { $0.id == entry.fieldID })?.name ?? "Documents"
-                                                Text("\(entry.function.displayName) • \(fName)")
+                                                Text("\(entry.function.displayName) — \(fName)")
                                                     .font(.system(size: 11.5))
                                                     .foregroundStyle(.secondary)
                                             }
@@ -587,7 +587,7 @@ public struct SummaryConfigSheet: View {
                                 CurioFormDivider()
 
                                 CurioFormControlRow("Field") {
-                                    Picker("", selection: $newFieldID) {
+                                    Picker("Field", selection: $newFieldID) {
                                         Text("Select field…").tag(UUID?.none)
                                         ForEach(fields) { f in
                                             Text(f.name).tag(UUID?.some(f.id))
@@ -600,7 +600,7 @@ public struct SummaryConfigSheet: View {
                                 CurioFormDivider()
 
                                 CurioFormControlRow("Function") {
-                                    Picker("", selection: $newFunction) {
+                                    Picker("Function", selection: $newFunction) {
                                         ForEach(SummaryFunction.allCases) { fn in
                                             Text(fn.displayName).tag(fn)
                                         }
@@ -653,7 +653,7 @@ public struct SummaryConfigSheet: View {
                 .curioFluidScroll { summaryHeader }
             }
         }
-        .frame(width: 442, height: 530)
+        .curioFlexibleSheetFrame(idealWidth: 442, idealHeight: 530)
         .onAppear {
             if store.isTutorialStepActive(.configureFieldsAndSummary),
                let activeCol = store.activeCollection {
@@ -671,7 +671,7 @@ public struct SummaryConfigSheet: View {
             store: store,
             step: .configureFieldsAndSummary,
             title: "Add Total Value Summary",
-            instruction: "Click the glowing Add Summary Row button.",
+            instruction: "Click Add Summary Row.",
             checklistItems: store.tutorialStep2ChecklistPills
         )
     }
@@ -735,10 +735,10 @@ public struct NewViewBuilderSheet: View {
                 .keyboardShortcut(.defaultAction)
             }
             Text("New view")
-                .font(.system(size: 14, weight: .semibold))
+                .font(CurioTypography.sheetTitle)
         }
-        .padding(.horizontal, 20)
-        .frame(height: 54)
+        .padding(.horizontal, CurioSpacing.lg)
+        .frame(height: CurioSpacing.sheetHeaderHeight)
 
         return ScrollView {
             VStack(alignment: .leading, spacing: CurioFormMetrics.cardSpacing) {
@@ -748,7 +748,7 @@ public struct NewViewBuilderSheet: View {
 
                         CurioFormCard {
                             CurioFormControlRow("Sort by") {
-                                Picker("", selection: $sortFieldID) {
+                                Picker("Sort by", selection: $sortFieldID) {
                                     Text("Default").tag(UUID?.none)
                                     ForEach(fields) { f in
                                         Text(f.name).tag(UUID?.some(f.id))
@@ -767,7 +767,7 @@ public struct NewViewBuilderSheet: View {
                             HStack {
                                 CurioSectionHeader("Conditions")
                                 Spacer()
-                                Picker("", selection: $matchAll) {
+                                Picker("Condition Match Mode", selection: $matchAll) {
                                     Text("Match All").tag(true)
                                     Text("Match Any").tag(false)
                                 }
@@ -780,7 +780,7 @@ public struct NewViewBuilderSheet: View {
                                 VStack(alignment: .leading, spacing: 8) {
                                     ForEach(Array(rules.enumerated()), id: \.element.id) { idx, _ in
                                         HStack(spacing: 6) {
-                                            Picker("", selection: $rules[idx].fieldID) {
+                                            Picker("Filter Field", selection: $rules[idx].fieldID) {
                                                 ForEach(fields) { f in
                                                     Text(f.name).tag(f.id)
                                                 }
@@ -788,7 +788,7 @@ public struct NewViewBuilderSheet: View {
                                             .labelsHidden()
                                             .frame(width: 120)
 
-                                            Picker("", selection: $rules[idx].op) {
+                                            Picker("Filter Operator", selection: $rules[idx].op) {
                                                 ForEach(FilterOperator.allCases) { op in
                                                     Text(op.displayName).tag(op)
                                                 }
@@ -803,6 +803,7 @@ public struct NewViewBuilderSheet: View {
                                                     prompt: Text("Value").foregroundStyle(.secondary.opacity(0.55))
                                                 )
                                                 .textFieldStyle(.roundedBorder)
+                                                .accessibilityLabel("Filter Value")
                                             } else {
                                                 Spacer()
                                             }
@@ -835,7 +836,7 @@ public struct NewViewBuilderSheet: View {
                     .padding(.bottom, 22)
         }
         .curioFluidScroll { newViewHeader }
-        .frame(width: 462, height: 480)
+        .curioFlexibleSheetFrame(idealWidth: 462, idealHeight: 480)
     }
 }
 
@@ -885,13 +886,12 @@ public struct CommandAndCatalogSheet: View {
                 .help("Close")
                 .accessibilityLabel("Close Auto-Fill")
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 13)
-            .padding(.bottom, 6)
+            .padding(.horizontal, CurioSpacing.lg)
+            .frame(height: CurioSpacing.sheetHeaderHeight)
 
             onlineCatalogList
         }
-        .frame(width: 612, height: 470)
+        .curioFlexibleSheetFrame(idealWidth: 612, idealHeight: 470)
         .sheet(isPresented: $showLocalAutoFillConsent) {
             OfflineAutoFillConsentSheet(
                 onKeepOffline: { showLocalAutoFillConsent = false },
@@ -1021,7 +1021,7 @@ public struct CommandAndCatalogSheet: View {
                                         Text(item.title)
                                             .font(.system(size: 13.5, weight: .semibold))
                                             .lineLimit(1)
-                                        Text([item.creator, item.year.map(String.init) ?? "", item.genre, item.providerName].filter { !$0.isEmpty }.joined(separator: " • "))
+                                        Text([item.creator, item.year.map(String.init) ?? "", item.genre, item.providerName].filter { !$0.isEmpty }.joined(separator: ", "))
                                             .font(.system(size: 12))
                                             .foregroundStyle(.secondary)
                                             .lineLimit(1)

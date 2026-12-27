@@ -31,7 +31,7 @@ from typing import Any
 
 API_BASE = "https://api.appstoreconnect.apple.com"
 DEFAULT_APP_ID = "6834726486"
-TARGET_VERSION_STRING = "2.9.1"
+TARGET_VERSION_STRING = "2.9.2"
 COPYRIGHT_TEXT = "2026 Curio"
 APP_TITLE_EN_US = "Curio: Database & Organizer"
 APP_SUBTITLE_EN_US = "Projects, Lists, Maps & Sync"
@@ -842,7 +842,7 @@ def main() -> None:
     parser.add_argument("--app-id", default=os.environ.get("CURIO_ASC_APP_ID", DEFAULT_APP_ID))
     parser.add_argument("--platform", choices=["ios", "macos", "all"], default="all")
     parser.add_argument("--version-string", default=TARGET_VERSION_STRING)
-    parser.add_argument("--build-number", default="38")
+    parser.add_argument("--build-number", default="39")
     parser.add_argument("--sync-metadata", action="store_true")
     parser.add_argument("--sync-screenshots", action="store_true")
     parser.add_argument("--attach-build", action="store_true")

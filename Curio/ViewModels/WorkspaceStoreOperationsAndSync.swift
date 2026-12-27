@@ -117,6 +117,7 @@ extension WorkspaceStore {
     }
 
     public func exportActiveCollectionCSV(for collectionID: UUID? = nil) -> (filename: String, data: Data)? {
+        guard !isAppLocked else { return nil }
         let resolvedCol: CollectionSchema? = {
             if let collectionID {
                 guard let c = collections.first(where: { $0.id == collectionID }), isCollectionUnlocked(c) else { return nil }
@@ -134,6 +135,7 @@ extension WorkspaceStore {
         format: SpreadsheetExportFormat,
         useVisibleFilter: Bool = false
     ) -> (filename: String, mimeType: String, content: String)? {
+        guard !isAppLocked else { return nil }
         let overrideDocs: [DocumentRecord]? = (useVisibleFilter && selectedCollectionID == collectionID && !showingFavoritesOnly)
             ? visibleDocuments
             : nil
@@ -141,6 +143,7 @@ extension WorkspaceStore {
     }
 
     public func copyActiveCollectionAsTSVToClipboard(for collectionID: UUID? = nil) {
+        guard !isAppLocked else { return }
         let resolvedCol: CollectionSchema? = {
             if let collectionID {
                 guard let c = collections.first(where: { $0.id == collectionID }), isCollectionUnlocked(c) else { return nil }
@@ -160,6 +163,7 @@ extension WorkspaceStore {
     }
 
     public func pasteSpreadsheetRowsFromClipboard(into collectionID: UUID? = nil) {
+        guard !isAppLocked else { return }
         let resolvedCol: CollectionSchema? = {
             if let collectionID {
                 guard let c = collections.first(where: { $0.id == collectionID }), isCollectionUnlocked(c) else { return nil }
@@ -263,14 +267,17 @@ extension WorkspaceStore {
     }
 
     public func exportFullWorkspaceArchiveData() throws -> Data {
-        try coreStore.exportPlaintextArchiveData()
+        guard !isAppLocked else { throw CurioSecurityError.vaultLocked }
+        return try coreStore.exportPlaintextArchiveData()
     }
 
     public func exportEncryptedWorkspaceArchiveData(secret: String) throws -> Data {
-        try coreStore.exportEncryptedArchiveData(secret: secret)
+        guard !isAppLocked else { throw CurioSecurityError.vaultLocked }
+        return try coreStore.exportEncryptedArchiveData(secret: secret)
     }
 
     public func importWorkspaceFileData(_ data: Data) {
+        guard !isAppLocked else { return }
         if CSVAndJSONCodec.isEncryptedWorkspaceArchive(data) {
             pendingEncryptedRestoreData = data
             showEncryptedRestorePromptSheet = true

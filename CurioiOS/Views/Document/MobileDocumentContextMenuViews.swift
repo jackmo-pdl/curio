@@ -229,7 +229,7 @@ public struct MobileDocumentContextMenuActions: View {
                     onNewDocument(document.collectionID)
                 }
             } label: {
-                Label(isNote ? "New Note" : "New Document", systemImage: "square.and.pencil")
+                Label(isNote ? "New Note" : "New Document", systemImage: isNote ? "square.and.pencil" : "doc.badge.plus")
             }
         }
 

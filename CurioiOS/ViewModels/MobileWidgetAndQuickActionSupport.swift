@@ -61,17 +61,27 @@ extension MobileWorkspaceStore {
 
         let router = CurioWidgetActionRouter.shared
         router.onOpenNewDocument = { [weak self] targetColID in
-            self?.presentQuickNewDocumentSheet(in: targetColID)
+            self?.performAfterAppUnlockIfNeeded {
+                self?.presentQuickNewDocumentSheet(in: targetColID)
+            }
         }
         router.onOpenBarcodeScanner = { [weak self] targetColID in
-            self?.presentGlobalBarcodeScanner(for: targetColID)
+            self?.performAfterAppUnlockIfNeeded {
+                self?.presentGlobalBarcodeScanner(for: targetColID)
+            }
         }
         router.onOpenPinned = { [weak self] in
-            self?.vaultSessionOpenPinned()
+            self?.performAfterAppUnlockIfNeeded {
+                self?.vaultSessionOpenPinned()
+            }
         }
         router.onLockProtectedVaults = { [weak self] in
             guard let self else { return false }
-            self.lockAllProtectedCollections()
+            if CurioPrivacyPolicy.shared.isAppLockEnabled {
+                self.lockAppNow()
+            } else {
+                self.lockAllProtectedCollections()
+            }
             return true
         }
 
@@ -106,15 +116,18 @@ extension MobileWorkspaceStore {
         guard let kind = CurioHomeScreenQuickActionKind(rawValue: typeIdentifier) else {
             return false
         }
-        switch kind {
-        case .newDocument:
-            presentQuickNewDocumentSheet(in: nil)
-        case .scanBarcode:
-            presentGlobalBarcodeScanner(for: nil)
-        case .pinnedDocuments:
-            vaultSessionOpenPinned()
-        case .searchCollections:
-            vaultSessionFocusGlobalSearch(collectionID: nil)
+        performAfterAppUnlockIfNeeded { [weak self] in
+            guard let self else { return }
+            switch kind {
+            case .newDocument:
+                self.presentQuickNewDocumentSheet(in: nil)
+            case .scanBarcode:
+                self.presentGlobalBarcodeScanner(for: nil)
+            case .pinnedDocuments:
+                self.vaultSessionOpenPinned()
+            case .searchCollections:
+                self.vaultSessionFocusGlobalSearch(collectionID: nil)
+            }
         }
         return true
     }
@@ -141,6 +154,12 @@ extension MobileWorkspaceStore {
     }
 
     public func presentQuickNewDocumentSheet(in requestedCollectionID: UUID?, prefillCatalogQuery: String? = nil) {
+        if isAppLocked {
+            performAfterAppUnlockIfNeeded { [weak self] in
+                self?.presentQuickNewDocumentSheet(in: requestedCollectionID, prefillCatalogQuery: prefillCatalogQuery)
+            }
+            return
+        }
         guard let targetColID = resolveQuickCaptureCollectionID(preferredID: requestedCollectionID) else {
             showToast("Unlock or create a collection first")
             return
@@ -159,6 +178,12 @@ extension MobileWorkspaceStore {
     }
 
     public func presentGlobalBarcodeScanner(for requestedCollectionID: UUID?) {
+        if isAppLocked {
+            performAfterAppUnlockIfNeeded { [weak self] in
+                self?.presentGlobalBarcodeScanner(for: requestedCollectionID)
+            }
+            return
+        }
         let targetColID = resolveQuickCaptureCollectionID(preferredID: requestedCollectionID, preferCatalogAutoFill: true)
         showGlobalBarcodeScannerSheet = false
         pendingBarcodeTargetCollectionID = nil
@@ -244,6 +269,114 @@ extension MobileWorkspaceStore {
             openWebClipsOnPad()
         } else {
             openWebClipsOnPhone()
+        }
+    }
+
+    public var shortcutsIsAppLocked: Bool {
+        isAppLocked && !coreStore.hasEphemeralShortcutsAppUnlock
+    }
+
+    public func shortcutsUnlockAppForAction(
+        actionName: String,
+        persistForegroundUnlock: Bool = false
+    ) async throws {
+        coreStore.isAppLocked = isAppLocked
+        try await coreStore.shortcutsUnlockAppForAction(
+            actionName: actionName,
+            persistForegroundUnlock: persistForegroundUnlock
+        )
+        if persistForegroundUnlock {
+            clearDeferredIncomingURL()
+            appLockStatusMessage = nil
+            isAppLocked = false
+            privacyRefreshRevision &+= 1
+        }
+    }
+
+    // MARK: - Deferred Incoming URL Queue While App-Locked (`SEC-01`)
+
+    private static let maxDeferredIncomingURLQueueDepth = 16
+
+    internal func deferIncomingURLIfAppLocked(_ url: URL) -> Bool {
+        guard isAppLocked else { return false }
+        if url.isFileURL {
+            enqueueDeferredIncomingURL(stageDeferredIncomingFileIfNeeded(url))
+            return true
+        }
+        let scheme = url.scheme?.lowercased() ?? ""
+        if scheme == "curio" || scheme == CurioRuntimeProfile.primaryURLScheme {
+            enqueueDeferredIncomingURL(url)
+        }
+        return true
+    }
+
+    private func enqueueDeferredIncomingURL(_ url: URL) {
+        while pendingDeferredIncomingURLs.count >= Self.maxDeferredIncomingURLQueueDepth {
+            let evicted = pendingDeferredIncomingURLs.removeFirst()
+            cleanupStagedDeferredFileIfNeeded(evicted)
+        }
+        pendingDeferredIncomingURLs.append(url)
+    }
+
+    private func cleanupStagedDeferredFileIfNeeded(_ url: URL) {
+        if url.standardizedFileURL.path.contains("/CurioDeferredImports/") {
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
+
+    private func stageDeferredIncomingFileIfNeeded(_ url: URL) -> URL {
+        // Files in /Documents/Inbox/ are already owned by our sandbox container and remain preserved until replay.
+        if Self.isDocumentsInboxURL(url) {
+            return url
+        }
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+        guard accessed, let data = try? Data(contentsOf: url) else {
+            return url
+        }
+        let stagingDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("CurioDeferredImports", isDirectory: true)
+        try? FileManager.default.createDirectory(
+            at: stagingDir,
+            withIntermediateDirectories: true,
+            attributes: [.posixPermissions: NSNumber(value: Int16(0o700))]
+        )
+        let stagedURL = stagingDir.appendingPathComponent("\(UUID().uuidString)-\(url.lastPathComponent)")
+        do {
+            try data.write(to: stagedURL, options: .atomic)
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: NSNumber(value: Int16(0o600))],
+                ofItemAtPath: stagedURL.path
+            )
+            return stagedURL
+        } catch {
+            // Fall back to original URL if temporary staging directory is unavailable
+            return url
+        }
+    }
+
+    internal func replayDeferredIncomingURLAfterUnlock() {
+        guard !isAppLocked, !pendingDeferredIncomingURLs.isEmpty else { return }
+        let queued = pendingDeferredIncomingURLs
+        pendingDeferredIncomingURLs.removeAll()
+        for (index, deferredURL) in queued.enumerated() {
+            if isAppLocked {
+                for remaining in queued[index...] {
+                    enqueueDeferredIncomingURL(remaining)
+                }
+                break
+            }
+            defer { cleanupStagedDeferredFileIfNeeded(deferredURL) }
+            handleIncomingURL(deferredURL)
+        }
+    }
+
+    internal func clearDeferredIncomingURL() {
+        guard !pendingDeferredIncomingURLs.isEmpty else { return }
+        let queued = pendingDeferredIncomingURLs
+        pendingDeferredIncomingURLs.removeAll()
+        for deferredURL in queued {
+            cleanupStagedDeferredFileIfNeeded(deferredURL)
         }
     }
 }

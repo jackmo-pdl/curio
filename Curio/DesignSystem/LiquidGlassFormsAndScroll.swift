@@ -6,22 +6,22 @@ import SwiftUI
 // MARK: - Unified Form Card & Row Layout System (Consistent Left Labels + Right Controls/Toggles/Checkmarks)
 
 public enum CurioFormMetrics {
-    /// Consistent horizontal outer padding across all modal sheets and form editors.
-    public static let sheetHorizontalPadding: CGFloat = 18
-    /// Vertical spacing between grouped form cards.
-    public static let cardSpacing: CGFloat = 14
+    /// Consistent horizontal outer padding across all modal sheets and form editors (`16pt` on 4pt grid).
+    public static let sheetHorizontalPadding: CGFloat = CurioSpacing.md
+    /// Vertical spacing between grouped form cards (`12pt` on 4pt grid).
+    public static let cardSpacing: CGFloat = CurioSpacing.sm
     /// Consistent corner radius across all form cards, input boxes, toggle cards, and option cards.
     public static let cardCornerRadius: CGFloat = 12
-    /// Consistent left inset where all row titles and text inputs start.
-    public static let rowLeadingPadding: CGFloat = 14
-    /// Consistent right inset for checkmarks, captions, and custom trailing controls.
-    public static let rowTrailingPadding: CGFloat = 14
-    /// Trailing inset for AppKit-backed switches & menu pickers (compensates for macOS 2pt bezel inset so visible right edges align with checkmarks).
-    public static let switchTrailingPadding: CGFloat = 12
-    /// Vertical padding inside standard single-line form rows.
-    public static let rowVerticalPadding: CGFloat = 9
-    /// Uniform minimum height across text inputs, toggle rows, checkmark rows, and picker rows.
-    public static let rowMinHeight: CGFloat = 42
+    /// Consistent left inset where all row titles and text inputs start (`16pt` on 4pt grid).
+    public static let rowLeadingPadding: CGFloat = CurioSpacing.md
+    /// Consistent right inset for checkmarks, captions, and custom trailing controls (`16pt` on 4pt grid).
+    public static let rowTrailingPadding: CGFloat = CurioSpacing.md
+    /// Trailing inset for AppKit-backed switches & menu pickers (`12pt` on 4pt grid, compensating for macOS bezel inset).
+    public static let switchTrailingPadding: CGFloat = CurioSpacing.sm
+    /// Vertical padding inside standard single-line form rows (`8pt` on 4pt grid).
+    public static let rowVerticalPadding: CGFloat = CurioSpacing.xs
+    /// Uniform minimum height across text inputs, toggle rows, checkmark rows, and picker rows (`40pt` on 4pt grid).
+    public static let rowMinHeight: CGFloat = 40
 }
 
 /// Full-width grouped form card that guarantees leading alignment, uniform corner radius, and consistent width across all sheets.
@@ -99,7 +99,6 @@ public struct CurioFormToggleRow: View {
                 Image(systemName: iconName)
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(iconColor ?? Color.accentColor)
-                    .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                     .frame(width: 20)
             }
 
@@ -111,7 +110,7 @@ public struct CurioFormToggleRow: View {
                         }
                     } label: {
                         Text(title)
-                            .font(.system(size: 13.5, weight: .regular))
+                            .font(CurioTypography.fieldValue)
                             .foregroundStyle(.primary)
                             .contentShape(Rectangle())
                     }
@@ -129,7 +128,7 @@ public struct CurioFormToggleRow: View {
 
                 if let subtitle, !subtitle.isEmpty {
                     Text(subtitle)
-                        .font(.system(size: 11.5))
+                        .font(CurioTypography.secondaryMeta)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -230,11 +229,11 @@ public struct CurioFormCheckmarkRow: View {
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title)
-                            .font(.system(size: 13.5, weight: subtitle != nil ? .medium : .regular))
+                            .font(subtitle != nil ? CurioTypography.fieldValueMedium : CurioTypography.fieldValue)
                             .foregroundStyle(.primary)
                         if let subtitle, !subtitle.isEmpty {
                             Text(subtitle)
-                                .font(.system(size: 11.5))
+                                .font(CurioTypography.secondaryMeta)
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -247,6 +246,7 @@ public struct CurioFormCheckmarkRow: View {
             }
             .buttonStyle(.plain)
             .help(helpMessage ?? "")
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
 
             if let helpMessage, !helpMessage.isEmpty {
                 CurioInfoTooltipButton(
@@ -256,7 +256,7 @@ public struct CurioFormCheckmarkRow: View {
             }
 
             Image(systemName: "checkmark")
-                .font(.system(size: 12.5, weight: .semibold))
+                .font(CurioTypography.sectionHeader)
                 .foregroundStyle(Color.accentColor)
                 .frame(width: 16)
                 .opacity(isSelected ? 1.0 : 0.0)
@@ -279,6 +279,7 @@ public struct CurioFormControlRow<Trailing: View>: View {
     public var helpExample: String?
     public var trailingInset: CGFloat
     private let trailing: Trailing
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     public init(
         _ title: String,
@@ -300,27 +301,40 @@ public struct CurioFormControlRow<Trailing: View>: View {
         self.trailing = trailing()
     }
 
+    private var labelHeader: some View {
+        HStack(spacing: 4) {
+            Text(title)
+                .font(secondaryLabelStyle ? CurioTypography.rowTitle : CurioTypography.fieldValue)
+                .foregroundStyle(secondaryLabelStyle ? .secondary : .primary)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
+            if let helpMessage {
+                CurioInfoTooltipButton(
+                    title: helpTitle ?? title,
+                    message: helpMessage,
+                    steps: helpSteps,
+                    example: helpExample
+                )
+            }
+        }
+    }
+
     public var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            HStack(spacing: 5) {
-                Text(title)
-                    .font(.system(size: secondaryLabelStyle ? 13 : 13.5, weight: .regular))
-                    .foregroundStyle(secondaryLabelStyle ? .secondary : .primary)
-                    .lineLimit(1)
-                if let helpMessage {
-                    CurioInfoTooltipButton(
-                        title: helpTitle ?? title,
-                        message: helpMessage,
-                        steps: helpSteps,
-                        example: helpExample
-                    )
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 6) {
+                    labelHeader
+                    trailing
+                }
+            } else {
+                HStack(alignment: .center, spacing: 12) {
+                    labelHeader
+                        .fixedSize(horizontal: true, vertical: false)
+
+                    Spacer(minLength: 12)
+
+                    trailing
                 }
             }
-            .fixedSize(horizontal: true, vertical: false)
-
-            Spacer(minLength: 12)
-
-            trailing
         }
         .frame(maxWidth: .infinity, minHeight: CurioFormMetrics.rowMinHeight, alignment: .leading)
         .padding(.leading, CurioFormMetrics.rowLeadingPadding)
@@ -359,14 +373,15 @@ public struct CurioFormTextInputRow: View {
                 prompt: Text(placeholder).foregroundStyle(.secondary.opacity(0.55))
             )
             .textFieldStyle(.plain)
-            .font(.system(size: 13.5, design: monospaced ? .monospaced : .default))
+            .font(monospaced ? CurioTypography.codeValue : CurioTypography.fieldValue)
+            .accessibilityLabel(placeholder)
             .onSubmit {
                 onSubmitAction?()
             }
 
             if let trailingCaption, !trailingCaption.isEmpty {
                 Text(trailingCaption)
-                    .font(.system(size: 12.5))
+                    .font(CurioTypography.secondaryMeta)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -416,14 +431,14 @@ public struct CurioFormLabeledTextFieldRow: View {
 
     private var resolvedPrompt: String {
         if !prompt.isEmpty { return prompt }
-        return isRequired ? "Required" : "Optional"
+        return isRequired ? "Required" : ""
     }
 
     public var body: some View {
         HStack(alignment: .center, spacing: 12) {
-            HStack(spacing: 3) {
+            HStack(spacing: 4) {
                 Text(title)
-                    .font(.system(size: 13.5, weight: .regular))
+                    .font(CurioTypography.fieldValue)
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -434,7 +449,7 @@ public struct CurioFormLabeledTextFieldRow: View {
                         .accessibilityHidden(true)
                 }
             }
-            .frame(minWidth: 84, idealWidth: 112, maxWidth: 146, alignment: .leading)
+            .frame(minWidth: 84, idealWidth: 112, maxWidth: 148, alignment: .leading)
             .help(title)
 
             if trailingAligned {
@@ -448,7 +463,7 @@ public struct CurioFormLabeledTextFieldRow: View {
             )
             .textFieldStyle(.plain)
             .multilineTextAlignment(trailingAligned ? .trailing : .leading)
-            .font(.system(size: 13.5, design: monospaced ? .monospaced : .default))
+            .font(monospaced ? CurioTypography.codeValue : CurioTypography.fieldValue)
             .accessibilityLabel(isRequired ? "\(title), required" : title)
             .onSubmit {
                 onSubmitAction?()
@@ -456,7 +471,7 @@ public struct CurioFormLabeledTextFieldRow: View {
 
             if let validationWarning, !validationWarning.isEmpty {
                 Image(systemName: "exclamationmark.circle.fill")
-                    .font(.system(size: 12.5))
+                    .font(CurioTypography.secondaryMeta)
                     .foregroundStyle(.orange)
                     .help(validationWarning)
                     .accessibilityLabel(validationWarning)
@@ -464,7 +479,7 @@ public struct CurioFormLabeledTextFieldRow: View {
 
             if let suffixCaption, !suffixCaption.isEmpty {
                 Text(suffixCaption)
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(CurioTypography.secondaryMetaMedium)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -504,9 +519,9 @@ public struct CurioFormLabeledSecureFieldRow: View {
         let promptText = Text(prompt).foregroundStyle(.secondary.opacity(0.50))
 
         HStack(alignment: .center, spacing: 12) {
-            HStack(spacing: 3) {
+            HStack(spacing: 4) {
                 Text(title)
-                    .font(.system(size: 13.5, weight: .regular))
+                    .font(CurioTypography.fieldValue)
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -517,18 +532,18 @@ public struct CurioFormLabeledSecureFieldRow: View {
                         .accessibilityHidden(true)
                 }
             }
-            .frame(minWidth: 84, idealWidth: 112, maxWidth: 146, alignment: .leading)
+            .frame(minWidth: 84, idealWidth: 112, maxWidth: 148, alignment: .leading)
             .help(title)
 
             if isRevealed {
                 TextField("", text: $text, prompt: promptText)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 13.5, design: .monospaced))
+                    .font(CurioTypography.codeValue)
                     .accessibilityLabel(isRequired ? "\(title), required" : title)
             } else {
                 SecureField("", text: $text, prompt: promptText)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 13.5))
+                    .font(CurioTypography.fieldValue)
                     .accessibilityLabel(isRequired ? "\(title), required" : title)
             }
 
@@ -538,9 +553,8 @@ public struct CurioFormLabeledSecureFieldRow: View {
                 }
             } label: {
                 Image(systemName: isRevealed ? "eye.slash" : "eye")
-                    .font(.system(size: 12.5, weight: .medium))
+                    .font(CurioTypography.secondaryMetaMedium)
                     .foregroundStyle(.secondary)
-                    .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                     .frame(width: 24, height: 24)
                     .contentShape(Rectangle())
             }
@@ -589,6 +603,7 @@ public struct CurioColumnBackground: View {
 public struct CurioSettingsBadgeIcon: View {
     public let systemName: String
     public let colorHex: String
+    @Environment(\.colorScheme) private var colorScheme
 
     public init(systemName: String, colorHex: String) {
         self.systemName = systemName
@@ -598,7 +613,7 @@ public struct CurioSettingsBadgeIcon: View {
     public var body: some View {
         Image(systemName: systemName)
             .font(.system(size: 16, weight: .medium))
-            .foregroundStyle(Color(hex: colorHex))
+            .foregroundStyle(Color.curioAccessibleForeground(hex: colorHex, colorScheme: colorScheme))
             .curioSymbolReplaceTransition()
             .frame(width: 24, height: 24)
             .accessibilityHidden(true)
@@ -1548,7 +1563,7 @@ public struct CursorAwareFormulaTextField: NSViewRepresentable {
         textView.isAutomaticTextReplacementEnabled = false
         textView.isAutomaticSpellingCorrectionEnabled = false
         textView.isContinuousSpellCheckingEnabled = false
-        textView.font = .monospacedSystemFont(ofSize: 12.5, weight: .regular)
+        textView.font = .monospacedSystemFont(ofSize: 13, weight: .regular)
         textView.textColor = .labelColor
         textView.insertionPointColor = .controlAccentColor
         textView.textContainerInset = NSSize(width: 4, height: 6)

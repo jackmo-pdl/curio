@@ -2,6 +2,7 @@ import AppIntents
 import AppKit
 import CurioCore
 import SwiftUI
+import TipKit
 import UniformTypeIdentifiers
 
 extension MainWorkspaceView {
@@ -19,6 +20,16 @@ extension MainWorkspaceView {
     func sidebarResizeHandle(windowWidth: CGFloat, currentSidebarWidth: CGFloat) -> some View {
         let isActive = isHoveringSidebarResizeHandle || sidebarDragStartWidth != nil
         let tensionMag = min(1.0, abs(sidebarBoundaryTension))
+        let resolveMaxSidebarWidth: () -> CGFloat = {
+            let splitFitsAtMin = (windowWidth - CurioTopBarMetrics.sidebarMinWidth)
+                >= (CurioTopBarMetrics.listColumnMinWidth + 8 + CurioTopBarMetrics.detailColumnMinWidth)
+            let preserveSplit = splitFitsAtMin
+                && store.isInspectorVisible
+                && store.primarySelectedDocument != nil
+                && !isDocumentListCollapsedByUser
+                && (!store.isActiveCollectionWideInlineMode || (store.activeInlineMode == .gallery && store.isViewingDocumentFromGallery))
+            return maxAllowedSidebarWidth(for: windowWidth, preservingSplit: preserveSplit)
+        }
 
         return ZStack {
             CurioSeparatorBoundaryFadeOverlay(tension: sidebarBoundaryTension)
@@ -33,7 +44,16 @@ extension MainWorkspaceView {
         }
         .padding(.top, CurioTopBarMetrics.height)
         .ignoresSafeArea(.container, edges: .bottom)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("Resize sidebar column")
+        .accessibilityValue("\(Int(currentSidebarWidth.rounded())) points")
+        .accessibilityAdjustableAction { direction in
+            let maxAllowed = resolveMaxSidebarWidth()
+            let step: CGFloat = (direction == .increment) ? 16 : -16
+            let current = min(maxAllowed, max(CurioTopBarMetrics.sidebarMinWidth, activeSidebarWidthState))
+            let next = min(maxAllowed, max(CurioTopBarMetrics.sidebarMinWidth, current + step))
+            setSidebarWidthState(next)
+        }
         .onHover { hovering in
             isHoveringSidebarResizeHandle = hovering
             sidebarResizeCursor.setHovering(hovering)
@@ -47,14 +67,7 @@ extension MainWorkspaceView {
                 .onChanged { value in
                     sidebarResizeCursor.updateDrag()
                     let start = sidebarDragStartWidth ?? activeSidebarWidthState
-                    let splitFitsAtMin = (windowWidth - CurioTopBarMetrics.sidebarMinWidth)
-                        >= (CurioTopBarMetrics.listColumnMinWidth + 8 + CurioTopBarMetrics.detailColumnMinWidth)
-                    let preserveSplit = splitFitsAtMin
-                        && store.isInspectorVisible
-                        && store.primarySelectedDocument != nil
-                        && !isDocumentListCollapsedByUser
-                        && (!store.isActiveCollectionWideInlineMode || (store.activeInlineMode == .gallery && store.isViewingDocumentFromGallery))
-                    let maxAllowed = maxAllowedSidebarWidth(for: windowWidth, preservingSplit: preserveSplit)
+                    let maxAllowed = resolveMaxSidebarWidth()
                     let rawProposed = start + value.translation.width
                     let rubber = CurioSplitRubberBand.resolve(
                         proposed: rawProposed,
@@ -114,6 +127,17 @@ extension MainWorkspaceView {
                 .contentShape(Rectangle())
         }
         .ignoresSafeArea()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Reopen document list column")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction {
+            CurioMotion.perform(reduceMotion: reduceMotion) {
+                isDocumentListCollapsedByUser = false
+                if activeListWidthState < CurioTopBarMetrics.listColumnMinWidth {
+                    setListWidthState(CurioTopBarMetrics.listColumnDefaultWidth)
+                }
+            }
+        }
         .onHover { hovering in
             reopenEdgeDragActive = hovering
             reopenEdgeCursor.setHovering(hovering)
@@ -153,7 +177,7 @@ extension MainWorkspaceView {
                 .fill(
                     isActive || tensionMag > 0.01
                         ? Color.accentColor.opacity(0.44 - 0.14 * Double(tensionMag))
-                        : Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.08)
+                        : Color.primary.opacity(colorScheme == .dark ? 0.22 : 0.14)
                 )
                 .frame(width: isActive || tensionMag > 0.01 ? 2 : 1)
                 .animation(CurioMotion.hoverAnimation, value: isActive)
@@ -165,7 +189,22 @@ extension MainWorkspaceView {
         }
         .frame(width: 8)
         .ignoresSafeArea(.container, edges: [.top, .bottom])
+        .accessibilityElement(children: .ignore)
+        .accessibilityIdentifier("curio.workspace.splitDivider")
         .accessibilityLabel("Resize document list column")
+        .accessibilityValue("\(Int(currentListWidth.rounded())) points")
+        .accessibilityAdjustableAction { direction in
+            let colBounds = effectiveListColumnBounds(in: rightWidth)
+            let step: CGFloat = (direction == .increment) ? 16 : -16
+            let currentBase = isGallerySplitContext ? activeGalleryWidthState : activeListWidthState
+            let clampedCurrent = min(colBounds.maxWidth, max(colBounds.minWidth, currentBase))
+            let next = min(colBounds.maxWidth, max(colBounds.minWidth, clampedCurrent + step))
+            if isGallerySplitContext {
+                setGalleryWidthState(next)
+            } else {
+                setListWidthState(next)
+            }
+        }
         .onHover { hovering in
             isHoveringResizeHandle = hovering
             columnResizeCursor.setHovering(hovering)
@@ -315,7 +354,7 @@ extension MainWorkspaceView {
             Button {
                 store.beginInlineDocumentEditing(for: doc.id)
             } label: {
-                Label("Edit Document", systemImage: "slider.horizontal.3")
+                Label("Edit Document", systemImage: "pencil")
             }
         }
 
@@ -326,7 +365,7 @@ extension MainWorkspaceView {
                 store.beginNewDocumentSheet(in: doc.collectionID)
             }
         } label: {
-            Label(isNote ? "New Note" : "New Document…", systemImage: "square.and.pencil")
+            Label(isNote ? "New Note" : "New Document…", systemImage: isNote ? "square.and.pencil" : "doc.badge.plus")
         }
 
         Button {
@@ -638,15 +677,16 @@ struct SidebarContainerTreeBranchView: View {
                             }
                         case .containersOnly, .allIcons:
                             if col.showsIcon && !col.iconName.isEmpty {
-                                Image(systemName: col.iconName)
-                                    .font(.system(size: 13.5, weight: .medium))
+                                Image(systemName: CurioCollectionIcons.outlineName(for: col.iconName))
+                                    .symbolVariant(.none)
+                                    .font(.system(size: 13, weight: .medium))
                                     .foregroundStyle(isSelectedAndKey ? Color.white : accent)
                                     .frame(width: 18, height: 18)
                             }
                         }
 
                         Text(col.name)
-                            .font(.system(size: 13, weight: isSelected ? .medium : .regular))
+                            .font(isSelected ? CurioTypography.rowTitleSelected : CurioTypography.rowTitle)
                             .foregroundStyle(activeTextFg)
                             .curioSmoothFadeTruncation(fadeLength: 22)
 
@@ -655,18 +695,19 @@ struct SidebarContainerTreeBranchView: View {
                         let colUnlocked = store.isCollectionUnlocked(col)
                         if col.isLocked {
                             CurioVaultPadlockIcon(isUnlocked: colUnlocked)
-                                .font(.system(size: 10.5))
+                                .font(.system(size: 11))
                                 .foregroundStyle(isSelectedAndKey ? .white.opacity(0.9) : .secondary)
                         }
                         if (!col.isLocked || colUnlocked) && store.sidebarSettings.showItemCounts {
                             Text("\(store.totalDocumentCount(in: col.id))")
-                                .font(.system(size: 12, weight: .regular))
+                                .font(CurioTypography.secondaryMeta)
+                                .monospacedDigit()
                                 .foregroundStyle(isSelectedAndKey ? .white.opacity(0.9) : .secondary)
                         }
                     }
-                    .padding(.vertical, 7.5)
-                    .padding(.leading, 13 + CGFloat(depth) * 16)
-                    .padding(.trailing, childItems.isEmpty ? 12 : 2)
+                    .padding(.vertical, CurioSpacing.xs)
+                    .padding(.leading, 12 + CGFloat(depth) * 16)
+                    .padding(.trailing, childItems.isEmpty ? 12 : 4)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(FluidInteractiveCardStyle())
@@ -685,14 +726,15 @@ struct SidebarContainerTreeBranchView: View {
                         }
                     } label: {
                         Image(systemName: "chevron.forward")
-                            .font(.system(size: 9.5, weight: .medium))
+                            .font(.system(size: 11, weight: .medium))
                             .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                            .animation(reduceMotion ? .none : CurioMotion.pressSpring, value: isExpanded)
                             .foregroundStyle(
                                 isSelectedAndKey
                                     ? .white.opacity(isChevronHovered ? 1.0 : 0.88)
                                     : (isChevronHovered ? .primary : .secondary)
                             )
-                            .frame(width: 20, height: 22)
+                            .frame(width: 24, height: 24)
                             .background(
                                 Circle()
                                     .fill(
@@ -773,7 +815,7 @@ struct SidebarContainerTreeBranchView: View {
                 store.selectCollection(col.id)
                 store.beginNewDocumentSheet(in: col.id)
             } label: {
-                Label("New Document…", systemImage: "square.and.pencil")
+                Label("New Document…", systemImage: "doc.badge.plus")
             }
         }
 
@@ -789,7 +831,7 @@ struct SidebarContainerTreeBranchView: View {
         Button {
             store.editingCollection = col
         } label: {
-            Label("Edit Collection…", systemImage: "slider.horizontal.3")
+            Label("Edit Collection…", systemImage: "pencil")
         }
 
         if store.isCollectionUnlocked(col) {
@@ -798,7 +840,7 @@ struct SidebarContainerTreeBranchView: View {
                 store.openFieldsInEditMode = false
                 store.showSchemaDesignerSheet = true
             } label: {
-                Label("Fields…", systemImage: "list.bullet")
+                Label("Fields…", systemImage: "slider.horizontal.3")
             }
 
             if col.containerKind != .webClips {
@@ -1597,6 +1639,7 @@ extension MainWorkspaceView {
                         get: { rawMode },
                         set: { mode in
                             CurioFocusHelper.resignActiveTextInput()
+                            CurioTipKitCoordinator.markViewSwitcherUsed()
                             CurioMotion.perform(reduceMotion: reduceMotion) {
                                 store.setInlineWorkspaceMode(mode, for: col.id)
                             }
@@ -1617,7 +1660,9 @@ extension MainWorkspaceView {
     @ViewBuilder
     func collectionToolbarActionControls(
         for col: CollectionSchema,
-        includeComposeButton: Bool = true
+        includeComposeButton: Bool = true,
+        allowChartsShortcut: Bool = true,
+        allowFieldsShortcut: Bool = true
     ) -> some View {
         let isStandardCollection = (col.containerKind == .collection)
         let isCycleViewsStep = store.isTutorialStepActive(.cycleViews)
@@ -1644,46 +1689,50 @@ extension MainWorkspaceView {
                 .layoutPriority(2)
 
             if isStandardCollection {
-                CurioToolbarCircleButton(
-                    systemImage: "chart.bar.xaxis",
-                    helpText: "Charts",
-                    accessibilityTitle: "Charts"
-                ) {
-                    CurioFocusHelper.resignActiveTextInput()
-                    store.showChartsSheet = true
+                if allowChartsShortcut || isChartsStep {
+                    CurioToolbarCircleButton(
+                        systemImage: "chart.bar.xaxis",
+                        helpText: "Charts",
+                        accessibilityTitle: "Charts"
+                    ) {
+                        CurioFocusHelper.resignActiveTextInput()
+                        store.showChartsSheet = true
+                    }
+                    .background(CurioToolbarIdentifierProbe(id: "curio.toolbar.chartsButton"))
+                    .curioTutorialTarget(
+                        isChartsStep,
+                        step: .viewCharts,
+                        id: "macToolbarChartsButton",
+                        shape: .circle,
+                        priority: 40,
+                        insetPadding: 1
+                    )
+                    .fixedSize(horizontal: true, vertical: false)
+                    .layoutPriority(2)
                 }
-                .background(CurioToolbarIdentifierProbe(id: "curio.toolbar.chartsButton"))
-                .curioTutorialTarget(
-                    isChartsStep,
-                    step: .viewCharts,
-                    id: "macToolbarChartsButton",
-                    shape: .circle,
-                    priority: 40,
-                    insetPadding: 1
-                )
-                .fixedSize(horizontal: true, vertical: false)
-                .layoutPriority(2)
 
-                CurioToolbarCircleButton(
-                    systemImage: "slider.horizontal.3",
-                    helpText: "Fields (⇧⌘F)",
-                    accessibilityTitle: "Fields"
-                ) {
-                    CurioFocusHelper.resignActiveTextInput()
-                    store.openFieldsInEditMode = false
-                    store.showSchemaDesignerSheet = true
+                if allowFieldsShortcut || isFieldsStep {
+                    CurioToolbarCircleButton(
+                        systemImage: "slider.horizontal.3",
+                        helpText: "Fields (⇧⌘F)",
+                        accessibilityTitle: "Fields"
+                    ) {
+                        CurioFocusHelper.resignActiveTextInput()
+                        store.openFieldsInEditMode = false
+                        store.showSchemaDesignerSheet = true
+                    }
+                    .background(CurioToolbarIdentifierProbe(id: "curio.toolbar.fieldsButton"))
+                    .curioTutorialTarget(
+                        isFieldsStep,
+                        step: store.tourCoordinator.activeStep ?? .configureFieldsAndSummary,
+                        id: "macToolbarFieldsButton",
+                        shape: .circle,
+                        priority: 40,
+                        insetPadding: 1
+                    )
+                    .fixedSize(horizontal: true, vertical: false)
+                    .layoutPriority(2)
                 }
-                .background(CurioToolbarIdentifierProbe(id: "curio.toolbar.fieldsButton"))
-                .curioTutorialTarget(
-                    isFieldsStep,
-                    step: store.tourCoordinator.activeStep ?? .configureFieldsAndSummary,
-                    id: "macToolbarFieldsButton",
-                    shape: .circle,
-                    priority: 40,
-                    insetPadding: 1
-                )
-                .fixedSize(horizontal: true, vertical: false)
-                .layoutPriority(2)
 
                 if isSummaryStep {
                     CurioToolbarCircleButton(
@@ -1711,14 +1760,16 @@ extension MainWorkspaceView {
         if includeComposeButton {
             let isNoteContainer = col.containerKind.isNoteContainer
             CurioToolbarCircleButton(
-                systemImage: "square.and.pencil",
-                helpText: isNoteContainer ? "New Note (⌘N)" : "New Document (⌘N)",
-                accessibilityTitle: isNoteContainer ? "New Note" : "New Document"
+                systemImage: isNoteContainer ? "square.and.pencil" : "doc.badge.plus",
+                helpText: isNoteContainer ? "New Note (⌘N)" : "New Item (⌘N)",
+                accessibilityTitle: isNoteContainer ? "New Note" : "New Item"
             ) {
                 CurioFocusHelper.resignActiveTextInput()
                 if isNoteContainer {
+                    CurioTipKitCoordinator.markNoteLinkUsed()
                     _ = store.createAndSelectNewNote(in: col.id)
                 } else {
+                    CurioTipKitCoordinator.markAddItemUsed()
                     store.beginNewDocumentSheet(in: col.id)
                 }
             }
@@ -1938,7 +1989,7 @@ extension MainWorkspaceView {
                     store.openFieldsInEditMode = false
                     store.showSchemaDesignerSheet = true
                 } label: {
-                    Label("Fields…", systemImage: "list.bullet")
+                    Label("Fields…", systemImage: "slider.horizontal.3")
                 }
 
                 Button {
@@ -1955,7 +2006,7 @@ extension MainWorkspaceView {
                     Button {
                         store.showListsManagerSheet = true
                     } label: {
-                        Label("Shared Lists…", systemImage: "list.bullet.rectangle")
+                        Label("Shared Lists…", systemImage: "list.bullet.clipboard")
                     }
                 }
 
@@ -2074,7 +2125,7 @@ extension MainWorkspaceView {
                 store.editingNotebookSheetTarget = col
                 store.showNotebookEditorSheet = true
             } label: {
-                Label("Edit Notebook…", systemImage: "square.and.pencil")
+                Label("Edit Notebook…", systemImage: "pencil")
             }
 
             if col.isLocked && store.isCollectionUnlocked(col) {
@@ -2105,7 +2156,7 @@ extension MainWorkspaceView {
             Button {
                 store.editingCollection = col
             } label: {
-                Label("Edit Collection…", systemImage: "square.and.pencil")
+                Label("Edit Collection…", systemImage: "pencil")
             }
 
             Button {

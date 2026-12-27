@@ -178,8 +178,8 @@ public enum BarcodeExtendedStandardsParser {
             ParsedBarcodeField(label: "Resolver Domain", value: cleanHost)
         ]
 
-        let title = rawGTIN.map { "GS1 Digital Link · \($0)" } ?? "GS1 Digital Link · \(cleanHost)"
-        let subtitle = gs1Fields.prefix(3).map { "\($0.label): \($0.value)" }.joined(separator: " · ")
+        let title = rawGTIN.map { "GS1 Digital Link — \($0)" } ?? "GS1 Digital Link — \(cleanHost)"
+        let subtitle = gs1Fields.prefix(3).map { "\($0.label): \($0.value)" }.joined(separator: ", ")
 
         return ParsedBarcodeDocument(
             kind: .gs1DigitalLink,
@@ -283,7 +283,7 @@ public enum BarcodeExtendedStandardsParser {
             }
             diFields.append(ParsedBarcodeField(label: "HIBC Check Character", value: checkStatus))
 
-            let title = productCodeForTitle.isEmpty ? "HIBC Medical Device UDI" : "UDI · \(productCodeForTitle)"
+            let title = productCodeForTitle.isEmpty ? "HIBC Medical Device UDI" : "UDI — \(productCodeForTitle)"
             return ParsedBarcodeDocument(
                 kind: .medicalDeviceUDI,
                 title: title,
@@ -311,8 +311,8 @@ public enum BarcodeExtendedStandardsParser {
                 fields.append(ParsedBarcodeField(label: "Sequence Number", value: seq))
                 return ParsedBarcodeDocument(
                     kind: .medicalDeviceUDI,
-                    title: "ISBT 128 · \(body.prefix(13))",
-                    subtitle: "Facility \(facility) · Blood / Tissue Unit",
+                    title: "ISBT 128 — \(body.prefix(13))",
+                    subtitle: "Facility \(facility) — Blood / Tissue Unit",
                     sections: [ParsedBarcodeSection(title: "ISBT 128 Donation Unit", fields: fields)]
                 )
             }
@@ -321,7 +321,7 @@ public enum BarcodeExtendedStandardsParser {
                 fields.append(ParsedBarcodeField(label: "Product Description Code", value: prodCode, role: .identifier))
                 return ParsedBarcodeDocument(
                     kind: .medicalDeviceUDI,
-                    title: "ISBT 128 Product · \(prodCode)",
+                    title: "ISBT 128 Product — \(prodCode)",
                     subtitle: "ICCBBA Product Code",
                     sections: [ParsedBarcodeSection(title: "ISBT 128 Product", fields: fields)]
                 )
@@ -603,7 +603,7 @@ public enum BarcodeExtendedStandardsParser {
             paymentFields.append(
                 ParsedBarcodeField(
                     label: "CRC-16 Checksum",
-                    value: crcVerified ? "\(providedCRC) (Verified)" : "\(providedCRC) (Mismatch · Expected \(expectedCRC))",
+                    value: crcVerified ? "\(providedCRC) (Verified)" : "\(providedCRC) (Mismatch, Expected \(expectedCRC))",
                     codeTag: "Tag 63"
                 )
             )
@@ -619,7 +619,7 @@ public enum BarcodeExtendedStandardsParser {
         return ParsedBarcodeDocument(
             kind: .paymentQR,
             title: resolvedTitle,
-            subtitle: subParts.isEmpty ? "EMVCo Payment Request" : subParts.joined(separator: " · "),
+            subtitle: subParts.isEmpty ? "EMVCo Payment Request" : subParts.joined(separator: ", "),
             sections: [ParsedBarcodeSection(title: "Payment Request Details", fields: paymentFields)]
         )
     }
@@ -671,7 +671,7 @@ public enum BarcodeExtendedStandardsParser {
         return ParsedBarcodeDocument(
             kind: .paymentQR,
             title: beneficiary.isEmpty ? "SEPA Payment" : beneficiary,
-            subtitle: [amountRaw.isEmpty ? nil : amountRaw, iban.isEmpty ? nil : iban].compactMap { $0 }.joined(separator: " · "),
+            subtitle: [amountRaw.isEmpty ? nil : amountRaw, iban.isEmpty ? nil : iban].compactMap { $0 }.joined(separator: ", "),
             sections: [ParsedBarcodeSection(title: "SEPA Credit Transfer", fields: fields)]
         )
     }
@@ -782,8 +782,8 @@ public enum BarcodeExtendedStandardsParser {
 
         return ParsedBarcodeDocument(
             kind: .smartHomeSetup,
-            title: "Matter Accessory · Discriminator \(discriminator)",
-            subtitle: transports.isEmpty ? "Matter Setup Code" : transports.joined(separator: " · "),
+            title: "Matter Accessory — Discriminator \(discriminator)",
+            subtitle: transports.isEmpty ? "Matter Setup Code" : transports.joined(separator: ", "),
             sections: [ParsedBarcodeSection(title: "Matter Commissioning Details", fields: fields)]
         )
     }
@@ -860,8 +860,8 @@ public enum BarcodeExtendedStandardsParser {
 
         return ParsedBarcodeDocument(
             kind: .smartHomeSetup,
-            title: "HomeKit · \(categoryName)",
-            subtitle: setupID.isEmpty ? "HomeKit Accessory" : "Category: \(categoryName) · ID \(setupID)",
+            title: "HomeKit — \(categoryName)",
+            subtitle: setupID.isEmpty ? "HomeKit Accessory" : "Category: \(categoryName), ID \(setupID)",
             sections: [ParsedBarcodeSection(title: "HomeKit Setup Payload", fields: fields)]
         )
     }

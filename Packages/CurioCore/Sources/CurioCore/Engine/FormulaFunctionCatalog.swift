@@ -730,8 +730,8 @@ extension FormulaAndSummaryEngine {
             insertSnippet: "LINK_JOIN(, \"Title\", \", \")",
             cursorOffsetInSnippet: 10,
             summary: "Joins a field from all linked documents into a single formatted string using a custom separator.",
-            example: "LINK_JOIN({Books in Library}, \"Title\", \" • \")",
-            exampleOutput: "The Dispossessed • The Left Hand of Darkness"
+            example: "LINK_JOIN({Books in Library}, \"Title\", \", \")",
+            exampleOutput: "The Dispossessed, The Left Hand of Darkness"
         )
     ]
 

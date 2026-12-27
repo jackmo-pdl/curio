@@ -1120,7 +1120,7 @@ public struct CollectionChartsView: View {
                                 Circle()
                                     .fill(Color(hex: activePoint.colorHex ?? "#007AFF"))
                                     .frame(width: 7, height: 7)
-                                Text("\(activePoint.label) · \(activePoint.formattedValue)")
+                                Text("\(activePoint.label): \(activePoint.formattedValue)")
                                     .font(.system(size: 12, weight: .medium))
                                     .foregroundStyle(.primary)
                                     .lineLimit(1)

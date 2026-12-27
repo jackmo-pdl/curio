@@ -76,7 +76,7 @@ public struct DocumentDetailToolbarSegment: View {
                 let title = pair.doc.primaryTitle(fields: fields)
 
                 CurioToolbarCircleButton(
-                    systemImage: "square.and.pencil",
+                    systemImage: isNote ? "square.and.pencil" : "doc.badge.plus",
                     helpText: isNote ? "New Note (⌘N)" : "New Document (⌘N)",
                     accessibilityTitle: isNote ? "New Note" : "New Document"
                 ) {
@@ -111,7 +111,7 @@ public struct DocumentDetailToolbarSegment: View {
                 Spacer(minLength: 8)
             }
 
-            // Trailing cluster: `[Edit Icon]` (`slider.horizontal.3`) + `[Share | ⋯]` (grouped) + `[Search]` at far right
+            // Trailing cluster: `[Edit Icon]` (`pencil`) + `[Share | ⋯]` (grouped) + `[Search]` at far right
             CurioLiquidGlassToolbarCluster(spacing: itemSpacing) {
                 if let pair = activeUnlockedDocAndCol {
                     let isNote = pair.col.containerKind.isNoteContainer
@@ -174,7 +174,7 @@ public struct DocumentDetailToolbarSegment: View {
                     } else {
                         HStack(spacing: itemSpacing) {
                             CurioToolbarCircleButton(
-                                systemImage: "slider.horizontal.3",
+                                systemImage: "pencil",
                                 helpText: "Edit Document (⌘E)",
                                 accessibilityTitle: "Edit Document"
                             ) {
@@ -312,7 +312,7 @@ public struct DocumentDetailToolbarSegment: View {
                     store.beginInlineDocumentEditing(for: doc.id)
                 }
             } label: {
-                Label("Edit Document", systemImage: "slider.horizontal.3")
+                Label("Edit Document", systemImage: "pencil")
             }
         }
 
@@ -323,7 +323,7 @@ public struct DocumentDetailToolbarSegment: View {
                 store.beginNewDocumentSheet(in: doc.collectionID)
             }
         } label: {
-            Label(isNote ? "New Note" : "New Document…", systemImage: "square.and.pencil")
+            Label(isNote ? "New Note" : "New Document…", systemImage: isNote ? "square.and.pencil" : "doc.badge.plus")
         }
 
         if !isNote {
@@ -332,7 +332,7 @@ public struct DocumentDetailToolbarSegment: View {
                 store.openFieldsInEditMode = false
                 store.showSchemaDesignerSheet = true
             } label: {
-                Label("Fields…", systemImage: "list.bullet")
+                Label("Fields…", systemImage: "slider.horizontal.3")
             }
         }
 
@@ -788,23 +788,48 @@ public struct DocumentDetailColumnView: View {
                 store.cancelInlineDocumentEdit()
             }
         }
+        .onDisappear {
+            revealedSecrets.removeAll()
+            revealedGroupItemSecrets.removeAll()
+            quickLookItem = nil
+        }
+        .onChange(of: store.isAppLocked) { _, locked in
+            if locked {
+                revealedSecrets.removeAll()
+                revealedGroupItemSecrets.removeAll()
+                quickLookItem = nil
+            }
+        }
+        .onChange(of: store.isApplicationActive) { _, active in
+            if !active && (CurioPrivacyPolicy.shared.blurWhenInactive || CurioPrivacyPolicy.shared.autoLockTimeoutSeconds == 1) {
+                revealedSecrets.removeAll()
+                revealedGroupItemSecrets.removeAll()
+            }
+        }
         .onChange(of: store.unlockedCollectionIDs) { _, _ in
             if let doc = store.primarySelectedDocument,
                let col = store.collections.first(where: { $0.id == doc.collectionID }),
                !store.isCollectionUnlocked(col) {
                 revealedSecrets.removeAll()
                 revealedGroupItemSecrets.removeAll()
+                quickLookItem = nil
             } else if !store.vaultKeyManager.isVaultKeyAvailable {
                 revealedSecrets.removeAll()
                 revealedGroupItemSecrets.removeAll()
+                quickLookItem = nil
             }
         }
         .onChange(of: store.privacyRefreshRevision) { _, _ in
-            if let doc = store.primarySelectedDocument,
+            if store.isAppLocked {
+                revealedSecrets.removeAll()
+                revealedGroupItemSecrets.removeAll()
+                quickLookItem = nil
+            } else if let doc = store.primarySelectedDocument,
                let col = store.collections.first(where: { $0.id == doc.collectionID }),
                !store.isCollectionUnlocked(col) {
                 revealedSecrets.removeAll()
                 revealedGroupItemSecrets.removeAll()
+                quickLookItem = nil
             }
         }
         .sheet(item: $quickLookItem) { item in
@@ -878,7 +903,7 @@ public struct DocumentDetailColumnView: View {
                             }
                         }
                     } label: {
-                        Label(isNoteContainer ? "New Note" : "New Document", systemImage: "square.and.pencil")
+                        Label(isNoteContainer ? "New Note" : "New Document", systemImage: isNoteContainer ? "square.and.pencil" : "doc.badge.plus")
                     }
                     .curioPillButton()
                     .padding(.top, 2)
@@ -986,7 +1011,6 @@ public struct DocumentDetailColumnView: View {
                                 Image(systemName: copiedShortIDFeedback ? "checkmark" : "doc.on.doc")
                                     .font(.system(size: 11, weight: .medium))
                                     .foregroundStyle(copiedShortIDFeedback ? Color(hex: "#10B981") : (isShortIDHovered ? Color.secondary : Color.secondary.opacity(0.65)))
-                                    .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace.downUp))
                             }
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2.5)
@@ -1244,19 +1268,38 @@ public struct DocumentDetailColumnView: View {
         } else if field.kind == .group && field.configuration.groupItemKind == .secret {
             EmptyView()
         } else if !formattedValue.isEmpty {
+            let rawBarcodePayload = doc.values[field.id]?.stringValue ?? formattedValue
+            let isSensitiveBarcode = field.kind == .barcode
+                && CurioBarcodeClipboardHelper.containsSensitiveBarcodeCredentials(rawBarcodePayload)
+
             Button {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(formattedValue, forType: .string)
-                store.alertBannerMessage = "Copied \(field.name)."
+                if field.kind == .barcode {
+                    CurioBarcodeClipboardHelper.copyText(rawBarcodePayload, forceSensitive: isSensitiveBarcode)
+                    store.alertBannerMessage = isSensitiveBarcode
+                        ? "Copied \(field.name) (concealed & clears in 45s)."
+                        : "Copied \(field.name)."
+                } else {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(formattedValue, forType: .string)
+                    store.alertBannerMessage = "Copied \(field.name)."
+                }
             } label: {
                 Label("Copy Value", systemImage: "doc.on.doc")
             }
 
             Button {
-                let pair = "\(field.name): \(formattedValue)"
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(pair, forType: .string)
-                store.alertBannerMessage = "Copied \(field.name) & value."
+                let valueToCopy = field.kind == .barcode ? rawBarcodePayload : formattedValue
+                let pair = "\(field.name): \(valueToCopy)"
+                if field.kind == .barcode {
+                    CurioBarcodeClipboardHelper.copyText(pair, forceSensitive: isSensitiveBarcode)
+                    store.alertBannerMessage = isSensitiveBarcode
+                        ? "Copied \(field.name) & value (concealed & clears in 45s)."
+                        : "Copied \(field.name) & value."
+                } else {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(pair, forType: .string)
+                    store.alertBannerMessage = "Copied \(field.name) & value."
+                }
             } label: {
                 Label("Copy Field Name & Value", systemImage: "list.clipboard")
             }
@@ -1317,7 +1360,7 @@ public struct DocumentDetailColumnView: View {
         Button {
             store.beginInlineDocumentEditing(for: doc.id)
         } label: {
-            Label("Edit Document", systemImage: "slider.horizontal.3")
+            Label("Edit Document", systemImage: "pencil")
         }
     }
 
@@ -1550,7 +1593,7 @@ public struct DocumentDetailColumnView: View {
         case .formula:
             let expr = field.configuration.formulaExpression?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             return (
-                title: "\(field.name) · Formula",
+                title: "\(field.name) — Formula",
                 message: "Computed automatically from this document and any linked relationships.",
                 example: expr.isEmpty ? field.kind.tooltipExample : expr
             )
@@ -1563,7 +1606,7 @@ public struct DocumentDetailColumnView: View {
                 ? "Counts linked documents in \"\(linkName)\"."
                 : "Computes \(fn.displayName) of \"\(targetProp.isEmpty ? "field" : targetProp)\" across linked documents in \"\(linkName)\"."
             return (
-                title: "\(field.name) · Summary Rollup",
+                title: "\(field.name) — Summary Rollup",
                 message: detail,
                 example: fn == .count ? "COUNT(\(linkName))" : "\(fn.displayName.uppercased())(\(linkName) → \(targetProp))"
             )
@@ -1578,7 +1621,7 @@ public struct DocumentDetailColumnView: View {
                 return field.kind.tooltipExplanation
             }()
             return (
-                title: "\(field.name) · Inverse Relationship",
+                title: "\(field.name) — Inverse Relationship",
                 message: msg,
                 example: srcCol != nil && srcField != nil ? "\(srcCol!.name).\(srcField!.name) → This Document" : nil
             )
@@ -1588,9 +1631,9 @@ public struct DocumentDetailColumnView: View {
                 ? "Fixed \(field.configuration.groupFixedCount)-item group of \(itemKind.displayName) values."
                 : "Dynamic repeating group of \(itemKind.displayName) values."
             return (
-                title: "\(field.name) · Group",
+                title: "\(field.name) — Group",
                 message: modeDesc,
-                example: "COUNT_ITEMS({\(field.name)})  •  ITEM_AT({\(field.name)}, 1)"
+                example: "COUNT_ITEMS({\(field.name)})\nITEM_AT({\(field.name)}, 1)"
             )
         default:
             return nil
@@ -1683,7 +1726,10 @@ public struct DocumentDetailColumnView: View {
                 }
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(field.name): \(checked ? "Yes" : "No")")
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(field.name)
+            .accessibilityValue(checked ? "Checked" : "Unchecked")
+            .accessibilityAddTraits(.isButton)
 
         case .rating:
             let stars: Int = {
@@ -1786,6 +1832,9 @@ public struct DocumentDetailColumnView: View {
                     Text(hex.uppercased())
                         .font(.system(size: 14, weight: .semibold, design: .monospaced))
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(field.name)
+                .accessibilityValue(Color.curioAccessibleColorDescription(hex: hex))
             }
 
         case .url:
@@ -1960,7 +2009,7 @@ public struct DocumentDetailColumnView: View {
                     symbology: field.configuration.barcodeSymbology,
                     displaySize: field.configuration.barcodeDisplaySize,
                     onOpenInStudio: {
-                        store.openBarcodeGeneratorForDocumentField(doc: doc, field: field, initialCodeOverride: rawBarcode)
+                        store.openBarcodeStudioFromDocumentField(doc: doc, field: field, payload: rawBarcode)
                     }
                 )
                 .padding(.top, 2)
@@ -2291,6 +2340,9 @@ public struct DocumentDetailColumnView: View {
                     Text(checked ? "Yes" : "No")
                         .font(.system(size: 13.5, weight: .semibold))
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(field.name)
+                .accessibilityValue(checked ? "Checked" : "Unchecked")
 
             case .color:
                 let hex = value.stringValue
@@ -2302,6 +2354,9 @@ public struct DocumentDetailColumnView: View {
                     Text(hex.uppercased())
                         .font(.system(size: 13, weight: .semibold, design: .monospaced))
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(field.name)
+                .accessibilityValue(Color.curioAccessibleColorDescription(hex: hex))
 
             case .codeBlock:
                 let rawCode = value.stringValue

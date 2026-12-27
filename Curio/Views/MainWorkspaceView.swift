@@ -247,7 +247,7 @@ public struct MainWorkspaceView: View {
                         Image(systemName: store.showUndoDeleteBanner ? "trash" : "info.circle.fill")
                             .foregroundStyle(Color.accentColor)
                         Text(message)
-                            .font(.system(size: 13, weight: .medium))
+                            .font(CurioTypography.rowTitleSelected)
                         if store.showUndoDeleteBanner && !store.undoDeletedStack.isEmpty {
                             Button("Undo") {
                                 store.undoLastDelete()
@@ -261,25 +261,39 @@ public struct MainWorkspaceView: View {
                             }
                         } label: {
                             Image(systemName: "xmark")
-                                .font(.system(size: 10.5, weight: .bold))
+                                .font(CurioTypography.badge)
                                 .foregroundStyle(.secondary)
-                                .frame(width: 20, height: 20)
+                                .frame(width: 24, height: 24)
                                 .contentShape(Circle())
                         }
                         .buttonStyle(CurioToolbarPressButtonStyle(reduceMotion: reduceMotion))
                         .accessibilityLabel("Dismiss notification")
                     }
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, CurioSpacing.md)
                     .padding(.vertical, 10)
                     .curioLiquidGlass(cornerRadius: 22)
-                    .padding(.bottom, 18)
+                    .padding(.bottom, CurioSpacing.lg)
                     .transition(
-                        .scale(scale: 0.96, anchor: .bottom)
-                            .combined(with: .move(edge: .bottom))
-                            .combined(with: .opacity)
+                        reduceMotion
+                            ? .opacity
+                            : .scale(scale: 0.96, anchor: .bottom)
+                                .combined(with: .move(edge: .bottom))
+                                .combined(with: .opacity)
                     )
                     .task(id: message) {
-                        try? await Task.sleep(for: .seconds(store.showUndoDeleteBanner ? 4.8 : 3.2))
+                        NSAccessibility.post(
+                            element: NSApp as Any,
+                            notification: .announcementRequested,
+                            userInfo: [
+                                .announcement: message,
+                                .priority: NSAccessibilityPriorityLevel.high.rawValue
+                            ]
+                        )
+                        let baseDuration = store.showUndoDeleteBanner ? 4.8 : 3.2
+                        let effectiveDuration = NSWorkspace.shared.isVoiceOverEnabled
+                            ? (store.showUndoDeleteBanner ? 8.5 : 6.0)
+                            : baseDuration
+                        try? await Task.sleep(for: .seconds(effectiveDuration))
                         if store.alertBannerMessage == message {
                             CurioMotion.performStateChange(reduceMotion: reduceMotion) {
                                 store.showUndoDeleteBanner = false
@@ -289,17 +303,23 @@ public struct MainWorkspaceView: View {
                     }
                 }
 
-                // Full-Window App Lock Shield (Touch ID / Login Password) or Inactive-Window Privacy Shield
+                // Full-Window App Lock Shield (Touch ID / Login Password) or Inactive-Window Privacy Shield (`SEC-07`)
                 if store.isAppLocked {
                     MacAppLockOverlayView(store: store)
                         .ignoresSafeArea()
                         .transition(.opacity)
                         .zIndex(90)
-                } else if !store.isApplicationActive,
-                   CurioPrivacyPolicy.shared.blurWhenInactive,
-                   let activeCol = store.activeCollection,
-                   activeCol.isLocked,
-                   store.isCollectionUnlocked(activeCol) {
+                } else if !store.isApplicationActive && CurioPrivacyPolicy.shared.blurWhenInactive {
+                    let shieldTitle: String = {
+                        if !store.showingFavoritesOnly,
+                           !store.isSearchingWorkspace,
+                           let activeCol = store.activeCollection,
+                           activeCol.isLocked,
+                           store.isCollectionUnlocked(activeCol) {
+                            return "\(activeCol.name) Hidden in Background"
+                        }
+                        return "Curio Hidden in Background"
+                    }()
                     ZStack {
                         Rectangle()
                             .fill(.ultraThinMaterial)
@@ -307,7 +327,7 @@ public struct MainWorkspaceView: View {
                             Image(systemName: "lock.shield.fill")
                                 .font(.system(size: 30, weight: .medium))
                                 .foregroundStyle(.secondary)
-                            Text("\(activeCol.name) Hidden in Background")
+                            Text(shieldTitle)
                                 .font(.system(size: 14, weight: .semibold))
                                 .foregroundStyle(.secondary)
                         }
@@ -315,6 +335,7 @@ public struct MainWorkspaceView: View {
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
                     .transition(.opacity)
+                    .zIndex(85)
                 }
             }
             .frame(width: liveWindowW, height: liveWindowH)
@@ -908,6 +929,7 @@ public struct MainWorkspaceView: View {
                     .buttonStyle(CurioToolbarPressButtonStyle(reduceMotion: reduceMotion))
                     .animation(CurioMotion.stateSpring, value: isPinnedSectionExpanded)
                     .help(isPinnedSectionExpanded ? "Hide Pinned Preview" : "Show Pinned Preview")
+                    .accessibilityLabel(isPinnedSectionExpanded ? "Collapse Pinned preview" : "Expand Pinned preview")
                 ) : nil
             )
 
@@ -1214,6 +1236,8 @@ public struct MainWorkspaceView: View {
                             suggestedQuickFiltersCard
                         }
 
+                        MacSampleReadyInlineTipBanner(store: store, collectionID: col.id)
+
                         if shouldShowSummary(for: col) && !col.summaryPinnedToBottom {
                             summarySectionView(for: col)
                         }
@@ -1414,13 +1438,16 @@ public struct MainWorkspaceView: View {
                             .transition(.opacity.combined(with: .move(edge: .top)))
                     }
 
-                    if !store.isSearchingWorkspace,
-                       let col = activeCol,
-                       !store.showingFavoritesOnly {
-                        if shouldShowSummary(for: col), !col.summaryPinnedToBottom {
-                            summarySectionView(for: col)
+                    if !store.isSearchingWorkspace {
+                        if store.showingFavoritesOnly {
+                            MacPinnedHomeGettingStartedTipBanner(store: store)
+                        } else if let col = activeCol {
+                            MacSampleReadyInlineTipBanner(store: store, collectionID: col.id)
+                            if shouldShowSummary(for: col), !col.summaryPinnedToBottom {
+                                summarySectionView(for: col)
+                            }
+                            collectionMapSectionView(for: col)
                         }
-                        collectionMapSectionView(for: col)
                     }
 
                     documentCardsListBody
@@ -1532,8 +1559,17 @@ public struct MainWorkspaceView: View {
             Spacer(minLength: 6)
 
             if !store.showingFavoritesOnly, let col = store.activeCollection, store.isCollectionUnlocked(col) {
+                let leadingInset: CGFloat = isSidebarVisible ? 20 : (CurioTopBarMetrics.trafficLightsClearanceWidth + 44)
+                let backReserve: CGFloat = (store.canNavigateBack && !store.isSearchingWorkspace) ? 44 : 0
+                let baseChromeReserve: CGFloat = leadingInset + backReserve + 124 + 68 + 12
+                let extraBudget = availableWidth - baseChromeReserve
                 CurioLiquidGlassToolbarCluster(spacing: 8) {
-                    collectionToolbarActionControls(for: col, includeComposeButton: false)
+                    collectionToolbarActionControls(
+                        for: col,
+                        includeComposeButton: false,
+                        allowChartsShortcut: extraBudget >= 44,
+                        allowFieldsShortcut: extraBudget >= 88
+                    )
                 }
                 .fixedSize(horizontal: true, vertical: false)
                 .layoutPriority(2)
@@ -1798,6 +1834,7 @@ public struct MainWorkspaceView: View {
                         .font(.system(size: 10.5, weight: .semibold))
                         .rotationEffect(.degrees(store.isSummaryCollapsed ? 0 : 90))
                         .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
                 }
                 .padding(.horizontal, 4)
                 .padding(.vertical, 2)
@@ -1805,6 +1842,7 @@ public struct MainWorkspaceView: View {
             }
             .buttonStyle(CurioToolbarPressButtonStyle(reduceMotion: reduceMotion))
             .animation(CurioMotion.stateSpring, value: store.isSummaryCollapsed)
+            .accessibilityLabel(store.isSummaryCollapsed ? "Expand Summary" : "Collapse Summary")
             .accessibilityLabel(store.isSummaryCollapsed ? "Expand Summary" : "Collapse Summary")
 
             if !store.isSummaryCollapsed {
@@ -1852,6 +1890,7 @@ public struct MainWorkspaceView: View {
                     }
                 }
                 .curioGroupedCard(cornerRadius: CurioConcentricMetrics.listCardRadius)
+                .curioOnboardingSummaryPulse(revision: store.tourCoordinator.summaryPulseRevision)
                 .curioTutorialGradientOutline(
                     store.isTutorialStepActive(.cycleViews),
                     shape: .roundedRect(CurioConcentricMetrics.listCardRadius),

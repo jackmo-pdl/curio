@@ -116,6 +116,49 @@ extension CurioVaultSessionStore {
         freeTierCapPerCollection: Int? = nil,
         scheduleSync: Bool = true
     ) throws -> Bool {
+        // SEC-05: Never bypass Full App Lock, and for unencrypted plaintext `.json` archives (`vaultKeyMaterialBase64 == nil`):
+        // 1. Require the Vault session key to already be unlocked (`vaultKeyManager.isVaultKeyAvailable`) before touching
+        //    any existing Protected Collection (preventing `withEphemeralSyncUnlockIfAvailable` from silently auto-loading
+        //    the Everyday Keychain DEK behind a completely locked Vault session).
+        // 2. Consult SQLite (`fetchDocumentCollectionMap`) — not just `documentsByID` in RAM, which omits locked-collection
+        //    rows — and reject any plaintext archive that attempts to reassign or overwrite an existing document out of a
+        //    session-locked Protected Collection into another collection.
+        if shortcutsIsAppLocked {
+            throw CurioSecurityError.vaultLocked
+        }
+        let existingLocalLockedColIDs = Set(collections.filter(\.isLocked).map(\.id))
+        let persistedDocColMap: [UUID: UUID] = existingLocalLockedColIDs.isEmpty
+            ? [:]
+            : ((try? database.fetchDocumentCollectionMap()) ?? [:])
+        let existingFieldColByID = Dictionary(
+            uniqueKeysWithValues: fieldsByCollection.values.flatMap { $0 }.map { ($0.id, $0.collectionID) }
+        )
+        let existingViewColByID = Dictionary(
+            uniqueKeysWithValues: savedViews.map { ($0.id, $0.collectionID) }
+        )
+        let preflightTouchedColIDs = Set(archive.collections.map(\.id))
+            .union(archive.fields.map(\.collectionID))
+            .union(archive.fields.compactMap { existingFieldColByID[$0.id] })
+            .union(archive.savedViews.map(\.collectionID))
+            .union(archive.savedViews.compactMap { existingViewColByID[$0.id] })
+            .union(archive.documents.map(\.collectionID))
+            .union(archive.documents.compactMap { persistedDocColMap[$0.id] ?? documentsByID[$0.id]?.collectionID })
+        let touchedExistingLockedCols = existingLocalLockedColIDs.intersection(preflightTouchedColIDs)
+        let isPlaintextUnauthenticatedArchive = (archive.vaultKeyMaterialBase64 ?? "").isEmpty
+        if isPlaintextUnauthenticatedArchive, !touchedExistingLockedCols.isEmpty {
+            guard vaultKeyManager.isVaultKeyAvailable else {
+                throw CurioSecurityError.vaultLocked
+            }
+            for doc in archive.documents {
+                if let existingColID = persistedDocColMap[doc.id] ?? documentsByID[doc.id]?.collectionID,
+                   existingLocalLockedColIDs.contains(existingColID),
+                   !unlockedCollectionIDs.contains(existingColID),
+                   doc.collectionID != existingColID {
+                    throw CurioSecurityError.vaultLocked
+                }
+            }
+        }
+
         var restoredVaultKey: SymmetricKey?
         if let rawDEKB64 = archive.vaultKeyMaterialBase64, !rawDEKB64.isEmpty {
             guard let rawDEK = Data(base64Encoded: rawDEKB64), rawDEK.count == 32 else {

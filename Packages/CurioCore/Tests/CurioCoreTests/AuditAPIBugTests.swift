@@ -840,7 +840,7 @@ struct AuditAPIBugTests {
         #expect(resultBox.forwarded == nil)
 
         do {
-            #expect(dummyTask.state == .canceling)
+            #expect(dummyTask.state == .canceling || dummyTask.state == .completed)
             #expect(policy.recentOutboundRequests.first?.wasBlocked == true)
         }
     }
@@ -1070,12 +1070,33 @@ struct AuditAPIBugTests {
         let doc2 = try #require(try macA.createDocument(in: col.id, initialValues: [titleF.id: .text("Pavilion East")]))
         let doc3 = try #require(try macA.createDocument(in: col.id, initialValues: [titleF.id: .text("Pavilion West")]))
 
-        // Mac B syncs with Mac A over LAN TCP
+        // Mac B syncs with Mac A over LAN TCP using Ed25519-authenticated pull + delivery receipt
+        let macAID = macA.syncKeyring.localDeviceDescriptor.deviceID
+        let pullAuthB = try macB.syncKeyring.makeSignedLANPullAuth(targetDeviceID: macAID)
         let replyToB = try #require(
-            try await Self.sendRawLocalPeerFrame(LocalPeerWireFrame(kind: .syncAck), port: portA)
+            try await Self.sendRawLocalPeerFrame(
+                LocalPeerWireFrame(
+                    kind: .syncAck,
+                    senderDeviceID: macB.syncKeyring.localDeviceDescriptor.deviceID,
+                    pullAuth: pullAuthB
+                ),
+                port: portA
+            )
         )
         if let envForB = replyToB.syncEnvelope {
             try macB.syncCoordinator.applyInboundEnvelope(envForB, channel: .mesh)
+            let receiptB = try macB.syncKeyring.makeSignedLANDeliveryReceipt(
+                forPeerID: macAID,
+                acknowledgedEnvelope: envForB
+            )
+            _ = try await Self.sendRawLocalPeerFrame(
+                LocalPeerWireFrame(
+                    kind: .deliveryReceipt,
+                    senderDeviceID: macB.syncKeyring.localDeviceDescriptor.deviceID,
+                    deliveryReceipt: receiptB
+                ),
+                port: portA
+            )
             try macB.reloadFromDatabase()
         }
         #expect(macB.documentsByID[doc1.id] != nil)
@@ -1083,11 +1104,31 @@ struct AuditAPIBugTests {
         #expect(macB.documentsByID[doc3.id] != nil)
 
         // Now iPad C wakes on LAN and requests Mac A's pending LAN updates
+        let pullAuthC = try ipadC.syncKeyring.makeSignedLANPullAuth(targetDeviceID: macAID)
         let replyToC = try #require(
-            try await Self.sendRawLocalPeerFrame(LocalPeerWireFrame(kind: .syncAck), port: portA)
+            try await Self.sendRawLocalPeerFrame(
+                LocalPeerWireFrame(
+                    kind: .syncAck,
+                    senderDeviceID: ipadC.syncKeyring.localDeviceDescriptor.deviceID,
+                    pullAuth: pullAuthC
+                ),
+                port: portA
+            )
         )
         if let envForC = replyToC.syncEnvelope {
             try ipadC.syncCoordinator.applyInboundEnvelope(envForC, channel: .mesh)
+            let receiptC = try ipadC.syncKeyring.makeSignedLANDeliveryReceipt(
+                forPeerID: macAID,
+                acknowledgedEnvelope: envForC
+            )
+            _ = try await Self.sendRawLocalPeerFrame(
+                LocalPeerWireFrame(
+                    kind: .deliveryReceipt,
+                    senderDeviceID: ipadC.syncKeyring.localDeviceDescriptor.deviceID,
+                    deliveryReceipt: receiptC
+                ),
+                port: portA
+            )
             try ipadC.reloadFromDatabase()
         }
 

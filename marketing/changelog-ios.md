@@ -1,30 +1,55 @@
-# Curio for iPhone & iPad — Official Changelog & Release Notes (`v2.9.1`)
+# Curio for iPhone & iPad — Official Changelog & Release Notes (`v2.9.2`)
 
 > **Product:** Curio for iPhone & iPad (`com.curiodb.app`, Universal `TARGETED_DEVICE_FAMILY: "1,2"` · `https://apps.apple.com/app/curio/id6834726486`)  
-> **Latest Version:** `v2.9.1` (Build `38` — synced with Curio 2.9.1 for Mac)  
-> **Release Date:** `2026-12-22`  
+> **Latest Version:** `v2.9.2` (Build `39` — synced with Curio 2.9.2 for Mac)  
+> **Release Date:** `2026-12-26`  
 > **Compatibility:** `iOS 18.0+` & `iPadOS 18.0+` (styled natively in Liquid Glass)  
 > **Pricing:** **Curio Free** (`$0` forever — unlimited collections & notebooks, up to 100 items per collection, all **26 field types** and every feature unlocked) + **Curio Pro** (`$12.99 USD one-time` Universal Purchase `com.curiodb.app.pro.lifetime` — unlocks unlimited items across iPhone, iPad, and Mac with Apple Family Sharing; zero subscriptions)  
 > **Companion Changelog:** [Curio for Mac (`marketing/changelog-macos.md`)](changelog-macos.md) · [Unified Index (`../CHANGELOG.md`)](../CHANGELOG.md)
 
 ---
 
-## 1. iOS App Store Connect — "What's New in This Version" (`v2.9.1`)
+## 1. iOS App Store Connect — "What's New in This Version" (`v2.9.2`)
 
-> **Validation:** Plain-text copy-paste block strictly under Apple App Store Connect's `4,000`-character limit (**`1,748 / 4,000` characters** · `1,756` UTF-8 bytes).
+> **Validation:** Plain-text copy-paste block strictly under Apple App Store Connect's `4,000`-character limit (**`1,665 / 4,000` characters** · `1,675` UTF-8 bytes).
 
 ```text
-Curio 2.9.1 introduces Notes & Notebooks, a full-screen Barcode Studio with 14 precision 1D/2D encoders and an offline 20-standard decoder, expands Curio on iPhone and iPad to 26 field types with Barcode / QR Code, Apple Maps, and Code Blocks, adds Full-App Face ID Lock and a live 8-step interactive tour, and ships Save to Curio Web Clips, Widgets, Offline Catalog Packs, and 53 Apple Shortcuts actions.
+Curio 2.9.2 streamlines onboarding on iPhone and iPad with a built-in Getting Started guide collection and contextual Apple TipKit hints, delivers full Dynamic Type, iPad split-view, and accessibility refinements, and hardens Full-App Face ID Lock, encrypted Share Sheet capture, and device sync security.
 
-• Notes & Notebooks + Share to Note: Write Quick Notes and custom Notebooks alongside your collections with Markdown, checklists, tags, photos, embedded barcodes, note moving, two-way [[Document]] links, and direct Share-to-Note clipping from Safari or any app.
-• Barcode Studio & 26 Field Types: Add the new Barcode / QR Code, Address / Map, and Code Block fields, or open Barcode Studio to scan with live camera, Apple Vision + CoreML, decode 20 standards offline (AAMVA IDs, ISBN/ISSN, GS1, FDA UDI/HIBC, boarding passes, Wi-Fi, vCard, 2FA), generate single or batch codes across 14 formats (QR, DataMatrix ECC 200, PDF417, Aztec, Code 128, GS1-128, EAN/UPC, ITF-14, Code 39/93, Codabar), and match or save directly to documents and notes.
-• Six Inline Views, Web Clips & Widgets: Switch inline between List, Gallery, Map, Table, Board, and Swift Charts with 1-tap checkboxes, ratings, and in-place editing, clip web pages via the Save to Curio Share Sheet, and pin Home Screen, Lock Screen, and Control Center widgets.
-• Full-App Face ID Lock, Guided Tour & 53 Shortcuts Actions: Shield the entire app with Face ID or Touch ID, back up your 28-character Decryption Key, auto-fill from sub-2 ms Offline Catalog Packs, explore the live 8-step interactive tour in Help, and automate with 53 Apple Shortcuts actions and 62 formula functions.
+• Streamlined Getting Started & Contextual Tips: Explore a clean Getting Started collection with 5 visual guides right in your workspace alongside unobtrusive Apple TipKit hints as you discover views, fields, and linked notes—with 1-tap replay or reset anytime in Settings.
+• Full Dynamic Type, iPad Split-View & Widget Polish: Every screen and Home Screen widget now scales smoothly with Dynamic Type and Accessibility text sizes (including vertical form stacking and clear toast spacing on iPhone), with unified three-column iPad split-view navigation across Collections, Pinned, Sync, and Settings, responsive 3-cover Medium widgets, and dot-free metadata.
+• Accessibility, Contrast & Motion Refinements: Minimum 44pt touch targets, luminance-aware badge contrast in Light and Dark Mode, Differentiate Without Color selection borders, complete VoiceOver labels and announcements with extended Undo toast durations, and Reduce Motion support.
+• Deeper Face ID Lock, Clipboard & Sync Security: Full-App Face ID / Touch ID Lock now shields all 53 Apple Shortcuts actions, widgets, Share Sheet target lists, and incoming curio:// links while locked, scrubs open sheets and revealed secrets immediately on background lock, clears sensitive Wi-Fi/2FA barcode copies after 45 seconds, and strengthens local Wi-Fi sync authentication and Share Sheet encryption.
 ```
 
 ---
 
 ## 2. Complete iOS & iPadOS Version History
+
+### [2.9.2] — 2026-12-26 (Build 39)
+
+#### Onboarding & Contextual Discovery
+- **Streamlined `Getting Started` Collection & Native Apple `TipKit` Hints:**
+  - Simplified first-open onboarding around a single **`Getting Started`** collection (`5` visual guides with `1` pinned welcome guide) so new workspaces feel calm and clutter-free from the first launch.
+  - Integrated progressive native Apple **`TipKit`** contextual hints (`CurioSwitchViewsTip`, `CurioCustomizeFieldsTip`, `CurioQuickLinkNotesTip`) plus instant reopen and **`Reset Contextual Tips`** controls in `Settings → Guides`.
+
+#### UI, Apple HIG & Accessibility (`CurioiOS` & `CurioiOSWidgets`)
+- **`100%` Dynamic Type, `@ScaledMetric` Sizing & `AX1–AX5` Layout Reflow:**
+  - Migrated `100%` of `CurioiOS` and `CurioWidgetsShared` views onto semantic Dynamic Type font styles and `@ScaledMetric` badge/icon metrics (`0` fixed `.font(.system(size:))` calls on iOS or widgets), added vertical form-row stacking at `AX1–AX5` accessibility sizes, guarded `.tabBarMinimizeBehavior(.onScrollDown)` at accessibility sizes, and raised iPhone bottom toast clearance to `72pt`.
+- **iPad Spatial Split-View Parity, Chrome Simplification & Zero Dot Separators:**
+  - Unified iPad `NavigationSplitView` spatial parity across `Collections`, `Pinned`, `Sync`, and `Settings`, decluttered top navigation bars and progressive-disclosure inspectors, made the 3-cover Medium Home Screen widget shelf responsive on compact `320pt` widths, and eliminated `100%` of inline `"•"` / `"·"` / `"∙"` bullet text separators across the app and widgets.
+- **VoiceOver, `44×44pt` Hit Targets, WCAG Contrast & Reduce Motion:**
+  - Enforced `>= 44×44pt` touch targets, explicit VoiceOver labels, and `UIAccessibility` toast announcements (`6.0s` standard / `8.5s` Undo), adopted luminance-aware `Color.curioAccessibleForeground(hex:colorScheme:)` and `accessibilityDifferentiateWithoutColor` `2pt` selection borders, and gated transitions on `accessibilityReduceMotion`.
+
+#### Security, Vault, Extensions & Sync Hardening (`SEC-01` – `SEC-25`)
+- **Full-App Face ID / Touch ID Lock Across Headless Surfaces & Active Sheets:**
+  - Enforced Full-App Lock (`isAppLockEnabled`) across all **53 Apple Shortcuts / App Intents**, redacted Home Screen & Lock Screen Widget snapshots (`isWorkspaceLocked`), masked Share Extension target catalogs while locked, and deferred incoming `curio://` deep links and file opens until biometric unlock (`SEC-01`).
+  - Automatically dismiss open editor/inspector/scanner sheets and scrub `@State` revealed secret fields immediately when locking or backgrounding (`SEC-03`), isolate locked-collection `SavedBarcode` entries (`SEC-02`), redact locked-collection titles in Note backlinks (`SEC-06`), and require biometric authentication + verifier checks before importing a Decryption Key (`SEC-04`).
+- **Share Sheet Data Protection Keychain, Concealed Clipboard & Authenticated LAN Sync:**
+  - Unified `CurioiOSShareExtension` and main-app spool encryption via `kSecUseDataProtectionKeychain` with non-destructive `.quarantine/` recovery, per-entry `402` quota isolation, `UIImage` pixel-dimension bomb guards, and `defer`-flushed outbound network audit logs (`SEC-21` – `SEC-24`).
+  - Extended 45-second expiring `localOnly` `ConcealedClipboard` protection to Wi-Fi, `otpauth://` 2FA, and credential barcodes copied from Barcode Studio parsed details or `.barcode` item context menus (`SEC-08`), cancelled active `MKLocalSearch` requests immediately when Offline Mode toggles ON (`SEC-25`), re-verified DNS on every HTTP redirect (`SEC-10`), and added Ed25519 challenge-response LAN peer authentication, `<= 4 MB` paginated sync envelopes, `256`-step out-of-order ratchet windows, and atomic inbound sync transactions (`SEC-14` – `SEC-20`).
+
+---
 
 ### [2.9.1] — 2026-12-22 (Build 38)
 

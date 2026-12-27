@@ -1135,7 +1135,7 @@ public enum FormulaAndSummaryEngine {
                     .filter { !$0.isEffectivelyEmpty }
                     .map(\.asString)
                     .filter { !$0.isEmpty }
-                    .joined(separator: " • ")
+                    .joined(separator: ", ")
             }
         }
 

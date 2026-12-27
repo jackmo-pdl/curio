@@ -260,7 +260,7 @@ struct CurioPinnedItemsWidgetView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                 } else {
                     Image(systemName: item.collectionIconName)
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.caption2.weight(.semibold))
                         .foregroundStyle(renderingMode == .fullColor ? .white : .primary)
                         .frame(width: 24, height: 24)
                         .background(
@@ -281,15 +281,15 @@ struct CurioPinnedItemsWidgetView: View {
     ) -> String {
         switch kind {
         case .pinned:
-            return item.subtitle.isEmpty ? item.collectionTitle : "\(item.collectionTitle) • \(item.subtitle)"
+            return item.subtitle.isEmpty ? item.collectionTitle : "\(item.collectionTitle) — \(item.subtitle)"
         case .webClips:
             if !item.subtitle.isEmpty && !item.snippetQuote.isEmpty && item.snippetQuote != "\(item.title) — \(item.subtitle)" {
-                return "\(item.subtitle) • \(item.snippetQuote)"
+                return "\(item.subtitle) — \(item.snippetQuote)"
             }
             return !item.subtitle.isEmpty ? item.subtitle : item.snippetQuote
         case .collection:
             if !item.subtitle.isEmpty && !item.badgeText.isEmpty && item.subtitle != item.badgeText {
-                return "\(item.subtitle) • \(item.badgeText)"
+                return "\(item.subtitle) — \(item.badgeText)"
             }
             return !item.subtitle.isEmpty ? item.subtitle : item.badgeText
         }

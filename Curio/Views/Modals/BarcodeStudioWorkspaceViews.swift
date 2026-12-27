@@ -268,7 +268,7 @@ struct MacBarcodeNotesEditorView: View {
                 Spacer()
 
                 Text("Barcode Note")
-                    .font(.system(size: 13.5, weight: .semibold))
+                    .font(CurioTypography.sheetTitle)
                     .foregroundStyle(.primary)
 
                 Spacer()
@@ -839,14 +839,14 @@ struct MacBarcodeDestinationPickerSheet: View {
                 .keyboardShortcut(.cancelAction)
 
                 Text(sheetHeaderTitle)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(CurioTypography.sheetTitle)
 
                 Spacer()
             }
-            .padding(.horizontal, 20)
-            .frame(height: 52)
+            .padding(.horizontal, CurioSpacing.lg)
+            .frame(height: CurioSpacing.sheetHeaderHeight)
         }
-        .frame(width: 440, height: 460)
+        .curioFlexibleSheetFrame(idealWidth: 440, idealHeight: 460)
     }
 
     private func saveToNewNote(
@@ -1140,7 +1140,10 @@ struct MacBarcodeParsedDetailsContentView: View {
 
                     CurioFormDivider()
                     Button {
-                        CurioBarcodeClipboardHelper.copyText(doc.formattedKeyValueText())
+                        CurioBarcodeClipboardHelper.copyText(
+                            doc.formattedKeyValueText(),
+                            forceSensitive: doc.allFields.contains(where: \.isSensitive)
+                        )
                         withAnimation(CurioSymbolMicroMotion.quickSpring) {
                             didCopyAllFields = true
                         }
@@ -1196,7 +1199,7 @@ struct MacBarcodeParsedDetailsContentView: View {
 
         HStack(alignment: .center, spacing: 10) {
             Button {
-                CurioBarcodeClipboardHelper.copyText(field.value)
+                CurioBarcodeClipboardHelper.copyText(field.value, forceSensitive: field.isSensitive)
                 withAnimation(.snappy(duration: 0.16, extraBounce: 0)) {
                     copiedFieldID = field.id
                 }
@@ -1345,13 +1348,13 @@ struct MacBarcodeParsedDetailsModalSheet: View {
                 .keyboardShortcut(.cancelAction)
 
                 Text("Parsed Barcode")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(CurioTypography.sheetTitle)
 
                 Spacer()
             }
-            .padding(.horizontal, 20)
-            .frame(height: 52)
+            .padding(.horizontal, CurioSpacing.lg)
+            .frame(height: CurioSpacing.sheetHeaderHeight)
         }
-        .frame(width: 468, height: 520)
+        .curioFlexibleSheetFrame(idealWidth: 468, idealHeight: 520)
     }
 }

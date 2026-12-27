@@ -1,5 +1,6 @@
 import CurioCore
 import SwiftUI
+import TipKit
 import UIKit
 
 // MARK: - iOS / iPadOS External Link & Support Email Helpers
@@ -27,16 +28,39 @@ enum CurioMobileHelpActions {
     }
 }
 
-// MARK: - iOS / iPadOS Real-App Guided Walkthrough Engine (`MobileWorkspaceStore` + `OnboardingTourCoordinator`)
+// MARK: - iOS / iPadOS Native Welcome `.fullScreenCover` + Sequential `TipKit` Walkthrough (`MobileWorkspaceStore`)
 
 extension MobileWorkspaceStore {
     internal func configureOnboardingTourCoordinator() {
         tourCoordinator.onStepChanged = { [weak self] step in
             guard let self, !self.isApplyingTutorialStepTransition else { return }
+            self.syncTipKitEligibilityState()
             if let step {
                 self.syncWorkspaceToCoordinatorStep(step)
             }
         }
+        tourCoordinator.onTourFinished = { [weak self] in
+            self?.syncTipKitEligibilityState()
+        }
+        syncTipKitEligibilityState()
+    }
+
+    internal var activeOnboardingSampleCollectionID: UUID? {
+        guard let str = UserDefaults.standard.string(forKey: CurioOnboardingState.activeSampleCollectionIDDefaultsKey) else {
+            return nil
+        }
+        return UUID(uuidString: str)
+    }
+
+    internal func syncTipKitEligibilityState() {
+        let hasGuides = collections.contains(where: { $0.id == CurioTutorialGuideSpec.guidesCollectionID })
+        CurioTipKitCoordinator.syncEligibility(
+            isOnboardingVisible: tourCoordinator.isWelcomePresented,
+            isWalkthroughActive: isOnboardingTutorialActive,
+            hasCompletedOnboarding: tourCoordinator.hasCompletedTutorial,
+            didSkipGettingStarted: tourCoordinator.didSkipInteractiveWalkthrough,
+            hasGettingStartedCollection: hasGuides
+        )
     }
 
     public var isOnboardingWelcomePresented: Bool {
@@ -49,94 +73,81 @@ extension MobileWorkspaceStore {
 
     public var activeTutorialDestination: CurioTutorialDestination? {
         guard isOnboardingTutorialActive, !isAppLocked else { return nil }
-        if let active = tourCoordinator.activeStep {
-            return active.destination
-        }
-        let steps = CurioTutorialStep.allSteps
-        guard !steps.isEmpty else { return nil }
-        let idx = min(max(0, onboardingTutorialStepIndex), steps.count - 1)
-        return steps[idx].destination
+        return tourCoordinator.activeStep?.destination
     }
 
     public var hasActiveTutorialGuidedModalSheet: Bool {
-        guard isOnboardingTutorialActive else { return false }
-        return activeTutorialModalSheetCount > 0
-            || tutorialPresentedFieldsCollectionID != nil
-            || tutorialPresentedSummaryCollectionID != nil
-            || barcodeStudioRequest != nil
+        false
     }
 
     public var tutorialStep2ChecklistPills: [CurioTutorialChecklistPillItem] {
-        guard isTutorialStepActive(.configureFieldsAndSummary) else { return [] }
-        let prog = tourCoordinator.schemaProgress
-        let currentIndex: Int = !prog.hasConditionDropdown ? 0 : (!prog.hasPhotoField ? 1 : 2)
-        return [
-            CurioTutorialChecklistPillItem(
-                id: "condition",
-                title: "1. Condition",
-                isDone: prog.hasConditionDropdown,
-                isCurrent: currentIndex == 0 && !prog.hasConditionDropdown
-            ),
-            CurioTutorialChecklistPillItem(
-                id: "photo",
-                title: "2. Photo",
-                isDone: prog.hasPhotoField,
-                isCurrent: currentIndex == 1 && !prog.hasPhotoField
-            ),
-            CurioTutorialChecklistPillItem(
-                id: "summary",
-                title: "3. Total Value",
-                isDone: prog.hasCostSummary,
-                isCurrent: currentIndex == 2 && !prog.hasCostSummary
-            )
-        ]
+        []
     }
 
-    public var liveWorkspaceTutorialPromptOverride: String? {
-        guard isOnboardingTutorialActive, let step = tourCoordinator.activeStep else { return nil }
-        switch step {
-        case .makeCollection:
-            return "Tap the glowing + button to create Sneaker Collection."
-        case .configureFieldsAndSummary:
-            let prog = tourCoordinator.schemaProgress
-            if !prog.hasConditionDropdown {
-                return "Tap the glowing Fields button to add Condition."
-            } else if !prog.hasPhotoField {
-                return "Tap the glowing Fields button to add Photo."
-            } else {
-                return "Tap the glowing Fields button to add Total Value."
-            }
-        case .addThirdDocument:
-            return "Tap the glowing compose button to add a 3rd sneaker."
-        case .cycleViews:
-            if tourCoordinator.isCurrentStepSatisfied {
-                return "Table is grouped by Condition! Tap Next to continue."
-            }
-            return "Total Value updated to $930.00! Tap the glowing View Switcher and choose Table."
-        case .viewCharts:
-            if tourCoordinator.isCurrentStepSatisfied {
-                return "Charts explored! Tap Next to attach a linked note."
-            }
-            return "Tap the glowing Charts button in the toolbar."
-        case .addLinkedNote:
-            if activeCollection?.containerKind.isNoteContainer == true {
-                return "Tap the [[Sneaker]] link in the note (or Next) to jump back."
-            }
-            return "Tap the glowing New Linked Note button."
-        case .addBarcodeField:
-            return "Tap the glowing Fields button to add a Barcode field."
-        case .generateBarcode:
-            if tourCoordinator.isCurrentStepSatisfied {
-                return "Barcodes are live in your fields and Table! Tap Finish."
-            }
-            return "Tap the glowing Generate Barcode… button on the sneaker."
+    public func ensurePreSavedTutorialGuidesInstalledIfNeeded(
+        defaults: UserDefaults = .standard,
+        forcePinReset: Bool = false
+    ) {
+        let alreadyInstalled = defaults.bool(forKey: CurioTutorialGuideSpec.seededDefaultsKey)
+        let hasGuidesCol = collections.contains(where: { $0.id == CurioTutorialGuideSpec.guidesCollectionID })
+        guard forcePinReset || !alreadyInstalled || !hasGuidesCol else {
+            return
         }
+        if (try? coreStore.installPreSavedTutorialGuides(
+            forceOverwrite: forcePinReset,
+            scheduleSync: false
+        )) != nil {
+            defaults.set(true, forKey: CurioTutorialGuideSpec.seededDefaultsKey)
+            defaults.set(true, forKey: CurioOnboardingState.preSavedTutorialGuidesInstalledDefaultsKey)
+            privacyRefreshRevision &+= 1
+            scheduleWidgetSnapshotRefresh()
+        }
+    }
+
+    public func openGettingStartedGuide() {
+        prepareWorkspaceForTourSession()
+        ensurePreSavedTutorialGuidesInstalledIfNeeded()
+        isOnboardingTutorialActive = false
+        tourCoordinator.markGettingStartedOpened()
+        UserDefaults.standard.set(false, forKey: CurioOnboardingState.didSkipWalkthroughDefaultsKey)
+        CurioTipKitCoordinator.markGettingStartedOpened()
+
+        selectedTab = 0
+        if let guidesCol = collections.first(where: { $0.id == CurioTutorialGuideSpec.guidesCollectionID }) {
+            selectedCollectionID = guidesCol.id
+            inlineModeByCollectionID[guidesCol.id] = .list
+            selectedDocumentID = documentsByID[CurioTutorialGuideSpec.startHereDocID]?.id
+                ?? documents(in: guidesCol.id).first?.id
+            collectionsNavPath = isCompactHorizontalLayout ? [.collection(guidesCol.id)] : []
+        } else {
+            collectionsNavPath = []
+        }
+        syncTipKitEligibilityState()
+    }
+
+    public func restorePreSavedTutorialGuidesAndPins() {
+        ensurePreSavedTutorialGuidesInstalledIfNeeded(forcePinReset: true)
+        openGettingStartedGuide()
+        showToast("Restored Getting Started guides")
+    }
+
+    public func resetContextualTipsFromSettings() {
+        let hasGuides = collections.contains(where: { $0.id == CurioTutorialGuideSpec.guidesCollectionID })
+        CurioTipKitCoordinator.resetAllTips(
+            hasCompletedOnboarding: tourCoordinator.hasCompletedTutorial,
+            didSkipGettingStarted: tourCoordinator.didSkipInteractiveWalkthrough,
+            hasGettingStartedCollection: hasGuides
+        )
+        showToast("Contextual tips reset")
     }
 
     public func presentInitialOnboardingTutorialIfNeeded() {
         guard !didEvaluateInitialOnboardingTutorial else { return }
         guard !isAppLocked else { return }
         didEvaluateInitialOnboardingTutorial = true
+        if isDefaultAppStorageRoot {
+            ensurePreSavedTutorialGuidesInstalledIfNeeded()
+        }
         if tourCoordinator.presentOnFirstLaunchIfNeeded(isDefaultStorageRoot: isDefaultAppStorageRoot) {
             if let resumedStep = tourCoordinator.activeStep {
                 prepareWorkspaceForTourSession()
@@ -145,38 +156,163 @@ extension MobileWorkspaceStore {
                 syncWorkspaceToCoordinatorStep(resumedStep)
             }
         }
+        syncTipKitEligibilityState()
     }
 
+    /// Primary CTA from `CurioWelcomeOnboardingView` ("Open Getting Started"):
+    /// marks onboarding complete and opens the pre-loaded progressive "Getting Started" collection.
+    public func completeWelcomeAndOpenGettingStarted() {
+        prepareWorkspaceForTourSession()
+        ensurePreSavedTutorialGuidesInstalledIfNeeded()
+        UserDefaults.standard.set(false, forKey: CurioOnboardingState.didSkipWalkthroughDefaultsKey)
+        tourCoordinator.finishAndPersistCompletion(presentHandoff: false)
+        openGettingStartedGuide()
+    }
+
+    /// Secondary "Skip" action from `CurioWelcomeOnboardingView`:
+    /// dismisses Welcome immediately while keeping a quiet Getting Started `TipView` available on Home.
+    public func skipWelcomeOnboarding() {
+        exploreStarterWorkspaceFromWelcome()
+    }
+
+    /// Seeds a pre-filled sample collection tailored to `selectedInterest` and completes Welcome.
+    public func completeWelcomeOnboardingWithInterestDemo() {
+        prepareWorkspaceForTourSession()
+        if isDefaultAppStorageRoot {
+            ensurePreSavedTutorialGuidesInstalledIfNeeded()
+        }
+        let interest = tourCoordinator.selectedInterest
+        do {
+            let seeded = try coreStore.createPrepopulatedInterestDemoCollection(
+                for: interest,
+                scheduleSync: true
+            )
+            privacyRefreshRevision &+= 1
+            scheduleWidgetSnapshotRefresh()
+
+            UserDefaults.standard.set(
+                seeded.collection.id.uuidString,
+                forKey: CurioOnboardingState.activeSampleCollectionIDDefaultsKey
+            )
+            if let noteID = seeded.starterNoteID {
+                UserDefaults.standard.set(
+                    noteID.uuidString,
+                    forKey: CurioOnboardingState.activeSampleNoteIDDefaultsKey
+                )
+            } else {
+                UserDefaults.standard.removeObject(forKey: CurioOnboardingState.activeSampleNoteIDDefaultsKey)
+            }
+
+            isOnboardingTutorialActive = false
+            selectedTab = 0
+            selectedCollectionID = seeded.collection.id
+            inlineModeByCollectionID[seeded.collection.id] = .list
+            selectedDocumentID = seeded.seededDocuments.first?.id
+            collectionsNavPath = isCompactHorizontalLayout ? [.collection(seeded.collection.id)] : []
+            UserDefaults.standard.set(false, forKey: CurioOnboardingState.didSkipWalkthroughDefaultsKey)
+            tourCoordinator.finishAndPersistCompletion(presentHandoff: false)
+            syncTipKitEligibilityState()
+        } catch {
+            showToast(error.localizedDescription)
+            exploreStarterWorkspaceFromWelcome()
+        }
+    }
+
+    /// Programmatic 5-step interest walkthrough entry point preserved for automated integration tests.
     public func startInteractiveTourFromWelcome() {
-        openOnboardingTutorial()
+        prepareWorkspaceForTourSession()
+        let interest = tourCoordinator.selectedInterest
+        do {
+            let seeded = try coreStore.createPrepopulatedInterestDemoCollection(
+                for: interest,
+                scheduleSync: true
+            )
+            privacyRefreshRevision &+= 1
+            scheduleWidgetSnapshotRefresh()
+            isOnboardingTutorialActive = true
+            isApplyingTutorialStepTransition = true
+            selectedTab = 0
+            selectedCollectionID = seeded.collection.id
+            inlineModeByCollectionID[seeded.collection.id] = .list
+            selectedDocumentID = seeded.focusDocumentID ?? seeded.seededDocuments.first?.id
+            collectionsNavPath = isCompactHorizontalLayout ? [.collection(seeded.collection.id)] : []
+            tourCoordinator.startPrepopulatedInterestDemo(
+                interest: interest,
+                collectionID: seeded.collection.id,
+                focusDocumentID: seeded.focusDocumentID,
+                starterNoteID: seeded.starterNoteID
+            )
+            onboardingTutorialStepIndex = (tourCoordinator.activeStep ?? .cycleViews).rawValue
+            isApplyingTutorialStepTransition = false
+            syncTipKitEligibilityState()
+        } catch {
+            showToast(error.localizedDescription)
+            openOnboardingTutorial()
+        }
     }
 
     public func exploreStarterWorkspaceFromWelcome() {
+        ensurePreSavedTutorialGuidesInstalledIfNeeded()
         tourCoordinator.exploreStarterWorkspaceNow()
         isOnboardingTutorialActive = false
+        selectedTab = 0
+        collectionsNavPath = []
+        if let guidesCol = collections.first(where: { $0.id == CurioTutorialGuideSpec.guidesCollectionID }) ?? preferredTutorialCollection() {
+            selectedCollectionID = guidesCol.id
+            inlineModeByCollectionID[guidesCol.id] = .list
+            selectedDocumentID = documents(in: guidesCol.id).first?.id
+        }
+        syncTipKitEligibilityState()
+    }
+
+    /// Cleanly removes an onboarding sample collection and sample Quick Note if present.
+    public func removeActiveOnboardingSampleCollection() {
+        let defaults = UserDefaults.standard
+        let colID = defaults.string(forKey: CurioOnboardingState.activeSampleCollectionIDDefaultsKey)
+            .flatMap(UUID.init(uuidString:))
+        var notes = Set<UUID>()
+        if let noteID = defaults.string(forKey: CurioOnboardingState.activeSampleNoteIDDefaultsKey)
+            .flatMap(UUID.init(uuidString:)) {
+            notes.insert(noteID)
+        }
+        defaults.removeObject(forKey: CurioOnboardingState.activeSampleCollectionIDDefaultsKey)
+        defaults.removeObject(forKey: CurioOnboardingState.activeSampleNoteIDDefaultsKey)
+
+        coreStore.removeOnboardingDemoArtifacts(
+            collectionID: colID,
+            noteIDs: notes,
+            scheduleSync: true
+        )
+        privacyRefreshRevision &+= 1
+        scheduleWidgetSnapshotRefresh()
+        if let nextCol = preferredTutorialCollection() {
+            selectedCollectionID = nextCol.id
+            selectedDocumentID = documents(in: nextCol.id).first?.id
+            collectionsNavPath = isCompactHorizontalLayout ? [.collection(nextCol.id)] : []
+        } else {
+            collectionsNavPath = []
+        }
+        syncTipKitEligibilityState()
     }
 
     public func replayOnboardingFromHelp() {
         prepareWorkspaceForTourSession()
-        let reduceMotion = UIAccessibility.isReduceMotionEnabled
-        withAnimation(reduceMotion ? .easeOut(duration: 0.16) : .easeOut(duration: 0.26)) {
-            isOnboardingTutorialActive = true
-            tourCoordinator.replayFromHelp()
-            syncWorkspaceToCoordinatorStep(.makeCollection)
-        }
+        selectedTab = 0
+        isOnboardingTutorialActive = false
+        CurioTipKitCoordinator.resetPostWelcomeInteractionState()
+        tourCoordinator.presentWelcome()
+        syncTipKitEligibilityState()
     }
 
     public func openOnboardingTutorial() {
         prepareWorkspaceForTourSession()
-        let reduceMotion = UIAccessibility.isReduceMotionEnabled
-        withAnimation(reduceMotion ? .easeOut(duration: 0.16) : .easeOut(duration: 0.26)) {
-            isOnboardingTutorialActive = true
-            isApplyingTutorialStepTransition = true
-            tourCoordinator.startTour(at: .makeCollection)
-            onboardingTutorialStepIndex = 0
-            applyOnboardingTutorialDestination(.createCollection)
-            isApplyingTutorialStepTransition = false
-        }
+        isOnboardingTutorialActive = true
+        isApplyingTutorialStepTransition = true
+        tourCoordinator.startTour(at: .makeCollection)
+        onboardingTutorialStepIndex = 0
+        applyOnboardingTutorialDestination(.createCollection)
+        isApplyingTutorialStepTransition = false
+        syncTipKitEligibilityState()
     }
 
     private func prepareWorkspaceForTourSession() {
@@ -189,14 +325,9 @@ extension MobileWorkspaceStore {
         isGlobalSearchPresented = false
         tutorialPresentedFieldsCollectionID = nil
         tutorialPresentedSummaryCollectionID = nil
+        tutorialPresentedChartsCollectionID = nil
         activeTutorialModalSheetCount = 0
-
         _ = try? coreStore.ensureQuickNotesInitialized(scheduleSync: false)
-
-        if !isOnboardingTutorialActive {
-            preTutorialInlineModes = inlineModeByCollectionID
-            preTutorialCollectionID = selectedCollectionID
-        }
         settingsNavigationResetID &+= 1
     }
 
@@ -204,13 +335,9 @@ extension MobileWorkspaceStore {
         guard !isApplyingTutorialStepTransition else { return }
         isApplyingTutorialStepTransition = true
         defer { isApplyingTutorialStepTransition = false }
-
         CurioMobileKeyboardDismisser.dismiss()
-        let reduceMotion = UIAccessibility.isReduceMotionEnabled
-        withAnimation(reduceMotion ? .easeInOut(duration: 0.16) : .spring(duration: 0.36, bounce: 0.0)) {
-            onboardingTutorialStepIndex = step.rawValue
-            applyOnboardingTutorialDestination(step.destination)
-        }
+        onboardingTutorialStepIndex = step.rawValue
+        applyOnboardingTutorialDestination(step.destination)
     }
 
     public func setOnboardingTutorialStep(_ index: Int) {
@@ -220,15 +347,24 @@ extension MobileWorkspaceStore {
         let clamped = min(max(0, index), steps.count - 1)
         isApplyingTutorialStepTransition = true
         defer { isApplyingTutorialStepTransition = false }
-
         CurioMobileKeyboardDismisser.dismiss()
         if let typedStep = OnboardingTourCoordinator.Step(rawValue: clamped) {
             tourCoordinator.setStep(typedStep)
         }
-        let reduceMotion = UIAccessibility.isReduceMotionEnabled
-        withAnimation(reduceMotion ? .easeInOut(duration: 0.16) : .spring(duration: 0.36, bounce: 0.0)) {
-            onboardingTutorialStepIndex = clamped
-            applyOnboardingTutorialDestination(steps[clamped].destination)
+        onboardingTutorialStepIndex = clamped
+        applyOnboardingTutorialDestination(steps[clamped].destination)
+    }
+
+    public func goBackOnboardingTutorialStep() {
+        guard let prev = tourCoordinator.previousStepInActiveTrack else { return }
+        setOnboardingTutorialStep(prev.rawValue)
+    }
+
+    public func advanceOrFinishOnboardingTutorialFromCard() {
+        if let next = tourCoordinator.nextStepInActiveTrack {
+            setOnboardingTutorialStep(next.rawValue)
+        } else {
+            finishOnboardingTutorial(presentHandoffCard: tourCoordinator.tourMode == .prepopulatedInterestDemo)
         }
     }
 
@@ -236,49 +372,76 @@ extension MobileWorkspaceStore {
     public func handleOnboardingWorkspaceEvent(_ event: OnboardingTourCoordinator.WorkspaceEvent) -> Bool {
         guard isOnboardingTutorialActive, !isApplyingTutorialStepTransition else { return false }
         let handled = tourCoordinator.handleWorkspaceEvent(event)
-        if handled {
-            CurioOnboardingHaptics.fireStepSatisfied()
-            if !tourCoordinator.isTourActive {
-                finishOnboardingTutorial()
-            }
+        if handled && !tourCoordinator.isTourActive {
+            finishOnboardingTutorial(presentHandoffCard: tourCoordinator.isCompletionHandoffPresented)
         }
         return handled
     }
 
-    public func finishOnboardingTutorial() {
+    public func finishOnboardingTutorial(presentHandoffCard: Bool = false) {
         CurioMobileKeyboardDismisser.dismiss()
-        let sneakerColID = resolvedTutorialCollection()?.id
+        let demoColID = resolvedTutorialCollection()?.id
         isApplyingTutorialStepTransition = true
-        tourCoordinator.finishAndPersistCompletion()
+        if presentHandoffCard {
+            tourCoordinator.presentCompletionHandoffAndFinish()
+        } else {
+            tourCoordinator.finishAndPersistCompletion(presentHandoff: false)
+        }
         isApplyingTutorialStepTransition = false
-        CurioOnboardingHaptics.fireTourCompleted()
 
         tutorialPresentedFieldsCollectionID = nil
         tutorialPresentedSummaryCollectionID = nil
+        tutorialPresentedChartsCollectionID = nil
         barcodeStudioRequest = nil
         activeTutorialModalSheetCount = 0
+        isOnboardingTutorialActive = false
+        selectedTab = 0
 
-        let reduceMotion = UIAccessibility.isReduceMotionEnabled
-        withAnimation(reduceMotion ? .easeOut(duration: 0.14) : .easeOut(duration: 0.20)) {
-            preTutorialInlineModes = nil
-            preTutorialCollectionID = nil
-            isOnboardingTutorialActive = false
-            selectedTab = 0
-
-            if let sneakerColID {
-                selectedCollectionID = sneakerColID
-                let firstDoc = documents(in: sneakerColID).first?.id
-                selectedDocumentID = firstDoc
-                collectionsNavPath = isCompactHorizontalLayout ? [.collection(sneakerColID)] : []
-            } else if let fallback = preferredTutorialCollection() {
-                selectedCollectionID = fallback.id
-                selectedDocumentID = documents(in: fallback.id).first?.id
-                collectionsNavPath = []
-            }
+        if let demoColID {
+            selectedCollectionID = demoColID
+            selectedDocumentID = documents(in: demoColID).first?.id
+            collectionsNavPath = isCompactHorizontalLayout ? [.collection(demoColID)] : []
+        } else if let fallback = preferredTutorialCollection() {
+            selectedCollectionID = fallback.id
+            selectedDocumentID = documents(in: fallback.id).first?.id
+            collectionsNavPath = []
         }
+        syncTipKitEligibilityState()
     }
 
-    // MARK: - Real-App Sneaker Collection Helpers & Event Hooks (iPhone & iPad)
+    public func createFirstCollectionFromOnboardingHandoff() {
+        tourCoordinator.dismissCompletionHandoff()
+        syncTipKitEligibilityState()
+        selectedTab = 0
+        collectionsNavPath = []
+        showMobileNewCollectionSheetFromOnboarding = true
+    }
+
+    public func keepDemoCollectionFromOnboardingHandoff() {
+        tourCoordinator.dismissCompletionHandoff()
+        syncTipKitEligibilityState()
+    }
+
+    public func removeDemoCollectionFromOnboardingHandoff() {
+        let targetColID = tourCoordinator.completedDemoCollectionID
+        let targetNotes = tourCoordinator.completedDemoNoteIDs
+        tourCoordinator.dismissCompletionHandoff()
+        coreStore.removeOnboardingDemoArtifacts(
+            collectionID: targetColID,
+            noteIDs: targetNotes,
+            scheduleSync: true
+        )
+        privacyRefreshRevision &+= 1
+        scheduleWidgetSnapshotRefresh()
+        if let nextCol = preferredTutorialCollection() {
+            selectedCollectionID = nextCol.id
+            selectedDocumentID = documents(in: nextCol.id).first?.id
+            collectionsNavPath = isCompactHorizontalLayout ? [.collection(nextCol.id)] : []
+        } else {
+            collectionsNavPath = []
+        }
+        syncTipKitEligibilityState()
+    }
 
     internal func resolvedTutorialCollection() -> CollectionSchema? {
         if let tutID = tourCoordinator.tutorialCollectionID,
@@ -286,12 +449,13 @@ extension MobileWorkspaceStore {
            isCollectionAccessible(col) {
             return col
         }
-        if let sneakerNamed = collections.last(where: {
+        let targetName = tourCoordinator.activeInterestBlueprint.collectionName
+        if let matchingNamed = collections.last(where: {
             $0.containerKind == .collection
                 && isCollectionAccessible($0)
-                && $0.name.localizedCaseInsensitiveContains("Sneaker")
+                && ($0.name.localizedCaseInsensitiveContains(targetName) || $0.name.localizedCaseInsensitiveContains("Sneaker"))
         }) {
-            return sneakerNamed
+            return matchingNamed
         }
         return preferredTutorialCollection()
     }
@@ -313,11 +477,9 @@ extension MobileWorkspaceStore {
             return match
         }
         let colFields = fields(for: collectionID)
-        if let titleField = colFields.first(where: \.isPrimaryTitle),
-           let samba = colDocs.first(where: {
-               ($0.values[titleField.id]?.stringValue ?? "").localizedCaseInsensitiveContains("Samba")
-           }) {
-            return samba
+        if let barcodeField = colFields.first(where: { $0.kind == .barcode }),
+           let withoutBarcode = colDocs.last(where: { ($0.values[barcodeField.id]?.stringValue ?? "").isEmpty }) {
+            return withoutBarcode
         }
         return colDocs.last ?? colDocs.first
     }
@@ -327,8 +489,7 @@ extension MobileWorkspaceStore {
         if tourCoordinator.tutorialCollectionID == nil {
             tourCoordinator.assignTutorialCollectionID(col.id)
         }
-        let progress = coreStore.evaluateTutorialSneakerSchemaProgress(in: col.id)
-        tourCoordinator.syncSchemaProgress(progress)
+        tourCoordinator.syncSchemaProgress(coreStore.evaluateTutorialSneakerSchemaProgress(in: col.id))
     }
 
     @discardableResult
@@ -368,10 +529,18 @@ extension MobileWorkspaceStore {
             let targetID = tourCoordinator.tutorialCollectionID ?? field.collectionID
             let progress = coreStore.evaluateTutorialSneakerSchemaProgress(in: targetID)
             if progress.isAllComplete {
-                finalizeStep2AndSeedInitialSneakers(in: targetID, progress: progress)
-            } else {
-                _ = handleOnboardingWorkspaceEvent(.schemaProgressUpdated(progress))
+                tutorialPresentedSummaryCollectionID = nil
+                tutorialPresentedFieldsCollectionID = nil
+                let seededDocs = coreStore.seedInitialTwoTutorialSneakersIfNeeded(in: targetID, scheduleSync: true)
+                privacyRefreshRevision &+= 1
+                scheduleWidgetSnapshotRefresh()
+                selectedTab = 0
+                selectedCollectionID = targetID
+                inlineModeByCollectionID[targetID] = .list
+                selectedDocumentID = seededDocs.first?.id
+                collectionsNavPath = isCompactHorizontalLayout ? [.collection(targetID)] : []
             }
+            _ = handleOnboardingWorkspaceEvent(.schemaProgressUpdated(progress))
         } else if tourCoordinator.activeStep == .addBarcodeField, field.kind == .barcode {
             tutorialPresentedFieldsCollectionID = nil
             _ = handleOnboardingWorkspaceEvent(.barcodeFieldAdded(fieldID: field.id, fieldName: field.name))
@@ -385,26 +554,17 @@ extension MobileWorkspaceStore {
         guard collection.id == targetID else { return }
         let progress = coreStore.evaluateTutorialSneakerSchemaProgress(in: targetID)
         if progress.isAllComplete {
-            finalizeStep2AndSeedInitialSneakers(in: targetID, progress: progress)
-        } else {
-            _ = handleOnboardingWorkspaceEvent(.schemaProgressUpdated(progress))
+            tutorialPresentedSummaryCollectionID = nil
+            tutorialPresentedFieldsCollectionID = nil
+            let seededDocs = coreStore.seedInitialTwoTutorialSneakersIfNeeded(in: targetID, scheduleSync: true)
+            privacyRefreshRevision &+= 1
+            scheduleWidgetSnapshotRefresh()
+            selectedTab = 0
+            selectedCollectionID = targetID
+            inlineModeByCollectionID[targetID] = .list
+            selectedDocumentID = seededDocs.first?.id
+            collectionsNavPath = isCompactHorizontalLayout ? [.collection(targetID)] : []
         }
-    }
-
-    private func finalizeStep2AndSeedInitialSneakers(
-        in collectionID: UUID,
-        progress: OnboardingTourCoordinator.SchemaSetupProgress
-    ) {
-        tutorialPresentedSummaryCollectionID = nil
-        tutorialPresentedFieldsCollectionID = nil
-        let seededDocs = coreStore.seedInitialTwoTutorialSneakersIfNeeded(in: collectionID, scheduleSync: true)
-        privacyRefreshRevision &+= 1
-        scheduleWidgetSnapshotRefresh()
-        selectedTab = 0
-        selectedCollectionID = collectionID
-        inlineModeByCollectionID[collectionID] = .list
-        selectedDocumentID = seededDocs.first?.id
-        collectionsNavPath = isCompactHorizontalLayout ? [.collection(collectionID)] : []
         _ = handleOnboardingWorkspaceEvent(.schemaProgressUpdated(progress))
     }
 
@@ -412,7 +572,10 @@ extension MobileWorkspaceStore {
         guard isTutorialStepActive(.addThirdDocument) else { return nil }
         let targetID = tourCoordinator.tutorialCollectionID ?? collectionID
         guard collectionID == targetID else { return nil }
-        return coreStore.makeTutorialThirdSneakerDraft(in: collectionID)
+        return coreStore.makeInterestTutorialInteractiveDraft(
+            in: collectionID,
+            for: tourCoordinator.selectedInterest
+        )
     }
 
     public func notifyTutorialDocumentCommitted(_ document: DocumentRecord, isNewDocument: Bool) {
@@ -422,14 +585,10 @@ extension MobileWorkspaceStore {
         let costField = colFields.first { $0.kind == .currency || $0.kind == .decimal }
         let enteredCost: Decimal? = costField.flatMap { cf in
             switch document.values[cf.id] {
-            case .currency(let dec):
-                return dec
-            case .decimal(let d):
-                return Decimal(d)
-            case .integer(let i):
-                return Decimal(i)
-            default:
-                return nil
+            case .currency(let dec): return dec
+            case .decimal(let d): return Decimal(d)
+            case .integer(let i): return Decimal(i)
+            default: return nil
             }
         }
         _ = handleOnboardingWorkspaceEvent(.thirdDocumentSaved(documentID: document.id, enteredCost: enteredCost))
@@ -438,7 +597,9 @@ extension MobileWorkspaceStore {
     public func notifyTutorialChartsSheetVisibilityChanged(isOpen: Bool) {
         guard isOnboardingTutorialActive else { return }
         if isOpen {
-            if tourCoordinator.activeStep == .cycleViews && tourCoordinator.isCurrentStepSatisfied {
+            if tourCoordinator.activeStep == .cycleViews
+                && tourCoordinator.isCurrentStepSatisfied
+                && tourCoordinator.nextStepInActiveTrack == .viewCharts {
                 setOnboardingTutorialStep(OnboardingTourCoordinator.Step.viewCharts.rawValue)
             }
             if tourCoordinator.activeStep == .viewCharts {
@@ -450,6 +611,7 @@ extension MobileWorkspaceStore {
     }
 
     public func notifyTutorialLinkedNoteCreated(noteID: UUID, targetDocumentID: UUID) {
+        CurioTipKitCoordinator.markNoteLinkUsed()
         guard isOnboardingTutorialActive, tourCoordinator.activeStep == .addLinkedNote else { return }
         _ = handleOnboardingWorkspaceEvent(.linkedNoteCreated(noteID: noteID, targetDocumentID: targetDocumentID))
     }
@@ -463,18 +625,39 @@ extension MobileWorkspaceStore {
         _ = handleOnboardingWorkspaceEvent(.noteBacklinkFollowed(targetDocumentID: targetDocID))
     }
 
+    /// Opens Barcode Studio directly on the `Saved` tab when tapping a barcode inside a read-only Document,
+    /// syncing the Document's barcode and ensuring the standalone encoded Barcode Studio guide is present right alongside it.
+    public func openBarcodeStudioFromDocumentField(
+        doc: DocumentRecord,
+        field: FieldDefinition,
+        payload: String
+    ) {
+        coreStore.syncDocumentBarcodesToSavedStudio(documentID: doc.id)
+        coreStore.ensureTutorialStandaloneSavedBarcodesIfNeeded()
+        let resolvedSym: BarcodeSymbologyKind = field.configuration.barcodeSymbology == .auto
+            ? BarcodeEngine.inferSymbology(for: payload)
+            : field.configuration.barcodeSymbology
+        openBarcodeStudio(
+            tab: .saved,
+            title: doc.primaryTitle(fields: fields(for: doc.collectionID)),
+            payload: "",
+            symbology: resolvedSym
+        )
+    }
+
     public func openBarcodeGeneratorForDocumentField(
         doc: DocumentRecord,
         field: FieldDefinition,
         initialCodeOverride: String? = nil
     ) {
-        let isTutorialStep8 = isTutorialStepActive(.generateBarcode)
+        let isTutorialBarcodeStep = isTutorialStepActive(.generateBarcode)
+        let bp = tourCoordinator.activeInterestBlueprint
         let defaultCode: String = {
             if let override = initialCodeOverride, !override.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 return override
             }
-            if isTutorialStep8 {
-                return SneakerTutorialSpec.thirdSneakerBarcodeSKU
+            if isTutorialBarcodeStep {
+                return bp.interactiveDraftTargetBarcodeSKU
             }
             return "INV-\(doc.shortID.uppercased())"
         }()
@@ -482,7 +665,7 @@ extension MobileWorkspaceStore {
             if field.configuration.barcodeSymbology != .auto {
                 return field.configuration.barcodeSymbology
             }
-            return .code128
+            return isTutorialBarcodeStep ? bp.barcodeSymbology : .code128
         }()
 
         let docTitle = doc.primaryTitle(fields: fields(for: doc.collectionID))
@@ -497,8 +680,9 @@ extension MobileWorkspaceStore {
             guard let self else { return }
             self.updateDocumentField(doc.id, fieldID: field.id, value: nextCode.isEmpty ? .empty : .text(nextCode))
             if !nextCode.isEmpty, self.isTutorialStepActive(.generateBarcode) {
-                self.coreStore.backfillCompanionTutorialSneakerBarcodesIfNeeded(
+                self.coreStore.backfillCompanionInterestDemoBarcodesIfNeeded(
                     in: doc.collectionID,
+                    for: self.tourCoordinator.selectedInterest,
                     barcodeFieldID: field.id,
                     excludingDocID: doc.id,
                     scheduleSync: true
@@ -517,131 +701,54 @@ extension MobileWorkspaceStore {
         switch destination {
         case .createCollection:
             collectionsNavPath = []
-
         case .configureFieldsAndSummary:
             if let col = resolvedTutorialCollection() {
                 selectedCollectionID = col.id
-                let progress = coreStore.evaluateTutorialSneakerSchemaProgress(in: col.id)
-                tourCoordinator.syncSchemaProgress(progress)
-                if isCompactHorizontalLayout {
-                    collectionsNavPath = [.collection(col.id)]
-                } else {
-                    collectionsNavPath = []
-                }
+                tourCoordinator.syncSchemaProgress(coreStore.evaluateTutorialSneakerSchemaProgress(in: col.id))
+                collectionsNavPath = isCompactHorizontalLayout ? [.collection(col.id)] : []
             }
-
         case .addSneakerDocument:
             tutorialPresentedFieldsCollectionID = nil
             tutorialPresentedSummaryCollectionID = nil
             if let col = resolvedTutorialCollection() {
-                let seeded = coreStore.seedInitialTwoTutorialSneakersIfNeeded(in: col.id, scheduleSync: false)
+                let seeded = tourCoordinator.tourMode == .fullBuilderFlow
+                    ? coreStore.seedInitialTwoTutorialSneakersIfNeeded(in: col.id, scheduleSync: false)
+                    : documents(in: col.id)
                 selectedCollectionID = col.id
                 inlineModeByCollectionID[col.id] = .list
                 selectedDocumentID = seeded.first?.id
                 collectionsNavPath = isCompactHorizontalLayout ? [.collection(col.id)] : []
             }
-
-        case .exploreViewsAndTable:
-            if let col = resolvedTutorialCollection() {
-                selectedCollectionID = col.id
-                inlineModeByCollectionID[col.id] = .list
-                collectionsNavPath = isCompactHorizontalLayout ? [.collection(col.id)] : []
-            }
-
-        case .exploreCharts:
+        case .exploreViewsAndTable, .exploreCharts:
             if let col = resolvedTutorialCollection() {
                 selectedCollectionID = col.id
                 collectionsNavPath = isCompactHorizontalLayout ? [.collection(col.id)] : []
             }
-
-        case .linkNote:
-            if let col = resolvedTutorialCollection() {
-                selectedCollectionID = col.id
-                inlineModeByCollectionID[col.id] = .list
-                let focusDoc = resolvedTutorialFocusDocument(in: col.id)
-                selectedDocumentID = focusDoc?.id
-                if isCompactHorizontalLayout {
-                    if let docID = focusDoc?.id {
-                        collectionsNavPath = [.collection(col.id), .document(docID)]
-                    } else {
-                        collectionsNavPath = [.collection(col.id)]
-                    }
-                } else {
-                    collectionsNavPath = []
-                }
-            }
-
-        case .addBarcodeField:
-            if let col = resolvedTutorialCollection() {
-                selectedCollectionID = col.id
-                inlineModeByCollectionID[col.id] = .list
-                let focusDoc = resolvedTutorialFocusDocument(in: col.id)
-                selectedDocumentID = focusDoc?.id
-                collectionsNavPath = isCompactHorizontalLayout ? [.collection(col.id)] : []
-            }
-
-        case .generateInventoryBarcode:
+        case .linkNote, .generateInventoryBarcode:
             tutorialPresentedFieldsCollectionID = nil
             if let col = resolvedTutorialCollection() {
                 selectedCollectionID = col.id
                 inlineModeByCollectionID[col.id] = .list
                 let focusDoc = resolvedTutorialFocusDocument(in: col.id)
                 selectedDocumentID = focusDoc?.id
-                if isCompactHorizontalLayout {
-                    if let docID = focusDoc?.id {
-                        collectionsNavPath = [.collection(col.id), .document(docID)]
-                    } else {
-                        collectionsNavPath = [.collection(col.id)]
-                    }
+                if isCompactHorizontalLayout, let docID = focusDoc?.id {
+                    collectionsNavPath = [.collection(col.id), .document(docID)]
                 } else {
-                    collectionsNavPath = []
+                    collectionsNavPath = isCompactHorizontalLayout ? [.collection(col.id)] : []
                 }
+            }
+        case .addBarcodeField:
+            if let col = resolvedTutorialCollection() {
+                selectedCollectionID = col.id
+                inlineModeByCollectionID[col.id] = .list
+                selectedDocumentID = resolvedTutorialFocusDocument(in: col.id)?.id
+                collectionsNavPath = isCompactHorizontalLayout ? [.collection(col.id)] : []
             }
         }
     }
 }
 
-// MARK: - Reusable Modal-Sheet Spotlight Host Modifier (`CurioiOS`)
-
-private struct MobileTutorialSheetOverlayModifier: ViewModifier {
-    @Bindable var store: MobileWorkspaceStore
-    let activeForStep: OnboardingTourCoordinator.Step
-    let title: String
-    let instruction: String
-    let checklistItems: [CurioTutorialChecklistPillItem]
-    let topBarClearance: CGFloat
-    let bottomClearance: CGFloat
-
-    func body(content: Content) -> some View {
-        let isActive = store.isTutorialStepActive(activeForStep)
-        content
-            .onAppear {
-                if store.isOnboardingTutorialActive {
-                    store.activeTutorialModalSheetCount += 1
-                }
-            }
-            .onDisappear {
-                store.activeTutorialModalSheetCount = max(0, store.activeTutorialModalSheetCount - 1)
-            }
-            .overlayPreferenceValue(CurioOnboardingAnchorPreferenceKey.self) { anchors in
-                if isActive {
-                    CurioTutorialModalSheetGuideOverlay(
-                        isActive: true,
-                        step: activeForStep,
-                        title: title,
-                        instruction: instruction,
-                        checklistItems: checklistItems,
-                        topBarClearance: topBarClearance,
-                        bottomClearance: bottomClearance,
-                        anchors: anchors,
-                        onSkipTutorial: {
-                            store.finishOnboardingTutorial()
-                        }
-                    )
-                }
-            }
-    }
-}
+// MARK: - Modal Sheet Modifier (No Custom Banners Inside Sheets — Pure Apple HIG)
 
 public extension View {
     func curioMobileTutorialModalGuide(
@@ -651,23 +758,101 @@ public extension View {
         instruction: String,
         checklistItems: [CurioTutorialChecklistPillItem] = [],
         topBarClearance: CGFloat = 62,
-        bottomClearance: CGFloat = 18
+        bottomClearance: CGFloat = 18,
+        primaryActionTitle: String? = nil,
+        onPrimaryAction: (() -> Void)? = nil
     ) -> some View {
-        modifier(
-            MobileTutorialSheetOverlayModifier(
-                store: store,
-                activeForStep: step,
-                title: title,
-                instruction: instruction,
-                checklistItems: checklistItems,
-                topBarClearance: topBarClearance,
-                bottomClearance: bottomClearance
-            )
-        )
+        self
     }
 }
 
-// MARK: - Root Modifier for Non-Blocking Spotlight Anchor Walkthrough & First-Open Welcome (`CurioiOS`)
+// MARK: - Native Inline `TipView` Banner & List Row Inside the Active Collection (`CurioiOS`)
+
+public struct MobileInlineWalkthroughTipBanner: View {
+    @Bindable var store: MobileWorkspaceStore
+    public let collectionID: UUID
+
+    public init(store: MobileWorkspaceStore, collectionID: UUID) {
+        self.store = store
+        self.collectionID = collectionID
+    }
+
+    private var isStandardCollection: Bool {
+        guard let col = store.collections.first(where: { $0.id == collectionID }) else {
+            return false
+        }
+        return col.containerKind == .collection
+    }
+
+    public var body: some View {
+        if !store.isOnboardingTutorialActive && isStandardCollection {
+            CurioNativeCollectionTipGroupView {
+                store.openBarcodeStudio(tab: .scan, title: "", payload: "", symbology: .auto)
+            }
+        }
+    }
+}
+
+public struct MobileOptionalInlineTourHeader: View {
+    @Bindable var store: MobileWorkspaceStore
+    public let collectionID: UUID
+    public var verticalPadding: CGFloat = 6
+
+    public init(store: MobileWorkspaceStore, collectionID: UUID, verticalPadding: CGFloat = 6) {
+        self.store = store
+        self.collectionID = collectionID
+        self.verticalPadding = verticalPadding
+    }
+
+    private var isStandardCollection: Bool {
+        guard let col = store.collections.first(where: { $0.id == collectionID }) else {
+            return false
+        }
+        return col.containerKind == .collection
+    }
+
+    public var body: some View {
+        if !store.isOnboardingTutorialActive && isStandardCollection {
+            CurioNativeCollectionTipGroupView(
+                insets: EdgeInsets(
+                    top: verticalPadding,
+                    leading: 16,
+                    bottom: verticalPadding,
+                    trailing: 16
+                )
+            ) {
+                store.openBarcodeStudio(tab: .scan, title: "", payload: "", symbology: .auto)
+            }
+        }
+    }
+}
+
+public struct MobileSampleReadyInlineTipSection: View {
+    @Bindable var store: MobileWorkspaceStore
+    public let collectionID: UUID
+
+    public init(store: MobileWorkspaceStore, collectionID: UUID) {
+        self.store = store
+        self.collectionID = collectionID
+    }
+
+    private var isStandardCollection: Bool {
+        guard let col = store.collections.first(where: { $0.id == collectionID }) else {
+            return false
+        }
+        return col.containerKind == .collection
+    }
+
+    public var body: some View {
+        if !store.isOnboardingTutorialActive && isStandardCollection {
+            CurioNativeCollectionTipListRow {
+                store.openBarcodeStudio(tab: .scan, title: "", payload: "", symbology: .auto)
+            }
+        }
+    }
+}
+
+// MARK: - Root `.fullScreenCover` / `.sheet` Host for Single-Screen HIG Welcome Onboarding (`CurioiOS`)
 
 private struct TutorialCollectionIDTarget: Identifiable {
     let id: UUID
@@ -676,14 +861,8 @@ private struct TutorialCollectionIDTarget: Identifiable {
 private struct CurioMobileOnboardingHostModifier: ViewModifier {
     @Bindable var store: MobileWorkspaceStore
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        let isPadRegular = (horizontalSizeClass == .regular)
-        let isWelcome = store.isOnboardingWelcomePresented
-        let isTourActive = store.isOnboardingTutorialActive && !store.isAppLocked
-
         content
             .allowsHitTesting(!store.isAppLocked)
             .sheet(
@@ -702,38 +881,46 @@ private struct CurioMobileOnboardingHostModifier: ViewModifier {
             ) { target in
                 MobileSummaryConfigSheet(store: store, collectionID: target.id)
             }
-            .overlayPreferenceValue(CurioOnboardingAnchorPreferenceKey.self) { anchors in
-                if isWelcome && !isTourActive {
-                    ZStack {
-                        Color.black.opacity(colorScheme == .dark ? 0.28 : 0.10)
-                            .ignoresSafeArea()
-                            .onTapGesture {
-                                store.exploreStarterWorkspaceFromWelcome()
-                            }
-
-                        CurioFirstOpenWelcomeCardView(
-                            formFactor: isPadRegular ? .padRegular : .phoneCompact,
-                            onStartTour: {
-                                store.startInteractiveTourFromWelcome()
-                            },
-                            onExploreWorkspace: {
-                                store.exploreStarterWorkspaceFromWelcome()
-                            }
-                        )
-                        .padding(.horizontal, 16)
-                    }
-                    .transition(.opacity)
-                } else if isTourActive && !store.hasActiveTutorialGuidedModalSheet {
-                    MobileOnboardingTutorialCalloutOverlay(
+            .sheet(
+                item: Binding<TutorialCollectionIDTarget?>(
+                    get: { store.tutorialPresentedChartsCollectionID.map(TutorialCollectionIDTarget.init(id:)) },
+                    set: { store.tutorialPresentedChartsCollectionID = $0?.id }
+                )
+            ) { target in
+                if let col = store.collections.first(where: { $0.id == target.id }) {
+                    MobileCollectionChartsSheet(
                         store: store,
-                        isPadRegular: isPadRegular,
-                        anchors: anchors
+                        collection: col,
+                        docs: store.documents(in: col.id),
+                        fields: store.fields(for: col.id)
                     )
-                    .transition(.opacity)
                 }
             }
-            .animation(reduceMotion ? .easeOut(duration: 0.16) : .easeInOut(duration: 0.26), value: isWelcome)
-            .animation(reduceMotion ? .easeOut(duration: 0.16) : .easeInOut(duration: 0.26), value: isTourActive)
+            .sheet(isPresented: $store.showMobileNewCollectionSheetFromOnboarding) {
+                MobileNewCollectionSheet(store: store, editingCollection: nil)
+            }
+            .sheet(
+                isPresented: Binding<Bool>(
+                    get: { store.isOnboardingWelcomePresented },
+                    set: { presented in
+                        if !presented && store.isOnboardingWelcomePresented {
+                            store.skipWelcomeOnboarding()
+                        }
+                    }
+                )
+            ) {
+                CurioWelcomeOnboardingView(
+                    onGetStarted: {
+                        store.completeWelcomeAndOpenGettingStarted()
+                    },
+                    onSkip: {
+                        store.skipWelcomeOnboarding()
+                    }
+                )
+                .presentationDetents(horizontalSizeClass == .compact ? [.large] : [.large])
+                .presentationDragIndicator(.hidden)
+                .interactiveDismissDisabled()
+            }
             .onAppear {
                 if !store.isAppLocked {
                     store.presentInitialOnboardingTutorialIfNeeded()
@@ -753,229 +940,68 @@ public extension View {
     }
 }
 
-// MARK: - Non-Blocking Dynamic Anchor Spotlight Callout Overlay (`CurioiOS`)
-
-private struct MobileOnboardingTutorialCalloutOverlay: View {
-    @Bindable var store: MobileWorkspaceStore
-    let isPadRegular: Bool
-    let anchors: [CurioOnboardingSpotlightAnchor]
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private let steps = CurioTutorialStep.allSteps
-
-    private var currentIndex: Int {
-        min(max(0, store.onboardingTutorialStepIndex), max(0, steps.count - 1))
-    }
-
-    private var currentStep: CurioTutorialStep {
-        steps[currentIndex]
-    }
-
-    private var currentTypedStep: OnboardingTourCoordinator.Step {
-        OnboardingTourCoordinator.Step(rawValue: currentIndex) ?? .makeCollection
-    }
-
-    var body: some View {
-        let formFactor: CurioOnboardingFormFactor = isPadRegular ? .padRegular : .phoneCompact
-
-        GeometryReader { proxy in
-            let resolvedTarget = CurioOnboardingResolvedPlacement.selectBestTargetRect(
-                from: anchors,
-                for: currentTypedStep,
-                in: proxy
-            )
-            let cardWidth: CGFloat = isPadRegular
-                ? CurioOnboardingStepCalloutCardView.compactWideCardWidth
-                : min(proxy.size.width - 32, CurioOnboardingStepCalloutCardView.compactPhoneMaxWidth)
-            let approxCardSize = CGSize(
-                width: cardWidth,
-                height: CurioOnboardingStepCalloutCardView.estimatedCardHeight
-            )
-            let placement = CurioOnboardingResolvedPlacement.resolve(
-                containerSize: proxy.size,
-                cardSize: approxCardSize,
-                targetRect: resolvedTarget?.rect,
-                destination: currentStep.destination,
-                formFactor: formFactor,
-                topSafeMargin: isPadRegular ? 58 : 54,
-                bottomSafeMargin: isPadRegular ? 22 : 68
-            )
-
-            ZStack(alignment: .topLeading) {
-                if let hit = resolvedTarget {
-                    CurioOnboardingSpotlightHaloView(rect: hit.rect, shape: hit.shape)
-                }
-
-                CurioOnboardingStepCalloutCardView(
-                    coordinator: store.tourCoordinator,
-                    step: currentStep,
-                    formFactor: formFactor,
-                    pointerEdge: placement.pointerEdge,
-                    caretOffset: placement.caretOffset,
-                    showsPointerCaret: placement.showsPointerCaret,
-                    liveActionOverride: store.liveWorkspaceTutorialPromptOverride,
-                    checklistItems: store.tutorialStep2ChecklistPills,
-                    onPrevious: {
-                        store.setOnboardingTutorialStep(currentIndex - 1)
-                    },
-                    onNextOrDone: {
-                        if currentIndex >= steps.count - 1 {
-                            store.finishOnboardingTutorial()
-                        } else {
-                            store.setOnboardingTutorialStep(currentIndex + 1)
-                        }
-                    },
-                    onBypassHandsOn: {
-                        store.tourCoordinator.bypassCurrentHandsOnStep()
-                        if let next = store.tourCoordinator.activeStep {
-                            store.setOnboardingTutorialStep(next.rawValue)
-                        } else {
-                            store.finishOnboardingTutorial()
-                        }
-                    },
-                    onSkip: {
-                        store.finishOnboardingTutorial()
-                    }
-                )
-                .frame(width: cardWidth)
-                .offset(x: placement.cardOrigin.x, y: placement.cardOrigin.y)
-            }
-            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
-            .animation(
-                reduceMotion ? .easeInOut(duration: 0.16) : .spring(duration: 0.36, bounce: 0.0),
-                value: currentIndex
-            )
-        }
-    }
-}
-
-public struct MobileOnboardingTutorialFloatingCard: View {
-    @Bindable var store: MobileWorkspaceStore
-    public var pointerEdge: CurioTutorialPointerEdge = .top
-
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-
-    public init(store: MobileWorkspaceStore, pointerEdge: CurioTutorialPointerEdge = .top) {
-        self.store = store
-        self.pointerEdge = pointerEdge
-    }
-
-    public var body: some View {
-        let steps = CurioTutorialStep.allSteps
-        let idx = min(max(0, store.onboardingTutorialStepIndex), steps.count - 1)
-        CurioOnboardingStepCalloutCardView(
-            coordinator: store.tourCoordinator,
-            step: steps[idx],
-            formFactor: horizontalSizeClass == .regular ? .padRegular : .phoneCompact,
-            pointerEdge: pointerEdge,
-            liveActionOverride: store.liveWorkspaceTutorialPromptOverride,
-            checklistItems: store.tutorialStep2ChecklistPills,
-            onPrevious: { store.setOnboardingTutorialStep(idx - 1) },
-            onNextOrDone: {
-                if idx >= steps.count - 1 {
-                    store.finishOnboardingTutorial()
-                } else {
-                    store.setOnboardingTutorialStep(idx + 1)
-                }
-            },
-            onBypassHandsOn: {
-                store.tourCoordinator.bypassCurrentHandsOnStep()
-            },
-            onSkip: { store.finishOnboardingTutorial() }
-        )
-    }
-}
-
 // MARK: - iOS / iPadOS Settings -> Minimalist `Help` Page
 
 struct MobileHelpSettingsPage: View {
     @Bindable var store: MobileWorkspaceStore
     var onOpenQuickGuide: (() -> Void)? = nil
 
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var expandedFAQIDs: Set<String> = []
+    @State private var showQuickGuidePage: Bool = false
 
     var body: some View {
         List {
             Section {
-                Button {
-                    DispatchQueue.main.async {
+                helpActionRow(title: "Open Getting Started Guide", trailingSymbol: "chevron.forward") {
+                    dismiss()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
+                        store.openGettingStartedGuide()
+                    }
+                }
+
+                helpActionRow(title: "Show Welcome Screen…", trailingSymbol: "chevron.forward") {
+                    dismiss()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
                         store.replayOnboardingFromHelp()
                     }
-                } label: {
-                    HStack {
-                        Text("Run Tutorial")
-                            .foregroundStyle(.primary)
-                        Spacer()
-                        CurioAppleDisclosureChevron()
+                }
+
+                helpActionRow(title: "Restore Getting Started Guides", trailingSymbol: "chevron.forward") {
+                    dismiss()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
+                        store.restorePreSavedTutorialGuidesAndPins()
                     }
                 }
-                .buttonStyle(CurioMobileInteractiveRowButtonStyle())
 
-                if let onOpenQuickGuide {
-                    Button {
+                helpActionRow(title: "Reset Contextual Tips", trailingSymbol: "arrow.counterclockwise") {
+                    store.resetContextualTipsFromSettings()
+                }
+
+                helpActionRow(title: "Quick Guide", trailingSymbol: "chevron.forward") {
+                    if let onOpenQuickGuide {
                         onOpenQuickGuide()
-                    } label: {
-                        HStack {
-                            Text("Quick Guide")
-                                .foregroundStyle(.primary)
-                            Spacer()
-                            CurioAppleDisclosureChevron()
-                        }
-                    }
-                    .buttonStyle(CurioMobileInteractiveRowButtonStyle())
-                } else {
-                    NavigationLink("Quick Guide") {
-                        QuickGuideSettingsPage()
+                    } else {
+                        showQuickGuidePage = true
                     }
                 }
 
-                Button {
+                helpActionRow(title: "Learn", trailingSymbol: "arrow.up.right") {
                     CurioMobileHelpActions.openExternalURL(CurioHelpResources.learnURL)
-                } label: {
-                    HStack {
-                        Text("Learn")
-                            .foregroundStyle(.primary)
-                        Spacer()
-                        Image(systemName: "arrow.up.right")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.tertiary)
-                    }
                 }
-                .buttonStyle(CurioMobileInteractiveRowButtonStyle())
 
-                Button {
+                helpActionRow(title: "Documentation", trailingSymbol: "arrow.up.right") {
                     CurioMobileHelpActions.openExternalURL(CurioHelpResources.documentationURL)
-                } label: {
-                    HStack {
-                        Text("Documentation")
-                            .foregroundStyle(.primary)
-                        Spacer()
-                        Image(systemName: "arrow.up.right")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.tertiary)
-                    }
                 }
-                .buttonStyle(CurioMobileInteractiveRowButtonStyle())
 
-                Button {
+                helpActionRow(
+                    title: "Contact",
+                    subtitle: CurioHelpResources.supportEmail,
+                    trailingSymbol: "arrow.up.right"
+                ) {
                     CurioMobileHelpActions.openSupportEmail(store: store)
-                } label: {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Contact")
-                                .foregroundStyle(.primary)
-                            Text(CurioHelpResources.supportEmail)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Image(systemName: "arrow.up.right")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.tertiary)
-                    }
                 }
-                .buttonStyle(CurioMobileInteractiveRowButtonStyle())
                 .contextMenu {
                     Button {
                         CurioMobileHelpActions.copySupportEmail(store: store)
@@ -987,26 +1013,39 @@ struct MobileHelpSettingsPage: View {
 
             Section {
                 ForEach(CurioHelpFAQItem.allItems) { item in
-                    DisclosureGroup(
-                        isExpanded: Binding(
-                            get: { expandedFAQIDs.contains(item.id) },
-                            set: { expanded in
-                                if expanded {
-                                    expandedFAQIDs.insert(item.id)
-                                } else {
+                    let isExpanded = expandedFAQIDs.contains(item.id)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Button {
+                            withAnimation(reduceMotion ? .easeOut(duration: 0.14) : .snappy(duration: 0.20, extraBounce: 0)) {
+                                if isExpanded {
                                     expandedFAQIDs.remove(item.id)
+                                } else {
+                                    expandedFAQIDs.insert(item.id)
                                 }
                             }
-                        )
-                    ) {
-                        Text(item.answer)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .padding(.vertical, 2)
-                    } label: {
-                        Text(item.question)
-                            .font(.subheadline)
-                            .foregroundStyle(.primary)
+                        } label: {
+                            HStack(spacing: 12) {
+                                Text(item.question)
+                                    .font(.body)
+                                    .foregroundStyle(.primary)
+                                    .multilineTextAlignment(.leading)
+                                Spacer(minLength: 8)
+                                CurioAppleTrailingAccessoryIcon(
+                                    systemName: "chevron.forward",
+                                    rotationDegrees: isExpanded ? 90 : 0
+                                )
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(CurioMobileInteractiveRowButtonStyle())
+
+                        if isExpanded {
+                            Text(item.answer)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.bottom, 2)
+                        }
                     }
                 }
             } header: {
@@ -1018,5 +1057,108 @@ struct MobileHelpSettingsPage: View {
         .curioMobileListEdgeBlur()
         .navigationTitle("Help")
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(isPresented: $showQuickGuidePage) {
+            QuickGuideSettingsPage()
+        }
+    }
+
+    private func helpActionRow(
+        title: String,
+        subtitle: String? = nil,
+        trailingSymbol: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.body)
+                        .foregroundStyle(.primary)
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 8)
+                CurioAppleTrailingAccessoryIcon(systemName: trailingSymbol)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(CurioMobileInteractiveRowButtonStyle())
+    }
+}
+
+// MARK: - Document Detail Mentioned-in-Notes Section (`CurioiOS`)
+
+public struct MobileDocumentLinkedNotesSection: View {
+    @Bindable var store: MobileWorkspaceStore
+    public let document: DocumentRecord
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    public init(store: MobileWorkspaceStore, document: DocumentRecord) {
+        self.store = store
+        self.document = document
+    }
+
+    public var body: some View {
+        let linkedNotes = store.coreStore.notesMentioningDocument(document.id)
+
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label(
+                    linkedNotes.isEmpty ? "Notes" : "Mentioned in Notes (\(linkedNotes.count))",
+                    systemImage: "note.text"
+                )
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+                Spacer()
+
+                Button {
+                    store.createAndOpenLinkedNote(for: document, isSplitView: horizontalSizeClass == .regular)
+                } label: {
+                    Label("New Linked Note", systemImage: "plus")
+                        .font(.caption.weight(.semibold))
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .controlSize(.small)
+                .curioTutorialTarget(
+                    store.isTutorialStepActive(.addLinkedNote),
+                    step: .addLinkedNote,
+                    id: "mobileNewLinkedNoteButton",
+                    shape: .capsule,
+                    priority: 45,
+                    insetPadding: 3
+                )
+            }
+
+            ForEach(linkedNotes) { note in
+                let payload = store.coreStore.readNotePayload(for: note)
+                let snippet = CurioNoteMarkdownEngine.cleanPreviewSnippet(from: payload.bodyMarkdown, maxLength: 80)
+                Button {
+                    store.selectedCollectionID = note.collectionID
+                    store.selectedDocumentID = note.id
+                    if horizontalSizeClass != .regular {
+                        store.collectionsNavPath.append(.document(note.id))
+                    }
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "note.text").foregroundStyle(Color(hex: "#FF9500"))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(payload.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
+                            if !snippet.isEmpty {
+                                Text(snippet).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                        }
+                        Spacer()
+                        CurioAppleDisclosureChevron()
+                    }
+                    .padding(.vertical, 4)
+                }
+                .buttonStyle(.plain)
+            }
+        }
     }
 }

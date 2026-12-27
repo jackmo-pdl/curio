@@ -4,6 +4,7 @@ import CryptoKit
 import CurioCore
 import PhotosUI
 import SwiftUI
+import TipKit
 import UIKit
 
 public enum MobileWorkspaceInlineMode: String, CaseIterable, Sendable, Identifiable {
@@ -791,12 +792,14 @@ struct MobileCollectionChartsSheet: View {
 
     var body: some View {
         NavigationStack {
-            MobileInlineChartsView(
-                store: store,
-                collection: collection,
-                docs: docs,
-                fields: fields
-            )
+            VStack(spacing: 0) {
+                MobileInlineChartsView(
+                    store: store,
+                    collection: collection,
+                    docs: docs,
+                    fields: fields
+                )
+            }
             .navigationTitle("\(collection.name) — Charts")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -830,7 +833,7 @@ struct MobileCollectionChartsSheet: View {
             store: store,
             step: .viewCharts,
             title: "Live Collection Charts",
-            instruction: "Tap the glowing ✕ button in the top-right when ready."
+            instruction: "Tap ✕ in the top-right when ready."
         )
     }
 }
@@ -1308,7 +1311,7 @@ struct MobileInlineChartsView: View {
                                 if let selCat = effectiveHeaderCategory,
                                    let selItem = points.first(where: { $0.label == selCat }) {
                                     HStack(spacing: 6) {
-                                        Text("\(selItem.label) · \(selItem.formatted)")
+                                        Text("\(selItem.label): \(selItem.formatted)")
                                             .font(.subheadline.weight(.medium))
                                             .foregroundStyle(.primary)
                                             .lineLimit(1)
@@ -1789,7 +1792,7 @@ struct MobileInlineChartsView: View {
         .map { item in
             let next = (seen[item.label] ?? 0) + 1
             seen[item.label] = next
-            let unique = next == 1 ? item.label : "\(item.label) · \(next)"
+            let unique = next == 1 ? item.label : "\(item.label) (\(next))"
             return MobilePointRow(label: unique, value: item.value, formatted: item.formatted, representativeDocID: item.representativeDocID)
         }
 

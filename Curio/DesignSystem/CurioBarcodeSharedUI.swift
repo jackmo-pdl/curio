@@ -371,7 +371,6 @@ public struct CurioBarcodePreviewCard: View {
             HStack(spacing: 6) {
                 Image(systemName: symbol)
                     .font(.subheadline.weight(.medium))
-                    .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace.downUp))
                 Text(title)
                     .font(.subheadline.weight(.medium))
             }
@@ -460,11 +459,19 @@ public struct CurioNoteEmbeddedBarcodeCard: View {
             if displayMode != .imageOnly {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(CurioBarcodeFriendlyCopy.friendlyTitle(for: diag.resolvedSymbology))
+                        #if os(macOS)
                         .font(.system(size: 11.5, weight: .medium))
+                        #else
+                        .font(.caption.weight(.medium))
+                        #endif
                         .foregroundStyle(.secondary)
 
                     Text(diag.normalizedPayload.isEmpty ? payload : diag.normalizedPayload)
+                        #if os(macOS)
                         .font(.system(size: 13, weight: .regular, design: .monospaced))
+                        #else
+                        .font(.system(.footnote, design: .monospaced))
+                        #endif
                         .foregroundStyle(.primary)
                         .textSelection(.enabled)
                 }
@@ -572,7 +579,6 @@ public struct CurioDocumentBarcodeFieldCard: View {
 
     public var body: some View {
         let diag = diagnosis
-        let parsed = BarcodePayloadParser.parse(payload, symbology: diag.resolvedSymbology)
         let codeString = diag.normalizedPayload.isEmpty ? payload : diag.normalizedPayload
 
         HStack(spacing: 10) {
@@ -582,18 +588,38 @@ public struct CurioDocumentBarcodeFieldCard: View {
                    symbology: diag.resolvedSymbology,
                    targetPixelWidth: 880
                ) {
-                Image(decorative: cgImg, scale: 1.0)
-                    .interpolation(.none)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(maxHeight: imageMaxHeight)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .frame(maxWidth: .infinity)
-                    .background(
-                        RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .fill(Color.white)
-                    )
+                if let onOpenInStudio {
+                    Button(action: onOpenInStudio) {
+                        Image(decorative: cgImg, scale: 1.0)
+                            .interpolation(.none)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(maxHeight: imageMaxHeight)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
+                            .frame(maxWidth: .infinity)
+                            .background(
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                    .fill(Color.white)
+                            )
+                            .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Open in Barcode Studio")
+                } else {
+                    Image(decorative: cgImg, scale: 1.0)
+                        .interpolation(.none)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxHeight: imageMaxHeight)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .frame(maxWidth: .infinity)
+                        .background(
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .fill(Color.white)
+                        )
+                }
             } else {
                 HStack(spacing: 6) {
                     Image(systemName: "barcode")
@@ -609,7 +635,11 @@ public struct CurioDocumentBarcodeFieldCard: View {
                 showDataDetails = true
             } label: {
                 Image(systemName: "info.circle")
+                    #if os(macOS)
                     .font(.system(size: 21.5, weight: .medium))
+                    #else
+                    .font(.title3.weight(.medium))
+                    #endif
                     .foregroundStyle(.secondary)
                     .frame(width: 38, height: 38)
                     .background(
@@ -624,7 +654,11 @@ public struct CurioDocumentBarcodeFieldCard: View {
                 VStack(alignment: .leading, spacing: 13) {
                     HStack(spacing: 10) {
                         Text(CurioBarcodeFriendlyCopy.friendlyTitle(for: diag.resolvedSymbology))
+                            #if os(macOS)
                             .font(.system(size: 15.5, weight: .semibold))
+                            #else
+                            .font(.callout.weight(.semibold))
+                            #endif
                             .foregroundStyle(.primary)
 
                         Spacer()
@@ -632,18 +666,18 @@ public struct CurioDocumentBarcodeFieldCard: View {
                         Button {
                             CurioBarcodeClipboardHelper.copyText(codeString)
                             CurioSymbolMicroMotion.fireLightImpact()
-                            withAnimation(CurioSymbolMicroMotion.quickSpring) {
-                                didCopyData = true
-                            }
+                            didCopyData = true
                             Task { @MainActor in
                                 try? await Task.sleep(nanoseconds: 1_200_000_000)
-                                withAnimation(.easeOut(duration: 0.2)) {
-                                    didCopyData = false
-                                }
+                                didCopyData = false
                             }
                         } label: {
                             Image(systemName: didCopyData ? "checkmark" : "doc.on.doc")
+                                #if os(macOS)
                                 .font(.system(size: 18, weight: .semibold))
+                                #else
+                                .font(.headline.weight(.semibold))
+                                #endif
                                 .foregroundStyle(didCopyData ? CurioSymbolMicroMotion.confirmGreen : .primary)
                                 .frame(width: 36, height: 36)
                                 .background(
@@ -651,16 +685,20 @@ public struct CurioDocumentBarcodeFieldCard: View {
                                         .fill(Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.07))
                                 )
                                 .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                                .curioCopyCheckmarkTransition()
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(didCopyData ? "Copied" : "Copy Barcode Data")
                     }
 
                     Text(codeString)
+                        #if os(macOS)
                         .font(.system(size: 13.5, design: .monospaced))
+                        #else
+                        .font(.system(.footnote, design: .monospaced))
+                        #endif
                         .foregroundStyle(.primary)
                         .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
                         .padding(11)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(
@@ -668,30 +706,17 @@ public struct CurioDocumentBarcodeFieldCard: View {
                                 .fill(Color.primary.opacity(0.06))
                         )
 
-                    if parsed.isStructured && !parsed.allFields.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
-                            ForEach(parsed.allFields.prefix(6)) { item in
-                                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                    Text(item.label)
-                                        .font(.footnote)
-                                        .foregroundStyle(.secondary)
-                                    Spacer(minLength: 8)
-                                    Text(item.isSensitive ? "••••••••" : item.value)
-                                        .font(.footnote.weight(.medium))
-                                        .foregroundStyle(.primary)
-                                        .lineLimit(1)
-                                }
-                            }
-                        }
-                    }
-
                     if let onOpenInStudio {
                         Button {
                             showDataDetails = false
                             onOpenInStudio()
                         } label: {
                             Text("Open in Barcode Studio")
+                                #if os(macOS)
                                 .font(.system(size: 15.5, weight: .semibold))
+                                #else
+                                .font(.callout.weight(.semibold))
+                                #endif
                                 .foregroundStyle(.white)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 42)
@@ -739,12 +764,52 @@ public struct CurioDocumentBarcodeFieldCard: View {
 // MARK: - 4. Cross-Platform Clipboard Helper
 
 public enum CurioBarcodeClipboardHelper {
-    public static func copyText(_ text: String) {
+    public static func containsSensitiveBarcodeCredentials(_ text: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lower = trimmed.lowercased()
+        let upper = trimmed.uppercased()
+        return lower.hasPrefix("otpauth://")
+            || lower.hasPrefix("curio-pair://")
+            || (upper.hasPrefix("WIFI:") && upper.contains(";P:"))
+            || upper.hasPrefix("MT:")
+    }
+
+    public static func copyText(_ text: String, forceSensitive: Bool = false) {
+        let isSensitive = forceSensitive || containsSensitiveBarcodeCredentials(text)
         #if canImport(AppKit)
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
+        let pb = NSPasteboard.general
+        if isSensitive {
+            let concealed = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
+            let transient = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
+            let autoGen = NSPasteboard.PasteboardType("org.nspasteboard.AutoGeneratedType")
+            _ = pb.prepareForNewContents(with: .currentHostOnly)
+            pb.declareTypes([.string, concealed, transient, autoGen], owner: nil)
+            pb.setString(text, forType: .string)
+            pb.setData(Data(), forType: concealed)
+            pb.setData(Data(), forType: transient)
+            pb.setData(Data(), forType: autoGen)
+            let snap = pb.changeCount
+            DispatchQueue.main.asyncAfter(deadline: .now() + 45) {
+                if NSPasteboard.general.changeCount == snap {
+                    NSPasteboard.general.clearContents()
+                }
+            }
+        } else {
+            pb.clearContents()
+            pb.setString(text, forType: .string)
+        }
         #elseif canImport(UIKit)
-        UIPasteboard.general.string = text
+        if isSensitive {
+            UIPasteboard.general.setItems(
+                [[UIPasteboard.typeAutomatic: text]],
+                options: [
+                    .localOnly: true,
+                    .expirationDate: Date().addingTimeInterval(45)
+                ]
+            )
+        } else {
+            UIPasteboard.general.string = text
+        }
         #endif
     }
 

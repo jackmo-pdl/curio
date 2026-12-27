@@ -63,6 +63,7 @@ final class WebClipShareViewModel {
     var existingNotes: [ShareTargetExistingNoteDescriptor] = []
     var selectedExistingNoteID: UUID?
     var existingNoteSearchQuery: String = ""
+    var webClipsAtFreeTierCap: Bool = false
 
     private let spoolQueue: WebClipSpoolQueue
     private var loadTask: Task<Void, Never>?
@@ -84,6 +85,7 @@ final class WebClipShareViewModel {
 
     private func reloadNoteTargetsFromCatalog() {
         let catalog = spoolQueue.loadShareTargetCatalog()
+        self.webClipsAtFreeTierCap = catalog?.isWebClipsAtFreeTierCap ?? false
         let containers = catalog?.noteContainers ?? []
         self.noteContainers = containers.isEmpty ? [Self.fallbackQuickNotesDescriptor] : containers
         if !self.noteContainers.contains(where: { $0.id == selectedNoteContainerID }) {
@@ -273,10 +275,20 @@ final class WebClipShareViewModel {
 
             // Remote OpenGraph / preview enrichment runs strictly for genuine web URLs when Offline Mode is OFF
             if hasWebsiteURL && !self.spoolQueue.isOfflineModeEnabledInSharedContainer() {
-                let sharedDefaults = UserDefaults(suiteName: WebClipSpoolQueue.appGroupIdentifier) ?? .standard
-                let onlinePolicy = CurioPrivacyPolicy(defaults: sharedDefaults)
+                // SEC-24: Use an isolated ephemeral suite rather than mutating shared App Group UserDefaults (`isOfflineModeEnabled`),
+                // and flush any recorded outbound network audit entries inside `defer` even if the user taps Save/Cancel early.
+                let ephemeralSuiteName = "com.curiodb.shareext.ephemeral.\(UUID().uuidString)"
+                let ephemeralDefaults = UserDefaults(suiteName: ephemeralSuiteName) ?? UserDefaults()
+                let onlinePolicy = CurioPrivacyPolicy(defaults: ephemeralDefaults)
                 onlinePolicy.isOfflineModeEnabled = false
                 let spool = self.spoolQueue
+                defer {
+                    let outboundEntries = onlinePolicy.recentOutboundRequests
+                    if !outboundEntries.isEmpty {
+                        spool.recordShareExtensionAuditEntries(outboundEntries)
+                    }
+                    ephemeralDefaults.removePersistentDomain(forName: ephemeralSuiteName)
+                }
 
                 let enrichmentResult = await Self.runBoundedMetadataEnrichment(
                     currentTitle: self.title,
@@ -287,7 +299,6 @@ final class WebClipShareViewModel {
                     policy: onlinePolicy,
                     spoolQueue: spool
                 )
-                spool.recordShareExtensionAuditEntries(onlinePolicy.recentOutboundRequests)
 
                 if !Task.isCancelled && !self.spoolQueue.isOfflineModeEnabledInSharedContainer() {
                     if self.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -702,7 +713,7 @@ final class WebClipShareViewModel {
                         result.fileIconName = "tablecells.fill"
                         if let rows = try? CSVAndJSONCodec.parseCSVRows(raw), let header = rows.first {
                             let rowCount = max(0, rows.count - 1)
-                            result.csvSummary = "\(rowCount) \(rowCount == 1 ? "row" : "rows") · \(header.count) \(header.count == 1 ? "column" : "columns")"
+                            result.csvSummary = "\(rowCount) \(rowCount == 1 ? "row" : "rows"), \(header.count) \(header.count == 1 ? "column" : "columns")"
                         } else {
                             result.csvSummary = filePayload.formattedSizeSummary
                         }
@@ -902,7 +913,7 @@ final class WebClipShareViewModel {
             if fileName.isEmpty {
                 return "Shared file (\(formattedSizeSummary))"
             }
-            return byteCount > 0 ? "\(fileName) · \(formattedSizeSummary)" : fileName
+            return byteCount > 0 ? "\(fileName) (\(formattedSizeSummary))" : fileName
         }
     }
 
@@ -1148,12 +1159,31 @@ final class WebClipShareViewModel {
                         }
                     }
                     #elseif canImport(AppKit)
-                    if let nsImage = item as? NSImage,
-                       let tiff = nsImage.tiffRepresentation,
-                       tiff.count <= maxLoadedShareFileBytes,
-                       let sanitized = WebClipMetadataParser.downsampleAndSanitizeImage(tiff) {
-                        continuation.resume(returning: (sanitized, ""))
-                        return
+                    if let nsImage = item as? NSImage {
+                        // SEC-23: Verify pixel dimensions across all NSImageRep backing representations BEFORE calling
+                        // `nsImage.tiffRepresentation` so decompression-bomb images cannot expand into a 576 MB RGBA buffer.
+                        let reps = nsImage.representations
+                        let maxRepW = reps.map(\.pixelsWide).max() ?? Int(ceil(nsImage.size.width))
+                        let maxRepH = reps.map(\.pixelsHigh).max() ?? Int(ceil(nsImage.size.height))
+                        let repsWithinBounds = reps.allSatisfy { rep in
+                            let w = rep.pixelsWide > 0 ? rep.pixelsWide : Int(ceil(rep.size.width))
+                            let h = rep.pixelsHigh > 0 ? rep.pixelsHigh : Int(ceil(rep.size.height))
+                            return w > 0 && h > 0
+                                && w <= MediaVault.maxDimensionPixels
+                                && h <= MediaVault.maxDimensionPixels
+                                && Int64(w) * Int64(h) <= MediaVault.maxSingleFramePixels
+                        }
+                        if maxRepW > 0, maxRepH > 0,
+                           maxRepW <= MediaVault.maxDimensionPixels,
+                           maxRepH <= MediaVault.maxDimensionPixels,
+                           Int64(maxRepW) * Int64(maxRepH) <= MediaVault.maxSingleFramePixels,
+                           repsWithinBounds,
+                           let tiff = nsImage.tiffRepresentation,
+                           tiff.count <= maxLoadedShareFileBytes,
+                           let sanitized = WebClipMetadataParser.downsampleAndSanitizeImage(tiff) {
+                            continuation.resume(returning: (sanitized, ""))
+                            return
+                        }
                     }
                     #endif
                     continuation.resume(returning: nil)
@@ -1311,8 +1341,11 @@ struct WebClipShareSheetView: View {
             } else if model.noteContainers.count > 1 {
                 Picker("Notebook", selection: $model.selectedNoteContainerID) {
                     ForEach(model.noteContainers) { container in
-                        Label(container.name, systemImage: container.iconName)
-                            .tag(container.id)
+                        Label(
+                            container.isAtFreeTierCap ? "\(container.name) (100/100 Free Limit)" : container.name,
+                            systemImage: container.iconName
+                        )
+                        .tag(container.id)
                     }
                 }
             } else {
@@ -1320,8 +1353,12 @@ struct WebClipShareSheetView: View {
                     Text("Notebook")
                         .foregroundStyle(.primary)
                     Spacer()
-                    Text(model.selectedNoteContainer.name)
-                        .foregroundStyle(.secondary)
+                    Text(
+                        model.selectedNoteContainer.isAtFreeTierCap
+                            ? "\(model.selectedNoteContainer.name) (100/100)"
+                            : model.selectedNoteContainer.name
+                    )
+                    .foregroundStyle(model.selectedNoteContainer.isAtFreeTierCap ? .orange : .secondary)
                 }
             }
         }
@@ -1532,13 +1569,14 @@ struct WebClipShareSheetView: View {
                             .font(.system(size: 13))
                             .foregroundStyle(.secondary)
                         Spacer()
-                        Picker("", selection: $model.noteSaveAction) {
+                        Picker("Save To", selection: $model.noteSaveAction) {
                             ForEach(ShareNoteSaveAction.allCases) { action in
                                 Text(action.rawValue).tag(action)
                             }
                         }
                         .pickerStyle(.segmented)
                         .labelsHidden()
+                        .accessibilityLabel("Save To")
                         .frame(width: 210)
                     }
                     .padding(.horizontal, 12)
@@ -1582,12 +1620,13 @@ struct WebClipShareSheetView: View {
                                             Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                                                 .font(.system(size: 13, weight: .medium))
                                                 .foregroundStyle(isSelected ? Color.accentColor : Color.secondary.opacity(0.45))
+                                                .accessibilityHidden(true)
                                             VStack(alignment: .leading, spacing: 1) {
                                                 Text(item.title)
                                                     .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
                                                     .foregroundStyle(.primary)
                                                     .lineLimit(1)
-                                                Text(item.previewSnippet.isEmpty ? item.containerName : "\(item.containerName) · \(item.previewSnippet)")
+                                                Text(item.previewSnippet.isEmpty ? item.containerName : "\(item.containerName) — \(item.previewSnippet)")
                                                     .font(.system(size: 11.5))
                                                     .foregroundStyle(.secondary)
                                                     .lineLimit(1)
@@ -1599,6 +1638,7 @@ struct WebClipShareSheetView: View {
                                         .contentShape(Rectangle())
                                     }
                                     .buttonStyle(.plain)
+                                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                                 }
                             }
                         }
@@ -1611,17 +1651,27 @@ struct WebClipShareSheetView: View {
                             .foregroundStyle(.secondary)
                         Spacer()
                         if model.noteContainers.count > 1 {
-                            Picker("", selection: $model.selectedNoteContainerID) {
+                            Picker("Notebook", selection: $model.selectedNoteContainerID) {
                                 ForEach(model.noteContainers) { container in
-                                    Text(container.name).tag(container.id)
+                                    Text(
+                                        container.isAtFreeTierCap
+                                            ? "\(container.name) (100/100 Free Limit)"
+                                            : container.name
+                                    )
+                                    .tag(container.id)
                                 }
                             }
                             .labelsHidden()
-                            .frame(maxWidth: 210)
+                            .accessibilityLabel("Notebook")
+                            .frame(maxWidth: 230)
                         } else {
-                            Text(model.selectedNoteContainer.name)
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(.primary)
+                            Text(
+                                model.selectedNoteContainer.isAtFreeTierCap
+                                    ? "\(model.selectedNoteContainer.name) (100/100)"
+                                    : model.selectedNoteContainer.name
+                            )
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(model.selectedNoteContainer.isAtFreeTierCap ? .orange : .primary)
                         }
                     }
                     .padding(.horizontal, 12)
@@ -1739,6 +1789,9 @@ struct WebClipShareSheetView: View {
         if model.noteSaveAction == .existingNote, let target = model.selectedExistingNote {
             return "Appends to “\(target.title)” in \(target.containerName)."
         }
+        if model.selectedNoteContainer.isAtFreeTierCap {
+            return "“\(model.selectedNoteContainer.name)” is at the 100-item Free limit — queued item will pause in Curio until Pro is unlocked or space is freed."
+        }
         return "Saves to “\(model.selectedNoteContainer.name)”. The first line becomes the title."
     }
 
@@ -1747,6 +1800,9 @@ struct WebClipShareSheetView: View {
         case .note:
             return noteFooterDescription
         case .webClip:
+            if model.webClipsAtFreeTierCap {
+                return "Web Clips is at the 100-item Free limit — queued clip will pause in Curio until Pro is unlocked or space is freed."
+            }
             return "Saves directly to Web Clips in Curio."
         case .spreadsheetImport:
             return "Imports all rows into a new Curio collection (first 3 fields shown in list)."
@@ -1928,7 +1984,7 @@ private struct iOSExistingNotePickerView: View {
                                 .font(.body.weight(isSelected ? .semibold : .regular))
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
-                            Text(item.previewSnippet.isEmpty ? item.containerName : "\(item.containerName) · \(item.previewSnippet)")
+                            Text(item.previewSnippet.isEmpty ? item.containerName : "\(item.containerName) — \(item.previewSnippet)")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
@@ -1938,11 +1994,13 @@ private struct iOSExistingNotePickerView: View {
                             Image(systemName: "checkmark")
                                 .font(.body.weight(.semibold))
                                 .foregroundStyle(Color.accentColor)
+                                .accessibilityHidden(true)
                         }
                     }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
         .searchable(text: $model.existingNoteSearchQuery, prompt: "Search notes…")

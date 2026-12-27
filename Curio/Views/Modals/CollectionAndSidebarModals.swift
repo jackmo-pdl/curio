@@ -4,6 +4,7 @@ import CoreImage.CIFilterBuiltins
 import CryptoKit
 import CurioCore
 import SwiftUI
+import TipKit
 import UniformTypeIdentifiers
 
 // MARK: - 1. `New collection` / `Edit collection` Sheet (`media_...9b09bdaf.jpg`)
@@ -13,6 +14,7 @@ public struct NewCollectionSheet: View {
     public var editingCollection: CollectionSchema?
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
     @State private var step: Step
     @State private var selectedBlueprint: CollectionTemplateBlueprint?
     @State private var name: String
@@ -47,7 +49,7 @@ public struct NewCollectionSheet: View {
             _step = State(initialValue: .form)
             _selectedBlueprint = State(initialValue: nil)
             _name = State(initialValue: col.name)
-            _iconName = State(initialValue: col.iconName)
+            _iconName = State(initialValue: CurioCollectionIcons.outlineName(for: col.iconName))
             _showsIcon = State(initialValue: col.showsIcon)
             _accentHex = State(initialValue: col.accentHex)
             _parentID = State(initialValue: col.parentID)
@@ -98,12 +100,12 @@ public struct NewCollectionSheet: View {
                 collectionFormStep
             }
         }
-        .frame(width: 472, height: step == .templateGrid ? 570 : 550)
+        .curioFlexibleSheetFrame(idealWidth: 472, idealHeight: step == .templateGrid ? 570 : 550)
         .curioMacTutorialModalGuide(
             store: store,
             step: .makeCollection,
             title: "Create Sneaker Collection",
-            instruction: "Click the glowing ✓ check button in the top-right."
+            instruction: "Click ✓ Save in the top-right."
         )
     }
 
@@ -189,21 +191,21 @@ public struct NewCollectionSheet: View {
                                     step = .form
                                 }
                             } label: {
-                                VStack(alignment: .leading, spacing: 7) {
+                                VStack(alignment: .leading, spacing: 8) {
                                     Image(systemName: tpl.iconName)
                                         .font(.system(size: 19, weight: .medium))
-                                        .foregroundStyle(Color(hex: tpl.accentHex))
+                                        .foregroundStyle(Color.curioAccessibleForeground(hex: tpl.accentHex, colorScheme: colorScheme))
                                     Text(tpl.name)
-                                        .font(.system(size: 13.5, weight: .semibold))
+                                        .font(CurioTypography.rowTitleSelected)
                                         .foregroundStyle(.primary)
                                     Text(tpl.subtitle)
-                                        .font(.system(size: 11.5))
+                                        .font(CurioTypography.secondaryMeta)
                                         .foregroundStyle(.secondary)
                                         .lineLimit(2)
                                         .multilineTextAlignment(.leading)
                                 }
                                 .frame(maxWidth: .infinity, minHeight: 88, alignment: .topLeading)
-                                .padding(13)
+                                .padding(CurioSpacing.sm)
                                 .curioGroupedCard(cornerRadius: 12)
                             }
                             .buttonStyle(.plain)
@@ -229,10 +231,10 @@ public struct NewCollectionSheet: View {
                     Spacer()
                 }
                 Text("New collection")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(CurioTypography.sheetTitle)
             }
-            .padding(.horizontal, 20)
-            .frame(height: 54)
+            .padding(.horizontal, CurioSpacing.lg)
+            .frame(height: CurioSpacing.sheetHeaderHeight)
         }
     }
 
@@ -312,7 +314,7 @@ public struct NewCollectionSheet: View {
                                 if showsIcon {
                                     Image(systemName: iconName)
                                         .font(.system(size: 17, weight: .medium))
-                                        .foregroundStyle(Color(hex: accentHex))
+                                        .foregroundStyle(Color.curioAccessibleForeground(hex: accentHex, colorScheme: colorScheme))
                                         .frame(width: 28, height: 24, alignment: .trailing)
                                 } else {
                                     Text("None")
@@ -362,7 +364,7 @@ public struct NewCollectionSheet: View {
                     // Location (`Root >` or Parent Sub-collection)
                     CurioFormCard {
                         CurioFormControlRow("Location") {
-                            Picker("", selection: $parentID) {
+                            Picker("Location", selection: $parentID) {
                                 Text("Root").tag(UUID?.none)
                                 ForEach(store.userCollections.filter { cand in
                                     guard cand.id != editingCollection?.id else { return false }
@@ -387,7 +389,7 @@ public struct NewCollectionSheet: View {
                         CurioFormToggleRow("Keep on this device only", isOn: $localOnly)
                         CurioFormDivider()
                         CurioFormControlRow("Shortcuts Access") {
-                            Picker("", selection: $shortcutsPolicy) {
+                            Picker("Shortcuts Access", selection: $shortcutsPolicy) {
                                 Text("Allowed").tag(CollectionShortcutsPolicy.allowed)
                                 Text("Require Touch ID").tag(CollectionShortcutsPolicy.requireBiometrics)
                                 Text("Hidden from Shortcuts").tag(CollectionShortcutsPolicy.disabled)
@@ -431,7 +433,7 @@ public struct NewCollectionSheet: View {
                         if autoFillEnabled {
                             CurioFormDivider()
                             CurioFormControlRow("Catalog Source") {
-                                Picker("", selection: $catalogCategory) {
+                                Picker("Catalog Source", selection: $catalogCategory) {
                                     ForEach(CatalogCategory.allCases) { cat in
                                         Label(cat.displayName, systemImage: cat.symbolName).tag(cat)
                                     }
@@ -472,7 +474,7 @@ public struct NewCollectionSheet: View {
 
                                 CurioFormDivider()
                                 CurioFormControlRow("Card Preview") {
-                                    Picker("", selection: $cardPreviewMode) {
+                                    Picker("Card Preview", selection: $cardPreviewMode) {
                                         ForEach(allowedPreviewModes) { previewMode in
                                             Text(previewMode.displayName).tag(previewMode)
                                         }
@@ -488,7 +490,7 @@ public struct NewCollectionSheet: View {
                                     if !imgFields.isEmpty {
                                         CurioFormDivider()
                                         CurioFormControlRow("Image Field") {
-                                            Picker("", selection: $cardPreviewFieldID) {
+                                            Picker("Image Field", selection: $cardPreviewFieldID) {
                                                 Text("Automatic").tag(UUID?.none)
                                                 ForEach(imgFields) { imgF in
                                                     Text(imgF.name).tag(UUID?.some(imgF.id))
@@ -503,7 +505,7 @@ public struct NewCollectionSheet: View {
                                           addressFields.count > 1 {
                                     CurioFormDivider()
                                     CurioFormControlRow("Map Field") {
-                                        Picker("", selection: $cardPreviewFieldID) {
+                                        Picker("Map Field", selection: $cardPreviewFieldID) {
                                             Text("Automatic").tag(UUID?.none)
                                             ForEach(addressFields) { addrF in
                                                 Text(addrF.name).tag(UUID?.some(addrF.id))
@@ -611,10 +613,10 @@ public struct NewCollectionSheet: View {
                 }
 
                 Text(isEditing ? "Edit collection" : "New collection")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(CurioTypography.sheetTitle)
             }
-            .padding(.horizontal, 20)
-            .frame(height: 54)
+            .padding(.horizontal, CurioSpacing.lg)
+            .frame(height: CurioSpacing.sheetHeaderHeight)
         }
     }
 
@@ -855,27 +857,31 @@ public struct SidebarCustomizeSheet: View {
                                     } label: {
                                         Image(systemName: "chevron.up")
                                             .font(.system(size: 11, weight: .semibold))
-                                            .frame(width: 22, height: 22)
+                                            .frame(width: 24, height: 24)
+                                            .contentShape(Rectangle())
                                     }
                                     .buttonStyle(.plain)
                                     .disabled(idx == 0)
                                     .opacity(idx == 0 ? 0.3 : 0.85)
                                     .help("Move Section Up")
+                                    .accessibilityLabel("Move \(pref.kind.displayName) Up")
 
                                     Button {
                                         store.moveSidebarSection(pref.kind, delta: 1)
                                     } label: {
                                         Image(systemName: "chevron.down")
                                             .font(.system(size: 11, weight: .semibold))
-                                            .frame(width: 22, height: 22)
+                                            .frame(width: 24, height: 24)
+                                            .contentShape(Rectangle())
                                     }
                                     .buttonStyle(.plain)
                                     .disabled(idx == sections.count - 1)
                                     .opacity(idx == sections.count - 1 ? 0.3 : 0.85)
                                     .help("Move Section Down")
+                                    .accessibilityLabel("Move \(pref.kind.displayName) Down")
                                 }
 
-                                Toggle("", isOn: Binding(
+                                Toggle("Show \(pref.kind.displayName)", isOn: Binding(
                                     get: { pref.isVisible },
                                     set: { newVal in
                                         guard newVal || visibleCount > 1 else { return }
@@ -887,6 +893,7 @@ public struct SidebarCustomizeSheet: View {
                                 .labelsHidden()
                                 .toggleStyle(.switch)
                                 .controlSize(.small)
+                                .accessibilityLabel("Show \(pref.kind.displayName)")
                             }
                             .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
                             .padding(.vertical, 9)
@@ -904,7 +911,7 @@ public struct SidebarCustomizeSheet: View {
 
                     CurioFormCard {
                         CurioFormControlRow("Pinned Preview Items") {
-                            Picker("", selection: $store.sidebarSettings.pinnedPreviewLimit) {
+                            Picker("Pinned Preview Items", selection: $store.sidebarSettings.pinnedPreviewLimit) {
                                 Text("Hidden").tag(0)
                                 Text("3 Items").tag(3)
                                 Text("5 Items").tag(5)
@@ -951,12 +958,12 @@ public struct SidebarCustomizeSheet: View {
                     Spacer()
                 }
                 Text("Customize Sidebar")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(CurioTypography.sheetTitle)
             }
-            .padding(.horizontal, 20)
-            .frame(height: 54)
+            .padding(.horizontal, CurioSpacing.lg)
+            .frame(height: CurioSpacing.sheetHeaderHeight)
         }
-        .frame(width: 460, height: 548)
+        .curioFlexibleSheetFrame(idealWidth: 460, idealHeight: 548)
     }
 }
 
@@ -1028,7 +1035,7 @@ public struct FieldsManagerSheet: View {
             }
         }
         .clipped()
-        .frame(width: 452, height: 590)
+        .curioFlexibleSheetFrame(idealWidth: 452, idealHeight: 590)
         .curioMacTutorialModalGuide(
             store: store,
             step: store.isTutorialStepActive(.addBarcodeField) ? .addBarcodeField : .configureFieldsAndSummary,
@@ -1063,20 +1070,20 @@ public struct FieldsManagerSheet: View {
     private var fieldsSheetTutorialInstruction: String {
         if store.isTutorialStepActive(.addBarcodeField) {
             if editingFieldDraft != nil {
-                return "Click the glowing ✓ check button in the top-right."
+                return "Click ✓ Save in the top-right."
             }
-            return "Click the glowing Barcode / QR Code row."
+            return "Click Barcode / QR Code."
         }
         let prog = store.tourCoordinator.schemaProgress
         if editingFieldDraft != nil {
-            return "Click the glowing ✓ check button in the top-right."
+            return "Click ✓ Save in the top-right."
         }
         if !prog.hasConditionDropdown {
-            return "Click the glowing Single-Select row to add Condition."
+            return "Click Single-Select to add Condition."
         } else if !prog.hasPhotoField {
-            return "Click the glowing Image row to add Photo."
+            return "Click Image to add Photo."
         } else {
-            return "Click the glowing Collection Summary Totals card."
+            return "Click Collection Summary Totals."
         }
     }
 
@@ -1220,10 +1227,10 @@ public struct FieldsManagerSheet: View {
                     }
 
                     Text("Fields")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(CurioTypography.sheetTitle)
                 }
-                .padding(.horizontal, 20)
-                .frame(height: 54)
+                .padding(.horizontal, CurioSpacing.lg)
+                .frame(height: CurioSpacing.sheetHeaderHeight)
             }
         }
     }
@@ -1488,16 +1495,16 @@ public struct FieldsManagerSheet: View {
             case .group:
                 let itemKind = field.configuration.groupItemKind ?? .text
                 if field.configuration.groupRepeatMode == .fixedCount {
-                    return "Group · \(itemKind.displayName) × \(field.configuration.groupFixedCount)"
+                    return "Group (\(itemKind.displayName) × \(field.configuration.groupFixedCount))"
                 }
-                return "Group · \(itemKind.displayName)"
+                return "Group (\(itemKind.displayName))"
             case .summary:
                 let fn = field.configuration.rollupFunction ?? .count
                 return "Summary (\(fn.displayName))"
             case .select, .multiSelect:
                 if let listID = field.configuration.sharedPicklistID,
                    let list = store.picklists.first(where: { $0.id == listID }) {
-                    return "\(field.kind.displayName) · \(list.name)"
+                    return "\(field.kind.displayName) (\(list.name))"
                 }
                 return field.kind.displayName
             default:
@@ -1505,10 +1512,10 @@ public struct FieldsManagerSheet: View {
             }
         }()
         if field.isPrimaryTitle {
-            return "\(base) · Title"
+            return "\(base), Title"
         }
         if field.configuration.conditionalVisibility?.isEnabled == true {
-            return "\(base) · Conditional"
+            return "\(base), Conditional"
         }
         return base
     }

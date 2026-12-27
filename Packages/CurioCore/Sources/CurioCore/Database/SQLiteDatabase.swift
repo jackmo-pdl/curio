@@ -58,10 +58,25 @@ public struct FieldHLCStamp: Codable, Hashable, Sendable, Comparable {
     }
 }
 
+/// Encrypted presentation envelope stored inside `documents.cover_media_blob` (`cover_media_tag = 'vault_meta_enc'`)
+/// for locked collections so `card_style`, `card_preview_mode`, `card_preview_field_id`, and `cover_display_size`
+/// remain `NULL` in plaintext SQLite columns at rest (`SEC-20`).
+private struct LockedDocumentPresentationEnvelope: Codable {
+    var coverBanner: MediaReference?
+    var coverDisplaySize: NoteCoverDisplaySize?
+    var cardStyle: GalleryCardStyle?
+    var cardPreviewMode: CollectionCardPreviewMode?
+    var cardPreviewFieldID: UUID?
+}
+
 /// Normalized SQLite3 + FTS5 + Cross-Document Graph persistence engine (`CKSyncEngine` & Signal-Sync ready).
 public final class CurioDatabase: @unchecked Sendable {
+    internal static let queueSpecificKey = DispatchSpecificKey<ObjectIdentifier>()
     internal let queue = DispatchQueue(label: "com.curiodb.sqlite.serial", qos: .userInitiated)
     internal let remoteSyncApplyLock = NSLock()
+    internal let localHLC = HybridLogicalClock()
+    internal var cachedLocalSyncDeviceID: String?
+    internal var transactionDepth: Int = 0
     internal var db: OpaquePointer?
     internal var suppressChangeLog: Bool = false
     public private(set) var isClosed: Bool = false
@@ -71,6 +86,7 @@ public final class CurioDatabase: @unchecked Sendable {
     public init(databaseURL: URL, vaultCipher: VaultRecordCipherProtocol? = nil) throws {
         self.databaseURL = databaseURL
         self.vaultCipher = vaultCipher
+        queue.setSpecific(key: Self.queueSpecificKey, value: ObjectIdentifier(self))
         let parent = databaseURL.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
 
@@ -95,7 +111,7 @@ public final class CurioDatabase: @unchecked Sendable {
     /// on the database serial queue so temporary test directories and rotated stores can be unlinked
     /// immediately with zero `libsqlite3` `vnode unlinked while in use` warnings.
     public func close() {
-        queue.sync {
+        withSerialQueue {
             guard let handle = db else { return }
             _ = sqlite3_wal_checkpoint_v2(handle, nil, SQLITE_CHECKPOINT_TRUNCATE, nil, nil)
             sqlite3_close_v2(handle)
@@ -107,7 +123,7 @@ public final class CurioDatabase: @unchecked Sendable {
     // MARK: - Schema & Migrations
 
     private func configureAndMigrate() throws {
-        try queue.sync {
+        try withSerialQueue {
             try execRaw("PRAGMA busy_timeout = 5000;")
             try execRaw("PRAGMA journal_mode = WAL;")
             try execRaw("PRAGMA synchronous = NORMAL;")
@@ -553,12 +569,12 @@ public final class CurioDatabase: @unchecked Sendable {
 
     /// Verifies live SQLite `PRAGMA secure_delete` state (`true` means deleted rows are overwritten with zeroes).
     public var isSecureDeleteEnabled: Bool {
-        ((try? queue.sync { try querySingleInt("PRAGMA secure_delete;") }) ?? 0) != 0
+        ((try? withSerialQueue { try querySingleInt("PRAGMA secure_delete;") }) ?? 0) != 0
     }
 
     /// Rebuilds the FTS5 index (purging deleted/locked shadow tokens), checkpoints & truncates the WAL journal, and runs `VACUUM`.
     public func compactAndWipeFreeSpace() throws {
-        try queue.sync {
+        try withSerialQueue {
             try execRaw("INSERT INTO documents_fts(documents_fts) VALUES('rebuild');")
             try execRaw("PRAGMA wal_checkpoint(TRUNCATE);")
             try execRaw("VACUUM;")
@@ -568,8 +584,26 @@ public final class CurioDatabase: @unchecked Sendable {
 
     // MARK: - Collections CRUD
 
+    /// Returns `[documentID: collectionID]` directly from SQLite `documents` without decrypting payloads,
+    /// including documents residing inside session-locked protected collections (`SEC-05`).
+    public func fetchDocumentCollectionMap() throws -> [UUID: UUID] {
+        try withSerialQueue {
+            var map: [UUID: UUID] = [:]
+            try queryPrepared("SELECT id, collection_id FROM documents;") { stmt in
+                guard let docStr = colText(stmt, 0),
+                      let colStr = colText(stmt, 1),
+                      let docID = UUID(uuidString: docStr),
+                      let colID = UUID(uuidString: colStr) else {
+                    return
+                }
+                map[docID] = colID
+            }
+            return map
+        }
+    }
+
     public func fetchAllCollections() throws -> [CollectionSchema] {
-        try queue.sync {
+        try withSerialQueue {
             let decoder = JSONDecoder()
             var items: [CollectionSchema] = []
             try queryPrepared(
@@ -662,7 +696,7 @@ public final class CurioDatabase: @unchecked Sendable {
     }
 
     public func upsertCollection(_ collection: CollectionSchema) throws {
-        try queue.sync {
+        try withSerialQueue {
             try inTransaction {
                 try upsertCollectionLocked(collection)
             }
@@ -806,7 +840,7 @@ public final class CurioDatabase: @unchecked Sendable {
         fields: [FieldDefinition],
         isCollectionSessionUnlocked: Bool
     ) throws {
-        try queue.sync {
+        try withSerialQueue {
             let wasLocked = (try fetchCollectionIsLockedFlagLocked(collection.id)) ?? false
             if wasLocked != collection.isLocked {
                 guard let cipher = vaultCipher, cipher.isVaultKeyAvailable else {
@@ -832,7 +866,7 @@ public final class CurioDatabase: @unchecked Sendable {
     }
 
     public func deleteCollection(id: UUID) throws {
-        try queue.sync {
+        try withSerialQueue {
             try inTransaction {
                 try runPrepared("DELETE FROM documents_fts WHERE collection_id = ?;", bindings: [.text(id.uuidString)])
                 try runPrepared("DELETE FROM collections WHERE id = ?;", bindings: [.text(id.uuidString)])
@@ -845,7 +879,7 @@ public final class CurioDatabase: @unchecked Sendable {
     // MARK: - Picklists CRUD
 
     public func fetchAllPicklists() throws -> [PicklistDefinition] {
-        try queue.sync {
+        try withSerialQueue {
             let decoder = JSONDecoder()
             var lists: [PicklistDefinition] = []
             try queryPrepared("SELECT id, name, options_json FROM picklists ORDER BY name ASC;") { stmt in
@@ -861,7 +895,7 @@ public final class CurioDatabase: @unchecked Sendable {
     }
 
     public func upsertPicklist(_ list: PicklistDefinition) throws {
-        try queue.sync {
+        try withSerialQueue {
             try inTransaction {
                 try upsertPicklistLocked(list)
             }
@@ -882,7 +916,7 @@ public final class CurioDatabase: @unchecked Sendable {
     }
 
     public func deletePicklist(id: UUID) throws {
-        try queue.sync {
+        try withSerialQueue {
             try inTransaction {
                 try runPrepared("DELETE FROM picklists WHERE id = ?;", bindings: [.text(id.uuidString)])
                 try recordDeletedEntityTombstoneLocked(entityType: "picklist", entityID: id)
@@ -894,7 +928,7 @@ public final class CurioDatabase: @unchecked Sendable {
     // MARK: - Fields CRUD
 
     public func fetchAllFields() throws -> [FieldDefinition] {
-        try queue.sync {
+        try withSerialQueue {
             let decoder = JSONDecoder()
             var fields: [FieldDefinition] = []
             try queryPrepared(
@@ -944,7 +978,7 @@ public final class CurioDatabase: @unchecked Sendable {
     }
 
     public func upsertField(_ field: FieldDefinition) throws {
-        try queue.sync {
+        try withSerialQueue {
             try inTransaction {
                 try upsertFieldLocked(field)
             }
@@ -993,7 +1027,7 @@ public final class CurioDatabase: @unchecked Sendable {
     }
 
     public func deleteField(id: UUID) throws {
-        try queue.sync {
+        try withSerialQueue {
             try inTransaction {
                 try runPrepared("DELETE FROM fields WHERE id = ?;", bindings: [.text(id.uuidString)])
                 try recordDeletedEntityTombstoneLocked(entityType: "field", entityID: id)
@@ -1005,7 +1039,7 @@ public final class CurioDatabase: @unchecked Sendable {
     // MARK: - Saved Views CRUD
 
     public func fetchAllSavedViews() throws -> [SavedViewDefinition] {
-        try queue.sync {
+        try withSerialQueue {
             let decoder = JSONDecoder()
             var views: [SavedViewDefinition] = []
             try queryPrepared("SELECT payload_json FROM saved_views;") { stmt in
@@ -1019,7 +1053,7 @@ public final class CurioDatabase: @unchecked Sendable {
     }
 
     public func upsertSavedView(_ view: SavedViewDefinition) throws {
-        try queue.sync {
+        try withSerialQueue {
             try inTransaction {
                 try upsertSavedViewLocked(view)
             }
@@ -1040,7 +1074,7 @@ public final class CurioDatabase: @unchecked Sendable {
     }
 
     public func deleteSavedView(id: UUID) throws {
-        try queue.sync {
+        try withSerialQueue {
             try inTransaction {
                 try runPrepared("DELETE FROM saved_views WHERE id = ?;", bindings: [.text(id.uuidString)])
                 try recordDeletedEntityTombstoneLocked(entityType: "saved_view", entityID: id)
@@ -1055,7 +1089,7 @@ public final class CurioDatabase: @unchecked Sendable {
         documents: [DocumentRecord],
         inverseIndex: [FormulaEvaluationContext.InverseLinkKey: [UUID]]
     ) {
-        try queue.sync {
+        try withSerialQueue {
             try fetchAllDocumentsLocked(unlockedCollectionIDs: unlockedCollectionIDs)
         }
     }
@@ -1104,10 +1138,29 @@ public final class CurioDatabase: @unchecked Sendable {
             let updated = Date(timeIntervalSince1970: sqlite3_column_double(stmt, 5))
             let allowHydration = isCollectionHydrationAllowed(colID)
             var coverBanner: MediaReference? = nil
+            var docCardStyle = allowHydration ? colText(stmt, 8).flatMap(GalleryCardStyle.init(rawValue:)) : nil
+            var docCardPreviewMode = allowHydration ? colText(stmt, 9).flatMap(CollectionCardPreviewMode.init(rawValue:)) : nil
+            var docCardPreviewFieldID = allowHydration ? colText(stmt, 10).flatMap(UUID.init(uuidString:)) : nil
+            var docCoverDisplaySize = allowHydration ? colText(stmt, 11).flatMap(NoteCoverDisplaySize.init(rawValue:)) : nil
             if allowHydration,
                let coverTag = colText(stmt, 6),
                let coverBlob = colBlob(stmt, 7) {
-                if coverTag == "vault_enc" {
+                if coverTag == "vault_meta_enc" {
+                    if let cipher = vaultCipher,
+                       let decrypted = try? cipher.decryptRecordValue(
+                           coverBlob,
+                           collectionID: colID,
+                           docID: id,
+                           fieldID: DocumentRecord.presentationEncryptionContextID
+                       ),
+                       let meta = try? decoder.decode(LockedDocumentPresentationEnvelope.self, from: decrypted) {
+                        coverBanner = meta.coverBanner
+                        docCoverDisplaySize = meta.coverDisplaySize ?? docCoverDisplaySize
+                        docCardStyle = meta.cardStyle ?? docCardStyle
+                        docCardPreviewMode = meta.cardPreviewMode ?? docCardPreviewMode
+                        docCardPreviewFieldID = meta.cardPreviewFieldID ?? docCardPreviewFieldID
+                    }
+                } else if coverTag == "vault_enc" {
                     if let cipher = vaultCipher,
                        let decrypted = try? cipher.decryptRecordValue(
                            coverBlob,
@@ -1121,10 +1174,6 @@ public final class CurioDatabase: @unchecked Sendable {
                     coverBanner = try? decoder.decode(MediaReference.self, from: coverBlob)
                 }
             }
-            let docCardStyle = allowHydration ? colText(stmt, 8).flatMap(GalleryCardStyle.init(rawValue:)) : nil
-            let docCardPreviewMode = allowHydration ? colText(stmt, 9).flatMap(CollectionCardPreviewMode.init(rawValue:)) : nil
-            let docCardPreviewFieldID = allowHydration ? colText(stmt, 10).flatMap(UUID.init(uuidString:)) : nil
-            let docCoverDisplaySize = allowHydration ? colText(stmt, 11).flatMap(NoteCoverDisplaySize.init(rawValue:)) : nil
             let rec = DocumentRecord(
                 id: id,
                 shortID: shortID,
@@ -1308,7 +1357,7 @@ public final class CurioDatabase: @unchecked Sendable {
         collectionFields: [FieldDefinition],
         collectionIsLocked: Bool
     ) throws -> String {
-        try queue.sync {
+        try withSerialQueue {
             var resolvedShortID = document.shortID
             try inTransaction {
                 resolvedShortID = try upsertDocumentLocked(
@@ -1357,35 +1406,56 @@ public final class CurioDatabase: @unchecked Sendable {
             """
             SELECT 1 FROM document_values WHERE doc_id = ? AND value_tag = 'vault_enc'
             UNION ALL
-            SELECT 1 FROM documents WHERE id = ? AND cover_media_tag = 'vault_enc'
+            SELECT 1 FROM documents WHERE id = ? AND cover_media_tag IN ('vault_enc', 'vault_meta_enc')
             LIMIT 1;
             """,
             bindings: [.text(document.id.uuidString), .text(document.id.uuidString)]
         ) { _ in
             existingHasVaultCiphertext = true
         }
-        if let cipher = vaultCipher, (collectionIsLocked || existingHasVaultCiphertext), !cipher.isVaultKeyAvailable {
-            throw CurioSecurityError.vaultLocked
+        // SEC-05: Fail closed unconditionally whenever touching a locked collection or existing vault ciphertext
+        // if vaultCipher is nil OR its vault key is currently locked/unavailable!
+        if collectionIsLocked || existingHasVaultCiphertext {
+            guard let cipher = vaultCipher, cipher.isVaultKeyAvailable else {
+                throw CurioSecurityError.vaultLocked
+            }
         }
 
         let encoder = JSONEncoder()
         var coverTagText: String? = nil
         var coverBlobData: Data? = nil
-        if let coverBanner = document.coverBanner {
-            let plainCoverJSON = try encoder.encode(coverBanner)
-            if collectionIsLocked, let cipher = vaultCipher {
-                let sealedCover = try cipher.encryptRecordValue(
-                    plainCoverJSON,
+        if collectionIsLocked {
+            let hasAnyPresentationMeta =
+                document.coverBanner != nil ||
+                document.coverDisplaySize != nil ||
+                document.cardStyle != nil ||
+                document.cardPreviewMode != nil ||
+                document.cardPreviewFieldID != nil
+            if hasAnyPresentationMeta {
+                guard let cipher = vaultCipher, cipher.isVaultKeyAvailable else {
+                    throw CurioSecurityError.vaultLocked
+                }
+                let metaEnv = LockedDocumentPresentationEnvelope(
+                    coverBanner: document.coverBanner,
+                    coverDisplaySize: document.coverDisplaySize,
+                    cardStyle: document.cardStyle,
+                    cardPreviewMode: document.cardPreviewMode,
+                    cardPreviewFieldID: document.cardPreviewFieldID
+                )
+                let plainMetaJSON = try encoder.encode(metaEnv)
+                let sealedMeta = try cipher.encryptRecordValue(
+                    plainMetaJSON,
                     collectionID: document.collectionID,
                     docID: document.id,
-                    fieldID: DocumentRecord.coverBannerEncryptionContextID
+                    fieldID: DocumentRecord.presentationEncryptionContextID
                 )
-                coverTagText = "vault_enc"
-                coverBlobData = sealedCover
-            } else {
-                coverTagText = "media_json"
-                coverBlobData = plainCoverJSON
+                coverTagText = "vault_meta_enc"
+                coverBlobData = sealedMeta
             }
+        } else if let coverBanner = document.coverBanner {
+            let plainCoverJSON = try encoder.encode(coverBanner)
+            coverTagText = "media_json"
+            coverBlobData = plainCoverJSON
         }
         var effectiveShortID = document.shortID.trimmingCharacters(in: .whitespacesAndNewlines)
         if effectiveShortID.isEmpty {
@@ -1439,10 +1509,10 @@ public final class CurioDatabase: @unchecked Sendable {
                         .double(document.updatedAt.timeIntervalSince1970),
                         coverTagText.map { .text($0) } ?? .null,
                         coverBlobData.map { .blob($0) } ?? .null,
-                        document.cardStyle.map { .text($0.rawValue) } ?? .null,
-                        document.cardPreviewMode.map { .text($0.rawValue) } ?? .null,
-                        document.cardPreviewFieldID.map { .text($0.uuidString) } ?? .null,
-                        document.coverDisplaySize.map { .text($0.rawValue) } ?? .null
+                        collectionIsLocked ? .null : (document.cardStyle.map { .text($0.rawValue) } ?? .null),
+                        collectionIsLocked ? .null : (document.cardPreviewMode.map { .text($0.rawValue) } ?? .null),
+                        collectionIsLocked ? .null : (document.cardPreviewFieldID.map { .text($0.uuidString) } ?? .null),
+                        collectionIsLocked ? .null : (document.coverDisplaySize.map { .text($0.rawValue) } ?? .null)
                     ]
                 )
                 break
@@ -1628,18 +1698,10 @@ public final class CurioDatabase: @unchecked Sendable {
             .subtracting(stillPopulatedFieldIDs)
             .subtracting(deferredLinkFieldIDs)
         if !isSuppressingChangeLog && !clearedFieldIDs.isEmpty {
-            let wallMs = FieldValue.clampedInt64(max(Date().timeIntervalSince1970, document.updatedAt.timeIntervalSince1970) * 1000.0)
+            let minMs = FieldValue.clampedInt64(max(Date().timeIntervalSince1970, document.updatedAt.timeIntervalSince1970) * 1000.0)
+            let clearStamp = nextLocalFieldHLCStampLocked(minimumPhysicalMillis: minMs)
             for fid in clearedFieldIDs {
-                try runPrepared(
-                    """
-                    INSERT INTO field_hlc (doc_id, field_id, physical_ms, counter, device_id)
-                    VALUES (?, ?, ?, 0, '')
-                    ON CONFLICT(doc_id, field_id) DO UPDATE SET
-                        physical_ms = MAX(field_hlc.physical_ms + 1, excluded.physical_ms),
-                        counter = CASE WHEN excluded.physical_ms > field_hlc.physical_ms THEN 0 ELSE field_hlc.counter + 1 END;
-                    """,
-                    bindings: [.text(document.id.uuidString), .text(fid.uuidString), .int(wallMs)]
-                )
+                try upsertMonotonicFieldHLCStampLocked(docID: document.id, fieldID: fid, stamp: clearStamp)
             }
         }
 
@@ -1651,8 +1713,28 @@ public final class CurioDatabase: @unchecked Sendable {
     /// resolving self-referential `collections.parent_id` foreign keys and cross-document links in lightweight two-pass steps.
     @discardableResult
     public func bulkUpsertArchive(_ archive: CurioWorkspaceArchive) throws -> [UUID: String] {
-        try queue.sync {
+        try withSerialQueue {
             var resolvedShortIDs: [UUID: String] = [:]
+            // SEC-05: Pre-flight fail-closed check before beginning transaction or mutating any collection/field/document row!
+            var existingLockedColIDs = Set<UUID>()
+            try queryPrepared("SELECT id FROM collections WHERE is_locked != 0;") { stmt in
+                if let idStr = colText(stmt, 0), let id = UUID(uuidString: idStr) {
+                    existingLockedColIDs.insert(id)
+                }
+            }
+            let incomingLockedColIDs = Set(archive.collections.filter(\.isLocked).map(\.id))
+            let allProtectedColIDs = existingLockedColIDs.union(incomingLockedColIDs)
+            let touchesProtectedCollection =
+                archive.collections.contains(where: { allProtectedColIDs.contains($0.id) }) ||
+                archive.fields.contains(where: { allProtectedColIDs.contains($0.collectionID) }) ||
+                archive.savedViews.contains(where: { allProtectedColIDs.contains($0.collectionID) }) ||
+                archive.documents.contains(where: { allProtectedColIDs.contains($0.collectionID) })
+            if touchesProtectedCollection {
+                guard let cipher = vaultCipher, cipher.isVaultKeyAvailable else {
+                    throw CurioSecurityError.vaultLocked
+                }
+            }
+
             try inTransaction {
                 var existingColIDs = Set<UUID>()
                 var parentByColID: [UUID: UUID] = [:]
@@ -1742,7 +1824,7 @@ public final class CurioDatabase: @unchecked Sendable {
         lockedCollectionIDs: Set<UUID>
     ) throws -> [UUID: String] {
         guard !documents.isEmpty else { return [:] }
-        return try queue.sync {
+        return try withSerialQueue {
             var resolved: [UUID: String] = [:]
             try inTransaction {
                 resolved = try bulkUpsertDocumentsLocked(
@@ -1763,7 +1845,7 @@ public final class CurioDatabase: @unchecked Sendable {
         fieldsByCollection: [UUID: [FieldDefinition]],
         lockedCollectionIDs: Set<UUID>
     ) throws -> [UUID: String] {
-        try queue.sync {
+        try withSerialQueue {
             var resolved: [UUID: String] = [:]
             try inTransaction {
                 for field in fields {
@@ -1948,7 +2030,7 @@ public final class CurioDatabase: @unchecked Sendable {
 
     public func deleteDocuments(ids: [UUID]) throws {
         guard !ids.isEmpty else { return }
-        try queue.sync {
+        try withSerialQueue {
             try inTransaction {
                 for id in ids {
                     try runPrepared("DELETE FROM documents_fts WHERE doc_id = ?;", bindings: [.text(id.uuidString)])
@@ -1981,7 +2063,7 @@ public final class CurioDatabase: @unchecked Sendable {
 
         let ftsQuery = sanitizedTokens.map { "\"\($0)\"*" }.joined(separator: " AND ")
 
-        return try queue.sync {
+        return try withSerialQueue {
             var matched: [UUID] = []
             if let collectionID {
                 try queryPrepared(

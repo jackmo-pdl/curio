@@ -123,7 +123,7 @@ extension CurioVaultSessionStore {
         if col.id == WebClipCollectionSpec.collectionID || col.containerKind == .webClips {
             throw CurioShortcutsActionError.cannotDeleteSystemCollection
         }
-        guard isCollectionUnlocked(col) else {
+        guard shortcutsIsCollectionUnlocked(col) else {
             throw CurioSecurityError.vaultLocked
         }
         try deleteCollection(id)
@@ -143,7 +143,7 @@ extension CurioVaultSessionStore {
         isSubtitle: Bool = false
     ) throws -> FieldDefinition {
         guard let col = collections.first(where: { $0.id == collectionID }),
-              isCollectionUnlocked(col) else {
+              shortcutsIsCollectionUnlocked(col) else {
             throw CurioSecurityError.vaultLocked
         }
         let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -257,7 +257,7 @@ extension CurioVaultSessionStore {
 
     public func shortcutsDeleteField(id fieldID: UUID, in collectionID: UUID) throws {
         guard let col = collections.first(where: { $0.id == collectionID }),
-              isCollectionUnlocked(col) else {
+              shortcutsIsCollectionUnlocked(col) else {
             throw CurioSecurityError.vaultLocked
         }
         let colFields = fieldsByCollection[collectionID] ?? []
@@ -284,7 +284,7 @@ extension CurioVaultSessionStore {
         if let collectionID, includeBiometricGatedWhenAuthorized {
             allowedColIDs = Set(
                 shortcutsEligibleCollections()
-                    .filter { $0.id == collectionID && isCollectionUnlocked($0) }
+                    .filter { $0.id == collectionID && shortcutsIsCollectionUnlocked($0) }
                     .map(\.id)
             )
         } else {
@@ -306,7 +306,7 @@ extension CurioVaultSessionStore {
             throw CurioShortcutsActionError.savedViewNotFound
         }
         guard let col = collections.first(where: { $0.id == view.collectionID }),
-              isCollectionUnlocked(col) else {
+              shortcutsIsCollectionUnlocked(col) else {
             throw CurioSecurityError.vaultLocked
         }
 
@@ -389,7 +389,7 @@ extension CurioVaultSessionStore {
     ) throws -> DocumentRecord {
         guard let source = documentsByID[docID],
               let col = collections.first(where: { $0.id == source.collectionID }),
-              isCollectionUnlocked(col) else {
+              shortcutsIsCollectionUnlocked(col) else {
             throw CurioSecurityError.vaultLocked
         }
         let currentCount = totalDocumentCount(in: col.id)
@@ -424,9 +424,9 @@ extension CurioVaultSessionStore {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let cols: [CollectionSchema]
         if let collectionID {
-            cols = shortcutsEligibleCollections().filter { $0.id == collectionID && isCollectionUnlocked($0) }
+            cols = shortcutsEligibleCollections().filter { $0.id == collectionID && shortcutsIsCollectionUnlocked($0) }
         } else {
-            cols = shortcutsEligibleCollections().filter { $0.effectiveShortcutsPolicy == .allowed && isCollectionUnlocked($0) }
+            cols = shortcutsEligibleCollections().filter { $0.effectiveShortcutsPolicy == .allowed && shortcutsIsCollectionUnlocked($0) }
         }
 
         var results: [CurioEvaluatedSummarySnapshot] = []
@@ -558,6 +558,7 @@ extension CurioVaultSessionStore {
         _ listID: UUID,
         authorizedCollectionIDs: Set<UUID> = []
     ) -> Bool {
+        guard !shortcutsIsAppLocked else { return false }
         let refColIDs = Set(
             fieldsByCollection.values
                 .joined()
@@ -581,6 +582,7 @@ extension CurioVaultSessionStore {
         _ listID: UUID,
         authorizedCollectionIDs: Set<UUID> = []
     ) -> Bool {
+        guard !shortcutsIsAppLocked else { return false }
         let refColIDs = Set(
             fieldsByCollection.values
                 .joined()
@@ -621,6 +623,9 @@ extension CurioVaultSessionStore {
 
     @discardableResult
     public func shortcutsCreateList(name: String, initialItems: [String] = []) throws -> PicklistDefinition {
+        guard !shortcutsIsAppLocked else {
+            throw CurioSecurityError.vaultLocked
+        }
         let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanName.isEmpty else {
             throw CurioShortcutsActionError.emptyListName
@@ -907,7 +912,7 @@ extension CurioVaultSessionStore {
     ) throws -> (data: Data, filename: String, fileExtension: String)? {
         let doc = hydratedShortcutsDocument(rawDoc)
         guard let col = collections.first(where: { $0.id == doc.collectionID }),
-              isCollectionUnlocked(col) else {
+              shortcutsIsCollectionUnlocked(col) else {
             throw CurioSecurityError.vaultLocked
         }
         let colFields = fieldsByCollection[col.id] ?? []
@@ -1007,7 +1012,7 @@ extension CurioVaultSessionStore {
     ) throws -> DocumentRecord {
         guard var doc = documentsByID[docID],
               let col = collections.first(where: { $0.id == doc.collectionID }),
-              isCollectionUnlocked(col) else {
+              shortcutsIsCollectionUnlocked(col) else {
             throw CurioSecurityError.vaultLocked
         }
         let rawTop = try? JSONSerialization.jsonObject(with: jsonData)
@@ -1148,7 +1153,7 @@ extension CurioVaultSessionStore {
     ) throws -> DocumentRecord {
         guard let doc = documentsByID[docID],
               let col = collections.first(where: { $0.id == doc.collectionID }),
-              isCollectionUnlocked(col) else {
+              shortcutsIsCollectionUnlocked(col) else {
             throw CurioSecurityError.vaultLocked
         }
         let cleanField = fieldName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -1171,7 +1176,7 @@ extension CurioVaultSessionStore {
     ) throws -> DocumentRecord {
         guard var doc = documentsByID[docID],
               let col = collections.first(where: { $0.id == doc.collectionID }),
-              isCollectionUnlocked(col) else {
+              shortcutsIsCollectionUnlocked(col) else {
             throw CurioSecurityError.vaultLocked
         }
         let field = try resolveNonSecretField(named: fieldName, in: col.id)

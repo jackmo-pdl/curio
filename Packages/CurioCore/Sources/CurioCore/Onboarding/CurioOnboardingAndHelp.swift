@@ -25,12 +25,19 @@ public enum CurioHelpResources {
 // MARK: - First-Launch Tutorial Persistence & Test-Safe Auto-Presentation Gate
 
 public enum CurioOnboardingState {
-    public static let tutorialCompletedDefaultsKey = "curio.onboarding.tutorialCompleted.v1"
-    public static let activePhaseDefaultsKey = "curio.onboarding.activePhase.v3"
-    public static let activeStepRawDefaultsKey = "curio.onboarding.activeStepRaw.v3"
-    public static let satisfiedStepsDefaultsKey = "curio.onboarding.satisfiedSteps.v3"
-    public static let tutorialCollectionIDDefaultsKey = "curio.onboarding.tutorialCollectionID.v3"
-    public static let tutorialFocusDocumentIDDefaultsKey = "curio.onboarding.tutorialFocusDocID.v3"
+    public static let tutorialCompletedDefaultsKey = "curio.onboarding.tutorialCompleted.v9"
+    public static let activePhaseDefaultsKey = "curio.onboarding.activePhase.v9"
+    public static let activeStepRawDefaultsKey = "curio.onboarding.activeStepRaw.v9"
+    public static let satisfiedStepsDefaultsKey = "curio.onboarding.satisfiedSteps.v9"
+    public static let tutorialCollectionIDDefaultsKey = "curio.onboarding.tutorialCollectionID.v9"
+    public static let tutorialFocusDocumentIDDefaultsKey = "curio.onboarding.tutorialFocusDocID.v9"
+    public static let selectedInterestDefaultsKey = "curio.onboarding.selectedInterest.v9"
+    public static let tourModeDefaultsKey = "curio.onboarding.tourMode.v9"
+    public static let didSkipWalkthroughDefaultsKey = "curio.onboarding.didSkipWalkthrough.v9"
+    public static let demoNoteIDsDefaultsKey = "curio.onboarding.demoNoteIDs.v9"
+    public static let activeSampleCollectionIDDefaultsKey = "curio.onboarding.activeSampleColID.v9"
+    public static let activeSampleNoteIDDefaultsKey = "curio.onboarding.activeSampleNoteID.v9"
+    public static let preSavedTutorialGuidesInstalledDefaultsKey = "curio.onboarding.preSavedTutorialGuidesInstalled.v1"
 
     public static func hasCompletedTutorial(defaults: UserDefaults = .standard) -> Bool {
         defaults.bool(forKey: tutorialCompletedDefaultsKey)
@@ -52,6 +59,32 @@ public enum CurioOnboardingState {
         defaults.removeObject(forKey: satisfiedStepsDefaultsKey)
         defaults.removeObject(forKey: tutorialCollectionIDDefaultsKey)
         defaults.removeObject(forKey: tutorialFocusDocumentIDDefaultsKey)
+        defaults.removeObject(forKey: tourModeDefaultsKey)
+        defaults.removeObject(forKey: demoNoteIDsDefaultsKey)
+        // Purge any legacy v3/v4/v5/v6/v7/v8 in-flight tour keys on physical devices
+        for suffix in ["v3", "v4", "v5", "v6", "v7", "v8"] {
+            defaults.removeObject(forKey: "curio.onboarding.activePhase.\(suffix)")
+            defaults.removeObject(forKey: "curio.onboarding.activeStepRaw.\(suffix)")
+            defaults.removeObject(forKey: "curio.onboarding.satisfiedSteps.\(suffix)")
+            defaults.removeObject(forKey: "curio.onboarding.tutorialCollectionID.\(suffix)")
+            defaults.removeObject(forKey: "curio.onboarding.tutorialFocusDocID.\(suffix)")
+        }
+    }
+
+    public static func selectedInterest(defaults: UserDefaults = .standard) -> CurioOnboardingInterest {
+        if let raw = defaults.string(forKey: selectedInterestDefaultsKey),
+           let parsed = CurioOnboardingInterest(rawValue: raw) {
+            return parsed
+        }
+        return .collecting
+    }
+
+    public static func saveSelectedInterest(_ interest: CurioOnboardingInterest, defaults: UserDefaults = .standard) {
+        defaults.set(interest.rawValue, forKey: selectedInterestDefaultsKey)
+    }
+
+    public static func didSkipInteractiveWalkthrough(defaults: UserDefaults = .standard) -> Bool {
+        defaults.bool(forKey: didSkipWalkthroughDefaultsKey)
     }
 
     public static func shouldAutoPresentOnLaunch(
@@ -78,24 +111,23 @@ public enum CurioOnboardingState {
     }
 }
 
-// MARK: - First-Open Welcome Card Copy
+// MARK: - First-Open Welcome & Interest Personalization Copy
 
 public enum CurioOnboardingWelcomeCopy {
-    public static let offlineTrustPill = "Offline Mode ON · Zero accounts required"
-    public static let onlineTrustPill = "Local Database · Zero accounts required"
-    public static let headline = "Replace messy spreadsheets with one live database."
+    public static let offlineTrustPill = "100% Local & Private — No Account Required"
+    public static let onlineTrustPill = "Local-First Workspace — No Account Required"
+    public static let headline = "What would you like to organize first?"
+    public static let subtitle = "Choose an interest to try an interactive, pre-filled collection—no blank spreadsheets."
     public static let bullets: [String] = [
-        "Build a real Sneaker Collection step by step",
-        "Add custom fields, photos, and automatic value totals",
-        "Switch across Condition-grouped tables, galleries, and charts",
-        "Attach two-way linked notes and printable box barcodes",
-        "100% local on Mac, iPhone, and iPad"
+        "Starts pre-filled with realistic items, photos, and automatic totals",
+        "Switch across grouped Tables, Galleries, Charts, Barcodes, and [[Notes]]",
+        "100% private on Mac, iPhone, and iPad—free up to 100 items per collection"
     ]
-    public static let primaryCTA = "Start Interactive Tutorial"
-    public static let secondaryCTA = "Skip Tutorial for Now"
+    public static let primaryCTA = "Explore Interactive Demo"
+    public static let secondaryCTA = "Skip — Jump Straight In"
 
     public static var allCopyLines: [String] {
-        [offlineTrustPill, headline, primaryCTA, secondaryCTA] + bullets
+        [offlineTrustPill, headline, subtitle, primaryCTA, secondaryCTA] + bullets
     }
 }
 
@@ -239,6 +271,7 @@ public struct CurioTutorialStep: Identifiable, Equatable, Sendable {
     public let interactionMode: CurioTutorialInteractionMode
     public let isConnectedCreationFlow: Bool
     public let title: String
+    public let mentalModelHeadline: String
     public let problemSolvedWhy: String
     public let bullets: [String]
     public let macActionPrompt: String
@@ -247,7 +280,7 @@ public struct CurioTutorialStep: Identifiable, Equatable, Sendable {
     public let macShortcutBadge: String?
 
     public var summary: String {
-        bullets.joined(separator: " · ")
+        bullets.joined(separator: " — ")
     }
 
     public var macHowTo: String {
@@ -265,6 +298,7 @@ public struct CurioTutorialStep: Identifiable, Equatable, Sendable {
         interactionMode: CurioTutorialInteractionMode,
         isConnectedCreationFlow: Bool = false,
         title: String,
+        mentalModelHeadline: String = "",
         problemSolvedWhy: String,
         bullets: [String],
         macActionPrompt: String,
@@ -278,6 +312,7 @@ public struct CurioTutorialStep: Identifiable, Equatable, Sendable {
         self.interactionMode = interactionMode
         self.isConnectedCreationFlow = isConnectedCreationFlow
         self.title = title
+        self.mentalModelHeadline = mentalModelHeadline.isEmpty ? title : mentalModelHeadline
         self.problemSolvedWhy = problemSolvedWhy
         self.bullets = bullets
         self.macActionPrompt = macActionPrompt
@@ -294,14 +329,15 @@ public struct CurioTutorialStep: Identifiable, Equatable, Sendable {
             interactionMode: .handsOnRequired,
             isConnectedCreationFlow: true,
             title: "Create Sneaker Collection",
+            mentalModelHeadline: "Start with a structured home.",
             problemSolvedWhy: "Give every item a structured home instead of scattered notes or fragile sheets.",
             bullets: [
                 "\"Sneaker Collection\" comes pre-filled with Model Name, Designer, and Cost",
                 "Free up to 100 items per collection on Mac, iPhone, and iPad"
             ],
-            macActionPrompt: "Click the glowing + button to create Sneaker Collection",
-            padActionPrompt: "Tap the glowing + button to create Sneaker Collection",
-            phoneActionPrompt: "Tap the glowing + button to create Sneaker Collection",
+            macActionPrompt: "Click + to create your collection",
+            padActionPrompt: "Tap + to create your collection",
+            phoneActionPrompt: "Tap + to create your collection",
             macShortcutBadge: "⇧⌘N"
         ),
         CurioTutorialStep(
@@ -311,14 +347,15 @@ public struct CurioTutorialStep: Identifiable, Equatable, Sendable {
             interactionMode: .handsOnRequired,
             isConnectedCreationFlow: true,
             title: "Add Condition, Photo & Summary",
+            mentalModelHeadline: "Track details, not walls of text.",
             problemSolvedWhy: "Dropdowns prevent messy typos, photos add visuals, and summaries total value automatically.",
             bullets: [
                 "Add \"Condition\" (Single-Select) and \"Photo\" (Image) from 26 field types",
                 "Add a \"Total Value\" Summary to sum Cost across all sneakers"
             ],
-            macActionPrompt: "Add Condition dropdown, Photo field, and Total Value summary",
-            padActionPrompt: "Add Condition dropdown, Photo field, and Total Value summary",
-            phoneActionPrompt: "Add Condition dropdown, Photo field, and Total Value summary",
+            macActionPrompt: "Add status tags, cover photos, and automatic value totals",
+            padActionPrompt: "Add status tags, cover photos, and automatic value totals",
+            phoneActionPrompt: "Add status tags, cover photos, and automatic value totals",
             macShortcutBadge: "⇧⌘F"
         ),
         CurioTutorialStep(
@@ -326,15 +363,16 @@ public struct CurioTutorialStep: Identifiable, Equatable, Sendable {
             stepNumber: 3,
             destination: .addSneakerDocument,
             interactionMode: .handsOnRequired,
-            title: "Add a 3rd Sneaker",
+            title: "Add an Item & Watch Totals Update",
+            mentalModelHeadline: "Add once—totals update live.",
             problemSolvedWhy: "Fast structured entry feeds every total, table, and chart with zero extra work.",
             bullets: [
-                "2 filled sneakers are already in your collection ($630.00 total)",
-                "Click New Document — enter 300 for Cost"
+                "Starter items are already filled in your collection",
+                "Add one item to watch your live summary recalculate instantly"
             ],
-            macActionPrompt: "Click the glowing + button to add a 3rd sneaker",
-            padActionPrompt: "Tap the glowing + button to add a 3rd sneaker",
-            phoneActionPrompt: "Tap the glowing + button to add a 3rd sneaker",
+            macActionPrompt: "Click + to add an item",
+            padActionPrompt: "Tap + to add an item",
+            phoneActionPrompt: "Tap + to add an item",
             macShortcutBadge: "⌘N"
         ),
         CurioTutorialStep(
@@ -342,15 +380,16 @@ public struct CurioTutorialStep: Identifiable, Equatable, Sendable {
             stepNumber: 4,
             destination: .exploreViewsAndTable,
             interactionMode: .handsOnRequired,
-            title: "Live Summary & Condition Table",
+            title: "One Collection, Six Instant Views",
+            mentalModelHeadline: "One collection, six instant views.",
             problemSolvedWhy: "Totals recalculate instantly and one collection powers 6 inline views.",
             bullets: [
-                "Total Value automatically updated from $630.00 to $930.00",
-                "Cycle views to inspect Gallery, Board, and Table grouped by Condition"
+                "Your demo collection is already filled out with photos, tags, and live totals",
+                "Switch views to see Gallery cards and Table rows grouped automatically"
             ],
-            macActionPrompt: "Switch views in the toolbar to view Table grouped by Condition",
-            padActionPrompt: "Tap the toolbar View Switcher to open Table grouped by Condition",
-            phoneActionPrompt: "Tap the toolbar View Switcher to open Table grouped by Condition",
+            macActionPrompt: "Click View Switcher and choose Table",
+            padActionPrompt: "Tap View Switcher and choose Table",
+            phoneActionPrompt: "Tap View Switcher and choose Table",
             macShortcutBadge: "⇧⌘G"
         ),
         CurioTutorialStep(
@@ -359,14 +398,15 @@ public struct CurioTutorialStep: Identifiable, Equatable, Sendable {
             destination: .exploreCharts,
             interactionMode: .handsOnRequired,
             title: "Explore Live Charts",
-            problemSolvedWhy: "See collection spend by Condition or Designer without writing spreadsheet formulas.",
+            mentalModelHeadline: "Spot patterns with zero formulas.",
+            problemSolvedWhy: "See collection spend by category or status without writing spreadsheet formulas.",
             bullets: [
                 "Compare totals and counts across Bar, Donut, and Trend charts",
                 "Backed by 62 built-in formula functions for deeper analytics"
             ],
-            macActionPrompt: "Click the glowing Charts button to inspect your $930 breakdown",
-            padActionPrompt: "Tap the glowing Charts button to inspect your $930 breakdown",
-            phoneActionPrompt: "Tap the glowing Charts button to inspect your $930 breakdown",
+            macActionPrompt: "Click Charts to inspect your live breakdown",
+            padActionPrompt: "Tap Charts to inspect your live breakdown",
+            phoneActionPrompt: "Tap Charts to inspect your live breakdown",
             macShortcutBadge: nil
         ),
         CurioTutorialStep(
@@ -375,14 +415,15 @@ public struct CurioTutorialStep: Identifiable, Equatable, Sendable {
             destination: .linkNote,
             interactionMode: .handsOnRequired,
             title: "Attach a Linked Note",
-            problemSolvedWhy: "Keep sizing notes, release history, and receipts tied to the exact item.",
+            mentalModelHeadline: "Connect rich notes to any item.",
+            problemSolvedWhy: "Keep freeform notes, history, and takeaways tied to the exact item.",
             bullets: [
-                "Creates a Quick Note connected with a two-way [[Document]] link",
-                "Jump back and forth between notes and structured sneaker records"
+                "Creates a Quick Note connected with a two-way [[Item]] link",
+                "Jump back and forth between notes and structured collection items"
             ],
-            macActionPrompt: "Click New Linked Note on the sneaker detail pane",
-            padActionPrompt: "Tap New Linked Note on the sneaker detail pane",
-            phoneActionPrompt: "Tap New Linked Note on the sneaker detail pane",
+            macActionPrompt: "Click New Linked Note on the item detail pane",
+            padActionPrompt: "Tap New Linked Note on the item detail pane",
+            phoneActionPrompt: "Tap New Linked Note on the item detail pane",
             macShortcutBadge: "⌥⌘N"
         ),
         CurioTutorialStep(
@@ -391,10 +432,11 @@ public struct CurioTutorialStep: Identifiable, Equatable, Sendable {
             destination: .addBarcodeField,
             interactionMode: .handsOnRequired,
             title: "Add an Inventory Barcode Field",
-            problemSolvedWhy: "Evolve your database anytime as your collection or inventory grows.",
+            mentalModelHeadline: "Adapt details anytime.",
+            problemSolvedWhy: "Evolve your collection anytime as your inventory or library grows.",
             bullets: [
-                "Open Fields and add a Barcode / QR Code field to Sneaker Collection",
-                "Displays scannable barcodes inside both item details and Table rows"
+                "Open Fields and add a Barcode / QR Code field",
+                "Displays scannable codes inside both item details and Table rows"
             ],
             macActionPrompt: "Click Fields and add a Barcode / QR Code field",
             padActionPrompt: "Tap Fields and add a Barcode / QR Code field",
@@ -406,15 +448,16 @@ public struct CurioTutorialStep: Identifiable, Equatable, Sendable {
             stepNumber: 8,
             destination: .generateInventoryBarcode,
             interactionMode: .handsOnRequired,
-            title: "Generate Printable Shoebox Barcode",
-            problemSolvedWhy: "Print box labels to track inventory and recognize pairs at a glance in tables.",
+            title: "Generate Printable Label or QR",
+            mentalModelHeadline: "Bridge physical & digital.",
+            problemSolvedWhy: "Print box labels or QR passes to scan and jump straight back to any item.",
             bullets: [
-                "Generate a scannable Code 128 label ready to print or attach",
+                "Generate a scannable Code 128 or QR label ready to print or share",
                 "Automate lookups anytime with 53 Apple Shortcuts actions"
             ],
-            macActionPrompt: "Click Generate Barcode on the sneaker, then click Use Barcode",
-            padActionPrompt: "Tap Generate Barcode on the sneaker, then tap Use Barcode",
-            phoneActionPrompt: "Tap Generate Barcode on the sneaker, then tap Use Barcode",
+            macActionPrompt: "Click Generate Barcode on the item, then click Use Barcode",
+            padActionPrompt: "Tap Generate Barcode on the item, then tap Use Barcode",
+            phoneActionPrompt: "Tap Generate Barcode on the item, then tap Use Barcode",
             macShortcutBadge: "⌥⌘B"
         )
     ]

@@ -141,6 +141,19 @@ public final class MediaVault: @unchecked Sendable {
         refCountLock.unlock()
     }
 
+    internal func rollbackReferenceCount(for ref: MediaReference) {
+        let key = ref.sha256.lowercased()
+        refCountLock.lock()
+        if let current = activeIngestCountsBySHA[key] {
+            if current <= 1 {
+                activeIngestCountsBySHA.removeValue(forKey: key)
+            } else {
+                activeIngestCountsBySHA[key] = current - 1
+            }
+        }
+        refCountLock.unlock()
+    }
+
     public func ingestImageData(
         _ data: Data,
         originalFilename: String,
@@ -421,6 +434,8 @@ public final class MediaVault: @unchecked Sendable {
 
     /// Writes incoming synced media bytes, validating SHA-256 integrity, safe extensions, and pixel-bomb bounds,
     /// and encrypting in memory BEFORE touching disk when `isLockedCollection == true`.
+    /// Returns the URLs of newly created files on disk so callers can clean them up if an outer SQLite transaction rolls back (`SEC-18`).
+    @discardableResult
     public func writeIncomingSyncedMedia(
         reference ref: MediaReference,
         thumbnailPlaintextBytes: Data?,
@@ -428,7 +443,7 @@ public final class MediaVault: @unchecked Sendable {
         isLockedCollection: Bool,
         encryptionKey: SymmetricKey?,
         writeOriginals: Bool
-    ) throws {
+    ) throws -> [URL] {
         let normalizedSHA = ref.sha256.lowercased()
         let normalizedExt = ref.fileExtension.lowercased()
         guard Self.isValidSHA256Hex(normalizedSHA),
@@ -458,6 +473,7 @@ public final class MediaVault: @unchecked Sendable {
         )
 
         let fm = FileManager.default
+        var newlyWrittenURLs: [URL] = []
         if isLockedCollection {
             guard let key = encryptionKey else {
                 throw CurioSecurityError.vaultLocked
@@ -469,6 +485,7 @@ public final class MediaVault: @unchecked Sendable {
                     let sealed = try sealMediaBytes(thumbBytes, sha256: normalizedSHA, using: key)
                     try sealed.write(to: encThumb, options: .atomic)
                     Self.applyPlatformFileProtectionIfSupported(at: encThumb)
+                    newlyWrittenURLs.append(encThumb)
                 }
             }
             if writeOriginals, let origBytes = originalPlaintextBytes {
@@ -477,6 +494,7 @@ public final class MediaVault: @unchecked Sendable {
                     let sealed = try sealMediaBytes(origBytes, sha256: normalizedSHA, using: key)
                     try sealed.write(to: encOrig, options: .atomic)
                     Self.applyPlatformFileProtectionIfSupported(at: encOrig)
+                    newlyWrittenURLs.append(encOrig)
                 }
                 if thumbnailPlaintextBytes == nil,
                    let origSrc = validatedOrigSource,
@@ -489,6 +507,7 @@ public final class MediaVault: @unchecked Sendable {
                         encryptionKey: key
                     )
                     Self.applyPlatformFileProtectionIfSupported(at: encThumb)
+                    newlyWrittenURLs.append(encThumb)
                 }
             }
         } else {
@@ -498,6 +517,7 @@ public final class MediaVault: @unchecked Sendable {
                 if !fm.fileExists(atPath: plainThumb.path) {
                     try thumbBytes.write(to: plainThumb, options: .atomic)
                     Self.applyPlatformFileProtectionIfSupported(at: plainThumb)
+                    newlyWrittenURLs.append(plainThumb)
                 }
             }
             if writeOriginals, let origBytes = originalPlaintextBytes {
@@ -505,6 +525,7 @@ public final class MediaVault: @unchecked Sendable {
                 if !fm.fileExists(atPath: plainOrig.path) {
                     try origBytes.write(to: plainOrig, options: .atomic)
                     Self.applyPlatformFileProtectionIfSupported(at: plainOrig)
+                    newlyWrittenURLs.append(plainOrig)
                 }
                 if thumbnailPlaintextBytes == nil,
                    let origSrc = validatedOrigSource,
@@ -517,9 +538,11 @@ public final class MediaVault: @unchecked Sendable {
                         encryptionKey: nil
                     )
                     Self.applyPlatformFileProtectionIfSupported(at: plainThumb)
+                    newlyWrittenURLs.append(plainThumb)
                 }
             }
         }
+        return newlyWrittenURLs
     }
 
     /// Reconciles `.cenc` (locked) vs. `<sha256>.<ext>` (unlocked) media files across all `.media` and `.group([.media])` values,

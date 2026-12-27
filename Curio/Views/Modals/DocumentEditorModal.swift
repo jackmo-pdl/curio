@@ -209,10 +209,10 @@ public struct EditDocumentSheet: View {
                         }
 
                         Text(session.isNewDocument ? "New document" : "Edit document")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(CurioTypography.sheetTitle)
                     }
-                    .padding(.horizontal, 20)
-                    .frame(height: 54)
+                    .padding(.horizontal, CurioSpacing.lg)
+                    .frame(height: CurioSpacing.sheetHeaderHeight)
                 }
             }
         }
@@ -222,14 +222,29 @@ public struct EditDocumentSheet: View {
                 CurioColumnBackground()
             }
         }
-        .frame(width: embeddedInDetailPane ? nil : 484, height: embeddedInDetailPane ? nil : 590)
+        .frame(
+            minWidth: embeddedInDetailPane ? nil : 428,
+            idealWidth: embeddedInDetailPane ? nil : 484,
+            maxWidth: embeddedInDetailPane ? nil : 624,
+            minHeight: embeddedInDetailPane ? nil : 500,
+            idealHeight: embeddedInDetailPane ? nil : 590,
+            maxHeight: embeddedInDetailPane ? nil : 760
+        )
         .curioMacTutorialModalGuide(
             store: store,
             step: .addThirdDocument,
-            title: "Add 3rd Sneaker",
+            title: store.tourCoordinator.activeInterestBlueprint.addItemModalTitle,
             instruction: tutorialDraftHasPositiveCost
-                ? "Click the glowing ✓ check button in the top-right to save."
-                : "Enter 300 in the glowing Cost field."
+                ? "Click ✓ Save in the top-right."
+                : "Enter \(store.tourCoordinator.activeInterestBlueprint.formattedSuggestedAmountInt) in \(store.tourCoordinator.activeInterestBlueprint.amountFieldName) (or click Fill).",
+            primaryActionTitle: tutorialDraftHasPositiveCost ? nil : "Fill $\(store.tourCoordinator.activeInterestBlueprint.formattedSuggestedAmountInt)",
+            onPrimaryAction: tutorialDraftHasPositiveCost ? nil : {
+                if let cf = (store.fieldsByCollection[session.collectionID] ?? []).first(where: { $0.kind == .currency || $0.kind == .decimal }) {
+                    let bp = store.tourCoordinator.activeInterestBlueprint
+                    session.draftDocument.values[cf.id] = cf.kind == .currency ? .currency(bp.interactiveDraftItem.amount) : .decimal(NSDecimalNumber(decimal: bp.interactiveDraftItem.amount).doubleValue)
+                    numericDrafts[cf.id] = bp.formattedSuggestedAmountInt
+                }
+            }
         )
         .onChange(of: store.inlineEditSaveTrigger) { _, _ in
             if embeddedInDetailPane {
@@ -526,7 +541,7 @@ public struct EditDocumentSheet: View {
                                             .font(.system(size: 12, weight: .semibold))
                                             .foregroundStyle(.primary)
                                             .lineLimit(1)
-                                        Text([item.creator, item.year.map(String.init) ?? ""].filter { !$0.isEmpty }.joined(separator: " • "))
+                                        Text([item.creator, item.year.map(String.init) ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
                                             .font(.system(size: 11))
                                             .foregroundStyle(.secondary)
                                             .lineLimit(1)
@@ -886,7 +901,7 @@ public struct EditDocumentSheet: View {
             if field.isPrimaryTitle || field.isRequired {
                 return "Required"
             }
-            return "Optional"
+            return ""
         }
     }
 
@@ -1446,7 +1461,7 @@ public struct EditDocumentSheet: View {
                             if let targetCol, selectedDoc != nil {
                                 Image(systemName: targetCol.iconName)
                                     .font(.system(size: 11, weight: .semibold))
-                                    .foregroundStyle(Color(hex: targetCol.accentHex))
+                                    .foregroundStyle(Color.curioAccessibleForeground(hex: targetCol.accentHex, colorScheme: colorScheme))
                             }
                             Text(selectedDoc?.primaryTitle(fields: targetFields) ?? "Choose \(targetCol?.name ?? "Document")…")
                                 .font(.system(size: 13, weight: selectedDoc != nil ? .medium : .regular))
@@ -1549,14 +1564,14 @@ public struct EditDocumentSheet: View {
                                 if let targetCol {
                                     Image(systemName: targetCol.iconName)
                                         .font(.system(size: 11, weight: .semibold))
-                                        .foregroundStyle(Color(hex: targetCol.accentHex))
+                                        .foregroundStyle(Color.curioAccessibleForeground(hex: targetCol.accentHex, colorScheme: colorScheme))
                                 }
                                 Text(doc.primaryTitle(fields: targetFields))
-                                    .font(.system(size: 12.5, weight: .medium))
+                                    .font(CurioTypography.secondaryMetaMedium)
                                     .lineLimit(1)
                                 Spacer()
                                 Text(doc.shortID)
-                                    .font(.system(size: 10.5, design: .monospaced))
+                                    .font(CurioTypography.codeCaption)
                                     .foregroundStyle(.tertiary)
                                 Button {
                                     let next = linkedIDs.filter { $0 != doc.id }

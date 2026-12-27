@@ -41,11 +41,12 @@ public struct CurioMobileSectionHeader: View {
         Text(title)
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(.secondary)
+            .padding(.vertical, 2)
             .textCase(nil)
     }
 }
 
-/// Apple Files–style collapsible section header with smooth animated chevron (`chevron.forward` -> `90°`) and pointer/Pencil hover.
+/// Apple Files–style collapsible section header with uniform `.subheadline.weight(.semibold)` sizing across all sections.
 public struct CurioMobileCollapsibleSectionHeader: View {
     public let title: String
     @Binding public var isExpanded: Bool
@@ -65,11 +66,11 @@ public struct CurioMobileCollapsibleSectionHeader: View {
             HStack(spacing: 6) {
                 Text(title)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.secondary)
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.forward")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Color.accentColor)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
                     .rotationEffect(.degrees(isExpanded ? 90 : 0))
             }
             .padding(.vertical, 2)
@@ -234,7 +235,6 @@ public struct CurioAppleToolbarIcon: View {
     public var body: some View {
         Image(systemName: systemName)
             .fontWeight(weight ?? .medium)
-            .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
     }
 }
 
@@ -346,7 +346,28 @@ public struct PadFloatingSidebarModeSwitcher: View {
     }
 }
 
-/// Subtle, crisp trailing disclosure chevron (`>`) matching Apple's Files app list and column rows.
+/// Uniform trailing row accessory icon (`>` or `↗`) with identical `13.5pt` semibold `.tertiary` sizing and alignment.
+public struct CurioAppleTrailingAccessoryIcon: View {
+    public var systemName: String
+    public var isSelected: Bool
+    public var rotationDegrees: Double
+
+    public init(systemName: String = "chevron.forward", isSelected: Bool = false, rotationDegrees: Double = 0) {
+        self.systemName = systemName
+        self.isSelected = isSelected
+        self.rotationDegrees = rotationDegrees
+    }
+
+    public var body: some View {
+        Image(systemName: systemName)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(isSelected ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(.tertiary))
+            .rotationEffect(.degrees(rotationDegrees))
+            .frame(width: 16, height: 16, alignment: .center)
+            .accessibilityHidden(true)
+    }
+}
+
 public struct CurioAppleDisclosureChevron: View {
     public var isSelected: Bool = false
 
@@ -355,10 +376,7 @@ public struct CurioAppleDisclosureChevron: View {
     }
 
     public var body: some View {
-        Image(systemName: "chevron.forward")
-            .font(.system(size: 12, weight: .medium))
-            .foregroundStyle(isSelected ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(.tertiary))
-            .accessibilityHidden(true)
+        CurioAppleTrailingAccessoryIcon(systemName: "chevron.forward", isSelected: isSelected)
     }
 }
 
@@ -525,25 +543,39 @@ public struct CurioMobileDocumentListDetailLinesView: View {
 public struct CurioMobileBadgeIcon: View {
     public let systemName: String
     public let colorHex: String
-    public var size: CGFloat = 29
+    public var size: CGFloat = 28
     public var isRotating: Bool = false
     @ScaledMetric(relativeTo: .body) private var scaleFactor: CGFloat = 1.0
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    public init(systemName: String, colorHex: String, size: CGFloat = 29, isRotating: Bool = false) {
+    public init(systemName: String, colorHex: String, size: CGFloat = 28, isRotating: Bool = false) {
         self.systemName = systemName
         self.colorHex = colorHex
         self.size = size
         self.isRotating = isRotating
     }
 
+    private var dynamicSymbolFont: Font {
+        switch size {
+        case ..<25:
+            return .subheadline.weight(.medium)
+        case 25..<30:
+            return .body.weight(.medium)
+        case 30..<35:
+            return .title3.weight(.medium)
+        case 35..<44:
+            return .title2.weight(.medium)
+        default:
+            return .largeTitle.weight(.medium)
+        }
+    }
+
     public var body: some View {
-        let scaledSize = size * min(1.35, max(0.92, scaleFactor))
+        let scaledSize = size * scaleFactor
         Image(systemName: systemName)
-            .font(.system(size: scaledSize * 0.62, weight: .medium))
-            .foregroundStyle(Color(hex: colorHex))
-            .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
-            .symbolEffect(.rotate.byLayer, options: .repeating, isActive: isRotating && !reduceMotion)
+            .font(dynamicSymbolFont)
+            .foregroundStyle(Color.curioAccessibleForeground(hex: colorHex, colorScheme: colorScheme))
             .frame(width: scaledSize, height: scaledSize)
             .accessibilityHidden(true)
     }
@@ -945,24 +977,46 @@ private struct CurioMobileClampedScrollBridge: UIViewRepresentable {
 
 @MainActor
 public enum CurioMobileNavigationBarTypography {
-    public static let baseLargeTitlePointSize: CGFloat = 21
+    public enum TitleSizingStyle: Equatable, Sendable {
+        case compactDetail
+        case prominentBrandHeader
+    }
 
-    public static func largeTitleFont(compatibleWith traitCollection: UITraitCollection? = nil) -> UIFont {
-        let base = UIFont.systemFont(ofSize: baseLargeTitlePointSize, weight: .bold)
-        let metrics = UIFontMetrics(forTextStyle: .title2)
-        if let traitCollection {
-            return metrics.scaledFont(for: base, compatibleWith: traitCollection)
+    public static let baseLargeTitlePointSize: CGFloat = 22
+    public static let brandLargeTitlePointSize: CGFloat = 33
+
+    public static func largeTitleFont(
+        style: TitleSizingStyle = .compactDetail,
+        compatibleWith traitCollection: UITraitCollection? = nil
+    ) -> UIFont {
+        switch style {
+        case .prominentBrandHeader:
+            let base = UIFont.systemFont(ofSize: brandLargeTitlePointSize, weight: .bold)
+            let metrics = UIFontMetrics(forTextStyle: .largeTitle)
+            if let traitCollection {
+                return metrics.scaledFont(for: base, compatibleWith: traitCollection)
+            }
+            return metrics.scaledFont(for: base)
+        case .compactDetail:
+            let base = UIFont.systemFont(ofSize: baseLargeTitlePointSize, weight: .bold)
+            let metrics = UIFontMetrics(forTextStyle: .title2)
+            if let traitCollection {
+                return metrics.scaledFont(for: base, compatibleWith: traitCollection)
+            }
+            return metrics.scaledFont(for: base)
         }
-        return metrics.scaledFont(for: base)
     }
 
     public static func configureGlobalAppearance() {
-        let font = largeTitleFont()
+        let font = largeTitleFont(style: .prominentBrandHeader)
         UINavigationBar.appearance().largeTitleTextAttributes = [.font: font]
     }
 
-    public static func apply(to navBar: UINavigationBar) {
-        let targetFont = largeTitleFont(compatibleWith: navBar.traitCollection)
+    public static func apply(
+        to navBar: UINavigationBar,
+        style: TitleSizingStyle = .compactDetail
+    ) {
+        let targetFont = largeTitleFont(style: style, compatibleWith: navBar.traitCollection)
 
         if !matchesFont(navBar.largeTitleTextAttributes?[.font] as? UIFont, target: targetFont) {
             var attrs = navBar.largeTitleTextAttributes ?? [:]
@@ -1021,9 +1075,11 @@ public enum CurioMobileNavigationBarTypography {
 
 private struct CurioMobileNavigationTitleSizingBridge: UIViewControllerRepresentable {
     let titleKey: String
+    var style: CurioMobileNavigationBarTypography.TitleSizingStyle = .compactDetail
 
     final class ProbeViewController: UIViewController {
         var lastTitleKey: String = ""
+        var style: CurioMobileNavigationBarTypography.TitleSizingStyle = .compactDetail
 
         override func viewDidLoad() {
             super.viewDidLoad()
@@ -1056,12 +1112,12 @@ private struct CurioMobileNavigationTitleSizingBridge: UIViewControllerRepresent
 
         func syncNavigationBar(scheduleFollowUp: Bool = false) {
             if let navBar = resolveNavigationBar() {
-                CurioMobileNavigationBarTypography.apply(to: navBar)
+                CurioMobileNavigationBarTypography.apply(to: navBar, style: style)
             }
             if scheduleFollowUp {
                 DispatchQueue.main.async { [weak self] in
                     guard let self, let navBar = self.resolveNavigationBar() else { return }
-                    CurioMobileNavigationBarTypography.apply(to: navBar)
+                    CurioMobileNavigationBarTypography.apply(to: navBar, style: self.style)
                 }
             }
         }
@@ -1087,17 +1143,28 @@ private struct CurioMobileNavigationTitleSizingBridge: UIViewControllerRepresent
     func makeUIViewController(context: Context) -> ProbeViewController {
         let vc = ProbeViewController()
         vc.lastTitleKey = titleKey
+        vc.style = style
         return vc
     }
 
     func updateUIViewController(_ uiViewController: ProbeViewController, context: Context) {
-        let changed = (uiViewController.lastTitleKey != titleKey)
+        let changed = (uiViewController.lastTitleKey != titleKey || uiViewController.style != style)
         uiViewController.lastTitleKey = titleKey
+        uiViewController.style = style
         uiViewController.syncNavigationBar(scheduleFollowUp: changed)
     }
 }
 
 public extension View {
+    /// Applies Curio's prominent Apple Large Title brand header sizing (`33pt` bold Dynamic Type) on root Home screens.
+    func curioMobileBrandNavigationTitle(_ titleKey: String = "Curio") -> some View {
+        background(
+            CurioMobileNavigationTitleSizingBridge(titleKey: titleKey, style: .prominentBrandHeader)
+                .frame(width: 0, height: 0)
+                .allowsHitTesting(false)
+        )
+    }
+
     /// Applies Curio's compact, Dynamic Type–scaled navigation title typography and automatic shrink-to-fit
     /// so long document and collection names fit cleanly at the top without oversized large-title truncation.
     func curioMobileCompactNavigationTitle(_ titleKey: String = "") -> some View {
@@ -1410,9 +1477,9 @@ public struct CameraScannerSheet: View {
                         dismiss()
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 15, weight: .bold))
+                            .font(.subheadline.weight(.bold))
                             .foregroundStyle(.white)
-                            .frame(width: 40, height: 40)
+                            .frame(width: 44, height: 44)
                             .background(Circle().fill(.ultraThinMaterial).environment(\.colorScheme, .dark))
                             .overlay(Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 0.75))
                             .contentShape(Circle())
@@ -1437,23 +1504,24 @@ public struct CameraScannerSheet: View {
                             setTorch(!isTorchOn)
                         } label: {
                             Image(systemName: isTorchOn ? "flashlight.on.fill" : "flashlight.off.fill")
-                                .font(.system(size: 15, weight: .semibold))
+                                .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(isTorchOn ? Color(hex: "#FFD60A") : .white)
-                                .frame(width: 40, height: 40)
+                                .frame(width: 44, height: 44)
                                 .background(Circle().fill(.ultraThinMaterial).environment(\.colorScheme, .dark))
                                 .overlay(Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 0.75))
                                 .contentShape(Circle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Toggle Flashlight")
+                        .accessibilityValue(isTorchOn ? "On" : "Off")
                     } else {
                         Button {
                             pasteOrPromptManualCode()
                         } label: {
                             Image(systemName: "doc.on.clipboard")
-                                .font(.system(size: 15, weight: .semibold))
+                                .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.white)
-                                .frame(width: 40, height: 40)
+                                .frame(width: 44, height: 44)
                                 .background(Circle().fill(.ultraThinMaterial).environment(\.colorScheme, .dark))
                                 .overlay(Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 0.75))
                                 .contentShape(Circle())
@@ -1473,7 +1541,7 @@ public struct CameraScannerSheet: View {
                     } label: {
                         HStack(spacing: 7) {
                             Image(systemName: mode == .qrDevicePairing ? "qrcode.viewfinder" : "barcode.viewfinder")
-                                .font(.system(size: 15, weight: .semibold))
+                                .font(.subheadline.weight(.semibold))
                             Text(
                                 mode == .qrDevicePairing
                                     ? "Scan Curio Pairing QR Code"
@@ -1503,7 +1571,7 @@ public struct CameraScannerSheet: View {
                                         .frame(width: 48, height: 48)
                                         .overlay(Circle().strokeBorder(Color.white.opacity(0.24), lineWidth: 0.8))
                                     Image(systemName: "doc.on.clipboard")
-                                        .font(.system(size: 18, weight: .medium))
+                                        .font(.headline.weight(.medium))
                                         .foregroundStyle(.white)
                                 }
                                 Text("Paste")
@@ -1542,7 +1610,7 @@ public struct CameraScannerSheet: View {
                                         .frame(width: 48, height: 48)
                                         .overlay(Circle().strokeBorder(Color.white.opacity(0.24), lineWidth: 0.8))
                                     Image(systemName: "keyboard")
-                                        .font(.system(size: 18, weight: .medium))
+                                        .font(.headline.weight(.medium))
                                         .foregroundStyle(.white)
                                 }
                                 Text("Type")
@@ -1566,7 +1634,8 @@ public struct CameraScannerSheet: View {
                         .shadow(color: .black.opacity(0.22), radius: 14, y: 6)
 
                     Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 46, weight: .semibold))
+                        .font(.largeTitle.weight(.semibold))
+                        .imageScale(.large)
                         .foregroundStyle(.white, Color(hex: "#34C759"))
                 }
                 .transition(.scale(scale: 0.82).combined(with: .opacity))
@@ -1854,12 +1923,13 @@ public struct MobileNoteRichAttachmentsView: View {
                                     try? store.coreStore.removeAttachedImageFromNote(sha256: ref.sha256, noteID: note.id)
                                 } label: {
                                     Image(systemName: "xmark")
-                                        .font(.system(size: 10.5, weight: .bold))
+                                        .font(.caption2.weight(.bold))
                                         .foregroundStyle(.primary)
                                         .frame(width: 24, height: 24)
                                         .background(.ultraThinMaterial, in: Circle())
                                 }
                                 .buttonStyle(.plain)
+                                .accessibilityLabel("Remove Attached Image")
                                 .padding(8)
                             }
                             .contextMenu {
@@ -2311,15 +2381,11 @@ public struct MobileAppleNotesEditorView: UIViewRepresentable {
                 textViewDidChange(tv)
 
             case .insertInlineText(let snippet):
-                let needsSpace = safeLoc > 0
-                    && !snippet.hasPrefix("\n")
-                    && ns.substring(with: NSRange(location: safeLoc - 1, length: 1)) != " "
-                    && ns.substring(with: NSRange(location: safeLoc - 1, length: 1)) != "\n"
+                let prev = safeLoc > 0 ? ns.substring(with: NSRange(location: safeLoc - 1, length: 1)) : ""
+                let needsSpace = safeLoc > 0 && !snippet.hasPrefix("\n") && prev != " " && prev != "\n"
                 let payload = (needsSpace ? " " : "") + snippet
-                tv.textStorage.replaceCharacters(
-                    in: NSRange(location: safeLoc, length: min(sel.length, ns.length - safeLoc)),
-                    with: NSAttributedString(string: payload, attributes: baseTypingAttributes)
-                )
+                let replaceRange = NSRange(location: safeLoc, length: min(sel.length, ns.length - safeLoc))
+                tv.textStorage.replaceCharacters(in: replaceRange, with: NSAttributedString(string: payload, attributes: baseTypingAttributes))
                 tv.selectedRange = NSRange(location: safeLoc + (payload as NSString).length, length: 0)
                 textViewDidChange(tv)
 
@@ -2328,12 +2394,9 @@ public struct MobileAppleNotesEditorView: UIViewRepresentable {
                 guard !cleanTitle.isEmpty, let encodedURL = target.encodedAttributeURL() else { return }
                 let storage = tv.textStorage
                 let safeInsertLoc = CurioNoteRichTextAttributedCodec.safeSplitLocation(in: storage, proposedUTF16Location: safeLoc)
-                let needsLeadingSpace = safeInsertLoc > 0
-                    && (storage.string as NSString).substring(with: NSRange(location: safeInsertLoc - 1, length: 1)) != " "
-                    && (storage.string as NSString).substring(with: NSRange(location: safeInsertLoc - 1, length: 1)) != "\n"
-
+                let prevChar = safeInsertLoc > 0 ? (storage.string as NSString).substring(with: NSRange(location: safeInsertLoc - 1, length: 1)) : ""
                 let composite = NSMutableAttributedString()
-                if needsLeadingSpace {
+                if safeInsertLoc > 0 && prevChar != " " && prevChar != "\n" {
                     composite.append(NSAttributedString(string: " ", attributes: baseTypingAttributes))
                 }
                 var linkAttrs = baseTypingAttributes
@@ -2343,7 +2406,6 @@ public struct MobileAppleNotesEditorView: UIViewRepresentable {
                 linkAttrs[.link] = encodedURL
                 composite.append(NSAttributedString(string: cleanTitle, attributes: linkAttrs))
                 composite.append(NSAttributedString(string: " ", attributes: baseTypingAttributes))
-
                 let replaceLen = (safeInsertLoc == safeLoc) ? min(sel.length, storage.length - safeInsertLoc) : 0
                 storage.replaceCharacters(in: NSRange(location: safeInsertLoc, length: replaceLen), with: composite)
                 tv.selectedRange = NSRange(location: safeInsertLoc + composite.length, length: 0)
@@ -2360,12 +2422,9 @@ public struct MobileAppleNotesEditorView: UIViewRepresentable {
             let w = max(240, tv.bounds.width > 10 ? tv.bounds.width : 340)
             let fitted = tv.sizeThatFits(CGSize(width: w, height: .greatestFiniteMagnitude)).height
             let minH = parent.minimumMeasuredHeight
-            let pad: CGFloat = minH >= 200 ? 36 : 8
-            let target = max(minH, ceil(fitted) + pad)
+            let target = max(minH, ceil(fitted) + (minH >= 200 ? 36 : 8))
             if abs(parent.dynamicHeight - target) > 2 {
-                DispatchQueue.main.async {
-                    self.parent.dynamicHeight = target
-                }
+                DispatchQueue.main.async { self.parent.dynamicHeight = target }
             }
         }
 
@@ -2377,18 +2436,14 @@ public struct MobileAppleNotesEditorView: UIViewRepresentable {
             let baseAttrs = baseTypingAttributes
             tv.typingAttributes = baseAttrs
             guard fullRange.length > 0 else { return }
-
             let preservedLinks = CurioNoteRichTextAttributedCodec.extractLinkRanges(from: storage)
-
             storage.beginEditing()
             storage.setAttributes(baseAttrs, range: fullRange)
-
             var idx = 0
             while idx < fullNS.length {
                 let lineRange = fullNS.lineRange(for: NSRange(location: idx, length: 0))
                 let line = fullNS.substring(with: lineRange)
                 let trimmed = line.trimmingCharacters(in: .whitespaces)
-
                 if trimmed.hasPrefix("# ") {
                     storage.addAttribute(.font, value: UIFont.systemFont(ofSize: 20, weight: .semibold), range: lineRange)
                 } else if trimmed.hasPrefix("## ") {
@@ -2396,45 +2451,25 @@ public struct MobileAppleNotesEditorView: UIViewRepresentable {
                 } else if trimmed.hasPrefix("### ") {
                     storage.addAttribute(.font, value: UIFont.systemFont(ofSize: 16.5, weight: .medium), range: lineRange)
                 } else if trimmed.hasPrefix("◉ ") || trimmed.hasPrefix("- [x] ") || trimmed.hasPrefix("- [X] ") {
-                    storage.addAttributes([
-                        .foregroundColor: UIColor.secondaryLabel,
-                        .strikethroughStyle: NSUnderlineStyle.single.rawValue,
-                        .strikethroughColor: UIColor.tertiaryLabel
-                    ], range: lineRange)
+                    storage.addAttributes([.foregroundColor: UIColor.secondaryLabel, .strikethroughStyle: NSUnderlineStyle.single.rawValue, .strikethroughColor: UIColor.tertiaryLabel], range: lineRange)
                     let marker = trimmed.hasPrefix("◉ ") ? "◉" : "- [x]"
                     let mRange = (line as NSString).range(of: marker, options: .caseInsensitive)
                     if mRange.location != NSNotFound {
-                        storage.addAttributes([
-                            .foregroundColor: UIColor.systemOrange,
-                            .font: UIFont.systemFont(ofSize: 17, weight: .semibold),
-                            .strikethroughStyle: 0
-                        ], range: NSRange(location: lineRange.location + mRange.location, length: mRange.length))
+                        storage.addAttributes([.foregroundColor: UIColor.systemOrange, .font: UIFont.systemFont(ofSize: 17, weight: .semibold), .strikethroughStyle: 0], range: NSRange(location: lineRange.location + mRange.location, length: mRange.length))
                     }
                 } else if trimmed.hasPrefix("○ ") || trimmed.hasPrefix("- [ ] ") {
                     let marker = trimmed.hasPrefix("○ ") ? "○" : "- [ ]"
                     let mRange = (line as NSString).range(of: marker)
                     if mRange.location != NSNotFound {
-                        storage.addAttributes([
-                            .foregroundColor: UIColor.secondaryLabel,
-                            .font: UIFont.systemFont(ofSize: 17, weight: .medium)
-                        ], range: NSRange(location: lineRange.location + mRange.location, length: mRange.length))
+                        storage.addAttributes([.foregroundColor: UIColor.secondaryLabel, .font: UIFont.systemFont(ofSize: 17, weight: .medium)], range: NSRange(location: lineRange.location + mRange.location, length: mRange.length))
                     }
                 }
-
                 idx = NSMaxRange(lineRange)
             }
-
             for item in preservedLinks where NSMaxRange(item.range) <= fullNS.length {
-                let currentFont = (storage.attribute(.font, at: item.range.location, effectiveRange: nil) as? UIFont)
-                    ?? UIFont.systemFont(ofSize: 16, weight: .medium)
-                storage.addAttributes([
-                    CurioNoteRichTextAttributedCodec.linkTargetAttributeKey: item.url,
-                    .link: item.url,
-                    .foregroundColor: UIColor.systemBlue,
-                    .font: UIFont.systemFont(ofSize: currentFont.pointSize, weight: .medium)
-                ], range: item.range)
+                let currentFont = (storage.attribute(.font, at: item.range.location, effectiveRange: nil) as? UIFont) ?? UIFont.systemFont(ofSize: 16, weight: .medium)
+                storage.addAttributes([CurioNoteRichTextAttributedCodec.linkTargetAttributeKey: item.url, .link: item.url, .foregroundColor: UIColor.systemBlue, .font: UIFont.systemFont(ofSize: currentFont.pointSize, weight: .medium)], range: item.range)
             }
-
             storage.endEditing()
         }
     }

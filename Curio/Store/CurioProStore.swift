@@ -187,13 +187,13 @@ public final class CurioProStore {
     public var activeEntitlementSummary: String? {
         #if DEBUG
         if let testingOverrideUnlocked, testingOverrideUnlocked {
-            return "Test Override · Curio Pro"
+            return "Test Override — Curio Pro"
         }
         #endif
         if hasPurchasedStoreKitPro {
             return isFamilySharedEntitlement
-                ? "App Store · Family Sharing"
-                : "App Store · Curio Pro - Lifetime"
+                ? "App Store — Family Sharing"
+                : "App Store — Curio Pro - Lifetime"
         }
         return nil
     }

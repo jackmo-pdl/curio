@@ -33,6 +33,8 @@ public final class CurioAddressGeocoderCache {
     private var failedQueries: Set<String> = []
     private var transientCooldownUntilByQuery: [String: Date] = [:]
     private var inFlightTasks: [String: Task<ResolvedCoordinate?, Never>] = [:]
+    private var activeSearches: [UUID: MKLocalSearch] = [:]
+    private var offlineModeObserver: NSObjectProtocol?
     private var activeNetworkSearches: Int = 0
     private var pendingSlotWaiters: [CheckedContinuation<Void, Never>] = []
     private var lastSearchStartedAt: Date = .distantPast
@@ -41,7 +43,37 @@ public final class CurioAddressGeocoderCache {
     private let transientCooldownSeconds: TimeInterval = 12.0
     private let maxEntries = 500
 
-    private init() {}
+    private init() {
+        offlineModeObserver = NotificationCenter.default.addObserver(
+            forName: .curioOfflineModeDidChange,
+            object: nil,
+            queue: .main
+        ) { [weak self] note in
+            let enabled = (note.userInfo?["isOffline"] as? Bool) ?? CurioPrivacyPolicy.shared.isOfflineModeEnabled
+            guard enabled else { return }
+            MainActor.assumeIsolated {
+                self?.cancelAllInFlightSearches()
+            }
+        }
+    }
+
+    /// Immediately aborts all active `MKLocalSearch` network requests and awaiting geocode tasks (`SEC-25`).
+    public func cancelAllInFlightSearches() {
+        let searches = Array(activeSearches.values)
+        activeSearches.removeAll()
+        for search in searches {
+            search.cancel()
+        }
+        let tasks = Array(inFlightTasks.values)
+        inFlightTasks.removeAll()
+        for task in tasks {
+            task.cancel()
+        }
+    }
+
+    public var activeSearchCountForTesting: Int {
+        activeSearches.count + inFlightTasks.count
+    }
 
     public func normalizedKey(for rawQuery: String) -> String {
         rawQuery
@@ -184,8 +216,19 @@ public final class CurioAddressGeocoderCache {
                 let request = MKLocalSearch.Request()
                 request.naturalLanguageQuery = trimmed
                 let search = MKLocalSearch(request: request)
+                let searchID = UUID()
+                self.activeSearches[searchID] = search
+                defer {
+                    if let active = self.activeSearches.removeValue(forKey: searchID) {
+                        active.cancel()
+                    }
+                }
                 do {
                     let response = try await search.start()
+                    if Task.isCancelled || policy.isOfflineModeEnabled {
+                        recordedOutcome = .transientFailure
+                        return nil
+                    }
                     if let item = response.mapItems.first {
                         let coord = item.placemark.coordinate
                         if coord.latitude.isFinite,
@@ -248,6 +291,9 @@ public final class CurioAddressGeocoderCache {
 
         switch recordedOutcome {
         case .resolved(let coord):
+            guard !policy.isOfflineModeEnabled else {
+                return nil
+            }
             if resolvedByQuery.count >= maxEntries, let firstKey = resolvedByQuery.keys.first {
                 resolvedByQuery.removeValue(forKey: firstKey)
             }
@@ -606,7 +652,6 @@ public struct CurioDocumentAddressMapCardView: View {
                         Image(systemName: didCopy ? "checkmark" : "doc.on.doc")
                             .font(.system(size: actionIconFontSize - 0.5, weight: .medium))
                             .foregroundStyle(didCopy ? CurioSymbolMicroMotion.confirmGreen : Color.secondary)
-                            .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace.downUp))
                             .frame(width: actionButtonDiameter, height: actionButtonDiameter)
                             .background(
                                 CurioAddressTypography.greySurfaceFill(colorScheme: colorScheme),
@@ -1021,7 +1066,7 @@ public struct CurioAddressEditorCardView: View {
                                 commitAddress(next)
                             }
                         ),
-                        prompt: Text("Optional (e.g. Headquarters, Home)").foregroundStyle(.secondary.opacity(0.50))
+                        prompt: Text("e.g. Headquarters, Home").foregroundStyle(.secondary.opacity(0.50))
                     )
                     .font(CurioAddressTypography.body())
                     .accessibilityLabel("\(title) place label")
@@ -1385,7 +1430,7 @@ public struct CurioCollectionMultiPinMapCardView: View {
                             Text("Map")
                                 .font(CurioAddressTypography.captionSemibold)
                                 .foregroundStyle(.secondary)
-                            Text("· \(entries.count) \(entries.count == 1 ? "location" : "locations")")
+                            Text("(\(entries.count) \(entries.count == 1 ? "location" : "locations"))")
                                 .font(CurioAddressTypography.caption)
                                 .foregroundStyle(.secondary)
                                 .contentTransition(.numericText())

@@ -38,6 +38,10 @@ public struct CurioListEntity: AppEntity, Identifiable, Sendable {
         )
     }
 
+    static func appLockedPlaceholder(id: UUID) -> CurioListEntity {
+        CurioListEntity(id: id, name: "Locked List", itemNames: [])
+    }
+
     public var displayRepresentation: DisplayRepresentation {
         let label = "\(itemCount) item\(itemCount == 1 ? "" : "s")"
         return DisplayRepresentation(
@@ -48,25 +52,47 @@ public struct CurioListEntity: AppEntity, Identifiable, Sendable {
     }
 }
 
+@MainActor
+private func isPicklistEligibleIgnoringLock(_ listID: UUID, in core: CurioVaultSessionStore) -> Bool {
+    guard core.picklists.contains(where: { $0.id == listID }) else { return false }
+    let colsByID = Dictionary(uniqueKeysWithValues: core.collections.map { ($0.id, $0) })
+    let refCols = core.fieldsByCollection.values.joined()
+        .filter { $0.configuration.sharedPicklistID == listID }
+        .compactMap { colsByID[$0.collectionID] }
+    if !refCols.isEmpty && refCols.allSatisfy({ $0.effectiveShortcutsPolicy == .disabled }) {
+        return false
+    }
+    return true
+}
+
 public struct CurioListEntityQuery: EntityStringQuery {
     public init() {}
 
     @MainActor
     public func entities(for identifiers: [UUID]) async throws -> [CurioListEntity] {
-        let (_, core) = try resolveShortcutsCoreVaultStore()
+        let (host, core) = try resolveShortcutsCoreVaultStore()
+        if host.shortcutsIsAppLocked {
+            return identifiers.compactMap { id in
+                isPicklistEligibleIgnoringLock(id, in: core)
+                    ? CurioListEntity.appLockedPlaceholder(id: id)
+                    : nil
+            }
+        }
         let byID = Dictionary(uniqueKeysWithValues: core.shortcutsAccessiblePicklists().map { ($0.id, $0) })
         return identifiers.compactMap { byID[$0].map(CurioListEntity.init(picklist:)) }
     }
 
     @MainActor
     public func entities(matching string: String) async throws -> [CurioListEntity] {
-        let (_, core) = try resolveShortcutsCoreVaultStore()
+        let (host, core) = try resolveShortcutsCoreVaultStore()
+        guard !host.shortcutsIsAppLocked else { return [] }
         return core.shortcutsAllLists(matching: string).map(CurioListEntity.init(picklist:))
     }
 
     @MainActor
     public func suggestedEntities() async throws -> [CurioListEntity] {
-        let (_, core) = try resolveShortcutsCoreVaultStore()
+        let (host, core) = try resolveShortcutsCoreVaultStore()
+        guard !host.shortcutsIsAppLocked else { return [] }
         return core.shortcutsAccessiblePicklists().map(CurioListEntity.init(picklist:))
     }
 }
@@ -97,14 +123,43 @@ public struct CurioListItemEntity: AppEntity, Identifiable, Sendable {
     public let listID: UUID
     public let optionID: UUID
 
+    fileprivate init(
+        listID: UUID,
+        optionID: UUID,
+        name: String,
+        listName: String,
+        colorHex: String,
+        sortOrder: Int
+    ) {
+        self.id = "\(listID.uuidString)::\(optionID.uuidString)"
+        self.listID = listID
+        self.optionID = optionID
+        self.name = name
+        self.listName = listName
+        self.colorHex = colorHex
+        self.sortOrder = sortOrder
+    }
+
     public init(list: PicklistDefinition, option: PicklistOption) {
-        self.id = "\(list.id.uuidString)::\(option.id.uuidString)"
-        self.listID = list.id
-        self.optionID = option.id
-        self.name = option.name
-        self.listName = list.name
-        self.colorHex = option.colorHex
-        self.sortOrder = option.sortOrder
+        self.init(
+            listID: list.id,
+            optionID: option.id,
+            name: option.name,
+            listName: list.name,
+            colorHex: option.colorHex,
+            sortOrder: option.sortOrder
+        )
+    }
+
+    static func appLockedPlaceholder(listID: UUID, optionID: UUID) -> CurioListItemEntity {
+        CurioListItemEntity(
+            listID: listID,
+            optionID: optionID,
+            name: "Locked Item",
+            listName: "Locked List",
+            colorHex: "#8E8E93",
+            sortOrder: 0
+        )
     }
 
     fileprivate static func parseCompositeID(_ raw: String) -> (listID: UUID, optionID: UUID)? {
@@ -131,7 +186,19 @@ public struct CurioListItemEntityQuery: EntityStringQuery {
 
     @MainActor
     public func entities(for identifiers: [String]) async throws -> [CurioListItemEntity] {
-        let (_, core) = try resolveShortcutsCoreVaultStore()
+        let (host, core) = try resolveShortcutsCoreVaultStore()
+        if host.shortcutsIsAppLocked {
+            let allListsByID = Dictionary(uniqueKeysWithValues: core.picklists.map { ($0.id, $0) })
+            return identifiers.compactMap { raw in
+                guard let (lid, oid) = CurioListItemEntity.parseCompositeID(raw),
+                      isPicklistEligibleIgnoringLock(lid, in: core),
+                      let list = allListsByID[lid],
+                      list.options.contains(where: { $0.id == oid }) else {
+                    return nil
+                }
+                return CurioListItemEntity.appLockedPlaceholder(listID: lid, optionID: oid)
+            }
+        }
         let listsByID = Dictionary(uniqueKeysWithValues: core.shortcutsAccessiblePicklists().map { ($0.id, $0) })
         return identifiers.compactMap { raw in
             guard let (lid, oid) = CurioListItemEntity.parseCompositeID(raw),
@@ -145,7 +212,8 @@ public struct CurioListItemEntityQuery: EntityStringQuery {
 
     @MainActor
     public func entities(matching string: String) async throws -> [CurioListItemEntity] {
-        let (_, core) = try resolveShortcutsCoreVaultStore()
+        let (host, core) = try resolveShortcutsCoreVaultStore()
+        guard !host.shortcutsIsAppLocked else { return [] }
         let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         var out: [CurioListItemEntity] = []
         for list in core.shortcutsAccessiblePicklists() {
@@ -162,7 +230,8 @@ public struct CurioListItemEntityQuery: EntityStringQuery {
 
     @MainActor
     public func suggestedEntities() async throws -> [CurioListItemEntity] {
-        let (_, core) = try resolveShortcutsCoreVaultStore()
+        let (host, core) = try resolveShortcutsCoreVaultStore()
+        guard !host.shortcutsIsAppLocked else { return [] }
         var out: [CurioListItemEntity] = []
         for list in core.shortcutsAccessiblePicklists() {
             for opt in list.options.sorted(by: { $0.sortOrder < $1.sortOrder }) {
@@ -198,20 +267,52 @@ public struct CurioSavedViewEntity: AppEntity, Identifiable, Sendable {
     @Property(title: "Filter Count")
     public var filterCount: Int
 
-    public init(view: SavedViewDefinition, collectionName: String) {
-        self.id = view.id
-        self.collectionID = view.collectionID
-        self.symbolName = view.layout.symbolName
-        self.name = view.name
+    fileprivate init(
+        id: UUID,
+        collectionID: UUID,
+        symbolName: String,
+        name: String,
+        collectionName: String,
+        layoutName: String,
+        filterCount: Int
+    ) {
+        self.id = id
+        self.collectionID = collectionID
+        self.symbolName = symbolName
+        self.name = name
         self.collectionName = collectionName
-        self.layoutName = view.layout.rawValue.localizedCapitalized
-        self.filterCount = view.filters.count
+        self.layoutName = layoutName
+        self.filterCount = filterCount
+    }
+
+    public init(view: SavedViewDefinition, collectionName: String) {
+        self.init(
+            id: view.id,
+            collectionID: view.collectionID,
+            symbolName: view.layout.symbolName,
+            name: view.name,
+            collectionName: collectionName,
+            layoutName: view.layout.rawValue.localizedCapitalized,
+            filterCount: view.filters.count
+        )
+    }
+
+    static func appLockedPlaceholder(id: UUID, collectionID: UUID) -> CurioSavedViewEntity {
+        CurioSavedViewEntity(
+            id: id,
+            collectionID: collectionID,
+            symbolName: "lock.fill",
+            name: "Locked View",
+            collectionName: "Locked Collection",
+            layoutName: "Locked",
+            filterCount: 0
+        )
     }
 
     public var displayRepresentation: DisplayRepresentation {
         DisplayRepresentation(
             title: "\(name)",
-            subtitle: "\(collectionName) • \(layoutName)",
+            subtitle: "\(collectionName) — \(layoutName)",
             image: .init(systemName: symbolName)
         )
     }
@@ -222,8 +323,19 @@ public struct CurioSavedViewEntityQuery: EntityStringQuery {
 
     @MainActor
     public func entities(for identifiers: [UUID]) async throws -> [CurioSavedViewEntity] {
-        let (_, core) = try resolveShortcutsCoreVaultStore()
+        let (host, core) = try resolveShortcutsCoreVaultStore()
         let colsByID = Dictionary(uniqueKeysWithValues: core.collections.map { ($0.id, $0) })
+        if host.shortcutsIsAppLocked {
+            let allViewsByID = Dictionary(
+                uniqueKeysWithValues: core.savedViews.map { ($0.id, $0) }
+            )
+            return identifiers.compactMap { id in
+                guard let view = allViewsByID[id],
+                      let col = colsByID[view.collectionID],
+                      col.effectiveShortcutsPolicy != .disabled else { return nil }
+                return CurioSavedViewEntity.appLockedPlaceholder(id: view.id, collectionID: view.collectionID)
+            }
+        }
         let useBlind = CurioPrivacyPolicy.shared.useBlindShortcutAliases
         let eligibleViews = Dictionary(uniqueKeysWithValues: core.shortcutsEligibleSavedViews().map { ($0.id, $0) })
         return identifiers.compactMap { id in
@@ -236,7 +348,8 @@ public struct CurioSavedViewEntityQuery: EntityStringQuery {
 
     @MainActor
     public func entities(matching string: String) async throws -> [CurioSavedViewEntity] {
-        let (_, core) = try resolveShortcutsCoreVaultStore()
+        let (host, core) = try resolveShortcutsCoreVaultStore()
+        guard !host.shortcutsIsAppLocked else { return [] }
         let colsByID = Dictionary(uniqueKeysWithValues: core.collections.map { ($0.id, $0) })
         let useBlind = CurioPrivacyPolicy.shared.useBlindShortcutAliases
         let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -297,7 +410,7 @@ public struct CurioSummaryEntity: AppEntity, Identifiable, Sendable {
     public var displayRepresentation: DisplayRepresentation {
         DisplayRepresentation(
             title: "\(title): \(formattedValue)",
-            subtitle: "\(collectionName) • \(functionName)",
+            subtitle: "\(collectionName) — \(functionName)",
             image: .init(systemName: "chart.bar.xaxis")
         )
     }
@@ -308,20 +421,23 @@ public struct CurioSummaryEntityQuery: EntityStringQuery {
 
     @MainActor
     public func entities(for identifiers: [UUID]) async throws -> [CurioSummaryEntity] {
-        let (_, core) = try resolveShortcutsCoreVaultStore()
+        let (host, core) = try resolveShortcutsCoreVaultStore()
+        guard !host.shortcutsIsAppLocked else { return [] }
         let byID = Dictionary(uniqueKeysWithValues: core.shortcutsEvaluatedSummaries().map { ($0.id, $0) })
         return identifiers.compactMap { byID[$0].map(CurioSummaryEntity.init(snapshot:)) }
     }
 
     @MainActor
     public func entities(matching string: String) async throws -> [CurioSummaryEntity] {
-        let (_, core) = try resolveShortcutsCoreVaultStore()
+        let (host, core) = try resolveShortcutsCoreVaultStore()
+        guard !host.shortcutsIsAppLocked else { return [] }
         return core.shortcutsEvaluatedSummaries(matching: string).map(CurioSummaryEntity.init(snapshot:))
     }
 
     @MainActor
     public func suggestedEntities() async throws -> [CurioSummaryEntity] {
-        let (_, core) = try resolveShortcutsCoreVaultStore()
+        let (host, core) = try resolveShortcutsCoreVaultStore()
+        guard !host.shortcutsIsAppLocked else { return [] }
         return core.shortcutsEvaluatedSummaries().map(CurioSummaryEntity.init(snapshot:))
     }
 }
@@ -353,21 +469,56 @@ public struct CurioFieldEntity: AppEntity, Identifiable, Sendable {
     @Property(title: "Formula Expression")
     public var formulaExpression: String?
 
-    public init(field: FieldDefinition, collectionName: String) {
-        self.id = field.id
-        self.collectionID = field.collectionID
-        self.symbolName = field.kind.symbolName
-        self.name = field.name
-        self.typeName = field.kind.displayName
+    fileprivate init(
+        id: UUID,
+        collectionID: UUID,
+        symbolName: String,
+        name: String,
+        typeName: String,
+        collectionName: String,
+        isPrimaryTitle: Bool,
+        formulaExpression: String?
+    ) {
+        self.id = id
+        self.collectionID = collectionID
+        self.symbolName = symbolName
+        self.name = name
+        self.typeName = typeName
         self.collectionName = collectionName
-        self.isPrimaryTitle = field.isPrimaryTitle
-        self.formulaExpression = field.configuration.formulaExpression
+        self.isPrimaryTitle = isPrimaryTitle
+        self.formulaExpression = formulaExpression
+    }
+
+    public init(field: FieldDefinition, collectionName: String) {
+        self.init(
+            id: field.id,
+            collectionID: field.collectionID,
+            symbolName: field.kind.symbolName,
+            name: field.name,
+            typeName: field.kind.displayName,
+            collectionName: collectionName,
+            isPrimaryTitle: field.isPrimaryTitle,
+            formulaExpression: field.configuration.formulaExpression
+        )
+    }
+
+    static func appLockedPlaceholder(id: UUID, collectionID: UUID) -> CurioFieldEntity {
+        CurioFieldEntity(
+            id: id,
+            collectionID: collectionID,
+            symbolName: "lock.fill",
+            name: "Locked Field",
+            typeName: "Locked",
+            collectionName: "Locked Collection",
+            isPrimaryTitle: false,
+            formulaExpression: nil
+        )
     }
 
     public var displayRepresentation: DisplayRepresentation {
         DisplayRepresentation(
             title: "\(name)",
-            subtitle: "\(collectionName) • \(typeName)",
+            subtitle: "\(collectionName) — \(typeName)",
             image: .init(systemName: symbolName)
         )
     }
@@ -378,7 +529,22 @@ public struct CurioFieldEntityQuery: EntityStringQuery {
 
     @MainActor
     public func entities(for identifiers: [UUID]) async throws -> [CurioFieldEntity] {
-        let (_, core) = try resolveShortcutsCoreVaultStore()
+        let (host, core) = try resolveShortcutsCoreVaultStore()
+        if host.shortcutsIsAppLocked {
+            var eligibleFieldCollectionIDs: [UUID: UUID] = [:]
+            for col in core.collections
+            where col.effectiveShortcutsPolicy != .disabled
+                && !(col.containerKind == .webClips && CurioPrivacyPolicy.shared.isOfflineModeEnabled) {
+                for field in core.fields(for: col.id)
+                where field.kind != .secret && !(field.kind == .group && field.configuration.groupItemKind == .secret) {
+                    eligibleFieldCollectionIDs[field.id] = col.id
+                }
+            }
+            return identifiers.compactMap { id in
+                guard let colID = eligibleFieldCollectionIDs[id] else { return nil }
+                return CurioFieldEntity.appLockedPlaceholder(id: id, collectionID: colID)
+            }
+        }
         let useBlind = CurioPrivacyPolicy.shared.useBlindShortcutAliases
         var byID: [UUID: (FieldDefinition, String)] = [:]
         for col in core.shortcutsEligibleCollections() where core.isCollectionAccessibleInShortcuts(col) {
@@ -396,7 +562,8 @@ public struct CurioFieldEntityQuery: EntityStringQuery {
 
     @MainActor
     public func entities(matching string: String) async throws -> [CurioFieldEntity] {
-        let (_, core) = try resolveShortcutsCoreVaultStore()
+        let (host, core) = try resolveShortcutsCoreVaultStore()
+        guard !host.shortcutsIsAppLocked else { return [] }
         let useBlind = CurioPrivacyPolicy.shared.useBlindShortcutAliases
         let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         var out: [CurioFieldEntity] = []
@@ -482,14 +649,15 @@ public struct CurioLocationEntityQuery: EntityQuery {
 
     @MainActor
     public func entities(for identifiers: [String]) async throws -> [CurioLocationEntity] {
-        let (_, core) = try resolveShortcutsCoreVaultStore()
+        let (host, core) = try resolveShortcutsCoreVaultStore()
+        guard !host.shortcutsIsAppLocked else { return [] }
         return identifiers.compactMap { raw in
             let parts = raw.components(separatedBy: "::")
             guard let docID = parts.first.flatMap(UUID.init(uuidString:)),
                   let doc = core.documentsByID[docID],
                   let col = core.collections.first(where: { $0.id == doc.collectionID }),
                   col.effectiveShortcutsPolicy == .allowed,
-                  core.isCollectionUnlocked(col) else { return nil }
+                  core.shortcutsIsCollectionUnlocked(col) else { return nil }
             let fieldToken = parts.count >= 2 ? parts[1] : ""
             let parsedFieldID = UUID(uuidString: fieldToken)
             guard let resolved = try? core.shortcutsExtractAddressFieldAndValue(
@@ -631,7 +799,8 @@ public struct CurioFindCollectionsIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<[CurioCollectionEntity]> {
-        let store = try resolveShortcutsHostStore()
+        let (store, lease) = try await resolveAuthorizedShortcutsHostStore(actionName: "Find Collections")
+        defer { lease.end() }
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let results = store.shortcutsEligibleCollections().filter { col in
             if !includeSubcollections && col.parentID != nil { return false }
@@ -678,7 +847,8 @@ public struct CurioFindListsIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<[CurioListEntity]> {
-        let (_, core) = try resolveShortcutsCoreVaultStore()
+        let (_, core, lease) = try await resolveAuthorizedShortcutsCoreVaultStore(actionName: "Find Lists")
+        defer { lease.end() }
         let matches = core.shortcutsAllLists(matching: query).map(CurioListEntity.init(picklist:))
         CurioPrivacyPolicy.shared.recordShortcutsActivity(
             actionName: "Find Lists",
@@ -718,7 +888,8 @@ public struct CurioFindListItemsIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<[CurioListItemEntity]> {
-        let (_, core) = try resolveShortcutsCoreVaultStore()
+        let (_, core, lease) = try await resolveAuthorizedShortcutsCoreVaultStore(actionName: "Find List Items")
+        defer { lease.end() }
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let targetLists = core.shortcutsAccessiblePicklists().filter { candidate in
             if let list { return candidate.id == list.id }
@@ -732,9 +903,13 @@ public struct CurioFindListItemsIntent: AppIntent {
                 }
             }
         }
+        let resolvedListLabel: String = {
+            guard let list else { return "All Shared Lists" }
+            return core.picklists.first(where: { $0.id == list.id })?.name ?? list.name
+        }()
         CurioPrivacyPolicy.shared.recordShortcutsActivity(
             actionName: "Find List Items",
-            targetLabel: list?.name ?? "All Shared Lists",
+            targetLabel: resolvedListLabel,
             status: "Allowed (\(results.count))"
         )
         return .result(value: results)
@@ -770,7 +945,8 @@ public struct CurioFindSummariesIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<[CurioSummaryEntity]> {
-        let (host, core) = try resolveShortcutsCoreVaultStore()
+        let (host, core, lease) = try await resolveAuthorizedShortcutsCoreVaultStore(actionName: "Find Summaries")
+        defer { lease.end() }
         if let colEntity = collection {
             guard let col = host.shortcutsCollection(id: colEntity.id) else {
                 throw CurioSecurityError.vaultLocked
@@ -812,7 +988,8 @@ public struct CurioFindViewsIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<[CurioSavedViewEntity]> {
-        let (host, core) = try resolveShortcutsCoreVaultStore()
+        let (host, core, lease) = try await resolveAuthorizedShortcutsCoreVaultStore(actionName: "Find Views")
+        defer { lease.end() }
         if let colEntity = collection {
             guard let col = host.shortcutsCollection(id: colEntity.id) else {
                 throw CurioSecurityError.vaultLocked
@@ -871,7 +1048,8 @@ public struct CurioGetCollectionFieldsIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<[CurioFieldEntity]> {
-        let (host, core) = try resolveShortcutsCoreVaultStore()
+        let (host, core, lease) = try await resolveAuthorizedShortcutsCoreVaultStore(actionName: "Get Collection Fields")
+        defer { lease.end() }
         guard let col = host.shortcutsCollection(id: collection.id) else {
             throw CurioSecurityError.vaultLocked
         }
@@ -978,11 +1156,13 @@ public struct CurioUpsertCollectionFieldIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<CurioFieldEntity> & ProvidesDialog {
-        let (host, core) = try resolveShortcutsCoreVaultStore()
+        let actionLabel = "Configure Field (\(fieldName))"
+        let (host, core, lease) = try await resolveAuthorizedShortcutsCoreVaultStore(actionName: actionLabel)
+        defer { lease.end() }
         guard let col = host.shortcutsCollection(id: collection.id) else {
             throw CurioSecurityError.vaultLocked
         }
-        try await authorizeShortcutsCollection(col, in: host, actionName: "Configure Field (\(fieldName))")
+        try await authorizeShortcutsCollection(col, in: host, actionName: actionLabel)
 
         let saved = try core.shortcutsUpsertField(
             in: col.id,
@@ -1032,19 +1212,19 @@ public struct CurioDeleteCollectionFieldIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ProvidesDialog {
-        let (host, core) = try resolveShortcutsCoreVaultStore()
+        let (host, core, lease) = try await resolveAuthorizedShortcutsCoreVaultStore(actionName: "Delete Field from Collection")
+        defer { lease.end() }
         guard let col = host.shortcutsCollection(id: field.collectionID) else {
             throw CurioSecurityError.vaultLocked
         }
-        try await authorizeShortcutsCollection(col, in: host, actionName: "Delete Field (\(field.name))")
-        core.beginShortcutsScopedAccess()
-        defer { core.endShortcutsScopedAccess() }
+        let realFieldName = core.fields(for: col.id).first(where: { $0.id == field.id })?.name ?? field.name
+        try await authorizeShortcutsCollection(col, in: host, actionName: "Delete Field (\(realFieldName))")
         try await requestConfirmation(
-            dialog: "Delete field \"\(field.name)\" and its values from \(col.name)? This cannot be undone."
+            dialog: "Delete field \"\(realFieldName)\" and its values from \(col.name)? This cannot be undone."
         )
         try core.shortcutsDeleteField(id: field.id, in: col.id)
         notifyHostStoreAfterExternalCoreMutation()
-        return .result(dialog: "Deleted field \"\(field.name)\" from \(col.name).")
+        return .result(dialog: "Deleted field \"\(realFieldName)\" from \(col.name).")
     }
 }
 
@@ -1075,7 +1255,8 @@ public struct CurioDeleteCollectionIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ProvidesDialog {
-        let (host, core) = try resolveShortcutsCoreVaultStore()
+        let (host, core, lease) = try await resolveAuthorizedShortcutsCoreVaultStore(actionName: "Delete Collection")
+        defer { lease.end() }
         guard let col = host.shortcutsCollection(id: collection.id) else {
             throw CurioSecurityError.vaultLocked
         }
@@ -1083,8 +1264,6 @@ public struct CurioDeleteCollectionIntent: AppIntent {
             throw CurioShortcutsActionError.cannotDeleteSystemCollection
         }
         try await authorizeShortcutsCollection(col, in: host, actionName: "Delete Collection")
-        core.beginShortcutsScopedAccess()
-        defer { core.endShortcutsScopedAccess() }
         let count = core.totalDocumentCount(in: col.id)
         try await requestConfirmation(
             dialog: "Delete collection \"\(col.name)\" and all \(count) document\(count == 1 ? "" : "s")? This cannot be undone."
@@ -1132,7 +1311,8 @@ public struct CurioAddListIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<CurioListEntity> & ProvidesDialog {
-        let (_, core) = try resolveShortcutsCoreVaultStore()
+        let (_, core, lease) = try await resolveAuthorizedShortcutsCoreVaultStore(actionName: "Add List")
+        defer { lease.end() }
         let items = starterItems.map(CurioVaultSessionStore.splitDelimitedTokens) ?? []
         let created = try core.shortcutsCreateList(name: name, initialItems: items)
         CurioPrivacyPolicy.shared.recordShortcutsActivity(
@@ -1174,7 +1354,8 @@ public struct CurioGetListItemsIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<[CurioListItemEntity]> {
-        let (host, core) = try resolveShortcutsCoreVaultStore()
+        let (host, core, lease) = try await resolveAuthorizedShortcutsCoreVaultStore(actionName: "Get List Items")
+        defer { lease.end() }
         var authorizedColIDs = Set<UUID>()
         if !core.isPicklistReadableInShortcuts(list.id) {
             let refColIDs = Set(
@@ -1252,7 +1433,8 @@ public struct CurioAddListItemIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<CurioListItemEntity> & ProvidesDialog {
-        let (host, core) = try resolveShortcutsCoreVaultStore()
+        let (host, core, lease) = try await resolveAuthorizedShortcutsCoreVaultStore(actionName: "Add List Item")
+        defer { lease.end() }
         let refColIDs = Set(
             core.fieldsByCollection.values.joined()
                 .filter { $0.configuration.sharedPicklistID == list.id }
@@ -1271,7 +1453,7 @@ public struct CurioAddListItemIntent: AppIntent {
         notifyHostStoreAfterExternalCoreMutation()
         CurioPrivacyPolicy.shared.recordShortcutsActivity(
             actionName: "Add List Item",
-            targetLabel: "\(updatedList.name) • \(item.name)",
+            targetLabel: "\(updatedList.name) — \(item.name)",
             status: "Saved"
         )
         return .result(
@@ -1312,7 +1494,8 @@ public struct CurioFindOrAddListItemIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ReturnsValue<CurioListItemEntity> {
-        let (host, core) = try resolveShortcutsCoreVaultStore()
+        let (host, core, lease) = try await resolveAuthorizedShortcutsCoreVaultStore(actionName: "Find or Add List Item")
+        defer { lease.end() }
         let refColIDs = Set(
             core.fieldsByCollection.values.joined()
                 .filter { $0.configuration.sharedPicklistID == list.id }
@@ -1333,7 +1516,7 @@ public struct CurioFindOrAddListItemIntent: AppIntent {
         }
         CurioPrivacyPolicy.shared.recordShortcutsActivity(
             actionName: "Find or Add List Item",
-            targetLabel: "\(updatedList.name) • \(item.name)",
+            targetLabel: "\(updatedList.name) — \(item.name)",
             status: wasCreated ? "Created" : "Found Existing"
         )
         return .result(value: CurioListItemEntity(list: updatedList, option: item))
@@ -1367,7 +1550,8 @@ public struct CurioDeleteListItemIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ProvidesDialog {
-        let (host, core) = try resolveShortcutsCoreVaultStore()
+        let (host, core, lease) = try await resolveAuthorizedShortcutsCoreVaultStore(actionName: "Delete List Item")
+        defer { lease.end() }
         let refColIDs = Set(
             core.fieldsByCollection.values.joined()
                 .filter { $0.configuration.sharedPicklistID == listItem.listID }
@@ -1378,23 +1562,24 @@ public struct CurioDeleteListItemIntent: AppIntent {
                 try await authorizeShortcutsCollection(col, in: host, actionName: "Delete List Item")
             }
         }
-        core.beginShortcutsScopedAccess()
-        defer { core.endShortcutsScopedAccess() }
+        let matchedList = core.picklists.first(where: { $0.id == listItem.listID })
+        let realListName = matchedList?.name ?? listItem.listName
+        let realItemName = matchedList?.options.first(where: { $0.id == listItem.optionID })?.name ?? listItem.name
         try await requestConfirmation(
-            dialog: "Remove \"\(listItem.name)\" from Shared List \"\(listItem.listName)\"?"
+            dialog: "Remove \"\(realItemName)\" from Shared List \"\(realListName)\"?"
         )
         let updated = try core.shortcutsDeleteListItem(
             in: listItem.listID,
             itemID: listItem.optionID,
-            itemName: listItem.name
+            itemName: realItemName
         )
         notifyHostStoreAfterExternalCoreMutation()
         CurioPrivacyPolicy.shared.recordShortcutsActivity(
             actionName: "Delete List Item",
-            targetLabel: "\(updated.name) • \(listItem.name)",
+            targetLabel: "\(updated.name) — \(realItemName)",
             status: "Deleted"
         )
-        return .result(dialog: "Removed \"\(listItem.name)\" from \(updated.name).")
+        return .result(dialog: "Removed \"\(realItemName)\" from \(updated.name).")
     }
 }
 
@@ -1425,7 +1610,8 @@ public struct CurioDeleteListIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ProvidesDialog {
-        let (host, core) = try resolveShortcutsCoreVaultStore()
+        let (host, core, lease) = try await resolveAuthorizedShortcutsCoreVaultStore(actionName: "Delete List")
+        defer { lease.end() }
         let refColIDs = Set(
             core.fieldsByCollection.values
                 .joined()
@@ -1437,19 +1623,17 @@ public struct CurioDeleteListIntent: AppIntent {
                 try await authorizeShortcutsCollection(col, in: host, actionName: "Delete List")
             }
         }
-        core.beginShortcutsScopedAccess()
-        defer { core.endShortcutsScopedAccess() }
+        let realListName = core.picklists.first(where: { $0.id == list.id })?.name ?? list.name
         try await requestConfirmation(
-            dialog: "Delete Shared List \"\(list.name)\"? Fields using it will keep their existing text values."
+            dialog: "Delete Shared List \"\(realListName)\"? Fields using it will keep their existing text values."
         )
-        let label = list.name
         try core.shortcutsDeleteList(id: list.id)
         notifyHostStoreAfterExternalCoreMutation()
         CurioPrivacyPolicy.shared.recordShortcutsActivity(
             actionName: "Delete List",
-            targetLabel: label,
+            targetLabel: realListName,
             status: "Deleted"
         )
-        return .result(dialog: "Deleted list \"\(label)\".")
+        return .result(dialog: "Deleted list \"\(realListName)\".")
     }
 }

@@ -7,6 +7,7 @@ public struct CurioiOSRootView: View {
     @Bindable var store: MobileWorkspaceStore
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var passphraseInput: String = ""
     @State private var passphraseError: Bool = false
 
@@ -35,12 +36,12 @@ public struct CurioiOSRootView: View {
                             .foregroundStyle(Color.accentColor)
                         }
                     }
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, CurioSpacing.md)
                     .padding(.vertical, 10)
                     .background(.ultraThinMaterial, in: Capsule())
                     .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
                     .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
-                    .padding(.bottom, horizontalSizeClass == .regular ? 24 : 64)
+                    .padding(.bottom, horizontalSizeClass == .regular ? CurioSpacing.xl : 72)
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
             }
@@ -63,21 +64,18 @@ public struct CurioiOSRootView: View {
                     .transition(.opacity)
                     .zIndex(100)
             } else if !store.isSceneActive && CurioPrivacyPolicy.shared.blurWhenInactive {
-                ZStack {
-                    Rectangle()
-                        .fill(.ultraThinMaterial)
-                        .ignoresSafeArea()
-                    VStack(spacing: 10) {
-                        Image(systemName: "lock.shield.fill")
-                            .font(.system(size: 44))
-                            .foregroundStyle(Color.accentColor)
-                        Text("Curio Protected")
-                            .font(.headline)
-                    }
-                }
-                .zIndex(20)
+                MobileInactivePrivacyBlurShieldView()
+                    .zIndex(20)
             }
         }
+        .background(
+            MobileTopLevelPrivacyShieldWindowHost(
+                store: store,
+                isShieldActive: store.isAppLocked || (!store.isSceneActive && CurioPrivacyPolicy.shared.blurWhenInactive)
+            )
+            .frame(width: 0, height: 0)
+            .allowsHitTesting(false)
+        )
         .animation(reduceMotion ? .easeOut(duration: 0.14) : .snappy(duration: 0.22, extraBounce: 0), value: store.toastMessage)
         .animation(reduceMotion ? .easeOut(duration: 0.14) : .snappy(duration: 0.24, extraBounce: 0), value: store.centerGlassNotice)
         .onAppear {
@@ -204,7 +202,7 @@ public struct CurioiOSRootView: View {
             }
         }
 
-        if #available(iOS 26.0, *) {
+        if #available(iOS 26.0, *), !dynamicTypeSize.isAccessibilitySize {
             baseTabs.tabBarMinimizeBehavior(.onScrollDown)
         } else {
             baseTabs
@@ -245,8 +243,8 @@ struct PadWorkspaceRootView: View {
                 NavigationSplitView(columnVisibility: $splitViewVisibility) {
                     padSidebarColumn
                         .navigationTitle("Curio")
-                        .navigationBarTitleDisplayMode(.inline)
-                        .curioMobileCompactNavigationTitle("Curio")
+                        .navigationBarTitleDisplayMode(.large)
+                        .curioMobileBrandNavigationTitle("Curio")
                         .navigationSplitViewColumnWidth(min: 248, ideal: 284, max: 324)
                 } detail: {
                     NavigationStack(path: $store.collectionsNavPath) {
@@ -284,8 +282,8 @@ struct PadWorkspaceRootView: View {
                 NavigationSplitView(columnVisibility: $splitViewVisibility) {
                     padSidebarColumn
                         .navigationTitle("Curio")
-                        .navigationBarTitleDisplayMode(.inline)
-                        .curioMobileCompactNavigationTitle("Curio")
+                        .navigationBarTitleDisplayMode(.large)
+                        .curioMobileBrandNavigationTitle("Curio")
                         .navigationSplitViewColumnWidth(min: 248, ideal: 284, max: 324)
                 } content: {
                     Group {
@@ -518,7 +516,7 @@ struct PadWorkspaceRootView: View {
                         .accessibilityLabel("Pinned")
                         .listRowBackground(padSidebarRowBackground(isSelected: isAllPinnedSelected))
 
-                        ForEach(Array(pinnedDocs.prefix(3))) { doc in
+                        ForEach(Array(pinnedDocs.prefix(DocumentRecord.maxPinnedDocuments))) { doc in
                             let isSelectedDoc = (store.selectedTab == 0 && store.selectedDocumentID == doc.id)
                             Button {
                                 CurioMobileAppleMotion.performSelection(reduceMotion: reduceMotion) {
@@ -746,7 +744,7 @@ struct PadWorkspaceRootView: View {
                     store.requestUnlockCollection(col)
                 }
             } label: {
-                Label("New Document", systemImage: "square.and.pencil")
+                Label("New Document", systemImage: "doc.badge.plus")
             }
 
             Button {
@@ -771,7 +769,7 @@ struct PadWorkspaceRootView: View {
                     store.requestUnlockCollection(col)
                 }
             } label: {
-                Label("Fields", systemImage: "list.bullet")
+                Label("Fields", systemImage: "slider.horizontal.3")
             }
 
             Button {
@@ -1061,14 +1059,15 @@ struct MobileCollectionsRootView: View {
     @State private var quickRecipeDoc: DocumentRecord?
     @State private var sharePayload: MobileSharePayload?
     @State private var isPinnedSectionExpanded: Bool = true
+    @State private var isRecentSectionExpanded: Bool = true
     @State private var isCollectionsSectionExpanded: Bool = true
 
     var body: some View {
         NavigationStack(path: $store.collectionsNavPath) {
             collectionsSidebarList
-                .navigationTitle("Collections")
+                .navigationTitle("Curio")
                 .navigationBarTitleDisplayMode(.large)
-                .curioMobileCompactNavigationTitle("Collections")
+                .curioMobileBrandNavigationTitle("Curio")
                 .navigationDestination(for: MobileNavigationRoute.self) { route in
                     switch route {
                     case .collection(let colID):
@@ -1122,39 +1121,44 @@ struct MobileCollectionsRootView: View {
     }
 
     private var collectionsSidebarList: some View {
-        let pinnedDocs = store.pinnedDocuments
+        List {
+            MobileHomeTipSection(store: store)
 
-        return List {
-            if !pinnedDocs.isEmpty {
-                Section {
-                    if isPinnedSectionExpanded {
-                        ForEach(Array(pinnedDocs.prefix(3))) { doc in
-                            let col = store.collections.first(where: { $0.id == doc.collectionID })
-                            sidebarDocumentRowButton(doc: doc) {
-                                pinnedHomeRowLabel(doc: doc, col: col)
-                            }
-                        }
-                        NavigationLink(value: MobileNavigationRoute.allPinned) {
-                            HStack {
-                                Text("See All Pinned")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                                Spacer()
-                                Text("\(pinnedDocs.count)")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                                    .monospacedDigit()
-                            }
-                            .padding(.leading, 4)
-                            .padding(.vertical, 2)
-                        }
-                        .hoverEffect(.highlight)
-                    }
-                } header: {
-                    CurioMobileCollapsibleSectionHeader("Pinned", isExpanded: $isPinnedSectionExpanded)
+            MobileHomePinnedShowcaseSection(
+                store: store,
+                isExpanded: $isPinnedSectionExpanded,
+                onEditDocument: { target in
+                    store.inlineEditingDocumentID = target.id
+                    store.collectionsNavPath.append(.document(target.id))
+                },
+                onNewDocument: { colID in
+                    newDocTargetCollection = IdentifiedCollectionSheetTarget(id: colID)
+                },
+                onQuickRecipes: { quickRecipeDoc = $0 },
+                onShareDocument: { target in
+                    sharePayload = MobileSharePayload(
+                        items: [store.formattedDocumentSummaryText(for: target)]
+                    )
                 }
-                .textCase(nil)
-            }
+            )
+
+            MobileHomeRecentGallerySection(
+                store: store,
+                isExpanded: $isRecentSectionExpanded,
+                onEditDocument: { target in
+                    store.inlineEditingDocumentID = target.id
+                    store.collectionsNavPath.append(.document(target.id))
+                },
+                onNewDocument: { colID in
+                    newDocTargetCollection = IdentifiedCollectionSheetTarget(id: colID)
+                },
+                onQuickRecipes: { quickRecipeDoc = $0 },
+                onShareDocument: { target in
+                    sharePayload = MobileSharePayload(
+                        items: [store.formattedDocumentSummaryText(for: target)]
+                    )
+                }
+            )
 
             PhonePinnedWebClipsSectionView(store: store)
 
@@ -1195,7 +1199,8 @@ struct MobileCollectionsRootView: View {
             PhoneToolsSectionView(store: store)
         }
         .listStyle(.insetGrouped)
-        .contentMargins(.top, 10, for: .scrollContent)
+        .listSectionSpacing(14)
+        .contentMargins(.top, 4, for: .scrollContent)
         .curioMobileListEdgeBlur()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -1218,65 +1223,12 @@ struct MobileCollectionsRootView: View {
     }
 
     @ViewBuilder
-    private func sidebarDocumentRowButton<LabelContent: View>(
-        doc: DocumentRecord,
-        @ViewBuilder label: () -> LabelContent
-    ) -> some View {
-        NavigationLink(value: MobileNavigationRoute.document(doc.id)) {
-            label()
-        }
-        .contextMenu {
-            MobileDocumentContextMenuActions(
-                store: store,
-                document: doc,
-                showsShowInCollection: true,
-                onEditDocument: { target in
-                    store.inlineEditingDocumentID = target.id
-                    store.collectionsNavPath.append(.document(target.id))
-                },
-                onNewDocument: { colID in newDocTargetCollection = IdentifiedCollectionSheetTarget(id: colID) },
-                onQuickRecipes: { quickRecipeDoc = $0 },
-                onShareDocument: { target in
-                    sharePayload = MobileSharePayload(
-                        items: [store.formattedDocumentSummaryText(for: target)]
-                    )
-                }
-            )
-        } preview: {
-            MobileDocumentContextPreviewCard(store: store, document: doc)
-        }
-    }
-
-    @ViewBuilder
-    private func pinnedHomeRowLabel(doc: DocumentRecord, col: CollectionSchema?) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: "pin.fill")
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(Color.blue)
-                .frame(width: 24)
-            Text(doc.primaryTitle(fields: store.fields(for: doc.collectionID)))
-                .font(.body)
-                .foregroundStyle(.primary)
-                .lineLimit(1)
-            Spacer(minLength: 8)
-            if let col {
-                Text(col.name)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-        }
-        .padding(.leading, 4)
-        .padding(.vertical, 3)
-    }
-
-    @ViewBuilder
     private func collectionRow(_ col: CollectionSchema, indent: CGFloat) -> some View {
         let accessible = store.isCollectionAccessible(col)
         let count = store.documents(in: col.id).count
 
-        let rowLabel = HStack(spacing: 12) {
-            CurioMobileBadgeIcon(systemName: col.iconName, colorHex: col.accentHex, size: 30)
+        let rowLabel = HStack(spacing: 11) {
+            CurioMobileBadgeIcon(systemName: col.iconName, colorHex: col.accentHex, size: 28)
 
             HStack(spacing: 6) {
                 Text(col.name)
@@ -1303,13 +1255,19 @@ struct MobileCollectionsRootView: View {
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
             }
+            CurioAppleDisclosureChevron()
         }
-        .padding(.vertical, 3.5)
-        .padding(.leading, 4 + indent)
+        .padding(.vertical, 1)
+        .padding(.leading, 2 + indent)
+        .contentShape(Rectangle())
 
-        NavigationLink(value: MobileNavigationRoute.collection(col.id)) {
+        Button {
+            store.collectionsNavPath.append(.collection(col.id))
+        } label: {
             rowLabel
         }
+        .buttonStyle(CurioMobileInteractiveRowButtonStyle())
+        .listRowInsets(EdgeInsets(top: 7, leading: 14, bottom: 7, trailing: 14))
         .hoverEffect(.highlight)
         .accessibilityIdentifier("collectionRow.\(col.name)")
         .contextMenu {
@@ -1320,7 +1278,7 @@ struct MobileCollectionsRootView: View {
                     store.requestUnlockCollection(col)
                 }
             } label: {
-                Label("New Document", systemImage: "square.and.pencil")
+                Label("New Document", systemImage: "doc.badge.plus")
             }
 
             Button {
@@ -1345,7 +1303,7 @@ struct MobileCollectionsRootView: View {
                     store.requestUnlockCollection(col)
                 }
             } label: {
-                Label("Fields", systemImage: "list.bullet")
+                Label("Fields", systemImage: "slider.horizontal.3")
             }
 
             Menu {
@@ -1479,7 +1437,8 @@ struct MobileCollectionDetailScreen: View {
             if !accessible {
                 VStack(spacing: 16) {
                     Image(systemName: "lock.shield.fill")
-                        .font(.system(size: 48))
+                        .font(.largeTitle)
+                        .imageScale(.large)
                         .foregroundStyle(Color.blue)
                         .curioLockSymbolEffects(failedAttemptCount: store.passphraseFailureRevision)
 
@@ -1819,7 +1778,7 @@ struct MobileCollectionDetailScreen: View {
             Button {
                 showFieldsSheet = true
             } label: {
-                Label("Fields", systemImage: "list.bullet")
+                Label("Fields", systemImage: "slider.horizontal.3")
             }
 
             Button {
@@ -1836,7 +1795,7 @@ struct MobileCollectionDetailScreen: View {
                 Button {
                     showListsSheet = true
                 } label: {
-                    Label("Shared Lists", systemImage: "list.bullet.rectangle")
+                    Label("Shared Lists", systemImage: "list.bullet.clipboard")
                 }
             }
 
@@ -1959,78 +1918,88 @@ struct MobileCollectionDetailScreen: View {
         }()
 
         if filteredDocs.isEmpty && otherCollectionMatches.isEmpty {
-            ContentUnavailableView {
-                Label(
-                    trimmedQuery.isEmpty
-                        ? (col.containerKind == .webClips ? "No Web Clips Yet" : (col.containerKind.isNoteContainer ? "No Notes" : "No documents"))
-                        : "No Matches",
-                    systemImage: col.iconName
-                )
-            } description: {
-                if trimmedQuery.isEmpty {
-                    if col.containerKind == .webClips {
-                        Text("Share any webpage or selected text from Safari using the Share Sheet to save clips here.")
-                    } else if col.containerKind.isNoteContainer {
-                        Text("Tap \(Image(systemName: "square.and.pencil")) to create a new note.")
-                    } else {
-                        Text("Tap \(Image(systemName: "square.and.pencil")) to create a new document.")
-                    }
-                } else {
-                    Text("Try a different search or switch to All Collections & Notes.")
-                }
-            } actions: {
-                if trimmedQuery.isEmpty {
-                    Button(col.containerKind == .webClips ? "New Clip" : (col.containerKind.isNoteContainer ? "New Note" : "New document")) {
-                        if col.containerKind.isNoteContainer {
-                            _ = store.createAndOpenNewNote(in: col.id, isSplitView: isSplitViewContentColumn)
+            VStack(spacing: 0) {
+                MobileOptionalInlineTourHeader(store: store, collectionID: col.id, verticalPadding: 8)
+
+                ContentUnavailableView {
+                    Label(
+                        trimmedQuery.isEmpty
+                            ? (col.containerKind == .webClips ? "No Web Clips Yet" : (col.containerKind.isNoteContainer ? "No Notes" : "No documents"))
+                            : "No Matches",
+                        systemImage: col.iconName
+                    )
+                } description: {
+                    if trimmedQuery.isEmpty {
+                        if col.containerKind == .webClips {
+                            Text("Share any webpage or selected text from Safari using the Share Sheet to save clips here.")
+                        } else if col.containerKind.isNoteContainer {
+                            Text("Tap \(Image(systemName: "square.and.pencil")) to create a new note.")
                         } else {
-                            prefillBarcodeQuery = nil
-                            showNewDocSheet = true
+                            Text("Tap \(Image(systemName: "doc.badge.plus")) to create a new document.")
                         }
+                    } else {
+                        Text("Try a different search or switch to All Collections & Notes.")
                     }
-                    .buttonStyle(.borderedProminent)
+                } actions: {
+                    if trimmedQuery.isEmpty {
+                        Button(col.containerKind == .webClips ? "New Clip" : (col.containerKind.isNoteContainer ? "New Note" : "New document")) {
+                            if col.containerKind.isNoteContainer {
+                                _ = store.createAndOpenNewNote(in: col.id, isSplitView: isSplitViewContentColumn)
+                            } else {
+                                prefillBarcodeQuery = nil
+                                showNewDocSheet = true
+                            }
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
                 }
             }
         } else if activeMode != .list && otherCollectionMatches.isEmpty {
             switch activeMode {
             case .table:
-                MobileInlineTableView(
-                    store: store,
-                    collection: col,
-                    docs: filteredDocs,
-                    fields: fields,
-                    activeSortFieldID: $activeSortFieldID,
-                    sortAscending: $sortAscending,
-                    isSplitViewContentColumn: isSplitViewContentColumn,
-                    onNewDocument: {
-                        prefillBarcodeQuery = nil
-                        showNewDocSheet = true
-                    },
-                    onQuickRecipes: { quickRecipeDoc = $0 },
-                    onShareDocument: { target in
-                        sharePayload = MobileSharePayload(
-                            items: [store.formattedDocumentSummaryText(for: target)]
-                        )
-                    }
-                )
+                VStack(spacing: 0) {
+                    MobileOptionalInlineTourHeader(store: store, collectionID: col.id)
+                    MobileInlineTableView(
+                        store: store,
+                        collection: col,
+                        docs: filteredDocs,
+                        fields: fields,
+                        activeSortFieldID: $activeSortFieldID,
+                        sortAscending: $sortAscending,
+                        isSplitViewContentColumn: isSplitViewContentColumn,
+                        onNewDocument: {
+                            prefillBarcodeQuery = nil
+                            showNewDocSheet = true
+                        },
+                        onQuickRecipes: { quickRecipeDoc = $0 },
+                        onShareDocument: { target in
+                            sharePayload = MobileSharePayload(
+                                items: [store.formattedDocumentSummaryText(for: target)]
+                            )
+                        }
+                    )
+                }
             case .kanban:
-                MobileInlineBoardView(
-                    store: store,
-                    collection: col,
-                    docs: filteredDocs,
-                    fields: fields,
-                    isSplitViewContentColumn: isSplitViewContentColumn,
-                    onNewDocument: {
-                        prefillBarcodeQuery = nil
-                        showNewDocSheet = true
-                    },
-                    onQuickRecipes: { quickRecipeDoc = $0 },
-                    onShareDocument: { target in
-                        sharePayload = MobileSharePayload(
-                            items: [store.formattedDocumentSummaryText(for: target)]
-                        )
-                    }
-                )
+                VStack(spacing: 0) {
+                    MobileOptionalInlineTourHeader(store: store, collectionID: col.id)
+                    MobileInlineBoardView(
+                        store: store,
+                        collection: col,
+                        docs: filteredDocs,
+                        fields: fields,
+                        isSplitViewContentColumn: isSplitViewContentColumn,
+                        onNewDocument: {
+                            prefillBarcodeQuery = nil
+                            showNewDocSheet = true
+                        },
+                        onQuickRecipes: { quickRecipeDoc = $0 },
+                        onShareDocument: { target in
+                            sharePayload = MobileSharePayload(
+                                items: [store.formattedDocumentSummaryText(for: target)]
+                            )
+                        }
+                    )
+                }
             case .gallery, .list:
                 inlineGalleryBody(col: col, fields: fields, docs: filteredDocs)
             }
@@ -2038,8 +2007,9 @@ struct MobileCollectionDetailScreen: View {
             let hasSummary = col.showSummaryRibbon && (col.showItemCountInSummary || !col.summaryEntries.isEmpty)
 
             List {
+                MobileSampleReadyInlineTipSection(store: store, collectionID: col.id)
                 if hasSummary && !col.summaryPinnedToBottom && !filteredDocs.isEmpty {
-                    summarySection(col: col, docs: filteredDocs)
+                    summarySection(col: col, docs: filteredDocs).curioOnboardingSummaryPulse(revision: store.tourCoordinator.summaryPulseRevision)
                 }
 
                 if CurioCollectionMapResolver.primaryCollectionMapField(in: fields) != nil && !filteredDocs.isEmpty {
@@ -2138,6 +2108,7 @@ struct MobileCollectionDetailScreen: View {
 
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                MobileInlineWalkthroughTipBanner(store: store, collectionID: col.id)
                 MobileCollectionMapCardHostView(
                     store: store,
                     collection: col,
@@ -2416,9 +2387,7 @@ struct MobileCollectionDetailScreen: View {
                         .fill(Color(.tertiarySystemGroupedBackground))
                         .frame(width: 48, height: 48)
                         .overlay {
-                            Image(systemName: col.iconName)
-                                .font(.caption)
-                                .foregroundStyle(Color(hex: col.accentHex).opacity(0.75))
+                            CurioMobileBadgeIcon(systemName: col.iconName, colorHex: col.accentHex, size: 20)
                         }
                         .fixedSize()
                 }
@@ -2484,5 +2453,4 @@ struct MobileDocumentListSwipeActionsModifier: ViewModifier {
         }
     }
 }
-
 

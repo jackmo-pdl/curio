@@ -20,8 +20,65 @@ extension CurioVaultSessionStore {
         shortcutsScopedFormulaContext()
     }
 
+    public var hasEphemeralShortcutsAppUnlock: Bool {
+        ephemeralShortcutsAppUnlocked
+    }
+
+    public var shortcutsIsAppLocked: Bool {
+        isAppLocked && !ephemeralShortcutsAppUnlocked
+    }
+
+    public func shortcutsUnlockAppForAction(
+        actionName: String,
+        persistForegroundUnlock: Bool = false,
+        policy: CurioPrivacyPolicy = .shared
+    ) async throws {
+        guard policy.allowAppleShortcutsAccess else {
+            policy.recordShortcutsActivity(
+                actionName: actionName,
+                targetLabel: "Curio App Lock",
+                status: "Blocked (Shortcuts Disabled)"
+            )
+            throw CurioSecurityError.externalAccessDisabled("Apple Shortcuts & Siri")
+        }
+        guard shortcutsIsAppLocked else { return }
+        let ok = await (hostDelegate?.vaultSessionRequestAuthenticateBiometrics(
+            reason: "Allow Apple Shortcuts to access locked Curio (\(actionName))"
+        ) ?? false)
+        guard ok else {
+            policy.recordShortcutsActivity(
+                actionName: actionName,
+                targetLabel: "Curio App Lock",
+                status: "Blocked (App Lock Biometrics Cancelled)"
+            )
+            throw CurioSecurityError.authenticationCancelled
+        }
+        if persistForegroundUnlock {
+            isAppLocked = false
+        }
+        ephemeralShortcutsAppUnlocked = true
+        scheduleEphemeralShortcutsCleanupIfNeeded()
+        policy.recordShortcutsActivity(
+            actionName: actionName,
+            targetLabel: "Curio App Lock",
+            status: "Verified via App Lock Biometrics"
+        )
+    }
+
+    public func shortcutsUnlockAppForAction(
+        actionName: String,
+        persistForegroundUnlock: Bool
+    ) async throws {
+        try await shortcutsUnlockAppForAction(
+            actionName: actionName,
+            persistForegroundUnlock: persistForegroundUnlock,
+            policy: .shared
+        )
+    }
+
     public func shortcutsIsCollectionUnlocked(_ collection: CollectionSchema) -> Bool {
-        isCollectionUnlocked(collection)
+        guard !shortcutsIsAppLocked else { return false }
+        return isCollectionUnlocked(collection)
     }
 
     public func shortcutsAuthenticateBiometrics(reason: String) async -> Bool {
@@ -32,17 +89,11 @@ extension CurioVaultSessionStore {
         return await delegate.vaultSessionRequestAuthenticateBiometrics(reason: reason)
     }
 
-    /// Scopes biometric Shortcut authentication strictly to the requested `collection.id` (never unlocking sibling locked vaults!).
-    public func shortcutsAuthenticateBiometrics(for collection: CollectionSchema, reason: String) async -> Bool {
-        if collection.isLocked && vaultKeyManager.isRAMOnlyPassphraseMode && !vaultKeyManager.isVaultKeyAvailable {
-            return false
-        }
-        guard let delegate = hostDelegate else { return false }
-        let wasUnlockedBefore = unlockedCollectionIDs.contains(collection.id)
-        let hadVaultKeyBefore = vaultKeyManager.isVaultKeyAvailable
-        let ok = await delegate.vaultSessionRequestAuthenticateBiometrics(reason: reason)
-        guard ok else { return false }
-
+    private func completeVerifiedBiometricShortcutsUnlock(
+        for collection: CollectionSchema,
+        wasUnlockedBefore: Bool,
+        hadVaultKeyBefore: Bool
+    ) -> Bool {
         if collection.isLocked {
             guard !vaultKeyManager.isRAMOnlyPassphraseMode || vaultKeyManager.isVaultKeyAvailable else {
                 return false
@@ -61,13 +112,31 @@ extension CurioVaultSessionStore {
         return true
     }
 
-    /// Concrete override enforcing blind alias redaction whenever `collection` is currently locked (`CURIO-009`).
+    /// Scopes biometric Shortcut authentication strictly to the requested `collection.id` (never unlocking sibling locked vaults!).
+    public func shortcutsAuthenticateBiometrics(for collection: CollectionSchema, reason: String) async -> Bool {
+        if collection.isLocked && vaultKeyManager.isRAMOnlyPassphraseMode && !vaultKeyManager.isVaultKeyAvailable {
+            return false
+        }
+        guard let delegate = hostDelegate else { return false }
+        let wasUnlockedBefore = unlockedCollectionIDs.contains(collection.id)
+        let hadVaultKeyBefore = vaultKeyManager.isVaultKeyAvailable
+        let ok = await delegate.vaultSessionRequestAuthenticateBiometrics(reason: reason)
+        guard ok else { return false }
+        return completeVerifiedBiometricShortcutsUnlock(
+            for: collection,
+            wasUnlockedBefore: wasUnlockedBefore,
+            hadVaultKeyBefore: hadVaultKeyBefore
+        )
+    }
+
+    /// Concrete override enforcing full-app lock and blind alias redaction whenever `collection` is currently locked (`CURIO-009`).
     public func authorizeShortcutsAccess(
         to collection: CollectionSchema,
         actionName: String,
         policy: CurioPrivacyPolicy = .shared
     ) async throws {
         let mustRedactTitle = policy.useBlindShortcutAliases
+            || shortcutsIsAppLocked
             || (collection.effectiveShortcutsPolicy == .requireBiometrics && !isCollectionUnlocked(collection))
             || !isCollectionUnlocked(collection)
         let label = collection.shortcutsDisplayTitle(useBlindAlias: mustRedactTitle)
@@ -81,31 +150,55 @@ extension CurioVaultSessionStore {
             throw CurioSecurityError.externalAccessDisabled("Apple Shortcuts & Siri")
         }
 
+        let requiredAppUnlock = shortcutsIsAppLocked
+        if requiredAppUnlock {
+            try await shortcutsUnlockAppForAction(
+                actionName: actionName,
+                persistForegroundUnlock: false,
+                policy: policy
+            )
+        }
+
+        let resolvedLabel = collection.shortcutsDisplayTitle(
+            useBlindAlias: policy.useBlindShortcutAliases || !isCollectionUnlocked(collection)
+        )
+
         switch collection.effectiveShortcutsPolicy {
         case .disabled:
             policy.recordShortcutsActivity(
                 actionName: actionName,
-                targetLabel: label,
+                targetLabel: resolvedLabel,
                 status: "Blocked (Hidden from Shortcuts)"
             )
             throw CurioSecurityError.externalAccessDisabled("Hidden Collection (\(collection.shortcutsAliasCode))")
 
         case .requireBiometrics:
-            let ok = await shortcutsAuthenticateBiometrics(
-                for: collection,
-                reason: "Allow Apple Shortcuts to access \(label)"
-            )
+            let ok: Bool
+            if ephemeralShortcutsAppUnlocked {
+                let wasUnlockedBefore = unlockedCollectionIDs.contains(collection.id)
+                let hadVaultKeyBefore = vaultKeyManager.isVaultKeyAvailable
+                ok = completeVerifiedBiometricShortcutsUnlock(
+                    for: collection,
+                    wasUnlockedBefore: wasUnlockedBefore,
+                    hadVaultKeyBefore: hadVaultKeyBefore
+                )
+            } else {
+                ok = await shortcutsAuthenticateBiometrics(
+                    for: collection,
+                    reason: "Allow Apple Shortcuts to access \(resolvedLabel)"
+                )
+            }
             guard ok else {
                 policy.recordShortcutsActivity(
                     actionName: actionName,
-                    targetLabel: label,
+                    targetLabel: resolvedLabel,
                     status: "Blocked (Biometrics Cancelled)"
                 )
                 throw CurioSecurityError.authenticationCancelled
             }
             policy.recordShortcutsActivity(
                 actionName: actionName,
-                targetLabel: label,
+                targetLabel: resolvedLabel,
                 status: "Verified via Biometrics"
             )
 
@@ -113,14 +206,14 @@ extension CurioVaultSessionStore {
             guard shortcutsIsCollectionUnlocked(collection) else {
                 policy.recordShortcutsActivity(
                     actionName: actionName,
-                    targetLabel: label,
+                    targetLabel: resolvedLabel,
                     status: "Blocked (Collection Locked)"
                 )
                 throw CurioSecurityError.vaultLocked
             }
             policy.recordShortcutsActivity(
                 actionName: actionName,
-                targetLabel: label,
+                targetLabel: resolvedLabel,
                 status: "Allowed"
             )
         }
@@ -133,7 +226,10 @@ extension CurioVaultSessionStore {
         namedFields: [String: String],
         isPinned: Bool
     ) throws -> DocumentRecord {
-        try createDocumentWithNamedFields(
+        guard !shortcutsIsAppLocked else {
+            throw CurioSecurityError.vaultLocked
+        }
+        return try createDocumentWithNamedFields(
             in: collectionID,
             primaryTitle: primaryTitle,
             namedFields: namedFields,
@@ -148,7 +244,7 @@ extension CurioVaultSessionStore {
         query: String
     ) async throws -> DocumentRecord {
         guard let col = collections.first(where: { $0.id == collectionID }),
-              isCollectionUnlocked(col) else {
+              shortcutsIsCollectionUnlocked(col) else {
             throw CurioSecurityError.vaultLocked
         }
         let currentCount = totalDocumentCount(in: collectionID)
@@ -205,13 +301,16 @@ extension CurioVaultSessionStore {
         namedFields: [String: String],
         isPinned: Bool?
     ) throws -> DocumentRecord {
-        try updateDocumentWithNamedFields(id: id, namedFields: namedFields, isPinned: isPinned, allowSecretFields: false)
+        guard !shortcutsIsAppLocked else {
+            throw CurioSecurityError.vaultLocked
+        }
+        return try updateDocumentWithNamedFields(id: id, namedFields: namedFields, isPinned: isPinned, allowSecretFields: false)
     }
 
     public func shortcutsDeleteDocument(id: UUID) throws {
         guard let doc = documentsByID[id],
               let col = collections.first(where: { $0.id == doc.collectionID }),
-              isCollectionUnlocked(col) else {
+              shortcutsIsCollectionUnlocked(col) else {
             throw CurioSecurityError.vaultLocked
         }
         try deleteDocuments(ids: [id])
@@ -351,6 +450,9 @@ extension CurioVaultSessionStore {
         name: String,
         templateID: String?
     ) throws -> CollectionSchema {
+        guard !shortcutsIsAppLocked else {
+            throw CurioSecurityError.vaultLocked
+        }
         let cleaned = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let resolvedName = cleaned.isEmpty ? "New Collection" : cleaned
 
@@ -384,7 +486,7 @@ extension CurioVaultSessionStore {
         format: SpreadsheetExportFormat
     ) throws -> (filename: String, mimeType: String, content: String) {
         guard let col = collections.first(where: { $0.id == collectionID }),
-              isCollectionUnlocked(col) else {
+              shortcutsIsCollectionUnlocked(col) else {
             throw CurioSecurityError.vaultLocked
         }
         let colFields = fieldsByCollection[col.id] ?? []
@@ -409,6 +511,10 @@ extension CurioVaultSessionStore {
         into collectionID: UUID,
         addNewColumns: Bool
     ) throws -> SpreadsheetUpsertPlan {
+        guard let col = collections.first(where: { $0.id == collectionID }),
+              shortcutsIsCollectionUnlocked(col) else {
+            throw CurioSecurityError.vaultLocked
+        }
         let inferredCap: Int? = {
             guard let delegate = hostDelegate else { return nil }
             return delegate.vaultSessionCanInsertDocuments(currentCountInCollection: 100, adding: 1) ? nil : 100
@@ -761,6 +867,9 @@ extension CurioVaultSessionStore {
         doc.updatedAt = Date()
 
         let persisted = try upsertDocument(doc, editedFieldIDs: Set(mappedValues.keys), scheduleSync: false)
+        if targetCol.isLocked {
+            purgeSavedBarcodes(forDocumentIDs: [docID])
+        }
         if sourceCol.isLocked != targetCol.isLocked {
             syncMediaEncryptionStateForAllCollections()
         }
@@ -823,8 +932,8 @@ extension CurioVaultSessionStore {
         buildNumber: String? = nil,
         extraMailboxBookmarkPresent: Bool = false
     ) -> String {
-        let resolvedVersion = appVersion ?? (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.9.0"
-        let resolvedBuild = buildNumber ?? (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "19"
+        let resolvedVersion = appVersion ?? (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.9.2"
+        let resolvedBuild = buildNumber ?? (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "39"
         return ZeroTelemetryDiagnostics.shared.generateInspectableReport(
             appVersion: resolvedVersion,
             buildNumber: resolvedBuild,

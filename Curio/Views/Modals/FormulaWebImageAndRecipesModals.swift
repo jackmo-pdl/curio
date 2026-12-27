@@ -64,10 +64,10 @@ public struct FormulaReferenceGuideSheet: View {
                     )
                 }
                 Text("Functions & Examples")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(CurioTypography.sheetTitle)
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 14)
+            .padding(.horizontal, CurioSpacing.lg)
+            .frame(height: CurioSpacing.sheetHeaderHeight)
 
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
@@ -175,7 +175,7 @@ public struct FormulaReferenceGuideSheet: View {
             }
             .curioFluidScroll(edgeBlurLength: 22)
         }
-        .frame(width: 610, height: 560)
+        .curioFlexibleSheetFrame(idealWidth: 610, idealHeight: 560)
     }
 
     private func categoryChip(label: String, symbol: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
@@ -540,7 +540,7 @@ public struct WebImageDiscoverySheet: View {
                 }
             }
         }
-        .frame(width: 604, height: 530)
+        .curioFlexibleSheetFrame(idealWidth: 604, idealHeight: 530)
         .onAppear {
             if queryText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 isQueryFocused = true
@@ -806,7 +806,7 @@ public struct WebImageDiscoverySheet: View {
                     .foregroundStyle(.primary)
                     .lineLimit(1)
 
-                Text(candidate.subtitle.isEmpty ? candidate.sourceName : "\(candidate.sourceName) • \(candidate.subtitle)")
+                Text(candidate.subtitle.isEmpty ? candidate.sourceName : "\(candidate.sourceName) — \(candidate.subtitle)")
                     .font(.system(size: 10.5))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -1089,19 +1089,19 @@ public struct QuickRecipesSheet: View {
                         ]
                     )
                 }
-                Text(activeCol.map { "Quick Recipes · \($0.name)" } ?? "Quick Recipes")
-                    .font(.system(size: 14, weight: .semibold))
+                Text(activeCol.map { "Quick Recipes — \($0.name)" } ?? "Quick Recipes")
+                    .font(CurioTypography.sheetTitle)
                     .lineLimit(1)
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 14)
+            .padding(.horizontal, CurioSpacing.lg)
+            .frame(height: CurioSpacing.sheetHeaderHeight)
 
             if let col = activeCol {
                 Text("Quickly add documents to \(col.name) by pasting text, links, or spreadsheet rows.")
-                    .font(.system(size: 12))
+                    .font(CurioTypography.secondaryMeta)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, CurioSpacing.lg)
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
@@ -1117,14 +1117,14 @@ public struct QuickRecipesSheet: View {
                                         .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
                                 }
                                 .foregroundStyle(isSelected ? Color.white : Color.primary)
-                                .padding(.horizontal, 11)
+                                .padding(.horizontal, 12)
                                 .padding(.vertical, 6)
                                 .background(Capsule().fill(isSelected ? Color.accentColor : Color.primary.opacity(0.06)))
                             }
                             .buttonStyle(.plain)
                         }
                     }
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, CurioSpacing.lg)
                 }
                 .curioFluidScroll(axes: .horizontal, edgeBlurLength: 18)
 
@@ -1132,14 +1132,14 @@ public struct QuickRecipesSheet: View {
                     VStack(alignment: .leading, spacing: 12) {
                         recipeFormBody(for: col)
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 16)
+                    .padding(.horizontal, CurioSpacing.lg)
+                    .padding(.bottom, CurioSpacing.md)
                 }
                 .curioFluidScroll(edgeBlurLength: 20)
             } else {
                 Spacer()
                 Text("Open an unlocked collection first to use Quick Recipes.")
-                    .font(.system(size: 13))
+                    .font(CurioTypography.rowTitle)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .center)
                 Spacer()
@@ -1155,10 +1155,10 @@ public struct QuickRecipesSheet: View {
                 .keyboardShortcut(.defaultAction)
                 .disabled(!canExecuteSelectedRecipe)
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 16)
+            .padding(.horizontal, CurioSpacing.lg)
+            .padding(.bottom, CurioSpacing.md)
         }
-        .frame(width: 520, height: 450)
+        .curioFlexibleSheetFrame(idealWidth: 520, idealHeight: 450)
         .onAppear {
             if let col = resolvedCollection {
                 let allowed = availableRecipeKinds(for: col)
@@ -1237,7 +1237,7 @@ public struct QuickRecipesSheet: View {
                     TextField(
                         "",
                         text: $urlInput,
-                        prompt: Text("https://example.com — Optional Title")
+                        prompt: Text("https://example.com — Title")
                             .foregroundStyle(.secondary.opacity(0.6))
                     )
                     .textFieldStyle(.plain)
@@ -1607,7 +1607,7 @@ struct CurioCodeBlockEditorCard: View {
                 Divider().opacity(0.45)
 
                 HStack {
-                    Text("SF Mono · \(lines.count) \(lines.count == 1 ? "line" : "lines")")
+                    Text("SF Mono, \(lines.count) \(lines.count == 1 ? "line" : "lines")")
                         .font(.system(size: 10.5, weight: .medium, design: .monospaced))
                         .foregroundStyle(.tertiary)
                     Spacer()

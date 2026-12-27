@@ -1,5 +1,6 @@
 import CurioCore
 import SwiftUI
+import TipKit
 import UIKit
 
 // MARK: - MobileWorkspaceStore Web Clips Support
@@ -58,43 +59,61 @@ extension MobileWorkspaceStore {
         coreStore.syncShareTargetCatalogToSpool()
         var didImportSharedItems = false
 
-        if let noteOutcomes = try? coreStore.drainPendingShareNoteSpool(), !noteOutcomes.isEmpty {
-            didImportSharedItems = true
-            if !silent, let last = noteOutcomes.last {
-                if noteOutcomes.count == 1 {
-                    if last.appendedToExistingNote {
-                        let noteTitle = coreStore.readNotePayload(for: last.note).title
-                        showToast("Added to “\(noteTitle)”")
+        do {
+            let noteOutcomes = try coreStore.drainPendingShareNoteSpool()
+            if !noteOutcomes.isEmpty {
+                didImportSharedItems = true
+                if !silent, let last = noteOutcomes.last {
+                    if noteOutcomes.count == 1 {
+                        if last.appendedToExistingNote {
+                            let noteTitle = coreStore.readNotePayload(for: last.note).title
+                            showToast("Added to “\(noteTitle)”")
+                        } else {
+                            showToast("Saved to “\(last.container.name)”")
+                        }
                     } else {
-                        showToast("Saved to “\(last.container.name)”")
+                        showToast("Saved \(noteOutcomes.count) shared notes")
                     }
-                } else {
-                    showToast("Saved \(noteOutcomes.count) shared notes")
                 }
             }
+        } catch let nsError as NSError where nsError.code == 402 {
+            // Free-tier cap notifications are surfaced via `blockedFreeTierShareSpoolCount` banner + paywall.
+        } catch {
+            if !silent { showToast(error.localizedDescription) }
         }
 
-        if let docOutcomes = try? coreStore.drainPendingShareDocumentSpool(), !docOutcomes.isEmpty {
-            didImportSharedItems = true
-            if !silent, let last = docOutcomes.last {
-                showToast(
-                    docOutcomes.count == 1
-                        ? "Saved to “\(last.collection.name)”"
-                        : "Saved \(docOutcomes.count) shared items"
-                )
+        do {
+            let docOutcomes = try coreStore.drainPendingShareDocumentSpool()
+            if !docOutcomes.isEmpty {
+                didImportSharedItems = true
+                if !silent, let last = docOutcomes.last {
+                    showToast(
+                        docOutcomes.count == 1
+                            ? "Saved to “\(last.collection.name)”"
+                            : "Saved \(docOutcomes.count) shared items"
+                    )
+                }
             }
+        } catch let nsError as NSError where nsError.code == 402 {
+            // Handled via `blockedFreeTierShareSpoolCount` banner + paywall.
+        } catch {
+            if !silent { showToast(error.localizedDescription) }
         }
 
         let cap = proStore.isProUnlocked ? nil : CurioProStore.freeDocumentCapPerCollection
-        if let csvCols = try? coreStore.drainPendingShareCSVSpool(freeTierCapPerCollection: cap),
-           let latestCol = csvCols.last {
-            didImportSharedItems = true
-            selectedTab = 0
-            selectedCollectionID = latestCol.id
-            selectedDocumentID = documents(in: latestCol.id).first?.id
-            if !silent {
-                showToast("Imported “\(latestCol.name)”")
+        do {
+            let csvCols = try coreStore.drainPendingShareCSVSpool(freeTierCapPerCollection: cap)
+            if let latestCol = csvCols.last {
+                didImportSharedItems = true
+                selectedTab = 0
+                selectedCollectionID = latestCol.id
+                selectedDocumentID = documents(in: latestCol.id).first?.id
+                if !silent {
+                    showToast("Imported “\(latestCol.name)”")
+                }
             }
+        } catch {
+            if !silent { showToast(error.localizedDescription) }
         }
 
         if didImportSharedItems {
@@ -103,11 +122,24 @@ extension MobileWorkspaceStore {
         }
 
         ingestPendingWebClipsIfOnline(silent: silent)
+        if coreStore.blockedFreeTierShareSpoolCount > 0 {
+            privacyRefreshRevision &+= 1
+        }
     }
 
     public func ingestPendingWebClipsIfOnline(silent: Bool) {
         guard !CurioPrivacyPolicy.shared.isOfflineModeEnabled else { return }
-        guard let imported = try? coreStore.drainPendingWebClipSpool(), !imported.isEmpty else { return }
+        let imported: [DocumentRecord]
+        do {
+            imported = try coreStore.drainPendingWebClipSpool()
+        } catch let nsError as NSError where nsError.code == 402 {
+            privacyRefreshRevision &+= 1
+            return
+        } catch {
+            if !silent { showToast(error.localizedDescription) }
+            return
+        }
+        guard !imported.isEmpty else { return }
         privacyRefreshRevision &+= 1
         scheduleWidgetSnapshotRefresh()
         if !silent {
@@ -329,11 +361,11 @@ struct PhonePinnedWebClipsSectionView: View {
             Button {
                 store.openWebClipsOnPhone()
             } label: {
-                HStack(spacing: 12) {
+                HStack(spacing: 11) {
                     CurioMobileBadgeIcon(
                         systemName: "globe",
                         colorHex: isOffline ? "#8E8E93" : "#007AFF",
-                        size: 30
+                        size: 28
                     )
 
                     Text("Web Clips")
@@ -355,12 +387,13 @@ struct PhonePinnedWebClipsSectionView: View {
                         CurioAppleDisclosureChevron()
                     }
                 }
-                .padding(.leading, 4)
-                .padding(.vertical, 3.5)
+                .padding(.leading, 2)
+                .padding(.vertical, 1)
                 .opacity(isOffline ? 0.45 : 1.0)
                 .contentShape(Rectangle())
             }
             .buttonStyle(CurioMobileInteractiveRowButtonStyle())
+            .listRowInsets(EdgeInsets(top: 7, leading: 14, bottom: 7, trailing: 14))
             .accessibilityIdentifier("Web Clips")
             .accessibilityLabel(isOffline ? "Web Clips, Offline Mode enabled" : "Web Clips")
         } header: {
@@ -437,7 +470,7 @@ public struct MobileCenterLiquidGlassNoticeOverlay: View {
                     .fill(Color.accentColor.opacity(colorScheme == .dark ? 0.22 : 0.12))
                     .frame(width: 48, height: 48)
                 Image(systemName: notice.symbolName)
-                    .font(.system(size: 21, weight: .semibold))
+                    .font(.title3.weight(.semibold))
                     .foregroundStyle(Color.accentColor)
             }
             .padding(.top, 2)
@@ -549,6 +582,7 @@ struct MobileCollectionToolbarModifier<MenuItems: View>: ViewModifier {
             Menu {
                 ForEach([MobileWorkspaceInlineMode.list, .gallery, .table, .kanban], id: \.self) { mode in
                     Button {
+                        CurioTipKitCoordinator.markViewSwitcherUsed()
                         onSelectInlineMode(mode)
                     } label: {
                         Label(mode.displayName, systemImage: activeMode == mode ? "checkmark" : mode.symbolName)
@@ -584,11 +618,21 @@ struct MobileCollectionToolbarModifier<MenuItems: View>: ViewModifier {
         } else if #available(iOS 26.0, *) {
             content.toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: onNewDocument) {
-                        highlightedToolbarIcon("square.and.pencil", isHighlighted: highlightCompose)
+                    Button {
+                        if collection.containerKind.isNoteContainer {
+                            CurioTipKitCoordinator.markNoteLinkUsed()
+                        } else {
+                            CurioTipKitCoordinator.markAddItemUsed()
+                        }
+                        onNewDocument()
+                    } label: {
+                        highlightedToolbarIcon(
+                            collection.containerKind.isNoteContainer ? "square.and.pencil" : "doc.badge.plus",
+                            isHighlighted: highlightCompose
+                        )
                     }
                     .keyboardShortcut("n", modifiers: [.command])
-                    .accessibilityLabel(collection.containerKind.isNoteContainer ? "New Note" : "New Document")
+                    .accessibilityLabel(collection.containerKind.isNoteContainer ? "New Note" : "New Item")
                 }
 
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
@@ -627,7 +671,10 @@ struct MobileCollectionToolbarModifier<MenuItems: View>: ViewModifier {
             content.toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button(action: onNewDocument) {
-                        highlightedToolbarIcon("square.and.pencil", isHighlighted: highlightCompose)
+                        highlightedToolbarIcon(
+                            collection.containerKind.isNoteContainer ? "square.and.pencil" : "doc.badge.plus",
+                            isHighlighted: highlightCompose
+                        )
                     }
                     .keyboardShortcut("n", modifiers: [.command])
                     .accessibilityLabel(collection.containerKind.isNoteContainer ? "New Note" : "New Document")

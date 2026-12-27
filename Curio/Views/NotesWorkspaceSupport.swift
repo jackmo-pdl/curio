@@ -1,6 +1,7 @@
 import AppKit
 import CurioCore
 import SwiftUI
+import TipKit
 import UniformTypeIdentifiers
 
 // MARK: - 1. Barcode Studio Request Model (Shared with WorkspaceStore)
@@ -166,14 +167,16 @@ extension WorkspaceStore {
         targetLabel: String? = nil,
         onApply: ((String, BarcodeSymbologyKind) -> Void)? = nil
     ) {
-        barcodeStudioRequest = MacBarcodeStudioRequest(
-            initialTab: tab,
-            initialTitle: title,
-            initialPayload: payload,
-            initialSymbology: symbology,
-            targetLabel: targetLabel,
-            onApplyPayload: onApply
-        )
+        performAfterAppUnlockIfNeeded { [weak self] in
+            self?.barcodeStudioRequest = MacBarcodeStudioRequest(
+                initialTab: tab,
+                initialTitle: title,
+                initialPayload: payload,
+                initialSymbology: symbology,
+                targetLabel: targetLabel,
+                onApplyPayload: onApply
+            )
+        }
     }
 }
 
@@ -336,6 +339,7 @@ public struct MacNoteToolbarControlsCluster: View {
     @State private var showLinkPopover: Bool = false
     @State private var showWebClipPopover: Bool = false
     @State private var showWebURLPopover: Bool = false
+    @Environment(\.colorScheme) private var colorScheme
     @State private var linkSearchText: String = ""
     @State private var webClipSearchText: String = ""
     @State private var webLinkTitleInput: String = ""
@@ -446,7 +450,7 @@ public struct MacNoteToolbarControlsCluster: View {
                     Button {
                         send(.applyLinePrefix("## "))
                     } label: {
-                        Label("Heading", systemImage: "number")
+                        Label("Heading", systemImage: "textformat.size")
                     }
 
                     Button {
@@ -467,6 +471,12 @@ public struct MacNoteToolbarControlsCluster: View {
                         send(.applyLinePrefix("• "))
                     } label: {
                         Label("Bulleted List", systemImage: "list.bullet")
+                    }
+
+                    Button {
+                        send(.applyLinePrefix("1. "))
+                    } label: {
+                        Label("Numbered List", systemImage: "list.number")
                     }
 
                     Button {
@@ -723,8 +733,8 @@ public struct MacNoteToolbarControlsCluster: View {
                     } label: {
                         HStack(spacing: 5) {
                             Image(systemName: activeFilterCol?.iconName ?? "square.stack.3d.up")
-                                .font(.system(size: 11.5, weight: .semibold))
-                                .foregroundStyle(Color(hex: activeFilterCol?.accentHex ?? "#007AFF"))
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(Color.curioAccessibleForeground(hex: activeFilterCol?.accentHex ?? "#007AFF", colorScheme: colorScheme))
                             Text(activeFilterCol?.name ?? "All Collections")
                                 .font(.system(size: 12, weight: .medium))
                                 .foregroundStyle(.primary)
@@ -996,7 +1006,7 @@ public struct MacNoteCanvasDetailView: View {
         let dateStr = latestDoc.updatedAt.formatted(date: .long, time: .shortened)
         let checklist = CurioNoteMarkdownEngine.checklistStats(in: bodyDraft)
         if checklist.hasItems {
-            return "\(dateStr)  ·  \(checklist.completed) of \(checklist.total) checked"
+            return "\(dateStr) — \(checklist.completed) of \(checklist.total) checked"
         }
         return dateStr
     }

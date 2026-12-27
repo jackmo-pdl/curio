@@ -214,7 +214,7 @@ struct CurioCollectionSummaryWidgetView: View {
                         .font(.footnote.weight(.semibold))
                         .lineLimit(1)
 
-                    Text("\(card.primaryRollupLabel) • \(card.formattedItemCount)")
+                    Text("\(card.primaryRollupLabel) — \(card.formattedItemCount)")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -377,7 +377,8 @@ struct CurioCollectionSummaryWidgetView: View {
                                     .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
                             } else {
                                 Image(systemName: item.isPinned ? "pin.fill" : "circle.fill")
-                                    .font(.system(size: item.isPinned ? 8 : 5))
+                                    .font(.caption2)
+                                    .imageScale(.small)
                                     .foregroundStyle(renderingMode == .fullColor ? accent : Color.secondary)
                                     .widgetAccentable()
                             }
@@ -443,7 +444,7 @@ struct CurioCollectionSummaryWidgetView: View {
                     .widgetAccentable()
             } currentValueLabel: {
                 Text(card.primaryRollupValue)
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                    .font(.system(.caption2, design: .rounded).weight(.bold))
                     .privacySensitive()
             }
             .gaugeStyle(.accessoryCircular)
@@ -455,7 +456,7 @@ struct CurioCollectionSummaryWidgetView: View {
                         .font(.caption)
                         .widgetAccentable()
                     Text(card.primaryRollupValue)
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .font(.system(.caption2, design: .rounded).weight(.bold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.65)
                         .privacySensitive()
@@ -532,7 +533,7 @@ struct CurioCollectionSummaryWidgetView: View {
     @ViewBuilder
     private func collectionBadge(iconName: String, accent: Color, size: CGFloat) -> some View {
         Image(systemName: iconName)
-            .font(.system(size: size * 0.5, weight: .semibold))
+            .font((size >= 30 ? Font.callout : .footnote).weight(.semibold))
             .foregroundStyle(renderingMode == .fullColor ? .white : .primary)
             .frame(width: size, height: size)
             .background(

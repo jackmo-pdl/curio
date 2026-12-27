@@ -38,39 +38,57 @@ extension WorkspaceStore {
         coreStore.syncShareTargetCatalogToSpool()
         var didImportSharedItems = false
 
-        if let noteOutcomes = try? coreStore.drainPendingShareNoteSpool(), !noteOutcomes.isEmpty {
-            didImportSharedItems = true
-            if !silent, let last = noteOutcomes.last {
-                if noteOutcomes.count == 1 {
-                    if last.appendedToExistingNote {
-                        let noteTitle = coreStore.readNotePayload(for: last.note).title
-                        alertBannerMessage = "Added to “\(noteTitle)”."
+        do {
+            let noteOutcomes = try coreStore.drainPendingShareNoteSpool()
+            if !noteOutcomes.isEmpty {
+                didImportSharedItems = true
+                if !silent, let last = noteOutcomes.last {
+                    if noteOutcomes.count == 1 {
+                        if last.appendedToExistingNote {
+                            let noteTitle = coreStore.readNotePayload(for: last.note).title
+                            alertBannerMessage = "Added to “\(noteTitle)”."
+                        } else {
+                            alertBannerMessage = "Saved note to “\(last.container.name)”."
+                        }
                     } else {
-                        alertBannerMessage = "Saved note to “\(last.container.name)”."
+                        alertBannerMessage = "Saved \(noteOutcomes.count) shared notes."
                     }
-                } else {
-                    alertBannerMessage = "Saved \(noteOutcomes.count) shared notes."
                 }
             }
+        } catch let nsError as NSError where nsError.code == 402 {
+            // Free-tier cap notifications are surfaced via `blockedFreeTierShareSpoolCount` banner + paywall.
+        } catch {
+            if !silent { alertBannerMessage = error.localizedDescription }
         }
 
-        if let docOutcomes = try? coreStore.drainPendingShareDocumentSpool(), !docOutcomes.isEmpty {
-            didImportSharedItems = true
-            if !silent, let last = docOutcomes.last {
-                alertBannerMessage = docOutcomes.count == 1
-                    ? "Saved shared item to “\(last.collection.name)”."
-                    : "Saved \(docOutcomes.count) shared items."
+        do {
+            let docOutcomes = try coreStore.drainPendingShareDocumentSpool()
+            if !docOutcomes.isEmpty {
+                didImportSharedItems = true
+                if !silent, let last = docOutcomes.last {
+                    alertBannerMessage = docOutcomes.count == 1
+                        ? "Saved shared item to “\(last.collection.name)”."
+                        : "Saved \(docOutcomes.count) shared items."
+                }
             }
+        } catch let nsError as NSError where nsError.code == 402 {
+            // Handled via `blockedFreeTierShareSpoolCount` banner + paywall.
+        } catch {
+            if !silent { alertBannerMessage = error.localizedDescription }
         }
 
         let cap = proStore.isProUnlocked ? nil : CurioProStore.freeDocumentCapPerCollection
-        if let csvCols = try? coreStore.drainPendingShareCSVSpool(freeTierCapPerCollection: cap),
-           let latestCol = csvCols.last {
-            didImportSharedItems = true
-            selectCollection(latestCol.id)
-            if !silent {
-                alertBannerMessage = "Imported spreadsheet “\(latestCol.name)”."
+        do {
+            let csvCols = try coreStore.drainPendingShareCSVSpool(freeTierCapPerCollection: cap)
+            if let latestCol = csvCols.last {
+                didImportSharedItems = true
+                selectCollection(latestCol.id)
+                if !silent {
+                    alertBannerMessage = "Imported spreadsheet “\(latestCol.name)”."
+                }
             }
+        } catch {
+            if !silent { alertBannerMessage = error.localizedDescription }
         }
 
         if didImportSharedItems {
@@ -79,17 +97,27 @@ extension WorkspaceStore {
         }
 
         ingestPendingWebClipsIfOnline(silent: silent)
+        if coreStore.blockedFreeTierShareSpoolCount > 0 {
+            privacyRefreshRevision &+= 1
+        }
     }
 
     public func ingestPendingWebClipsIfOnline(silent: Bool) {
         guard !CurioPrivacyPolicy.shared.isOfflineModeEnabled else { return }
-        guard let imported = try? coreStore.drainPendingWebClipSpool(), !imported.isEmpty else { return }
-        invalidateCachedSidebarDocumentSnapshots()
-        scheduleWidgetSnapshotRefresh()
-        if !silent {
-            alertBannerMessage = imported.count == 1
-                ? "Added 1 Web Clip."
-                : "Added \(imported.count) Web Clips."
+        do {
+            let imported = try coreStore.drainPendingWebClipSpool()
+            guard !imported.isEmpty else { return }
+            invalidateCachedSidebarDocumentSnapshots()
+            scheduleWidgetSnapshotRefresh()
+            if !silent {
+                alertBannerMessage = imported.count == 1
+                    ? "Added 1 Web Clip."
+                    : "Added \(imported.count) Web Clips."
+            }
+        } catch let nsError as NSError where nsError.code == 402 {
+            privacyRefreshRevision &+= 1
+        } catch {
+            if !silent { alertBannerMessage = error.localizedDescription }
         }
     }
 

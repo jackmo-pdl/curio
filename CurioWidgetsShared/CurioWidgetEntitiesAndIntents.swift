@@ -44,7 +44,8 @@ public enum CurioWidgetColor {
 
 public enum CurioWidgetImageLoader {
     public static func loadThumbnail(sha256: String?) -> Image? {
-        guard let url = CurioWidgetSnapshot.widgetThumbnailURL(forSHA256: sha256) else {
+        guard !CurioPrivacyPolicy.shared.effectiveIsAppLockEnabled,
+              let url = CurioWidgetSnapshot.widgetThumbnailURL(forSHA256: sha256) else {
             return nil
         }
         #if canImport(UIKit)
@@ -160,7 +161,7 @@ public enum CurioWidgetSampleSnapshot {
             id: UUID(uuidString: "B1000000-0000-4000-8000-000000000004")!,
             shortID: "VN0019",
             title: "Kind of Blue",
-            subtitle: "Miles Davis • 1959 First Press",
+            subtitle: "Miles Davis — 1959 First Press",
             collectionID: vinylID,
             collectionTitle: "Vinyl Crate",
             collectionIconName: "opticaldisc.fill",
@@ -972,7 +973,25 @@ public struct CurioResolvedBinderPresentation: Sendable {
     ) -> CurioResolvedBinderPresentation {
         let wantsWebClips = configuration.showWebClips || configuration.target?.id == CurioBinderSourceEntity.webClipsID
 
+        let allRedactedForLock = snapshot.isAppLockEnabled
+            && snapshot.unlockedCollections.isEmpty
+            && (!snapshot.collections.isEmpty || snapshot.hasProtectedVaults)
+
         if wantsWebClips {
+            if allRedactedForLock {
+                return CurioResolvedBinderPresentation(
+                    kind: .webClips,
+                    headerTitle: "Web Clips",
+                    headerIconName: "lock.fill",
+                    totalCount: 0,
+                    items: [],
+                    headerDeepLinkURL: snapshot.webClipsDeepLinkURL(),
+                    quickAddDeepLinkURL: nil,
+                    collectionAccentHex: "#007AFF",
+                    emptyTitle: "Curio Is Locked",
+                    emptySubtitle: "Unlock Curio with biometrics to view saved Web Clips."
+                )
+            }
             if snapshot.isOfflineModeEnabled {
                 return CurioResolvedBinderPresentation(
                     kind: .webClips,
@@ -1017,20 +1036,40 @@ public struct CurioResolvedBinderPresentation: Sendable {
                     emptySubtitle: "Tap + to add your first item to this collection."
                 )
             } else {
-                let fallbackName = configuration.target?.title ?? "Collection"
+                let isRedactedInSnapshot = snapshot.collections.first(where: { $0.id == targetID })?.isPrivacyRedacted == true
+                let safeHeaderTitle = (allRedactedForLock || isRedactedInSnapshot)
+                    ? "Locked Collection"
+                    : (configuration.target?.title ?? "Collection")
                 return CurioResolvedBinderPresentation(
                     kind: .collection(targetID),
-                    headerTitle: fallbackName,
+                    headerTitle: safeHeaderTitle,
                     headerIconName: "lock.fill",
                     totalCount: 0,
                     items: [],
                     headerDeepLinkURL: snapshot.pinnedDeepLinkURL(),
                     quickAddDeepLinkURL: nil,
                     collectionAccentHex: nil,
-                    emptyTitle: "Collection Unavailable",
-                    emptySubtitle: "This collection is locked or hidden from widgets. Edit Widget to choose another collection."
+                    emptyTitle: (allRedactedForLock || isRedactedInSnapshot) ? "Collection Locked" : "Collection Unavailable",
+                    emptySubtitle: (allRedactedForLock || isRedactedInSnapshot)
+                        ? "Unlock Curio with biometrics to view items in this collection."
+                        : "This collection is locked or hidden from widgets. Edit Widget to choose another collection."
                 )
             }
+        }
+
+        if allRedactedForLock {
+            return CurioResolvedBinderPresentation(
+                kind: .pinned,
+                headerTitle: "Pinned",
+                headerIconName: "lock.fill",
+                totalCount: 0,
+                items: [],
+                headerDeepLinkURL: snapshot.pinnedDeepLinkURL(),
+                quickAddDeepLinkURL: nil,
+                collectionAccentHex: nil,
+                emptyTitle: "Curio Is Locked",
+                emptySubtitle: "Unlock Curio with biometrics to view your pinned items."
+            )
         }
 
         return CurioResolvedBinderPresentation(
