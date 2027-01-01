@@ -53,13 +53,13 @@ struct EditFieldView: View {
                     CurioFormCard {
                         HStack(spacing: 11) {
                             Image(systemName: field.kind.symbolName)
-                                .font(.system(size: 15, weight: .semibold))
+                                .font(CurioTypography.sheetTitle)
                                 .foregroundStyle(Color.accentColor)
                                 .frame(width: 28, height: 28)
                                 .background(Color.accentColor.opacity(0.11), in: RoundedRectangle(cornerRadius: 7.5, style: .continuous))
 
                             Text(field.kind.displayName)
-                                .font(.system(size: 13.5, weight: .semibold))
+                                .font(CurioTypography.rowTitleSemibold)
                                 .foregroundStyle(.primary)
 
                             Spacer(minLength: 12)
@@ -217,7 +217,7 @@ struct EditFieldView: View {
                                 HStack {
                                     Spacer()
                                     Text("Delete Field")
-                                        .font(.system(size: 13.5, weight: .medium))
+                                        .font(CurioTypography.rowTitleSelected)
                                         .foregroundStyle(.red)
                                     Spacer()
                                 }
@@ -264,14 +264,6 @@ struct EditFieldView: View {
                             .frame(width: 24, height: 24)
                     }
                     .curioGlassButton(prominent: true, shape: .circle)
-                    .curioTutorialTarget(
-                        store.isTutorialStepActive(.configureFieldsAndSummary) || store.isTutorialStepActive(.addBarcodeField),
-                        step: store.tourCoordinator.activeStep ?? .configureFieldsAndSummary,
-                        id: "macEditFieldSaveButton",
-                        shape: .circle,
-                        priority: 52,
-                        insetPadding: 2
-                    )
                     .help("Save")
                     .accessibilityLabel("Save")
                     .keyboardShortcut(.defaultAction)
@@ -371,6 +363,44 @@ struct EditFieldView: View {
                 }
             }
 
+        case .date:
+            VStack(alignment: .leading, spacing: 6) {
+                CurioSectionHeader("Date Alerts & Reminders")
+
+                CurioFormCard {
+                    CurioFormToggleRow(
+                        "Local expiry / reminder notification",
+                        isOn: $field.configuration.dateAlertEnabled
+                    )
+
+                    if field.configuration.dateAlertEnabled {
+                        CurioFormDivider()
+
+                        CurioFormControlRow("Notify") {
+                            Picker("Notify", selection: $field.configuration.dateAlertLeadOffset) {
+                                ForEach(DateAlertLeadOffset.allCases) { lead in
+                                    Text(lead.displayName).tag(lead)
+                                }
+                            }
+                            .labelsHidden()
+                            .fixedSize()
+                        }
+
+                        CurioFormDivider()
+
+                        CurioFormControlRow("Repeat") {
+                            Picker("Repeat", selection: $field.configuration.dateAlertRepeatRule) {
+                                ForEach(DateAlertRepeatRule.allCases) { rule in
+                                    Text(rule.displayName).tag(rule)
+                                }
+                            }
+                            .labelsHidden()
+                            .fixedSize()
+                        }
+                    }
+                }
+            }
+
         case .barcode:
             VStack(alignment: .leading, spacing: 6) {
                 CurioSectionHeader("Barcode & QR Code")
@@ -456,6 +486,26 @@ struct EditFieldView: View {
                 }
             }
 
+        case .attachment:
+            VStack(alignment: .leading, spacing: 6) {
+                CurioSectionHeader("File & OCR Search")
+
+                CurioFormCard {
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: "doc.text.magnifyingglass")
+                            .font(CurioTypography.rowTitleSemibold)
+                            .foregroundStyle(.secondary)
+                            .padding(.top, 1)
+                        Text("Supports PDFs, scanned receipts, manuals, and files up to 50 MB. Unlocked collections index extracted PDF & on-device Vision OCR text for instant search; locked collections encrypt attachments with AES-256-GCM and omit search indexing.")
+                            .font(CurioTypography.secondaryMeta)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
+                    .padding(.vertical, 10)
+                }
+            }
+
         default:
             EmptyView()
         }
@@ -528,13 +578,13 @@ struct EditFieldView: View {
                             prompt: Text("New Shared List name…").foregroundStyle(.secondary.opacity(0.55))
                         )
                         .textFieldStyle(.plain)
-                        .font(.system(size: 13))
+                        .font(CurioTypography.rowTitle)
                         .onSubmit { createSharedListInline() }
                         Button {
                             createSharedListInline()
                         } label: {
                             Image(systemName: "checkmark.circle.fill")
-                                .font(.system(size: 16))
+                                .font(CurioTypography.text(size: 16))
                                 .foregroundStyle(
                                     newSharedListName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                                         ? Color.secondary.opacity(0.4)
@@ -551,7 +601,7 @@ struct EditFieldView: View {
                             newSharedListName = ""
                         } label: {
                             Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 16))
+                                .font(CurioTypography.text(size: 16))
                                 .foregroundStyle(.secondary)
                         }
                         .buttonStyle(.plain)
@@ -569,7 +619,7 @@ struct EditFieldView: View {
                             showCreateSharedListInput = true
                         } label: {
                             Label("New Shared List from Options…", systemImage: "plus.rectangle.on.folder")
-                                .font(.system(size: 12.5, weight: .medium))
+                                .font(CurioTypography.secondaryMetaMedium)
                                 .foregroundStyle(Color.accentColor)
                         }
                         .buttonStyle(.plain)
@@ -615,7 +665,7 @@ struct EditFieldView: View {
                                 prompt: Text("Option").foregroundStyle(.secondary.opacity(0.55))
                             )
                             .textFieldStyle(.plain)
-                            .font(.system(size: 13))
+                            .font(CurioTypography.rowTitle)
 
                             Spacer()
 
@@ -645,7 +695,7 @@ struct EditFieldView: View {
                             prompt: Text("Add item to \"\(shared.name)\"…").foregroundStyle(.secondary.opacity(0.55))
                         )
                         .textFieldStyle(.plain)
-                        .font(.system(size: 13))
+                        .font(CurioTypography.rowTitle)
                         .onSubmit { appendOptionToListOrInline() }
                         Button("Add") { appendOptionToListOrInline() }
                             .disabled(newOptionText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -678,7 +728,7 @@ struct EditFieldView: View {
                                 prompt: Text("Option").foregroundStyle(.secondary.opacity(0.55))
                             )
                             .textFieldStyle(.plain)
-                            .font(.system(size: 13))
+                            .font(CurioTypography.rowTitle)
 
                             Spacer()
 
@@ -706,7 +756,7 @@ struct EditFieldView: View {
                             prompt: Text("Add option…").foregroundStyle(.secondary.opacity(0.55))
                         )
                         .textFieldStyle(.plain)
-                        .font(.system(size: 13))
+                        .font(CurioTypography.rowTitle)
                         .onSubmit { appendOptionToListOrInline() }
                         Button("Add") { appendOptionToListOrInline() }
                             .disabled(newOptionText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -793,9 +843,9 @@ struct EditFieldView: View {
                         HStack(spacing: 7) {
                             Image(systemName: "checkmark.circle.fill")
                                 .foregroundStyle(.green)
-                                .font(.system(size: 13))
+                                .font(CurioTypography.rowTitle)
                             Text("Two-way backlink active in \(targetCol.name) (\"\(existingInverse.name)\")")
-                                .font(.system(size: 12))
+                                .font(CurioTypography.secondaryMeta)
                                 .foregroundStyle(.secondary)
                             Spacer()
                         }
@@ -827,7 +877,7 @@ struct EditFieldView: View {
                                 )
                                 .multilineTextAlignment(.trailing)
                                 .textFieldStyle(.plain)
-                                .font(.system(size: 13))
+                                .font(CurioTypography.rowTitle)
                                 .frame(width: 170)
                             }
                         }
@@ -855,7 +905,7 @@ struct EditFieldView: View {
                 if !incoming.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Detected Incoming Reference Fields")
-                            .font(.system(size: 11.5, weight: .semibold))
+                            .font(CurioTypography.badge)
                             .foregroundStyle(.secondary)
 
                         ForEach(Array(incoming.enumerated()), id: \.element.field.id) { _, pair in
@@ -872,16 +922,16 @@ struct EditFieldView: View {
                             } label: {
                                 HStack(spacing: 8) {
                                     Image(systemName: pair.collection.iconName)
-                                        .font(.system(size: 12, weight: .semibold))
-                                        .foregroundStyle(Color(hex: pair.collection.accentHex))
+                                        .font(CurioTypography.sectionHeader)
+                                        .foregroundStyle(Color.curioAccessibleForeground(hex: pair.collection.accentHex, colorScheme: colorScheme))
                                         .frame(width: 18)
                                     Text("\(pair.collection.name) → \(pair.field.name)")
-                                        .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
+                                        .font(isSelected ? CurioTypography.rowTitleSemibold : CurioTypography.rowTitle)
                                         .foregroundStyle(.primary)
                                     Spacer()
                                     if isSelected {
                                         Image(systemName: "checkmark")
-                                            .font(.system(size: 12.5, weight: .semibold))
+                                            .font(CurioTypography.sectionHeader)
                                             .foregroundStyle(Color.accentColor)
                                     }
                                 }
@@ -903,10 +953,10 @@ struct EditFieldView: View {
                     HStack(alignment: .top, spacing: 8) {
                         Image(systemName: "info.circle")
                             .foregroundStyle(.orange)
-                            .font(.system(size: 13))
+                            .font(CurioTypography.rowTitle)
                             .padding(.top, 1)
                         Text("No Document or Documents field currently targets \"\(currentColName)\". First add a Document/Documents field in another collection pointing to \"\(currentColName)\", or choose manually below.")
-                            .font(.system(size: 12))
+                            .font(CurioTypography.secondaryMeta)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -989,7 +1039,7 @@ struct EditFieldView: View {
                     ZStack(alignment: .topLeading) {
                         if currentExpr.isEmpty {
                             Text("MONTHLY_COST({Amount}, {Duration})")
-                                .font(.system(size: 12, design: .monospaced))
+                                .font(CurioTypography.codeSecondary)
                                 .foregroundStyle(.secondary.opacity(0.55))
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 8)
@@ -1019,10 +1069,10 @@ struct EditFieldView: View {
                     if let validationError {
                         HStack(spacing: 6) {
                             Image(systemName: "exclamationmark.triangle.fill")
-                                .font(.system(size: 11.5))
+                                .font(CurioTypography.captionMeta)
                                 .foregroundStyle(.orange)
                             Text(validationError)
-                                .font(.system(size: 11.5))
+                                .font(CurioTypography.captionMeta)
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -1036,15 +1086,15 @@ struct EditFieldView: View {
                         let sampleTitle = sampleDoc.primaryTitle(fields: siblingFields)
                         HStack(spacing: 6) {
                             Image(systemName: "sparkles")
-                                .font(.system(size: 11))
+                                .font(CurioTypography.captionMeta)
                                 .foregroundStyle(Color.accentColor)
                             Text("Preview on \"\(sampleTitle)\"")
-                                .font(.system(size: 11.5))
+                                .font(CurioTypography.captionMeta)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                             Spacer()
                             Text(previewText.isEmpty ? "—" : previewText)
-                                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                                .font(CurioTypography.codeSecondary)
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
                         }
@@ -1056,7 +1106,7 @@ struct EditFieldView: View {
                     if !siblingFields.isEmpty {
                         VStack(alignment: .leading, spacing: 5) {
                             Text("Fields")
-                                .font(.system(size: 11, weight: .medium))
+                                .font(CurioTypography.captionMetaMedium)
                                 .foregroundStyle(.secondary)
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 5) {
@@ -1065,7 +1115,7 @@ struct EditFieldView: View {
                                             insertAtFormulaCursor("{\(sf.name)}")
                                         } label: {
                                             Text("{\(sf.name)}")
-                                                .font(.system(size: 11, design: .monospaced))
+                                                .font(CurioTypography.codeCaption)
                                         }
                                         .curioPillButton(compact: true)
                                     }
@@ -1074,7 +1124,7 @@ struct EditFieldView: View {
                                             insertAtFormulaCursor(token)
                                         } label: {
                                             Text(token)
-                                                .font(.system(size: 11, design: .monospaced))
+                                                .font(CurioTypography.codeCaption)
                                         }
                                         .curioPillButton(compact: true)
                                         .help("Linked field reference")
@@ -1094,15 +1144,15 @@ struct EditFieldView: View {
                 } label: {
                     HStack(spacing: 10) {
                         Image(systemName: "function")
-                            .font(.system(size: 12.5, weight: .semibold))
+                            .font(CurioTypography.sectionHeader)
                             .foregroundStyle(Color.accentColor)
                             .frame(width: 20)
                         Text("Functions & Examples")
-                            .font(.system(size: 13.5, weight: .regular))
+                            .font(CurioTypography.rowTitle)
                             .foregroundStyle(.primary)
                         Spacer()
                         Image(systemName: "chevron.forward")
-                            .font(.system(size: 11.5, weight: .semibold))
+                            .font(CurioTypography.badge)
                             .foregroundStyle(.tertiary)
                     }
                     .frame(maxWidth: .infinity, minHeight: CurioFormMetrics.rowMinHeight)
@@ -1192,10 +1242,10 @@ struct EditFieldView: View {
                     HStack(alignment: .top, spacing: 8) {
                         Image(systemName: "info.circle")
                             .foregroundStyle(.orange)
-                            .font(.system(size: 13))
+                            .font(CurioTypography.rowTitle)
                             .padding(.top, 1)
                         Text("Add a Document, Documents, or Inverse Relationship field to this collection first so Summary has linked records to aggregate.")
-                            .font(.system(size: 12))
+                            .font(CurioTypography.secondaryMeta)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -1281,7 +1331,7 @@ struct EditFieldView: View {
                                 )
                                 .multilineTextAlignment(.trailing)
                                 .textFieldStyle(.plain)
-                                .font(.system(size: 13))
+                                .font(CurioTypography.rowTitle)
                                 .frame(width: 150)
                                 .accessibilityLabel("Target Field")
                             }
@@ -1336,7 +1386,7 @@ struct EditFieldView: View {
                             trailingInset: CurioFormMetrics.rowTrailingPadding
                         ) {
                             Text(previewStr.isEmpty ? "—" : previewStr)
-                                .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
+                                .font(CurioTypography.codeSecondary)
                                 .foregroundStyle(Color.accentColor)
                         }
                     }
@@ -1463,7 +1513,7 @@ struct EditFieldView: View {
                         CurioFormControlRow("Number of Fields") {
                             HStack(spacing: 10) {
                                 Text("\(field.configuration.groupFixedCount)")
-                                    .font(.system(size: 13.5, weight: .semibold, design: .monospaced))
+                                    .font(CurioTypography.codeValue)
                                     .foregroundStyle(.primary)
                                 Stepper(
                                     "Number of Fields",
@@ -1573,7 +1623,7 @@ struct EditFieldView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         Text("Condition Mode")
-                            .font(.system(size: 12.5, weight: .medium))
+                            .font(CurioTypography.secondaryMetaMedium)
                             .foregroundStyle(.secondary)
                         Spacer()
                         Picker(
@@ -1633,7 +1683,7 @@ struct EditFieldView: View {
     ) -> some View {
         if siblingFields.isEmpty {
             Text("Add at least one other field to this collection to create visual rules, or switch to Formula mode.")
-                .font(.system(size: 12))
+                .font(CurioTypography.secondaryMeta)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         } else {
@@ -1641,7 +1691,7 @@ struct EditFieldView: View {
                 if rule.clauses.count > 1 {
                     HStack {
                         Text("Match")
-                            .font(.system(size: 12, weight: .medium))
+                            .font(CurioTypography.secondaryMetaMedium)
                             .foregroundStyle(.secondary)
                         Spacer()
                         Picker(
@@ -1738,7 +1788,7 @@ struct EditFieldView: View {
                                 }
                             } label: {
                                 Image(systemName: "minus.circle.fill")
-                                    .font(.system(size: 13))
+                                    .font(CurioTypography.rowTitle)
                                     .foregroundStyle(.secondary)
                             }
                             .buttonStyle(.plain)
@@ -1768,9 +1818,9 @@ struct EditFieldView: View {
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "plus")
-                                .font(.system(size: 10.5, weight: .bold))
+                                .font(CurioTypography.badge)
                             Text("Add Condition")
-                                .font(.system(size: 12, weight: .medium))
+                                .font(CurioTypography.secondaryMetaMedium)
                         }
                     }
                     .curioPillButton(compact: true)
@@ -1793,7 +1843,7 @@ struct EditFieldView: View {
         if isOptionField && !options.isEmpty {
             HStack(spacing: 8) {
                 Text("Option")
-                    .font(.system(size: 11.5))
+                    .font(CurioTypography.captionMeta)
                     .foregroundStyle(.secondary)
                 Spacer()
                 Menu {
@@ -1818,10 +1868,10 @@ struct EditFieldView: View {
                                 .frame(width: 7, height: 7)
                         }
                         Text(clause.comparisonValue.isEmpty ? "Choose Option…" : (matchedOpt?.name ?? clause.comparisonValue))
-                            .font(.system(size: 12.5, weight: .medium))
+                            .font(CurioTypography.secondaryMetaMedium)
                             .foregroundStyle(clause.comparisonValue.isEmpty ? .secondary : .primary)
                         Image(systemName: "chevron.up.chevron.down")
-                            .font(.system(size: 9.5, weight: .semibold))
+                            .font(CurioTypography.badge).imageScale(.small)
                             .foregroundStyle(.tertiary)
                     }
                     .padding(.horizontal, 9)
@@ -1857,7 +1907,7 @@ struct EditFieldView: View {
                 prompt: Text(promptText).foregroundStyle(.secondary.opacity(0.55))
             )
             .textFieldStyle(.plain)
-            .font(.system(size: 12.5))
+            .font(CurioTypography.secondaryMeta)
             .padding(.horizontal, 9)
             .padding(.vertical, 5.5)
             .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
@@ -1887,7 +1937,7 @@ struct EditFieldView: View {
             ZStack(alignment: .topLeading) {
                 if expr.isEmpty {
                     Text("e.g. {Price} > 100 && INCLUDES({Tags}, \"VIP\")")
-                        .font(.system(size: 12, design: .monospaced))
+                        .font(CurioTypography.codeSecondary)
                         .foregroundStyle(.secondary.opacity(0.55))
                         .padding(.horizontal, 10)
                         .padding(.vertical, 8)
@@ -1921,10 +1971,10 @@ struct EditFieldView: View {
             if let validationError {
                 HStack(spacing: 6) {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 11))
+                        .font(CurioTypography.captionMeta)
                         .foregroundStyle(.orange)
                     Text(validationError)
-                        .font(.system(size: 11))
+                        .font(CurioTypography.captionMeta)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -1938,7 +1988,7 @@ struct EditFieldView: View {
                                 conditionalFormulaInsertRequest = FormulaInsertRequest(snippet: "{\(sf.name)}")
                             } label: {
                                 Text("{\(sf.name)}")
-                                    .font(.system(size: 11, design: .monospaced))
+                                    .font(CurioTypography.codeCaption)
                             }
                             .curioPillButton(compact: true)
                         }

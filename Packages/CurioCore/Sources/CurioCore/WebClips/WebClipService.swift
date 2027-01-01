@@ -29,7 +29,7 @@ public enum WebClipCollectionSpec {
             subtitle: "Saved pages, selected quotes, and notes",
             iconName: "globe",
             showsIcon: true,
-            accentHex: "#007AFF",
+            accentHex: CurioSemanticAccentHex.webClips,
             isLocked: false,
             localOnly: false,
             defaultLayout: .grid,
@@ -1321,7 +1321,11 @@ extension CurioVaultSessionStore {
     @discardableResult
     public func ensureWebClipsCollection(scheduleSync: Bool = false) throws -> CollectionSchema {
         let col: CollectionSchema
-        if let existing = webClipsCollection {
+        if var existing = webClipsCollection {
+            if existing.accentHex.uppercased() == "#0088FF" {
+                existing.accentHex = CurioSemanticAccentHex.webClips
+                try updateCollection(existing, scheduleSync: false)
+            }
             col = existing
         } else {
             let created = WebClipCollectionSpec.makeCollectionSchema()

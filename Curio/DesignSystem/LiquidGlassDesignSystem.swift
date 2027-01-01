@@ -74,7 +74,7 @@ public struct CurioMacToolbarIcon: View {
 
     public var body: some View {
         Image(systemName: systemName)
-            .font(.system(size: CurioTopBarMetrics.iconFontSize, weight: CurioTopBarMetrics.iconFontWeight))
+            .font(CurioTypography.toolbarIcon)
             .imageScale(CurioTopBarMetrics.iconImageScale)
     }
 }
@@ -529,7 +529,7 @@ struct CurioSnapshotGlassButtonStyle: ButtonStyle {
                 .fixedSize()
             } else {
                 configuration.label
-                    .font(.system(size: 12.5, weight: .medium))
+                    .font(CurioTypography.secondaryMetaMedium)
                     .foregroundStyle(fg)
                     .padding(.horizontal, prominent ? 11 : 7)
                     .padding(.vertical, 4)
@@ -921,61 +921,6 @@ public struct CurioLiquidGlassToolbarCluster<Content: View>: View {
     }
 }
 
-struct CurioLiquidGlassGlideModifier: ViewModifier {
-    var normalizedMotion: CGFloat
-    var isCircle: Bool
-    var stretchMultiplier: CGFloat
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.curioStaticSnapshotMode) private var staticSnapshotMode
-    @Environment(\.colorScheme) private var colorScheme
-
-    func body(content: Content) -> some View {
-        let speed = min(1.0, abs(normalizedMotion))
-        if reduceMotion || reduceTransparency || staticSnapshotMode || speed < 0.015 {
-            content
-        } else {
-            let stretch = speed * 0.014 * stretchMultiplier
-            let scaleX = isCircle ? 1.0 : (1.0 + stretch)
-            let scaleY = isCircle ? 1.0 : (1.0 / (1.0 + stretch * 0.85))
-            let rimPeak = Double(speed) * (colorScheme == .dark ? 0.30 : 0.44)
-            let movingRight = normalizedMotion < 0
-
-            content
-                .overlay {
-                    if isCircle {
-                        Circle()
-                            .strokeBorder(
-                                LinearGradient(
-                                    colors: movingRight
-                                        ? [Color.white.opacity(rimPeak * 0.35), Color.white.opacity(rimPeak)]
-                                        : [Color.white.opacity(rimPeak), Color.white.opacity(rimPeak * 0.35)],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                ),
-                                lineWidth: 0.9
-                            )
-                            .allowsHitTesting(false)
-                    } else {
-                        Capsule(style: .continuous)
-                            .strokeBorder(
-                                LinearGradient(
-                                    colors: movingRight
-                                        ? [Color.white.opacity(rimPeak * 0.18), Color.white.opacity(rimPeak * 0.65), Color.white.opacity(rimPeak)]
-                                        : [Color.white.opacity(rimPeak), Color.white.opacity(rimPeak * 0.65), Color.white.opacity(rimPeak * 0.18)],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                ),
-                                lineWidth: 0.9
-                            )
-                            .allowsHitTesting(false)
-                    }
-                }
-                .scaleEffect(x: scaleX, y: scaleY, anchor: .center)
-        }
-    }
-}
-
 public extension View {
     /// Attaches a Liquid Glass morphing identity (`glassEffectID` + `glassEffectTransition` on macOS 26/27)
     /// so controls inside `CurioLiquidGlassToolbarCluster` smoothly morph and coalesce during resize transitions.
@@ -989,22 +934,6 @@ public extension View {
                 id: id,
                 namespace: namespace,
                 transitionStyle: transition
-            )
-        )
-    }
-
-    /// Applies subtle area-conserving Liquid Glass micro-tension and a velocity-reactive specular catch-light rim
-    /// strictly while toolbar pills are actively gliding (`0` overhead and pixel-identical at rest).
-    func curioLiquidGlassGlideEffect(
-        normalizedMotion: CGFloat,
-        isCircle: Bool = false,
-        stretchMultiplier: CGFloat = 1.0
-    ) -> some View {
-        modifier(
-            CurioLiquidGlassGlideModifier(
-                normalizedMotion: normalizedMotion,
-                isCircle: isCircle,
-                stretchMultiplier: stretchMultiplier
             )
         )
     }
@@ -1157,98 +1086,158 @@ public struct CurioFluidCardGridLayout: Layout {
         return (frames, currentLocalY)
     }
 
-    public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let count = subviews.count
-        let totalWidth = max(1, proposal.width ?? 360)
-        guard count > 0 else {
-            return CGSize(width: totalWidth, height: 0)
+    public struct Cache {
+        var width: CGFloat = -1
+        var columnProgress: CGFloat = -1
+        var horizontalSpacing: CGFloat = -1
+        var verticalSpacing: CGFloat = -1
+        var usesMasonryPlacement: Bool = false
+        var subviewCount: Int = -1
+        var localFrames: [CGRect] = []
+        var totalHeight: CGFloat = 0
+
+        mutating func invalidate() {
+            width = -1
+            subviewCount = -1
+            localFrames.removeAll(keepingCapacity: true)
+            totalHeight = 0
         }
 
-        let probeBounds = CGRect(x: 0, y: 0, width: totalWidth, height: 0)
-        let clampedP = max(1.0, columnProgress)
-        let lowCols = max(1, Int(floor(clampedP)))
-        let highCols = max(lowCols, Int(ceil(clampedP)))
-        let t = clampedP - CGFloat(lowCols)
-
-        if lowCols == highCols || t <= 0.001 || t >= 0.999 {
-            let settledCols = (t >= 0.999) ? highCols : lowCols
-            let (_, height) = computeGridGeometry(
-                in: probeBounds,
-                columns: settledCols,
-                subviews: subviews,
-                includeFrames: false
-            )
-            return CGSize(width: totalWidth, height: height)
+        func matches(
+            width: CGFloat,
+            columnProgress: CGFloat,
+            horizontalSpacing: CGFloat,
+            verticalSpacing: CGFloat,
+            usesMasonryPlacement: Bool,
+            subviewCount: Int
+        ) -> Bool {
+            abs(self.width - width) < 0.25
+                && abs(self.columnProgress - columnProgress) < 0.0005
+                && abs(self.horizontalSpacing - horizontalSpacing) < 0.1
+                && abs(self.verticalSpacing - verticalSpacing) < 0.1
+                && self.usesMasonryPlacement == usesMasonryPlacement
+                && self.subviewCount == subviewCount
+                && self.localFrames.count == subviewCount
         }
-
-        let (_, lowHeight) = computeGridGeometry(
-            in: probeBounds,
-            columns: lowCols,
-            subviews: subviews,
-            includeFrames: false
-        )
-        let (_, highHeight) = computeGridGeometry(
-            in: probeBounds,
-            columns: highCols,
-            subviews: subviews,
-            includeFrames: false
-        )
-        let blendedHeight = lowHeight + (highHeight - lowHeight) * t
-        return CGSize(width: totalWidth, height: blendedHeight)
     }
 
-    public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let count = subviews.count
-        guard count > 0 else { return }
+    public func makeCache(subviews: Subviews) -> Cache {
+        Cache()
+    }
 
+    public func updateCache(_ cache: inout Cache, subviews: Subviews) {
+        cache.invalidate()
+    }
+
+    private func populateCache(
+        _ cache: inout Cache,
+        width: CGFloat,
+        subviews: Subviews
+    ) {
+        let count = subviews.count
+        let probeBounds = CGRect(x: 0, y: 0, width: width, height: 0)
         let clampedP = max(1.0, columnProgress)
         let lowCols = max(1, Int(floor(clampedP)))
         let highCols = max(lowCols, Int(ceil(clampedP)))
         let t = clampedP - CGFloat(lowCols)
 
+        let frames: [CGRect]
+        let height: CGFloat
         if lowCols == highCols || t <= 0.001 || t >= 0.999 {
             let settledCols = (t >= 0.999) ? highCols : lowCols
-            let (frames, _) = computeGridGeometry(
-                in: bounds,
+            let result = computeGridGeometry(
+                in: probeBounds,
                 columns: settledCols,
                 subviews: subviews,
                 includeFrames: true
             )
-            for i in 0..<frames.count {
-                let f = frames[i]
-                subviews[i].place(
-                    at: f.origin,
-                    anchor: .topLeading,
-                    proposal: ProposedViewSize(width: f.width, height: f.height)
+            frames = result.frames
+            height = result.totalHeight
+        } else {
+            let (lowFrames, lowHeight) = computeGridGeometry(
+                in: probeBounds,
+                columns: lowCols,
+                subviews: subviews,
+                includeFrames: true
+            )
+            let (highFrames, highHeight) = computeGridGeometry(
+                in: probeBounds,
+                columns: highCols,
+                subviews: subviews,
+                includeFrames: true
+            )
+            var blended: [CGRect] = []
+            blended.reserveCapacity(count)
+            for i in 0..<count {
+                let lf = lowFrames[i]
+                let hf = highFrames[i]
+                blended.append(
+                    CGRect(
+                        x: lf.minX + (hf.minX - lf.minX) * t,
+                        y: lf.minY + (hf.minY - lf.minY) * t,
+                        width: max(1, lf.width + (hf.width - lf.width) * t),
+                        height: max(1, lf.height + (hf.height - lf.height) * t)
+                    )
                 )
             }
-            return
+            frames = blended
+            height = lowHeight + (highHeight - lowHeight) * t
         }
 
-        let (lowFrames, _) = computeGridGeometry(
-            in: bounds,
-            columns: lowCols,
-            subviews: subviews,
-            includeFrames: true
-        )
-        let (highFrames, _) = computeGridGeometry(
-            in: bounds,
-            columns: highCols,
-            subviews: subviews,
-            includeFrames: true
-        )
+        cache.width = width
+        cache.columnProgress = columnProgress
+        cache.horizontalSpacing = horizontalSpacing
+        cache.verticalSpacing = verticalSpacing
+        cache.usesMasonryPlacement = usesMasonryPlacement
+        cache.subviewCount = count
+        cache.localFrames = frames
+        cache.totalHeight = height
+    }
 
-        for i in 0..<count {
-            let lf = lowFrames[i]
-            let hf = highFrames[i]
-            let x = lf.minX + (hf.minX - lf.minX) * t
-            let y = lf.minY + (hf.minY - lf.minY) * t
-            let w = max(1, lf.width + (hf.width - lf.width) * t)
-            let h = max(1, lf.height + (hf.height - lf.height) * t)
+    public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
+        let count = subviews.count
+        let totalWidth = max(1, proposal.width ?? 360)
+        guard count > 0 else {
+            cache.invalidate()
+            return CGSize(width: totalWidth, height: 0)
+        }
+
+        if !cache.matches(
+            width: totalWidth,
+            columnProgress: columnProgress,
+            horizontalSpacing: horizontalSpacing,
+            verticalSpacing: verticalSpacing,
+            usesMasonryPlacement: usesMasonryPlacement,
+            subviewCount: count
+        ) {
+            populateCache(&cache, width: totalWidth, subviews: subviews)
+        }
+        return CGSize(width: totalWidth, height: cache.totalHeight)
+    }
+
+    public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
+        let count = subviews.count
+        guard count > 0 else { return }
+
+        if !cache.matches(
+            width: bounds.width,
+            columnProgress: columnProgress,
+            horizontalSpacing: horizontalSpacing,
+            verticalSpacing: verticalSpacing,
+            usesMasonryPlacement: usesMasonryPlacement,
+            subviewCount: count
+        ) {
+            populateCache(&cache, width: bounds.width, subviews: subviews)
+        }
+
+        let originX = bounds.minX
+        let originY = bounds.minY
+        for i in 0..<cache.localFrames.count {
+            let f = cache.localFrames[i]
             subviews[i].place(
-                at: CGPoint(x: x, y: y),
+                at: CGPoint(x: originX + f.minX, y: originY + f.minY),
                 anchor: .topLeading,
-                proposal: ProposedViewSize(width: w, height: h)
+                proposal: ProposedViewSize(width: f.width, height: f.height)
             )
         }
     }
@@ -1263,6 +1252,7 @@ public struct CurioAdaptiveCardsGridHost<Cards: View>: View {
     public let spacing: CGFloat
     public let availableWidth: CGFloat?
     public let usesMasonryPlacement: Bool
+    public let prefersLazyGrid: Bool
     private let cards: () -> Cards
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -1278,6 +1268,7 @@ public struct CurioAdaptiveCardsGridHost<Cards: View>: View {
         spacing: CGFloat = 12,
         availableWidth: CGFloat? = nil,
         usesMasonryPlacement: Bool = true,
+        prefersLazyGrid: Bool = false,
         @ViewBuilder cards: @escaping () -> Cards
     ) {
         self.minCardWidth = minCardWidth
@@ -1286,6 +1277,7 @@ public struct CurioAdaptiveCardsGridHost<Cards: View>: View {
         self.spacing = spacing
         self.availableWidth = availableWidth
         self.usesMasonryPlacement = usesMasonryPlacement
+        self.prefersLazyGrid = prefersLazyGrid
         self.cards = cards
 
         if let availableWidth, availableWidth > 10 {
@@ -1323,14 +1315,26 @@ public struct CurioAdaptiveCardsGridHost<Cards: View>: View {
         let fixedWidth = availableWidth
         let resolvedCols = activeColumnCount
 
-        CurioFluidCardGridLayout(
-            columnCount: resolvedCols,
-            columnProgress: CGFloat(resolvedCols),
-            horizontalSpacing: spacing,
-            verticalSpacing: spacing,
-            usesMasonryPlacement: usesMasonryPlacement
-        ) {
-            cards()
+        Group {
+            if prefersLazyGrid && !usesMasonryPlacement {
+                let gridColumns = Array(
+                    repeating: GridItem(.flexible(minimum: 1), spacing: spacing, alignment: .top),
+                    count: max(1, resolvedCols)
+                )
+                LazyVGrid(columns: gridColumns, alignment: .leading, spacing: spacing) {
+                    cards()
+                }
+            } else {
+                CurioFluidCardGridLayout(
+                    columnCount: resolvedCols,
+                    columnProgress: CGFloat(resolvedCols),
+                    horizontalSpacing: spacing,
+                    verticalSpacing: spacing,
+                    usesMasonryPlacement: usesMasonryPlacement
+                ) {
+                    cards()
+                }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .animation(reduceMotion ? nil : CurioMotion.cardReflowSpring, value: resolvedCols)

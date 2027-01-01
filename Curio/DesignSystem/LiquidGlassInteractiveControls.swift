@@ -117,23 +117,82 @@ public struct CurioFluidPopoverContainer<Content: View>: View {
 public struct CurioMenuTrackingProbe: NSViewRepresentable {
     @Binding public var isMenuOpen: Bool
     @Binding public var pressBounceActive: Bool
+    public var isHovered: Binding<Bool>?
 
-    public init(isMenuOpen: Binding<Bool>, pressBounceActive: Binding<Bool>) {
+    public init(
+        isMenuOpen: Binding<Bool>,
+        pressBounceActive: Binding<Bool>,
+        isHovered: Binding<Bool>? = nil
+    ) {
         self._isMenuOpen = isMenuOpen
         self._pressBounceActive = pressBounceActive
+        self.isHovered = isHovered
     }
 
     public final class ProbeNSView: NSView {
         var onMenuOpenChanged: ((Bool) -> Void)?
         var onPressPulse: (() -> Void)?
+        var onHoverChanged: ((Bool) -> Void)?
+        var tracksHoverInBounds: Bool = false
         private var isTrackingOurMenu: Bool = false
+        private var hoverTrackingArea: NSTrackingArea?
+        private var activeHoverMonitor: Any?
+        private(set) var isPointerInsideBounds: Bool = false
 
         public override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        public override func updateTrackingAreas() {
+            super.updateTrackingAreas()
+            if let hoverTrackingArea {
+                removeTrackingArea(hoverTrackingArea)
+                self.hoverTrackingArea = nil
+            }
+            guard tracksHoverInBounds else { return }
+            let area = NSTrackingArea(
+                rect: bounds,
+                options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect],
+                owner: self,
+                userInfo: nil
+            )
+            addTrackingArea(area)
+            hoverTrackingArea = area
+        }
+
+        public override func setFrameSize(_ newSize: NSSize) {
+            super.setFrameSize(newSize)
+            if tracksHoverInBounds && isPointerInsideBounds {
+                refreshHoverFromWindowMouseLocation()
+            }
+        }
+
+        public override func mouseEntered(with event: NSEvent) {
+            super.mouseEntered(with: event)
+            if tracksHoverInBounds {
+                refreshHoverFromWindowMouseLocation()
+            }
+        }
+
+        public override func mouseMoved(with event: NSEvent) {
+            super.mouseMoved(with: event)
+            if tracksHoverInBounds {
+                refreshHoverFromWindowMouseLocation()
+            }
+        }
+
+        public override func mouseExited(with event: NSEvent) {
+            super.mouseExited(with: event)
+            if tracksHoverInBounds {
+                refreshHoverFromWindowMouseLocation()
+            }
+        }
 
         public override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             NotificationCenter.default.removeObserver(self)
-            guard window != nil else { return }
+            guard window != nil else {
+                setPointerInsideBounds(false)
+                return
+            }
             let center = NotificationCenter.default
             center.addObserver(
                 self,
@@ -149,8 +208,55 @@ public struct CurioMenuTrackingProbe: NSViewRepresentable {
             )
         }
 
+        private func refreshHoverFromWindowMouseLocation() {
+            guard tracksHoverInBounds,
+                  let win = window,
+                  !isHiddenOrHasHiddenAncestor,
+                  bounds.width > 0,
+                  bounds.height > 0 else {
+                setPointerInsideBounds(false)
+                return
+            }
+            let pointInWin = win.mouseLocationOutsideOfEventStream
+            let localPoint = convert(pointInWin, from: nil)
+            setPointerInsideBounds(bounds.contains(localPoint))
+        }
+
+        private func setPointerInsideBounds(_ inside: Bool) {
+            if inside {
+                installActiveHoverMonitorIfNeeded()
+            } else {
+                removeActiveHoverMonitor()
+            }
+            guard isPointerInsideBounds != inside else { return }
+            isPointerInsideBounds = inside
+            onHoverChanged?(inside)
+        }
+
+        private func installActiveHoverMonitorIfNeeded() {
+            guard activeHoverMonitor == nil else { return }
+            activeHoverMonitor = NSEvent.addLocalMonitorForEvents(
+                matching: [.mouseMoved, .leftMouseDragged, .leftMouseDown, .rightMouseDown]
+            ) { [weak self] event in
+                self?.refreshHoverFromWindowMouseLocation()
+                return event
+            }
+        }
+
+        private func removeActiveHoverMonitor() {
+            if let activeHoverMonitor {
+                NSEvent.removeMonitor(activeHoverMonitor)
+                self.activeHoverMonitor = nil
+            }
+        }
+
         fileprivate func tearDown() {
             NotificationCenter.default.removeObserver(self)
+            removeActiveHoverMonitor()
+            if isPointerInsideBounds {
+                isPointerInsideBounds = false
+                onHoverChanged?(false)
+            }
             if isTrackingOurMenu {
                 isTrackingOurMenu = false
                 onMenuOpenChanged?(false)
@@ -163,10 +269,10 @@ public struct CurioMenuTrackingProbe: NSViewRepresentable {
                   popupView.window === win else {
                 return
             }
-            let ourRectInWin = convert(bounds, to: nil).insetBy(dx: -8, dy: -8)
+            let ourRectInWin = convert(bounds, to: nil)
             let popupRectInWin = popupView.convert(popupView.bounds, to: nil)
             let popupCenter = NSPoint(x: popupRectInWin.midX, y: popupRectInWin.midY)
-            guard ourRectInWin.contains(popupCenter) || ourRectInWin.intersects(popupRectInWin) else {
+            guard ourRectInWin.contains(popupCenter) else {
                 return
             }
             isTrackingOurMenu = true
@@ -175,6 +281,11 @@ public struct CurioMenuTrackingProbe: NSViewRepresentable {
         }
 
         @objc private func handleDidEndTracking(_ notification: Notification) {
+            if tracksHoverInBounds {
+                DispatchQueue.main.async { [weak self] in
+                    self?.refreshHoverFromWindowMouseLocation()
+                }
+            }
             guard isTrackingOurMenu else { return }
             isTrackingOurMenu = false
             onMenuOpenChanged?(false)
@@ -196,6 +307,17 @@ public struct CurioMenuTrackingProbe: NSViewRepresentable {
     }
 
     private func bindCallbacks(on view: ProbeNSView) {
+        let shouldTrackHover = isHovered != nil
+        if view.tracksHoverInBounds != shouldTrackHover {
+            view.tracksHoverInBounds = shouldTrackHover
+            view.updateTrackingAreas()
+        }
+        view.onHoverChanged = { hovering in
+            guard let hoverBinding = isHovered else { return }
+            if hoverBinding.wrappedValue != hovering {
+                hoverBinding.wrappedValue = hovering
+            }
+        }
         view.onMenuOpenChanged = { open in
             if isMenuOpen != open {
                 withAnimation(open ? CurioMotion.pressSpring : CurioMotion.hoverReleaseAnimation) {
@@ -457,7 +579,7 @@ public struct CurioToolbarCircleButton: View {
                 }
 
                 Image(systemName: systemImage)
-                    .font(.system(size: iconSize, weight: iconWeight))
+                    .font(CurioTypography.icon(size: iconSize, weight: iconWeight))
                     .imageScale(CurioTopBarMetrics.iconImageScale)
                     .foregroundStyle(
                         isProminent
@@ -543,7 +665,7 @@ public struct CurioToolbarCircleMenu<MenuContent: View>: View {
                 .allowsHitTesting(false)
 
             Image(systemName: systemImage)
-                .font(.system(size: iconSize, weight: iconWeight))
+                .font(CurioTypography.icon(size: iconSize, weight: iconWeight))
                 .imageScale(CurioTopBarMetrics.iconImageScale)
                 .foregroundStyle(
                     isMenuOpen
@@ -588,6 +710,8 @@ public struct CurioToolbarCapsuleActionSlot: View {
     public var slotWidth: CGFloat
     public var isEnabled: Bool
     public var isActive: Bool
+    public var showsStatusDot: Bool
+    public var rotatesWhileActive: Bool
     public var playsSymbolBounceOnTap: Bool
     public var helpText: String
     public var accessibilityTitle: String
@@ -603,6 +727,8 @@ public struct CurioToolbarCapsuleActionSlot: View {
         slotWidth: CGFloat = 38,
         isEnabled: Bool = true,
         isActive: Bool = false,
+        showsStatusDot: Bool = false,
+        rotatesWhileActive: Bool = false,
         playsSymbolBounceOnTap: Bool = false,
         helpText: String,
         accessibilityTitle: String? = nil,
@@ -612,6 +738,8 @@ public struct CurioToolbarCapsuleActionSlot: View {
         self.slotWidth = slotWidth
         self.isEnabled = isEnabled
         self.isActive = isActive
+        self.showsStatusDot = showsStatusDot
+        self.rotatesWhileActive = rotatesWhileActive
         self.playsSymbolBounceOnTap = playsSymbolBounceOnTap
         self.helpText = helpText
         self.accessibilityTitle = accessibilityTitle ?? helpText
@@ -643,13 +771,22 @@ public struct CurioToolbarCapsuleActionSlot: View {
                     .padding(2.5)
 
                 Image(systemName: systemImage)
-                    .font(.system(size: CurioTopBarMetrics.iconFontSize, weight: CurioTopBarMetrics.iconFontWeight))
+                    .font(CurioTypography.toolbarIcon)
                     .imageScale(CurioTopBarMetrics.iconImageScale)
                     .foregroundStyle(
                         isActive
                             ? Color.accentColor
                             : Color.primary.opacity(isEnabled ? 1.0 : 0.35)
                     )
+                    .symbolEffect(.rotate, options: .repeating, isActive: rotatesWhileActive && !reduceMotion)
+                    .overlay(alignment: .topTrailing) {
+                        if showsStatusDot {
+                            Circle()
+                                .fill(Color(hex: "#34C759"))
+                                .frame(width: 6, height: 6)
+                                .offset(x: 4, y: -2)
+                        }
+                    }
                     .scaleEffect(!reduceMotion && hoverActive && !isActive ? 1.04 : 1.0)
             }
             .frame(width: slotWidth, height: height)
@@ -724,7 +861,7 @@ public struct CurioToolbarCapsuleMenuSlot<MenuContent: View>: View {
                 .allowsHitTesting(false)
 
             Image(systemName: systemImage)
-                .font(.system(size: CurioTopBarMetrics.iconFontSize, weight: CurioTopBarMetrics.iconFontWeight))
+                .font(CurioTypography.toolbarIcon)
                 .imageScale(CurioTopBarMetrics.iconImageScale)
                 .foregroundStyle(
                     activeOpen
@@ -737,8 +874,12 @@ public struct CurioToolbarCapsuleMenuSlot<MenuContent: View>: View {
             Menu {
                 menuContent()
             } label: {
-                Image(nsImage: CurioHitTargetImage.transparent(width: slotWidth, height: height))
-                    .frame(width: slotWidth, height: height)
+                // Square transparent image (`slotWidth - 11` = 27x27pt inside a 38x36pt slot) keeps `width >= height`
+                // so AppKit preserves a full >=27pt vertical hit frame while NSPopUpButtonCell's +11pt horizontal margin
+                // lands at <=38pt without overflowing into adjacent capsule slots.
+                let hitSide = min(height, max(26, slotWidth - 11))
+                Image(nsImage: CurioHitTargetImage.transparent(width: hitSide, height: hitSide))
+                    .frame(width: hitSide, height: hitSide)
                     .contentShape(Rectangle())
             }
             .menuStyle(.borderlessButton)
@@ -749,13 +890,18 @@ public struct CurioToolbarCapsuleMenuSlot<MenuContent: View>: View {
             .accessibilityLabel(accessibilityTitle)
         }
         .frame(width: slotWidth, height: height)
+        .contentShape(Rectangle())
+        .fixedSize()
         .scaleEffect(!reduceMotion && pressBounceActive ? 0.93 : 1.0)
-        .background(CurioMenuTrackingProbe(isMenuOpen: $isMenuOpen, pressBounceActive: $pressBounceActive))
+        .background(
+            CurioMenuTrackingProbe(
+                isMenuOpen: $isMenuOpen,
+                pressBounceActive: $pressBounceActive,
+                isHovered: $isHovered
+            )
+        )
         .animation(CurioMotion.hoverAnimation, value: isHovered)
         .animation(CurioMotion.pressSpring, value: activeOpen)
-        .onHover { hovering in
-            isHovered = hovering
-        }
         .help(helpText)
     }
 }
@@ -818,7 +964,7 @@ public struct CurioCardEllipsisMenu<MenuContent: View>: View {
                 .allowsHitTesting(false)
 
             Image(systemName: "ellipsis")
-                .font(.system(size: iconSize, weight: .regular))
+                .font(CurioTypography.icon(size: iconSize, weight: .regular))
                 .foregroundStyle(
                     isMenuOpen
                         ? Color.accentColor
@@ -851,75 +997,6 @@ public struct CurioCardEllipsisMenu<MenuContent: View>: View {
             isHovered = hovering
         }
         .help(helpText)
-    }
-}
-
-/// Standalone `36pt`-tall text action capsule (`[Edit]`) keeping text separate from icon-only shared capsules (Liquid Glass HIG).
-public struct CurioToolbarTextCapsuleButton: View {
-    public let title: String
-    public var isEnabled: Bool
-    public var helpText: String
-    public let action: () -> Void
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var colorScheme
-    @State private var isHovered: Bool = false
-
-    public init(
-        _ title: String,
-        isEnabled: Bool = true,
-        helpText: String,
-        action: @escaping () -> Void
-    ) {
-        self.title = title
-        self.isEnabled = isEnabled
-        self.helpText = helpText
-        self.action = action
-    }
-
-    public var body: some View {
-        let hoverActive = isHovered && isEnabled
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(Color.primary.opacity(isEnabled ? (hoverActive ? 0.98 : 0.88) : 0.38))
-                .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
-                .padding(.horizontal, 14)
-                .frame(minWidth: 54, minHeight: CurioTopBarMetrics.controlHeight, maxHeight: CurioTopBarMetrics.controlHeight)
-                .background {
-                    Capsule(style: .continuous)
-                        .fill(Color.primary.opacity(hoverActive ? (colorScheme == .dark ? 0.095 : 0.055) : 0))
-                        .padding(2.5)
-                }
-                .contentShape(Capsule(style: .continuous))
-        }
-        .buttonStyle(CurioToolbarPressButtonStyle(reduceMotion: reduceMotion))
-        .disabled(!isEnabled)
-        .frame(height: CurioTopBarMetrics.controlHeight)
-        .curioLiquidGlassCapsule(interactive: true)
-        .fixedSize(horizontal: true, vertical: false)
-        .animation(CurioMotion.hoverAnimation, value: isHovered)
-        .onHover { hovering in
-            isHovered = hovering
-        }
-        .help(helpText)
-        .accessibilityLabel(title)
-    }
-}
-
-/// Short `24pt` vertical hairline rendered inside the `52pt` unified toolbar when Column 2's header detaches from a narrow split column.
-public struct CurioToolbarVerticalSeparator: View {
-    @Environment(\.colorScheme) private var colorScheme
-
-    public init() {}
-
-    public var body: some View {
-        Rectangle()
-            .fill(Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.12))
-            .frame(width: 1, height: 24)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
     }
 }
 
@@ -1231,8 +1308,12 @@ public struct CurioPillButtonStyle: ButtonStyle {
         let hPad: CGFloat = compact ? 12 : 16
         let vPad: CGFloat = compact ? 4 : 6
 
+        let labelFont: Font = compact
+            ? (prominent ? CurioTypography.secondaryMetaMedium : CurioTypography.secondaryMeta)
+            : (prominent ? CurioTypography.rowTitleSelected : CurioTypography.rowTitle)
+
         configuration.label
-            .font(.system(size: compact ? 12 : 13, weight: prominent ? .medium : .regular))
+            .font(labelFont)
             .foregroundStyle(prominent ? Color.white : Color.primary)
             .frame(minWidth: compact ? nil : 58)
             .padding(.horizontal, hPad)
@@ -1292,7 +1373,7 @@ public struct AppleShortcutsLinkButton: View {
             HStack(spacing: 8) {
                 shortcutsAppGlyph
                 Text("Open Shortcuts")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(CurioTypography.cardTitle)
                     .foregroundStyle(colorScheme == .dark ? Color.black : Color.white)
             }
             .padding(.horizontal, 16)
@@ -1336,7 +1417,7 @@ public struct AppleShortcutsLinkButton: View {
                 .frame(width: 21, height: 21)
         } else {
             Image(systemName: "square.stack.3d.up.fill")
-                .font(.system(size: 14, weight: .semibold))
+                .font(CurioTypography.cardTitle)
                 .foregroundStyle(
                     LinearGradient(
                         colors: [Color(hex: "#FF5E7E"), Color(hex: "#5856D6")],
@@ -1385,10 +1466,10 @@ public struct CurioHeaderInfoButton: View {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 8) {
                         Image(systemName: "info.circle.fill")
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(CurioTypography.sheetTitle)
                             .foregroundStyle(Color.accentColor)
                         Text(title)
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(CurioTypography.cardTitle)
                             .foregroundStyle(.primary)
                     }
 
@@ -1404,7 +1485,7 @@ public struct CurioHeaderInfoButton: View {
                             ForEach(Array(steps.enumerated()), id: \.offset) { idx, item in
                                 HStack(alignment: .top, spacing: 8) {
                                     Text("\(idx + 1)")
-                                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                                        .font(CurioTypography.badgeRounded)
                                         .foregroundStyle(Color.accentColor)
                                         .frame(width: 18, height: 18)
                                         .background(
@@ -1491,7 +1572,7 @@ public struct CurioInfoTooltipButton: View {
                     )
 
                 Image(systemName: isActive ? "info.circle.fill" : "info.circle")
-                    .font(.system(size: iconSize, weight: .medium))
+                    .font(CurioTypography.icon(size: iconSize, weight: .medium))
                     .foregroundStyle(isActive ? Color.accentColor : Color.secondary.opacity(0.84))
                     .scaleEffect(!reduceMotion && isHovered && !isShowingPopover ? 1.05 : 1.0)
             }
@@ -1511,10 +1592,10 @@ public struct CurioInfoTooltipButton: View {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 6) {
                         Image(systemName: "info.circle.fill")
-                            .font(.system(size: 15))
+                            .font(CurioTypography.sheetTitle.weight(.regular))
                             .foregroundStyle(Color.accentColor)
                         Text(title)
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(CurioTypography.rowTitleSemibold)
                             .foregroundStyle(.primary)
                     }
 

@@ -4,6 +4,7 @@ import CoreGraphics
 import Foundation
 import ImageIO
 import LocalAuthentication
+import PDFKit
 import Security
 import UniformTypeIdentifiers
 
@@ -21,11 +22,18 @@ public final class MediaVault: @unchecked Sendable {
 
     public static let encryptedFileMagic = Data("CURIOENC".utf8)
     public static let maxImageBytes = 25 * 1024 * 1024
+    public static let maxAttachmentBytes = 50 * 1024 * 1024
     public static let maxDimensionPixels = 12_000
     public static let maxSingleFramePixels: Int64 = 100_000_000
     public static let maxAnimationFrames = 200
     public static let maxAggregateAnimationPixels: Int64 = 150_000_000
     public static let allowedMediaExtensions: Set<String> = [
+        "jpg", "jpeg", "png", "webp", "heic", "gif", "tiff"
+    ]
+    public static let allowedAttachmentExtensions: Set<String> = [
+        "pdf", "txt", "md", "markdown", "rtf", "csv", "tsv", "json", "xml",
+        "yaml", "yml", "html", "htm", "ics", "vcf", "eml", "zip",
+        "doc", "docx", "xls", "xlsx", "ppt", "pptx", "pages", "numbers", "key", "epub",
         "jpg", "jpeg", "png", "webp", "heic", "gif", "tiff"
     ]
 
@@ -372,6 +380,42 @@ public final class MediaVault: @unchecked Sendable {
         return header == Self.encryptedFileMagic
     }
 
+    /// Estimates serialized JSON bytes for a media asset (`thumbnail` + optional `original`) using file metadata only,
+    /// avoiding loading image/attachment bytes into RAM while planning multi-page sync batches.
+    public func estimatedSyncMediaBytes(
+        for ref: MediaReference,
+        isLockedDomain: Bool,
+        includeOriginals: Bool
+    ) -> Int {
+        let fm = FileManager.default
+        func existingFileSize(_ candidates: [URL?]) -> Int {
+            for candidate in candidates.compactMap({ $0 }) {
+                if fm.fileExists(atPath: candidate.path),
+                   let attrs = try? fm.attributesOfItem(atPath: candidate.path),
+                   let size = attrs[.size] as? NSNumber {
+                    return max(0, size.intValue)
+                }
+            }
+            return 0
+        }
+
+        let plainOrig = try? verifiedVaultChildURL(parent: originalsDirectory, filename: ref.relativeFileName)
+        let plainThumb = try? verifiedVaultChildURL(parent: thumbnailsDirectory, filename: ref.relativeThumbnailName)
+        let encOrig = try? verifiedVaultChildURL(parent: originalsDirectory, filename: ref.encryptedRelativeFileName)
+        let encThumb = try? verifiedVaultChildURL(parent: thumbnailsDirectory, filename: ref.encryptedRelativeThumbnailName)
+
+        let thumbBytes: Int
+        let origBytes: Int
+        if isLockedDomain {
+            thumbBytes = existingFileSize([encThumb, encOrig, plainThumb, plainOrig])
+            origBytes = includeOriginals ? existingFileSize([encOrig, encThumb, plainOrig, plainThumb]) : 0
+        } else {
+            thumbBytes = existingFileSize([plainThumb, plainOrig])
+            origBytes = includeOriginals ? existingFileSize([plainOrig, plainThumb]) : 0
+        }
+        return ((thumbBytes * 4) / 3) + ((origBytes * 4) / 3) + 384
+    }
+
     /// Loads image bytes from disk, isolating locked (`.cenc`) and unlocked (`<sha256>.<ext>`) domains so shared SHA-256 images
     /// across unlocked and locked collections neither leak plaintext nor fail to render when the vault is locked.
     public func loadImageData(
@@ -432,7 +476,237 @@ public final class MediaVault: @unchecked Sendable {
         return raw
     }
 
-    /// Writes incoming synced media bytes, validating SHA-256 integrity, safe extensions, and pixel-bomb bounds,
+    /// Loads ONLY the authentic original file bytes (`Originals/<sha256>.<ext>` or `<sha256>.cenc`),
+    /// never falling back to a JPEG thumbnail. Ideal for PDF rendering, Quick Look, and file export.
+    public func loadOriginalOnlyData(
+        for ref: MediaReference,
+        isLockedDomain: Bool? = nil,
+        decryptionKey: SymmetricKey?
+    ) throws -> Data {
+        let fm = FileManager.default
+        let plainOrig = try verifiedVaultChildURL(parent: originalsDirectory, filename: ref.relativeFileName)
+        let encOrig = try verifiedVaultChildURL(parent: originalsDirectory, filename: ref.encryptedRelativeFileName)
+
+        if isLockedDomain == true || (!fm.fileExists(atPath: plainOrig.path) && fm.fileExists(atPath: encOrig.path)) {
+            let target = fm.fileExists(atPath: encOrig.path) ? encOrig : plainOrig
+            guard fm.fileExists(atPath: target.path) else {
+                throw CocoaError(.fileNoSuchFile)
+            }
+            guard let key = decryptionKey else {
+                throw CurioSecurityError.vaultLocked
+            }
+            let raw = try Data(contentsOf: target)
+            if raw.starts(with: Self.encryptedFileMagic) {
+                return try openSealedMediaBytes(raw, sha256: ref.sha256, using: key)
+            }
+            return raw
+        }
+
+        guard fm.fileExists(atPath: plainOrig.path) else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let raw = try Data(contentsOf: plainOrig)
+        if raw.starts(with: Self.encryptedFileMagic) {
+            guard let key = decryptionKey else {
+                throw CurioSecurityError.vaultLocked
+            }
+            return try openSealedMediaBytes(raw, sha256: ref.sha256, using: key)
+        }
+        return raw
+    }
+
+    /// Loads ONLY the rendered JPEG thumbnail (`Thumbnails/<sha256>_thumb.jpg` or `<sha256>_thumb.cenc`) if one exists,
+    /// returning `nil` for non-visual attachments (such as `.csv` or `.zip`) instead of returning raw file bytes.
+    public func loadThumbnailOnlyData(
+        for ref: MediaReference,
+        isLockedDomain: Bool? = nil,
+        decryptionKey: SymmetricKey?
+    ) throws -> Data? {
+        let fm = FileManager.default
+        let plainThumb = try verifiedVaultChildURL(parent: thumbnailsDirectory, filename: ref.relativeThumbnailName)
+        let encThumb = try verifiedVaultChildURL(parent: thumbnailsDirectory, filename: ref.encryptedRelativeThumbnailName)
+
+        if isLockedDomain == true || (!fm.fileExists(atPath: plainThumb.path) && fm.fileExists(atPath: encThumb.path)) {
+            let target = fm.fileExists(atPath: encThumb.path) ? encThumb : plainThumb
+            guard fm.fileExists(atPath: target.path) else { return nil }
+            guard let key = decryptionKey else {
+                throw CurioSecurityError.vaultLocked
+            }
+            let raw = try Data(contentsOf: target)
+            if raw.starts(with: Self.encryptedFileMagic) {
+                return try openSealedMediaBytes(raw, sha256: ref.sha256, using: key)
+            }
+            return raw
+        }
+
+        guard fm.fileExists(atPath: plainThumb.path) else { return nil }
+        let raw = try Data(contentsOf: plainThumb)
+        if raw.starts(with: Self.encryptedFileMagic) {
+            guard let key = decryptionKey else {
+                throw CurioSecurityError.vaultLocked
+            }
+            return try openSealedMediaBytes(raw, sha256: ref.sha256, using: key)
+        }
+        return raw
+    }
+
+    /// Ingests a PDF, receipt, manual, spreadsheet, text document, or image into `MediaVault` for `FieldKind.attachment`.
+    /// Automatically extracts PDF page counts, Page-1 JPEG thumbnails, selectable PDF text, and offline Apple Vision OCR,
+    /// encrypting in memory BEFORE touching disk when `encryptionKeyForLockedCollection != nil`.
+    public func ingestAttachmentFile(
+        at sourceURL: URL,
+        performOCR: Bool = true,
+        encryptionKeyForLockedCollection: SymmetricKey? = nil
+    ) throws -> MediaReference {
+        let didAccess = sourceURL.startAccessingSecurityScopedResource()
+        defer {
+            if didAccess { sourceURL.stopAccessingSecurityScopedResource() }
+        }
+        if let attrs = try? FileManager.default.attributesOfItem(atPath: sourceURL.path),
+           let fileSize = attrs[.size] as? Int,
+           fileSize > Self.maxAttachmentBytes {
+            throw CurioSecurityError.responseTooLarge(Self.maxAttachmentBytes)
+        }
+        let rawData = try Data(contentsOf: sourceURL, options: [.mappedIfSafe])
+        return try ingestAttachmentData(
+            rawData,
+            originalFilename: sourceURL.lastPathComponent,
+            performOCR: performOCR,
+            encryptionKeyForLockedCollection: encryptionKeyForLockedCollection
+        )
+    }
+
+    public func ingestAttachmentData(
+        _ data: Data,
+        originalFilename: String,
+        performOCR: Bool = true,
+        encryptionKeyForLockedCollection: SymmetricKey? = nil
+    ) throws -> MediaReference {
+        guard !data.isEmpty else {
+            throw CurioSecurityError.invalidAttachmentPayload
+        }
+        guard data.count <= Self.maxAttachmentBytes else {
+            throw CurioSecurityError.responseTooLarge(Self.maxAttachmentBytes)
+        }
+
+        let cleanDisplayFilename = sanitizeAttachmentFilename(originalFilename)
+        let candidateExt = (cleanDisplayFilename as NSString).pathExtension.lowercased()
+        let resolvedExt: String
+        if AttachmentDocumentOCREngine.hasPDFMagicHeader(data) {
+            resolvedExt = "pdf"
+        } else if Self.allowedAttachmentExtensions.contains(candidateExt) {
+            resolvedExt = candidateExt
+        } else if let imgSrc = try? Self.validateUntrustedImageBytes(data) {
+            resolvedExt = sanitizedExtension(from: imgSrc, fallbackFilename: cleanDisplayFilename)
+        } else {
+            throw CurioSecurityError.invalidAttachmentPayload
+        }
+
+        if resolvedExt == "pdf" {
+            guard let pdf = PDFDocument(data: data), pdf.pageCount > 0 else {
+                throw CurioSecurityError.invalidAttachmentPayload
+            }
+        }
+
+        var finalBytes = data
+        var validatedImageSource: CGImageSource? = nil
+        if Self.allowedMediaExtensions.contains(resolvedExt) {
+            let sourceOptions: [CFString: Any] = [kCGImageSourceShouldCache: false]
+            guard let source = CGImageSourceCreateWithData(data as CFData, sourceOptions as CFDictionary) else {
+                throw CurioSecurityError.invalidImagePayload
+            }
+            _ = try Self.validateImageSourceDimensions(source)
+            validatedImageSource = source
+            if CurioPrivacyPolicy.shared.stripImageMetadataOnImport,
+               let stripped = Self.stripSensitiveMetadata(from: source, fallbackData: data),
+               !stripped.isEmpty {
+                finalBytes = stripped
+                if let reSource = CGImageSourceCreateWithData(stripped as CFData, sourceOptions as CFDictionary) {
+                    validatedImageSource = reSource
+                }
+            }
+        }
+
+        let inspection = AttachmentDocumentOCREngine.inspectAttachment(
+            data: finalBytes,
+            fileExtension: resolvedExt,
+            performVisionOCR: performOCR
+        )
+
+        let digest = SHA256.hash(data: finalBytes)
+        let hex = digest.map { String(format: "%02x", $0) }.joined()
+        let normalizedDisplayFilename: String = {
+            if (cleanDisplayFilename as NSString).pathExtension.isEmpty {
+                return "\(cleanDisplayFilename).\(resolvedExt)"
+            }
+            return cleanDisplayFilename
+        }()
+
+        let ref = MediaReference(
+            sha256: hex,
+            fileExtension: resolvedExt,
+            originalFilename: normalizedDisplayFilename,
+            width: inspection.pixelWidth,
+            height: inspection.pixelHeight,
+            byteSize: finalBytes.count,
+            pageCount: inspection.pageCount,
+            extractedOCRText: inspection.extractedText
+        )
+
+        let fm = FileManager.default
+        if let lockKey = encryptionKeyForLockedCollection {
+            let encOriginalDest = try verifiedVaultChildURL(parent: originalsDirectory, filename: ref.encryptedRelativeFileName)
+            let encThumbDest = try verifiedVaultChildURL(parent: thumbnailsDirectory, filename: ref.encryptedRelativeThumbnailName)
+            if !fm.fileExists(atPath: encOriginalDest.path) {
+                let sealed = try sealMediaBytes(finalBytes, sha256: hex, using: lockKey)
+                try sealed.write(to: encOriginalDest, options: .atomic)
+                Self.applyPlatformFileProtectionIfSupported(at: encOriginalDest)
+            }
+            if !fm.fileExists(atPath: encThumbDest.path) {
+                if let pdfThumb = inspection.firstPageThumbnailJPEG {
+                    let sealedThumb = try sealMediaBytes(pdfThumb, sha256: hex, using: lockKey)
+                    try sealedThumb.write(to: encThumbDest, options: .atomic)
+                    Self.applyPlatformFileProtectionIfSupported(at: encThumbDest)
+                } else if let imgSrc = validatedImageSource {
+                    try writeDownsampledThumbnail(
+                        from: imgSrc,
+                        to: encThumbDest,
+                        maxPixelSize: 480,
+                        sha256: hex,
+                        encryptionKey: lockKey
+                    )
+                    Self.applyPlatformFileProtectionIfSupported(at: encThumbDest)
+                }
+            }
+        } else {
+            let originalDest = try verifiedVaultChildURL(parent: originalsDirectory, filename: ref.relativeFileName)
+            let thumbDest = try verifiedVaultChildURL(parent: thumbnailsDirectory, filename: ref.relativeThumbnailName)
+            if !fm.fileExists(atPath: originalDest.path) {
+                try finalBytes.write(to: originalDest, options: .atomic)
+                Self.applyPlatformFileProtectionIfSupported(at: originalDest)
+            }
+            if !fm.fileExists(atPath: thumbDest.path) {
+                if let pdfThumb = inspection.firstPageThumbnailJPEG {
+                    try pdfThumb.write(to: thumbDest, options: .atomic)
+                    Self.applyPlatformFileProtectionIfSupported(at: thumbDest)
+                } else if let imgSrc = validatedImageSource {
+                    try writeDownsampledThumbnail(
+                        from: imgSrc,
+                        to: thumbDest,
+                        maxPixelSize: 480,
+                        sha256: hex,
+                        encryptionKey: nil
+                    )
+                    Self.applyPlatformFileProtectionIfSupported(at: thumbDest)
+                }
+            }
+        }
+
+        incrementReferenceCount(for: ref)
+        return ref
+    }
+
+    /// Writes incoming synced media/attachment bytes, validating SHA-256 integrity, safe extensions, and bounds,
     /// and encrypting in memory BEFORE touching disk when `isLockedCollection == true`.
     /// Returns the URLs of newly created files on disk so callers can clean them up if an outer SQLite transaction rolls back (`SEC-18`).
     @discardableResult
@@ -446,14 +720,31 @@ public final class MediaVault: @unchecked Sendable {
     ) throws -> [URL] {
         let normalizedSHA = ref.sha256.lowercased()
         let normalizedExt = ref.fileExtension.lowercased()
+        let isImageExt = Self.allowedMediaExtensions.contains(normalizedExt)
         guard Self.isValidSHA256Hex(normalizedSHA),
-              Self.allowedMediaExtensions.contains(normalizedExt) else {
+              Self.allowedAttachmentExtensions.contains(normalizedExt) else {
             throw CurioSecurityError.invalidImagePayload
         }
 
         var validatedOrigSource: CGImageSource?
+        var generatedPDFThumbBytes: Data?
         if let origBytes = originalPlaintextBytes {
-            validatedOrigSource = try Self.validateUntrustedImageBytes(origBytes)
+            guard !origBytes.isEmpty, origBytes.count <= Self.maxAttachmentBytes else {
+                throw CurioSecurityError.responseTooLarge(Self.maxAttachmentBytes)
+            }
+            if isImageExt {
+                validatedOrigSource = try Self.validateUntrustedImageBytes(origBytes)
+            } else if normalizedExt == "pdf" {
+                guard let pdf = PDFDocument(data: origBytes), pdf.pageCount > 0 else {
+                    throw CurioSecurityError.invalidAttachmentPayload
+                }
+                if thumbnailPlaintextBytes == nil {
+                    generatedPDFThumbBytes = AttachmentDocumentOCREngine.inspectPDF(
+                        data: origBytes,
+                        performVisionOCR: false
+                    ).firstPageThumbnailJPEG
+                }
+            }
             let actualHex = SHA256.hash(data: origBytes).map { String(format: "%02x", $0) }.joined()
             guard actualHex == normalizedSHA else {
                 throw CurioSecurityError.invalidImagePayload
@@ -463,13 +754,16 @@ public final class MediaVault: @unchecked Sendable {
             _ = try Self.validateUntrustedImageBytes(thumbBytes)
         }
 
+        let effectiveThumbBytes = thumbnailPlaintextBytes ?? generatedPDFThumbBytes
         let safeRef = MediaReference(
             sha256: normalizedSHA,
             fileExtension: normalizedExt,
-            originalFilename: sanitizeFilename(ref.originalFilename),
+            originalFilename: sanitizeAttachmentFilename(ref.originalFilename),
             width: ref.width,
             height: ref.height,
-            byteSize: ref.byteSize
+            byteSize: ref.byteSize,
+            pageCount: ref.pageCount,
+            extractedOCRText: ref.extractedOCRText
         )
 
         let fm = FileManager.default
@@ -480,7 +774,7 @@ public final class MediaVault: @unchecked Sendable {
             }
             incrementReferenceCount(for: safeRef)
             let encThumb = try verifiedVaultChildURL(parent: thumbnailsDirectory, filename: safeRef.encryptedRelativeThumbnailName)
-            if let thumbBytes = thumbnailPlaintextBytes {
+            if let thumbBytes = effectiveThumbBytes {
                 if !fm.fileExists(atPath: encThumb.path) {
                     let sealed = try sealMediaBytes(thumbBytes, sha256: normalizedSHA, using: key)
                     try sealed.write(to: encThumb, options: .atomic)
@@ -496,7 +790,7 @@ public final class MediaVault: @unchecked Sendable {
                     Self.applyPlatformFileProtectionIfSupported(at: encOrig)
                     newlyWrittenURLs.append(encOrig)
                 }
-                if thumbnailPlaintextBytes == nil,
+                if effectiveThumbBytes == nil,
                    let origSrc = validatedOrigSource,
                    !fm.fileExists(atPath: encThumb.path) {
                     try writeDownsampledThumbnail(
@@ -513,7 +807,7 @@ public final class MediaVault: @unchecked Sendable {
         } else {
             incrementReferenceCount(for: safeRef)
             let plainThumb = try verifiedVaultChildURL(parent: thumbnailsDirectory, filename: safeRef.relativeThumbnailName)
-            if let thumbBytes = thumbnailPlaintextBytes {
+            if let thumbBytes = effectiveThumbBytes {
                 if !fm.fileExists(atPath: plainThumb.path) {
                     try thumbBytes.write(to: plainThumb, options: .atomic)
                     Self.applyPlatformFileProtectionIfSupported(at: plainThumb)
@@ -527,7 +821,7 @@ public final class MediaVault: @unchecked Sendable {
                     Self.applyPlatformFileProtectionIfSupported(at: plainOrig)
                     newlyWrittenURLs.append(plainOrig)
                 }
-                if thumbnailPlaintextBytes == nil,
+                if effectiveThumbBytes == nil,
                    let origSrc = validatedOrigSource,
                    !fm.fileExists(atPath: plainThumb.path) {
                     try writeDownsampledThumbnail(
@@ -833,7 +1127,7 @@ public final class MediaVault: @unchecked Sendable {
         let fm = FileManager.default
         guard fm.fileExists(atPath: url.path) else { return }
         if let size = (try? fm.attributesOfItem(atPath: url.path)[.size] as? Int), size > 0 {
-            overwriteWithZeroesBestEffort(at: url, byteCount: min(size, Self.maxImageBytes))
+            overwriteWithZeroesBestEffort(at: url, byteCount: min(size, Self.maxAttachmentBytes))
         }
         try fm.removeItem(at: url)
     }
@@ -904,5 +1198,13 @@ public final class MediaVault: @unchecked Sendable {
         let leaf = (raw as NSString).lastPathComponent
         let cleaned = leaf.replacingOccurrences(of: "[^A-Za-z0-9._ -]", with: "_", options: .regularExpression)
         return cleaned.isEmpty ? "cover.jpg" : String(cleaned.prefix(120))
+    }
+
+    private func sanitizeAttachmentFilename(_ raw: String) -> String {
+        let leaf = (raw as NSString).lastPathComponent
+        let cleaned = leaf
+            .replacingOccurrences(of: "[^A-Za-z0-9._ -]", with: "_", options: .regularExpression)
+            .trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+        return cleaned.isEmpty ? "attachment.pdf" : String(cleaned.prefix(140))
     }
 }

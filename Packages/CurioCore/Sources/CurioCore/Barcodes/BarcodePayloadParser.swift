@@ -26,7 +26,7 @@ public enum ParsedBarcodeStandardKind: String, Codable, Sendable, CaseIterable {
 
     public var displayName: String {
         switch self {
-        case .aamvaDriverLicense: return "AAMVA Driver's License / ID"
+        case .aamvaDriverLicense: return "Driver's License / ID"
         case .isbnBook: return "ISBN Book"
         case .issnPeriodical: return "ISSN Periodical"
         case .gs1DigitalLink: return "GS1 Digital Link"

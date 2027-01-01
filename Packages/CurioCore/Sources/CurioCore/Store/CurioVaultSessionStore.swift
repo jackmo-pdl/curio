@@ -24,6 +24,7 @@ public protocol CurioPlatformHostDelegate: AnyObject {
     func vaultSessionFocusGlobalSearch(collectionID: UUID?, query: String?)
     func vaultSessionOpenPinned()
     func vaultSessionOpenWebClips()
+    func vaultSessionOpenWorkspaceHome()
 }
 
 @MainActor
@@ -49,17 +50,19 @@ extension CurioPlatformHostDelegate {
     }
     public func vaultSessionOpenPinned() {}
     public func vaultSessionOpenWebClips() {}
+    public func vaultSessionOpenWorkspaceHome() {}
 }
 
 // MARK: - 2. Incoming URL Route Outcome (`CurioURLRouteResult`)
 
-public enum CurioURLRouteResult: Sendable {
+public enum CurioURLRouteResult: Equatable, Sendable {
     case ignored
     case blocked(String)
     case openedDocument(UUID)
     case openedCollection(UUID, savedViewID: UUID?)
     case openedPinned
     case openedWebClips
+    case openedWorkspaceHome
     case presentedDraft(collectionID: UUID, draft: DocumentRecord)
     case presentedNewDocumentSheet(collectionID: UUID)
     case presentedBarcodeScanner(collectionID: UUID?)
@@ -108,7 +111,16 @@ public final class CurioVaultSessionStore: CurioShortcutsHostStore {
     }
 
     // MARK: Hydrated Observable Domain State
-    public private(set) var collections: [CollectionSchema] = []
+    public private(set) var collections: [CollectionSchema] = [] {
+        didSet {
+            _collectionsByID = Dictionary(uniqueKeysWithValues: collections.map { ($0.id, $0) })
+        }
+    }
+    @ObservationIgnored private var _collectionsByID: [UUID: CollectionSchema] = [:]
+    public var collectionsByID: [UUID: CollectionSchema] {
+        _ = collections.count
+        return _collectionsByID
+    }
     public private(set) var picklists: [PicklistDefinition] = []
     public private(set) var fieldsByCollection: [UUID: [FieldDefinition]] = [:]
     public private(set) var savedViews: [SavedViewDefinition] = []
@@ -145,12 +157,20 @@ public final class CurioVaultSessionStore: CurioShortcutsHostStore {
     // MARK: Incremental Graph & Memoized Caches
     @ObservationIgnored private var _cachedFormulaContext: FormulaEvaluationContext?
     @ObservationIgnored internal var documentCountByCollection: [UUID: Int] = [:]
+    @ObservationIgnored private var orderedDocumentIDsByCollection: [UUID: [UUID]] = [:]
+    @ObservationIgnored private var documentsCacheByCollection: [UUID: [DocumentRecord]] = [:]
+    @ObservationIgnored private var orderedPinnedDocumentIDsCache: [UUID] = []
     /// `sourceDocID -> [fieldID: [deduplicatedExistingTargetDocIDs]]`
     @ObservationIgnored private var rawOutboundLinksByDoc: [UUID: [UUID: [UUID]]] = [:]
     /// `targetDocID -> Set<sourceDocID>`
     @ObservationIgnored private var rawInboundSourcesByTargetDoc: [UUID: Set<UUID>] = [:]
     /// Instrumentation counter verifying incremental edits never call `fetchAllDocuments()`.
     @ObservationIgnored public private(set) var fullDatabaseReloadCount: Int = 0
+
+    /// Incrementally maintained pinned document IDs in `orderedDocumentIDs` (`created_at DESC`) order.
+    public var orderedPinnedDocumentIDs: [UUID] {
+        orderedPinnedDocumentIDsCache
+    }
 
     /// Count of spooled Share Extension items currently paused behind the Free-tier 100-item cap (`SEC-22`).
     public var blockedFreeTierShareSpoolCount: Int {
@@ -314,6 +334,9 @@ public final class CurioVaultSessionStore: CurioShortcutsHostStore {
                 return remaining.isEmpty ? nil : remaining
             }
         }
+        #if canImport(CoreGraphics)
+        BarcodeEngine.clearRenderCache()
+        #endif
         hostDelegate?.vaultSessionDidEvictDecryptedImageCaches()
         if unlockedCollectionIDs.isEmpty {
             vaultKeyManager.lockVolatileSession()
@@ -441,11 +464,18 @@ public final class CurioVaultSessionStore: CurioShortcutsHostStore {
 
     private func rebuildInMemoryMetadataCaches() {
         var counts: [UUID: Int] = [:]
+        var idsByCol: [UUID: [UUID]] = [:]
+        var pinnedIDs: [UUID] = []
         var outbound: [UUID: [UUID: [UUID]]] = [:]
         var inbound: [UUID: Set<UUID>] = [:]
 
-        for doc in documentsByID.values {
+        for id in orderedDocumentIDs {
+            guard let doc = documentsByID[id] else { continue }
             counts[doc.collectionID, default: 0] += 1
+            idsByCol[doc.collectionID, default: []].append(id)
+            if doc.isFavorite {
+                pinnedIDs.append(id)
+            }
             var docOut: [UUID: [UUID]] = [:]
             for (fid, val) in doc.values {
                 let targets = extractDedupedExistingTargets(from: val, additionalExistingID: nil)
@@ -462,6 +492,9 @@ public final class CurioVaultSessionStore: CurioShortcutsHostStore {
         }
 
         self.documentCountByCollection = counts
+        self.orderedDocumentIDsByCollection = idsByCol
+        self.orderedPinnedDocumentIDsCache = pinnedIDs
+        self.documentsCacheByCollection.removeAll(keepingCapacity: true)
         self.rawOutboundLinksByDoc = outbound
         self.rawInboundSourcesByTargetDoc = inbound
     }
@@ -493,10 +526,21 @@ public final class CurioVaultSessionStore: CurioShortcutsHostStore {
     }
 
     public func documents(in collectionID: UUID) -> [DocumentRecord] {
-        orderedDocumentIDs.compactMap { id in
-            guard let doc = documentsByID[id], doc.collectionID == collectionID else { return nil }
-            return doc
+        if let cached = documentsCacheByCollection[collectionID] {
+            return cached
         }
+        guard let ids = orderedDocumentIDsByCollection[collectionID], !ids.isEmpty else {
+            return []
+        }
+        var result: [DocumentRecord] = []
+        result.reserveCapacity(ids.count)
+        for id in ids {
+            if let doc = documentsByID[id] {
+                result.append(doc)
+            }
+        }
+        documentsCacheByCollection[collectionID] = result
+        return result
     }
 
     public func resolvedOptions(for field: FieldDefinition) -> [PicklistOption] {
@@ -529,7 +573,7 @@ public final class CurioVaultSessionStore: CurioShortcutsHostStore {
         }
         docToPersist.updatedAt = Date(timeIntervalSince1970: rawDocument.updatedAt.timeIntervalSince1970)
 
-        let changedFields: Set<UUID> = editedFieldIDs ?? {
+        var changedFields: Set<UUID> = editedFieldIDs ?? {
             let prev = existing?.values ?? [:]
             var diff = Set<UUID>()
             for fid in Set(prev.keys).union(docToPersist.values.keys) where prev[fid] != docToPersist.values[fid] {
@@ -537,6 +581,9 @@ public final class CurioVaultSessionStore: CurioShortcutsHostStore {
             }
             return diff
         }()
+        if existing?.normalizedPageBodyMarkdown != docToPersist.normalizedPageBodyMarkdown {
+            changedFields.insert(DocumentRecord.pageBodyFieldID)
+        }
 
         try database.upsertDocument(docToPersist, collectionFields: colFields, collectionIsLocked: col.isLocked)
         if !changedFields.isEmpty {
@@ -654,9 +701,48 @@ public final class CurioVaultSessionStore: CurioShortcutsHostStore {
             id: newDocID,
             collectionID: col.id,
             isFavorite: original.isFavorite,
+            coverBanner: original.coverBanner,
+            coverDisplaySize: original.coverDisplaySize,
+            cardStyle: original.cardStyle,
+            cardPreviewMode: original.cardPreviewMode,
+            cardPreviewFieldID: original.cardPreviewFieldID,
+            pageBodyMarkdown: original.pageBodyMarkdown,
             values: clonedValues
         )
-        return try upsertDocument(copy, editedFieldIDs: Set(clonedValues.keys), scheduleSync: scheduleSync)
+        var duplicateEditedIDs = Set(clonedValues.keys)
+        if copy.hasPageBody {
+            duplicateEditedIDs.insert(DocumentRecord.pageBodyFieldID)
+        }
+        return try upsertDocument(copy, editedFieldIDs: duplicateEditedIDs, scheduleSync: scheduleSync)
+    }
+
+    /// Updates the unified rich Markdown & Checklist Page Body on any collection item (`Item 3A`).
+    @discardableResult
+    public func updateDocumentPageBody(
+        _ markdown: String?,
+        for docID: UUID,
+        scheduleSync: Bool = true
+    ) throws -> DocumentRecord? {
+        guard var doc = documentsByID[docID] else { return nil }
+        let cleaned = DocumentRecord.cleanPageBody(markdown)
+        guard doc.normalizedPageBodyMarkdown != cleaned else { return doc }
+        doc.pageBodyMarkdown = cleaned
+        doc.updatedAt = Date()
+        return try upsertDocument(doc, editedFieldIDs: [DocumentRecord.pageBodyFieldID], scheduleSync: scheduleSync)
+    }
+
+    /// Toggles a checklist line (`- [ ]` / `- [x]` / `○` / `◉`) inside a collection item's Page Body (`Item 3A`).
+    @discardableResult
+    public func toggleDocumentPageBodyChecklist(
+        lineIndex: Int,
+        for docID: UUID,
+        scheduleSync: Bool = true
+    ) throws -> DocumentRecord? {
+        guard let doc = documentsByID[docID],
+              let current = doc.normalizedPageBodyMarkdown else { return nil }
+        let next = CurioNoteMarkdownEngine.toggleChecklistLine(in: current, lineIndex: lineIndex)
+        guard next != current else { return doc }
+        return try updateDocumentPageBody(next, for: docID, scheduleSync: scheduleSync)
     }
 
     public func regenerateShortID(docID: UUID, scheduleSync: Bool = true) throws {
@@ -846,11 +932,22 @@ public final class CurioVaultSessionStore: CurioShortcutsHostStore {
         finalDoc.values = normalizedValues
         documentsByID[docID] = finalDoc
 
-        // 3. Maintain `documentCountByCollection` & `orderedDocumentIDs` (`ORDER BY created_at DESC`)
+        // 3. Maintain `documentCountByCollection`, `orderedDocumentIDs`, per-collection & pinned caches (`ORDER BY created_at DESC`)
         if let prev = previousDoc {
             if prev.collectionID != finalDoc.collectionID {
                 documentCountByCollection[prev.collectionID] = max(0, (documentCountByCollection[prev.collectionID] ?? 1) - 1)
                 documentCountByCollection[finalDoc.collectionID, default: 0] += 1
+                orderedDocumentIDsByCollection[prev.collectionID]?.removeAll { $0 == docID }
+                documentsCacheByCollection.removeValue(forKey: prev.collectionID)
+                insertDocID(docID, createdAt: finalDoc.createdAt, into: &orderedDocumentIDsByCollection[finalDoc.collectionID, default: []])
+            }
+            documentsCacheByCollection.removeValue(forKey: finalDoc.collectionID)
+            if prev.isFavorite != finalDoc.isFavorite {
+                if finalDoc.isFavorite {
+                    insertDocID(docID, createdAt: finalDoc.createdAt, into: &orderedPinnedDocumentIDsCache)
+                } else {
+                    orderedPinnedDocumentIDsCache.removeAll { $0 == docID }
+                }
             }
         } else {
             documentCountByCollection[finalDoc.collectionID, default: 0] += 1
@@ -950,10 +1047,13 @@ public final class CurioVaultSessionStore: CurioShortcutsHostStore {
             }
             if docChanged {
                 documentsByID[sourceID] = sourceDoc
+                documentsCacheByCollection.removeValue(forKey: sourceDoc.collectionID)
             }
         }
 
         // 2. Remove outbound links owned by the deleted documents themselves
+        var touchedCollectionIDs = Set<UUID>()
+        var removedAnyPinned = false
         for delID in deletedIDs {
             if let outMap = rawOutboundLinksByDoc.removeValue(forKey: delID) {
                 for (fid, targets) in outMap {
@@ -969,6 +1069,10 @@ public final class CurioVaultSessionStore: CurioShortcutsHostStore {
                 }
             }
             if let removed = documentsByID.removeValue(forKey: delID) {
+                touchedCollectionIDs.insert(removed.collectionID)
+                if removed.isFavorite {
+                    removedAnyPinned = true
+                }
                 documentCountByCollection[removed.collectionID] = max(
                     0,
                     (documentCountByCollection[removed.collectionID] ?? 1) - 1
@@ -977,6 +1081,13 @@ public final class CurioVaultSessionStore: CurioShortcutsHostStore {
         }
 
         orderedDocumentIDs.removeAll { deletedIDs.contains($0) }
+        for colID in touchedCollectionIDs {
+            orderedDocumentIDsByCollection[colID]?.removeAll { deletedIDs.contains($0) }
+            documentsCacheByCollection.removeValue(forKey: colID)
+        }
+        if removedAnyPinned {
+            orderedPinnedDocumentIDsCache.removeAll { deletedIDs.contains($0) }
+        }
 
         // 3. Remove deleted target keys and refresh surviving touched keys in `inverseLinksIndex`
         for key in Array(inverseLinksIndex.keys) where deletedIDs.contains(key.targetDocID) {
@@ -1022,13 +1133,30 @@ public final class CurioVaultSessionStore: CurioShortcutsHostStore {
     }
 
     internal func insertIntoOrderedDocumentIDs(_ docID: UUID, createdAt: Date) {
-        if let firstOlderIdx = orderedDocumentIDs.firstIndex(where: { existingID in
+        insertDocID(docID, createdAt: createdAt, into: &orderedDocumentIDs)
+        if let doc = documentsByID[docID] {
+            insertDocID(docID, createdAt: createdAt, into: &orderedDocumentIDsByCollection[doc.collectionID, default: []])
+            documentsCacheByCollection.removeValue(forKey: doc.collectionID)
+            if doc.isFavorite {
+                insertDocID(docID, createdAt: createdAt, into: &orderedPinnedDocumentIDsCache)
+            }
+        }
+    }
+
+    private func insertDocID(_ docID: UUID, createdAt: Date, into list: inout [UUID]) {
+        if let firstID = list.first,
+           let firstDoc = documentsByID[firstID],
+           firstDoc.createdAt < createdAt {
+            list.insert(docID, at: 0)
+            return
+        }
+        if let firstOlderIdx = list.firstIndex(where: { existingID in
             guard let existing = documentsByID[existingID] else { return false }
             return existing.createdAt < createdAt
         }) {
-            orderedDocumentIDs.insert(docID, at: firstOlderIdx)
+            list.insert(docID, at: firstOlderIdx)
         } else {
-            orderedDocumentIDs.append(docID)
+            list.append(docID)
         }
     }
 
@@ -1592,6 +1720,67 @@ public final class CurioVaultSessionStore: CurioShortcutsHostStore {
         try setDocumentCoverBanner(mediaRef, for: docID, scheduleSync: scheduleSync)
     }
 
+    // MARK: - Attachment Ingestion & Multi-Page Scanned Document PDF Compilation
+
+    public func encryptionKeyForIngest(in collectionID: UUID) throws -> SymmetricKey? {
+        let colIsLocked = collections.first(where: { $0.id == collectionID })?.isLocked ?? false
+        guard colIsLocked else { return nil }
+        guard unlockedCollectionIDs.contains(collectionID) else {
+            throw CurioSecurityError.vaultLocked
+        }
+        return try vaultKeyManager.resolveOrCreateActiveKey()
+    }
+
+    public func ingestAttachmentFile(
+        at sourceURL: URL,
+        for collectionID: UUID,
+        performOCR: Bool = true
+    ) throws -> MediaReference {
+        let encKey = try encryptionKeyForIngest(in: collectionID)
+        return try mediaVault.ingestAttachmentFile(
+            at: sourceURL,
+            performOCR: performOCR,
+            encryptionKeyForLockedCollection: encKey
+        )
+    }
+
+    public func ingestAttachmentData(
+        _ data: Data,
+        filename: String,
+        for collectionID: UUID,
+        performOCR: Bool = true
+    ) throws -> MediaReference {
+        let encKey = try encryptionKeyForIngest(in: collectionID)
+        return try mediaVault.ingestAttachmentData(
+            data,
+            originalFilename: filename,
+            performOCR: performOCR,
+            encryptionKeyForLockedCollection: encKey
+        )
+    }
+
+    public func ingestScannedDocumentPages(
+        _ pageImageDatas: [Data],
+        suggestedTitle: String? = nil,
+        for collectionID: UUID,
+        performOCR: Bool = true
+    ) throws -> MediaReference {
+        let pdfData = try AttachmentDocumentOCREngine.compileScannedPagesToPDF(pageImageDatas: pageImageDatas)
+        let cleanTitle = (suggestedTitle ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "[^A-Za-z0-9._ -]", with: "-", options: .regularExpression)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "-. "))
+        let dateStamp = FieldValue.formatISODateOnly(Date())
+        let baseName = cleanTitle.isEmpty ? "Scanned-Document-\(dateStamp)" : "\(cleanTitle)-\(dateStamp)"
+        let filename = baseName.lowercased().hasSuffix(".pdf") ? baseName : "\(baseName).pdf"
+        return try ingestAttachmentData(
+            pdfData,
+            filename: filename,
+            for: collectionID,
+            performOCR: performOCR
+        )
+    }
+
     public func setDocumentCardPreviewMode(
         _ mode: CollectionCardPreviewMode?,
         fieldID: UUID? = nil,
@@ -1664,15 +1853,19 @@ public final class CurioVaultSessionStore: CurioShortcutsHostStore {
         }
     }
 
-    public func applyBackupExclusionPolicy(policy: CurioPrivacyPolicy = .shared) {
-        let exclude = policy.excludeFromSystemBackups
+    nonisolated public static func applyBackupExclusionPolicy(
+        exclude: Bool,
+        storageRootURL: URL,
+        databaseURL: URL,
+        mediaRootURL: URL
+    ) {
         var urlsToUpdate: [URL] = [
             storageRootURL,
-            database.databaseURL,
-            mediaVault.rootDirectory
+            databaseURL,
+            mediaRootURL
         ]
         for suffix in ["-wal", "-shm"] {
-            let sidecar = URL(fileURLWithPath: database.databaseURL.path + suffix)
+            let sidecar = URL(fileURLWithPath: databaseURL.path + suffix)
             if FileManager.default.fileExists(atPath: sidecar.path) {
                 urlsToUpdate.append(sidecar)
             }
@@ -1682,6 +1875,15 @@ public final class CurioVaultSessionStore: CurioShortcutsHostStore {
             values.isExcludedFromBackup = exclude
             try? targetURL.setResourceValues(values)
         }
+    }
+
+    public func applyBackupExclusionPolicy(policy: CurioPrivacyPolicy = .shared) {
+        Self.applyBackupExclusionPolicy(
+            exclude: policy.excludeFromSystemBackups,
+            storageRootURL: storageRootURL,
+            databaseURL: database.databaseURL,
+            mediaRootURL: mediaVault.rootDirectory
+        )
     }
 
     // MARK: - 9. Vault Session Lock / Unlock Lifecycle
@@ -1709,6 +1911,9 @@ public final class CurioVaultSessionStore: CurioShortcutsHostStore {
         _cachedFormulaContext = nil
         Task { await CurioSmartChartAIAdvisor.shared.clearCachedProfiles() }
         Self.purgeTemporaryExportsDirectory()
+        #if canImport(CoreGraphics)
+        BarcodeEngine.clearRenderCache()
+        #endif
         hostDelegate?.vaultSessionDidEvictDecryptedImageCaches()
         if unlockedCollectionIDs.isEmpty {
             ephemeralShortcutsLoadedVaultKey = false
@@ -1749,6 +1954,9 @@ public final class CurioVaultSessionStore: CurioShortcutsHostStore {
         _cachedFormulaContext = nil
         Task { await CurioSmartChartAIAdvisor.shared.clearCachedProfiles() }
         Self.purgeTemporaryExportsDirectory()
+        #if canImport(CoreGraphics)
+        BarcodeEngine.clearRenderCache()
+        #endif
         hostDelegate?.vaultSessionDidEvictDecryptedImageCaches()
         vaultKeyManager.lockVolatileSession()
         if hadUnlocked {
@@ -1941,6 +2149,9 @@ public final class CurioVaultSessionStore: CurioShortcutsHostStore {
                 return false
             }
             return true
+        case .attachment:
+            if case .media = doc.values[field.id] { return false }
+            return true
         case .secret:
             if case .secret = doc.values[field.id] { return false }
             return true
@@ -1960,8 +2171,7 @@ public final class CurioVaultSessionStore: CurioShortcutsHostStore {
         default:
             let raw = doc.values[field.id] ?? .empty
             if raw.isEmpty { return true }
-            if field.kind == .multilineText,
-               collections.first(where: { $0.id == doc.collectionID })?.containerKind.isNoteContainer == true {
+            if field.kind == .multilineText {
                 return CurioNoteMarkdownEngine.cleanListDisplayPreview(from: raw.stringValue).isEmpty
             }
             return raw.formatted(for: field).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -2066,8 +2276,7 @@ public final class CurioVaultSessionStore: CurioShortcutsHostStore {
             return raw.formatted(for: field)
         default:
             let raw = doc.values[field.id] ?? .empty
-            if field.kind == .multilineText,
-               collections.first(where: { $0.id == doc.collectionID })?.containerKind.isNoteContainer == true {
+            if field.kind == .multilineText {
                 return CurioNoteMarkdownEngine.cleanListDisplayPreview(from: raw.stringValue)
             }
             return raw.formatted(for: field)
@@ -2090,7 +2299,7 @@ public final class CurioVaultSessionStore: CurioShortcutsHostStore {
             let s = displayString(for: explicitSub, on: doc, context: ctx)
             if !s.isEmpty { return s }
         }
-        for field in fields where !field.isPrimaryTitle && field.kind != .image && field.kind != .secret && !(field.kind == .group && field.configuration.groupItemKind == .secret) {
+        for field in fields where !field.isPrimaryTitle && field.kind != .image && field.kind != .attachment && field.kind != .secret && !(field.kind == .group && field.configuration.groupItemKind == .secret) {
             let s = displayString(for: field, on: doc, context: ctx)
             if !s.isEmpty { return s }
         }

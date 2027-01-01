@@ -107,25 +107,25 @@ extension CurioVaultSessionStore {
                 PicklistOption(
                     id: UUID(uuidString: "00000000-0000-0000-0000-C0DE70710151")!,
                     name: "Basics",
-                    colorHex: "#5856D6",
+                    colorHex: "#6155F5",
                     sortOrder: 0
                 ),
                 PicklistOption(
                     id: UUID(uuidString: "00000000-0000-0000-0000-C0DE70710152")!,
                     name: "Fields & Views",
-                    colorHex: "#007AFF",
+                    colorHex: "#0088FF",
                     sortOrder: 1
                 ),
                 PicklistOption(
                     id: UUID(uuidString: "00000000-0000-0000-0000-C0DE70710153")!,
                     name: "Notes & Clips",
-                    colorHex: "#FF9500",
+                    colorHex: "#FF8D28",
                     sortOrder: 2
                 ),
                 PicklistOption(
                     id: UUID(uuidString: "00000000-0000-0000-0000-C0DE70710154")!,
                     name: "Barcodes",
-                    colorHex: "#AF52DE",
+                    colorHex: "#CB30E0",
                     sortOrder: 3
                 ),
                 PicklistOption(
@@ -146,9 +146,9 @@ extension CurioVaultSessionStore {
             var schema = existingCol ?? CollectionSchema(
                 id: CurioTutorialGuideSpec.guidesCollectionID,
                 name: CurioTutorialGuideSpec.guidesCollectionName,
-                subtitle: "5 quick interactive guides to collections, views, notes, barcodes, and privacy",
+                subtitle: "5 quick interactive guides to collections, views, notes, storage labels, and privacy",
                 iconName: "sparkles",
-                accentHex: "#5856D6",
+                accentHex: "#6155F5",
                 autoFillEnabled: false,
                 showSummaryRibbon: true,
                 showItemCountInSummary: true,
@@ -159,7 +159,7 @@ extension CurioVaultSessionStore {
             )
             schema.name = CurioTutorialGuideSpec.guidesCollectionName
             schema.iconName = "sparkles"
-            schema.accentHex = "#5856D6"
+            schema.accentHex = "#6155F5"
             schema.containerKind = .collection
             schema.autoFillEnabled = false
             schema.browsingMode = .list
@@ -228,21 +228,7 @@ extension CurioVaultSessionStore {
             }
         }
 
-        // 6. Free 1 pin slot only if the workspace is already at maxPinnedDocuments
-        let startHereAlreadyPinned = documentsByID[CurioTutorialGuideSpec.startHereDocID]?.isFavorite == true
-        if !startHereAlreadyPinned {
-            let currentPinned = orderedDocumentIDs
-                .compactMap { documentsByID[$0] }
-                .filter { $0.isFavorite && $0.id != CurioTutorialGuideSpec.startHereDocID }
-            if currentPinned.count >= DocumentRecord.maxPinnedDocuments,
-               let overflowDoc = currentPinned.last {
-                var unpinned = overflowDoc
-                unpinned.isFavorite = false
-                try upsertDocument(unpinned, scheduleSync: false)
-            }
-        }
-
-        // 7. Build & commit the 5 progressive, bite-sized Getting Started guide items
+        // 6. Build & commit the 5 progressive, bite-sized Getting Started guide items
         // Ordered timestamps keep chronological sort deterministic alongside alphabetical 1..5 numbering.
         let baseDate = Date(timeIntervalSince1970: 1_760_000_000)
         let guideBlueprints = makeGettingStartedBlueprints()
@@ -281,7 +267,7 @@ extension CurioVaultSessionStore {
             createdOrUpdatedCount += 1
         }
 
-        // 8. Seed 1 concise linked note inside Quick Notes demonstrating two-way [[Wiki-Links]]
+        // 8. Seed 1 concise linked note inside Quick Notes demonstrating two-way [[Wiki-Links]] & live DB embeds
         let existingLinkedNote = documentsByID[CurioTutorialGuideSpec.welcomeLinkedNoteID]
         if forceOverwrite || existingLinkedNote == nil {
             let noteFields = fieldsByCollection[quickNotesCol.id] ?? []
@@ -292,14 +278,14 @@ extension CurioVaultSessionStore {
 
             let noteTitle = "Quick Tip: Linking Notes with [["
             let noteBody = """
-            Notes in Curio can connect directly to any item in your collections.
+            Notes in Curio can connect directly to any item or collection view in your workspace.
 
-            For example, this note links to [[1. Start Here: How Curio Works]]—tap that link to jump straight to the item, and you'll see this note listed under its **Linked Notes** section automatically.
+            For example, this note links to [[1. Start Here: How Curio Works]]—select that link to jump straight to the item, and you'll see this note listed under its **Linked Notes** section automatically.
 
-            ### Handy Markdown Shortcuts
+            ### Handy Markdown & Embed Shortcuts
             - Type `[[` anywhere in a note to search and link an item
-            - Create task lists with `- [ ]` checkboxes
-            - Pin your most-used notes or items so they stay one tap away
+            - Embed a live item card with `[[card:Item Title]]` or a saved view with `[[view:Collection/View Name]]`
+            - Create interactive checklists with `- [ ]` checkboxes (inside Notes or any item's Page Notes canvas)
             """
 
             let noteTimestamp = baseDate.addingTimeInterval(360)
@@ -504,10 +490,10 @@ extension CurioVaultSessionStore {
                 id: CurioTutorialGuideSpec.startHereDocID,
                 title: "1. Start Here: How Curio Works",
                 focus: "Basics",
-                keyIdea: "Curio organizes anything you want to remember—places, recipes, wishlists, gear, or projects—into customizable Collections. Check off each short guide here as you explore, or delete Getting Started anytime once you feel at home.",
+                keyIdea: "Curio organizes anything you want to remember—home gear, warranties, recipes, places, books, or projects—into customizable Collections. Describe any collection in plain English to auto-generate its fields on-device, pick a template, or start blank.",
                 tryItSteps: [
                     "Check Completed above and watch the Progress bar at the top of Getting Started update.",
-                    "Tap + to create your own collection from a template or start blank.",
+                    "Select + New Collection and describe what you want to track (e.g. 'Home appliances with warranty expiry and receipt PDF') to auto-design fields 100% on-device.",
                     "Open Next Step below to jump straight to Guide 2."
                 ],
                 nextStepID: CurioTutorialGuideSpec.fieldsAndViewsDocID,
@@ -516,13 +502,13 @@ extension CurioVaultSessionStore {
             ),
             GettingStartedGuideBlueprint(
                 id: CurioTutorialGuideSpec.fieldsAndViewsDocID,
-                title: "2. Custom Fields, Layouts & Live Totals",
+                title: "2. 27 Fields, Calendar & Receipt Scan",
                 focus: "Fields & Views",
-                keyIdea: "Every Collection has its own tailored fields—like dropdowns, checkboxes, ratings, photos, prices, dates, or formulas. You can view the exact same items as a List, Gallery, Table, Board, or Chart anytime.",
+                keyIdea: "Shape each Collection with 27 specialized fields—including File / PDF attachments (searchable via offline Vision OCR), photos, currencies, dates with local expiry alerts, and formulas with a plain-English Formula Assistant. View the same items as a List, Gallery, Map, Table, Board, Calendar, or Chart.",
                 tryItSteps: [
-                    "Use the View switcher in the toolbar to flip Getting Started between List, Table, and Board.",
-                    "Open Charts in the toolbar to see an instant breakdown of these guides by Focus.",
-                    "Open Fields in any collection to add, rename, or reorder fields."
+                    "Use the View switcher in the toolbar to flip Getting Started between List, Table, Board, and Calendar.",
+                    "When adding or editing any item, use Scan Receipt, Label or PDF at the top to auto-fill prices, dates, and serials on-device.",
+                    "Open Fields in any collection to add a File / PDF attachment, Date expiry reminder, or natural-language Formula."
                 ],
                 nextStepID: CurioTutorialGuideSpec.notesAndClipsDocID,
                 sampleQR: nil,
@@ -530,13 +516,13 @@ extension CurioVaultSessionStore {
             ),
             GettingStartedGuideBlueprint(
                 id: CurioTutorialGuideSpec.notesAndClipsDocID,
-                title: "3. Notes, [[Links]] & Safari Web Clips",
+                title: "3. Page Notes, [[Embeds]] & Web Clips",
                 focus: "Notes & Clips",
-                keyIdea: "Pair structured items with freeform notes and web research. Type [[ in any note to link directly to an item, and use the Safari Share Sheet to save articles, links, or quotes straight into Web Clips.",
+                keyIdea: "Every structured item also has its own built-in Markdown & Checklist Page Notes canvas right below its fields—plus full Notebooks where you can type [[ to link items or embed live [[card:...]] and [[view:...]] database blocks.",
                 tryItSteps: [
                     "Open Guide 1 and scroll to Linked Notes to see a live note connected via [[1. Start Here: How Curio Works]].",
-                    "In Safari, tap Share and choose Curio to save a page into Web Clips.",
-                    "Turn any Web Clip into a structured item whenever you want to track status, price, or tags."
+                    "Scroll below any item's fields to jot checklists (- [ ]) and rich Markdown notes directly on that item.",
+                    "In Safari, share any article to Curio to save an offline-readable Web Clip—or promote it into a structured item."
                 ],
                 nextStepID: CurioTutorialGuideSpec.barcodesDocID,
                 sampleQR: nil,
@@ -544,12 +530,12 @@ extension CurioVaultSessionStore {
             ),
             GettingStartedGuideBlueprint(
                 id: CurioTutorialGuideSpec.barcodesDocID,
-                title: "4. Barcodes, Product Lookup & QR Labels",
+                title: "4. Barcodes, Storage Bins & QR Box Labels",
                 focus: "Barcodes",
-                keyIdea: "Scan product barcodes (ISBN, UPC, EAN) to look up details or jump to matching items in your library—or generate custom QR labels for storage bins, studio gear, and physical notebooks.",
+                keyIdea: "Bridge physical and digital inventory: scan ISBN/UPC product barcodes, organize nested physical locations (Room → Shelf → Box → Item), track loaned gear with due dates, and print Avery 5160 / 5163 / 22806 QR sticker sheets.",
                 tryItSteps: [
-                    "Tap the Sample QR code below to preview a scannable Curio deep-link to our Quick Tip Note.",
-                    "Add a Barcode field to any collection to scan books, pantry staples, or electronics with your camera."
+                    "Select the Sample QR code below to preview a scannable Curio deep-link to our Quick Tip Note.",
+                    "Open Storage, Lending & QR Box Labels (⌥⌘L on Mac or ⋯ menu on iPhone/iPad) in any inventory collection to map bins, log loans, or export printable Avery QR label sheets."
                 ],
                 nextStepID: CurioTutorialGuideSpec.privacyAndShortcutsDocID,
                 sampleQR: CurioTutorialGuideSpec.sampleQRDeepLinkPayload,
@@ -557,12 +543,12 @@ extension CurioVaultSessionStore {
             ),
             GettingStartedGuideBlueprint(
                 id: CurioTutorialGuideSpec.privacyAndShortcutsDocID,
-                title: "5. Privacy, Face ID & Shortcuts",
+                title: "5. Privacy, Zero-QR Sync, Shortcuts & MCP",
                 focus: "Privacy & Shortcuts",
-                keyIdea: "Your Curio library lives locally on your device with no account required and zero cloud tracking. Lock sensitive collections or individual Secret fields with Face ID / Touch ID, and automate capture with Apple Shortcuts.",
+                keyIdea: "Your library lives locally in SQLite with zero accounts and zero telemetry. Devices on your Apple Account sync automatically end-to-end encrypted via iCloud, sensitive vaults lock behind Face ID / Touch ID, and 53 Shortcuts actions (plus an opt-in Local MCP Server on Mac) automate everything.",
                 tryItSteps: [
-                    "Add a Secret field or turn on Collection Protection for private records you want locked behind biometrics.",
-                    "Open Apple Shortcuts and search for Curio to log items, append notes, or search hands-free.",
+                    "Add an Encrypted Password field or enable Collection Protection for records locked behind Face ID / Touch ID.",
+                    "Open Apple Shortcuts to automate Curio—or on Mac, open Settings → Siri & Apple Shortcuts → Local MCP Server to connect Claude Desktop or Cursor locally on 127.0.0.1.",
                     "Revisit Welcome or restore Getting Started anytime from Settings → Help."
                 ],
                 nextStepID: nil,

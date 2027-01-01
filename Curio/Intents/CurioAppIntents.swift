@@ -906,10 +906,11 @@ public struct CurioFindDocumentsIntent: AppIntent {
                         let matchesID = doc.shortID.lowercased() == strippedShortToken
                             || doc.id.uuidString.lowercased() == strippedShortToken
                         let matchesTitle = doc.primaryTitle(fields: safeFields).lowercased().contains(lowerQuery)
+                        let matchesBody = doc.normalizedPageBodyMarkdown?.lowercased().contains(lowerQuery) == true
                         let matchesField = safeFields.contains { field in
                             store.shortcutsDisplayString(for: field, on: doc).lowercased().contains(lowerQuery)
                         }
-                        guard matchesID || matchesTitle || matchesField else { continue }
+                        guard matchesID || matchesTitle || matchesBody || matchesField else { continue }
                     }
                 }
 

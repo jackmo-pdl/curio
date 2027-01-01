@@ -69,7 +69,7 @@ public enum BuiltInTemplates {
         name: "Places & Restaurants",
         subtitle: "Restaurants, coffee bars & travel spots with live Apple Maps pins & go-to orders",
         iconName: "fork.knife",
-        accentHex: "#FF3B30",
+        accentHex: "#FF383C",
         defaultLayout: .table,
         catalogCategory: .generalWiki,
         autoFillEnabled: false
@@ -78,7 +78,7 @@ public enum BuiltInTemplates {
             name: "Places & Restaurants",
             subtitle: "Saved spots, map pins & go-to orders",
             iconName: "fork.knife",
-            accentHex: "#FF3B30",
+            accentHex: "#FF383C",
             defaultLayout: .table,
             catalogCategory: .generalWiki,
             autoFillEnabled: false,
@@ -104,10 +104,10 @@ public enum BuiltInTemplates {
             showInTable: true,
             configuration: FieldConfiguration(
                 inlineOptions: [
-                    PicklistOption(name: "Restaurant", colorHex: "#FF3B30", sortOrder: 0),
-                    PicklistOption(name: "Coffee & Bakery", colorHex: "#FF9500", sortOrder: 1),
-                    PicklistOption(name: "Cocktail Bar", colorHex: "#AF52DE", sortOrder: 2),
-                    PicklistOption(name: "Weekend Spot", colorHex: "#007AFF", sortOrder: 3)
+                    PicklistOption(name: "Restaurant", colorHex: "#FF383C", sortOrder: 0),
+                    PicklistOption(name: "Coffee & Bakery", colorHex: "#FF8D28", sortOrder: 1),
+                    PicklistOption(name: "Cocktail Bar", colorHex: "#CB30E0", sortOrder: 2),
+                    PicklistOption(name: "Weekend Spot", colorHex: "#0088FF", sortOrder: 3)
                 ],
                 showCaptionInList: false
             )
@@ -120,8 +120,8 @@ public enum BuiltInTemplates {
             showInTable: true,
             configuration: FieldConfiguration(
                 inlineOptions: [
-                    PicklistOption(name: "Want to Try", colorHex: "#007AFF", sortOrder: 0),
-                    PicklistOption(name: "Booked", colorHex: "#FF9500", sortOrder: 1),
+                    PicklistOption(name: "Want to Try", colorHex: "#0088FF", sortOrder: 0),
+                    PicklistOption(name: "Booked", colorHex: "#FF8D28", sortOrder: 1),
                     PicklistOption(name: "Favorite", colorHex: "#34C759", sortOrder: 2)
                 ],
                 showCaptionInList: false
@@ -156,9 +156,9 @@ public enum BuiltInTemplates {
             configuration: FieldConfiguration(inlineOptions: [
                 PicklistOption(name: "Date Night", colorHex: "#FF2D55", sortOrder: 0),
                 PicklistOption(name: "Walk-In Friendly", colorHex: "#34C759", sortOrder: 1),
-                PicklistOption(name: "Patio", colorHex: "#00C7BE", sortOrder: 2),
-                PicklistOption(name: "Late Night", colorHex: "#5856D6", sortOrder: 3),
-                PicklistOption(name: "Must Order", colorHex: "#FF9500", sortOrder: 4)
+                PicklistOption(name: "Patio", colorHex: "#00C8B3", sortOrder: 2),
+                PicklistOption(name: "Late Night", colorHex: "#6155F5", sortOrder: 3),
+                PicklistOption(name: "Must Order", colorHex: "#FF8D28", sortOrder: 4)
             ])
         )
         let priceF = FieldDefinition(
@@ -169,9 +169,9 @@ public enum BuiltInTemplates {
             showInTable: false,
             configuration: FieldConfiguration(inlineOptions: [
                 PicklistOption(name: "$", colorHex: "#34C759", sortOrder: 0),
-                PicklistOption(name: "$$", colorHex: "#007AFF", sortOrder: 1),
-                PicklistOption(name: "$$$", colorHex: "#FF9500", sortOrder: 2),
-                PicklistOption(name: "$$$$", colorHex: "#AF52DE", sortOrder: 3)
+                PicklistOption(name: "$$", colorHex: "#0088FF", sortOrder: 1),
+                PicklistOption(name: "$$$", colorHex: "#FF8D28", sortOrder: 2),
+                PicklistOption(name: "$$$$", colorHex: "#CB30E0", sortOrder: 3)
             ])
         )
         let ratingF = FieldDefinition(
@@ -229,9 +229,9 @@ public enum BuiltInTemplates {
             sortOrder: 3,
             showInTable: true,
             configuration: FieldConfiguration(inlineOptions: [
-                PicklistOption(name: "Grail", colorHex: "#AF52DE", sortOrder: 0),
+                PicklistOption(name: "Grail", colorHex: "#CB30E0", sortOrder: 0),
                 PicklistOption(name: "Must Get", colorHex: "#FF2D55", sortOrder: 1),
-                PicklistOption(name: "Next Up", colorHex: "#007AFF", sortOrder: 2),
+                PicklistOption(name: "Next Up", colorHex: "#0088FF", sortOrder: 2),
                 PicklistOption(name: "Picked Up", colorHex: "#34C759", sortOrder: 3)
             ])
         )
@@ -278,7 +278,7 @@ public enum BuiltInTemplates {
         name: "Recipes & Kitchen",
         subtitle: "Go-to dishes & drinks with photos, prep timers, tags & repeating ingredient lists",
         iconName: "flame",
-        accentHex: "#FF9500",
+        accentHex: "#FF8D28",
         defaultLayout: .grid,
         catalogCategory: .generalWiki,
         autoFillEnabled: false
@@ -287,7 +287,7 @@ public enum BuiltInTemplates {
             name: "Recipes & Kitchen",
             subtitle: "Cooking box, prep timers & ingredients",
             iconName: "flame",
-            accentHex: "#FF9500",
+            accentHex: "#FF8D28",
             defaultLayout: .grid,
             catalogCategory: .generalWiki,
             autoFillEnabled: false,
@@ -314,11 +314,11 @@ public enum BuiltInTemplates {
             showInTable: true,
             configuration: FieldConfiguration(
                 inlineOptions: [
-                    PicklistOption(name: "Weeknight Dinner", colorHex: "#FF3B30", sortOrder: 0),
-                    PicklistOption(name: "Weekend Project", colorHex: "#FF9500", sortOrder: 1),
-                    PicklistOption(name: "Breakfast & Brunch", colorHex: "#007AFF", sortOrder: 2),
+                    PicklistOption(name: "Weeknight Dinner", colorHex: "#FF383C", sortOrder: 0),
+                    PicklistOption(name: "Weekend Project", colorHex: "#FF8D28", sortOrder: 1),
+                    PicklistOption(name: "Breakfast & Brunch", colorHex: "#0088FF", sortOrder: 2),
                     PicklistOption(name: "Coffee & Drinks", colorHex: "#34C759", sortOrder: 3),
-                    PicklistOption(name: "Dessert", colorHex: "#AF52DE", sortOrder: 4)
+                    PicklistOption(name: "Dessert", colorHex: "#CB30E0", sortOrder: 4)
                 ],
                 showCaptionInList: false
             )
@@ -331,9 +331,9 @@ public enum BuiltInTemplates {
             showInTable: true,
             configuration: FieldConfiguration(
                 inlineOptions: [
-                    PicklistOption(name: "Under 30 Min", colorHex: "#007AFF", sortOrder: 0),
-                    PicklistOption(name: "High Protein", colorHex: "#FF9500", sortOrder: 1),
-                    PicklistOption(name: "One-Pan", colorHex: "#00C7BE", sortOrder: 2),
+                    PicklistOption(name: "Under 30 Min", colorHex: "#0088FF", sortOrder: 0),
+                    PicklistOption(name: "High Protein", colorHex: "#FF8D28", sortOrder: 1),
+                    PicklistOption(name: "One-Pan", colorHex: "#00C8B3", sortOrder: 2),
                     PicklistOption(name: "Vegetarian", colorHex: "#34C759", sortOrder: 3),
                     PicklistOption(name: "Crowd Pleaser", colorHex: "#FF2D55", sortOrder: 4)
                 ],
@@ -374,7 +374,7 @@ public enum BuiltInTemplates {
         name: "Coffee, Wine & Tasting",
         subtitle: "Specialty beans, bottles, matcha & spirits with origin, flavor notes & ratings",
         iconName: "cup.and.saucer",
-        accentHex: "#AF52DE",
+        accentHex: "#CB30E0",
         defaultLayout: .grid,
         catalogCategory: .generalWiki,
         autoFillEnabled: false
@@ -383,7 +383,7 @@ public enum BuiltInTemplates {
             name: "Coffee, Wine & Tasting",
             subtitle: "Roasters, vintages, flavor profiles & ratings",
             iconName: "cup.and.saucer",
-            accentHex: "#AF52DE",
+            accentHex: "#CB30E0",
             defaultLayout: .grid,
             catalogCategory: .generalWiki,
             autoFillEnabled: false,
@@ -409,10 +409,10 @@ public enum BuiltInTemplates {
             sortOrder: 3,
             showInTable: true,
             configuration: FieldConfiguration(inlineOptions: [
-                PicklistOption(name: "Coffee & Espresso", colorHex: "#FF9500", sortOrder: 0),
+                PicklistOption(name: "Coffee & Espresso", colorHex: "#FF8D28", sortOrder: 0),
                 PicklistOption(name: "Wine", colorHex: "#FF2D55", sortOrder: 1),
                 PicklistOption(name: "Matcha & Tea", colorHex: "#34C759", sortOrder: 2),
-                PicklistOption(name: "Spirits & Craft Beer", colorHex: "#5856D6", sortOrder: 3)
+                PicklistOption(name: "Spirits & Craft Beer", colorHex: "#6155F5", sortOrder: 3)
             ])
         )
         let originF = FieldDefinition(collectionID: col.id, name: "Origin / Region", kind: .text, sortOrder: 4, showInTable: false)
@@ -426,9 +426,9 @@ public enum BuiltInTemplates {
                 inlineOptions: [
                     PicklistOption(name: "Citrus & Bright", colorHex: "#FFCC00", sortOrder: 0),
                     PicklistOption(name: "Berry & Jammy", colorHex: "#FF2D55", sortOrder: 1),
-                    PicklistOption(name: "Chocolate & Nutty", colorHex: "#FF9500", sortOrder: 2),
-                    PicklistOption(name: "Floral", colorHex: "#AF52DE", sortOrder: 3),
-                    PicklistOption(name: "Crisp & Mineral", colorHex: "#00C7BE", sortOrder: 4)
+                    PicklistOption(name: "Chocolate & Nutty", colorHex: "#FF8D28", sortOrder: 2),
+                    PicklistOption(name: "Floral", colorHex: "#CB30E0", sortOrder: 3),
+                    PicklistOption(name: "Crisp & Mineral", colorHex: "#00C8B3", sortOrder: 4)
                 ],
                 showCaptionInList: false
             )
@@ -461,7 +461,7 @@ public enum BuiltInTemplates {
         name: "Watches, Sneakers & Grails",
         subtitle: "Collector pieces with photos, reference numbers, condition & live market gain/loss",
         iconName: "sparkles",
-        accentHex: "#00C7BE",
+        accentHex: "#00C8B3",
         defaultLayout: .grid,
         catalogCategory: .generalWiki,
         autoFillEnabled: true
@@ -470,7 +470,7 @@ public enum BuiltInTemplates {
             name: "Watches, Sneakers & Grails",
             subtitle: "Collector vault, provenance & market valuation",
             iconName: "sparkles",
-            accentHex: "#00C7BE",
+            accentHex: "#00C8B3",
             defaultLayout: .grid,
             catalogCategory: .generalWiki,
             autoFillEnabled: true,
@@ -498,9 +498,9 @@ public enum BuiltInTemplates {
             showInTable: true,
             configuration: FieldConfiguration(inlineOptions: [
                 PicklistOption(name: "Deadstock / Mint", colorHex: "#34C759", sortOrder: 0),
-                PicklistOption(name: "Daily Rotation", colorHex: "#007AFF", sortOrder: 1),
-                PicklistOption(name: "Vintage / Patina", colorHex: "#FF9500", sortOrder: 2),
-                PicklistOption(name: "Grail Hunt", colorHex: "#AF52DE", sortOrder: 3)
+                PicklistOption(name: "Daily Rotation", colorHex: "#0088FF", sortOrder: 1),
+                PicklistOption(name: "Vintage / Patina", colorHex: "#FF8D28", sortOrder: 2),
+                PicklistOption(name: "Grail Hunt", colorHex: "#CB30E0", sortOrder: 3)
             ])
         )
         let refF = FieldDefinition(collectionID: col.id, name: "Reference / SKU", kind: .text, sortOrder: 4, showInTable: false)
@@ -549,7 +549,7 @@ public enum BuiltInTemplates {
         name: "Trips & Bucket List",
         subtitle: "Plan getaways with destination map pins, nights formulas, budgets & highlights",
         iconName: "airplane",
-        accentHex: "#30B0C7",
+        accentHex: "#00C8B3",
         defaultLayout: .kanban,
         catalogCategory: .generalWiki,
         autoFillEnabled: false
@@ -558,7 +558,7 @@ public enum BuiltInTemplates {
             name: "Trips & Bucket List",
             subtitle: "Getaways, itineraries & travel pins",
             iconName: "airplane",
-            accentHex: "#30B0C7",
+            accentHex: "#00C8B3",
             defaultLayout: .kanban,
             catalogCategory: .generalWiki,
             autoFillEnabled: false,
@@ -584,9 +584,9 @@ public enum BuiltInTemplates {
             sortOrder: 3,
             showInTable: true,
             configuration: FieldConfiguration(inlineOptions: [
-                PicklistOption(name: "Dreaming", colorHex: "#AF52DE", sortOrder: 0),
-                PicklistOption(name: "Planning", colorHex: "#FF9500", sortOrder: 1),
-                PicklistOption(name: "Booked", colorHex: "#007AFF", sortOrder: 2),
+                PicklistOption(name: "Dreaming", colorHex: "#CB30E0", sortOrder: 0),
+                PicklistOption(name: "Planning", colorHex: "#FF8D28", sortOrder: 1),
+                PicklistOption(name: "Booked", colorHex: "#0088FF", sortOrder: 2),
                 PicklistOption(name: "Traveled", colorHex: "#34C759", sortOrder: 3)
             ])
         )
@@ -650,7 +650,7 @@ public enum BuiltInTemplates {
         name: "Subscriptions",
         subtitle: "Recurring services with live Weekly, Monthly & Yearly expense formulas",
         iconName: "clock.arrow.circlepath",
-        accentHex: "#007AFF",
+        accentHex: "#0088FF",
         defaultLayout: .table,
         catalogCategory: .generalWiki,
         autoFillEnabled: false
@@ -659,7 +659,7 @@ public enum BuiltInTemplates {
             name: "Subscriptions",
             subtitle: "Recurring services & billing cycles",
             iconName: "clock.arrow.circlepath",
-            accentHex: "#007AFF",
+            accentHex: "#0088FF",
             defaultLayout: .table,
             catalogCategory: .generalWiki,
             autoFillEnabled: false,
@@ -698,9 +698,9 @@ public enum BuiltInTemplates {
             showInTable: true,
             configuration: FieldConfiguration(
                 inlineOptions: [
-                    PicklistOption(name: "Month", colorHex: "#007AFF", sortOrder: 0),
+                    PicklistOption(name: "Month", colorHex: "#0088FF", sortOrder: 0),
                     PicklistOption(name: "Year", colorHex: "#34C759", sortOrder: 1),
-                    PicklistOption(name: "Week", colorHex: "#FF9500", sortOrder: 2)
+                    PicklistOption(name: "Week", colorHex: "#FF8D28", sortOrder: 2)
                 ],
                 addDividerAfter: true,
                 showCaptionInList: true
@@ -751,7 +751,7 @@ public enum BuiltInTemplates {
         name: "Books",
         subtitle: "Library catalog with OpenLibrary auto-fill, reading status & page totals",
         iconName: "book.closed",
-        accentHex: "#FF9500",
+        accentHex: "#FF8D28",
         defaultLayout: .grid,
         catalogCategory: .books
     ) {
@@ -759,7 +759,7 @@ public enum BuiltInTemplates {
             name: "Books",
             subtitle: "Personal reading library",
             iconName: "book.closed",
-            accentHex: "#FF9500",
+            accentHex: "#FF8D28",
             defaultLayout: .grid,
             catalogCategory: .books,
             browsingMode: .gallery
@@ -783,8 +783,8 @@ public enum BuiltInTemplates {
             showInTable: true,
             configuration: FieldConfiguration(
                 inlineOptions: [
-                    PicklistOption(name: "To Read", colorHex: "#007AFF", sortOrder: 0),
-                    PicklistOption(name: "Reading", colorHex: "#FF9500", sortOrder: 1),
+                    PicklistOption(name: "To Read", colorHex: "#0088FF", sortOrder: 0),
+                    PicklistOption(name: "Reading", colorHex: "#FF8D28", sortOrder: 1),
                     PicklistOption(name: "Finished", colorHex: "#34C759", sortOrder: 2)
                 ]
             )
@@ -818,7 +818,7 @@ public enum BuiltInTemplates {
         name: "Contacts",
         subtitle: "Directory of people, companies, emails, phone numbers & notes",
         iconName: "person.crop.circle",
-        accentHex: "#5856D6",
+        accentHex: "#6155F5",
         defaultLayout: .table,
         catalogCategory: .generalWiki,
         autoFillEnabled: false
@@ -827,7 +827,7 @@ public enum BuiltInTemplates {
             name: "Contacts",
             subtitle: "People & organizations",
             iconName: "person.crop.circle",
-            accentHex: "#5856D6",
+            accentHex: "#6155F5",
             defaultLayout: .table,
             catalogCategory: .generalWiki,
             autoFillEnabled: false
@@ -894,9 +894,9 @@ public enum BuiltInTemplates {
             isSubtitle: true,
             showInTable: true,
             configuration: FieldConfiguration(inlineOptions: [
-                PicklistOption(name: "Software", colorHex: "#007AFF", sortOrder: 0),
-                PicklistOption(name: "Hardware", colorHex: "#5856D6", sortOrder: 1),
-                PicklistOption(name: "Travel", colorHex: "#FF9500", sortOrder: 2),
+                PicklistOption(name: "Software", colorHex: "#0088FF", sortOrder: 0),
+                PicklistOption(name: "Hardware", colorHex: "#6155F5", sortOrder: 1),
+                PicklistOption(name: "Travel", colorHex: "#FF8D28", sortOrder: 2),
                 PicklistOption(name: "Dining", colorHex: "#FF2D55", sortOrder: 3)
             ])
         )
@@ -920,7 +920,7 @@ public enum BuiltInTemplates {
         name: "Music & Vinyl",
         subtitle: "Track pressings, artists, release years, sleeve condition & value",
         iconName: "opticaldisc",
-        accentHex: "#AF52DE",
+        accentHex: "#CB30E0",
         defaultLayout: .grid,
         catalogCategory: .musicAndVinyl
     ) {
@@ -928,7 +928,7 @@ public enum BuiltInTemplates {
             name: "Music & Vinyl",
             subtitle: "Record crate & pressings",
             iconName: "opticaldisc",
-            accentHex: "#AF52DE",
+            accentHex: "#CB30E0",
             defaultLayout: .grid,
             catalogCategory: .musicAndVinyl,
             browsingMode: .gallery
@@ -952,9 +952,9 @@ public enum BuiltInTemplates {
             showInTable: true,
             configuration: FieldConfiguration(inlineOptions: [
                 PicklistOption(name: "Mint (M)", colorHex: "#34C759", sortOrder: 0),
-                PicklistOption(name: "Near Mint (NM)", colorHex: "#00C7BE", sortOrder: 1),
-                PicklistOption(name: "Very Good+ (VG+)", colorHex: "#007AFF", sortOrder: 2),
-                PicklistOption(name: "Wishlist", colorHex: "#FF9500", sortOrder: 3)
+                PicklistOption(name: "Near Mint (NM)", colorHex: "#00C8B3", sortOrder: 1),
+                PicklistOption(name: "Very Good+ (VG+)", colorHex: "#0088FF", sortOrder: 2),
+                PicklistOption(name: "Wishlist", colorHex: "#FF8D28", sortOrder: 3)
             ])
         )
         let yearF = FieldDefinition(collectionID: col.id, name: "Year", kind: .integer, sortOrder: 4, showInTable: false)
@@ -1007,9 +1007,9 @@ public enum BuiltInTemplates {
             sortOrder: 3,
             showInTable: true,
             configuration: FieldConfiguration(inlineOptions: [
-                PicklistOption(name: "Watchlist", colorHex: "#007AFF", sortOrder: 0),
+                PicklistOption(name: "Watchlist", colorHex: "#0088FF", sortOrder: 0),
                 PicklistOption(name: "Watched", colorHex: "#34C759", sortOrder: 1),
-                PicklistOption(name: "Rewatching", colorHex: "#FF9500", sortOrder: 2)
+                PicklistOption(name: "Rewatching", colorHex: "#FF8D28", sortOrder: 2)
             ])
         )
         let ratingF = FieldDefinition(collectionID: col.id, name: "Rating", kind: .rating, sortOrder: 4, showInTable: false, footerSummary: .average)
@@ -1023,7 +1023,7 @@ public enum BuiltInTemplates {
         name: "Video Games",
         subtitle: "Organize platforms, backlog status, hours played & ratings",
         iconName: "gamecontroller",
-        accentHex: "#007AFF",
+        accentHex: "#0088FF",
         defaultLayout: .kanban,
         catalogCategory: .videoGames
     ) {
@@ -1031,7 +1031,7 @@ public enum BuiltInTemplates {
             name: "Video Games",
             subtitle: "Backlog & completed titles",
             iconName: "gamecontroller",
-            accentHex: "#007AFF",
+            accentHex: "#0088FF",
             defaultLayout: .kanban,
             catalogCategory: .videoGames
         )
@@ -1054,9 +1054,9 @@ public enum BuiltInTemplates {
             showInTable: true,
             configuration: FieldConfiguration(inlineOptions: [
                 PicklistOption(name: "Backlog", colorHex: "#8E8E93", sortOrder: 0),
-                PicklistOption(name: "Playing", colorHex: "#007AFF", sortOrder: 1),
+                PicklistOption(name: "Playing", colorHex: "#0088FF", sortOrder: 1),
                 PicklistOption(name: "Completed", colorHex: "#34C759", sortOrder: 2),
-                PicklistOption(name: "100% Mastered", colorHex: "#FF9500", sortOrder: 3)
+                PicklistOption(name: "100% Mastered", colorHex: "#FF8D28", sortOrder: 3)
             ])
         )
         let hoursF = FieldDefinition(collectionID: col.id, name: "Hours Played", kind: .decimal, sortOrder: 4, showInTable: false, footerSummary: .sum)
@@ -1069,7 +1069,7 @@ public enum BuiltInTemplates {
         name: "Inventory",
         subtitle: "Studio gear & home inventory with live Quantity × Unit Price formulas",
         iconName: "shippingbox",
-        accentHex: "#00C7BE",
+        accentHex: "#00C8B3",
         defaultLayout: .table,
         catalogCategory: .generalWiki,
         autoFillEnabled: false
@@ -1078,7 +1078,7 @@ public enum BuiltInTemplates {
             name: "Inventory",
             subtitle: "Hardware, serials & computed valuation",
             iconName: "shippingbox",
-            accentHex: "#00C7BE",
+            accentHex: "#00C8B3",
             defaultLayout: .table,
             catalogCategory: .generalWiki,
             autoFillEnabled: false
@@ -1126,7 +1126,7 @@ public enum BuiltInTemplates {
         name: "Smart Home & Matter",
         subtitle: "Matter & HomeKit devices, QR sticker photos, encrypted pairing codes & battery health formulas",
         iconName: "house.badge.wifi",
-        accentHex: "#00C7BE",
+        accentHex: "#00C8B3",
         defaultLayout: .table,
         catalogCategory: .generalWiki,
         autoFillEnabled: false
@@ -1135,7 +1135,7 @@ public enum BuiltInTemplates {
             name: "Smart Home & Matter",
             subtitle: "Matter & HomeKit setup codes, rooms & battery maintenance",
             iconName: "house.badge.wifi",
-            accentHex: "#00C7BE",
+            accentHex: "#00C8B3",
             defaultLayout: .table,
             catalogCategory: .generalWiki,
             autoFillEnabled: false,
@@ -1158,10 +1158,10 @@ public enum BuiltInTemplates {
             isSubtitle: true,
             showInTable: true,
             configuration: FieldConfiguration(inlineOptions: [
-                PicklistOption(name: "Living Room", colorHex: "#007AFF", sortOrder: 0),
-                PicklistOption(name: "Bedroom", colorHex: "#5856D6", sortOrder: 1),
-                PicklistOption(name: "Kitchen", colorHex: "#FF9500", sortOrder: 2),
-                PicklistOption(name: "Office", colorHex: "#00C7BE", sortOrder: 3),
+                PicklistOption(name: "Living Room", colorHex: "#0088FF", sortOrder: 0),
+                PicklistOption(name: "Bedroom", colorHex: "#6155F5", sortOrder: 1),
+                PicklistOption(name: "Kitchen", colorHex: "#FF8D28", sortOrder: 2),
+                PicklistOption(name: "Office", colorHex: "#00C8B3", sortOrder: 3),
                 PicklistOption(name: "Entryway", colorHex: "#34C759", sortOrder: 4),
                 PicklistOption(name: "Outdoor", colorHex: "#30B0C7", sortOrder: 5)
             ])
@@ -1182,10 +1182,10 @@ public enum BuiltInTemplates {
             sortOrder: 3,
             showInTable: true,
             configuration: FieldConfiguration(inlineOptions: [
-                PicklistOption(name: "Matter over Thread", colorHex: "#00C7BE", sortOrder: 0),
-                PicklistOption(name: "Matter over Wi-Fi", colorHex: "#007AFF", sortOrder: 1),
-                PicklistOption(name: "Apple HomeKit", colorHex: "#FF9500", sortOrder: 2),
-                PicklistOption(name: "Zigbee / Bridge", colorHex: "#AF52DE", sortOrder: 3),
+                PicklistOption(name: "Matter over Thread", colorHex: "#00C8B3", sortOrder: 0),
+                PicklistOption(name: "Matter over Wi-Fi", colorHex: "#0088FF", sortOrder: 1),
+                PicklistOption(name: "Apple HomeKit", colorHex: "#FF8D28", sortOrder: 2),
+                PicklistOption(name: "Zigbee / Bridge", colorHex: "#CB30E0", sortOrder: 3),
                 PicklistOption(name: "Wi-Fi / LAN", colorHex: "#34C759", sortOrder: 4)
             ])
         )
@@ -1196,10 +1196,10 @@ public enum BuiltInTemplates {
             sortOrder: 4,
             showInTable: false,
             configuration: FieldConfiguration(inlineOptions: [
-                PicklistOption(name: "Apple Home / Thread Border Router", colorHex: "#007AFF", sortOrder: 0),
+                PicklistOption(name: "Apple Home / Thread Border Router", colorHex: "#0088FF", sortOrder: 0),
                 PicklistOption(name: "Home Assistant", colorHex: "#32ADE6", sortOrder: 1),
-                PicklistOption(name: "Hue Bridge", colorHex: "#FF9500", sortOrder: 2),
-                PicklistOption(name: "Aqara Hub", colorHex: "#5856D6", sortOrder: 3),
+                PicklistOption(name: "Hue Bridge", colorHex: "#FF8D28", sortOrder: 2),
+                PicklistOption(name: "Aqara Hub", colorHex: "#6155F5", sortOrder: 3),
                 PicklistOption(name: "Direct Wi-Fi", colorHex: "#34C759", sortOrder: 4)
             ])
         )
@@ -1242,11 +1242,11 @@ public enum BuiltInTemplates {
             showInTable: true,
             configuration: FieldConfiguration(inlineOptions: [
                 PicklistOption(name: "Mains / Wired", colorHex: "#34C759", sortOrder: 0),
-                PicklistOption(name: "CR2032", colorHex: "#007AFF", sortOrder: 1),
-                PicklistOption(name: "CR2450", colorHex: "#5856D6", sortOrder: 2),
-                PicklistOption(name: "CR123A", colorHex: "#FF9500", sortOrder: 3),
-                PicklistOption(name: "AA / AAA", colorHex: "#00C7BE", sortOrder: 4),
-                PicklistOption(name: "USB-C Rechargeable", colorHex: "#AF52DE", sortOrder: 5)
+                PicklistOption(name: "CR2032", colorHex: "#0088FF", sortOrder: 1),
+                PicklistOption(name: "CR2450", colorHex: "#6155F5", sortOrder: 2),
+                PicklistOption(name: "CR123A", colorHex: "#FF8D28", sortOrder: 3),
+                PicklistOption(name: "AA / AAA", colorHex: "#00C8B3", sortOrder: 4),
+                PicklistOption(name: "USB-C Rechargeable", colorHex: "#CB30E0", sortOrder: 5)
             ])
         )
         let lastBatterySwapF = FieldDefinition(
@@ -1324,7 +1324,7 @@ public enum BuiltInTemplates {
         name: "Water & Habit Log",
         subtitle: "Daily hydration & habit tracker with live mL conversion, 64 oz goal % & Shortcuts rollups",
         iconName: "drop.fill",
-        accentHex: "#0A84FF",
+        accentHex: "#0088FF",
         defaultLayout: .table,
         catalogCategory: .generalWiki,
         autoFillEnabled: false
@@ -1333,7 +1333,7 @@ public enum BuiltInTemplates {
             name: "Water & Habit Log",
             subtitle: "Hydration & daily habit tracking",
             iconName: "drop.fill",
-            accentHex: "#0A84FF",
+            accentHex: "#0088FF",
             defaultLayout: .table,
             catalogCategory: .generalWiki,
             autoFillEnabled: false,
@@ -1359,8 +1359,8 @@ public enum BuiltInTemplates {
                 PicklistOption(name: "Water", colorHex: "#0A84FF", sortOrder: 0),
                 PicklistOption(name: "Sparkling Water", colorHex: "#32ADE6", sortOrder: 1),
                 PicklistOption(name: "Electrolytes", colorHex: "#34C759", sortOrder: 2),
-                PicklistOption(name: "Tea", colorHex: "#FF9500", sortOrder: 3),
-                PicklistOption(name: "Coffee", colorHex: "#AF52DE", sortOrder: 4)
+                PicklistOption(name: "Tea", colorHex: "#FF8D28", sortOrder: 3),
+                PicklistOption(name: "Coffee", colorHex: "#CB30E0", sortOrder: 4)
             ])
         )
         let amountOzF = FieldDefinition(
@@ -1407,10 +1407,10 @@ public enum BuiltInTemplates {
             sortOrder: 6,
             showInTable: false,
             configuration: FieldConfiguration(inlineOptions: [
-                PicklistOption(name: "Morning", colorHex: "#FF9500", sortOrder: 0),
+                PicklistOption(name: "Morning", colorHex: "#FF8D28", sortOrder: 0),
                 PicklistOption(name: "Midday", colorHex: "#0A84FF", sortOrder: 1),
                 PicklistOption(name: "Afternoon", colorHex: "#32ADE6", sortOrder: 2),
-                PicklistOption(name: "Evening", colorHex: "#5856D6", sortOrder: 3),
+                PicklistOption(name: "Evening", colorHex: "#6155F5", sortOrder: 3),
                 PicklistOption(name: "Post-Workout", colorHex: "#34C759", sortOrder: 4)
             ])
         )
@@ -1445,7 +1445,7 @@ public enum BuiltInTemplates {
         name: "Credentials",
         subtitle: "Touch ID lockable accounts, logins & AES-256-GCM encrypted passwords",
         iconName: "key",
-        accentHex: "#FF9500",
+        accentHex: "#FF8D28",
         defaultLayout: .table,
         catalogCategory: .generalWiki,
         autoFillEnabled: false
@@ -1454,7 +1454,7 @@ public enum BuiltInTemplates {
             name: "Credentials",
             subtitle: "AES-256-GCM encrypted accounts & keys",
             iconName: "key",
-            accentHex: "#FF9500",
+            accentHex: "#FF8D28",
             isLocked: false,
             defaultLayout: .table,
             catalogCategory: .generalWiki,

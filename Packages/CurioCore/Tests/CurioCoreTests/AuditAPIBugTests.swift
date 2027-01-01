@@ -5,6 +5,7 @@ import CryptoKit
 import Darwin
 import Foundation
 import ImageIO
+import JavaScriptCore
 import Network
 import ObjectiveC.runtime
 import Testing
@@ -1314,17 +1315,30 @@ struct AuditAPIBugTests {
         console.log(JSON.stringify({ okStatuses, upstreamCount, tmdbStatus: tmdbRes.status }));
         """
 
-        let proc = Process()
-        proc.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-        proc.arguments = ["node", "--input-type=module", "-e", nodeProbeScript]
-        let outPipe = Pipe()
-        proc.standardOutput = outPipe
-        proc.standardError = Pipe()
-        try proc.run()
-        proc.waitUntilExit()
-        #expect(proc.terminationStatus == 0)
+        let rawProbeOut: Data
+        #if os(macOS)
+        if let nodeURL = Self.resolveNodeExecutableURL() {
+            let proc = Process()
+            proc.executableURL = nodeURL
+            proc.arguments = ["--input-type=module", "-e", nodeProbeScript]
+            var env = ProcessInfo.processInfo.environment
+            let existingPath = env["PATH"] ?? "/usr/bin:/bin"
+            env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:\(existingPath)"
+            proc.environment = env
+            let outPipe = Pipe()
+            proc.standardOutput = outPipe
+            proc.standardError = Pipe()
+            try proc.run()
+            proc.waitUntilExit()
+            #expect(proc.terminationStatus == 0)
+            rawProbeOut = outPipe.fileHandleForReading.readDataToEndOfFile()
+        } else {
+            rawProbeOut = try await Self.evaluateWorkerProbeWithJavaScriptCore(workerJSURL: workerJSURL)
+        }
+        #else
+        rawProbeOut = try await Self.evaluateWorkerProbeWithJavaScriptCore(workerJSURL: workerJSURL)
+        #endif
 
-        let rawProbeOut = outPipe.fileHandleForReading.readDataToEndOfFile()
         let parsedProbeJSON = try JSONSerialization.jsonObject(with: rawProbeOut)
         let probeDict = try #require(parsedProbeJSON as? [String: Any])
         let unauthOKStatuses = try #require(probeDict["okStatuses"] as? Int)
@@ -1333,6 +1347,148 @@ struct AuditAPIBugTests {
         do {
             #expect(unauthOKStatuses == 0)
             #expect(tmdbStatus != 404)
+        }
+    }
+
+    #if os(macOS)
+    private static func resolveNodeExecutableURL() -> URL? {
+        let fm = FileManager.default
+        let home = fm.homeDirectoryForCurrentUser.path
+        var candidates: [String] = []
+        if let rawPath = ProcessInfo.processInfo.environment["PATH"] {
+            for dir in rawPath.split(separator: ":").map(String.init) where !dir.isEmpty {
+                candidates.append((dir as NSString).appendingPathComponent("node"))
+            }
+        }
+        candidates.append(contentsOf: [
+            "/opt/homebrew/bin/node",
+            "/usr/local/bin/node",
+            "\(home)/.volta/bin/node",
+            "\(home)/.asdf/shims/node",
+            "\(home)/.fnm/current/bin/node"
+        ])
+        let nvmVersionsDir = "\(home)/.nvm/versions/node"
+        if let versions = try? fm.contentsOfDirectory(atPath: nvmVersionsDir).sorted().reversed() {
+            for version in versions {
+                candidates.append("\(nvmVersionsDir)/\(version)/bin/node")
+            }
+        }
+        for path in candidates where fm.isExecutableFile(atPath: path) {
+            return URL(fileURLWithPath: path)
+        }
+        return nil
+    }
+    #endif
+
+    private static func evaluateWorkerProbeWithJavaScriptCore(workerJSURL: URL) async throws -> Data {
+        let workerSource = try String(contentsOf: workerJSURL, encoding: .utf8)
+            .replacingOccurrences(of: "export default {", with: "globalThis.__curioWorker = {")
+        let ctx = try #require(JSContext())
+        let shim = #"""
+        class Headers {
+          constructor(init = {}) {
+            this._map = new Map();
+            if (init && typeof init === "object") {
+              for (const [k, v] of Object.entries(init)) this._map.set(String(k).toLowerCase(), String(v));
+            }
+          }
+          get(name) { return this._map.has(String(name).toLowerCase()) ? this._map.get(String(name).toLowerCase()) : null; }
+          set(name, value) { this._map.set(String(name).toLowerCase(), String(value)); }
+        }
+        class Request {
+          constructor(url, init = {}) {
+            this.url = String(url);
+            this.method = (init.method || "GET").toUpperCase();
+            this.headers = init.headers instanceof Headers ? init.headers : new Headers(init.headers || {});
+          }
+        }
+        class Response {
+          constructor(body = null, init = {}) {
+            this.body = body;
+            this.status = init.status || 200;
+            this.ok = this.status >= 200 && this.status < 300;
+            this.headers = init.headers instanceof Headers ? init.headers : new Headers(init.headers || {});
+          }
+          clone() { return new Response(this.body, { status: this.status, headers: this.headers }); }
+          static json(obj, init = {}) {
+            const headers = new Headers(init.headers || {});
+            if (!headers.get("Content-Type")) headers.set("Content-Type", "application/json");
+            return new Response(JSON.stringify(obj), { status: init.status || 200, headers });
+          }
+        }
+        class URLSearchParams {
+          constructor(query = "") {
+            this._entries = new Map();
+            const trimmed = query.startsWith("?") ? query.slice(1) : query;
+            if (trimmed) {
+              for (const part of trimmed.split("&")) {
+                if (!part) continue;
+                const eq = part.indexOf("=");
+                const k = decodeURIComponent(eq >= 0 ? part.slice(0, eq) : part);
+                const v = decodeURIComponent(eq >= 0 ? part.slice(eq + 1) : "");
+                this._entries.set(k, v);
+              }
+            }
+          }
+          get(k) { return this._entries.has(k) ? this._entries.get(k) : null; }
+          set(k, v) { this._entries.set(String(k), String(v)); }
+          toString() {
+            return Array.from(this._entries.entries()).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("&");
+          }
+        }
+        class URL {
+          constructor(raw) {
+            const m = /^([a-z]+:)\/\/([^/?#]+)(\/[^?#]*)?(\?[^#]*)?/.exec(String(raw));
+            this.protocol = m ? m[1] : "https:";
+            this.host = m ? m[2] : "";
+            this.pathname = (m && m[3]) ? m[3] : "/";
+            this.searchParams = new URLSearchParams((m && m[4]) ? m[4] : "");
+          }
+          toString() {
+            const q = this.searchParams.toString();
+            return `${this.protocol}//${this.host}${this.pathname}${q ? "?" + q : ""}`;
+          }
+        }
+        globalThis.Headers = Headers;
+        globalThis.Request = Request;
+        globalThis.Response = Response;
+        globalThis.URLSearchParams = URLSearchParams;
+        globalThis.URL = URL;
+        """#
+        ctx.evaluateScript(shim)
+        ctx.evaluateScript(workerSource)
+
+        return try await withCheckedThrowingContinuation { continuation in
+            let onComplete: @convention(block) (String) -> Void = { jsonString in
+                continuation.resume(returning: Data(jsonString.utf8))
+            }
+            let onError: @convention(block) (String) -> Void = { message in
+                continuation.resume(throwing: NSError(domain: "CurioWorkerJSC", code: 1, userInfo: [NSLocalizedDescriptionKey: message]))
+            }
+            ctx.setObject(onComplete, forKeyedSubscript: "__onProbeComplete" as NSString)
+            ctx.setObject(onError, forKeyedSubscript: "__onProbeError" as NSString)
+            ctx.evaluateScript("""
+            (async () => {
+              try {
+                let upstreamCount = 0;
+                globalThis.fetch = async () => {
+                  upstreamCount += 1;
+                  return new Response(JSON.stringify({ results: [] }), { status: 200, headers: { "Content-Type": "application/json" } });
+                };
+                const env = { BRAVE_SEARCH_API_KEY: "test_worker_brave_secret" };
+                let okStatuses = 0;
+                for (let i = 0; i < 25; i++) {
+                  const req = new Request(`https://curio-web-images.curiodb.workers.dev/web/images?q=probe_${i}`);
+                  const res = await globalThis.__curioWorker.fetch(req, env, {});
+                  if (res.status === 200) okStatuses += 1;
+                }
+                const tmdbRes = await globalThis.__curioWorker.fetch(new Request("https://curio-web-images.curiodb.workers.dev/tmdb/search?query=Dune"), env, {});
+                __onProbeComplete(JSON.stringify({ okStatuses, upstreamCount, tmdbStatus: tmdbRes.status }));
+              } catch (err) {
+                __onProbeError(String(err && err.stack ? err.stack : err));
+              }
+            })();
+            """)
         }
     }
 

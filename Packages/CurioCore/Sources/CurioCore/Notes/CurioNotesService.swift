@@ -14,10 +14,10 @@ public enum NotesCollectionSpec {
     public static let starterWelcomeSeededKey = "curio.notes.welcomeSeeded.v1"
 
     public static let defaultTagPresets: [PicklistOption] = [
-        PicklistOption(name: "Idea", colorHex: "#FF9500", sortOrder: 0),
+        PicklistOption(name: "Idea", colorHex: "#FF8D28", sortOrder: 0),
         PicklistOption(name: "Checklist", colorHex: "#34C759", sortOrder: 1),
-        PicklistOption(name: "Reference", colorHex: "#007AFF", sortOrder: 2),
-        PicklistOption(name: "Inventory", colorHex: "#5856D6", sortOrder: 3),
+        PicklistOption(name: "Reference", colorHex: "#0088FF", sortOrder: 2),
+        PicklistOption(name: "Inventory", colorHex: "#6155F5", sortOrder: 3),
         PicklistOption(name: "Follow-Up", colorHex: "#FF2D55", sortOrder: 4)
     ]
 
@@ -30,7 +30,7 @@ public enum NotesCollectionSpec {
             subtitle: "Fast Markdown scratchpad, checklists, and [[Document]] links",
             iconName: "note.text",
             showsIcon: true,
-            accentHex: "#007AFF",
+            accentHex: CurioSemanticAccentHex.quickNotes,
             isLocked: false,
             localOnly: false,
             defaultLayout: .table,
@@ -429,18 +429,23 @@ public enum CurioNoteMarkdownEngine {
         while let openRange = markdown.range(of: "[[", range: cursor..<markdown.endIndex),
               let closeRange = markdown.range(of: "]]", range: openRange.upperBound..<markdown.endIndex) {
             let inner = String(markdown[openRange.upperBound..<closeRange.lowerBound])
+            let trimmedInner = inner.trimmingCharacters(in: .whitespaces)
+            let lowerInner = trimmedInner.lowercased()
             if !inner.contains("\n")
-                && !inner.trimmingCharacters(in: .whitespaces).isEmpty
-                && !inner.lowercased().hasPrefix("barcode:") {
+                && !trimmedInner.isEmpty
+                && !lowerInner.hasPrefix("barcode:")
+                && !lowerInner.hasPrefix("view:") {
                 let fullToken = String(markdown[openRange.lowerBound..<closeRange.upperBound])
-                let trimmedInner = inner.trimmingCharacters(in: .whitespaces)
-                if trimmedInner.lowercased().hasPrefix("doc:") {
-                    let rawShortID = String(trimmedInner.dropFirst(4)).trimmingCharacters(in: .whitespaces)
+                let effectiveInner = lowerInner.hasPrefix("card:")
+                    ? String(trimmedInner.dropFirst(5)).trimmingCharacters(in: .whitespaces)
+                    : trimmedInner
+                if effectiveInner.lowercased().hasPrefix("doc:") {
+                    let rawShortID = String(effectiveInner.dropFirst(4)).trimmingCharacters(in: .whitespaces)
                     if !rawShortID.isEmpty {
                         results.append((fullToken, "Protected Item (\(rawShortID))", rawShortID))
                     }
                 } else {
-                    let parts = inner.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false).map {
+                    let parts = effectiveInner.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false).map {
                         String($0).trimmingCharacters(in: .whitespaces)
                     }
                     let title = parts.first ?? ""
@@ -476,11 +481,18 @@ public enum CurioNoteMarkdownEngine {
                 insideCodeFence.toggle()
                 continue
             }
-            if trimmed == "---" || trimmed == "===" || trimmed == ":::text" || trimmed == ":::" || trimmed.isEmpty {
+            if trimmed == "---" || trimmed == "===" || trimmed == ":::text" || trimmed == ":::" || trimmed.hasPrefix(":::callout") || trimmed.isEmpty {
                 continue
             }
 
             var line = trimmed
+            if line.hasPrefix(":::toggle[collapsed] ") {
+                line = String(line.dropFirst(":::toggle[collapsed] ".count)).trimmingCharacters(in: .whitespaces)
+            } else if line.hasPrefix(":::toggle ") {
+                line = String(line.dropFirst(":::toggle ".count)).trimmingCharacters(in: .whitespaces)
+            } else if line == ":::toggle" || line == ":::toggle[collapsed]" {
+                continue
+            }
             if !insideCodeFence {
                 for prefix in ["### ", "## ", "# ", "○ ", "◉ ", "- [ ] ", "- [x] ", "- [X] ", "• ", "- ", "* ", "> "] where line.hasPrefix(prefix) {
                     line.removeFirst(prefix.count)
@@ -492,6 +504,7 @@ public enum CurioNoteMarkdownEngine {
             line = replacingNoteInlineTokensForDisplayOnly(in: line)
             line = line
                 .replacingOccurrences(of: "**", with: "")
+                .replacingOccurrences(of: "~~", with: "")
                 .replacingOccurrences(of: "`", with: "")
                 .trimmingCharacters(in: .whitespacesAndNewlines)
 
@@ -701,35 +714,42 @@ public enum CurioNoteInlineLinkCodec {
                     let inner = String(markdown[innerStart..<closeRange.lowerBound])
                     if !inner.contains("\n") {
                         flushPlain()
-                        if inner.lowercased().hasPrefix("barcode:") {
-                            // Inline barcode token is rendered as a visual barcode block, never raw text
-                        } else if inner.trimmingCharacters(in: .whitespaces).lowercased().hasPrefix("doc:") {
-                            let shortID = String(inner.trimmingCharacters(in: .whitespaces).dropFirst(4))
-                                .trimmingCharacters(in: .whitespaces)
-                            if !shortID.isEmpty {
-                                segments.append(
-                                    CurioNoteInlineTextSegment(
-                                        text: "Protected Item (\(shortID))",
-                                        linkTarget: .document(qualifier: shortID)
-                                    )
-                                )
-                            }
+                        let trimmedInner = inner.trimmingCharacters(in: .whitespaces)
+                        let lowerInner = trimmedInner.lowercased()
+                        if lowerInner.hasPrefix("barcode:") || lowerInner.hasPrefix("view:") {
+                            // Inline barcode and collection view tokens are rendered as visual canvas blocks, never raw text
                         } else {
-                            let rawParts = inner.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
-                            let displayTitle = (rawParts.first ?? "").trimmingCharacters(in: .whitespaces)
-                            let qualifier: String? = (rawParts.count > 1)
-                                ? {
-                                    let q = rawParts[1].trimmingCharacters(in: .whitespaces)
-                                    return q.isEmpty ? nil : q
-                                }()
-                                : nil
-                            if !displayTitle.isEmpty {
-                                segments.append(
-                                    CurioNoteInlineTextSegment(
-                                        text: displayTitle,
-                                        linkTarget: .document(qualifier: qualifier)
+                            let effectiveInner = lowerInner.hasPrefix("card:")
+                                ? String(trimmedInner.dropFirst(5)).trimmingCharacters(in: .whitespaces)
+                                : trimmedInner
+                            if effectiveInner.lowercased().hasPrefix("doc:") {
+                                let shortID = String(effectiveInner.dropFirst(4))
+                                    .trimmingCharacters(in: .whitespaces)
+                                if !shortID.isEmpty {
+                                    segments.append(
+                                        CurioNoteInlineTextSegment(
+                                            text: "Protected Item (\(shortID))",
+                                            linkTarget: .document(qualifier: shortID)
+                                        )
                                     )
-                                )
+                                }
+                            } else {
+                                let rawParts = effectiveInner.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+                                let displayTitle = (rawParts.first ?? "").trimmingCharacters(in: .whitespaces)
+                                let qualifier: String? = (rawParts.count > 1)
+                                    ? {
+                                        let q = rawParts[1].trimmingCharacters(in: .whitespaces)
+                                        return q.isEmpty ? nil : q
+                                    }()
+                                    : nil
+                                if !displayTitle.isEmpty {
+                                    segments.append(
+                                        CurioNoteInlineTextSegment(
+                                            text: displayTitle,
+                                            linkTarget: .document(qualifier: qualifier)
+                                        )
+                                    )
+                                }
                             }
                         }
                         idx = closeRange.upperBound
@@ -795,7 +815,13 @@ public enum CurioNoteInlineLinkCodec {
             out.append(leadingWS)
             switch target {
             case .document(let qualifier):
-                out.append(CurioNoteMarkdownEngine.makeWikiLinkToken(title: coreTitle, shortID: qualifier))
+                if let qualifier,
+                   !qualifier.isEmpty,
+                   coreTitle == "Protected Item (\(qualifier))" {
+                    out.append(CurioNoteMarkdownEngine.makeRedactedProtectedDocumentToken(shortID: qualifier))
+                } else {
+                    out.append(CurioNoteMarkdownEngine.makeWikiLinkToken(title: coreTitle, shortID: qualifier))
+                }
             case .externalURL(let urlStr):
                 let safeLabel = coreTitle.replacingOccurrences(of: "]", with: "")
                 out.append("[\(safeLabel)](\(urlStr))")
@@ -803,214 +829,6 @@ public enum CurioNoteInlineLinkCodec {
             out.append(trailingWS)
         }
         return out
-    }
-}
-
-public struct CurioNoteCanvasBlock: Identifiable, Hashable, Sendable {
-    public enum Kind: Hashable, Sendable {
-        case paragraph(String)
-        case divider(isThick: Bool)
-        case textBlock(String)
-        case quoteBlock(String)
-        case codeBlock(language: String, code: String)
-        case barcode(
-            symbology: BarcodeSymbologyKind,
-            payload: String,
-            displayMode: CurioNoteBarcodeDisplayMode = .imageOnly
-        )
-    }
-
-    public var id: UUID
-    public var kind: Kind
-
-    public init(id: UUID = UUID(), kind: Kind) {
-        self.id = id
-        self.kind = kind
-    }
-
-    public var isParagraph: Bool {
-        if case .paragraph = kind { return true }
-        return false
-    }
-}
-
-public enum CurioNoteBlockEngine {
-    /// Parses a Note's `bodyMarkdown` into structured visual blocks, ensuring there is always an editable `.paragraph` block at the end.
-    public static func parse(_ markdown: String) -> [CurioNoteCanvasBlock] {
-        guard !markdown.isEmpty else {
-            return [CurioNoteCanvasBlock(kind: .paragraph(""))]
-        }
-
-        let lines = markdown.components(separatedBy: "\n")
-        var blocks: [CurioNoteCanvasBlock] = []
-        var paraLines: [String] = []
-        var i = 0
-
-        func flushParagraph() {
-            guard !paraLines.isEmpty else { return }
-            // Trim single synthetic boundary empty line adjacent to visual blocks while preserving user spacing
-            let joined = paraLines.joined(separator: "\n")
-            blocks.append(CurioNoteCanvasBlock(kind: .paragraph(joined)))
-            paraLines.removeAll(keepingCapacity: true)
-        }
-
-        while i < lines.count {
-            let raw = lines[i]
-            let trimmed = raw.trimmingCharacters(in: .whitespaces)
-
-            // 1. Visual Divider (`---` = Thin light grey line, `===` = Slightly thicker light grey line)
-            if trimmed == "---" || trimmed == "===" {
-                if paraLines.last?.trimmingCharacters(in: .whitespaces).isEmpty == true {
-                    paraLines.removeLast()
-                }
-                flushParagraph()
-                blocks.append(CurioNoteCanvasBlock(kind: .divider(isThick: trimmed == "===")))
-                i += 1
-                if i < lines.count && lines[i].trimmingCharacters(in: .whitespaces).isEmpty {
-                    i += 1
-                }
-                continue
-            }
-
-            // 2. Visual Code Block (```` ```lang ... ``` ````)
-            if trimmed.hasPrefix("```") {
-                if paraLines.last?.trimmingCharacters(in: .whitespaces).isEmpty == true {
-                    paraLines.removeLast()
-                }
-                flushParagraph()
-                let lang = String(trimmed.dropFirst(3)).trimmingCharacters(in: .whitespaces)
-                var codeLines: [String] = []
-                i += 1
-                while i < lines.count {
-                    if lines[i].trimmingCharacters(in: .whitespaces).hasPrefix("```") {
-                        i += 1
-                        break
-                    }
-                    codeLines.append(lines[i])
-                    i += 1
-                }
-                if i < lines.count && lines[i].trimmingCharacters(in: .whitespaces).isEmpty {
-                    i += 1
-                }
-                blocks.append(CurioNoteCanvasBlock(kind: .codeBlock(language: lang, code: codeLines.joined(separator: "\n"))))
-                continue
-            }
-
-            // 3. Visual Text / Callout Block (`:::text ... :::`)
-            if trimmed == ":::text" {
-                if paraLines.last?.trimmingCharacters(in: .whitespaces).isEmpty == true {
-                    paraLines.removeLast()
-                }
-                flushParagraph()
-                var boxLines: [String] = []
-                i += 1
-                while i < lines.count {
-                    if lines[i].trimmingCharacters(in: .whitespaces) == ":::" {
-                        i += 1
-                        break
-                    }
-                    boxLines.append(lines[i])
-                    i += 1
-                }
-                if i < lines.count && lines[i].trimmingCharacters(in: .whitespaces).isEmpty {
-                    i += 1
-                }
-                blocks.append(CurioNoteCanvasBlock(kind: .textBlock(boxLines.joined(separator: "\n"))))
-                continue
-            }
-
-            // 4. Visual Quote Block (consecutive `> ` lines)
-            if trimmed.hasPrefix("> ") || trimmed == ">" {
-                if paraLines.last?.trimmingCharacters(in: .whitespaces).isEmpty == true {
-                    paraLines.removeLast()
-                }
-                flushParagraph()
-                var quoteLines: [String] = []
-                while i < lines.count {
-                    let qt = lines[i].trimmingCharacters(in: .whitespaces)
-                    if qt.hasPrefix("> ") {
-                        quoteLines.append(String(qt.dropFirst(2)))
-                        i += 1
-                    } else if qt == ">" {
-                        quoteLines.append("")
-                        i += 1
-                    } else {
-                        break
-                    }
-                }
-                if i < lines.count && lines[i].trimmingCharacters(in: .whitespaces).isEmpty {
-                    i += 1
-                }
-                blocks.append(CurioNoteCanvasBlock(kind: .quoteBlock(quoteLines.joined(separator: "\n"))))
-                continue
-            }
-
-            // 5. Standalone Barcode Embed Line (`[[barcode:sym|payload]]` or `[[barcode:sym:mode|payload]]`)
-            if trimmed.hasPrefix("[[barcode:") && trimmed.hasSuffix("]]"),
-               let bc = CurioNoteMarkdownEngine.extractEmbeddedBarcodes(from: trimmed).first {
-                if paraLines.last?.trimmingCharacters(in: .whitespaces).isEmpty == true {
-                    paraLines.removeLast()
-                }
-                flushParagraph()
-                blocks.append(
-                    CurioNoteCanvasBlock(
-                        kind: .barcode(
-                            symbology: bc.symbology,
-                            payload: bc.payload,
-                            displayMode: bc.displayMode
-                        )
-                    )
-                )
-                i += 1
-                if i < lines.count && lines[i].trimmingCharacters(in: .whitespaces).isEmpty {
-                    i += 1
-                }
-                continue
-            }
-
-            paraLines.append(raw)
-            i += 1
-        }
-
-        flushParagraph()
-        if blocks.isEmpty || !blocks[blocks.count - 1].isParagraph {
-            blocks.append(CurioNoteCanvasBlock(kind: .paragraph("")))
-        }
-        return blocks
-    }
-
-    public static func serialize(_ blocks: [CurioNoteCanvasBlock]) -> String {
-        var chunks: [String] = []
-        for (idx, block) in blocks.enumerated() {
-            switch block.kind {
-            case .paragraph(let text):
-                let isTrailingEmpty = (idx == blocks.count - 1 && text.isEmpty && blocks.count > 1)
-                if !isTrailingEmpty {
-                    chunks.append(text)
-                }
-            case .divider(let isThick):
-                chunks.append(isThick ? "===" : "---")
-            case .textBlock(let body):
-                chunks.append(":::text\n\(body)\n:::")
-            case .quoteBlock(let quote):
-                let prefixed = quote
-                    .components(separatedBy: "\n")
-                    .map { $0.isEmpty ? ">" : "> \($0)" }
-                    .joined(separator: "\n")
-                chunks.append(prefixed)
-            case .codeBlock(let lang, let code):
-                chunks.append("```\(lang)\n\(code)\n```")
-            case .barcode(let sym, let payload, let displayMode):
-                chunks.append(
-                    CurioNoteMarkdownEngine.makeBarcodeEmbedToken(
-                        payload: payload,
-                        symbology: sym,
-                        displayMode: displayMode
-                    )
-                )
-            }
-        }
-        return chunks.joined(separator: "\n\n")
     }
 }
 
@@ -1094,7 +912,11 @@ extension CurioVaultSessionStore {
         scheduleSync: Bool = false
     ) throws -> CollectionSchema {
         let col: CollectionSchema
-        if let existing = quickNotesCollection {
+        if var existing = quickNotesCollection {
+            if existing.accentHex.uppercased() == "#0088FF" {
+                existing.accentHex = CurioSemanticAccentHex.quickNotes
+                try updateCollection(existing, scheduleSync: false)
+            }
             col = existing
         } else {
             let created = NotesCollectionSpec.makeQuickNotesSchema()
@@ -1171,7 +993,7 @@ extension CurioVaultSessionStore {
         name: String,
         subtitle: String = "",
         iconName: String = "book.pages",
-        accentHex: String = "#007AFF",
+        accentHex: String = "#0088FF",
         isLocked: Bool = false,
         scheduleSync: Bool = true
     ) throws -> CollectionSchema {
@@ -1466,9 +1288,10 @@ extension CurioVaultSessionStore {
                 }
             }
             let col = matchedDoc.flatMap { unlockedCols[$0.collectionID] }
+            let lowerRaw = token.rawToken.lowercased()
             let effectiveDisplayTitle: String
             if let matchedDoc,
-               token.rawToken.lowercased().hasPrefix("[[doc:") {
+               (lowerRaw.hasPrefix("[[doc:") || lowerRaw.hasPrefix("[[card:")) {
                 let targetFields = fieldsByCollection[matchedDoc.collectionID] ?? []
                 let liveTitle = matchedDoc.primaryTitle(fields: targetFields).trimmingCharacters(in: .whitespacesAndNewlines)
                 effectiveDisplayTitle = liveTitle.isEmpty ? token.title : liveTitle
@@ -1486,6 +1309,38 @@ extension CurioVaultSessionStore {
             )
         }
         return mentions
+    }
+
+    /// Resolves an inline `[[Title|SHORTID]]` link target to an accessible `DocumentRecord.id`, respecting vault lock and offline web-clip privacy.
+    public func resolveInlineLinkDocumentID(qualifier: String?, fallbackTitle: String = "") -> UUID? {
+        let isOffline = CurioPrivacyPolicy.shared.isOfflineModeEnabled
+        let unlockedCols = Set(
+            collections
+                .filter { isCollectionUnlocked($0) && !(isOffline && $0.containerKind == .webClips) }
+                .map(\.id)
+        )
+        guard !unlockedCols.isEmpty else { return nil }
+
+        if let qual = qualifier?.trimmingCharacters(in: .whitespacesAndNewlines), !qual.isEmpty {
+            if let uuid = UUID(uuidString: qual),
+               let doc = documentsByID[uuid],
+               unlockedCols.contains(doc.collectionID) {
+                return doc.id
+            }
+            if let byShortID = orderedDocumentIDs.compactMap({ documentsByID[$0] }).first(where: {
+                unlockedCols.contains($0.collectionID) && $0.shortID.caseInsensitiveCompare(qual) == .orderedSame
+            }) {
+                return byShortID.id
+            }
+        }
+
+        let cleanTitle = fallbackTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanTitle.isEmpty else { return nil }
+        return orderedDocumentIDs.compactMap({ documentsByID[$0] }).first(where: { doc in
+            guard unlockedCols.contains(doc.collectionID) else { return false }
+            let fields = fieldsByCollection[doc.collectionID] ?? []
+            return doc.primaryTitle(fields: fields).caseInsensitiveCompare(cleanTitle) == .orderedSame
+        })?.id
     }
 
     public func notesMentioningDocument(_ targetDocumentID: UUID) -> [DocumentRecord] {
@@ -2280,6 +2135,7 @@ extension CurioVaultSessionStore {
     public func createLinkedNote(
         for targetDocumentID: UUID,
         in containerID: UUID? = nil,
+        embedPreviewCard: Bool = false,
         scheduleSync: Bool = true
     ) throws -> DocumentRecord {
         guard let targetDoc = documentsByID[targetDocumentID],
@@ -2315,17 +2171,30 @@ extension CurioVaultSessionStore {
         let colFields = fieldsByCollection[targetDoc.collectionID] ?? []
         let docTitle = targetDoc.primaryTitle(fields: colFields)
         let shouldRedactPlaintextTitle = targetCol.isLocked && !destinationIsProtected
-        let token = shouldRedactPlaintextTitle
-            ? CurioNoteMarkdownEngine.makeRedactedProtectedDocumentToken(shortID: targetDoc.shortID)
-            : CurioNoteMarkdownEngine.makeWikiLinkToken(title: docTitle, shortID: targetDoc.shortID)
+        let token: String = {
+            if embedPreviewCard {
+                return shouldRedactPlaintextTitle
+                    ? CurioNoteMarkdownEngine.makeRedactedProtectedDocumentCardBlockToken(shortID: targetDoc.shortID)
+                    : CurioNoteMarkdownEngine.makeDocumentCardBlockToken(title: docTitle, shortID: targetDoc.shortID)
+            }
+            return shouldRedactPlaintextTitle
+                ? CurioNoteMarkdownEngine.makeRedactedProtectedDocumentToken(shortID: targetDoc.shortID)
+                : CurioNoteMarkdownEngine.makeWikiLinkToken(title: docTitle, shortID: targetDoc.shortID)
+        }()
         let noteTitle = shouldRedactPlaintextTitle
             ? "Notes: Protected Item (\(targetDoc.shortID))"
             : "Notes: \(docTitle)"
-        let body = """
-        Linked to \(token)
+        let body = embedPreviewCard
+            ? """
+            \(token)
 
-        ○ Add notes or action items…
-        """
+            ○ Add notes or action items…
+            """
+            : """
+            Linked to \(token)
+
+            ○ Add notes or action items…
+            """
         let createdNote = try createNote(
             in: resolvedDestinationID,
             title: noteTitle,

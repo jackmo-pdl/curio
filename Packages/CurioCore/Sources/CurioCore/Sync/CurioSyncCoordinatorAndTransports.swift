@@ -166,7 +166,19 @@ public final class CurioSyncCoordinator: @unchecked Sendable {
     public let hlc: HybridLogicalClock
     private let coordinatorLock = NSLock()
     private var stagedOutboundByTransport: [String: (envelope: PaddedSealedEnvelope, targetSeq: Int64)] = [:]
-    private var pendingOutboundPagesByTransport: [String: (remainingBatches: [SyncDeltaBatch], targetSeq: Int64)] = [:]
+    private struct PendingMediaAssetDescriptor: Sendable {
+        let reference: MediaReference
+        let collectionIsLocked: Bool
+        let includeOriginals: Bool
+        let estimatedSerializedBytes: Int
+    }
+
+    private struct PendingOutboundPage: Sendable {
+        var batch: SyncDeltaBatch
+        let pendingMedia: [PendingMediaAssetDescriptor]
+    }
+
+    private var pendingOutboundPagesByTransport: [String: (remainingPages: [PendingOutboundPage], targetSeq: Int64)] = [:]
 
     public init(
         database: CurioDatabase,
@@ -202,12 +214,14 @@ public final class CurioSyncCoordinator: @unchecked Sendable {
         includeFullOriginals: Bool = true,
         transportID: String? = nil,
         channel: SyncRatchetChannel = .mesh,
-        deferCursorCommit: Bool = false
+        deferCursorCommit: Bool = false,
+        allowSolitaryClusterSeed: Bool = false
     ) throws -> PaddedSealedEnvelope? {
         coordinatorLock.lock()
         defer { coordinatorLock.unlock() }
 
-        guard !keyring.trustedPeers.isEmpty else { return nil }
+        let canPublishSolitarySeed = allowSolitaryClusterSeed && (try? keyring.currentClusterSnapshot().sameAppleIDClusterID) != nil
+        guard !keyring.trustedPeers.isEmpty || canPublishSolitarySeed else { return nil }
 
         let pageQueueKey = (transportID?.isEmpty == false) ? transportID! : "__default__"
 
@@ -217,7 +231,7 @@ public final class CurioSyncCoordinator: @unchecked Sendable {
            pending.envelope.epochNumber == keyring.currentEpochNumber {
             if !deferCursorCommit {
                 stagedOutboundByTransport.removeValue(forKey: transportID)
-                if pendingOutboundPagesByTransport[pageQueueKey]?.remainingBatches.isEmpty != false {
+                if pendingOutboundPagesByTransport[pageQueueKey]?.remainingPages.isEmpty != false {
                     pendingOutboundPagesByTransport.removeValue(forKey: pageQueueKey)
                     try keyring.commitExportedChangeSeq(pending.targetSeq, forTransport: transportID)
                     pruneChangeLogAndTombstonesIfEligible()
@@ -227,17 +241,20 @@ public final class CurioSyncCoordinator: @unchecked Sendable {
         }
 
         // Drain the next paged `SyncDeltaBatch` if an oversized sync batch is currently streaming on this transport (`SEC-17`)!
-        if var queued = pendingOutboundPagesByTransport[pageQueueKey], !queued.remainingBatches.isEmpty {
+        // Media bytes for each queued page are hydrated on demand right before sealing so peak RAM stays O(1 page <= 4 MB).
+        if var queued = pendingOutboundPagesByTransport[pageQueueKey], !queued.remainingPages.isEmpty {
+            let nextPage = queued.remainingPages[0]
+            let materializedBatch = try materializeOutboundPage(nextPage)
             if let transportID, !transportID.isEmpty {
                 stagedOutboundByTransport.removeValue(forKey: transportID)
             }
-            let nextPageBatch = queued.remainingBatches.removeFirst()
-            if queued.remainingBatches.isEmpty {
+            queued.remainingPages.removeFirst()
+            if queued.remainingPages.isEmpty {
                 pendingOutboundPagesByTransport.removeValue(forKey: pageQueueKey)
             } else {
                 pendingOutboundPagesByTransport[pageQueueKey] = queued
             }
-            let pageJSON = try JSONEncoder().encode(nextPageBatch)
+            let pageJSON = try JSONEncoder().encode(materializedBatch)
             let sealedPage = try PaddedSealedEnvelope.seal(plaintextJSON: pageJSON, using: keyring, channel: channel)
             if deferCursorCommit, let transportID, !transportID.isEmpty {
                 stagedOutboundByTransport[transportID] = (sealedPage, queued.targetSeq)
@@ -250,7 +267,8 @@ public final class CurioSyncCoordinator: @unchecked Sendable {
 
         let allCols = try database.fetchAllCollections()
         let hasLockedSyncable = allCols.contains { $0.isLocked && !$0.localOnly }
-        if hasLockedSyncable && !vaultKeyManager.isVaultKeyAvailable {
+        let canEphemerallyUnlockEverydayKey = !vaultKeyManager.isRAMOnlyPassphraseMode && vaultKeyManager.hasKeychainProvisionedKey
+        if hasLockedSyncable && !vaultKeyManager.isVaultKeyAvailable && !canEphemerallyUnlockEverydayKey {
             throw CurioSyncError.vaultLockedCannotExportSecrets
         }
 
@@ -259,7 +277,6 @@ public final class CurioSyncCoordinator: @unchecked Sendable {
         var maxSeq = try database.maxChangeLogSequence()
         if startSeq == 0,
            maxSeq == 0,
-           transportID?.hasPrefix("lan:") == true,
            (!syncableCols.isEmpty || !((try? database.fetchAllPicklists()) ?? []).isEmpty) {
             maxSeq = try database.ensureNonZeroChangeLogWatermark()
         }
@@ -269,27 +286,30 @@ public final class CurioSyncCoordinator: @unchecked Sendable {
         let lockedColIDs = Set(syncableCols.filter(\.isLocked).map(\.id))
         let signedRoster = try? keyring.makeSignedClusterRoster()
 
-        let batch: SyncDeltaBatch = try vaultKeyManager.withEphemeralSyncUnlockIfAvailable {
-            let allPicklists = try database.fetchAllPicklists()
-            let allFields = try database.fetchAllFields().filter { syncableColIDs.contains($0.collectionID) }
-            let allViews = try database.fetchAllSavedViews().filter { syncableColIDs.contains($0.collectionID) }
-            let (fetchedDocs, _) = try database.fetchAllDocuments()
-            let allDocs = fetchedDocs.filter { syncableColIDs.contains($0.collectionID) }
-            let docTombstones = (try? database.fetchDeletedEntityTombstones(entityType: "document")) ?? [:]
-            let colTombstones = (try? database.fetchDeletedEntityTombstones(entityType: "collection")) ?? [:]
-            let picklistTombstones = (try? database.fetchDeletedEntityTombstones(entityType: "picklist")) ?? [:]
-            let fieldTombstones = (try? database.fetchDeletedEntityTombstones(entityType: "field")) ?? [:]
-            let viewTombstones = (try? database.fetchDeletedEntityTombstones(entityType: "saved_view")) ?? [:]
-
+        let (batch, mediaDescriptors): (SyncDeltaBatch, [PendingMediaAssetDescriptor]) = try vaultKeyManager.withEphemeralSyncUnlockIfAvailable {
             let builtBatch: SyncDeltaBatch
+            var collectedMedia: [PendingMediaAssetDescriptor] = []
+
             if startSeq == 0 {
                 // Initial full snapshot for newly linked peer (excluding `localOnly` collections, including persistent delete tombstones!)
+                let allPicklists = try database.fetchAllPicklists()
+                let allFields = try database.fetchAllFields().filter { syncableColIDs.contains($0.collectionID) }
+                let allViews = try database.fetchAllSavedViews().filter { syncableColIDs.contains($0.collectionID) }
+                let (fetchedDocs, _) = try database.fetchAllDocuments()
+                let allDocs = fetchedDocs.filter { syncableColIDs.contains($0.collectionID) }
+                let allHLCMaps = try database.fetchAllFieldHLCMaps()
+                let docTombstones = (try? database.fetchDeletedEntityTombstones(entityType: "document")) ?? [:]
+                let colTombstones = (try? database.fetchDeletedEntityTombstones(entityType: "collection")) ?? [:]
+                let picklistTombstones = (try? database.fetchDeletedEntityTombstones(entityType: "picklist")) ?? [:]
+                let fieldTombstones = (try? database.fetchDeletedEntityTombstones(entityType: "field")) ?? [:]
+                let viewTombstones = (try? database.fetchDeletedEntityTombstones(entityType: "saved_view")) ?? [:]
+
                 var docPayloads: [SyncedDocumentPayload] = []
-                var mediaPayloads: [SyncedMediaAssetPayload] = []
+                docPayloads.reserveCapacity(allDocs.count)
                 var seenHashes: Set<String> = []
 
                 for doc in allDocs {
-                    var hlcs = try database.fetchFieldHLCMap(for: doc.id)
+                    var hlcs = allHLCMaps[doc.id] ?? [:]
                     let fallbackStamp = FieldHLCStamp(
                         physicalMillis: FieldValue.clampedInt64(doc.updatedAt.timeIntervalSince1970 * 1000.0),
                         counter: 0,
@@ -299,12 +319,12 @@ public final class CurioSyncCoordinator: @unchecked Sendable {
                         hlcs[fid] = fallbackStamp
                     }
                     docPayloads.append(SyncedDocumentPayload(record: doc, fieldHLCs: hlcs))
-                    collectMediaPayloads(
+                    collectMediaDescriptors(
                         from: doc,
                         isLocked: lockedColIDs.contains(doc.collectionID),
                         includeOriginals: includeFullOriginals,
                         seenHashes: &seenHashes,
-                        into: &mediaPayloads
+                        into: &collectedMedia
                     )
                 }
 
@@ -326,17 +346,64 @@ public final class CurioSyncCoordinator: @unchecked Sendable {
                     upsertedDocuments: docPayloads,
                     deletedDocumentIDs: Array(docTombstones.keys),
                     deletedDocumentStamps: docTombstones.isEmpty ? nil : docTombstones,
-                    mediaAssets: mediaPayloads,
+                    mediaAssets: [],
                     clusterRoster: signedRoster
                 )
             } else {
-                // Incremental delta from `sync_change_log`
+                // Incremental O(changed) delta from `sync_change_log`: only query the exact entity tables & document IDs touched!
+                var needsPicklistUpsert = false
+                var needsFieldUpsert = false
+                var needsViewUpsert = false
+                var needsColDelete = false
+                var needsPicklistDelete = false
+                var needsFieldDelete = false
+                var needsViewDelete = false
+                var needsDocDelete = false
+                var activeUpsertedDocIDs: Set<UUID> = []
+
+                for c in changes {
+                    switch c.entityType {
+                    case "collection":
+                        if c.operation == "delete" { needsColDelete = true }
+                    case "picklist":
+                        if c.operation == "delete" { needsPicklistDelete = true } else { needsPicklistUpsert = true }
+                    case "field":
+                        if c.operation == "delete" { needsFieldDelete = true } else { needsFieldUpsert = true }
+                    case "saved_view":
+                        if c.operation == "delete" { needsViewDelete = true } else { needsViewUpsert = true }
+                    case "document":
+                        if c.operation == "delete" {
+                            needsDocDelete = true
+                            activeUpsertedDocIDs.remove(c.entityID)
+                        } else {
+                            activeUpsertedDocIDs.insert(c.entityID)
+                        }
+                    default:
+                        break
+                    }
+                }
+
                 let colsByID = Dictionary(uniqueKeysWithValues: syncableCols.map { ($0.id, $0) })
                 let localOnlyColIDs = Set(allCols.filter(\.localOnly).map(\.id))
-                let listsByID = Dictionary(uniqueKeysWithValues: allPicklists.map { ($0.id, $0) })
-                let fieldsByID = Dictionary(uniqueKeysWithValues: allFields.map { ($0.id, $0) })
-                let viewsByID = Dictionary(uniqueKeysWithValues: allViews.map { ($0.id, $0) })
-                let docsByID = Dictionary(uniqueKeysWithValues: allDocs.map { ($0.id, $0) })
+                let listsByID: [UUID: PicklistDefinition] = needsPicklistUpsert
+                    ? Dictionary(uniqueKeysWithValues: (try database.fetchAllPicklists()).map { ($0.id, $0) })
+                    : [:]
+                let fieldsByID: [UUID: FieldDefinition] = needsFieldUpsert
+                    ? Dictionary(uniqueKeysWithValues: (try database.fetchAllFields()).filter { syncableColIDs.contains($0.collectionID) }.map { ($0.id, $0) })
+                    : [:]
+                let viewsByID: [UUID: SavedViewDefinition] = needsViewUpsert
+                    ? Dictionary(uniqueKeysWithValues: (try database.fetchAllSavedViews()).filter { syncableColIDs.contains($0.collectionID) }.map { ($0.id, $0) })
+                    : [:]
+                let fetchedDeltaDocs: [DocumentRecord] = activeUpsertedDocIDs.isEmpty
+                    ? []
+                    : try database.fetchDocuments(ids: Array(activeUpsertedDocIDs)).filter { syncableColIDs.contains($0.collectionID) }
+                let docsByID = Dictionary(uniqueKeysWithValues: fetchedDeltaDocs.map { ($0.id, $0) })
+
+                let colTombstones = needsColDelete ? ((try? database.fetchDeletedEntityTombstones(entityType: "collection")) ?? [:]) : [:]
+                let picklistTombstones = needsPicklistDelete ? ((try? database.fetchDeletedEntityTombstones(entityType: "picklist")) ?? [:]) : [:]
+                let fieldTombstones = needsFieldDelete ? ((try? database.fetchDeletedEntityTombstones(entityType: "field")) ?? [:]) : [:]
+                let viewTombstones = needsViewDelete ? ((try? database.fetchDeletedEntityTombstones(entityType: "saved_view")) ?? [:]) : [:]
+                let docTombstones = needsDocDelete ? ((try? database.fetchDeletedEntityTombstones(entityType: "document")) ?? [:]) : [:]
 
                 var upCols: [UUID: CollectionSchema] = [:]
                 var delCols: Set<UUID> = []
@@ -417,12 +484,13 @@ public final class CurioSyncCoordinator: @unchecked Sendable {
                     }
                 }
 
+                let deltaHLCMaps = try database.fetchFieldHLCMaps(for: Array(upDocs.keys))
                 var docPayloads: [SyncedDocumentPayload] = []
-                var mediaPayloads: [SyncedMediaAssetPayload] = []
+                docPayloads.reserveCapacity(upDocs.count)
                 var seenHashes: Set<String> = []
 
                 for doc in upDocs.values {
-                    var hlcs = try database.fetchFieldHLCMap(for: doc.id)
+                    var hlcs = deltaHLCMaps[doc.id] ?? [:]
                     let fallback = FieldHLCStamp(
                         physicalMillis: FieldValue.clampedInt64(doc.updatedAt.timeIntervalSince1970 * 1000.0),
                         counter: 0,
@@ -432,12 +500,12 @@ public final class CurioSyncCoordinator: @unchecked Sendable {
                         hlcs[fid] = fallback
                     }
                     docPayloads.append(SyncedDocumentPayload(record: doc, fieldHLCs: hlcs))
-                    collectMediaPayloads(
+                    collectMediaDescriptors(
                         from: doc,
                         isLocked: lockedColIDs.contains(doc.collectionID),
                         includeOriginals: includeFullOriginals,
                         seenHashes: &seenHashes,
-                        into: &mediaPayloads
+                        into: &collectedMedia
                     )
                 }
 
@@ -459,28 +527,33 @@ public final class CurioSyncCoordinator: @unchecked Sendable {
                     upsertedDocuments: docPayloads,
                     deletedDocumentIDs: Array(delDocs),
                     deletedDocumentStamps: delDocStamps.isEmpty ? nil : delDocStamps,
-                    mediaAssets: mediaPayloads,
+                    mediaAssets: [],
                     clusterRoster: signedRoster
                 )
             }
-            return builtBatch
+            return (builtBatch, collectedMedia)
         }
 
-        if batch.isEmpty {
+        if batch.isEmpty && mediaDescriptors.isEmpty {
             try? keyring.commitExportedChangeSeq(maxSeq, forTransport: transportID)
             pruneChangeLogAndTombstonesIfEligible()
             return nil
         }
 
-        var pages = Self.splitBatchIntoPages(batch, maxPageBytes: Self.maxBatchPayloadBudgetBytes)
+        var pages = Self.splitBatchIntoPages(
+            batch,
+            mediaDescriptors: mediaDescriptors,
+            maxPageBytes: Self.maxBatchPayloadBudgetBytes
+        )
         let firstPage = pages.removeFirst()
+        let materializedFirstPage = try materializeOutboundPage(firstPage)
         if !pages.isEmpty {
             pendingOutboundPagesByTransport[pageQueueKey] = (pages, maxSeq)
         } else {
             pendingOutboundPagesByTransport.removeValue(forKey: pageQueueKey)
         }
 
-        let plaintextJSON = try JSONEncoder().encode(firstPage)
+        let plaintextJSON = try JSONEncoder().encode(materializedFirstPage)
         let sealedEnvelope = try PaddedSealedEnvelope.seal(plaintextJSON: plaintextJSON, using: keyring, channel: channel)
         if deferCursorCommit, let transportID, !transportID.isEmpty {
             stagedOutboundByTransport[transportID] = (sealedEnvelope, maxSeq)
@@ -495,7 +568,7 @@ public final class CurioSyncCoordinator: @unchecked Sendable {
         coordinatorLock.lock()
         defer { coordinatorLock.unlock() }
         let key = (transportID?.isEmpty == false) ? transportID! : "__default__"
-        if let queued = pendingOutboundPagesByTransport[key], !queued.remainingBatches.isEmpty {
+        if let queued = pendingOutboundPagesByTransport[key], !queued.remainingPages.isEmpty {
             return true
         }
         return false
@@ -505,7 +578,7 @@ public final class CurioSyncCoordinator: @unchecked Sendable {
         coordinatorLock.lock()
         defer { coordinatorLock.unlock() }
         guard let staged = stagedOutboundByTransport.removeValue(forKey: transportID) else { return }
-        if pendingOutboundPagesByTransport[transportID]?.remainingBatches.isEmpty != false {
+        if pendingOutboundPagesByTransport[transportID]?.remainingPages.isEmpty != false {
             pendingOutboundPagesByTransport.removeValue(forKey: transportID)
             try keyring.commitExportedChangeSeq(staged.targetSeq, forTransport: transportID)
             pruneChangeLogAndTombstonesIfEligible()
@@ -533,7 +606,7 @@ public final class CurioSyncCoordinator: @unchecked Sendable {
             return false
         }
         stagedOutboundByTransport.removeValue(forKey: transportID)
-        if pendingOutboundPagesByTransport[transportID]?.remainingBatches.isEmpty != false {
+        if pendingOutboundPagesByTransport[transportID]?.remainingPages.isEmpty != false {
             pendingOutboundPagesByTransport.removeValue(forKey: transportID)
             try keyring.commitExportedChangeSeq(staged.targetSeq, forTransport: transportID)
             pruneChangeLogAndTombstonesIfEligible()
@@ -573,31 +646,30 @@ public final class CurioSyncCoordinator: @unchecked Sendable {
         return bytes
     }
 
-    private static func estimatedSerializedBytes(for asset: SyncedMediaAssetPayload) -> Int {
-        let thumbBase64 = ((asset.thumbnailPlaintextBytes?.count ?? 0) * 4) / 3
-        let origBase64 = ((asset.originalPlaintextBytes?.count ?? 0) * 4) / 3
-        return thumbBase64 + origBase64 + 384
-    }
-
-    private static func splitBatchIntoPages(_ batch: SyncDeltaBatch, maxPageBytes: Int) -> [SyncDeltaBatch] {
+    private static func splitBatchIntoPages(
+        _ batch: SyncDeltaBatch,
+        mediaDescriptors: [PendingMediaAssetDescriptor],
+        maxPageBytes: Int
+    ) -> [PendingOutboundPage] {
         let schemaOverheadBytes = (batch.upsertedCollections.count * 384)
             + (batch.upsertedFields.count * 384)
             + (batch.upsertedPicklists.count * 256)
             + (batch.upsertedSavedViews.count * 512)
             + ((batch.deletedCollectionIDs.count + batch.deletedFieldIDs.count + batch.deletedPicklistIDs.count + batch.deletedSavedViewIDs.count + batch.deletedDocumentIDs.count) * 44)
         let totalDocBytes = batch.upsertedDocuments.reduce(0) { $0 + estimatedSerializedBytes(for: $1) }
-        let totalMediaBytes = batch.mediaAssets.reduce(0) { $0 + estimatedSerializedBytes(for: $1) }
+        let totalMediaBytes = mediaDescriptors.reduce(0) { $0 + $1.estimatedSerializedBytes }
 
         guard schemaOverheadBytes + totalDocBytes + totalMediaBytes > maxPageBytes,
-              (!batch.upsertedDocuments.isEmpty || !batch.mediaAssets.isEmpty) else {
-            return [batch]
+              (!batch.upsertedDocuments.isEmpty || !mediaDescriptors.isEmpty) else {
+            return [PendingOutboundPage(batch: batch, pendingMedia: mediaDescriptors)]
         }
 
-        // SEC-17: Paginate BOTH `upsertedDocuments` and `mediaAssets` into bounded `<= maxPageBytes` pages
-        // so large text/markdown workspaces and photo libraries never exceed `LocalPeerSyncService.maxWireFrameBytes`.
-        var pages: [SyncDeltaBatch] = []
+        // SEC-17: Paginate BOTH `upsertedDocuments` and `pendingMedia` descriptors into bounded `<= maxPageBytes` pages
+        // so large text/markdown workspaces and photo libraries never exceed `LocalPeerSyncService.maxWireFrameBytes`
+        // AND media bytes are streamed page-by-page instead of resident all-at-once in RAM.
+        var pages: [PendingOutboundPage] = []
         var currentDocs: [SyncedDocumentPayload] = []
-        var currentMedia: [SyncedMediaAssetPayload] = []
+        var currentMedia: [PendingMediaAssetDescriptor] = []
         var currentBytes = min(schemaOverheadBytes, maxPageBytes / 2)
         var isFirstPage = true
 
@@ -605,28 +677,27 @@ public final class CurioSyncCoordinator: @unchecked Sendable {
             if isFirstPage {
                 var p0 = batch
                 p0.upsertedDocuments = currentDocs
-                p0.mediaAssets = currentMedia
-                pages.append(p0)
+                p0.mediaAssets = []
+                pages.append(PendingOutboundPage(batch: p0, pendingMedia: currentMedia))
                 isFirstPage = false
             } else if !currentDocs.isEmpty || !currentMedia.isEmpty {
-                pages.append(
-                    SyncDeltaBatch(
-                        senderDeviceName: batch.senderDeviceName,
-                        generatedAt: batch.generatedAt,
-                        upsertedCollections: [],
-                        deletedCollectionIDs: [],
-                        upsertedPicklists: [],
-                        deletedPicklistIDs: [],
-                        upsertedFields: [],
-                        deletedFieldIDs: [],
-                        upsertedSavedViews: [],
-                        deletedSavedViewIDs: [],
-                        upsertedDocuments: currentDocs,
-                        deletedDocumentIDs: [],
-                        mediaAssets: currentMedia,
-                        clusterRoster: nil
-                    )
+                let nextBatch = SyncDeltaBatch(
+                    senderDeviceName: batch.senderDeviceName,
+                    generatedAt: batch.generatedAt,
+                    upsertedCollections: [],
+                    deletedCollectionIDs: [],
+                    upsertedPicklists: [],
+                    deletedPicklistIDs: [],
+                    upsertedFields: [],
+                    deletedFieldIDs: [],
+                    upsertedSavedViews: [],
+                    deletedSavedViewIDs: [],
+                    upsertedDocuments: currentDocs,
+                    deletedDocumentIDs: [],
+                    mediaAssets: [],
+                    clusterRoster: nil
                 )
+                pages.append(PendingOutboundPage(batch: nextBatch, pendingMedia: currentMedia))
             }
             currentDocs = []
             currentMedia = []
@@ -645,12 +716,12 @@ public final class CurioSyncCoordinator: @unchecked Sendable {
             }
         }
 
-        for asset in batch.mediaAssets {
-            let assetBytes = estimatedSerializedBytes(for: asset)
+        for descriptor in mediaDescriptors {
+            let assetBytes = descriptor.estimatedSerializedBytes
             if (!currentDocs.isEmpty || !currentMedia.isEmpty) && currentBytes + assetBytes > maxPageBytes {
                 flushPage()
             }
-            currentMedia.append(asset)
+            currentMedia.append(descriptor)
             currentBytes += assetBytes
             if currentBytes >= maxPageBytes {
                 flushPage()
@@ -886,6 +957,7 @@ public final class CurioSyncCoordinator: @unchecked Sendable {
                             .union(incoming.values.keys)
                             .union(incomingPayload.fieldHLCs.keys)
                             .union(localHLCs.keys)
+                            .subtracting([DocumentRecord.pageBodyFieldID])
 
                         for fid in unionFieldIDs {
                             let rawRemote = incoming.values[fid]
@@ -943,6 +1015,34 @@ public final class CurioSyncCoordinator: @unchecked Sendable {
                                     localHLCs[fid] = remoteStamp
                                 }
                             }
+                        }
+
+                        // HLC-aware merge for unified item Page Body (`DocumentRecord.pageBodyFieldID`, `Item 3A`):
+                        let pageBodyFID = DocumentRecord.pageBodyFieldID
+                        let localHasBodyStamp = localHLCs[pageBodyFID] != nil
+                        let localBodyStamp = localHLCs[pageBodyFID] ?? localFallback
+                        let remoteBodyStamp = incomingPayload.fieldHLCs[pageBodyFID]
+                        if let remoteBodyStamp {
+                            let lBody = localDoc.normalizedPageBodyMarkdown ?? ""
+                            let rBody = incoming.normalizedPageBodyMarkdown ?? ""
+                            if lBody != rBody,
+                               localHasBodyStamp,
+                               !localBodyStamp.deviceID.isEmpty,
+                               !remoteBodyStamp.deviceID.isEmpty,
+                               localBodyStamp.deviceID != remoteBodyStamp.deviceID,
+                               !lBody.isEmpty,
+                               !rBody.isEmpty,
+                               !lBody.contains(rBody) && !rBody.contains(lBody) {
+                                let primary = remoteBodyStamp >= localBodyStamp ? rBody : lBody
+                                let secondary = remoteBodyStamp >= localBodyStamp ? lBody : rBody
+                                localDoc.pageBodyMarkdown = "\(primary)\n\n---\n[Synced Conflict Copy — \(batch.senderDeviceName)]\n\(secondary)"
+                                localHLCs[pageBodyFID] = max(localBodyStamp, remoteBodyStamp)
+                            } else if !localHasBodyStamp || remoteBodyStamp >= localBodyStamp {
+                                localDoc.pageBodyMarkdown = incoming.normalizedPageBodyMarkdown
+                                localHLCs[pageBodyFID] = remoteBodyStamp
+                            }
+                        } else if !localHasBodyStamp && incoming.updatedAt > localDoc.updatedAt {
+                            localDoc.pageBodyMarkdown = incoming.normalizedPageBodyMarkdown
                         }
 
                         if incoming.updatedAt > localDoc.updatedAt {
@@ -1017,39 +1117,28 @@ public final class CurioSyncCoordinator: @unchecked Sendable {
         try keyring.commitInboundMessageKey(commitToken)
     }
 
-    private func collectMediaPayloads(
+    private func collectMediaDescriptors(
         from doc: DocumentRecord,
         isLocked: Bool,
         includeOriginals: Bool,
         seenHashes: inout Set<String>,
-        into list: inout [SyncedMediaAssetPayload]
+        into list: inout [PendingMediaAssetDescriptor]
     ) {
-        let decKey = isLocked ? vaultKeyManager.unlockedSymmetricKey : nil
-
         func appendMediaRef(_ ref: MediaReference) {
             let domainKey = "\(ref.sha256):\(isLocked ? "locked" : "open")"
             guard !seenHashes.contains(domainKey) else { return }
             seenHashes.insert(domainKey)
-            let thumbBytes = try? mediaVault.loadImageData(
+            let estimated = mediaVault.estimatedSyncMediaBytes(
                 for: ref,
-                preferOriginal: false,
                 isLockedDomain: isLocked,
-                decryptionKey: decKey
+                includeOriginals: includeOriginals
             )
-            let origBytes = includeOriginals
-                ? (try? mediaVault.loadImageData(
-                    for: ref,
-                    preferOriginal: true,
-                    isLockedDomain: isLocked,
-                    decryptionKey: decKey
-                ))
-                : nil
             list.append(
-                SyncedMediaAssetPayload(
+                PendingMediaAssetDescriptor(
                     reference: ref,
                     collectionIsLocked: isLocked,
-                    thumbnailPlaintextBytes: thumbBytes,
-                    originalPlaintextBytes: origBytes
+                    includeOriginals: includeOriginals,
+                    estimatedSerializedBytes: estimated
                 )
             )
         }
@@ -1074,6 +1163,48 @@ public final class CurioSyncCoordinator: @unchecked Sendable {
         }
     }
 
+    private func materializeOutboundPage(_ page: PendingOutboundPage) throws -> SyncDeltaBatch {
+        guard !page.pendingMedia.isEmpty else { return page.batch }
+        let needsVaultKey = page.pendingMedia.contains { $0.collectionIsLocked }
+        let canEphemerallyUnlockEverydayKey = !vaultKeyManager.isRAMOnlyPassphraseMode && vaultKeyManager.hasKeychainProvisionedKey
+        if needsVaultKey && !vaultKeyManager.isVaultKeyAvailable && !canEphemerallyUnlockEverydayKey {
+            throw CurioSyncError.vaultLockedCannotExportSecrets
+        }
+
+        var materialized = page.batch
+        materialized.mediaAssets = vaultKeyManager.withEphemeralSyncUnlockIfAvailable {
+            var payloads: [SyncedMediaAssetPayload] = []
+            payloads.reserveCapacity(page.pendingMedia.count)
+            for desc in page.pendingMedia {
+                let decKey = desc.collectionIsLocked ? vaultKeyManager.unlockedSymmetricKey : nil
+                let thumbBytes = try? mediaVault.loadImageData(
+                    for: desc.reference,
+                    preferOriginal: false,
+                    isLockedDomain: desc.collectionIsLocked,
+                    decryptionKey: decKey
+                )
+                let origBytes = desc.includeOriginals
+                    ? (try? mediaVault.loadImageData(
+                        for: desc.reference,
+                        preferOriginal: true,
+                        isLockedDomain: desc.collectionIsLocked,
+                        decryptionKey: decKey
+                    ))
+                    : nil
+                payloads.append(
+                    SyncedMediaAssetPayload(
+                        reference: desc.reference,
+                        collectionIsLocked: desc.collectionIsLocked,
+                        thumbnailPlaintextBytes: thumbBytes,
+                        originalPlaintextBytes: origBytes
+                    )
+                )
+            }
+            return payloads
+        }
+        return materialized
+    }
+
     private func writeIncomingMediaAsset(
         _ asset: SyncedMediaAssetPayload,
         encryptionKey: SymmetricKey?,
@@ -1085,7 +1216,7 @@ public final class CurioSyncCoordinator: @unchecked Sendable {
             originalPlaintextBytes: asset.originalPlaintextBytes,
             isLockedCollection: asset.collectionIsLocked,
             encryptionKey: encryptionKey,
-            writeOriginals: writeOriginals
+            writeOriginals: writeOriginals || !asset.reference.isImageAsset
         )
     }
 }
@@ -1100,7 +1231,8 @@ public final class BlindMailboxSyncRelay: @unchecked Sendable {
     public func synchronize(
         using coordinator: CurioSyncCoordinator,
         directoryURL: URL,
-        pendingRotations: [EpochRotationEnvelope] = []
+        pendingRotations: [EpochRotationEnvelope] = [],
+        activeSameAppleIDSeed: SameAppleIDCloudSyncSeed? = nil
     ) throws -> (pushed: Int, pulled: Int) {
         let fm = FileManager.default
         try fm.createDirectory(at: directoryURL, withIntermediateDirectories: true)
@@ -1126,9 +1258,43 @@ public final class BlindMailboxSyncRelay: @unchecked Sendable {
             coordinator.keyring.confirmEpochRotationsDelivered(effectiveRotations, forTransport: transportID)
         }
 
-        // 2. First apply any incoming epoch rotation notices addressed to us
-        let files = (try? fm.contentsOfDirectory(at: directoryURL, includingPropertiesForKeys: [.creationDateKey])) ?? []
         let localID = coordinator.keyring.localDeviceDescriptor.deviceID
+
+        // 1b. Same-Apple-ID zero-QR peer card publish & discovery (if enabled)
+        if let activeSeed = activeSameAppleIDSeed {
+            for revokedID in activeSeed.revokedDeviceIDs {
+                let revokedURL = directoryURL.appendingPathComponent("peer_card_\(revokedID.uuidString.uppercased()).curiopeer")
+                try? fm.removeItem(at: revokedURL)
+            }
+            if let localCard = try? coordinator.keyring.makeSignedSameAppleIDPeerCard(for: activeSeed),
+               let encodedCard = try? JSONEncoder().encode(localCard) {
+                let cardURL = directoryURL.appendingPathComponent("peer_card_\(localID.uuidString.uppercased()).curiopeer")
+                let existingCard: SignedSameAppleIDPeerCard? = (try? Data(contentsOf: cardURL)).flatMap {
+                    try? JSONDecoder().decode(SignedSameAppleIDPeerCard.self, from: $0)
+                }
+                let alreadyCurrent = existingCard.map {
+                    $0.clusterID == localCard.clusterID
+                        && $0.epochNumber == localCard.epochNumber
+                        && $0.peer.deviceName == localCard.peer.deviceName
+                        && $0.peer.publicKeyFingerprint == localCard.peer.publicKeyFingerprint
+                } ?? false
+                if !alreadyCurrent {
+                    try? encodedCard.write(to: cardURL, options: .atomic)
+                }
+            }
+        }
+
+        // 2. First apply any incoming epoch rotation notices & verified Same-Apple-ID peer cards
+        let files = (try? fm.contentsOfDirectory(at: directoryURL, includingPropertiesForKeys: [.creationDateKey])) ?? []
+
+        if let activeSeed = activeSameAppleIDSeed {
+            for url in files where url.pathExtension == "curiopeer" {
+                if let data = try? Data(contentsOf: url),
+                   let card = try? JSONDecoder().decode(SignedSameAppleIDPeerCard.self, from: data) {
+                    _ = try? coordinator.keyring.ingestVerifiedSameAppleIDPeer(card, activeSeed: activeSeed)
+                }
+            }
+        }
 
         for url in files where url.pathExtension == "curiorot" {
             if let data = try? Data(contentsOf: url),
@@ -1206,7 +1372,8 @@ public final class BlindMailboxSyncRelay: @unchecked Sendable {
                 includeFullOriginals: CurioSyncSettings.shared.downloadOriginalsAutomatically,
                 transportID: transportID,
                 channel: .mesh,
-                deferCursorCommit: true
+                deferCursorCommit: true,
+                allowSolitaryClusterSeed: activeSameAppleIDSeed != nil
             ) else {
                 break
             }

@@ -69,10 +69,27 @@ public struct FormulaReferenceGuideSheet: View {
             .padding(.horizontal, CurioSpacing.lg)
             .frame(height: CurioSpacing.sheetHeaderHeight)
 
+            MacAIFormulaAssistantCard(siblingFields: siblingFields) { expr in
+                onUseExample(
+                    FormulaFunctionSpec(
+                        name: "AI",
+                        category: .mathAndFinance,
+                        signature: expr,
+                        insertSnippet: expr,
+                        cursorOffsetInSnippet: expr.count,
+                        summary: "On-device formula",
+                        example: expr,
+                        exampleOutput: ""
+                    )
+                )
+                dismiss()
+            }
+            .padding(.horizontal, CurioSpacing.lg)
+
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass")
-                        .font(.system(size: 12))
+                        .font(CurioTypography.secondaryMeta)
                         .foregroundStyle(.secondary)
                     TextField(
                         "",
@@ -81,13 +98,13 @@ public struct FormulaReferenceGuideSheet: View {
                             .foregroundStyle(.secondary.opacity(0.6))
                     )
                     .textFieldStyle(.plain)
-                    .font(.system(size: 13))
+                    .font(CurioTypography.rowTitle)
                     if !searchText.isEmpty {
                         Button {
                             searchText = ""
                         } label: {
                             Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 12))
+                                .font(CurioTypography.secondaryMeta)
                                 .foregroundStyle(.secondary)
                         }
                         .buttonStyle(.plain)
@@ -119,12 +136,12 @@ public struct FormulaReferenceGuideSheet: View {
                         VStack(alignment: .leading, spacing: 6) {
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
                                 Text(spec.signature)
-                                    .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
+                                    .font(CurioTypography.codeSecondary)
                                     .foregroundStyle(.primary)
                                     .textSelection(.enabled)
 
                                 Text(spec.category.rawValue)
-                                    .font(.system(size: 10, weight: .medium))
+                                    .font(CurioTypography.captionMetaMedium)
                                     .foregroundStyle(.secondary)
                                     .padding(.horizontal, 7)
                                     .padding(.vertical, 2)
@@ -146,20 +163,20 @@ public struct FormulaReferenceGuideSheet: View {
                             }
 
                             Text(spec.summary)
-                                .font(.system(size: 12))
+                                .font(CurioTypography.secondaryMeta)
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
 
                             HStack(spacing: 6) {
                                 Text(spec.example)
-                                    .font(.system(size: 11, design: .monospaced))
+                                    .font(CurioTypography.codeCaption)
                                     .foregroundStyle(.primary.opacity(0.85))
                                     .textSelection(.enabled)
                                 Image(systemName: "arrow.right")
-                                    .font(.system(size: 9.5, weight: .semibold))
+                                    .font(CurioTypography.badge).imageScale(.small)
                                     .foregroundStyle(.tertiary)
                                 Text(spec.exampleOutput)
-                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                    .font(CurioTypography.codeCaption)
                                     .foregroundStyle(Color.accentColor)
                             }
                             .padding(.horizontal, 9)
@@ -182,9 +199,9 @@ public struct FormulaReferenceGuideSheet: View {
         Button(action: action) {
             HStack(spacing: 4) {
                 Image(systemName: symbol)
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .font(CurioTypography.badge)
                 Text(label)
-                    .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
+                    .font(isSelected ? CurioTypography.badge : CurioTypography.captionMetaMedium)
             }
             .foregroundStyle(isSelected ? Color.white : Color.primary)
             .padding(.horizontal, 10)
@@ -213,19 +230,19 @@ public struct WebImageOfflineConsentSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
                 Image(systemName: "wifi.slash")
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(CurioTypography.titleHeading)
                     .foregroundStyle(Color.accentColor)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Offline Mode Is Enabled")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(CurioTypography.sheetTitle)
                     Text("Web Image & Logo Search requires outbound HTTPS access.")
-                        .font(.system(size: 12.5))
+                        .font(CurioTypography.secondaryMeta)
                         .foregroundStyle(.secondary)
                 }
             }
 
             Text("Turn off Offline Mode to search App Store icons, company logos, book/IMDb covers, and general web images through Curio's SSRF-guarded network boundary. Selected images are stripped of EXIF/GPS metadata and saved locally into your workspace.")
-                .font(.system(size: 12))
+                .font(CurioTypography.secondaryMeta)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -368,7 +385,7 @@ struct GuardedRemoteImageThumb: View {
                     .padding(insetPadding)
             } else if didFail {
                 Image(systemName: "photo")
-                    .font(.system(size: 18, weight: .regular))
+                    .font(CurioTypography.text(size: 18))
                     .foregroundStyle(.tertiary)
             } else {
                 ProgressView()
@@ -513,7 +530,7 @@ public struct WebImageDiscoverySheet: View {
                             Spacer()
                             ProgressView()
                             Text("Searching \(selectedScope?.pickerLabel ?? "image") catalog…")
-                                .font(.system(size: 12.5))
+                                .font(CurioTypography.secondaryMeta)
                                 .foregroundStyle(.secondary)
                             Spacer()
                         }
@@ -522,12 +539,12 @@ public struct WebImageDiscoverySheet: View {
                         VStack(spacing: 8) {
                             Spacer()
                             Image(systemName: activeScope.symbolName)
-                                .font(.system(size: 28, weight: .regular))
+                                .font(CurioTypography.emptyStateIcon)
                                 .foregroundStyle(.tertiary)
                             Text(queryText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                                  ? activeScope.placeholderPrompt
                                  : "No matches in \(activeScope.pickerLabel) — switch tabs above or try a broader search")
-                                .font(.system(size: 13, weight: .medium))
+                                .font(CurioTypography.rowTitleSelected)
                                 .foregroundStyle(.secondary)
                                 .multilineTextAlignment(.center)
                                 .padding(.horizontal, 36)
@@ -571,12 +588,12 @@ public struct WebImageDiscoverySheet: View {
             VStack(spacing: 16) {
                 VStack(spacing: 5) {
                     Image(systemName: "sparkle.magnifyingglass")
-                        .font(.system(size: 24, weight: .medium))
+                        .font(CurioTypography.heroIcon)
                         .foregroundStyle(Color.accentColor)
                         .padding(.bottom, 2)
 
                     Text("Which search would you like to use?")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(CurioTypography.sheetTitle)
                         .foregroundStyle(.primary)
                 }
                 .padding(.top, 18)
@@ -588,13 +605,13 @@ public struct WebImageDiscoverySheet: View {
                         } label: {
                             HStack(alignment: .center, spacing: 8) {
                                 Image(systemName: scope.symbolName)
-                                    .font(.system(size: 14, weight: .semibold))
+                                    .font(CurioTypography.cardTitle)
                                     .foregroundStyle(Color.accentColor)
                                     .frame(width: 24, height: 24)
                                     .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
 
                                 Text(scope.pickerLabel)
-                                    .font(.system(size: 13, weight: .semibold))
+                                    .font(CurioTypography.rowTitleSemibold)
                                     .foregroundStyle(.primary)
 
                                 Spacer(minLength: 0)
@@ -628,7 +645,7 @@ public struct WebImageDiscoverySheet: View {
 
                 HStack(spacing: 7) {
                     Image(systemName: "magnifyingglass")
-                        .font(.system(size: 12.5, weight: .medium))
+                        .font(CurioTypography.secondaryMetaMedium)
                         .foregroundStyle(.secondary)
 
                     TextField(
@@ -638,7 +655,7 @@ public struct WebImageDiscoverySheet: View {
                             .foregroundStyle(.secondary.opacity(0.62))
                     )
                     .textFieldStyle(.plain)
-                    .font(.system(size: 13.5))
+                    .font(CurioTypography.rowTitle)
                     .focused($isQueryFocused)
                     .onSubmit {
                         handleSearchTrigger()
@@ -653,7 +670,7 @@ public struct WebImageDiscoverySheet: View {
                             queryText = ""
                         } label: {
                             Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 12.5))
+                                .font(CurioTypography.secondaryMeta)
                                 .foregroundStyle(.secondary)
                         }
                         .buttonStyle(.plain)
@@ -686,7 +703,7 @@ public struct WebImageDiscoverySheet: View {
                     CurioFluidPopoverContainer(anchor: .top) {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Which search would you like to use?")
-                                .font(.system(size: 12.5, weight: .semibold))
+                                .font(CurioTypography.sectionHeader)
                                 .padding(.horizontal, 8)
                                 .padding(.top, 4)
 
@@ -697,11 +714,11 @@ public struct WebImageDiscoverySheet: View {
                                 } label: {
                                     HStack(alignment: .center, spacing: 8) {
                                         Image(systemName: scope.symbolName)
-                                            .font(.system(size: 12, weight: .semibold))
+                                            .font(CurioTypography.sectionHeader)
                                             .foregroundStyle(Color.accentColor)
                                             .frame(width: 18)
                                         Text(scope.pickerLabel)
-                                            .font(.system(size: 12.5, weight: .medium))
+                                            .font(CurioTypography.secondaryMetaMedium)
                                             .foregroundStyle(.primary)
                                         Spacer(minLength: 8)
                                     }
@@ -729,9 +746,9 @@ public struct WebImageDiscoverySheet: View {
                     } label: {
                         HStack(spacing: 4.5) {
                             Image(systemName: scope.symbolName)
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(CurioTypography.badge)
                             Text(scope.pickerLabel)
-                                .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
+                                .font(isSelected ? CurioTypography.badge : CurioTypography.captionMetaMedium)
                         }
                         .foregroundStyle(isSelected ? Color.white : Color.primary.opacity(0.84))
                         .frame(maxWidth: .infinity)
@@ -752,10 +769,10 @@ public struct WebImageDiscoverySheet: View {
     private func errorBanner(_ message: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 12))
+                .font(CurioTypography.secondaryMeta)
                 .foregroundStyle(.orange)
             Text(message)
-                .font(.system(size: 12))
+                .font(CurioTypography.secondaryMeta)
                 .foregroundStyle(.secondary)
             Spacer(minLength: 0)
         }
@@ -782,7 +799,7 @@ public struct WebImageDiscoverySheet: View {
 
                     if let badge = candidate.badgeLabel, !badge.isEmpty {
                         Text(badge)
-                            .font(.system(size: 9, weight: .semibold))
+                            .font(CurioTypography.badge)
                             .foregroundStyle(.white)
                             .padding(.horizontal, 5.5)
                             .padding(.vertical, 2)
@@ -802,12 +819,12 @@ public struct WebImageDiscoverySheet: View {
                 }
 
                 Text(candidate.title)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(CurioTypography.secondaryMetaMedium)
                     .foregroundStyle(.primary)
                     .lineLimit(1)
 
                 Text(candidate.subtitle.isEmpty ? candidate.sourceName : "\(candidate.sourceName) — \(candidate.subtitle)")
-                    .font(.system(size: 10.5))
+                    .font(CurioTypography.captionMeta)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -985,14 +1002,10 @@ public struct QuickRecipesSheet: View {
     @State private var subscriptionInput: String = ""
     @State private var urlInput: String = ""
     @State private var clipboardInput: String = ""
-    @State private var sourceDocumentID: UUID?
-    @State private var clearPrimaryTitle: Bool = false
-    @State private var resetDatesToToday: Bool = true
 
     public init(store: WorkspaceStore) {
         self.store = store
         self._selectedRecipe = State(initialValue: store.quickRecipesInitialKind)
-        self._sourceDocumentID = State(initialValue: store.quickRecipesSourceDocumentID)
     }
 
     private var resolvedCollection: CollectionSchema? {
@@ -1006,14 +1019,6 @@ public struct QuickRecipesSheet: View {
             return active
         }
         return nil
-    }
-
-    private var documentsInResolvedCollection: [DocumentRecord] {
-        guard let col = resolvedCollection else { return [] }
-        return store.orderedDocumentIDs.compactMap { id in
-            guard let d = store.documentsByID[id], d.collectionID == col.id else { return nil }
-            return d
-        }
     }
 
     private static func isSubscriptionStyleCollection(_ col: CollectionSchema, fields: [FieldDefinition]) -> Bool {
@@ -1112,9 +1117,9 @@ public struct QuickRecipesSheet: View {
                             } label: {
                                 HStack(spacing: 5) {
                                     Image(systemName: kind.symbolName)
-                                        .font(.system(size: 11, weight: .semibold))
+                                        .font(CurioTypography.badge)
                                     Text(shortTabLabel(for: kind))
-                                        .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
+                                        .font(isSelected ? CurioTypography.sectionHeader : CurioTypography.secondaryMetaMedium)
                                 }
                                 .foregroundStyle(isSelected ? Color.white : Color.primary)
                                 .padding(.horizontal, 12)
@@ -1165,11 +1170,6 @@ public struct QuickRecipesSheet: View {
                 if !allowed.contains(selectedRecipe) {
                     selectedRecipe = allowed.first ?? .structuredClipboard
                 }
-                if let selDoc = store.primarySelectedDocument, selDoc.collectionID == col.id {
-                    sourceDocumentID = selDoc.id
-                } else {
-                    sourceDocumentID = documentsInResolvedCollection.first?.id
-                }
             }
         }
     }
@@ -1179,7 +1179,6 @@ public struct QuickRecipesSheet: View {
         case .subscriptionQuickAdd: return "Subscription Shorthand"
         case .urlBookmark: return "From Link / URL"
         case .structuredClipboard: return "Paste Text / Rows"
-        case .cloneCleanTemplate: return "Clean Template"
         }
     }
 
@@ -1199,7 +1198,7 @@ public struct QuickRecipesSheet: View {
                             .foregroundStyle(.secondary.opacity(0.6))
                     )
                     .textFieldStyle(.plain)
-                    .font(.system(size: 13.5))
+                    .font(CurioTypography.rowTitle)
                     .onSubmit {
                         if canExecuteSelectedRecipe { executeSelectedRecipe() }
                     }
@@ -1211,19 +1210,19 @@ public struct QuickRecipesSheet: View {
             CurioFormCard {
                 CurioFormControlRow("Service", trailingInset: CurioFormMetrics.rowTrailingPadding) {
                     Text(parsed.serviceName)
-                        .font(.system(size: 12.5, weight: .semibold))
+                        .font(CurioTypography.sectionHeader)
                         .foregroundStyle(trimmed.isEmpty ? .secondary : .primary)
                 }
                 CurioFormDivider()
                 CurioFormControlRow("Amount & Currency", trailingInset: CurioFormMetrics.rowTrailingPadding) {
                     Text(parsed.amount.map { String(format: "%.2f %@", $0, parsed.currencyCode) } ?? "—")
-                        .font(.system(size: 12.5, design: .monospaced))
+                        .font(CurioTypography.codeSecondary)
                         .foregroundStyle(.secondary)
                 }
                 CurioFormDivider()
                 CurioFormControlRow("Billing Cycle", trailingInset: CurioFormMetrics.rowTrailingPadding) {
                     Text(parsed.billingCycle)
-                        .font(.system(size: 12.5))
+                        .font(CurioTypography.secondaryMeta)
                         .foregroundStyle(.secondary)
                 }
             }
@@ -1241,7 +1240,7 @@ public struct QuickRecipesSheet: View {
                             .foregroundStyle(.secondary.opacity(0.6))
                     )
                     .textFieldStyle(.plain)
-                    .font(.system(size: 13))
+                    .font(CurioTypography.rowTitle)
                     .onSubmit {
                         if canExecuteSelectedRecipe { executeSelectedRecipe() }
                     }
@@ -1262,13 +1261,13 @@ public struct QuickRecipesSheet: View {
                 CurioFormCard {
                     CurioFormControlRow("Suggested Title", trailingInset: CurioFormMetrics.rowTrailingPadding) {
                         Text(parsed.suggestedTitle)
-                            .font(.system(size: 12.5, weight: .semibold))
+                            .font(CurioTypography.sectionHeader)
                             .lineLimit(1)
                     }
                     CurioFormDivider()
                     CurioFormControlRow("Domain", trailingInset: CurioFormMetrics.rowTrailingPadding) {
                         Text(parsed.hostDomain)
-                            .font(.system(size: 12, design: .monospaced))
+                            .font(CurioTypography.codeSecondary)
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -1282,7 +1281,7 @@ public struct QuickRecipesSheet: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text("Paste `Field: Value` lines, spreadsheet rows (CSV/TSV), or one title per line:")
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(CurioTypography.captionMetaMedium)
                         .foregroundStyle(.secondary)
                     Spacer()
                     Button("Paste Clipboard") {
@@ -1297,7 +1296,7 @@ public struct QuickRecipesSheet: View {
                 ZStack(alignment: .topLeading) {
                     if clipboardInput.isEmpty {
                         Text(placeholderText)
-                            .font(.system(size: 12, design: .monospaced))
+                            .font(CurioTypography.codeSecondary)
                             .foregroundStyle(.tertiary)
                             .padding(.horizontal, 13)
                             .padding(.vertical, 12)
@@ -1305,7 +1304,7 @@ public struct QuickRecipesSheet: View {
                     }
 
                     TextEditor(text: $clipboardInput)
-                        .font(.system(size: 12, design: .monospaced))
+                        .font(CurioTypography.codeSecondary)
                         .scrollContentBackground(.hidden)
                         .padding(8)
                 }
@@ -1325,53 +1324,10 @@ public struct QuickRecipesSheet: View {
                         }
                     }()
                     Text("Ready to create \(batch.records.count) document\(batch.records.count == 1 ? "" : "s") in \(col.name) (\(modeLabel)).")
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(CurioTypography.captionMetaMedium)
                         .foregroundStyle(Color.accentColor)
                         .padding(.horizontal, 4)
                 }
-            }
-
-        case .cloneCleanTemplate:
-            let docs = documentsInResolvedCollection
-            let fields = store.fieldsByCollection[col.id] ?? []
-
-            CurioFormCard {
-                CurioFormControlRow("Template Document", trailingInset: CurioFormMetrics.switchTrailingPadding) {
-                    Picker(
-                        "",
-                        selection: Binding(
-                            get: { sourceDocumentID ?? docs.first?.id },
-                            set: { sourceDocumentID = $0 }
-                        )
-                    ) {
-                        if docs.isEmpty {
-                            Text("No Documents in \(col.name)").tag(UUID?.none)
-                        } else {
-                            ForEach(docs) { d in
-                                Text(d.primaryTitle(fields: fields)).tag(UUID?.some(d.id))
-                            }
-                        }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .frame(maxWidth: 230)
-                }
-
-                CurioFormDivider()
-
-                CurioFormToggleRow(
-                    "Clear Primary Title",
-                    isOn: $clearPrimaryTitle,
-                    helpMessage: "Leaves the new document's primary title blank instead of appending ' (Template)'."
-                )
-
-                CurioFormDivider()
-
-                CurioFormToggleRow(
-                    "Reset Dates to Today",
-                    isOn: $resetDatesToToday,
-                    helpMessage: "Updates date fields to today while clearing passwords and serial/ISBN numbers."
-                )
             }
         }
     }
@@ -1381,7 +1337,6 @@ public struct QuickRecipesSheet: View {
         case .subscriptionQuickAdd: return "Add Document"
         case .urlBookmark: return "Create from Link"
         case .structuredClipboard: return "Create Documents"
-        case .cloneCleanTemplate: return "Create Clean Copy"
         }
     }
 
@@ -1394,8 +1349,6 @@ public struct QuickRecipesSheet: View {
             return QuickRecipeEngine.parseURLBookmark(urlInput) != nil
         case .structuredClipboard:
             return !clipboardInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        case .cloneCleanTemplate:
-            return (sourceDocumentID ?? documentsInResolvedCollection.first?.id) != nil
         }
     }
 
@@ -1412,15 +1365,6 @@ public struct QuickRecipesSheet: View {
             }
         case .structuredClipboard:
             if store.applyClipboardBatchQuickRecipe(clipboardInput, in: col.id) > 0 {
-                dismiss()
-            }
-        case .cloneCleanTemplate:
-            if let docID = sourceDocumentID ?? documentsInResolvedCollection.first?.id,
-               store.applyCleanTemplateCloneRecipe(
-                   from: docID,
-                   clearPrimaryTitle: clearPrimaryTitle,
-                   resetDatesToToday: resetDatesToToday
-               ) != nil {
                 dismiss()
             }
         }
@@ -1452,7 +1396,7 @@ struct CurioCodeBlockEditorCard: View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 8) {
                 Label(title, systemImage: "curlybraces")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(CurioTypography.sectionHeader)
                     .foregroundStyle(.secondary)
                 Spacer()
             }
@@ -1483,13 +1427,13 @@ struct CurioCodeBlockEditorCard: View {
                     } label: {
                         HStack(spacing: 5) {
                             Image(systemName: "curlybraces")
-                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .font(CurioTypography.codeCaption)
                                 .foregroundStyle(langColor)
                             Text(displayLang.displayName)
-                                .font(.system(size: 11.5, weight: .semibold))
+                                .font(CurioTypography.badge)
                                 .foregroundStyle(.primary)
                             Image(systemName: "chevron.up.chevron.down")
-                                .font(.system(size: 9, weight: .semibold))
+                                .font(CurioTypography.badge)
                                 .foregroundStyle(.secondary)
                         }
                         .padding(.horizontal, 8)
@@ -1506,9 +1450,9 @@ struct CurioCodeBlockEditorCard: View {
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: isPreviewingHighlight ? "pencil" : "sparkles")
-                                .font(.system(size: 10, weight: .semibold))
+                                .font(CurioTypography.badge)
                             Text(isPreviewingHighlight ? "Edit" : "Highlight")
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(CurioTypography.badge)
                         }
                         .foregroundStyle(isPreviewingHighlight ? Color.accentColor : .secondary)
                         .padding(.horizontal, 8)
@@ -1525,9 +1469,9 @@ struct CurioCodeBlockEditorCard: View {
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "doc.on.clipboard")
-                                .font(.system(size: 10, weight: .semibold))
+                                .font(CurioTypography.badge)
                             Text("Paste")
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(CurioTypography.badge)
                         }
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 8)
@@ -1559,7 +1503,7 @@ struct CurioCodeBlockEditorCard: View {
                                 VStack(alignment: .trailing, spacing: 0) {
                                     ForEach(1...max(1, lines.count), id: \.self) { num in
                                         Text("\(num)")
-                                            .font(.system(size: 12, weight: .regular, design: .monospaced))
+                                            .font(CurioTypography.codeSecondary)
                                             .foregroundStyle(.tertiary)
                                             .frame(height: exactLineHeight, alignment: .trailing)
                                     }
@@ -1590,7 +1534,7 @@ struct CurioCodeBlockEditorCard: View {
                                 )
                                 .lineLimit(5...500)
                                 .textFieldStyle(.plain)
-                                .font(.system(size: 12.5, weight: .regular, design: .monospaced))
+                                .font(CurioTypography.codeSecondary)
                                 .autocorrectionDisabled(true)
                                 .fixedSize(horizontal: true, vertical: true)
                                 .padding(.horizontal, 11)
@@ -1608,11 +1552,11 @@ struct CurioCodeBlockEditorCard: View {
 
                 HStack {
                     Text("SF Mono, \(lines.count) \(lines.count == 1 ? "line" : "lines")")
-                        .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                        .font(CurioTypography.codeCaption)
                         .foregroundStyle(.tertiary)
                     Spacer()
                     Text("\(charCount) chars")
-                        .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                        .font(CurioTypography.codeCaption)
                         .foregroundStyle(.tertiary)
                 }
                 .padding(.horizontal, 11)

@@ -125,17 +125,17 @@ struct CurioSettingsContent: View {
         var overview: String {
             switch self {
             case .collections:
-                return "Organize books, subscriptions, research, inventory, or media into structured collections — and nest sub-collections cleanly inside parent folders in the sidebar."
+                return "Organize gear, warranties, books, subscriptions, research, or media into structured collections — describe any collection in plain English for 100% on-device AI field design, pick a template, or nest sub-collections cleanly."
             case .fieldsAndFormulas:
-                return "Customize every collection with 23 specialized field types (including repeating Group fields), Conditional Visibility, visual card dividers, live Formulas, and Rollups."
+                return "Customize every collection with 27 specialized field types — including File / PDF attachments (searchable offline via Vision OCR), repeating Group fields, Conditional Visibility, Natural-Language Formulas, and Rollups."
             case .documentsAndLinks:
-                return "Capture rich records with cover art, attachments, encrypted secrets, and two-way relational links that connect documents across collections."
+                return "Capture rich records with on-device Receipt/PDF field extraction, built-in Markdown & Checklist Page Notes, live [[card:...]] / [[view:...]] embeds, and two-way relational links."
             case .summaryExplorerCharts:
-                return "Aggregate live totals in the Summary bar or switch into full-window Explorer mode for sortable Tables, visual Galleries, Kanban Boards, and Swift Charts."
+                return "Aggregate live totals in the Summary bar, switch between List, Gallery, Map, Table, Board, Calendar, Dashboard, and Swift Charts, or map physical storage bins and Avery QR box labels."
             case .spreadsheetsImportExport:
-                return "Round-trip tables effortlessly with Apple Numbers, Excel, and Google Sheets without creating duplicate rows, or archive your entire workspace as lossless JSON."
+                return "Sync automatically across your Apple Account end-to-end encrypted via iCloud, round-trip tables with Numbers/Excel/Sheets, import Notion ZIPs, or export encrypted .curioarchive backups."
             case .shortcutsAndDataBridge:
-                return "Automate Curio with 12 native Apple Shortcuts actions and zero-code curio:// quick-capture and deep-link URLs."
+                return "Automate Curio with 53 native Apple Shortcuts actions, 35 starter workflows, curio:// deep-link URLs, and an opt-in Local MCP Server (127.0.0.1) for Claude Desktop and Cursor."
             }
         }
 
@@ -143,43 +143,43 @@ struct CurioSettingsContent: View {
             switch self {
             case .collections:
                 return [
-                    ("Create a Collection", "Click the + button at the top of the left sidebar (or press ⇧⌘N). Pick a curated starter template or start from a blank custom schema."),
+                    ("Create or Describe with On-Device AI", "Click + at the top of the sidebar (⇧⌘N). Describe what you want to track in plain English to auto-design fields 100% on-device, pick from 13 templates, or start blank."),
                     ("Nest Sub-collections", "When creating or editing a collection (⋯ → Edit → Edit Collection…), set Location to any parent collection to organize hierarchical trees."),
-                    ("Customize Icon, Color & Sorting", "Choose an SF Symbol badge, accent color, default sort field, and optional Online Catalog Auto-Fill domain (Books, Movies, Music, Games, General)."),
-                    ("Pin Key Records", "Pin important documents from any collection so they appear together inside the unified Pinned view (⇧⌘P) at the top of your sidebar.")
+                    ("Customize Icon, Color & Protection", "Choose an SF Symbol badge, accent color, Online Catalog Auto-Fill domain, or lock sensitive vaults behind Touch ID & AES-256-GCM."),
+                    ("Pin Key Records", "Pin important items or notes so they stay one click away inside the unified Pinned hub (⇧⌘P) at the top of your sidebar.")
                 ]
             case .fieldsAndFormulas:
                 return [
-                    ("Open the Schema Designer", "Open any collection or document and choose ⋯ → Fields to add, edit, or reorder fields."),
-                    ("Configure Visual Hierarchy", "Toggle Show in List to surface key fields as subtitles in the middle column, and enable Add Divider After to group related fields into clean cards in the inspector."),
-                    ("Write Live Formulas", "Add a Formula field and click token pills like {Amount} or {Author.Country} to compute math, conditionals, or date/text expressions on the fly."),
+                    ("Open the Schema Designer", "Open any collection or item and press ⇧⌘F (or choose ⋯ → Fields) to add, edit, or reorder 27 field types."),
+                    ("Attach Searchable PDFs & Date Alerts", "Add a File / PDF field for receipts, manuals, and contracts (indexed offline via Vision OCR), or enable local Expiry Reminders on any Date field."),
+                    ("Draft Formulas in Plain English", "Inside any Formula field, describe a calculation (e.g. 'price with 8.25% tax' or 'days until warranty expires') or click {Field} tokens across 62 built-in functions."),
                     ("Aggregate with Rollups", "Add a Rollup field pointing to a Document Reference or Inverse Relationship field to calculate Count, Sum, Average, Min, or Max across linked records.")
                 ]
             case .documentsAndLinks:
                 return [
-                    ("Add & Edit Documents", "Click the compose button (pencil in a square, ⌘N) in a collection or document to create a new document, or click the dials button (⌘E) next to it in a document to edit that document."),
-                    ("Link Across Collections", "Add a Document Reference (single link) or Documents (multi-link) field targeting another collection — e.g., linking Books to Authors."),
-                    ("Automatic Two-Way Relationships", "Keep 'Create reciprocal Inverse Relationship field' enabled when saving a link field so the target collection automatically lists every back-linked record."),
-                    ("Auto-Fill Metadata & Cover Art", "Click ⋯ → Edit → Auto-Fill from Online Catalog… (or use Auto-Fill inside the document editor) to pull titles, creators, years, and artwork automatically.")
+                    ("Add Items & Scan Receipts", "Press ⌘N to add an item and choose any receipt image or PDF to auto-fill prices, dates, titles, and serials on-device — or scan ISBN/UPC barcodes (⌥⌘B)."),
+                    ("Built-In Page Notes & [[Embeds]]", "Every item includes a rich Markdown & Checklist (- [ ]) Page Notes canvas below its fields. In Notebooks, type [[ to link items or embed live [[card:...]] and [[view:...]] blocks."),
+                    ("Two-Way Relational Links", "Add a Document Reference or Documents field targeting another collection with automatic reciprocal backlinks."),
+                    ("Offline-Readable Safari Web Clips", "Share any web page from Safari into Curio to archive a clean, offline-readable Web Clip or promote it into a structured item.")
                 ]
             case .summaryExplorerCharts:
                 return [
-                    ("Pin Live Totals to the List", "Click ⋯ → Summary in the middle column to choose Sum, Average, Median, Min, Max, or Count per field, and toggle Pin to Bottom for always-visible metrics."),
-                    ("Switch View Modes", "Use the View Mode switcher or shortcuts to move between List (⇧⌘1), Gallery (⇧⌘G), Table (⇧⌘2), and Board (⇧⌘3)."),
-                    ("Explore Charts Modal", "Click the Charts button in the toolbar, choose ⋯ → Charts…, or press ⇧⌘4 to open the interactive Bar, Donut, and Trend Charts sheet.")
+                    ("Pin Live Totals to the Ribbon", "Click ⋯ → Summary to display live Sum, Average, Median, Min, Max, or Percent True metrics that recalculate immediately."),
+                    ("Switch Across 7 Instant Views", "Switch between List (⇧⌘1), Gallery (⇧⌘G), Table (⇧⌘2), Board (⇧⌘3), Charts (⇧⌘4), Calendar (⇧⌘5), Map, and Dashboard without duplicating data."),
+                    ("Storage Bins, Lending & QR Box Labels", "Press ⌥⌘L to open Storage, Lending & QR Box Labels — nest Room → Shelf → Box → Item, track loaned gear with due dates, and print Avery 5160 / 5163 / 22806 QR sticker sheets.")
                 ]
             case .spreadsheetsImportExport:
                 return [
-                    ("Copy to Numbers / Excel / Sheets", "Press ⇧⌘C (or use Settings → Spreadsheets & Sync) to copy the active collection as tab-separated rows with evaluated Formulas."),
-                    ("Idempotent Paste & Upsert", "Edit cells or add rows in your spreadsheet, copy them, and press ⌥⌘V in Curio. Rows match by Short ID or Title — updating existing records cleanly instead of duplicating them."),
-                    ("Import or Sync .CSV / .TSV Files", "Import any CSV/TSV to auto-detect field types for a new collection, or sync a file directly into an existing collection."),
-                    ("Multi-Format Export & Backups", "Open Settings → Export & Backups to export Excel-ready CSV, TSV, Markdown tables, JSON records, or a complete workspace backup archive.")
+                    ("Zero-QR Same-Apple-ID Encrypted Sync", "Devices signed into your Apple Account sync automatically end-to-end encrypted via iCloud, with optional QR pairing for Local Wi-Fi or separate accounts."),
+                    ("Copy & Idempotent Paste (⌥⌘V)", "Press ⇧⌘C to copy a table for Numbers/Excel/Sheets, then press ⌥⌘V to upsert edited rows by Short ID or Title without duplicates."),
+                    ("Import CSV, TSV & Notion ZIPs", "Import CSV/TSV files, Markdown tables, or Notion workspace export ZIPs with automatic type inference."),
+                    ("Lossless & Encrypted Backups", "Export CSV, TSV, Markdown, lossless JSON, or AES-256-GCM encrypted .curioarchive workspace backups anytime.")
                 ]
             case .shortcutsAndDataBridge:
                 return [
-                    ("Automate with Apple Shortcuts", "Open Apple Shortcuts and search for 'Curio' to chain Add Document, Auto-Fill from Online Catalog, Find Documents, Get Field, Calculate Summary, and Sync Spreadsheet."),
-                    ("Add 1-Click Starter Shortcuts", "Open Settings → Siri & Apple Shortcuts and click + Add next to any of Curio's 12 actions to install a pre-built workflow."),
-                    ("Capture Instantly via URL Scheme", "Invoke curio://add?collection=Name&title=Item&Field=Value from Raycast, Alfred, Obsidian, or browser bookmarklets.")
+                    ("53 Native Apple Shortcuts Actions", "Open Apple Shortcuts and search for 'Curio' to chain Create, Update, Search, Barcode Lookup, Calculate Summary, and Sync Spreadsheet."),
+                    ("35 Ready-to-Add Starter Workflows", "Open Settings → Siri & Apple Shortcuts and click + Add beside any of Curio's 35 starter shortcuts."),
+                    ("Opt-In Local MCP Server (127.0.0.1)", "Enable Local MCP Server in Settings → Siri & Apple Shortcuts to connect Claude Desktop or Cursor locally with Keychain Bearer authentication while keeping locked vaults and Secret fields protected.")
                 ]
             }
         }
@@ -187,17 +187,17 @@ struct CurioSettingsContent: View {
         var codeOrShortcutExample: String {
             switch self {
             case .collections:
-                return "⇧⌘N  New Collection    ⌘,  Settings\n⇧⌘P  Pinned View       ⌘[  Navigate Back"
+                return "⇧⌘N  New / AI Collection    ⌘,  Settings\n⇧⌘P  Pinned Hub             ⌘[  Navigate Back"
             case .fieldsAndFormulas:
-                return "ifelse({Duration} == \"Year\", {Amount} / 12, {Amount})\nround({Price} * (1 - {Discount}), 2)"
+                return "ifelse({Duration} == \"Year\", {Amount} / 12, {Amount})\nround({Price} * 1.0825, 2)   |   ⇧⌘F  Manage Fields"
             case .documentsAndLinks:
-                return "⌘N   New Document      ⌘E  Edit Selected Document\n⌘F   Search Workspace  ⌥⌘I Toggle Detail Column"
+                return "⌘N  New Item   ⌘E  Edit Item   ⌥⌘B  Barcode Studio\n[[Item Title]]   [[card:Item Title]]   [[view:Collection/View]]"
             case .summaryExplorerCharts:
-                return "⇧⌘1 List   ⇧⌘G Gallery   ⇧⌘2 Table   ⇧⌘3 Board   ⇧⌘4 Charts…"
+                return "⇧⌘1 List  ⇧⌘G Gallery  ⇧⌘2 Table  ⇧⌘3 Board  ⇧⌘4 Charts  ⇧⌘5 Calendar\n⌥⌘L Storage, Lending & Avery QR Box Labels"
             case .spreadsheetsImportExport:
                 return "⇧⌘C  Copy Active Table (TSV)\n⌥⌘V  Paste & Upsert Rows by Short ID / Title"
             case .shortcutsAndDataBridge:
-                return "curio://add?collection=Subscriptions&title=Linear&Amount=10\ncurio://open?id=AB12CD"
+                return "curio://add?collection=Subscriptions&title=Linear&Amount=10\nhttp://127.0.0.1:49152/mcp  (Opt-in Local macOS MCP)"
             }
         }
 
@@ -603,7 +603,7 @@ struct CurioSettingsContent: View {
                 VStack(spacing: 0) {
                     settingsRow(
                         icon: "tablecells.fill",
-                        hex: "#34C759",
+                        hex: CurioSemanticAccentHex.settingsClassicBlue,
                         title: "Spreadsheets, Import & Export"
                     ) {
                         isNavigatingForward = true
@@ -616,7 +616,7 @@ struct CurioSettingsContent: View {
                 VStack(spacing: 0) {
                     settingsRow(
                         icon: "sparkles.rectangle.stack.fill",
-                        hex: "#5856D6",
+                        hex: CurioSemanticAccentHex.settingsClassicBlue,
                         title: "Siri & Apple Shortcuts"
                     ) {
                         isNavigatingForward = true
@@ -625,7 +625,7 @@ struct CurioSettingsContent: View {
                     Divider().padding(.leading, 54)
                     settingsRow(
                         icon: "sparkles",
-                        hex: "#007AFF",
+                        hex: CurioSemanticAccentHex.settingsClassicBlue,
                         title: "Catalog Packs & API Keys"
                     ) {
                         loadCatalogKeyDrafts()
@@ -639,7 +639,7 @@ struct CurioSettingsContent: View {
                 VStack(spacing: 0) {
                     settingsRow(
                         icon: "list.bullet.clipboard",
-                        hex: "#32ADE6",
+                        hex: CurioSemanticAccentHex.settingsClassicBlue,
                         title: "Lists"
                     ) {
                         onClose?()
@@ -650,7 +650,7 @@ struct CurioSettingsContent: View {
                     Divider().padding(.leading, 54)
                     settingsRow(
                         icon: "barcode.viewfinder",
-                        hex: "#5856D6",
+                        hex: CurioSemanticAccentHex.settingsClassicBlue,
                         title: "Barcode Studio"
                     ) {
                         onClose?()
@@ -661,7 +661,7 @@ struct CurioSettingsContent: View {
                     Divider().padding(.leading, 54)
                     settingsRow(
                         icon: CurioPrivacyPolicy.shared.isOfflineModeEnabled ? "lock.shield.fill" : "wifi",
-                        hex: "#007AFF",
+                        hex: CurioSemanticAccentHex.settingsClassicBlue,
                         title: "Privacy & Security",
                         value: CurioPrivacyPolicy.shared.isOfflineModeEnabled ? "Offline" : nil
                     ) {
@@ -671,7 +671,7 @@ struct CurioSettingsContent: View {
                     Divider().padding(.leading, 54)
                     settingsRow(
                         icon: "externaldrive.fill",
-                        hex: "#FF9500",
+                        hex: CurioSemanticAccentHex.settingsClassicBlue,
                         title: "Storage",
                         value: dbBytes > 0 ? ByteCountFormatter.string(fromByteCount: dbBytes, countStyle: .file) : nil
                     ) {
@@ -681,7 +681,7 @@ struct CurioSettingsContent: View {
                     Divider().padding(.leading, 54)
                     settingsRow(
                         icon: "crown.fill",
-                        hex: "#5856D6",
+                        hex: CurioSemanticAccentHex.settingsClassicBlue,
                         title: "Curio Pro",
                         value: store.proStore.isProUnlocked ? "Lifetime Active" : "Free Tier"
                     ) {
@@ -700,7 +700,7 @@ struct CurioSettingsContent: View {
                     VStack(spacing: 0) {
                         settingsRow(
                             icon: "sparkles",
-                            hex: "#636366",
+                            hex: CurioSemanticAccentHex.settingsClassicBlue,
                             title: "Open Getting Started"
                         ) {
                             launchGettingStartedFromSettings()
@@ -708,7 +708,7 @@ struct CurioSettingsContent: View {
                         Divider().padding(.leading, 54)
                         settingsRow(
                             icon: "book.fill",
-                            hex: "#636366",
+                            hex: CurioSemanticAccentHex.settingsClassicBlue,
                             title: "Quick Guide"
                         ) {
                             selectedGuideTopic = nil
@@ -718,7 +718,7 @@ struct CurioSettingsContent: View {
                         Divider().padding(.leading, 54)
                         settingsRow(
                             icon: "questionmark.circle.fill",
-                            hex: "#636366",
+                            hex: CurioSemanticAccentHex.settingsClassicBlue,
                             title: "Help & Tips"
                         ) {
                             isNavigatingForward = true
@@ -727,7 +727,7 @@ struct CurioSettingsContent: View {
                         Divider().padding(.leading, 54)
                         settingsRow(
                             icon: "book.closed.fill",
-                            hex: "#636366",
+                            hex: CurioSemanticAccentHex.settingsClassicBlue,
                             title: "Learn",
                             trailingSymbol: "arrow.up.right"
                         ) {
@@ -736,7 +736,7 @@ struct CurioSettingsContent: View {
                         Divider().padding(.leading, 54)
                         settingsRow(
                             icon: "doc.text.fill",
-                            hex: "#636366",
+                            hex: CurioSemanticAccentHex.settingsClassicBlue,
                             title: "Documentation",
                             trailingSymbol: "arrow.up.right"
                         ) {
@@ -745,7 +745,7 @@ struct CurioSettingsContent: View {
                         Divider().padding(.leading, 54)
                         settingsRow(
                             icon: "envelope.fill",
-                            hex: "#636366",
+                            hex: CurioSemanticAccentHex.settingsClassicBlue,
                             title: "Contact",
                             trailingSymbol: "arrow.up.right"
                         ) {
@@ -777,19 +777,19 @@ struct CurioSettingsContent: View {
     ) -> some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                CurioSettingsBadgeIcon(systemName: icon, colorHex: "#007AFF")
+                CurioSettingsBadgeIcon(systemName: icon, colorHex: hex)
                 Text(title)
-                    .font(.system(size: 13.5, weight: .regular))
+                    .font(CurioTypography.rowTitle)
                     .foregroundStyle(.primary)
                 Spacer()
                 if let value, !value.isEmpty {
                     Text(value)
-                        .font(.system(size: 12.5))
+                        .font(CurioTypography.secondaryMeta)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
                 Image(systemName: trailingSymbol)
-                    .font(.system(size: trailingSymbol == "play.fill" ? 10.5 : 12, weight: .semibold))
+                    .font(trailingSymbol == "play.fill" ? CurioTypography.badge : CurioTypography.sectionHeader)
                     .foregroundStyle(.tertiary)
             }
             .padding(.horizontal, 14)
@@ -801,7 +801,7 @@ struct CurioSettingsContent: View {
 
     func settingsFooterCaption(_ text: String, monospaced: Bool = false) -> some View {
         Text(text)
-            .font(.system(size: 11.5, design: monospaced ? .monospaced : .default))
+            .font(monospaced ? CurioTypography.codeCaption : CurioTypography.captionMeta)
             .foregroundStyle(.secondary)
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
@@ -1095,7 +1095,7 @@ struct CurioSettingsContent: View {
             HStack(spacing: 5) {
                 Button(action: action) {
                     Text(title)
-                        .font(.system(size: 13.5, weight: .regular))
+                        .font(CurioTypography.rowTitle)
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                 }
@@ -1115,12 +1115,12 @@ struct CurioSettingsContent: View {
                     Spacer(minLength: 8)
                     if let trailingValue, !trailingValue.isEmpty {
                         Text(trailingValue)
-                            .font(.system(size: 13))
+                            .font(CurioTypography.rowTitle)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
                     Image(systemName: "chevron.forward")
-                        .font(.system(size: 11.5, weight: .semibold))
+                        .font(CurioTypography.badge)
                         .foregroundStyle(.tertiary)
                 }
                 .frame(maxWidth: .infinity, minHeight: CurioFormMetrics.rowMinHeight)
@@ -1152,15 +1152,15 @@ struct CurioSettingsContent: View {
                             }
                             HStack(spacing: 10) {
                                 Image(systemName: cat.symbolName)
-                                    .font(.system(size: 13.5, weight: .medium))
+                                    .font(CurioTypography.rowTitleSelected)
                                     .foregroundStyle(Color.accentColor)
                                     .frame(width: 20)
                                 Text(cat.displayName)
-                                    .font(.system(size: 13.5))
+                                    .font(CurioTypography.rowTitle)
                                     .foregroundStyle(.primary)
                                 Spacer()
                                 Text((counts[cat] ?? 0).formatted())
-                                    .font(.system(size: 13, design: .rounded))
+                                    .font(CurioTypography.rowTitle)
                                     .foregroundStyle(.secondary)
                                     .monospacedDigit()
                             }
@@ -1187,7 +1187,7 @@ struct CurioSettingsContent: View {
         HStack(spacing: 10) {
             HStack(spacing: 4) {
                 Text(providerLabel)
-                    .font(.system(size: 13.5, weight: .regular))
+                    .font(CurioTypography.rowTitle)
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                 if let helpMessage {
@@ -1207,7 +1207,7 @@ struct CurioSettingsContent: View {
                 prompt: Text(placeholder).foregroundStyle(.secondary.opacity(0.55))
             )
             .textFieldStyle(.plain)
-            .font(.system(size: 13.5))
+            .font(CurioTypography.rowTitle)
         }
         .frame(maxWidth: .infinity, minHeight: CurioFormMetrics.rowMinHeight)
         .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
@@ -1224,7 +1224,7 @@ struct CurioSettingsContent: View {
         HStack(spacing: 10) {
             HStack(spacing: 4) {
                 Text(providerLabel)
-                    .font(.system(size: 13.5, weight: .regular))
+                    .font(CurioTypography.rowTitle)
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                 if let helpMessage {
@@ -1244,7 +1244,7 @@ struct CurioSettingsContent: View {
                 prompt: Text(placeholder).foregroundStyle(.secondary.opacity(0.55))
             )
             .textFieldStyle(.plain)
-            .font(.system(size: 13.5))
+            .font(CurioTypography.rowTitle)
         }
         .frame(maxWidth: .infinity, minHeight: CurioFormMetrics.rowMinHeight)
         .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
@@ -1552,7 +1552,7 @@ struct CurioSettingsContent: View {
                                 }
                             ),
                             iconName: col.iconName,
-                            iconColor: Color(hex: col.accentHex)
+                            iconColor: Color.curioSystemIconColor(hex: col.accentHex, colorScheme: colorScheme)
                         )
                         if idx < store.collections.count - 1 {
                             CurioFormDivider(leadingInset: 46)
@@ -1771,9 +1771,9 @@ struct CurioSettingsContent: View {
         return VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 3) {
                 Text("Back Up Workspace")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(CurioTypography.sheetTitle)
                 Text("Save a portable copy of all collections, schemas, and records.")
-                    .font(.system(size: 12.5))
+                    .font(CurioTypography.secondaryMeta)
                     .foregroundStyle(.secondary)
             }
 
@@ -1804,7 +1804,7 @@ struct CurioSettingsContent: View {
                                 .foregroundStyle(.secondary.opacity(0.6))
                         )
                         .textFieldStyle(.plain)
-                        .font(.system(size: 13))
+                        .font(CurioTypography.rowTitle)
                         .accessibilityLabel("Backup Passphrase or Decryption Key")
 
                         if !store.vaultKeyManager.isRAMOnlyPassphraseMode {
@@ -1863,10 +1863,10 @@ struct CurioSettingsContent: View {
         return VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 3) {
                 Text("Export Collection")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(CurioTypography.sheetTitle)
                 if let col = activeCol {
                     Text(col.name)
-                        .font(.system(size: 12.5))
+                        .font(CurioTypography.secondaryMeta)
                         .foregroundStyle(.secondary)
                 }
             }
@@ -2058,7 +2058,7 @@ struct MacCatalogPacksManagerSection: View {
                     trailingInset: CurioFormMetrics.rowTrailingPadding
                 ) {
                     Text("\(totalItems.formatted())")
-                        .font(.system(size: 13.5, weight: .medium, design: .rounded))
+                        .font(CurioTypography.rowTitleSelected)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
                 }
@@ -2069,15 +2069,15 @@ struct MacCatalogPacksManagerSection: View {
                     Button(action: onOpenCategories) {
                         HStack(spacing: 8) {
                             Text("Categories")
-                                .font(.system(size: 13.5, weight: .regular))
+                                .font(CurioTypography.rowTitle)
                                 .foregroundStyle(.primary)
                             Spacer()
                             Text("\(activeCategoryCount)")
-                                .font(.system(size: 13))
+                                .font(CurioTypography.rowTitle)
                                 .foregroundStyle(.secondary)
                                 .monospacedDigit()
                             Image(systemName: "chevron.forward")
-                                .font(.system(size: 11.5, weight: .semibold))
+                                .font(CurioTypography.badge)
                                 .foregroundStyle(.tertiary)
                         }
                         .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
@@ -2119,19 +2119,19 @@ struct MacCatalogPacksManagerSection: View {
                         } label: {
                             HStack(alignment: .center, spacing: 10) {
                                 Text(pack.cleanDisplayName)
-                                    .font(.system(size: 13.5, weight: .regular))
+                                    .font(CurioTypography.rowTitle)
                                     .foregroundStyle(.primary)
                                     .lineLimit(1)
 
                                 Spacer(minLength: 8)
 
                                 Text("\(pack.itemCount.formatted()) items")
-                                    .font(.system(size: 12.5))
+                                    .font(CurioTypography.secondaryMeta)
                                     .foregroundStyle(.secondary)
                                     .monospacedDigit()
 
                                 Image(systemName: "chevron.forward")
-                                    .font(.system(size: 11.5, weight: .semibold))
+                                    .font(CurioTypography.badge)
                                     .foregroundStyle(.tertiary)
                             }
                             .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
@@ -2162,7 +2162,7 @@ struct MacCatalogPacksManagerSection: View {
                             .foregroundStyle(.secondary.opacity(0.55))
                     )
                     .textFieldStyle(.plain)
-                    .font(.system(size: 12.5))
+                    .font(CurioTypography.secondaryMeta)
                     .onSubmit { fetchRemoteManifest() }
 
                     if isFetchingManifest {
@@ -2187,7 +2187,7 @@ struct MacCatalogPacksManagerSection: View {
 
                         HStack(alignment: .center, spacing: 8) {
                             Text(descriptor.cleanDisplayName)
-                                .font(.system(size: 13, weight: .medium))
+                                .font(CurioTypography.rowTitleSelected)
                                 .lineLimit(1)
 
                             CurioInfoTooltipButton(
@@ -2206,7 +2206,7 @@ struct MacCatalogPacksManagerSection: View {
                             Spacer(minLength: 8)
 
                             Text("\(descriptor.itemCount.formatted()) items")
-                                .font(.system(size: 12))
+                                .font(CurioTypography.secondaryMeta)
                                 .foregroundStyle(.secondary)
                                 .monospacedDigit()
 
@@ -2214,7 +2214,7 @@ struct MacCatalogPacksManagerSection: View {
                                 ProgressView().controlSize(.small)
                             } else if isUpToDate {
                                 Image(systemName: "checkmark.circle.fill")
-                                    .font(.system(size: 13, weight: .semibold))
+                                    .font(CurioTypography.rowTitleSemibold)
                                     .foregroundStyle(.green)
                                     .help("Installed and up to date")
                             } else {
@@ -2327,7 +2327,7 @@ struct MacCatalogPackDetailSubpage: View {
                         trailingInset: CurioFormMetrics.rowTrailingPadding
                     ) {
                         Text(pack.friendlyTypeLabel)
-                            .font(.system(size: 13))
+                            .font(CurioTypography.rowTitle)
                             .foregroundStyle(.secondary)
                     }
 
@@ -2335,7 +2335,7 @@ struct MacCatalogPackDetailSubpage: View {
 
                     CurioFormControlRow("Items", trailingInset: CurioFormMetrics.rowTrailingPadding) {
                         Text(pack.itemCount.formatted())
-                            .font(.system(size: 13.5, weight: .medium, design: .rounded))
+                            .font(CurioTypography.rowTitleSelected)
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
                     }
@@ -2344,7 +2344,7 @@ struct MacCatalogPackDetailSubpage: View {
 
                     CurioFormControlRow("Added", trailingInset: CurioFormMetrics.rowTrailingPadding) {
                         Text(pack.importedAt.formatted(date: .abbreviated, time: .omitted))
-                            .font(.system(size: 13))
+                            .font(CurioTypography.rowTitle)
                             .foregroundStyle(.secondary)
                     }
 
@@ -2360,7 +2360,7 @@ struct MacCatalogPackDetailSubpage: View {
                         ) {
                             HStack(spacing: 8) {
                                 Label("Verified", systemImage: "checkmark.seal.fill")
-                                    .font(.system(size: 12.5, weight: .medium))
+                                    .font(CurioTypography.secondaryMetaMedium)
                                     .foregroundStyle(.green)
 
                                 Button("Copy Hash") {
@@ -2383,7 +2383,7 @@ struct MacCatalogPackDetailSubpage: View {
                         trailingInset: CurioFormMetrics.rowTrailingPadding
                     ) {
                         Text(pack.packID)
-                            .font(.system(size: 11.5, design: .monospaced))
+                            .font(CurioTypography.codeCaption)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                             .truncationMode(.middle)

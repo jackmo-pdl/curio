@@ -1,4 +1,4 @@
-import AppKit
+import CoreGraphics
 import Foundation
 import ImageIO
 import SQLite3
@@ -8,6 +8,42 @@ import UniformTypeIdentifiers
 
 @Suite("CurioCore Database, Relational Graph, Formulas & Security Suite")
 struct CurioCoreTests {
+
+    private static func makeSolidCGImage(
+        width: Int,
+        height: Int,
+        r: CGFloat = 0.18,
+        g: CGFloat = 0.62,
+        b: CGFloat = 0.78
+    ) throws -> CGImage {
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue
+        let ctx = try #require(
+            CGContext(
+                data: nil,
+                width: width,
+                height: height,
+                bitsPerComponent: 8,
+                bytesPerRow: width * 4,
+                space: colorSpace,
+                bitmapInfo: bitmapInfo
+            )
+        )
+        ctx.setFillColor(red: r, green: g, blue: b, alpha: 1.0)
+        ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        return try #require(ctx.makeImage())
+    }
+
+    private static func makeSolidPNGData(width: Int, height: Int) throws -> Data {
+        let cgImage = try makeSolidCGImage(width: width, height: height)
+        let out = NSMutableData()
+        let dest = try #require(
+            CGImageDestinationCreateWithData(out, UTType.png.identifier as CFString, 1, nil)
+        )
+        CGImageDestinationAddImage(dest, cgImage, nil)
+        #expect(CGImageDestinationFinalize(dest))
+        return out as Data
+    }
 
     @Test("Showcase workspace persists cross-doc links, inverse backlinks, rollups, formulas & FTS5")
     func showcaseGraphAndFormulas() throws {
@@ -202,14 +238,10 @@ struct CurioCoreTests {
         let vault = try MediaVault(rootDirectory: tempDir)
 
         // Generate a tiny valid 32x32 PNG in memory
-        let image = NSImage(size: NSSize(width: 32, height: 32), flipped: false) { rect in
-            NSColor.systemOrange.setFill()
-            rect.fill()
-            return true
-        }
-        let tiff = try #require(image.tiffRepresentation)
-        let rep = try #require(NSBitmapImageRep(data: tiff))
-        let pngData = try #require(rep.representation(using: .png, properties: [:]))
+        let pngData = try Self.makeSolidPNGData(width: 32, height: 32)
+        #expect(!pngData.isEmpty)
+        #expect(pngData.count > 8)
+        #expect(Array(pngData.prefix(4)) == [0x89, 0x50, 0x4E, 0x47])
 
         let ref1 = try vault.ingestImageData(pngData, originalFilename: "cover1.png")
         let ref2 = try vault.ingestImageData(pngData, originalFilename: "duplicate.png")
@@ -468,12 +500,8 @@ struct CurioCoreTests {
         let vault = try MediaVault(rootDirectory: tempDir)
 
         // Build a synthetic JPEG carrying sensitive GPS coordinates & camera TIFF strings
-        let image = NSImage(size: NSSize(width: 48, height: 48), flipped: false) { rect in
-            NSColor.systemTeal.setFill()
-            rect.fill()
-            return true
-        }
-        let cgImage = try #require(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        let cgImage = try Self.makeSolidCGImage(width: 48, height: 48)
+        #expect(cgImage.width == 48 && cgImage.height == 48)
         let jpegWithEXIF = NSMutableData()
         let dest = try #require(CGImageDestinationCreateWithData(jpegWithEXIF, UTType.jpeg.identifier as CFString, 1, nil))
         let dirtyProps: [CFString: Any] = [
@@ -1661,7 +1689,8 @@ struct CurioCoreTests {
 
     @Test("Group Field Type supports Fixed & Dynamic modes, SQLite persistence, FTS5, AES-256-GCM locked vaults, secret scrubbing & Group Formulas")
     func groupFieldPersistenceEncryptionFTSAndFormulas() throws {
-        #expect(FieldKind.allFieldsCatalogOrder.count == 26)
+        #expect(FieldKind.allFieldsCatalogOrder.count == 27)
+        #expect(FieldKind.allFieldsCatalogOrder.contains(.attachment))
         #expect(FieldKind.allFieldsCatalogOrder.contains(.codeBlock))
         #expect(FieldKind.allFieldsCatalogOrder.contains(.barcode))
         #expect(FieldKind.allFieldsCatalogOrder.contains(.address))
@@ -3281,14 +3310,7 @@ struct CurioCoreTests {
         testPolicy.isOfflineModeEnabled = true
 
         // Generate a valid 24x24 PNG in memory
-        let sampleImage = NSImage(size: NSSize(width: 24, height: 24), flipped: false) { rect in
-            NSColor.systemTeal.setFill()
-            rect.fill()
-            return true
-        }
-        let tiff = try #require(sampleImage.tiffRepresentation)
-        let rep = try #require(NSBitmapImageRep(data: tiff))
-        let pngBytes = try #require(rep.representation(using: .png, properties: [:]))
+        let pngBytes = try Self.makeSolidPNGData(width: 24, height: 24)
         let inlineDataURI = "data:image/png;base64,\(pngBytes.base64EncodedString())"
 
         // 1. Verify SSRF & unsafe scheme rejection on image URL normalization + Cloudinary comma preservation
@@ -3551,6 +3573,76 @@ struct CurioCoreTests {
         #expect(importedZIP.kind == .text)
         #expect(imported.documents.first?.values[importedUPC.id] == .text("088825694214"))
         #expect(imported.documents.first?.values[importedZIP.id] == .text("02138"))
+    }
+
+    @Test("CurioWidgetSnapshot home & search deep links route through CurioVaultSessionURLRouter and outline icon normalization maps legacy fill symbols")
+    @MainActor
+    func widgetDeepLinksWorkspaceHomeRoutingAndIconNormalization() throws {
+        final class MockHomeHostDelegate: CurioPlatformHostDelegate {
+            var openedHomeCount = 0
+            var focusedSearchCollectionID: UUID?
+            var focusedSearchQuery: String?
+            var focusedSearchCount = 0
+            var openedScannerCollectionID: UUID?
+            var openedScannerCount = 0
+
+            func vaultSessionRequestAuthenticateBiometrics(reason: String) async -> Bool { true }
+            func vaultSessionScheduleAutomaticSync() {}
+            func vaultSessionOpenWorkspaceHome() { openedHomeCount += 1 }
+            func vaultSessionFocusGlobalSearch(collectionID: UUID?, query: String?) {
+                focusedSearchCount += 1
+                focusedSearchCollectionID = collectionID
+                focusedSearchQuery = query
+            }
+            func vaultSessionPresentBarcodeScanner(collectionID: UUID?) {
+                openedScannerCount += 1
+                openedScannerCollectionID = collectionID
+            }
+        }
+
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-widget-home-route-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let prevExternal = CurioPrivacyPolicy.shared.allowExternalURLScheme
+        defer { CurioPrivacyPolicy.shared.allowExternalURLScheme = prevExternal }
+        CurioPrivacyPolicy.shared.allowExternalURLScheme = true
+
+        let host = MockHomeHostDelegate()
+        let store = try CurioVaultSessionStore(
+            storageRootURL: tempDir,
+            secretStore: InMemorySecretStore(),
+            hostDelegate: host
+        )
+        defer { store.close() }
+
+        let col = try store.createBlankCollection(name: "Design Archive", scheduleSync: false)
+        let snap = store.buildWidgetSnapshot()
+
+        let homeURL = snap.homeDeepLinkURL()
+        #expect(homeURL.absoluteString == "curio://home")
+        #expect(store.routeIncomingCurioURL(homeURL) == .openedWorkspaceHome)
+        #expect(host.openedHomeCount == 1)
+
+        let aliasHomeURL = try #require(URL(string: "curio://workspace-home"))
+        #expect(store.routeIncomingCurioURL(aliasHomeURL) == .openedWorkspaceHome)
+        #expect(host.openedHomeCount == 2)
+
+        let searchURL = snap.searchDeepLinkURL(collectionID: col.id, query: " Dieter Rams ")
+        #expect(store.routeIncomingCurioURL(searchURL) == .focusedSearch(collectionID: col.id))
+        #expect(host.focusedSearchCount == 1)
+        #expect(host.focusedSearchCollectionID == col.id)
+        #expect(host.focusedSearchQuery == "Dieter Rams")
+
+        let scanURL = snap.barcodeScanDeepLinkURL(collectionID: col.id)
+        #expect(store.routeIncomingCurioURL(scanURL) == .presentedBarcodeScanner(collectionID: col.id))
+        #expect(host.openedScannerCount == 1)
+        #expect(host.openedScannerCollectionID == col.id)
+
+        #expect(CurioCollectionIcons.outlineName(for: "book.closed.fill") == "book.closed")
+        #expect(CurioCollectionIcons.outlineName(for: "opticaldisc.fill") == "opticaldisc")
+        #expect(CurioCollectionIcons.outlineName(for: "folder.fill") == "folder")
+        #expect(CurioCollectionIcons.outlineName(for: "pin.fill") == "pin")
     }
 }
 

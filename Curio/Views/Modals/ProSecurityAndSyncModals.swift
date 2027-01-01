@@ -89,7 +89,7 @@ public struct CurioProPaywallSheet: View {
 
             if proStore.isProUnlocked {
                 Text("Lifetime Active")
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .font(CurioTypography.badge)
                     .foregroundStyle(Color(hex: "#34C759"))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
@@ -116,13 +116,13 @@ public struct CurioProPaywallSheet: View {
                     .shadow(color: Color(hex: "#007AFF").opacity(0.24), radius: 10, x: 0, y: 4)
 
                 Image(systemName: "crown.fill")
-                    .font(.system(size: 23, weight: .semibold))
+                    .font(CurioTypography.text(size: 23, weight: .semibold))
                     .foregroundStyle(.white)
             }
             .padding(.top, 2)
 
             Text("Curio Pro")
-                .font(.system(size: 22, weight: .bold))
+                .font(CurioTypography.brandDisplay)
                 .tracking(-0.3)
 
             Text(
@@ -130,7 +130,7 @@ public struct CurioProPaywallSheet: View {
                     ? "Unlimited documents are unlocked across every collection."
                     : "Up to \(CurioProStore.freeDocumentCapPerCollection) documents per collection are free. Unlock unlimited documents with one lifetime purchase."
             )
-            .font(.system(size: 13))
+            .font(CurioTypography.rowTitle)
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)
             .lineSpacing(2)
@@ -148,11 +148,11 @@ public struct CurioProPaywallSheet: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text(collectionName)
-                        .font(.system(size: 13, weight: .medium))
+                        .font(CurioTypography.rowTitleSelected)
                         .lineLimit(1)
                     Spacer()
                     Text("\(count) of \(cap) free documents")
-                        .font(.system(size: 12, weight: .medium))
+                        .font(CurioTypography.secondaryMetaMedium)
                         .foregroundStyle(atCap ? Color(hex: "#FF9500") : .secondary)
                         .monospacedDigit()
                 }
@@ -184,7 +184,7 @@ public struct CurioProPaywallSheet: View {
                 proFeatureRow(
                     icon: "function",
                     colorHex: "#5856D6",
-                    text: "All 23 field types, live formulas, cross-links & Charts"
+                    text: "All 27 field types, live formulas, cross-links & Charts"
                 )
                 proFeatureRow(
                     icon: "lock.shield.fill",
@@ -204,11 +204,11 @@ public struct CurioProPaywallSheet: View {
     private func proFeatureRow(icon: String, colorHex: String, text: String) -> some View {
         HStack(spacing: 10) {
             Image(systemName: icon)
-                .font(.system(size: 12.5, weight: .semibold))
+                .font(CurioTypography.sectionHeader)
                 .foregroundStyle(Color(hex: colorHex))
                 .frame(width: 20)
             Text(text)
-                .font(.system(size: 13))
+                .font(CurioTypography.rowTitle)
                 .foregroundStyle(.primary)
             Spacer(minLength: 0)
         }
@@ -219,11 +219,11 @@ public struct CurioProPaywallSheet: View {
             VStack(spacing: 0) {
                 HStack {
                     Label("Curio Pro - Lifetime", systemImage: "checkmark.seal.fill")
-                        .font(.system(size: 13.5, weight: .semibold))
+                        .font(CurioTypography.rowTitleSemibold)
                         .foregroundStyle(Color(hex: "#34C759"))
                     Spacer()
                     Text("Unlocked")
-                        .font(.system(size: 12.5, weight: .medium))
+                        .font(CurioTypography.secondaryMetaMedium)
                         .foregroundStyle(.secondary)
                 }
                 .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
@@ -233,11 +233,11 @@ public struct CurioProPaywallSheet: View {
                     CurioFormDivider()
                     HStack {
                         Text("Entitlement")
-                            .font(.system(size: 13))
+                            .font(CurioTypography.rowTitle)
                             .foregroundStyle(.secondary)
                         Spacer()
                         Text(summary)
-                            .font(.system(size: 12.5, weight: .medium))
+                            .font(CurioTypography.secondaryMetaMedium)
                             .foregroundStyle(.primary)
                             .lineLimit(1)
                     }
@@ -274,10 +274,10 @@ public struct CurioProPaywallSheet: View {
     private func feedbackBanner(message: String, isError: Bool) -> some View {
         HStack(spacing: 8) {
             Image(systemName: isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-                .font(.system(size: 13))
+                .font(CurioTypography.rowTitle)
                 .foregroundStyle(isError ? Color(hex: "#FF9500") : Color(hex: "#34C759"))
             Text(message)
-                .font(.system(size: 12.5))
+                .font(CurioTypography.secondaryMeta)
                 .foregroundStyle(.primary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
@@ -295,7 +295,7 @@ public struct CurioProPaywallSheet: View {
             Link("Privacy Policy", destination: URL(string: "https://curiodb.app/privacy.html")!)
             Link("Terms of Use", destination: URL(string: "https://curiodb.app/terms.html")!)
         }
-        .font(.system(size: 11.5))
+        .font(CurioTypography.captionMeta)
         .foregroundStyle(.secondary)
         .padding(.top, 2)
     }
@@ -321,20 +321,20 @@ public struct OfflineAutoFillConsentSheet: View {
                 CurioSettingsBadgeIcon(systemName: "wifi.slash", colorHex: "#007AFF")
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Allow Online Catalog Auto-Fill?")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(CurioTypography.sheetTitle)
                     Text("Offline Mode is enabled by default")
-                        .font(.system(size: 12.5))
+                        .font(CurioTypography.secondaryMeta)
                         .foregroundStyle(.secondary)
                 }
             }
 
             Text("Curio makes zero outbound network or DNS connections unless you allow Online Auto-Fill. When allowed, only your search query is sent over HTTPS to public catalog providers (OpenLibrary, iTunes, MusicBrainz, Wikipedia, or your configured keys) — never your collection records.")
-                .font(.system(size: 12.5))
+                .font(CurioTypography.secondaryMeta)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             Text("You can turn Offline Mode back on or toggle individual catalog providers anytime in Settings → Privacy & Security.")
-                .font(.system(size: 11.5))
+                .font(CurioTypography.captionMeta)
                 .foregroundStyle(.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -374,12 +374,11 @@ public struct VaultPassphraseUnlockSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 12) {
                 CurioSettingsBadgeIcon(systemName: "lock.shield.fill", colorHex: "#007AFF")
-                    .curioLockSymbolEffects(failedAttemptCount: failedAttemptCount)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Unlock Protected Collection")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(CurioTypography.sheetTitle)
                     Text("Enter your Passphrase or 28-character Decryption Key")
-                        .font(.system(size: 12.5))
+                        .font(CurioTypography.secondaryMeta)
                         .foregroundStyle(.secondary)
                 }
             }
@@ -392,7 +391,7 @@ public struct VaultPassphraseUnlockSheet: View {
                         .foregroundStyle(.secondary.opacity(0.6))
                 )
                 .textFieldStyle(.plain)
-                .font(.system(size: 13.5))
+                .font(CurioTypography.rowTitle)
                 .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
                 .frame(minHeight: CurioFormMetrics.rowMinHeight)
                 .onSubmit {
@@ -402,12 +401,12 @@ public struct VaultPassphraseUnlockSheet: View {
 
             if let errorMessage {
                 Text(errorMessage)
-                    .font(.system(size: 12))
+                    .font(CurioTypography.secondaryMeta)
                     .foregroundStyle(Color(hex: "#FF3B30"))
                     .padding(.horizontal, 4)
             } else {
                 Text("In RAM-Only Passphrase Mode, your unwrapped key lives exclusively in active memory until locked.")
-                    .font(.system(size: 11.5))
+                    .font(CurioTypography.captionMeta)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 4)
@@ -466,9 +465,9 @@ public struct EncryptedBackupRestoreSheet: View {
                 CurioSettingsBadgeIcon(systemName: "lock.doc.fill", colorHex: "#34C759")
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Decrypt Backup Archive")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(CurioTypography.sheetTitle)
                     Text("Enter the passphrase or Decryption Key used to create this .curioarchive")
-                        .font(.system(size: 12.5))
+                        .font(CurioTypography.secondaryMeta)
                         .foregroundStyle(.secondary)
                 }
             }
@@ -482,7 +481,7 @@ public struct EncryptedBackupRestoreSheet: View {
                             .foregroundStyle(.secondary.opacity(0.6))
                     )
                     .textFieldStyle(.plain)
-                    .font(.system(size: 13.5))
+                    .font(CurioTypography.rowTitle)
                     .onSubmit {
                         attemptRestore()
                     }
@@ -506,7 +505,7 @@ public struct EncryptedBackupRestoreSheet: View {
 
             if let errorMessage {
                 Text(errorMessage)
-                    .font(.system(size: 12))
+                    .font(CurioTypography.secondaryMeta)
                     .foregroundStyle(Color(hex: "#FF3B30"))
                     .padding(.horizontal, 4)
             }
@@ -578,7 +577,7 @@ struct VaultDecryptionKeySheet: View {
                         if let key = revealedRecoveryKey {
                             VStack(alignment: .leading, spacing: 10) {
                                 Text(key)
-                                    .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                                    .font(CurioTypography.codeValue)
                                     .foregroundStyle(.primary)
                                     .textSelection(.enabled)
                                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -589,7 +588,7 @@ struct VaultDecryptionKeySheet: View {
                                         revealedRecoveryKey = nil
                                     } label: {
                                         Image(systemName: "eye.slash")
-                                            .font(.system(size: 12.5, weight: .semibold))
+                                            .font(CurioTypography.sectionHeader)
                                     }
                                     .curioPillButton()
                                     .help("Hide")
@@ -610,7 +609,7 @@ struct VaultDecryptionKeySheet: View {
                         } else if isRAMOnly {
                             CurioFormControlRow("Keychain Storage", trailingInset: CurioFormMetrics.rowTrailingPadding) {
                                 Text("Removed (RAM-Only Mode)")
-                                    .font(.system(size: 12.5))
+                                    .font(CurioTypography.secondaryMeta)
                                     .foregroundStyle(.secondary)
                             }
                         } else {
@@ -628,7 +627,7 @@ struct VaultDecryptionKeySheet: View {
                                     }
                                 } label: {
                                     Image(systemName: "eye")
-                                        .font(.system(size: 12.5, weight: .semibold))
+                                        .font(CurioTypography.sectionHeader)
                                 }
                                 .curioPillButton()
                                 .help("Reveal")
@@ -642,7 +641,7 @@ struct VaultDecryptionKeySheet: View {
                     CurioFormCard {
                         CurioFormControlRow("Current Mode", trailingInset: CurioFormMetrics.rowTrailingPadding) {
                             Text(isRAMOnly ? "RAM-Only Passphrase" : "Touch ID & Local Keychain")
-                                .font(.system(size: 12.5, weight: .medium))
+                                .font(CurioTypography.secondaryMetaMedium)
                                 .foregroundStyle(.secondary)
                         }
 
@@ -657,7 +656,7 @@ struct VaultDecryptionKeySheet: View {
                                         .foregroundStyle(.secondary.opacity(0.6))
                                 )
                                 .textFieldStyle(.plain)
-                                .font(.system(size: 13))
+                                .font(CurioTypography.rowTitle)
 
                                 HStack {
                                     Spacer()
@@ -685,7 +684,7 @@ struct VaultDecryptionKeySheet: View {
                                         .foregroundStyle(.secondary.opacity(0.6))
                                 )
                                 .textFieldStyle(.plain)
-                                .font(.system(size: 13))
+                                .font(CurioTypography.rowTitle)
 
                                 Divider()
 
@@ -696,7 +695,7 @@ struct VaultDecryptionKeySheet: View {
                                         .foregroundStyle(.secondary.opacity(0.6))
                                 )
                                 .textFieldStyle(.plain)
-                                .font(.system(size: 13))
+                                .font(CurioTypography.rowTitle)
 
                                 HStack {
                                     Spacer()
@@ -726,7 +725,7 @@ struct VaultDecryptionKeySheet: View {
                                         .foregroundStyle(.secondary.opacity(0.6))
                                 )
                                 .textFieldStyle(.plain)
-                                .font(.system(size: 13))
+                                .font(CurioTypography.rowTitle)
 
                                 Button("Import") {
                                     Task {
@@ -746,7 +745,7 @@ struct VaultDecryptionKeySheet: View {
 
                     if let statusMessage {
                         Text(statusMessage)
-                            .font(.system(size: 12))
+                            .font(CurioTypography.secondaryMeta)
                             .foregroundStyle(isError ? Color(hex: "#FF3B30") : Color(hex: "#34C759"))
                             .padding(.horizontal, 6)
                     }
@@ -934,7 +933,7 @@ struct MacFirstTimeDecryptionKeySheet: View {
             }
 
             Text(decryptionKey)
-                .font(.system(size: 14, weight: .medium, design: .monospaced))
+                .font(CurioTypography.codeFieldValue)
                 .foregroundStyle(.primary)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -957,7 +956,6 @@ struct MacFirstTimeDecryptionKeySheet: View {
                         didCopyKey ? "Copied Decryption Key" : "Copy Decryption Key",
                         systemImage: didCopyKey ? "checkmark" : "doc.on.doc"
                     )
-                    .curioCopyCheckmarkTransition()
                     .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
@@ -1086,7 +1084,7 @@ struct OutboundNetworkActivitySheet: View {
                         if entries.isEmpty {
                             HStack {
                                 Text("Zero outbound connections recorded in this session.")
-                                    .font(.system(size: 12.5))
+                                    .font(CurioTypography.secondaryMeta)
                                     .foregroundStyle(.secondary)
                                 Spacer()
                             }
@@ -1100,14 +1098,14 @@ struct OutboundNetworkActivitySheet: View {
                                         .frame(width: 7, height: 7)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(entry.host)
-                                            .font(.system(size: 12.5, weight: .medium, design: .monospaced))
+                                            .font(CurioTypography.codeSecondary)
                                         Text(entry.outcome)
-                                            .font(.system(size: 11.5))
+                                            .font(CurioTypography.captionMeta)
                                             .foregroundStyle(.secondary)
                                     }
                                     Spacer()
                                     Text(entry.timestamp.formatted(date: .omitted, time: .standard))
-                                        .font(.system(size: 11, design: .monospaced))
+                                        .font(CurioTypography.codeCaption)
                                         .foregroundStyle(.tertiary)
                                 }
                                 .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
@@ -1256,8 +1254,16 @@ struct PrivacyAuditProofSheet: View {
 // MARK: - 12. Signal-Inspired QR Device Linking, Safety Numbers & Scrubbed Diagnostics Sheets
 
 public struct LinkedDevicesSyncSheet: View {
+    private enum MacSyncModeDestination: String, Identifiable {
+        case localWiFiAndHotspot
+        case encryptediCloudRelay
+
+        var id: String { rawValue }
+    }
+
     @Bindable var store: WorkspaceStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var activeSession: QRPairingSessionDescriptor?
     @State private var offlineOfferToken: String?
@@ -1265,9 +1271,11 @@ public struct LinkedDevicesSyncSheet: View {
     @State private var isSyncingNow: Bool = false
     @State private var isPairingPeer: Bool = false
     @State private var selectedPeer: TrustedPeerDevice?
+    @State private var selectedSyncMode: MacSyncModeDestination?
     @State private var unlinkPrompt: CurioConfirmationAlertPrompt?
     @State private var statusBanner: String?
     @State private var showiCloudOfflineConsentAlert: Bool = false
+    @State private var showAdvancedSyncOptions: Bool = false
     @State private var showSyncDiagnostics: Bool = false
 
     public init(store: WorkspaceStore) {
@@ -1284,6 +1292,8 @@ public struct LinkedDevicesSyncSheet: View {
         return Group {
             if let peer = selectedPeer {
                 peerDeviceDetailPage(for: peer)
+            } else if let mode = selectedSyncMode {
+                syncModeDetailPage(for: mode, syncSettings: syncSettings)
             } else {
                 mainSyncPage(syncSettings: syncSettings, peers: peers, localDeviceName: localDesc.deviceName)
             }
@@ -1332,8 +1342,10 @@ public struct LinkedDevicesSyncSheet: View {
                     try? store.reloadFromDatabase()
                     activeSession = nil
                     offlineOfferToken = nil
+                    store.lastSyncErrorMessage = nil
                     statusBanner = "Linked device over Encrypted iCloud Relay."
                     store.syncStatusRevision &+= 1
+                    CurioTipKitCoordinator.markSyncServiceUsed()
                     break
                 }
             }
@@ -1347,8 +1359,32 @@ public struct LinkedDevicesSyncSheet: View {
     ) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CurioFormMetrics.cardSpacing) {
-                // 1. Optical QR Pairing Card
-                CurioSectionHeader("Link a Device")
+                // 0. Live Sync Status Summary Card
+                let visualState = store.homeSyncVisualState
+                CurioFormCard {
+                    HStack(spacing: 11) {
+                        Image(systemName: visualState.symbolName)
+                            .font(CurioTypography.sheetTitle)
+                            .foregroundStyle(visualState.iconColor(for: colorScheme))
+                            .frame(width: 24, height: 24)
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(store.homeSyncStatusSummaryTitle)
+                                .font(CurioTypography.rowTitleSemibold)
+                                .foregroundStyle(.primary)
+                            Text(store.homeSyncStatusDetailText)
+                                .font(CurioTypography.captionMeta)
+                                .foregroundStyle(visualState == .error ? visualState.iconColor(for: colorScheme) : .secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
+                    .padding(.vertical, 10)
+                }
+
+                // 1. Optical QR Pairing Card (for Local Wi-Fi / Hotspot or Separate Apple IDs)
+                CurioSectionHeader("Link via QR (Local Wi-Fi or Separate Apple ID)")
 
                 CurioFormCard {
                     if let session = activeSession {
@@ -1357,9 +1393,9 @@ public struct LinkedDevicesSyncSheet: View {
 
                             VStack(spacing: 3) {
                                 Text("Scan in Curio on iPhone or iPad")
-                                    .font(.system(size: 13, weight: .semibold))
+                                    .font(CurioTypography.rowTitleSemibold)
                                 Text("Expires \(session.expiresAt, style: .relative)")
-                                    .font(.system(size: 11.5))
+                                    .font(CurioTypography.captionMeta)
                                     .foregroundStyle(.secondary)
                                     .multilineTextAlignment(.center)
                             }
@@ -1404,7 +1440,7 @@ public struct LinkedDevicesSyncSheet: View {
                                 .foregroundStyle(.secondary.opacity(0.6))
                         )
                         .textFieldStyle(.plain)
-                        .font(.system(size: 12.5, design: .monospaced))
+                        .font(CurioTypography.codeSecondary)
 
                         Button(isPairingPeer ? "Linking…" : "Join") {
                             joinPeerByURI()
@@ -1418,7 +1454,7 @@ public struct LinkedDevicesSyncSheet: View {
 
                 if let banner = statusBanner ?? store.lastSyncSummary, !banner.isEmpty {
                     Text(banner)
-                        .font(.system(size: 11.5))
+                        .font(CurioTypography.captionMeta)
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 6)
                         .padding(.top, -4)
@@ -1430,14 +1466,14 @@ public struct LinkedDevicesSyncSheet: View {
                 CurioFormCard {
                     HStack(spacing: 10) {
                         Image(systemName: "laptopcomputer")
-                            .font(.system(size: 14, weight: .medium))
+                            .font(CurioTypography.fieldValueMedium)
                             .foregroundStyle(Color.accentColor)
                             .frame(width: 22)
                         Text(localDeviceName)
-                            .font(.system(size: 13, weight: .medium))
+                            .font(CurioTypography.rowTitleSelected)
                         Spacer()
                         Text("This Mac")
-                            .font(.system(size: 11.5, weight: .medium))
+                            .font(CurioTypography.captionMetaMedium)
                             .foregroundStyle(.secondary)
                     }
                     .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
@@ -1452,23 +1488,23 @@ public struct LinkedDevicesSyncSheet: View {
                         } label: {
                             HStack(spacing: 10) {
                                 Image(systemName: peer.platform.lowercased().contains("mac") ? "desktopcomputer" : (peer.platform.lowercased().contains("pad") ? "ipad" : "iphone"))
-                                    .font(.system(size: 14, weight: .medium))
+                                    .font(CurioTypography.fieldValueMedium)
                                     .foregroundStyle(.secondary)
                                     .frame(width: 22)
 
                                 VStack(alignment: .leading, spacing: 1.5) {
                                     Text(peer.deviceName)
-                                        .font(.system(size: 13, weight: .medium))
+                                        .font(CurioTypography.rowTitleSelected)
                                         .foregroundStyle(.primary)
                                     Text(peer.lastSyncedAt.map { "Last synced \($0.formatted(.relative(presentation: .named)))" } ?? "Linked")
-                                        .font(.system(size: 11))
+                                        .font(CurioTypography.captionMeta)
                                         .foregroundStyle(.secondary)
                                 }
 
                                 Spacer(minLength: 8)
 
                                 Image(systemName: "chevron.forward")
-                                    .font(.system(size: 11, weight: .semibold))
+                                    .font(CurioTypography.badge)
                                     .foregroundStyle(.tertiary)
                             }
                             .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
@@ -1479,95 +1515,33 @@ public struct LinkedDevicesSyncSheet: View {
                     }
                 }
 
-                // 3. Zero-Knowledge Encrypted Transports
-                CurioSectionHeader("Sync Transport & Options")
+                // 3. Two Primary Zero-Knowledge Encrypted Sync Modes (Included in Free & Pro)
+                CurioSectionHeader("Sync Modes")
 
                 CurioFormCard {
-                    CurioFormToggleRow(
-                        "Local Wi-Fi & Hotspot Peer Sync",
-                        isOn: Binding(
-                            get: { syncSettings.isLocalPeerSyncEnabled },
-                            set: { enabled in
-                                syncSettings.isLocalPeerSyncEnabled = enabled
-                                if enabled {
-                                    store.localPeerSync.startListening()
-                                    store.scheduleAutomaticSyncIfEnabled(delayNanoseconds: 250_000_000)
-                                } else {
-                                    store.localPeerSync.stopListening()
-                                }
-                                store.syncStatusRevision &+= 1
-                            }
-                        )
-                    )
-
-                    CurioFormDivider()
-
-                    CurioFormToggleRow(
-                        "Encrypted iCloud Relay",
-                        isOn: Binding(
-                            get: { syncSettings.isEncryptediCloudRelayEnabled },
-                            set: { enabled in
-                                handleEncryptediCloudRelayToggle(enabled)
-                            }
-                        )
-                    )
-
-                    if syncSettings.isEncryptediCloudRelayEnabled
-                        && !ZeroKnowledgeiCloudRelay.isCloudKitContainerEntitled
-                        && !ZeroKnowledgeiCloudRelay.isUbiquityContainerEntitled {
-                        CurioFormDivider()
-
-                        CurioFormControlRow("iCloud Relay Folder", trailingInset: CurioFormMetrics.rowTrailingPadding) {
-                            HStack(spacing: 6) {
-                                if let displayPath = syncSettings.iCloudRelayFolderDisplayPath, !displayPath.isEmpty {
-                                    Text((displayPath as NSString).lastPathComponent)
-                                        .font(.system(size: 12))
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
-                                }
-                                Button("Choose…") {
-                                    _ = chooseiCloudRelayFolder()
-                                }
-                                .curioPillButton()
-                            }
+                    syncModeChevronRow(
+                        title: "Local Wi-Fi & Hotspot",
+                        iconName: "wifi",
+                        iconColorHex: "#0088FF",
+                        isOn: syncSettings.isLocalPeerSyncEnabled
+                    ) {
+                        withAnimation(CurioMotion.fluidSpring) {
+                            selectedSyncMode = .localWiFiAndHotspot
                         }
                     }
 
-                    CurioFormDivider()
+                    CurioFormDivider(leadingInset: 46)
 
-                    CurioFormControlRow("Blind Mailbox Folder", trailingInset: CurioFormMetrics.rowTrailingPadding) {
-                        HStack(spacing: 6) {
-                            if let path = syncSettings.blindMailboxDirectoryPath, !path.isEmpty {
-                                Text((path as NSString).lastPathComponent)
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                                Button("Clear") {
-                                    syncSettings.blindMailboxDirectoryPath = nil
-                                    syncSettings.blindMailboxBookmarkData = nil
-                                    store.syncStatusRevision &+= 1
-                                }
-                                .curioPillButton(compact: true)
-                            }
-                            Button("Choose…") {
-                                chooseBlindMailboxFolder()
-                            }
-                            .curioPillButton()
+                    syncModeChevronRow(
+                        title: "Encrypted iCloud Relay",
+                        iconName: "icloud.fill",
+                        iconColorHex: "#0088FF",
+                        isOn: syncSettings.isEncryptediCloudRelayEnabled
+                    ) {
+                        withAnimation(CurioMotion.fluidSpring) {
+                            selectedSyncMode = .encryptediCloudRelay
                         }
                     }
-
-                    CurioFormDivider()
-
-                    CurioFormToggleRow(
-                        "Download Full-Resolution Media",
-                        isOn: Binding(
-                            get: { syncSettings.downloadOriginalsAutomatically },
-                            set: { val in
-                                syncSettings.downloadOriginalsAutomatically = val
-                                store.syncStatusRevision &+= 1
-                            }
-                        )
-                    )
 
                     CurioFormDivider()
 
@@ -1582,14 +1556,70 @@ public struct LinkedDevicesSyncSheet: View {
                         } label: {
                             HStack(spacing: 6) {
                                 Image(systemName: "arrow.triangle.2.circlepath")
-                                    .font(.system(size: 11.5, weight: .semibold))
-                                    .curioActiveSyncRotation(isActive: syncActive)
+                                    .font(CurioTypography.badge)
                                 Text(syncActive ? "Syncing…" : "Sync Now")
                             }
                         }
                         .curioPillButton(prominent: true)
-                        .disabled(syncActive || peers.isEmpty)
+                        .disabled(syncActive || (peers.isEmpty && !store.canRunSameAppleIDCloudAutoSync))
                     }
+                }
+
+                CurioFormCard {
+                    DisclosureGroup(isExpanded: $showAdvancedSyncOptions) {
+                        VStack(spacing: 0) {
+                            CurioFormDivider()
+
+                            CurioFormToggleRow(
+                                "Download Full-Resolution Media",
+                                isOn: Binding(
+                                    get: { syncSettings.downloadOriginalsAutomatically },
+                                    set: { val in
+                                        syncSettings.downloadOriginalsAutomatically = val
+                                        store.syncStatusRevision &+= 1
+                                    }
+                                )
+                            )
+
+                            CurioFormDivider()
+
+                            CurioFormControlRow("Blind Mailbox Folder", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                                HStack(spacing: 6) {
+                                    if let path = syncSettings.blindMailboxDirectoryPath, !path.isEmpty {
+                                        Text((path as NSString).lastPathComponent)
+                                            .font(CurioTypography.secondaryMeta)
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(1)
+                                        Button("Clear") {
+                                            syncSettings.blindMailboxDirectoryPath = nil
+                                            syncSettings.blindMailboxBookmarkData = nil
+                                            store.syncStatusRevision &+= 1
+                                        }
+                                        .curioPillButton(compact: true)
+                                    }
+                                    Button("Choose…") {
+                                        chooseBlindMailboxFolder()
+                                    }
+                                    .curioPillButton()
+                                }
+                            }
+                        }
+                        .padding(.top, 4)
+                    } label: {
+                        HStack {
+                            Text("Advanced Options")
+                                .font(CurioTypography.secondaryMetaMedium)
+                            Spacer()
+                            if let path = syncSettings.blindMailboxDirectoryPath, !path.isEmpty {
+                                Text((path as NSString).lastPathComponent)
+                                    .font(CurioTypography.captionMeta)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
+                    .padding(.vertical, 9)
                 }
 
                 let syncLogs = ZeroTelemetryDiagnostics.shared.recentSyncEntries(limit: 10)
@@ -1598,7 +1628,7 @@ public struct LinkedDevicesSyncSheet: View {
                         VStack(alignment: .leading, spacing: 6) {
                             if syncLogs.isEmpty {
                                 Text("No transport warnings or recent sync events recorded in this session.")
-                                    .font(.system(size: 11.5))
+                                    .font(CurioTypography.captionMeta)
                                     .foregroundStyle(.secondary)
                                     .padding(.top, 4)
                             } else {
@@ -1606,18 +1636,18 @@ public struct LinkedDevicesSyncSheet: View {
                                     VStack(alignment: .leading, spacing: 2) {
                                         HStack(spacing: 6) {
                                             Text(item.severity.rawValue)
-                                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                                .font(CurioTypography.codeCaption)
                                                 .foregroundStyle(item.severity == .info ? Color.secondary : (item.severity == .warning ? Color.orange : Color.red))
                                             Text(item.code)
-                                                .font(.system(size: 10, design: .monospaced))
+                                                .font(CurioTypography.codeCaption)
                                                 .foregroundStyle(.secondary)
                                             Spacer()
                                             Text(item.timestamp, style: .time)
-                                                .font(.system(size: 10))
+                                                .font(CurioTypography.captionMeta)
                                                 .foregroundStyle(.tertiary)
                                         }
                                         Text(item.scrubbedSummary)
-                                            .font(.system(size: 11.5))
+                                            .font(CurioTypography.captionMeta)
                                             .foregroundStyle(.primary)
                                             .textSelection(.enabled)
                                     }
@@ -1630,11 +1660,11 @@ public struct LinkedDevicesSyncSheet: View {
                     } label: {
                         HStack {
                             Text("Sync Diagnostics")
-                                .font(.system(size: 12.5, weight: .medium))
+                                .font(CurioTypography.secondaryMetaMedium)
                             Spacer()
                             if !syncLogs.isEmpty {
                                 Text("\(syncLogs.count)")
-                                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                                    .font(CurioTypography.codeCaption)
                                     .foregroundStyle(.secondary)
                             }
                         }
@@ -1661,16 +1691,198 @@ public struct LinkedDevicesSyncSheet: View {
                     Spacer()
                     CurioHeaderInfoButton(
                         title: "Zero-Knowledge Encrypted Sync",
-                        summary: "Link Mac, iPhone, and iPad optically via QR code using post-quantum XWingMLKEM768X25519 key encapsulation and forward-secret ratchets — with zero cloud key custody.",
+                        summary: "Devices signed into the same Apple ID connect automatically via end-to-end encrypted iCloud Keychain when Encrypted iCloud Relay is enabled — or link any device optically via QR code.",
                         steps: [
+                            ("Encrypted iCloud Relay", "Automatically discovers your Mac, iPhone, and iPad on the same Apple ID via E2EE iCloud Keychain and exchanges fixed-bucket (4 KB / 64 KB / 1 MB) padded ciphertext."),
                             ("Local Wi-Fi & Hotspot Peer Sync", "Syncs directly peer-to-peer over Bonjour TCP on your local network, even while Offline Mode is enabled."),
-                            ("Encrypted iCloud Relay", "Exchanges fixed-bucket (4 KB / 64 KB / 1 MB) padded ciphertext across iCloud anywhere so Apple Shortcuts and mobile edits stay synced automatically."),
                             ("Blind Mailbox Folder", "Syncs sealed envelopes through any custom folder such as Proton Drive, Syncthing, Nextcloud, or NAS.")
                         ],
                         example: "Compare the 60-digit Safety Number on any linked device to verify cryptographic authenticity."
                     )
                 }
-                Text("Linked Devices & QR Sync")
+                Text("Devices & Encrypted Sync")
+                    .font(CurioTypography.sheetTitle)
+            }
+            .padding(.horizontal, CurioSpacing.lg)
+            .frame(height: CurioSpacing.sheetHeaderHeight)
+        }
+    }
+
+    private func syncModeChevronRow(
+        title: String,
+        iconName: String,
+        iconColorHex: String,
+        isOn: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                CurioSettingsBadgeIcon(systemName: iconName, colorHex: iconColorHex)
+
+                Text(title)
+                    .font(CurioTypography.rowTitleSelected)
+                    .foregroundStyle(.primary)
+
+                Spacer(minLength: 8)
+
+                Text(isOn ? "On" : "Off")
+                    .font(CurioTypography.secondaryMeta)
+                    .foregroundStyle(.secondary)
+
+                Image(systemName: "chevron.forward")
+                    .font(CurioTypography.badge)
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
+            .frame(minHeight: CurioFormMetrics.rowMinHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func syncModeDetailPage(
+        for mode: MacSyncModeDestination,
+        syncSettings: CurioSyncSettings
+    ) -> some View {
+        let isLocalWiFi = (mode == .localWiFiAndHotspot)
+        let pageTitle = isLocalWiFi ? "Local Wi-Fi & Hotspot" : "Encrypted iCloud Relay"
+        let iconName = isLocalWiFi ? "wifi" : "icloud.fill"
+        let bullets: [String] = isLocalWiFi
+            ? [
+                "Syncs directly peer-to-peer between your Mac, iPhone, and iPad over local Wi-Fi or Personal Hotspot.",
+                "Works even while Offline Mode is enabled — requires zero internet access, accounts, or servers.",
+                "Protected end-to-end with QR-keyed post-quantum encryption and verifiable 60-digit Safety Numbers."
+            ]
+            : [
+                "Automatically connects your Mac, iPhone, and iPad on the same Apple ID via end-to-end encrypted iCloud Keychain — no QR scan needed.",
+                "Exchanges only fixed-size (4 KB, 64 KB, or 1 MB) padded ciphertext envelopes through your private iCloud container.",
+                "Zero cloud key custody — neither Apple nor Curio ever sees collection names, item titles, or unencrypted keys (RAM-Only Vault keys are never uploaded)."
+            ]
+
+        return ScrollView {
+            VStack(alignment: .leading, spacing: CurioFormMetrics.cardSpacing) {
+                CurioFormCard {
+                    CurioFormToggleRow(
+                        pageTitle,
+                        isOn: Binding(
+                            get: {
+                                isLocalWiFi
+                                    ? syncSettings.isLocalPeerSyncEnabled
+                                    : syncSettings.isEncryptediCloudRelayEnabled
+                            },
+                            set: { enabled in
+                                if isLocalWiFi {
+                                    syncSettings.isLocalPeerSyncEnabled = enabled
+                                    if enabled {
+                                        store.localPeerSync.startListening()
+                                        store.scheduleAutomaticSyncIfEnabled(delayNanoseconds: 250_000_000)
+                                    } else {
+                                        store.localPeerSync.stopListening()
+                                    }
+                                    CurioTipKitCoordinator.markSyncServiceUsed()
+                                    store.syncStatusRevision &+= 1
+                                } else {
+                                    handleEncryptediCloudRelayToggle(enabled)
+                                }
+                            }
+                        ),
+                        iconName: iconName,
+                        iconColor: Color.curioSystemIconColor(hex: "#0088FF", colorScheme: colorScheme)
+                    )
+
+                    if !isLocalWiFi && syncSettings.isEncryptediCloudRelayEnabled {
+                        CurioFormDivider()
+
+                        CurioFormToggleRow(
+                            "Automatic Same-Apple-ID Sync",
+                            isOn: Binding(
+                                get: { syncSettings.isSameAppleIDAutoSyncEnabled },
+                                set: { autoEnabled in
+                                    syncSettings.isSameAppleIDAutoSyncEnabled = autoEnabled
+                                    store.syncStatusRevision &+= 1
+                                    if autoEnabled {
+                                        store.scheduleAutomaticSyncIfEnabled(delayNanoseconds: 200_000_000)
+                                    }
+                                }
+                            )
+                        )
+
+                        if store.isThisDeviceRevokedFromSameAppleIDSync {
+                            CurioFormDivider()
+
+                            CurioFormControlRow("This Mac Was Unlinked", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                                Button("Reconnect This Mac") {
+                                    store.reconnectThisDeviceToSameAppleIDSync()
+                                }
+                                .curioPillButton(prominent: true)
+                            }
+                        }
+                    }
+
+                    if !isLocalWiFi
+                        && syncSettings.isEncryptediCloudRelayEnabled
+                        && !ZeroKnowledgeiCloudRelay.isCloudKitContainerEntitled
+                        && !ZeroKnowledgeiCloudRelay.isUbiquityContainerEntitled {
+                        CurioFormDivider()
+
+                        CurioFormControlRow("iCloud Relay Folder", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                            HStack(spacing: 6) {
+                                if let displayPath = syncSettings.iCloudRelayFolderDisplayPath, !displayPath.isEmpty {
+                                    Text((displayPath as NSString).lastPathComponent)
+                                        .font(CurioTypography.secondaryMeta)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                }
+                                Button("Choose…") {
+                                    _ = chooseiCloudRelayFolder()
+                                }
+                                .curioPillButton()
+                            }
+                        }
+                    }
+                }
+
+                CurioSectionHeader("How It Works")
+
+                CurioFormCard {
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(Array(bullets.enumerated()), id: \.offset) { _, point in
+                            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                Circle()
+                                    .fill(Color.curioSystemIconColor(hex: "#0088FF", colorScheme: colorScheme))
+                                    .frame(width: 6, height: 6)
+                                    .offset(y: -1)
+                                Text(point)
+                                    .font(CurioTypography.secondaryMeta)
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
+                    .padding(.vertical, 12)
+                }
+            }
+            .padding(.horizontal, CurioFormMetrics.sheetHorizontalPadding)
+            .padding(.top, 4)
+            .padding(.bottom, 22)
+        }
+        .curioFluidScroll {
+            ZStack {
+                HStack {
+                    Button {
+                        withAnimation(CurioMotion.fluidSpring) {
+                            selectedSyncMode = nil
+                        }
+                    } label: {
+                        CurioMacToolbarIcon("chevron.backward")
+                            .frame(width: 24, height: 24)
+                    }
+                    .curioGlassButton(shape: .circle)
+                    .accessibilityLabel("Back to Sync")
+                    Spacer()
+                }
+                Text(pageTitle)
                     .font(CurioTypography.sheetTitle)
             }
             .padding(.horizontal, CurioSpacing.lg)
@@ -1709,7 +1921,7 @@ public struct LinkedDevicesSyncSheet: View {
                 CurioFormCard {
                     VStack(spacing: 12) {
                         Text(safety)
-                            .font(.system(size: 16, weight: .semibold, design: .monospaced))
+                            .font(CurioTypography.codeFieldValue)
                             .multilineTextAlignment(.center)
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity)
@@ -1833,6 +2045,7 @@ public struct LinkedDevicesSyncSheet: View {
                 let (desc, offer) = try store.syncKeyring.createPairingSession(localHost: lanIP, localPort: port)
                 activeSession = desc
                 offlineOfferToken = offer
+                CurioTipKitCoordinator.markSyncServiceUsed()
                 if let lanIP, let port, port > 0 {
                     statusBanner = "Listening on local network (\(lanIP):\(port))"
                 } else if cloudRelayActive {
@@ -1855,8 +2068,10 @@ public struct LinkedDevicesSyncSheet: View {
                 try await store.localPeerSync.pairOverLocalNetwork(qrURI: trimmed)
                 try? store.reloadFromDatabase()
                 joinURIInput = ""
+                store.lastSyncErrorMessage = nil
                 statusBanner = "Linked device and completed initial encrypted sync."
                 store.syncStatusRevision &+= 1
+                CurioTipKitCoordinator.markSyncServiceUsed()
             } catch let localError {
                 if CurioSyncSettings.shared.isEncryptediCloudRelayEnabled && !CurioPrivacyPolicy.shared.isOfflineModeEnabled {
                     do {
@@ -1874,16 +2089,24 @@ public struct LinkedDevicesSyncSheet: View {
                         if linked {
                             try? store.reloadFromDatabase()
                             joinURIInput = ""
+                            store.lastSyncErrorMessage = nil
                             statusBanner = "Linked device over Encrypted iCloud Relay."
                             store.syncStatusRevision &+= 1
+                            CurioTipKitCoordinator.markSyncServiceUsed()
                         } else {
+                            store.lastSyncErrorMessage = "Timed out waiting for host approval over iCloud Relay."
                             statusBanner = "Timed out waiting for host approval over iCloud Relay."
+                            store.syncStatusRevision &+= 1
                         }
                     } catch {
+                        store.lastSyncErrorMessage = error.localizedDescription
                         statusBanner = error.localizedDescription
+                        store.syncStatusRevision &+= 1
                     }
                 } else {
+                    store.lastSyncErrorMessage = localError.localizedDescription
                     statusBanner = localError.localizedDescription
+                    store.syncStatusRevision &+= 1
                 }
             }
             isPairingPeer = false
@@ -1894,6 +2117,7 @@ public struct LinkedDevicesSyncSheet: View {
         let syncSettings = CurioSyncSettings.shared
         guard requested else {
             syncSettings.isEncryptediCloudRelayEnabled = false
+            CurioTipKitCoordinator.markSyncServiceUsed()
             store.syncStatusRevision &+= 1
             return
         }
@@ -1917,6 +2141,7 @@ public struct LinkedDevicesSyncSheet: View {
         if ZeroKnowledgeiCloudRelay.isCloudKitContainerEntitled {
             NSApplication.shared.registerForRemoteNotifications()
         }
+        CurioTipKitCoordinator.markSyncServiceUsed()
         statusBanner = "Enabled Encrypted iCloud Relay (\(store.iCloudRelay.activeTransportBacking.displayLabel))."
         store.syncStatusRevision &+= 1
         store.scheduleAutomaticSyncIfEnabled(delayNanoseconds: 200_000_000)

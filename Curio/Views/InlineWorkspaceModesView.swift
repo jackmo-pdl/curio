@@ -8,6 +8,8 @@ public enum WorkspaceInlineMode: String, CaseIterable, Sendable, Identifiable {
     case gallery
     case table
     case kanban
+    case calendar
+    case dashboard
 
     public var id: String { rawValue }
 
@@ -17,6 +19,8 @@ public enum WorkspaceInlineMode: String, CaseIterable, Sendable, Identifiable {
         case .gallery: return "Gallery"
         case .table: return "Table"
         case .kanban: return "Board"
+        case .calendar: return "Calendar"
+        case .dashboard: return "Dashboard"
         }
     }
 
@@ -26,11 +30,13 @@ public enum WorkspaceInlineMode: String, CaseIterable, Sendable, Identifiable {
         case .gallery: return "square.grid.2x2"
         case .table: return "tablecells"
         case .kanban: return "rectangle.split.3x1"
+        case .calendar: return "calendar"
+        case .dashboard: return "chart.bar.xaxis"
         }
     }
 }
 
-// MARK: - WorkspaceStore View Mode Coordination (`List` • `Gallery` • `Table` • `Board`)
+// MARK: - WorkspaceStore View Mode Coordination (List, Gallery, Table, Board, Dashboard)
 
 extension WorkspaceStore {
     public var activeGalleryCardStyle: GalleryCardStyle {
@@ -80,6 +86,7 @@ extension WorkspaceStore {
             || documentEditorSession != nil
             || showCommandPaletteSheet
             || showAppSettingsSheet
+            || showLinkedDevicesSheet
             || showQuickRecipesSheet
             || webImageSearchRequest != nil
             || showProPaywallSheet
@@ -142,6 +149,10 @@ extension WorkspaceStore {
             _activeLayout = .grid
         case .kanban:
             _activeLayout = .kanban
+        case .calendar:
+            _activeLayout = .calendar
+        case .dashboard:
+            _activeLayout = .charts
         }
 
         if resolvedMode == .gallery {
@@ -155,6 +166,9 @@ extension WorkspaceStore {
         }
         if !isApplyingTutorialStepTransition {
             handleOnboardingWorkspaceEvent(.inlineViewSwitched(viewName: resolvedMode.displayName))
+            if resolvedMode == .dashboard {
+                notifyTutorialChartsSheetVisibilityChanged(isOpen: true)
+            }
         }
     }
 
@@ -191,6 +205,64 @@ extension WorkspaceStore {
 
 // MARK: - Native Apple-Style Multi-Column Table View (Pinned Header + Clamped Orthogonal Scroll)
 
+private final class InlineTableWidthMemoBox {
+    var key: String = ""
+    var defaultWidths: [UUID: CGFloat] = [:]
+}
+
+private struct InlineTableHoverRowContainer<Content: View>: View {
+    let selected: Bool
+    let isEvenRow: Bool
+    let canvasWidth: CGFloat
+    @ViewBuilder let content: () -> Content
+
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var isHovered = false
+
+    var body: some View {
+        let rowFill: Color = {
+            if selected {
+                return Color.accentColor.opacity(colorScheme == .dark ? 0.22 : 0.14)
+            }
+            if isHovered {
+                return Color.primary.opacity(colorScheme == .dark ? 0.055 : 0.035)
+            }
+            return isEvenRow
+                ? Color.clear
+                : Color.primary.opacity(colorScheme == .dark ? 0.026 : 0.018)
+        }()
+
+        content()
+            .frame(minHeight: 48)
+            .frame(width: canvasWidth, alignment: .leading)
+            .background(rowFill)
+            .animation(CurioMotion.hoverAnimation, value: isHovered)
+            .animation(CurioMotion.hoverAnimation, value: selected)
+            .contentShape(Rectangle())
+            .onHover { hovering in
+                isHovered = hovering
+            }
+    }
+}
+
+private struct InlineKanbanHoverCardContainer<Content: View>: View {
+    let selected: Bool
+    @ViewBuilder let content: () -> Content
+
+    @State private var isHovered = false
+
+    var body: some View {
+        content()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(11)
+            .curioGroupedCard(cornerRadius: 10, isSelected: selected, isHovered: isHovered)
+            .contentShape(Rectangle())
+            .onHover { hovering in
+                isHovered = hovering
+            }
+    }
+}
+
 struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
     @Bindable var store: WorkspaceStore
     let collection: CollectionSchema
@@ -207,9 +279,9 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
     @State private var resizeDragStartWidth: CGFloat?
     @State private var activeDraggingFieldID: UUID?
     @State private var hoveringDividerFieldID: UUID?
-    @State private var hoveredRowID: UUID?
     @State private var groupByFieldOverride: UUID?? = nil
     @State private var tableResizeCursor = CurioResizeCursorController(cursor: { .resizeLeftRight })
+    @State private var widthMemo = InlineTableWidthMemoBox()
 
     private func defaultColumnWidth(
         for field: FieldDefinition,
@@ -263,13 +335,50 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
         }
     }
 
+    private func memoizedDefaultColumnWidths(
+        tableFields: [FieldDefinition],
+        docs: [DocumentRecord],
+        allFields: [FieldDefinition]
+    ) -> [UUID: CGFloat] {
+        let key = "\(collection.id.uuidString):\(store.coreStore.dataRevision):\(docs.count):\(docs.first?.id.uuidString ?? ""):\(docs.last?.id.uuidString ?? ""):\(tableFields.map(\.id.uuidString).joined(separator: ","))"
+        if widthMemo.key == key {
+            return widthMemo.defaultWidths
+        }
+        var out: [UUID: CGFloat] = [:]
+        out.reserveCapacity(tableFields.count)
+        for field in tableFields {
+            out[field.id] = defaultColumnWidth(for: field, docs: docs, allFields: allFields, tableFields: tableFields)
+        }
+        widthMemo.key = key
+        widthMemo.defaultWidths = out
+        return out
+    }
+
+    private func resolvedColumnWidths(
+        tableFields: [FieldDefinition],
+        docs: [DocumentRecord],
+        allFields: [FieldDefinition]
+    ) -> [UUID: CGFloat] {
+        let defaults = memoizedDefaultColumnWidths(tableFields: tableFields, docs: docs, allFields: allFields)
+        var out: [UUID: CGFloat] = [:]
+        out.reserveCapacity(tableFields.count)
+        for field in tableFields {
+            let base = customColumnWidths[field.id] ?? defaults[field.id] ?? 172
+            let elastic = reduceMotion ? 0 : (columnElasticOffsets[field.id] ?? 0)
+            out[field.id] = max(84, base + elastic)
+        }
+        return out
+    }
+
     private func baseColumnWidth(
         for field: FieldDefinition,
         docs: [DocumentRecord],
         allFields: [FieldDefinition],
         tableFields: [FieldDefinition]
     ) -> CGFloat {
-        customColumnWidths[field.id] ?? defaultColumnWidth(for: field, docs: docs, allFields: allFields, tableFields: tableFields)
+        customColumnWidths[field.id]
+            ?? memoizedDefaultColumnWidths(tableFields: tableFields, docs: docs, allFields: allFields)[field.id]
+            ?? defaultColumnWidth(for: field, docs: docs, allFields: allFields, tableFields: tableFields)
     }
 
     private func resolvedColumnWidth(
@@ -316,7 +425,7 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
             if !selectCandidates.isEmpty && !docs.isEmpty {
                 HStack(spacing: 8) {
                     Text("Group By")
-                        .font(.system(size: 12, weight: .medium))
+                        .font(CurioTypography.secondaryMetaMedium)
                         .foregroundStyle(.secondary)
 
                     Menu {
@@ -346,9 +455,10 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
                     } label: {
                         HStack(spacing: 4) {
                             Text(activeGroupField?.name ?? "None")
-                                .font(.system(size: 12, weight: .semibold))
+                                .font(CurioTypography.sectionHeader)
                             Image(systemName: "chevron.down")
-                                .font(.system(size: 9, weight: .bold))
+                                .font(CurioTypography.badge)
+                                .imageScale(.small)
                         }
                         .foregroundStyle(activeGroupField != nil ? Color.accentColor : Color.secondary)
                         .padding(.horizontal, 9)
@@ -374,10 +484,10 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
                 VStack(spacing: 12) {
                     Spacer()
                     Image(systemName: "tablecells")
-                        .font(.system(size: 30, weight: .regular))
+                        .font(CurioTypography.emptyStateIcon)
                         .foregroundStyle(.tertiary)
                     Text("No documents in \(collection.name)")
-                        .font(.system(size: 14, weight: .medium))
+                        .font(CurioTypography.fieldValueMedium)
                         .foregroundStyle(.secondary)
                     Button("New Document") {
                         store.beginNewDocumentSheet(in: collection.id)
@@ -391,7 +501,8 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
                 GeometryReader { geo in
                     let viewportW = max(240, geo.size.width)
                     let viewportH = max(120, geo.size.height)
-                    let naturalTotalW = tableFields.reduce(CGFloat(0)) { $0 + resolvedColumnWidth(for: $1, docs: docs, allFields: allFields, tableFields: tableFields) }
+                    let colWidths = resolvedColumnWidths(tableFields: tableFields, docs: docs, allFields: allFields)
+                    let naturalTotalW = tableFields.reduce(CGFloat(0)) { $0 + (colWidths[$1.id] ?? 172) }
                     let canvasWidth = max(viewportW, naturalTotalW)
                     let trailingFillWidth = max(0, viewportW - naturalTotalW)
                     let ctx = store.formulaContext
@@ -411,10 +522,10 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
                                                 .fill(section.colorHex.map { Color(hex: $0) } ?? Color.secondary.opacity(0.5))
                                                 .frame(width: 8, height: 8)
                                             Text("\(groupField.name): \(section.title)")
-                                                .font(.system(size: 12, weight: .semibold))
+                                                .font(CurioTypography.sectionHeader)
                                                 .foregroundStyle(.primary)
                                             Text("\(section.documents.count)")
-                                                .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                                                .font(CurioTypography.badge.monospacedDigit())
                                                 .foregroundStyle(.secondary)
                                                 .padding(.horizontal, 6.5)
                                                 .padding(.vertical, 1.5)
@@ -431,6 +542,7 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
                                                 doc: doc,
                                                 tableFields: tableFields,
                                                 allFields: allFields,
+                                                colWidths: colWidths,
                                                 context: ctx,
                                                 canvasWidth: canvasWidth,
                                                 trailingFillWidth: trailingFillWidth
@@ -444,6 +556,7 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
                                             doc: doc,
                                             tableFields: tableFields,
                                             allFields: allFields,
+                                            colWidths: colWidths,
                                             context: ctx,
                                             canvasWidth: canvasWidth,
                                             trailingFillWidth: trailingFillWidth
@@ -464,7 +577,7 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
                                 HStack(spacing: 0) {
                                     ForEach(Array(tableFields.enumerated()), id: \.element.id) { idx, f in
                                         let isLast = (idx == tableFields.count - 1)
-                                        let width = resolvedColumnWidth(for: f, docs: docs, allFields: allFields, tableFields: tableFields) + (isLast ? trailingFillWidth : 0)
+                                        let width = (colWidths[f.id] ?? 172) + (isLast ? trailingFillWidth : 0)
                                         tableColumnHeaderCell(field: f, displayWidth: width, docs: docs, allFields: allFields, tableFields: tableFields)
                                     }
                                 }
@@ -494,48 +607,30 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
         doc: DocumentRecord,
         tableFields: [FieldDefinition],
         allFields: [FieldDefinition],
+        colWidths: [UUID: CGFloat],
         context ctx: FormulaEvaluationContext,
         canvasWidth: CGFloat,
         trailingFillWidth: CGFloat
     ) -> some View {
         let selected = store.selectedDocumentIDs.contains(doc.id)
-        let isHovered = hoveredRowID == doc.id
-        let rowFill: Color = {
-            if selected {
-                return Color.accentColor.opacity(colorScheme == .dark ? 0.22 : 0.14)
-            }
-            if isHovered {
-                return Color.primary.opacity(colorScheme == .dark ? 0.055 : 0.035)
-            }
-            return rowIndex.isMultiple(of: 2)
-                ? Color.clear
-                : Color.primary.opacity(colorScheme == .dark ? 0.026 : 0.018)
-        }()
 
-        HStack(spacing: 0) {
-            ForEach(Array(tableFields.enumerated()), id: \.element.id) { idx, f in
-                let isLast = (idx == tableFields.count - 1)
-                let colW = resolvedColumnWidth(for: f, docs: store.visibleDocuments, allFields: allFields, tableFields: tableFields) + (isLast ? trailingFillWidth : 0)
-                tableBodyCell(
-                    field: f,
-                    document: doc,
-                    allFields: allFields,
-                    context: ctx,
-                    width: colW
-                )
-            }
-        }
-        .frame(minHeight: 48)
-        .frame(width: canvasWidth, alignment: .leading)
-        .background(rowFill)
-        .animation(CurioMotion.hoverAnimation, value: isHovered)
-        .animation(CurioMotion.hoverAnimation, value: selected)
-        .contentShape(Rectangle())
-        .onHover { hovering in
-            if hovering {
-                hoveredRowID = doc.id
-            } else if hoveredRowID == doc.id {
-                hoveredRowID = nil
+        InlineTableHoverRowContainer(
+            selected: selected,
+            isEvenRow: rowIndex.isMultiple(of: 2),
+            canvasWidth: canvasWidth
+        ) {
+            HStack(spacing: 0) {
+                ForEach(Array(tableFields.enumerated()), id: \.element.id) { idx, f in
+                    let isLast = (idx == tableFields.count - 1)
+                    let colW = (colWidths[f.id] ?? 172) + (isLast ? trailingFillWidth : 0)
+                    tableBodyCell(
+                        field: f,
+                        document: doc,
+                        allFields: allFields,
+                        context: ctx,
+                        width: colW
+                    )
+                }
             }
         }
         .onTapGesture {
@@ -586,12 +681,13 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
                         Spacer(minLength: 4)
                     }
                     Text(f.name)
-                        .font(.system(size: 11.5, weight: .semibold))
+                        .font(CurioTypography.sectionHeader)
                         .foregroundStyle(isSorted ? .primary : .secondary)
                         .lineLimit(1)
                     if isSorted {
                         Image(systemName: "chevron.up")
-                            .font(.system(size: 9.5, weight: .bold))
+                            .font(CurioTypography.badge)
+                            .imageScale(.small)
                             .rotationEffect(.degrees(store.sortAscending ? 0 : 180))
                             .foregroundStyle(Color.accentColor)
                             .transition(.scale(scale: 0.75).combined(with: .opacity))
@@ -736,7 +832,7 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
                 }()
                 CurioAnimatedCheckboxGlyph(
                     isChecked: checked,
-                    font: .system(size: 14, weight: .medium),
+                    font: CurioTypography.fieldValueMedium,
                     checkedColor: .blue,
                     uncheckedColor: Color.secondary.opacity(0.45)
                 )
@@ -746,7 +842,7 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
                     let matchedHex = store.resolvedOptions(for: f)
                         .first(where: { $0.name == text })?.colorHex ?? "#007AFF"
                     Text(text)
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(CurioTypography.secondaryMetaMedium)
                         .foregroundStyle(Color.curioAccessibleForeground(hex: matchedHex, colorScheme: colorScheme))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 2.5)
@@ -777,19 +873,35 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
                             .controlSize(.mini)
                     } else {
                         Image(systemName: CurioPrivacyPolicy.shared.isOfflineModeEnabled ? "wifi.slash" : "photo.badge.arrow.down")
-                            .font(.system(size: 12, weight: .medium))
+                            .font(CurioTypography.secondaryMetaMedium)
                             .foregroundStyle(.secondary)
                     }
                 } else {
                     Text("—")
-                        .font(.system(size: 12.5))
+                        .font(CurioTypography.secondaryMeta)
+                        .foregroundStyle(Color.secondary.opacity(0.45))
+                }
+            } else if f.kind == .attachment {
+                if case .media(let mediaRef) = doc.values[f.id] {
+                    HStack(spacing: 5) {
+                        Image(systemName: mediaRef.attachmentSymbolName)
+                            .font(CurioTypography.captionMetaMedium)
+                            .foregroundStyle(.secondary)
+                        Text(mediaRef.originalFilename)
+                            .font(CurioTypography.fieldValue)
+                            .foregroundStyle(Color.primary.opacity(0.9))
+                            .lineLimit(1)
+                    }
+                } else {
+                    Text("—")
+                        .font(CurioTypography.secondaryMeta)
                         .foregroundStyle(Color.secondary.opacity(0.45))
                 }
             } else if f.kind == .barcode {
                 let rawCode = (doc.values[f.id]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                 if rawCode.isEmpty {
                     Text("—")
-                        .font(.system(size: 12.5))
+                        .font(CurioTypography.secondaryMeta)
                         .foregroundStyle(Color.secondary.opacity(0.45))
                 } else {
                     CurioTableBarcodeCellBadgeView(
@@ -806,7 +918,7 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
                     HStack(spacing: 2) {
                         ForEach(0..<stars, id: \.self) { _ in
                             Image(systemName: "star.fill")
-                                .font(.system(size: 11))
+                                .font(CurioTypography.captionMeta)
                                 .foregroundStyle(Color(hex: "#FF9F0A"))
                         }
                     }
@@ -844,7 +956,7 @@ struct InlineWorkspaceTablePane<ContextMenuContent: View>: View {
                         .lineLimit(1)
                     if f.isPrimaryTitle && doc.isFavorite {
                         Image(systemName: "pin.fill")
-                            .font(.system(size: 11))
+                            .font(CurioTypography.captionMeta)
                             .foregroundStyle(Color.blue)
                     }
                 }
@@ -873,7 +985,6 @@ struct InlineWorkspaceKanbanPane<ContextMenuContent: View>: View {
     @ViewBuilder var documentContextMenu: (DocumentRecord) -> ContextMenuContent
 
     @Environment(\.colorScheme) private var colorScheme
-    @State private var hoveredCardID: UUID?
 
     var body: some View {
         let allFields = store.activeFields
@@ -899,7 +1010,7 @@ struct InlineWorkspaceKanbanPane<ContextMenuContent: View>: View {
                 if boardCandidates.count > 1 {
                     HStack(spacing: 8) {
                         Text("Group By")
-                            .font(.system(size: 12, weight: .medium))
+                            .font(CurioTypography.secondaryMetaMedium)
                             .foregroundStyle(.secondary)
 
                         Menu {
@@ -918,9 +1029,10 @@ struct InlineWorkspaceKanbanPane<ContextMenuContent: View>: View {
                         } label: {
                             HStack(spacing: 4) {
                                 Text(boardField.name)
-                                    .font(.system(size: 12, weight: .semibold))
+                                    .font(CurioTypography.sectionHeader)
                                 Image(systemName: "chevron.down")
-                                    .font(.system(size: 9, weight: .bold))
+                                    .font(CurioTypography.badge)
+                                    .imageScale(.small)
                             }
                             .foregroundStyle(Color.accentColor)
                             .padding(.horizontal, 9)
@@ -947,26 +1059,32 @@ struct InlineWorkspaceKanbanPane<ContextMenuContent: View>: View {
                     return opts + [("Uncategorized", nil)]
                 }()
 
+                let docsByLane: [String: [DocumentRecord]] = {
+                    var grouped: [String: [DocumentRecord]] = [:]
+                    for doc in docs {
+                        let key: String
+                        if boardField.kind == .checkbox {
+                            let checked: Bool = {
+                                if case .boolean(let b) = doc.values[boardField.id] { return b }
+                                return false
+                            }()
+                            key = checked ? "Checked" : "Unchecked"
+                        } else {
+                            let raw = doc.values[boardField.id]?.stringValue ?? ""
+                            key = raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Uncategorized" : raw
+                        }
+                        grouped[key, default: []].append(doc)
+                    }
+                    return grouped
+                }()
+
                 GeometryReader { geo in
                     let laneMaxHeight = max(160, geo.size.height - 24)
 
                     ScrollView(.horizontal) {
                         HStack(alignment: .top, spacing: 14) {
                             ForEach(lanes, id: \.title) { lane in
-                                let colDocs = docs.filter { doc in
-                                    if boardField.kind == .checkbox {
-                                        let checked: Bool = {
-                                            if case .boolean(let b) = doc.values[boardField.id] { return b }
-                                            return false
-                                        }()
-                                        return lane.title == "Checked" ? checked : !checked
-                                    }
-                                    let raw = doc.values[boardField.id]?.stringValue ?? ""
-                                    if lane.title == "Uncategorized" {
-                                        return raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                                    }
-                                    return raw == lane.title
-                                }
+                                let colDocs = docsByLane[lane.title] ?? []
 
                                 if lane.title != "Uncategorized" || !colDocs.isEmpty {
                                     kanbanColumnView(
@@ -988,10 +1106,10 @@ struct InlineWorkspaceKanbanPane<ContextMenuContent: View>: View {
                 VStack(spacing: 10) {
                     Spacer()
                     Image(systemName: "rectangle.split.3x1")
-                        .font(.system(size: 28))
+                        .font(CurioTypography.emptyStateIcon)
                         .foregroundStyle(.tertiary)
                     Text("Add a Single-Select or Checkbox field in Fields to group documents into Board columns.")
-                        .font(.system(size: 13))
+                        .font(CurioTypography.rowTitle)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 28)
@@ -1025,14 +1143,14 @@ struct InlineWorkspaceKanbanPane<ContextMenuContent: View>: View {
                     .frame(width: 8.5, height: 8.5)
 
                 Text(lane.title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(CurioTypography.rowTitleSemibold)
                     .foregroundStyle(.primary)
                     .lineLimit(1)
 
                 Spacer(minLength: 4)
 
                 Text("\(colDocs.count)")
-                    .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                    .font(CurioTypography.badge.monospacedDigit())
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 2)
@@ -1045,7 +1163,7 @@ struct InlineWorkspaceKanbanPane<ContextMenuContent: View>: View {
 
             if colDocs.isEmpty {
                 Text("No items")
-                    .font(.system(size: 12))
+                    .font(CurioTypography.secondaryMeta)
                     .foregroundStyle(.tertiary)
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding(.vertical, 22)
@@ -1085,7 +1203,6 @@ struct InlineWorkspaceKanbanPane<ContextMenuContent: View>: View {
         excludingBoardFieldID: UUID
     ) -> some View {
         let selected = store.selectedDocumentIDs.contains(doc.id)
-        let isHovered = hoveredCardID == doc.id
         let previewMedia = doc.resolvedCardPreviewMedia(in: collection, fields: visibleFields)
         let previewAddress = (previewMedia == nil) ? doc.resolvedCardPreviewAddress(in: collection, fields: visibleFields) : nil
         let ctx = store.formulaContext
@@ -1094,78 +1211,70 @@ struct InlineWorkspaceKanbanPane<ContextMenuContent: View>: View {
                 && store.coreStore.shouldDisplayFieldInList($0, on: doc, collectionFields: visibleFields, context: ctx)
         }
 
-        VStack(alignment: .leading, spacing: 7) {
-            if let previewMedia {
-                Color.clear
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 118)
-                    .overlay {
-                        VaultThumbnailImage(
-                            mediaRef: previewMedia,
-                            vault: store.mediaVault,
-                            preferOriginal: false,
-                            contentMode: .fill
+        InlineKanbanHoverCardContainer(selected: selected) {
+            VStack(alignment: .leading, spacing: 7) {
+                if let previewMedia {
+                    Color.clear
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 118)
+                        .overlay {
+                            VaultThumbnailImage(
+                                mediaRef: previewMedia,
+                                vault: store.mediaVault,
+                                preferOriginal: false,
+                                contentMode: .fill
+                            )
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.65)
+                        )
+                } else if let previewAddress {
+                    GeometryReader { proxy in
+                        CurioCardMapPreviewStage(
+                            addressValue: previewAddress,
+                            accentHex: collection.accentHex,
+                            stageSize: CGSize(width: max(1, proxy.size.width), height: 118)
                         )
                     }
+                    .frame(height: 118)
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
                             .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.65)
                     )
-            } else if let previewAddress {
-                GeometryReader { proxy in
-                    CurioCardMapPreviewStage(
-                        addressValue: previewAddress,
-                        accentHex: collection.accentHex,
-                        stageSize: CGSize(width: max(1, proxy.size.width), height: 118)
-                    )
                 }
-                .frame(height: 118)
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.65)
-                )
-            }
 
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text(doc.primaryTitle(fields: visibleFields))
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.primary)
-                    .lineLimit(2)
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    Text(doc.primaryTitle(fields: visibleFields))
+                        .font(CurioTypography.rowTitleSemibold)
+                        .foregroundStyle(.primary)
+                        .lineLimit(2)
 
-                Spacer(minLength: 0)
+                    Spacer(minLength: 0)
 
-                if doc.isFavorite {
-                    Image(systemName: "pin.fill")
-                        .font(.system(size: 9.5))
-                        .foregroundStyle(Color(hex: "#FF9500"))
-                }
-            }
-
-            if !extraSummaryFields.isEmpty {
-                VStack(alignment: .leading, spacing: 2.5) {
-                    ForEach(extraSummaryFields) { mf in
-                        let isEmpty = store.coreStore.isFieldValueEmpty(mf, on: doc, context: ctx)
-                        let formatted = isEmpty ? "—" : store.displayString(for: mf, on: doc, context: ctx)
-                        let lineText = mf.configuration.showCaptionInList ? "\(mf.name): \(formatted)" : formatted
-                        Text(lineText)
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(isEmpty ? .tertiary : .secondary)
-                            .lineLimit(mf.configuration.multipleLinesInList ? 2 : 1)
+                    if doc.isFavorite {
+                        Image(systemName: "pin.fill")
+                            .font(CurioTypography.captionMeta)
+                            .imageScale(.small)
+                            .foregroundStyle(Color(hex: "#FF9500"))
                     }
                 }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(11)
-        .curioGroupedCard(cornerRadius: 10, isSelected: selected, isHovered: isHovered)
-        .contentShape(Rectangle())
-        .onHover { hovering in
-            if hovering {
-                hoveredCardID = doc.id
-            } else if hoveredCardID == doc.id {
-                hoveredCardID = nil
+
+                if !extraSummaryFields.isEmpty {
+                    VStack(alignment: .leading, spacing: 2.5) {
+                        ForEach(extraSummaryFields) { mf in
+                            let isEmpty = store.coreStore.isFieldValueEmpty(mf, on: doc, context: ctx)
+                            let formatted = isEmpty ? "—" : store.displayString(for: mf, on: doc, context: ctx)
+                            let lineText = mf.configuration.showCaptionInList ? "\(mf.name): \(formatted)" : formatted
+                            Text(lineText)
+                                .font(CurioTypography.secondaryMeta)
+                                .foregroundStyle(isEmpty ? .tertiary : .secondary)
+                                .lineLimit(mf.configuration.multipleLinesInList ? 2 : 1)
+                        }
+                    }
+                }
             }
         }
         .onTapGesture {
@@ -1211,21 +1320,13 @@ public struct CollectionChartsSheet: View {
                         .frame(width: 24, height: 24)
                 }
                 .curioGlassButton(shape: .circle)
-                .curioTutorialTarget(
-                    store.isTutorialStepActive(.viewCharts),
-                    step: .viewCharts,
-                    id: "macCloseChartsButton",
-                    shape: .circle,
-                    priority: 48,
-                    insetPadding: 2
-                )
                 .help("Close")
                 .accessibilityLabel("Close")
                 .keyboardShortcut(.cancelAction)
 
                 if let col {
                     Image(systemName: col.iconName)
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(CurioTypography.sheetTitle)
                         .foregroundStyle(Color.curioAccessibleForeground(hex: col.accentHex, colorScheme: colorScheme))
                         .frame(width: 28, height: 28)
                         .background(Color(hex: col.accentHex).opacity(0.14), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
@@ -1257,11 +1358,5 @@ public struct CollectionChartsSheet: View {
         .onDisappear {
             store.notifyTutorialChartsSheetVisibilityChanged(isOpen: false)
         }
-        .curioMacTutorialModalGuide(
-            store: store,
-            step: .viewCharts,
-            title: "Live Collection Charts",
-            instruction: "Click ✕ in the top-left when ready."
-        )
     }
 }

@@ -107,7 +107,7 @@ struct MobileBarcodePrecisionOptionsRowsView: View {
             labelWithInfo(
                 "Compaction",
                 infoTitle: "PDF417 Compaction Mode",
-                summary: "Automatic switches optimally between Text, Byte, and Numeric modes while preserving AAMVA control delimiters."
+                summary: "Automatic switches optimally between Text, Byte, and Numeric modes while preserving raw control delimiters."
             )
         }
 
@@ -120,14 +120,14 @@ struct MobileBarcodePrecisionOptionsRowsView: View {
             labelWithInfo(
                 "Error Recovery",
                 infoTitle: "PDF417 Error Correction (0–8)",
-                summary: "Controls Mod-929 Reed-Solomon recovery codewords (2 to 512). Automatic uses Level 5 for AAMVA IDs."
+                summary: "Controls Mod-929 Reed-Solomon recovery codewords (2 to 512). Automatic selects an optimal recovery level from your payload."
             )
         }
 
         adaptiveNumberFieldRow(
             title: "Columns",
             infoTitle: "PDF417 Data Columns (1–30)",
-            summary: "Leave blank for Automatic (13 columns for AAMVA IDs), or enter an exact column count from 1 to 30.",
+            summary: "Leave blank for Automatic sizing (~3.4:1 aspect ratio), or enter an exact column count from 1 to 30.",
             prompt: "Auto (1–30)",
             text: $columnsText
         ) { next in
@@ -169,7 +169,7 @@ struct MobileBarcodePrecisionOptionsRowsView: View {
             labelWithInfo(
                 "Preserve Control Bytes",
                 infoTitle: "Preserve Raw Control Characters",
-                summary: "Keeps exact CR, LF, RS (0x1E), FS (0x1C), and fixed-width trailing spaces intact for AAMVA credentials."
+                summary: "Keeps exact CR, LF, RS (0x1E), FS (0x1C), and fixed-width trailing spaces intact for structured manifests and transport records."
             )
         }
         .tint(Color(hex: "#007AFF"))
@@ -215,69 +215,7 @@ struct MobileBarcodePrecisionOptionsRowsView: View {
     }
 }
 
-// MARK: - 2. iOS / iPadOS AAMVA / ID & GS1 / UDI Preset Content Rows (1:1 `Edit field` Inset-Grouped Rows)
-
-struct MobileBarcodeAAMVAPresetRowsView: View {
-    @Binding var draft: AAMVACredentialDraft
-    var onChanged: () -> Void
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    var body: some View {
-        labeledRow("First Name", prompt: "JANE", text: $draft.firstName, caps: .characters)
-        labeledRow("Last Name", prompt: "APPLESEED", text: $draft.lastName, caps: .characters)
-        labeledRow("ID Number", prompt: "D1234567", text: $draft.licenseNumber, caps: .characters)
-        labeledRow("State / Province", prompt: "CA", text: $draft.stateCode, caps: .characters)
-        labeledRow("Birth Date", prompt: "YYYY-MM-DD", text: $draft.dateOfBirthISO, caps: .never)
-        labeledRow("Expires", prompt: "YYYY-MM-DD", text: $draft.expirationDateISO, caps: .never)
-        labeledRow("Street", prompt: "1 INFINITE LOOP", text: $draft.streetAddress, caps: .characters)
-        labeledRow("City", prompt: "CUPERTINO", text: $draft.city, caps: .characters)
-        labeledRow("Postal Code", prompt: "950140000", text: $draft.postalCode, caps: .characters)
-
-        Toggle(isOn: $draft.isRealIDCompliant) {
-            HStack(spacing: 6) {
-                Text("REAL ID Compliant")
-                    .foregroundStyle(.primary)
-                MobileInlineInfoButton(
-                    title: "AAMVA REAL ID Indicator",
-                    summary: "Encodes DDA compliance ('F' REAL ID compliant, 'N' non-compliant) inside a byte-accurate AAMVA CDS v10 PDF417 subfile."
-                )
-            }
-        }
-        .tint(Color(hex: "#007AFF"))
-        .onChange(of: draft.isRealIDCompliant) { _, _ in onChanged() }
-    }
-
-    @ViewBuilder
-    private func labeledRow(
-        _ label: String,
-        prompt: String,
-        text: Binding<String>,
-        caps: TextInputAutocapitalization
-    ) -> some View {
-        let field = TextField(prompt, text: text)
-            .multilineTextAlignment(dynamicTypeSize.isAccessibilitySize ? .leading : .trailing)
-            .textInputAutocapitalization(caps)
-            .autocorrectionDisabled()
-            .accessibilityLabel(label)
-            .onChange(of: text.wrappedValue) { _, _ in onChanged() }
-
-        if dynamicTypeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(label)
-                    .foregroundStyle(.primary)
-                field
-            }
-            .padding(.vertical, 2)
-        } else {
-            HStack(spacing: 12) {
-                Text(label)
-                    .foregroundStyle(.primary)
-                Spacer(minLength: 12)
-                field
-            }
-        }
-    }
-}
+// MARK: - 2. iOS / iPadOS GS1 / UDI Preset Content Rows (1:1 `Edit field` Inset-Grouped Rows)
 
 struct MobileGS1PresetState: Hashable, Sendable {
     var gtin: String = "09501101530003"

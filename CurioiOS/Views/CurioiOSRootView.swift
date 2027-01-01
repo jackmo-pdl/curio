@@ -24,40 +24,15 @@ public struct CurioiOSRootView: View {
                     compactPhoneTabView
                 }
 
-                if let toast = store.toastMessage {
-                    HStack(spacing: 10) {
-                        Text(toast)
-                            .font(.footnote.weight(.semibold))
-                        if store.showUndoDeleteToast && !store.undoDeletedStack.isEmpty {
-                            Button("Undo") {
-                                store.undoLastDelete()
-                            }
-                            .font(.footnote.weight(.bold))
-                            .foregroundStyle(Color.accentColor)
-                        }
-                    }
-                    .padding(.horizontal, CurioSpacing.md)
-                    .padding(.vertical, 10)
-                    .background(.ultraThinMaterial, in: Capsule())
-                    .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
-                    .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
-                    .padding(.bottom, horizontalSizeClass == .regular ? CurioSpacing.xl : 72)
-                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
-                }
+                MobileRootToastOverlay(
+                    store: store,
+                    bottomPadding: horizontalSizeClass == .regular ? CurioSpacing.xl : 72
+                )
             }
             .allowsHitTesting(!store.isAppLocked)
 
-            if let glassNotice = store.centerGlassNotice {
-                MobileCenterLiquidGlassNoticeOverlay(notice: glassNotice) {
-                    withAnimation(reduceMotion ? .easeOut(duration: 0.14) : .snappy(duration: 0.22, extraBounce: 0)) {
-                        if store.centerGlassNotice?.id == glassNotice.id {
-                            store.centerGlassNotice = nil
-                        }
-                    }
-                }
-                .transition(reduceMotion ? .opacity : .scale(scale: 0.96).combined(with: .opacity))
+            MobileRootGlassNoticeOverlay(store: store)
                 .zIndex(10)
-            }
 
             if store.isAppLocked {
                 MobileAppLockOverlayView(store: store)
@@ -76,8 +51,7 @@ public struct CurioiOSRootView: View {
             .frame(width: 0, height: 0)
             .allowsHitTesting(false)
         )
-        .animation(reduceMotion ? .easeOut(duration: 0.14) : .snappy(duration: 0.22, extraBounce: 0), value: store.toastMessage)
-        .animation(reduceMotion ? .easeOut(duration: 0.14) : .snappy(duration: 0.24, extraBounce: 0), value: store.centerGlassNotice)
+
         .onAppear {
             store.updateHorizontalSizeClass(isCompact: horizontalSizeClass != .regular)
         }
@@ -91,6 +65,16 @@ public struct CurioiOSRootView: View {
                 activeCollectionName: store.activeCollection?.name,
                 activeCollectionDocCount: store.activeCollection.map { store.documents(in: $0.id).count }
             )
+        }
+        .sheet(isPresented: $store.showSyncHubSheet) {
+            MobileSyncHubView(store: store) {
+                store.showSyncHubSheet = false
+            }
+        }
+        .sheet(isPresented: $store.showSettingsSheet) {
+            MobileSettingsView(store: store) {
+                store.showSettingsSheet = false
+            }
         }
         .sheet(item: $store.pendingURLDraftDocument) { draftDoc in
             MobileDocumentEditorSheet(
@@ -168,34 +152,41 @@ public struct CurioiOSRootView: View {
             return .search
         }()
         let baseTabs = TabView(selection: $store.selectedTab) {
-            Tab(value: 0) {
+            Tab(value: CurioMobileTab.home) {
                 MobileCollectionsRootView(store: store)
-                    .curioSmoothTabCrossfade(tabValue: 0, selectedTab: store.selectedTab)
+                    .curioSmoothTabCrossfade(tabValue: CurioMobileTab.home, selectedTab: store.selectedTab)
+            } label: {
+                Label("Home", systemImage: "house")
+                    .environment(\.symbolVariants, .none)
+            }
+
+            Tab(value: CurioMobileTab.collections) {
+                MobileCollectionsDatabaseTabView(store: store)
+                    .curioSmoothTabCrossfade(tabValue: CurioMobileTab.collections, selectedTab: store.selectedTab)
             } label: {
                 Label("Collections", systemImage: "folder")
                     .environment(\.symbolVariants, .none)
             }
 
-            Tab(value: 2) {
-                MobileSyncHubView(store: store)
-                    .curioSmoothTabCrossfade(tabValue: 2, selectedTab: store.selectedTab)
+            Tab(value: CurioMobileTab.notes) {
+                MobileNotesTabView(store: store)
+                    .curioSmoothTabCrossfade(tabValue: CurioMobileTab.notes, selectedTab: store.selectedTab)
             } label: {
-                Label("Sync", systemImage: "arrow.triangle.2.circlepath")
-                    .environment(\.symbolVariants, .none)
-                    .curioActiveSyncRotation(isActive: store.isSynchronizingInFlight)
-            }
-
-            Tab(value: 3) {
-                MobileSettingsView(store: store)
-                    .curioSmoothTabCrossfade(tabValue: 3, selectedTab: store.selectedTab)
-            } label: {
-                Label("Settings", systemImage: "gearshape")
+                Label("Notes", systemImage: "note.text")
                     .environment(\.symbolVariants, .none)
             }
 
-            Tab(value: 4, role: searchTabRole) {
+            Tab(value: CurioMobileTab.barcodes) {
+                MobileBarcodesTabView(store: store)
+                    .curioSmoothTabCrossfade(tabValue: CurioMobileTab.barcodes, selectedTab: store.selectedTab)
+            } label: {
+                Label("Barcodes", systemImage: "barcode")
+                    .environment(\.symbolVariants, .none)
+            }
+
+            Tab(value: CurioMobileTab.search, role: searchTabRole) {
                 MobileSearchTabView(store: store)
-                    .curioSmoothTabCrossfade(tabValue: 4, selectedTab: store.selectedTab)
+                    .curioSmoothTabCrossfade(tabValue: CurioMobileTab.search, selectedTab: store.selectedTab)
             } label: {
                 Label("Search", systemImage: "magnifyingglass")
                     .environment(\.symbolVariants, .none)
@@ -236,7 +227,7 @@ struct PadWorkspaceRootView: View {
 
     var body: some View {
         let isPadWideCanvasMode = (store.selectedTab == 0)
-            && (store.inlineMode(for: store.selectedCollectionID) != .list)
+            && (store.showingPadWorkspaceHome || store.inlineMode(for: store.selectedCollectionID) != .list)
 
         Group {
             if isPadWideCanvasMode {
@@ -247,9 +238,20 @@ struct PadWorkspaceRootView: View {
                         .curioMobileBrandNavigationTitle("Curio")
                         .navigationSplitViewColumnWidth(min: 248, ideal: 284, max: 324)
                 } detail: {
-                    NavigationStack(path: $store.collectionsNavPath) {
+                    NavigationStack(path: $store.homeNavPath) {
                         Group {
-                            if let colID = store.selectedCollectionID,
+                            if store.showingPadWorkspaceHome {
+                                PadWorkspaceHomeView(
+                                    store: store,
+                                    onNewCollection: {
+                                        newSubcollectionParentID = nil
+                                        showNewCollectionSheet = true
+                                    },
+                                    onNewDocumentInCollection: { colID in
+                                        newDocTargetCollection = IdentifiedCollectionSheetTarget(id: colID)
+                                    }
+                                )
+                            } else if let colID = store.selectedCollectionID,
                                let col = store.collections.first(where: { $0.id == colID }) {
                                 MobileCollectionDetailScreen(
                                     store: store,
@@ -352,28 +354,19 @@ struct PadWorkspaceRootView: View {
                                 .id(docID)
                                 .transition(.opacity)
                             } else {
-                                let isNoteCol = store.activeCollection?.containerKind.isNoteContainer == true
-                                ContentUnavailableView {
-                                    Label(isNoteCol ? "Select a Note" : "Select a Document", systemImage: isNoteCol ? "note.text" : "doc.text")
-                                } description: {
-                                    Text(isNoteCol ? "Choose a note from the list or create a new note." : "Choose a document from the list or create a new document.")
-                                } actions: {
-                                    if store.selectedTab == 0,
-                                       let col = store.activeCollection,
-                                       store.isCollectionAccessible(col) {
-                                        Button(isNoteCol ? "New Note" : "New document") {
-                                            if col.containerKind.isNoteContainer {
-                                                _ = store.createAndOpenNewNote(in: col.id, isSplitView: true)
-                                            } else {
-                                                newDocTargetCollection = IdentifiedCollectionSheetTarget(id: col.id)
-                                            }
+                                MobileCollectionOverviewInspectorView(
+                                    store: store,
+                                    onNewDocument: { col in
+                                        if col.containerKind.isNoteContainer {
+                                            _ = store.createAndOpenNewNote(in: col.id, isSplitView: true)
+                                        } else {
+                                            newDocTargetCollection = IdentifiedCollectionSheetTarget(id: col.id)
                                         }
-                                    .buttonStyle(.borderedProminent)
-                                    }
-                                }
+                                    },
+                                    onOpenFields: { col in fieldsTargetCollection = IdentifiedCollectionSheetTarget(id: col.id) },
+                                    onEditCollection: { col in editingCollection = col }
+                                )
                                 .transition(.opacity)
-                                .navigationTitle(store.activeCollection?.name ?? "Collections")
-                                .navigationBarTitleDisplayMode(.inline)
                             }
                         }
                     }
@@ -471,12 +464,38 @@ struct PadWorkspaceRootView: View {
         let _ = store.syncStatusRevision
         let trimmedQuery = globalSearchText.trimmingCharacters(in: .whitespacesAndNewlines)
         let pinnedDocs = store.pinnedDocuments
-        let peers = store.syncKeyring.trustedPeers
 
         return List {
             if !trimmedQuery.isEmpty {
                 PadSidebarGlobalSearchSectionsView(store: store, trimmedQuery: trimmedQuery)
             } else {
+                // Section 0: Home
+                Section {
+                    let isHomeSelected = (store.selectedTab == 0 && store.showingPadWorkspaceHome)
+                    Button {
+                        CurioMobileAppleMotion.performSelection(reduceMotion: reduceMotion) {
+                            store.openPadWorkspaceHome()
+                        }
+                    } label: {
+                        HStack(spacing: 11) {
+                            CurioMobileBadgeIcon(systemName: "house", colorHex: CurioSemanticAccentHex.catalog, size: 26)
+                            Text("Home")
+                                .font(.subheadline.weight(isHomeSelected ? .semibold : .regular))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                            Spacer(minLength: 6)
+                            CurioAppleDisclosureChevron(isSelected: isHomeSelected)
+                        }
+                        .padding(.leading, 6)
+                        .padding(.trailing, 4)
+                        .padding(.vertical, 3.5)
+                    }
+                    .buttonStyle(CurioMobileInteractiveRowButtonStyle(cornerRadius: 11, showsHoverFill: !isHomeSelected))
+                    .accessibilityIdentifier("Home")
+                    .accessibilityLabel("Workspace Home")
+                    .listRowBackground(padSidebarRowBackground(isSelected: isHomeSelected))
+                }
+
                 // Section 1: Pinned
                 Section {
                     if isPinnedSectionExpanded {
@@ -493,7 +512,7 @@ struct PadWorkspaceRootView: View {
                             }
                         } label: {
                             HStack(spacing: 11) {
-                                CurioMobileBadgeIcon(systemName: "pin.fill", colorHex: "#007AFF", size: 26)
+                                CurioMobileBadgeIcon(systemName: "pin.fill", colorHex: CurioSemanticAccentHex.pinned, size: 26)
                                 Text("All Pinned")
                                     .font(.subheadline.weight(isAllPinnedSelected ? .semibold : .regular))
                                     .foregroundStyle(.primary)
@@ -516,20 +535,18 @@ struct PadWorkspaceRootView: View {
                         .accessibilityLabel("Pinned")
                         .listRowBackground(padSidebarRowBackground(isSelected: isAllPinnedSelected))
 
-                        ForEach(Array(pinnedDocs.prefix(DocumentRecord.maxPinnedDocuments))) { doc in
-                            let isSelectedDoc = (store.selectedTab == 0 && store.selectedDocumentID == doc.id)
+                        ForEach(pinnedDocs) { doc in
+                            let isSelectedDoc = (!store.showingPadWorkspaceHome && store.selectedTab == 0 && store.selectedDocumentID == doc.id)
                             Button {
                                 CurioMobileAppleMotion.performSelection(reduceMotion: reduceMotion) {
+                                    store.showingPadWorkspaceHome = false
                                     store.selectedTab = 0
                                     store.selectedCollectionID = doc.collectionID
                                     store.selectedDocumentID = doc.id
                                 }
                             } label: {
                                 HStack(spacing: 11) {
-                                    Image(systemName: "pin.fill")
-                                        .font(.caption.weight(.medium))
-                                        .foregroundStyle(Color.blue)
-                                        .frame(width: 26)
+                                    PadSidebarPinnedGlyph()
                                     Text(doc.primaryTitle(fields: store.fields(for: doc.collectionID)))
                                         .font(.subheadline.weight(isSelectedDoc ? .semibold : .regular))
                                         .foregroundStyle(.primary)
@@ -604,7 +621,6 @@ struct PadWorkspaceRootView: View {
                                     .background(Color.blue, in: Capsule())
                             }
                             .buttonStyle(.plain)
-                            .curioTutorialTarget(true, step: .makeCollection, id: "padCollectionsHeaderNewBtn", shape: .capsule, priority: 42)
                         }
                     }
                     .padding(.leading, 6)
@@ -634,7 +650,7 @@ struct PadWorkspaceRootView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             PadFloatingSidebarModeSwitcher(
                 selectedTab: $store.selectedTab,
-                hasLinkedPeers: !peers.isEmpty,
+                hasLinkedPeers: store.hasLinkedSyncPeers,
                 isSyncing: store.isSynchronizingInFlight,
                 onSelectCollections: {
                     store.selectedTab = 0
@@ -685,10 +701,11 @@ struct PadWorkspaceRootView: View {
     private func padSidebarCollectionRow(_ col: CollectionSchema, indent: CGFloat) -> some View {
         let accessible = store.isCollectionAccessible(col)
         let count = store.documents(in: col.id).count
-        let isSelected = (store.selectedTab == 0 && store.selectedCollectionID == col.id)
+        let isSelected = (!store.showingPadWorkspaceHome && store.selectedTab == 0 && store.selectedCollectionID == col.id)
 
         Button {
             CurioMobileAppleMotion.performSelection(reduceMotion: reduceMotion) {
+                store.showingPadWorkspaceHome = false
                 store.selectedTab = 0
                 store.selectedCollectionID = col.id
                 if let activeDocID = store.selectedDocumentID,
@@ -819,6 +836,7 @@ struct PadWorkspaceRootView: View {
 struct PadPinnedContentColumnView: View {
     @Bindable var store: MobileWorkspaceStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
     @State private var searchText: String = ""
     @State private var editingDoc: DocumentRecord?
     @State private var newDocTargetCollection: IdentifiedCollectionSheetTarget?
@@ -942,7 +960,7 @@ struct PadPinnedContentColumnView: View {
                         } label: {
                             Label("Unpin", systemImage: "pin.slash.fill")
                         }
-                        .tint(.blue)
+                        .tint(Color(hex: CurioSemanticAccentHex.pinned))
                     }
                     .contextMenu {
                         MobileDocumentContextMenuActions(
@@ -1063,27 +1081,12 @@ struct MobileCollectionsRootView: View {
     @State private var isCollectionsSectionExpanded: Bool = true
 
     var body: some View {
-        NavigationStack(path: $store.collectionsNavPath) {
+        NavigationStack(path: $store.homeNavPath) {
             collectionsSidebarList
                 .navigationTitle("Curio")
                 .navigationBarTitleDisplayMode(.large)
                 .curioMobileBrandNavigationTitle("Curio")
-                .navigationDestination(for: MobileNavigationRoute.self) { route in
-                    switch route {
-                    case .collection(let colID):
-                        if let col = store.collections.first(where: { $0.id == colID }) {
-                            MobileCollectionDetailScreen(
-                                store: store,
-                                collection: col,
-                                isSplitViewContentColumn: false
-                            )
-                        }
-                    case .document(let docID):
-                        MobileDocumentDetailView(store: store, documentID: docID)
-                    case .allPinned:
-                        MobilePinnedTabView(store: store, wrapsInNavigationStack: false)
-                    }
-                }
+                .curioMobileRouteDestinations(store: store)
         }
         .sheet(isPresented: $showNewCollectionSheet) {
             MobileNewCollectionSheet(
@@ -1124,6 +1127,41 @@ struct MobileCollectionsRootView: View {
         List {
             MobileHomeTipSection(store: store)
 
+            MobileHomeQuickCaptureSection(
+                store: store,
+                onNewCollection: {
+                    newSubcollectionParentID = nil
+                    showNewCollectionSheet = true
+                },
+                onNewDocumentInCollection: { colID in
+                    newDocTargetCollection = IdentifiedCollectionSheetTarget(id: colID)
+                }
+            )
+
+            MobileHomeCollectionsBentoSection(
+                store: store,
+                isExpanded: $isCollectionsSectionExpanded,
+                onNewCollection: {
+                    newSubcollectionParentID = nil
+                    showNewCollectionSheet = true
+                },
+                onNewSubcollection: { parentID in
+                    newSubcollectionParentID = parentID
+                    showNewCollectionSheet = true
+                },
+                onEditCollection: { col in
+                    editingCollection = col
+                },
+                onNewDocumentInCollection: { colID in
+                    newDocTargetCollection = IdentifiedCollectionSheetTarget(id: colID)
+                },
+                onManageFields: { colID in
+                    fieldsTargetCollection = IdentifiedCollectionSheetTarget(id: colID)
+                }
+            )
+
+            MobileHomeRediscoverSection(store: store)
+
             MobileHomePinnedShowcaseSection(
                 store: store,
                 isExpanded: $isPinnedSectionExpanded,
@@ -1159,51 +1197,15 @@ struct MobileCollectionsRootView: View {
                     )
                 }
             )
-
-            PhonePinnedWebClipsSectionView(store: store)
-
-            PhoneNotesAndToolsSectionView(store: store)
-
-            Section {
-                if isCollectionsSectionExpanded {
-                    ForEach(store.rootCollections) { col in
-                        collectionRow(col, indent: 0)
-                        ForEach(store.subcollections(of: col.id)) { sub in
-                            collectionRow(sub, indent: 18)
-                        }
-                    }
-                }
-            } header: {
-                HStack {
-                    CurioMobileCollapsibleSectionHeader("Collections", isExpanded: $isCollectionsSectionExpanded)
-                    Spacer()
-                    if store.isTutorialStepActive(.makeCollection) {
-                        Button {
-                            newSubcollectionParentID = nil
-                            showNewCollectionSheet = true
-                        } label: {
-                            Label("New", systemImage: "plus")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 3.5)
-                                .background(Color.blue, in: Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .curioTutorialTarget(true, step: .makeCollection, id: "phoneCollectionsHeaderNewBtn", shape: .capsule, priority: 42)
-                    }
-                }
-            }
-            .textCase(nil)
-
-            PhoneToolsSectionView(store: store)
         }
         .listStyle(.insetGrouped)
         .listSectionSpacing(14)
         .contentMargins(.top, 4, for: .scrollContent)
         .curioMobileListEdgeBlur()
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                MobileHomeSyncStatusPillButton(store: store)
+                MobileHomeSettingsButton(store: store)
                 MobileSidebarPlusCreateMenu(
                     store: store,
                     isSplitView: false,
@@ -1221,173 +1223,6 @@ struct MobileCollectionsRootView: View {
             }
         }
     }
-
-    @ViewBuilder
-    private func collectionRow(_ col: CollectionSchema, indent: CGFloat) -> some View {
-        let accessible = store.isCollectionAccessible(col)
-        let count = store.documents(in: col.id).count
-
-        let rowLabel = HStack(spacing: 11) {
-            CurioMobileBadgeIcon(systemName: col.iconName, colorHex: col.accentHex, size: 28)
-
-            HStack(spacing: 6) {
-                Text(col.name)
-                    .font(.body)
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                if col.localOnly {
-                    Image(systemName: "iphone.slash")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            Spacer(minLength: 8)
-
-            if col.isLocked {
-                CurioVaultPadlockIcon(isUnlocked: accessible, failedAttemptCount: store.passphraseFailureRevision)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-            if !col.isLocked || accessible {
-                Text("\(count)")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-            }
-            CurioAppleDisclosureChevron()
-        }
-        .padding(.vertical, 1)
-        .padding(.leading, 2 + indent)
-        .contentShape(Rectangle())
-
-        Button {
-            store.collectionsNavPath.append(.collection(col.id))
-        } label: {
-            rowLabel
-        }
-        .buttonStyle(CurioMobileInteractiveRowButtonStyle())
-        .listRowInsets(EdgeInsets(top: 7, leading: 14, bottom: 7, trailing: 14))
-        .hoverEffect(.highlight)
-        .accessibilityIdentifier("collectionRow.\(col.name)")
-        .contextMenu {
-            Button {
-                if accessible {
-                    newDocTargetCollection = IdentifiedCollectionSheetTarget(id: col.id)
-                } else {
-                    store.requestUnlockCollection(col)
-                }
-            } label: {
-                Label("New Document", systemImage: "doc.badge.plus")
-            }
-
-            Button {
-                newSubcollectionParentID = col.id
-                showNewCollectionSheet = true
-            } label: {
-                Label("New Sub-collection", systemImage: "folder.badge.plus")
-            }
-
-            Divider()
-
-            Button {
-                editingCollection = col
-            } label: {
-                Label("Edit Collection", systemImage: "pencil")
-            }
-
-            Button {
-                if accessible {
-                    fieldsTargetCollection = IdentifiedCollectionSheetTarget(id: col.id)
-                } else {
-                    store.requestUnlockCollection(col)
-                }
-            } label: {
-                Label("Fields", systemImage: "slider.horizontal.3")
-            }
-
-            Menu {
-                Button {
-                    var copy = col
-                    copy.shortcutsPolicy = .allowed
-                    store.updateCollection(copy)
-                } label: {
-                    if col.shortcutsPolicy == .allowed {
-                        Label("Allowed", systemImage: "checkmark")
-                    } else {
-                        Text("Allowed")
-                    }
-                }
-
-                Button {
-                    var copy = col
-                    copy.shortcutsPolicy = .requireBiometrics
-                    store.updateCollection(copy)
-                } label: {
-                    if col.shortcutsPolicy == .requireBiometrics {
-                        Label("Require Face ID", systemImage: "checkmark")
-                    } else {
-                        Text("Require Face ID")
-                    }
-                }
-
-                Button {
-                    var copy = col
-                    copy.shortcutsPolicy = .disabled
-                    store.updateCollection(copy)
-                } label: {
-                    if col.shortcutsPolicy == .disabled {
-                        Label("Hidden", systemImage: "checkmark")
-                    } else {
-                        Text("Hidden")
-                    }
-                }
-            } label: {
-                Label("Shortcuts Access", systemImage: "sparkles.rectangle.stack")
-            }
-
-            Button {
-                if col.isLocked {
-                    if accessible {
-                        store.lockCollectionSession(col.id)
-                        store.showToast("Locked \"\(col.name)\"")
-                    } else {
-                        store.requestUnlockCollection(col)
-                    }
-                } else {
-                    var copy = col
-                    copy.isLocked = true
-                    store.updateCollection(copy)
-                }
-            } label: {
-                if col.isLocked && !accessible {
-                    Label("Unlock", systemImage: "lock.open.fill")
-                } else {
-                    Label("Lock", systemImage: "lock.fill")
-                }
-            }
-
-            Divider()
-
-            Button(role: .destructive) {
-                store.requestDeleteCollectionConfirmation(col.id)
-            } label: {
-                Label("Delete Collection…", systemImage: "trash")
-            }
-        }
-        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            Button { store.requestDeleteCollectionConfirmation(col.id) } label: {
-                Label("Delete", systemImage: "trash")
-            }
-            .tint(.red)
-            Button {
-                editingCollection = col
-            } label: {
-                Label("Edit", systemImage: "pencil")
-            }
-            .tint(.blue)
-        }
-    }
 }
 
 // MARK: - Collection Detail Screen (Consistent Top Controls, List ↔ Gallery, Scoped Search, Fluid Swipes & Context Menus)
@@ -1399,12 +1234,28 @@ enum MobileCollectionSearchScope: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+@MainActor
+private final class MobileCollectionResultsMemoBox {
+    struct VisibleKey: Equatable {
+        let dataRev: Int; let unlockedIDs: Set<UUID>; let colID: UUID; let savedViewID: UUID?
+        let pinnedOnly: Bool; let idxFieldID: UUID?; let idxBucket: String?; let query: String
+        let sortFieldID: UUID?; let sortAscending: Bool
+    }
+    struct OtherKey: Equatable {
+        let dataRev: Int; let unlockedIDs: Set<UUID>; let colID: UUID; let query: String; let scope: MobileCollectionSearchScope
+    }
+    var visibleKey: VisibleKey?; var visibleDocs: [DocumentRecord] = []
+    var otherKey: OtherKey?; var otherDocs: [DocumentRecord] = []
+}
+
 struct MobileCollectionDetailScreen: View {
     @Bindable var store: MobileWorkspaceStore
     let collection: CollectionSchema
     var isSplitViewContentColumn: Bool = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var resultsMemo = MobileCollectionResultsMemoBox()
     @State private var searchText: String = ""
     @State private var searchScope: MobileCollectionSearchScope = .currentCollection
     @State private var showChartsSheet: Bool = false
@@ -1414,6 +1265,7 @@ struct MobileCollectionDetailScreen: View {
     @State private var editingDoc: DocumentRecord?
     @State private var quickRecipeDoc: DocumentRecord?
     @State private var showCollectionQuickRecipes: Bool = false
+    @State private var showSpatialStorageSheet: Bool = false
     @State private var sharePayload: MobileSharePayload?
     @State private var prefillBarcodeQuery: String?
     @State private var showBarcodeScanner: Bool = false
@@ -1423,6 +1275,8 @@ struct MobileCollectionDetailScreen: View {
     @State private var showCollectionMapSheet: Bool = false
     @State private var showEditCollectionSheet: Bool = false
     @State private var showNewSubcollectionSheet: Bool = false
+    @State private var showNewSavedViewSheet: Bool = false
+    @State private var showOverviewSheet: Bool = false
 
     private var liveCollection: CollectionSchema {
         store.collections.first(where: { $0.id == collection.id }) ?? collection
@@ -1440,7 +1294,6 @@ struct MobileCollectionDetailScreen: View {
                         .font(.largeTitle)
                         .imageScale(.large)
                         .foregroundStyle(Color.blue)
-                        .curioLockSymbolEffects(failedAttemptCount: store.passphraseFailureRevision)
 
                     Text("\(col.name) Is Protected")
                         .font(.title3.weight(.semibold))
@@ -1485,7 +1338,6 @@ struct MobileCollectionDetailScreen: View {
                 isSplitViewContentColumn: isSplitViewContentColumn,
                 activeMode: activeMode,
                 collection: col,
-                tutorialDestination: store.activeTutorialDestination,
                 onNewDocument: {
                     if col.containerKind.isNoteContainer {
                         _ = store.createAndOpenNewNote(in: col.id, isSplitView: isSplitViewContentColumn)
@@ -1525,9 +1377,9 @@ struct MobileCollectionDetailScreen: View {
                         store.setInlineMode(chosenMode, for: col.id)
                     }
                 },
-                onOpenCharts: {
-                    showChartsSheet = true
-                },
+                onOpenCharts: (store.isTutorialStepActive(.viewCharts) && activeMode != .dashboard)
+                    ? { showChartsSheet = true }
+                    : nil,
                 onOpenFields: {
                     if store.isTutorialStepActive(.configureFieldsAndSummary) && store.tourCoordinator.needsSummarySetupInStep2 {
                         showSummarySheet = true
@@ -1594,6 +1446,11 @@ struct MobileCollectionDetailScreen: View {
                 prefillCatalogQuery: prefillBarcodeQuery
             )
         }
+        .sheet(isPresented: $showOverviewSheet) {
+            MobileCollectionOverviewSheet(store: store, collectionID: col.id) { doc in
+                store.collectionsNavPath.append(.document(doc.id))
+            }
+        }
         .sheet(item: $editingDoc) { doc in
             MobileDocumentEditorSheet(
                 store: store,
@@ -1615,6 +1472,13 @@ struct MobileCollectionDetailScreen: View {
                 initialSourceDocumentID: store.selectedDocumentID
             )
         }
+        .sheet(isPresented: $showSpatialStorageSheet) {
+            MobileSpatialStorageAndLabelsSheet(
+                store: store,
+                initialCollectionID: col.id,
+                initialDocumentID: store.selectedDocumentID
+            )
+        }
         .sheet(item: $sharePayload) { payload in
             MobileActivityShareSheet(payload: payload)
                 .presentationDetents([.medium, .large])
@@ -1630,6 +1494,14 @@ struct MobileCollectionDetailScreen: View {
         }
         .sheet(isPresented: $showFieldsSheet) {
             MobileFieldsManagerSheet(store: store, collectionID: col.id)
+        }
+        .sheet(isPresented: $showNewSavedViewSheet) {
+            MobileNewSavedViewSheet(
+                store: store,
+                collection: col,
+                activeSortFieldID: activeSortFieldID,
+                sortAscending: sortAscending
+            )
         }
         .sheet(isPresented: $showListsSheet) {
             NavigationStack {
@@ -1673,7 +1545,7 @@ struct MobileCollectionDetailScreen: View {
         let colFields = store.fields(for: col.id)
         let allowedModes: [MobileWorkspaceInlineMode] = (isWebClips || isNoteContainer)
             ? [.list, .gallery]
-            : [.list, .gallery, .table, .kanban]
+            : [.list, .gallery, .table, .kanban, .dashboard]
 
         Menu {
             Picker(
@@ -1697,12 +1569,6 @@ struct MobileCollectionDetailScreen: View {
         }
 
         if col.containerKind == .collection {
-            Button {
-                showChartsSheet = true
-            } label: {
-                Label("Charts", systemImage: "chart.bar.xaxis")
-            }
-
             MobileCollectionMapMenuContent(
                 store: store,
                 collection: col,
@@ -1713,6 +1579,9 @@ struct MobileCollectionDetailScreen: View {
         Divider()
 
         if isSplitViewContentColumn {
+            if store.selectedDocumentID != nil {
+                Button { store.selectedDocumentID = nil } label: { Label("Show Overview", systemImage: "sidebar.right") }
+            }
             Button {
                 let visibleDocs = resolvedVisibleDocuments(for: col)
                 if let exported = store.exportCollectionTable(
@@ -1725,6 +1594,8 @@ struct MobileCollectionDetailScreen: View {
             } label: {
                 Label(isNoteContainer ? (col.containerKind == .notebook ? "Share Notebook…" : "Share Notes…") : "Share Collection…", systemImage: "square.and.arrow.up")
             }
+        } else {
+            Button { showOverviewSheet = true } label: { Label("Overview", systemImage: "info.circle") }
         }
 
         if let activeViewID = store.activeSavedViewByCollectionID[col.id],
@@ -1805,6 +1676,14 @@ struct MobileCollectionDetailScreen: View {
                 Label("Quick Recipes", systemImage: "wand.and.stars")
             }
 
+            if col.containerKind == .collection {
+                Button {
+                    showSpatialStorageSheet = true
+                } label: {
+                    Label("Storage, Lending & QR Labels", systemImage: "shippingbox")
+                }
+            }
+
             Button {
                 store.openBarcodeStudio(tab: .scan, preferredCollectionID: col.id)
             } label: {
@@ -1849,6 +1728,8 @@ struct MobileCollectionDetailScreen: View {
             store.setInlineMode(.table, for: col.id)
         case .kanban:
             store.setInlineMode(.kanban, for: col.id)
+        case .calendar:
+            store.setInlineMode(.calendar, for: col.id)
         case .charts:
             showChartsSheet = true
         }
@@ -1857,6 +1738,7 @@ struct MobileCollectionDetailScreen: View {
     private func documentMatchesQuery(_ doc: DocumentRecord, fields: [FieldDefinition], query: String) -> Bool {
         if doc.primaryTitle(fields: fields).localizedCaseInsensitiveContains(query) { return true }
         if doc.shortID.localizedCaseInsensitiveContains(query) { return true }
+        if doc.normalizedPageBodyMarkdown?.localizedCaseInsensitiveContains(query) == true { return true }
         return fields.contains { f in
             store.displayString(for: f, on: doc).localizedCaseInsensitiveContains(query)
         }
@@ -1874,27 +1756,95 @@ struct MobileCollectionDetailScreen: View {
     }
 
     private func resolvedVisibleDocuments(for col: CollectionSchema) -> [DocumentRecord] {
+        let trimmedQuery = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let activeViewID = store.activeSavedViewByCollectionID[col.id]
+        let pinnedOnly = store.activePinnedOnlyCollectionIDs.contains(col.id)
+        let idxFilter = store.activeIndexFilterByCollectionID[col.id]
+        let memoKey = MobileCollectionResultsMemoBox.VisibleKey(
+            dataRev: store.coreStore.dataRevision &+ store.privacyRefreshRevision,
+            unlockedIDs: store.unlockedCollectionIDs,
+            colID: col.id,
+            savedViewID: activeViewID,
+            pinnedOnly: pinnedOnly,
+            idxFieldID: idxFilter?.fieldID,
+            idxBucket: idxFilter?.bucket,
+            query: trimmedQuery,
+            sortFieldID: activeSortFieldID,
+            sortAscending: sortAscending
+        )
+        if resultsMemo.visibleKey == memoKey {
+            return resultsMemo.visibleDocs
+        }
+
         let fields = store.fields(for: col.id)
-        let baseDocs: [DocumentRecord] = {
-            if let activeViewID = store.activeSavedViewByCollectionID[col.id],
+        var baseDocs: [DocumentRecord] = {
+            if let activeViewID,
                store.savedViews.contains(where: { $0.id == activeViewID }),
                let viewDocs = try? store.coreStore.shortcutsDocumentsInSavedView(activeViewID) {
                 return viewDocs
             }
             return store.documents(in: col.id)
         }()
-        let trimmedQuery = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let subset = trimmedQuery.isEmpty ? baseDocs : baseDocs.filter { doc in
-            documentMatchesQuery(doc, fields: fields, query: trimmedQuery)
+        if pinnedOnly {
+            baseDocs = baseDocs.filter(\.isFavorite)
         }
-        guard let sortID = activeSortFieldID,
-              let sf = fields.first(where: { $0.id == sortID }) else {
-            return subset
+        if let idxFilter,
+           let idxField = fields.first(where: { $0.id == idxFilter.fieldID }) {
+            baseDocs = baseDocs.filter { store.indexBucket(for: $0, field: idxField) == idxFilter.bucket }
         }
-        return subset.sorted { lhs, rhs in
-            let cmp = store.compareDocuments(lhs, rhs, by: sf)
-            return sortAscending ? (cmp != .orderedDescending) : (cmp == .orderedDescending)
+        let subset: [DocumentRecord]
+        if trimmedQuery.isEmpty {
+            subset = baseDocs
+        } else if !col.isLocked,
+                  let ftsIDs = try? store.database.searchDocumentIDsFTS(query: trimmedQuery, collectionID: col.id),
+                  !ftsIDs.isEmpty {
+            let ftsSet = Set(ftsIDs)
+            subset = baseDocs.filter { doc in
+                ftsSet.contains(doc.id) || documentMatchesQuery(doc, fields: fields, query: trimmedQuery)
+            }
+        } else {
+            subset = baseDocs.filter { doc in
+                documentMatchesQuery(doc, fields: fields, query: trimmedQuery)
+            }
         }
+        let finalDocs: [DocumentRecord]
+        if let sortID = activeSortFieldID,
+           let sf = fields.first(where: { $0.id == sortID }) {
+            finalDocs = store.sortedDocuments(subset, by: sf, ascending: sortAscending)
+        } else {
+            finalDocs = subset
+        }
+        resultsMemo.visibleKey = memoKey
+        resultsMemo.visibleDocs = finalDocs
+        return finalDocs
+    }
+
+    private func resolvedOtherCollectionMatches(for col: CollectionSchema, trimmedQuery: String) -> [DocumentRecord] {
+        guard !trimmedQuery.isEmpty, searchScope == .allCollections else { return [] }
+        let otherKey = MobileCollectionResultsMemoBox.OtherKey(
+            dataRev: store.coreStore.dataRevision &+ store.privacyRefreshRevision,
+            unlockedIDs: store.unlockedCollectionIDs,
+            colID: col.id,
+            query: trimmedQuery,
+            scope: searchScope
+        )
+        if resultsMemo.otherKey == otherKey {
+            return resultsMemo.otherDocs
+        }
+        let ftsHits = Set((try? store.database.searchDocumentIDsFTS(query: trimmedQuery)) ?? [])
+        let collectionsByID = Dictionary(uniqueKeysWithValues: store.collections.map { ($0.id, $0) })
+        let matches = store.orderedDocumentIDs.compactMap { id -> DocumentRecord? in
+            guard let doc = store.documentsByID[id],
+                  doc.collectionID != col.id,
+                  let docCol = collectionsByID[doc.collectionID],
+                  store.isCollectionAccessible(docCol) else { return nil }
+            if ftsHits.contains(id) { return doc }
+            let docFields = store.fields(for: docCol.id)
+            return documentMatchesQuery(doc, fields: docFields, query: trimmedQuery) ? doc : nil
+        }
+        resultsMemo.otherKey = otherKey
+        resultsMemo.otherDocs = matches
+        return matches
     }
 
     @ViewBuilder
@@ -1902,34 +1852,34 @@ struct MobileCollectionDetailScreen: View {
         let fields = store.fields(for: col.id)
         let trimmedQuery = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         let filteredDocs = resolvedVisibleDocuments(for: col)
+        let otherCollectionMatches = resolvedOtherCollectionMatches(for: col, trimmedQuery: trimmedQuery)
 
-        let otherCollectionMatches: [DocumentRecord] = {
-            guard !trimmedQuery.isEmpty, searchScope == .allCollections else { return [] }
-            let ftsHits = Set((try? store.database.searchDocumentIDsFTS(query: trimmedQuery)) ?? [])
-            return store.orderedDocumentIDs.compactMap { id in
-                guard let doc = store.documentsByID[id],
-                      doc.collectionID != col.id,
-                      let docCol = store.collections.first(where: { $0.id == doc.collectionID }),
-                      store.isCollectionAccessible(docCol) else { return nil }
-                if ftsHits.contains(id) { return doc }
-                let docFields = store.fields(for: docCol.id)
-                return documentMatchesQuery(doc, fields: docFields, query: trimmedQuery) ? doc : nil
-            }
-        }()
+        let hasSubcollections = trimmedQuery.isEmpty && !store.subcollections(of: col.id).isEmpty
+        let hasQuickFilter = trimmedQuery.isEmpty && store.hasActiveQuickFilter(in: col.id)
 
-        if filteredDocs.isEmpty && otherCollectionMatches.isEmpty {
+        if filteredDocs.isEmpty && otherCollectionMatches.isEmpty && !hasSubcollections {
             VStack(spacing: 0) {
                 MobileOptionalInlineTourHeader(store: store, collectionID: col.id, verticalPadding: 8)
+                if trimmedQuery.isEmpty {
+                    MobileCollectionQuickFilterChipBar(
+                        store: store,
+                        collection: col,
+                        onRequestNewSavedView: { showNewSavedViewSheet = true }
+                    )
+                    .padding(.top, 4)
+                }
 
                 ContentUnavailableView {
                     Label(
-                        trimmedQuery.isEmpty
+                        (trimmedQuery.isEmpty && !hasQuickFilter)
                             ? (col.containerKind == .webClips ? "No Web Clips Yet" : (col.containerKind.isNoteContainer ? "No Notes" : "No documents"))
                             : "No Matches",
                         systemImage: col.iconName
                     )
                 } description: {
-                    if trimmedQuery.isEmpty {
+                    if hasQuickFilter {
+                        Text("No items match the selected filter.")
+                    } else if trimmedQuery.isEmpty {
                         if col.containerKind == .webClips {
                             Text("Share any webpage or selected text from Safari using the Share Sheet to save clips here.")
                         } else if col.containerKind.isNoteContainer {
@@ -1941,7 +1891,12 @@ struct MobileCollectionDetailScreen: View {
                         Text("Try a different search or switch to All Collections & Notes.")
                     }
                 } actions: {
-                    if trimmedQuery.isEmpty {
+                    if hasQuickFilter {
+                        Button("Show All") {
+                            store.clearQuickFilters(in: col.id)
+                        }
+                        .buttonStyle(.borderedProminent)
+                    } else if trimmedQuery.isEmpty {
                         Button(col.containerKind == .webClips ? "New Clip" : (col.containerKind.isNoteContainer ? "New Note" : "New document")) {
                             if col.containerKind.isNoteContainer {
                                 _ = store.createAndOpenNewNote(in: col.id, isSplitView: isSplitViewContentColumn)
@@ -1954,11 +1909,28 @@ struct MobileCollectionDetailScreen: View {
                     }
                 }
             }
-        } else if activeMode != .list && otherCollectionMatches.isEmpty {
+        } else if activeMode != .list && otherCollectionMatches.isEmpty && (!filteredDocs.isEmpty || activeMode == .gallery || activeMode == .dashboard || activeMode == .calendar) {
             switch activeMode {
+            case .dashboard:
+                MobileInlineCollectionDashboardPane(
+                    store: store,
+                    collection: col,
+                    docs: filteredDocs,
+                    fields: fields,
+                    showQuickFilterBar: trimmedQuery.isEmpty,
+                    onRequestNewSavedView: { showNewSavedViewSheet = true }
+                )
             case .table:
                 VStack(spacing: 0) {
                     MobileOptionalInlineTourHeader(store: store, collectionID: col.id)
+                    if trimmedQuery.isEmpty {
+                        MobileCollectionQuickFilterChipBar(
+                            store: store,
+                            collection: col,
+                            onRequestNewSavedView: { showNewSavedViewSheet = true }
+                        )
+                        .padding(.vertical, 2)
+                    }
                     MobileInlineTableView(
                         store: store,
                         collection: col,
@@ -1982,6 +1954,14 @@ struct MobileCollectionDetailScreen: View {
             case .kanban:
                 VStack(spacing: 0) {
                     MobileOptionalInlineTourHeader(store: store, collectionID: col.id)
+                    if trimmedQuery.isEmpty {
+                        MobileCollectionQuickFilterChipBar(
+                            store: store,
+                            collection: col,
+                            onRequestNewSavedView: { showNewSavedViewSheet = true }
+                        )
+                        .padding(.vertical, 2)
+                    }
                     MobileInlineBoardView(
                         store: store,
                         collection: col,
@@ -2000,6 +1980,29 @@ struct MobileCollectionDetailScreen: View {
                         }
                     )
                 }
+            case .calendar:
+                VStack(spacing: 0) {
+                    MobileOptionalInlineTourHeader(store: store, collectionID: col.id)
+                    if trimmedQuery.isEmpty {
+                        MobileCollectionQuickFilterChipBar(
+                            store: store,
+                            collection: col,
+                            onRequestNewSavedView: { showNewSavedViewSheet = true }
+                        )
+                        .padding(.vertical, 2)
+                    }
+                    MobileInlineCalendarView(
+                        store: store,
+                        collection: col,
+                        docs: filteredDocs,
+                        fields: fields,
+                        isSplitViewContentColumn: isSplitViewContentColumn,
+                        onOpenFieldsSheet: { showFieldsSheet = true },
+                        onShareICSFile: { url in
+                            sharePayload = MobileSharePayload(items: [url])
+                        }
+                    )
+                }
             case .gallery, .list:
                 inlineGalleryBody(col: col, fields: fields, docs: filteredDocs)
             }
@@ -2008,8 +2011,35 @@ struct MobileCollectionDetailScreen: View {
 
             List {
                 MobileSampleReadyInlineTipSection(store: store, collectionID: col.id)
+                if hasSubcollections {
+                    MobileCollectionSubcollectionsListSection(
+                        store: store,
+                        collection: col,
+                        isSplitViewContentColumn: isSplitViewContentColumn
+                    )
+                }
                 if hasSummary && !col.summaryPinnedToBottom && !filteredDocs.isEmpty {
-                    summarySection(col: col, docs: filteredDocs).curioOnboardingSummaryPulse(revision: store.tourCoordinator.summaryPulseRevision)
+                    summarySection(col: col, docs: filteredDocs)
+                }
+                if trimmedQuery.isEmpty {
+                    MobileCollectionQuickFilterListSection(
+                        store: store,
+                        collection: col,
+                        onRequestNewSavedView: { showNewSavedViewSheet = true }
+                    )
+                }
+                if filteredDocs.isEmpty && hasSubcollections && otherCollectionMatches.isEmpty {
+                    Section {
+                        Button {
+                            prefillBarcodeQuery = nil
+                            showNewDocSheet = true
+                        } label: {
+                            Label("New \(col.resolvedItemSingularCapitalized)", systemImage: "plus.circle.fill")
+                        }
+                    } header: {
+                        CurioMobileSectionHeader(col.resolvedItemPluralCapitalized)
+                    }
+                    .textCase(nil)
                 }
 
                 if CurioCollectionMapResolver.primaryCollectionMapField(in: fields) != nil && !filteredDocs.isEmpty {
@@ -2105,10 +2135,30 @@ struct MobileCollectionDetailScreen: View {
     @ViewBuilder
     private func inlineGalleryBody(col: CollectionSchema, fields: [FieldDefinition], docs: [DocumentRecord]) -> some View {
         let minCardW: CGFloat = isSplitViewContentColumn ? 138 : 158
+        let trimmedQuery = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let hasSummary = col.showSummaryRibbon && (col.showItemCountInSummary || !col.summaryEntries.isEmpty) && !docs.isEmpty
 
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 MobileInlineWalkthroughTipBanner(store: store, collectionID: col.id)
+                MobileCollectionGalleryBentoHeader(
+                    store: store,
+                    collection: col,
+                    documents: docs,
+                    showsSubcollections: trimmedQuery.isEmpty,
+                    showsSummary: hasSummary && !col.summaryPinnedToBottom,
+                    isSplitViewContentColumn: isSplitViewContentColumn,
+                    onConfigureSummary: { showSummarySheet = true },
+                    onOpenCharts: { store.setInlineMode(.dashboard, for: col.id) }
+                )
+                if trimmedQuery.isEmpty {
+                    MobileCollectionQuickFilterChipBar(
+                        store: store,
+                        collection: col,
+                        horizontalInset: 0,
+                        onRequestNewSavedView: { showNewSavedViewSheet = true }
+                    )
+                }
                 MobileCollectionMapCardHostView(
                     store: store,
                     collection: col,
@@ -2180,6 +2230,18 @@ struct MobileCollectionDetailScreen: View {
                     }
                 }
                 }
+                if hasSummary && col.summaryPinnedToBottom {
+                    MobileCollectionGalleryBentoHeader(
+                        store: store,
+                        collection: col,
+                        documents: docs,
+                        showsSubcollections: false,
+                        showsSummary: true,
+                        isSplitViewContentColumn: isSplitViewContentColumn,
+                        onConfigureSummary: { showSummarySheet = true },
+                        onOpenCharts: { store.setInlineMode(.dashboard, for: col.id) }
+                    )
+                }
             }
             .padding(14)
         }
@@ -2202,8 +2264,10 @@ struct MobileCollectionDetailScreen: View {
                     CurioMobileAppleMotion.performSelection(reduceMotion: reduceMotion) {
                         if showCollectionSubtitle {
                             store.selectedCollectionID = doc.collectionID
+                            store.selectedDocumentID = doc.id
+                        } else {
+                            store.selectedDocumentID = (store.selectedDocumentID == doc.id) ? nil : doc.id
                         }
-                        store.selectedDocumentID = doc.id
                     }
                 } label: {
                     HStack(spacing: 10) {
@@ -2279,82 +2343,13 @@ struct MobileCollectionDetailScreen: View {
 
     @ViewBuilder
     private func summarySection(col: CollectionSchema, docs: [DocumentRecord]) -> some View {
-        let metrics: [(label: String, value: String)] = {
-            var items: [(String, String)] = []
-            for entry in col.summaryEntries {
-                let label: String = {
-                    if !entry.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        return entry.title
-                    }
-                    if let fid = entry.fieldID,
-                       let f = store.fields(for: col.id).first(where: { $0.id == fid }) {
-                        return "\(f.name) (\(entry.function.displayName))"
-                    }
-                    return entry.function.displayName
-                }()
-                items.append((label, store.evaluateSummaryEntry(entry, in: col, documents: docs)))
-            }
-            if col.showItemCountInSummary && items.isEmpty {
-                items.append(("Documents", "\(docs.count)"))
-            }
-            return items
-        }()
-
-        Section {
-            if metrics.count >= 2 {
-                VStack(alignment: .leading, spacing: 10) {
-                    LazyVGrid(
-                        columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
-                        alignment: .leading,
-                        spacing: 8
-                    ) {
-                        ForEach(Array(metrics.enumerated()), id: \.offset) { _, metric in
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(metric.label)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                                Text(metric.value)
-                                    .font(.subheadline.weight(.semibold))
-                                    .monospacedDigit()
-                                    .contentTransition(.numericText())
-                                    .foregroundStyle(.primary)
-                                    .lineLimit(1)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 8)
-                            .background(
-                                Color(.tertiarySystemGroupedBackground),
-                                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            )
-                        }
-                    }
-
-                    if col.showItemCountInSummary {
-                        HStack(spacing: 8) {
-                            Text(col.formattedItemCount(docs.count))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                        }
-                    }
-                }
-                .padding(.vertical, 2)
-            } else {
-                ForEach(Array(metrics.enumerated()), id: \.offset) { _, metric in
-                    LabeledContent(metric.label) {
-                        Text(metric.value)
-                            .fontWeight(.semibold)
-                            .monospacedDigit()
-                            .contentTransition(.numericText())
-                    }
-                }
-            }
-        } header: {
-            CurioMobileSectionHeader("Summary")
-        }
-        .textCase(nil)
+        MobileCollectionSummaryListSection(
+            store: store,
+            collection: col,
+            documents: docs,
+            onConfigureSummary: { showSummarySheet = true },
+            onOpenCharts: { store.setInlineMode(.dashboard, for: col.id) }
+        )
     }
 
     private func documentListRow(
@@ -2404,7 +2399,8 @@ struct MobileCollectionDetailScreen: View {
                     if doc.isFavorite {
                         Image(systemName: "pin.fill")
                             .font(.caption2)
-                            .foregroundStyle(Color.blue)
+                            .foregroundStyle(Color.curioSystemIconColor(hex: CurioSemanticAccentHex.pinned, colorScheme: colorScheme))
+                            .accessibilityLabel("Pinned")
                     }
                 }
 
@@ -2451,6 +2447,17 @@ struct MobileDocumentListSwipeActionsModifier: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+private struct PadSidebarPinnedGlyph: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        Image(systemName: "pin.fill")
+            .font(.caption.weight(.medium))
+            .foregroundStyle(Color.curioSystemIconColor(hex: CurioSemanticAccentHex.pinned, colorScheme: colorScheme))
+            .frame(width: 26)
     }
 }
 

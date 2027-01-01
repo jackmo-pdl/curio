@@ -97,7 +97,7 @@ public struct CurioFormToggleRow: View {
         HStack(alignment: .center, spacing: 12) {
             if let iconName {
                 Image(systemName: iconName)
-                    .font(.system(size: 14, weight: .medium))
+                    .font(CurioTypography.fieldValueMedium)
                     .foregroundStyle(iconColor ?? Color.accentColor)
                     .frame(width: 20)
             }
@@ -222,7 +222,7 @@ public struct CurioFormCheckmarkRow: View {
                 HStack(alignment: .center, spacing: 12) {
                     if let iconName {
                         Image(systemName: iconName)
-                            .font(.system(size: 15, weight: .regular))
+                            .font(CurioTypography.sheetTitle.weight(.regular))
                             .foregroundStyle(iconColor)
                             .frame(width: 22)
                     }
@@ -444,7 +444,7 @@ public struct CurioFormLabeledTextFieldRow: View {
                     .truncationMode(.tail)
                 if isRequired {
                     Text("*")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(CurioTypography.rowTitleSemibold)
                         .foregroundStyle(Color.accentColor)
                         .accessibilityHidden(true)
                 }
@@ -527,7 +527,7 @@ public struct CurioFormLabeledSecureFieldRow: View {
                     .truncationMode(.tail)
                 if isRequired {
                     Text("*")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(CurioTypography.rowTitleSemibold)
                         .foregroundStyle(Color.accentColor)
                         .accessibilityHidden(true)
                 }
@@ -612,9 +612,8 @@ public struct CurioSettingsBadgeIcon: View {
 
     public var body: some View {
         Image(systemName: systemName)
-            .font(.system(size: 16, weight: .medium))
-            .foregroundStyle(Color.curioAccessibleForeground(hex: colorHex, colorScheme: colorScheme))
-            .curioSymbolReplaceTransition()
+            .font(CurioTypography.sectionTitle.weight(.medium))
+            .foregroundStyle(Color.curioSystemIconColor(hex: colorHex, colorScheme: colorScheme))
             .frame(width: 24, height: 24)
             .accessibilityHidden(true)
     }
@@ -1047,6 +1046,32 @@ struct CurioScrollGeometrySnapshot: Equatable, Sendable {
     }
 }
 
+private struct CurioScrollEdgeProgressState: Equatable {
+    var topProgress: CGFloat = 0
+    var bottomProgress: CGFloat = 0
+    var leadingProgress: CGFloat = 0
+    var trailingProgress: CGFloat = 0
+
+    init() {}
+
+    init(from snapshot: CurioScrollGeometrySnapshot, edges: Edge.Set) {
+        @inline(__always)
+        func quantize(_ value: CGFloat) -> CGFloat {
+            let clamped = min(1, max(0, value))
+            return (clamped * 50).rounded() / 50
+        }
+        self.topProgress = edges.contains(.top) ? quantize(snapshot.topProgress) : 0
+        self.bottomProgress = edges.contains(.bottom) ? quantize(snapshot.bottomProgress) : 0
+        self.leadingProgress = edges.contains(.leading) ? quantize(snapshot.leadingProgress) : 0
+        self.trailingProgress = edges.contains(.trailing) ? quantize(snapshot.trailingProgress) : 0
+    }
+}
+
+@MainActor
+private final class CurioBoundaryHapticBox {
+    var lastBoundaryHapticTime: TimeInterval = 0
+}
+
 public struct CurioFluidScrollModifier<FloatingTop: View>: ViewModifier {
     public let axes: Axis.Set
     public let edges: Edge.Set
@@ -1060,11 +1085,11 @@ public struct CurioFluidScrollModifier<FloatingTop: View>: ViewModifier {
     @Environment(\.curioStaticSnapshotMode) private var staticSnapshotMode
     @Environment(\.colorScheme) private var colorScheme
 
-    @State private var snapshot = CurioScrollGeometrySnapshot()
+    @State private var edgeProgress = CurioScrollEdgeProgressState()
     @State private var measuredTopHeaderHeight: CGFloat
     @State private var boundaryBumpY: CGFloat = 0
     @State private var boundaryBumpX: CGFloat = 0
-    @State private var lastBoundaryHapticTime: TimeInterval = 0
+    @State private var hapticBox = CurioBoundaryHapticBox()
 
     public init(
         axes: Axis.Set,
@@ -1085,19 +1110,19 @@ public struct CurioFluidScrollModifier<FloatingTop: View>: ViewModifier {
     }
 
     private var activeTopProgress: CGFloat {
-        edges.contains(.top) ? snapshot.topProgress : 0
+        edgeProgress.topProgress
     }
 
     private var activeBottomProgress: CGFloat {
-        edges.contains(.bottom) ? snapshot.bottomProgress : 0
+        edgeProgress.bottomProgress
     }
 
     private var activeLeadingProgress: CGFloat {
-        edges.contains(.leading) ? snapshot.leadingProgress : 0
+        edgeProgress.leadingProgress
     }
 
     private var activeTrailingProgress: CGFloat {
-        edges.contains(.trailing) ? snapshot.trailingProgress : 0
+        edgeProgress.trailingProgress
     }
 
     private var resolvedTopHeaderHeight: CGFloat {
@@ -1145,7 +1170,10 @@ public struct CurioFluidScrollModifier<FloatingTop: View>: ViewModifier {
             .onScrollGeometryChange(for: CurioScrollGeometrySnapshot.self) { geo in
                 CurioScrollGeometrySnapshot(from: geo)
             } action: { oldVal, newVal in
-                snapshot = newVal
+                let nextEdge = CurioScrollEdgeProgressState(from: newVal, edges: edges)
+                if nextEdge != edgeProgress {
+                    edgeProgress = nextEdge
+                }
                 handleBoundaryArrival(from: oldVal, to: newVal)
             }
 
@@ -1416,8 +1444,8 @@ public struct CurioFluidScrollModifier<FloatingTop: View>: ViewModifier {
     }
 
     private func fireSubtleBoundaryHaptic(at uptime: TimeInterval) {
-        guard uptime - lastBoundaryHapticTime > 0.32 else { return }
-        lastBoundaryHapticTime = uptime
+        guard uptime - hapticBox.lastBoundaryHapticTime > 0.32 else { return }
+        hapticBox.lastBoundaryHapticTime = uptime
         NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
     }
 

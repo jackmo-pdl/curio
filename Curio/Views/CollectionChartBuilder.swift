@@ -1,41 +1,8 @@
-import Accessibility
 import Charts
 import CurioCore
 import SwiftUI
 
-// MARK: - Chart Perspective, Analytical Controls & Aggregated Data Models
-
-public enum CollectionChartPerspective: String, CaseIterable, Identifiable, Sendable {
-    case metricComparison
-    case categoryBreakdown
-    case timelineTrend
-
-    public var id: String { rawValue }
-
-    public var displayName: String {
-        switch self {
-        case .metricComparison: return "Values"
-        case .categoryBreakdown: return "Breakdown"
-        case .timelineTrend: return "Timeline"
-        }
-    }
-
-    public var symbolName: String {
-        switch self {
-        case .metricComparison: return "chart.bar.xaxis"
-        case .categoryBreakdown: return "chart.pie"
-        case .timelineTrend: return "chart.xyaxis.line"
-        }
-    }
-
-    public var accessibilityDescription: String {
-        switch self {
-        case .metricComparison: return "Compare numeric or formula values across items"
-        case .categoryBreakdown: return "Group items or totals by category or status"
-        case .timelineTrend: return "View activity or value trends over time"
-        }
-    }
-}
+// MARK: - Chart Analytical Controls & Aggregated Data Models
 
 public enum ChartMetricSortOrder: String, CaseIterable, Identifiable, Sendable {
     case descending
@@ -65,57 +32,6 @@ public enum ChartMetricItemLimit: Int, CaseIterable, Identifiable, Sendable {
         case .top10: return "Top 10"
         case .top25: return "Top 25"
         case .all: return "All"
-        }
-    }
-}
-
-public enum ChartReferenceRuleMode: String, CaseIterable, Identifiable, Sendable {
-    case average
-    case median
-    case both
-    case none
-
-    public var id: String { rawValue }
-
-    public var displayName: String {
-        switch self {
-        case .average: return "Average Line"
-        case .median: return "Median Line"
-        case .both: return "Avg & Median"
-        case .none: return "No Reference Line"
-        }
-    }
-
-    public var shortLabel: String {
-        switch self {
-        case .average: return "Avg"
-        case .median: return "Median"
-        case .both: return "Avg + Med"
-        case .none: return "Off"
-        }
-    }
-}
-
-public enum ChartBreakdownVisualStyle: String, CaseIterable, Identifiable, Sendable {
-    case columns
-    case horizontalBars
-    case donut
-
-    public var id: String { rawValue }
-
-    public var displayName: String {
-        switch self {
-        case .columns: return "Columns"
-        case .horizontalBars: return "Bars"
-        case .donut: return "Donut"
-        }
-    }
-
-    public var symbolName: String {
-        switch self {
-        case .columns: return "chart.bar.xaxis"
-        case .horizontalBars: return "chart.bar.doc.horizontal"
-        case .donut: return "chart.pie"
         }
     }
 }
@@ -157,27 +73,6 @@ public enum ChartTimelineGranularity: String, CaseIterable, Identifiable, Sendab
 
     public var pluralNoun: String {
         rawValue + "s"
-    }
-}
-
-public enum ChartTimelineMarkStyle: String, CaseIterable, Identifiable, Sendable {
-    case areaLine
-    case columns
-
-    public var id: String { rawValue }
-
-    public var displayName: String {
-        switch self {
-        case .areaLine: return "Trend"
-        case .columns: return "Columns"
-        }
-    }
-
-    public var symbolName: String {
-        switch self {
-        case .areaLine: return "chart.xyaxis.line"
-        case .columns: return "chart.bar.xaxis"
-        }
     }
 }
 
@@ -962,55 +857,6 @@ public enum CollectionChartBuilder {
             }
         }
         return bestID
-    }
-}
-
-// MARK: - VoiceOver Audio Graph Descriptor (`AXChartDescriptorRepresentable`)
-
-struct CurioChartAudioDescriptor: AXChartDescriptorRepresentable, Sendable {
-    let title: String
-    let summary: String
-    let xTitle: String
-    let yTitle: String
-    let isContinuous: Bool
-    let points: [(label: String, value: Double)]
-
-    func makeChartDescriptor() -> AXChartDescriptor {
-        let labels = points.map(\.label)
-        let values = points.map(\.value)
-        let minVal = min(0, values.min() ?? 0)
-        let maxVal = max(minVal + 1, values.max() ?? 1)
-
-        let xAxis = AXCategoricalDataAxisDescriptor(
-            title: xTitle,
-            categoryOrder: labels
-        )
-        let yAxis = AXNumericDataAxisDescriptor(
-            title: yTitle,
-            range: minVal...maxVal,
-            gridlinePositions: []
-        ) { val in
-            (val.isFinite && val.truncatingRemainder(dividingBy: 1) == 0 && abs(val) < 1e15)
-                ? "\(FieldValue.clampedInt64(val))"
-                : String(format: "%.2f", val)
-        }
-
-        let series = AXDataSeriesDescriptor(
-            name: title,
-            isContinuous: isContinuous,
-            dataPoints: points.map { pt in
-                AXDataPoint(x: pt.label, y: pt.value, label: pt.label)
-            }
-        )
-
-        return AXChartDescriptor(
-            title: title,
-            summary: summary,
-            xAxis: xAxis,
-            yAxis: yAxis,
-            additionalAxes: [],
-            series: [series]
-        )
     }
 }
 

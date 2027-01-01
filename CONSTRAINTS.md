@@ -1,6 +1,6 @@
 # Constraints
 
-Last reviewed: 2026-12-26
+Last reviewed: 2026-12-31
 
 ## Floor (always enforced, no setup required)
 
@@ -26,14 +26,14 @@ Last reviewed: 2026-12-26
 | Xcode Enhanced Security | ≥ 9 hardened `.entitlements` plists + `ENABLE_ENHANCED_SECURITY = YES` + `SWIFT_STRICT_CONCURRENCY = complete` | `bash scripts/check_constraints.sh --xcode-security` | every edit, task end |
 | Known Issue Workarounds | ≤ 0 `withKnownIssue` blocks across `CurioCoreTests`, `CurioTests`, and `CurioiOSTests` | `bash scripts/check_constraints.sh --known-issues` | every edit, task end |
 | Watch Privacy | ≥ 1 `.privacySensitive` redaction guard in Widget views & ≤ 0 plaintext `sendMessage([` dictionary calls | `bash scripts/check_constraints.sh --watch-privacy` | task end, review |
-| Core Types & Tests | ≥ 239 passing `CurioCore` tests, ≤ 0 failures under Swift 6.0 | `swift test --no-parallel --package-path Packages/CurioCore` | task end (under 25s) |
+| Core Types & Tests | ≥ 285 passing `CurioCore` tests, ≤ 0 failures under Swift 6.0 | `swift test --no-parallel --package-path Packages/CurioCore` | task end (under 25s) |
 | Multi-Platform Build | ≤ 0 build errors across `Curio` (macOS) & `CurioiOS` (iOS) | `bash scripts/check_constraints.sh --builds` | phase checkpoints, review |
 
 ## Measured, not yet enforced
 
 | Metric | Today | Direction |
 |--------|-------|-----------|
-| `CurioCore` automated test count | 239 | must not fall |
+| `CurioCore` automated test count | 285 | must not fall |
 | Watch sync envelope full-original media count | 0 | must not grow |
 
 ## Exceptions

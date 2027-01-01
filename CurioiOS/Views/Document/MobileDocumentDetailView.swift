@@ -23,6 +23,7 @@ public struct MobileDocumentDetailView: View {
     @State private var showNewDocSheet: Bool = false
     @State private var showFieldsSheet: Bool = false
     @State private var showQuickRecipesSheet: Bool = false
+    @State private var showSpatialStorageSheet: Bool = false
     @State private var sharePayload: MobileSharePayload?
     @State private var revealedSecrets: [UUID: String] = [:]
     @State private var revealedGroupSecrets: [String: String] = [:]
@@ -69,7 +70,6 @@ public struct MobileDocumentDetailView: View {
                             .font(.largeTitle)
                             .imageScale(.large)
                             .foregroundStyle(Color.blue)
-                            .curioLockSymbolEffects(failedAttemptCount: store.passphraseFailureRevision)
                         Text("\(col.name) Is Protected")
                             .font(.title3.weight(.semibold))
                         Text("Authenticate with Face ID or your passphrase to view this \(col.containerKind.isNoteContainer ? "note" : "document").")
@@ -171,7 +171,7 @@ public struct MobileDocumentDetailView: View {
 
                         if col.containerKind == .collection {
                             Section {
-                                MobileDocumentLinkedNotesSection(store: store, document: doc)
+                                MobileUnifiedLinkedNotesSection(store: store, document: doc, collection: col)
                             }
                         }
 
@@ -373,6 +373,12 @@ public struct MobileDocumentDetailView: View {
                             } label: {
                                 Label("Add to Note…", systemImage: "note.text.badge.plus")
                             }
+
+                            Button {
+                                showSpatialStorageSheet = true
+                            } label: {
+                                Label("Storage, Lending & QR Labels…", systemImage: "shippingbox")
+                            }
                         }
 
                         Button {
@@ -498,6 +504,13 @@ public struct MobileDocumentDetailView: View {
                     store: store,
                     initialCollectionID: col.id,
                     initialSourceDocumentID: doc.id
+                )
+            }
+            .sheet(isPresented: $showSpatialStorageSheet) {
+                MobileSpatialStorageAndLabelsSheet(
+                    store: store,
+                    initialCollectionID: col.id,
+                    initialDocumentID: doc.id
                 )
             }
             .sheet(item: $sharePayload) { payload in
@@ -880,12 +893,6 @@ public struct MobileDocumentDetailView: View {
                     .padding(.top, 2)
                 }
 
-                if col.containerKind == .collection {
-                    MobileDocumentLinkedNotesSection(store: store, document: doc)
-                        .padding(16)
-                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                }
-
                 // Mac-Inspired Stacked Field Inspector Cards
                 ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
                     let nonPrimaryFields = group.fields.filter { !$0.isPrimaryTitle }
@@ -921,6 +928,15 @@ public struct MobileDocumentDetailView: View {
                     }
                 }
 
+                if col.containerKind == .collection {
+                    MobileUnifiedLinkedNotesSection(
+                        store: store,
+                        document: doc,
+                        collection: col,
+                        wrapsInPadCard: true
+                    )
+                }
+
                 // Compact Metadata Footer Card (Short ID & Updated)
                 HStack(spacing: 16) {
                     Button {
@@ -954,7 +970,6 @@ public struct MobileDocumentDetailView: View {
                             Image(systemName: didCopyShortID ? "checkmark" : "doc.on.doc")
                                 .font(.caption2.weight(.semibold))
                                 .foregroundStyle(didCopyShortID ? AnyShapeStyle(CurioSymbolMicroMotion.confirmGreen) : AnyShapeStyle(.tertiary))
-                                .curioCopyCheckmarkTransition()
                         }
                         .padding(.vertical, 2)
                         .padding(.horizontal, 4)
@@ -1054,6 +1069,18 @@ public struct MobileDocumentDetailView: View {
                     Text("—").font(.body).foregroundStyle(.tertiary)
                 }
 
+            case .attachment:
+                if case .media(let ref) = doc.values[field.id] {
+                    MobileAttachmentDetailCardView(
+                        store: store,
+                        title: field.name,
+                        mediaRef: ref,
+                        collection: col
+                    )
+                } else {
+                    Text("—").font(.body).foregroundStyle(.tertiary)
+                }
+
             case .secret:
                 if case .secret(let env) = evalVal {
                     CurioAnimatedSecretValueRow(
@@ -1093,46 +1120,25 @@ public struct MobileDocumentDetailView: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             ForEach(linkedDocs) { linked in
-                                let linkedCol = store.collections.first(where: { $0.id == linked.collectionID })
-                                let isOfflineClip = (linkedCol?.containerKind == .webClips && CurioPrivacyPolicy.shared.isOfflineModeEnabled)
-                                if isOfflineClip {
-                                    Button {
-                                        store.notifyWebClipsOfflineBlocked()
-                                    } label: {
-                                        HStack(spacing: 5) {
-                                            Image(systemName: "wifi.slash")
-                                                .font(.caption2.weight(.semibold))
-                                            Text("Web Clip (Offline)")
-                                                .font(.subheadline.weight(.medium))
-                                        }
-                                        .foregroundStyle(.secondary)
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 5)
-                                        .background(Color.secondary.opacity(0.12), in: Capsule())
+                                NavigationLink {
+                                    MobileDocumentDetailView(store: store, documentID: linked.id)
+                                } label: {
+                                    HStack(spacing: 5) {
+                                        Text(linked.primaryTitle(fields: store.fields(for: linked.collectionID)))
+                                            .font(.subheadline.weight(.semibold))
+                                        Image(systemName: "arrow.up.right")
+                                            .font(.caption2.weight(.bold))
                                     }
-                                    .buttonStyle(.plain)
-                                    .opacity(0.6)
-                                } else {
-                                    NavigationLink {
-                                        MobileDocumentDetailView(store: store, documentID: linked.id)
-                                    } label: {
-                                        HStack(spacing: 5) {
-                                            Text(linked.primaryTitle(fields: store.fields(for: linked.collectionID)))
-                                                .font(.subheadline.weight(.semibold))
-                                            Image(systemName: "arrow.up.right")
-                                                .font(.caption2.weight(.bold))
-                                        }
-                                        .allowsHitTesting(false)
-                                        .foregroundStyle(Color.accentColor)
-                                        .padding(.horizontal, 11)
-                                        .padding(.vertical, 6)
-                                        .background(Color.accentColor.opacity(0.11), in: Capsule())
-                                        .contentShape(Capsule())
-                                    }
-                                    .buttonStyle(CurioMobileInteractiveRowButtonStyle(cornerRadius: 16, showsHoverFill: false))
+                                    .allowsHitTesting(false)
+                                    .foregroundStyle(Color.accentColor)
+                                    .padding(.horizontal, 11)
+                                    .padding(.vertical, 6)
+                                    .background(Color.accentColor.opacity(0.11), in: Capsule())
                                     .contentShape(Capsule())
-                                    .hoverEffect(.highlight)
                                 }
+                                .buttonStyle(CurioMobileInteractiveRowButtonStyle(cornerRadius: 16, showsHoverFill: false))
+                                .contentShape(Capsule())
+                                .hoverEffect(.highlight)
                             }
                         }
                     }
@@ -1343,11 +1349,7 @@ public struct MobileDocumentDetailView: View {
             case .barcode:
                 let rawCode = doc.values[field.id]?.stringValue ?? ""
                 if rawCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    CurioEmptyBarcodeGenerateButton(
-                        isTutorialHighlighted: store.isOnboardingTutorialActive
-                            && store.tourCoordinator.activeStep == .generateBarcode
-                            && store.barcodeStudioRequest == nil
-                    ) {
+                    CurioEmptyBarcodeGenerateButton {
                         store.openBarcodeGeneratorForDocumentField(doc: doc, field: field)
                     }
                     .padding(.top, 2)
@@ -1378,6 +1380,10 @@ public struct MobileDocumentDetailView: View {
                     )
                     .padding(.top, 2)
                 }
+
+            case .multilineText:
+                MobileDocumentLongTextValueView(store: store, doc: doc, field: field, col: col, emptyColor: Color.secondary.opacity(0.45))
+                    .padding(.top, 1)
 
             case .currency, .formula, .summary:
                 let str = store.displayString(for: field, on: doc)
@@ -1419,7 +1425,7 @@ public struct MobileDocumentDetailView: View {
 
         if indexedNonEmpty.isEmpty {
             Text("—").font(.body).foregroundStyle(.tertiary)
-        } else if itemField.kind == .image || itemField.kind == .secret || itemField.kind == .documentReference || itemField.kind == .color || itemField.kind == .codeBlock || itemField.kind == .address || itemField.kind == .url || itemField.kind == .email || itemField.kind == .phone {
+        } else if itemField.kind == .image || itemField.kind == .secret || itemField.kind == .documentReference || itemField.kind == .color || itemField.kind == .codeBlock || itemField.kind == .multilineText || itemField.kind == .address || itemField.kind == .url || itemField.kind == .email || itemField.kind == .phone {
             detailGroupFieldRow(field: field, doc: doc, col: col, showsHeader: false)
         } else {
             ScrollView(.horizontal, showsIndicators: false) {
@@ -1545,6 +1551,24 @@ public struct MobileDocumentDetailView: View {
                 }()
                 detailImageContextMenu(field: field, image: loadedImage, doc: doc, col: col)
             }
+
+        case .attachment:
+            VStack(alignment: .leading, spacing: 6) {
+                Text(field.name)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                if case .media(let ref) = doc.values[field.id] {
+                    MobileAttachmentDetailCardView(
+                        store: store,
+                        title: field.name,
+                        mediaRef: ref,
+                        collection: col
+                    )
+                } else {
+                    Text("—").foregroundStyle(.tertiary)
+                }
+            }
+            .padding(.vertical, 2)
 
         case .secret:
             HStack {
@@ -1848,19 +1872,14 @@ public struct MobileDocumentDetailView: View {
             }
 
         case .multilineText:
-            let str = store.displayString(for: field, on: doc)
             VStack(alignment: .leading, spacing: 6) {
                 Text(field.name)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                Text(str.isEmpty ? "—" : str)
-                    .font(.body)
-                    .foregroundStyle(str.isEmpty ? .tertiary : .primary)
+                MobileDocumentLongTextValueView(store: store, doc: doc, field: field, col: col, emptyColor: Color.secondary.opacity(0.45))
             }
             .padding(.vertical, 2)
-            .contextMenu {
-                fieldRowContextMenu(field: field, doc: doc)
-            }
+            .contextMenu { fieldRowContextMenu(field: field, doc: doc) }
 
         case .codeBlock:
             let rawCode = doc.values[field.id]?.stringValue ?? ""
@@ -1890,11 +1909,7 @@ public struct MobileDocumentDetailView: View {
             VStack(alignment: .leading, spacing: 7) {
                 Text(field.name).font(.footnote).foregroundStyle(.secondary)
                 if rawCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    CurioEmptyBarcodeGenerateButton(
-                        isTutorialHighlighted: store.isOnboardingTutorialActive
-                            && store.tourCoordinator.activeStep == .generateBarcode
-                            && store.barcodeStudioRequest == nil
-                    ) {
+                    CurioEmptyBarcodeGenerateButton {
                         store.openBarcodeGeneratorForDocumentField(doc: doc, field: field)
                     }
                 } else {
@@ -2015,6 +2030,20 @@ public struct MobileDocumentDetailView: View {
                         }
                     }
                     .curioMobileFluidScroll(axes: .horizontal, edgeFadeLength: 16)
+                } else if itemField.kind == .attachment {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(indexedNonEmpty, id: \.offset) { slotIdx, item in
+                            if case .media(let ref) = item {
+                                MobileAttachmentDetailCardView(
+                                    store: store,
+                                    title: "\(field.name) #\(slotIdx + 1)",
+                                    mediaRef: ref,
+                                    collection: col,
+                                    compact: true
+                                )
+                            }
+                        }
+                    }
                 } else {
                     ForEach(indexedNonEmpty, id: \.offset) { slotIdx, item in
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -2154,6 +2183,9 @@ public struct MobileDocumentDetailView: View {
                                     fieldDefaultMapDisplay: itemField.configuration.documentMapDisplay,
                                     accentHex: col.accentHex
                                 )
+
+                            case .multilineText:
+                                MobileDocumentGroupLongTextSlotView(store: store, doc: doc, field: field, col: col, slotIdx: slotIdx, item: item)
 
                             default:
                                 Text(item.formatted(for: itemField))
@@ -2457,33 +2489,3 @@ private struct MobileDocumentDetailToolbarModifier<MenuItems: View>: ViewModifie
         }
     }
 }
-
-private struct MobileDocumentDetailDestinationSheetsModifier: ViewModifier {
-    @Bindable var store: MobileWorkspaceStore
-    let documentID: UUID
-    let collectionID: UUID
-    let isNoteContainer: Bool
-    let isSplitView: Bool
-    @Binding var showAddToNoteSheet: Bool
-    @Binding var showMoveDestinationSheet: Bool
-
-    func body(content: Content) -> some View {
-        content
-            .sheet(isPresented: $showAddToNoteSheet) {
-                MobileDocumentAddToNoteSheet(
-                    store: store,
-                    targetDocumentID: documentID,
-                    isSplitView: isSplitView
-                )
-            }
-            .sheet(isPresented: $showMoveDestinationSheet) {
-                MobileContainerMoveDestinationSheet(
-                    store: store,
-                    documentID: documentID,
-                    currentCollectionID: collectionID,
-                    isNoteContainerMove: isNoteContainer
-                )
-            }
-    }
-}
-

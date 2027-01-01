@@ -99,7 +99,7 @@ public struct DocumentDetailToolbarSegment: View {
                     Spacer(minLength: 6)
                 } else {
                     Text(title)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(CurioTypography.cardTitle)
                         .foregroundStyle(.primary)
                         .curioSmoothFadeTruncation(fadeLength: 28)
                         .layoutPriority(0)
@@ -107,6 +107,14 @@ public struct DocumentDetailToolbarSegment: View {
 
                     Spacer(minLength: 8)
                 }
+            } else if store.isInspectorVisible {
+                Text("Overview")
+                    .font(CurioTypography.rowTitleSemibold)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .layoutPriority(0)
+
+                Spacer(minLength: 8)
             } else {
                 Spacer(minLength: 8)
             }
@@ -207,6 +215,19 @@ public struct DocumentDetailToolbarSegment: View {
                         }
                         .transition(.scale(scale: 0.94).combined(with: .opacity))
                     }
+                } else if store.isInspectorVisible {
+                    CurioToolbarCircleButton(
+                        systemImage: "sidebar.right",
+                        helpText: "Hide Inspector (⌥⌘I)",
+                        accessibilityTitle: "Hide Inspector"
+                    ) {
+                        CurioFocusHelper.resignActiveTextInput()
+                        CurioMotion.perform(reduceMotion: reduceMotion) {
+                            store.isInspectorVisible = false
+                        }
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                    .layoutPriority(2)
                 }
 
                 CurioGlobalSearchPill(
@@ -542,7 +563,7 @@ public struct MacNoteTagPickerPopover: View {
 
         return VStack(alignment: .leading, spacing: 10) {
             Text("Tags")
-                .font(.system(size: 13.5, weight: .semibold))
+                .font(CurioTypography.rowTitleSemibold)
 
             CurioFormCard {
                 CurioFormTextInputRow("Add custom tag…", text: $customTagInput) {
@@ -565,12 +586,12 @@ public struct MacNoteTagPickerPopover: View {
                                 .fill(Color(hex: opt.colorHex))
                                 .frame(width: 8, height: 8)
                             Text(opt.name)
-                                .font(.system(size: 13))
+                                .font(CurioTypography.rowTitle)
                                 .foregroundStyle(.primary)
                             Spacer()
                             if isApplied {
                                 Image(systemName: "checkmark")
-                                    .font(.system(size: 11.5, weight: .bold))
+                                    .font(CurioTypography.sectionHeader)
                                     .foregroundStyle(Color.accentColor)
                             }
                         }
@@ -590,11 +611,11 @@ public struct MacNoteTagPickerPopover: View {
                                 .fill(Color(hex: "#FF9500"))
                                 .frame(width: 8, height: 8)
                             Text("#\(custom)")
-                                .font(.system(size: 13))
+                                .font(CurioTypography.rowTitle)
                                 .foregroundStyle(.primary)
                             Spacer()
                             Image(systemName: "checkmark")
-                                .font(.system(size: 11.5, weight: .bold))
+                                .font(CurioTypography.sectionHeader)
                                 .foregroundStyle(Color.accentColor)
                         }
                         .padding(.horizontal, 8)
@@ -852,15 +873,10 @@ public struct DocumentDetailColumnView: View {
         }
     }
 
-    // MARK: - Calm Empty Placeholder State
+    // MARK: - Calm Collection Overview / Empty Detail State
 
     private var emptyPlaceholderDetailView: some View {
-        let canAddDoc: Bool = {
-            guard let col = store.activeCollection else { return false }
-            return store.isCollectionUnlocked(col)
-        }()
-
-        return VStack(spacing: 0) {
+        VStack(spacing: 0) {
             if embedsHeaderBar {
                 ZStack {
                     CurioToolbarWindowDragArea()
@@ -883,34 +899,8 @@ public struct DocumentDetailColumnView: View {
                     .allowsHitTesting(false)
             }
 
-            let isNoteContainer = store.activeCollection?.containerKind.isNoteContainer == true
-            VStack(spacing: 12) {
-                Spacer()
-                Image(systemName: isNoteContainer ? "note.text" : "doc.richtext")
-                    .font(.system(size: 30, weight: .light))
-                    .foregroundStyle(.quaternary)
-                Text(isNoteContainer ? "Select a note or create a new one" : "Select a document or create a new one")
-                    .font(.system(size: 13.5, weight: .medium))
-                    .foregroundStyle(.tertiary)
-                if canAddDoc {
-                    Button {
-                        CurioFocusHelper.resignActiveTextInput()
-                        if let col = store.activeCollection {
-                            if col.containerKind.isNoteContainer {
-                                _ = store.createAndSelectNewNote(in: col.id)
-                            } else {
-                                store.beginNewDocumentSheet(in: col.id)
-                            }
-                        }
-                    } label: {
-                        Label(isNoteContainer ? "New Note" : "New Document", systemImage: isNoteContainer ? "square.and.pencil" : "doc.badge.plus")
-                    }
-                    .curioPillButton()
-                    .padding(.top, 2)
-                }
-                Spacer()
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            CollectionOverviewInspectorView(store: store)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
@@ -957,14 +947,14 @@ public struct DocumentDetailColumnView: View {
                     }
 
                     if collection.containerKind == .collection {
-                        MacDocumentLinkedNotesCard(store: store, document: doc)
+                        CurioMacUnifiedLinkedNotesCard(store: store, document: doc, collection: collection)
                     }
 
                     // Bottom Short ID Card
                     HStack(spacing: 8) {
                         HStack(spacing: 5) {
                             Text("Short ID")
-                                .font(.system(size: 13.5, weight: .medium))
+                                .font(CurioTypography.rowTitleSelected)
                                 .foregroundStyle(.primary)
                             CurioInfoTooltipButton(
                                 title: "Short ID",
@@ -981,7 +971,7 @@ public struct DocumentDetailColumnView: View {
                             }
                         } label: {
                             Image(systemName: doc.isFavorite ? "pin.fill" : "pin")
-                                .font(.system(size: 12, weight: .semibold))
+                                .font(CurioTypography.sectionHeader)
                                 .foregroundStyle(doc.isFavorite ? Color(hex: "#FF9500") : Color.secondary.opacity(0.75))
                                 .curioPinSymbolEffects(isPinned: doc.isFavorite)
                                 .frame(width: 24, height: 24)
@@ -1006,10 +996,10 @@ public struct DocumentDetailColumnView: View {
                         } label: {
                             HStack(spacing: 5) {
                                 Text(copiedShortIDFeedback ? "Copied" : doc.shortID)
-                                    .font(.system(size: 13.5, weight: .regular, design: .monospaced))
+                                    .font(CurioTypography.codeSecondary)
                                     .foregroundStyle(copiedShortIDFeedback ? Color(hex: "#10B981") : (isShortIDHovered ? .primary : .secondary))
                                 Image(systemName: copiedShortIDFeedback ? "checkmark" : "doc.on.doc")
-                                    .font(.system(size: 11, weight: .medium))
+                                    .font(CurioTypography.captionMetaMedium)
                                     .foregroundStyle(copiedShortIDFeedback ? Color(hex: "#10B981") : (isShortIDHovered ? Color.secondary : Color.secondary.opacity(0.65)))
                             }
                             .padding(.horizontal, 6)
@@ -1132,7 +1122,7 @@ public struct DocumentDetailColumnView: View {
                             showDetailImageImporter = true
                         } label: {
                             Image(systemName: "arrow.up.to.line")
-                                .font(.system(size: 11.5, weight: .semibold))
+                                .font(CurioTypography.sectionHeader)
                         }
                         .curioPillButton(compact: true)
                         .help("Upload")
@@ -1145,7 +1135,7 @@ public struct DocumentDetailColumnView: View {
                             )
                         } label: {
                             Image(systemName: "magnifyingglass")
-                                .font(.system(size: 11.5, weight: .semibold))
+                                .font(CurioTypography.sectionHeader)
                         }
                         .curioPillButton(compact: true)
                         .help("Search")
@@ -1156,7 +1146,7 @@ public struct DocumentDetailColumnView: View {
                                 store.setDocumentCoverBanner(nil, for: doc.id)
                             } label: {
                                 Image(systemName: "trash")
-                                    .font(.system(size: 11.5, weight: .semibold))
+                                    .font(CurioTypography.sectionHeader)
                             }
                             .curioPillButton(compact: true)
                             .help("Remove")
@@ -1223,7 +1213,7 @@ public struct DocumentDetailColumnView: View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 5) {
                 Text(field.name)
-                    .font(.system(size: 12.5, weight: .regular))
+                    .font(CurioTypography.secondaryMeta)
                     .foregroundStyle(.secondary)
 
                 if let tooltip = detailFieldTooltipInfo(for: field) {
@@ -1681,7 +1671,7 @@ public struct DocumentDetailColumnView: View {
                 } else {
                     HStack(spacing: 10) {
                         Text("—")
-                            .font(.system(size: 14, weight: .medium))
+                            .font(CurioTypography.fieldValueMedium)
                             .foregroundStyle(.tertiary)
 
                         if field.configuration.allowWebImageSearch {
@@ -1690,9 +1680,9 @@ public struct DocumentDetailColumnView: View {
                             } label: {
                                 HStack(spacing: 4) {
                                     Image(systemName: "magnifyingglass")
-                                        .font(.system(size: 11, weight: .semibold))
+                                        .font(CurioTypography.badge)
                                     Text("Search")
-                                        .font(.system(size: 12, weight: .medium))
+                                        .font(CurioTypography.secondaryMetaMedium)
                                 }
                             }
                             .curioPillButton(compact: true)
@@ -1700,6 +1690,23 @@ public struct DocumentDetailColumnView: View {
                         }
                     }
                 }
+            }
+
+        case .attachment:
+            let _ = store.privacyRefreshRevision
+            if case .media(let mediaRef) = rawVal {
+                MacAttachmentInspectorCardView(
+                    store: store,
+                    title: field.name,
+                    mediaRef: mediaRef,
+                    accentHex: collection.accentHex,
+                    isLockedCollection: collection.isLocked
+                )
+                .padding(.top, 2)
+            } else {
+                Text("—")
+                    .font(CurioTypography.fieldValueMedium)
+                    .foregroundStyle(.tertiary)
             }
 
         case .checkbox:
@@ -1715,13 +1722,13 @@ public struct DocumentDetailColumnView: View {
                 HStack(spacing: 6) {
                     CurioAnimatedCheckboxGlyph(
                         isChecked: checked,
-                        font: .system(size: 14.5, weight: .medium),
+                        font: CurioTypography.fieldValueMedium,
                         checkedColor: .accentColor,
                         uncheckedColor: .secondary,
                         playsSensoryFeedback: true
                     )
                     Text(checked ? "Yes" : "No")
-                        .font(.system(size: 14.5, weight: .semibold))
+                        .font(CurioTypography.cardTitle)
                         .foregroundStyle(.primary)
                 }
             }
@@ -1744,7 +1751,7 @@ public struct DocumentDetailColumnView: View {
                         store.updateDocumentValue(docID: doc.id, fieldID: field.id, value: next == 0 ? .empty : .integer(Int64(next)))
                     } label: {
                         Image(systemName: index <= stars ? "star.fill" : "star")
-                            .font(.system(size: 14))
+                            .font(CurioTypography.fieldValue)
                             .foregroundStyle(index <= stars ? Color.orange : Color.secondary.opacity(0.35))
                     }
                     .buttonStyle(.plain)
@@ -1770,7 +1777,7 @@ public struct DocumentDetailColumnView: View {
             let selected = rawVal.stringValue
             if selected.isEmpty {
                 Text("—")
-                    .font(.system(size: 14.5, weight: .medium))
+                    .font(CurioTypography.fieldValueMedium)
                     .foregroundStyle(.tertiary)
             } else {
                 let optColor = store.resolvedOptions(for: field).first(where: { $0.name == selected })?.colorHex
@@ -1781,7 +1788,7 @@ public struct DocumentDetailColumnView: View {
                             .frame(width: 8, height: 8)
                     }
                     Text(selected)
-                        .font(.system(size: 14.5, weight: .semibold))
+                        .font(CurioTypography.cardTitle)
                         .foregroundStyle(.primary)
                 }
             }
@@ -1793,7 +1800,7 @@ public struct DocumentDetailColumnView: View {
             }()
             if tags.isEmpty {
                 Text("—")
-                    .font(.system(size: 14.5, weight: .medium))
+                    .font(CurioTypography.fieldValueMedium)
                     .foregroundStyle(.tertiary)
             } else {
                 let opts = store.resolvedOptions(for: field)
@@ -1805,7 +1812,7 @@ public struct DocumentDetailColumnView: View {
                                 .fill(Color(hex: hex))
                                 .frame(width: 6, height: 6)
                             Text(tag)
-                                .font(.system(size: 12, weight: .semibold))
+                                .font(CurioTypography.sectionHeader)
                                 .foregroundStyle(Color.curioAccessibleForeground(hex: hex, colorScheme: colorScheme))
                                 .lineLimit(2)
                                 .truncationMode(.tail)
@@ -1821,7 +1828,7 @@ public struct DocumentDetailColumnView: View {
             let hex = rawVal.stringValue
             if hex.isEmpty {
                 Text("—")
-                    .font(.system(size: 14.5, weight: .medium))
+                    .font(CurioTypography.fieldValueMedium)
                     .foregroundStyle(.tertiary)
             } else {
                 HStack(spacing: 8) {
@@ -1830,7 +1837,7 @@ public struct DocumentDetailColumnView: View {
                         .frame(width: 16, height: 16)
                         .overlay(Circle().strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.75))
                     Text(hex.uppercased())
-                        .font(.system(size: 14, weight: .semibold, design: .monospaced))
+                        .font(CurioTypography.codeFieldValue)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(field.name)
@@ -1843,25 +1850,25 @@ public struct DocumentDetailColumnView: View {
                 Link(destination: url) {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text(s)
-                            .font(.system(size: 14.5, weight: .semibold))
+                            .font(CurioTypography.cardTitle)
                             .lineLimit(2)
                             .truncationMode(.middle)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
                         Image(systemName: "arrow.up.right")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(CurioTypography.badge)
                     }
                     .foregroundStyle(Color.accentColor)
                 }
             } else if !s.isEmpty {
                 Text(s)
-                    .font(.system(size: 14.5, weight: .semibold))
+                    .font(CurioTypography.cardTitle)
                     .lineLimit(2)
                     .truncationMode(.middle)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
-                Text("—").font(.system(size: 14.5, weight: .medium)).foregroundStyle(.tertiary)
+                Text("—").font(CurioTypography.fieldValueMedium).foregroundStyle(.tertiary)
             }
 
         case .email:
@@ -1869,7 +1876,7 @@ public struct DocumentDetailColumnView: View {
             if let url = URL(string: "mailto:\(s)"), !s.isEmpty {
                 Link(destination: url) {
                     Text(s)
-                        .font(.system(size: 14.5, weight: .semibold))
+                        .font(CurioTypography.cardTitle)
                         .lineLimit(2)
                         .truncationMode(.middle)
                         .multilineTextAlignment(.leading)
@@ -1877,7 +1884,7 @@ public struct DocumentDetailColumnView: View {
                         .foregroundStyle(Color.accentColor)
                 }
             } else {
-                Text("—").font(.system(size: 14.5, weight: .medium)).foregroundStyle(.tertiary)
+                Text("—").font(CurioTypography.fieldValueMedium).foregroundStyle(.tertiary)
             }
 
         case .secret:
@@ -1885,9 +1892,9 @@ public struct DocumentDetailColumnView: View {
                 CurioAnimatedSecretValueRow(
                     revealedText: revealedSecrets[field.id],
                     fieldName: field.name,
-                    plainFont: .system(size: 14, weight: .semibold, design: .monospaced),
-                    redactedFont: .system(size: 14.5, weight: .semibold),
-                    iconFont: .system(size: 12.5, weight: .semibold),
+                    plainFont: CurioTypography.codeFieldValue,
+                    redactedFont: CurioTypography.cardTitle,
+                    iconFont: CurioTypography.sectionHeader,
                     usesCompactPillControls: true,
                     expandsSpacerBetweenValueAndControls: true,
                     onToggleReveal: {
@@ -1902,7 +1909,7 @@ public struct DocumentDetailColumnView: View {
                 )
             } else {
                 Text("—")
-                    .font(.system(size: 14.5, weight: .medium))
+                    .font(CurioTypography.fieldValueMedium)
                     .foregroundStyle(.tertiary)
             }
 
@@ -1914,7 +1921,7 @@ public struct DocumentDetailColumnView: View {
             )
             if linkedDocs.isEmpty {
                 Text("—")
-                    .font(.system(size: 14.5, weight: .medium))
+                    .font(CurioTypography.fieldValueMedium)
                     .foregroundStyle(.tertiary)
             } else {
                 VStack(alignment: .leading, spacing: 6) {
@@ -1928,18 +1935,18 @@ public struct DocumentDetailColumnView: View {
                             HStack(spacing: 7) {
                                 if let targetCol {
                                     Image(systemName: targetCol.iconName)
-                                        .font(.system(size: 12, weight: .semibold))
+                                        .font(CurioTypography.sectionHeader)
                                         .foregroundStyle(Color.accentColor)
                                 }
                                 Text(targetDoc.primaryTitle(fields: targetFields))
-                                    .font(.system(size: 13.5, weight: .semibold))
+                                    .font(CurioTypography.rowTitleSemibold)
                                     .foregroundStyle(Color.accentColor)
                                     .lineLimit(1)
                                     .truncationMode(.tail)
                                     .layoutPriority(1)
                                 if let targetCol, targetCol.id != collection.id {
                                     Text(targetCol.name)
-                                        .font(.system(size: 11, weight: .medium))
+                                        .font(CurioTypography.captionMetaMedium)
                                         .foregroundStyle(.secondary)
                                         .lineLimit(1)
                                         .padding(.horizontal, 6)
@@ -1949,7 +1956,8 @@ public struct DocumentDetailColumnView: View {
                                 }
                                 Spacer(minLength: 4)
                                 Image(systemName: "chevron.forward")
-                                    .font(.system(size: 10.5, weight: .semibold))
+                                    .font(CurioTypography.badge)
+                                    .imageScale(.small)
                                     .foregroundStyle(Color.accentColor.opacity(0.8))
                                     .fixedSize()
                             }
@@ -1981,7 +1989,7 @@ public struct DocumentDetailColumnView: View {
             let rawCode = doc.values[field.id]?.stringValue ?? ""
             if rawCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Text("—")
-                    .font(.system(size: 14.5, weight: .medium))
+                    .font(CurioTypography.fieldValueMedium)
                     .foregroundStyle(.tertiary)
             } else {
                 CurioCodeBlockCardView(
@@ -1995,11 +2003,7 @@ public struct DocumentDetailColumnView: View {
         case .barcode:
             let rawBarcode = doc.values[field.id]?.stringValue ?? ""
             if rawBarcode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                CurioEmptyBarcodeGenerateButton(
-                    isTutorialHighlighted: store.isOnboardingTutorialActive
-                        && store.tourCoordinator.activeStep == .generateBarcode
-                        && store.barcodeStudioRequest == nil
-                ) {
+                CurioEmptyBarcodeGenerateButton {
                     store.openBarcodeGeneratorForDocumentField(doc: doc, field: field)
                 }
                 .padding(.top, 2)
@@ -2019,7 +2023,7 @@ public struct DocumentDetailColumnView: View {
             let addr = AddressFieldValue.from(rawVal)
             if addr.isEmpty {
                 Text("—")
-                    .font(.system(size: 14.5, weight: .medium))
+                    .font(CurioTypography.fieldValueMedium)
                     .foregroundStyle(.tertiary)
             } else {
                 CurioDocumentAddressMapCardView(
@@ -2037,15 +2041,18 @@ public struct DocumentDetailColumnView: View {
                 .padding(.top, 2)
             }
 
+        case .multilineText:
+            CurioMacDocumentLongTextValueView(store: store, doc: doc, field: field, collection: collection, rawVal: rawVal)
+
         default:
             let formatted = store.displayString(for: field, on: doc)
             if formatted.isEmpty {
                 Text("—")
-                    .font(.system(size: 14.5, weight: .medium))
+                    .font(CurioTypography.fieldValueMedium)
                     .foregroundStyle(.tertiary)
             } else {
                 Text(formatted)
-                    .font(.system(size: 14.5, weight: field.kind == .multilineText ? .regular : .semibold))
+                    .font(CurioTypography.cardTitle)
                     .foregroundStyle(.primary)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
@@ -2097,14 +2104,14 @@ public struct DocumentDetailColumnView: View {
 
         if indexedVisible.isEmpty {
             Text("—")
-                .font(.system(size: 14.5, weight: .medium))
+                .font(CurioTypography.fieldValueMedium)
                 .foregroundStyle(.tertiary)
         } else {
             VStack(alignment: .leading, spacing: 7) {
                 ForEach(indexedVisible, id: \.slotIndex) { entry in
                     HStack(alignment: .center, spacing: 8) {
                         Text("#\(entry.displayNumber)")
-                            .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                            .font(CurioTypography.codeCaption.weight(.semibold))
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
@@ -2136,7 +2143,7 @@ public struct DocumentDetailColumnView: View {
     ) -> some View {
         if value.isEmpty {
             Text("—")
-                .font(.system(size: 13.5, weight: .medium))
+                .font(CurioTypography.rowTitleSelected)
                 .foregroundStyle(.tertiary)
         } else {
             switch itemField.kind {
@@ -2168,7 +2175,22 @@ public struct DocumentDetailColumnView: View {
                         }
                     )
                 } else {
-                    Text("—").font(.system(size: 13.5)).foregroundStyle(.tertiary)
+                    Text("—").font(CurioTypography.rowTitleSelected).foregroundStyle(.tertiary)
+                }
+
+            case .attachment:
+                let _ = store.privacyRefreshRevision
+                if case .media(let mediaRef) = value {
+                    MacAttachmentInspectorCardView(
+                        store: store,
+                        title: "\(field.name) #\(slotIndex + 1)",
+                        mediaRef: mediaRef,
+                        accentHex: collection.accentHex,
+                        isLockedCollection: collection.isLocked,
+                        compact: true
+                    )
+                } else {
+                    Text("—").font(CurioTypography.rowTitleSelected).foregroundStyle(.tertiary)
                 }
 
             case .url:
@@ -2177,25 +2199,26 @@ public struct DocumentDetailColumnView: View {
                     Link(destination: url) {
                         HStack(spacing: 4) {
                             Text(s)
-                                .font(.system(size: 13.5, weight: .semibold))
+                                .font(CurioTypography.rowTitleSemibold)
                                 .lineLimit(1)
                             Image(systemName: "arrow.up.right")
-                                .font(.system(size: 10.5, weight: .bold))
+                                .font(CurioTypography.badge)
+                                .imageScale(.small)
                         }
                         .foregroundStyle(Color.accentColor)
                     }
                 } else {
-                    Text(s).font(.system(size: 13.5, weight: .semibold))
+                    Text(s).font(CurioTypography.rowTitleSemibold)
                 }
 
             case .email:
                 let s = value.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
                 if let url = URL(string: "mailto:\(s)"), !s.isEmpty {
                     Link(s, destination: url)
-                        .font(.system(size: 13.5, weight: .semibold))
+                        .font(CurioTypography.rowTitleSemibold)
                         .foregroundStyle(Color.accentColor)
                 } else {
-                    Text(s).font(.system(size: 13.5, weight: .semibold))
+                    Text(s).font(CurioTypography.rowTitleSemibold)
                 }
 
             case .phone:
@@ -2203,10 +2226,10 @@ public struct DocumentDetailColumnView: View {
                 let digits = s.replacingOccurrences(of: "[^0-9+]", with: "", options: .regularExpression)
                 if let url = URL(string: "tel:\(digits)"), !digits.isEmpty {
                     Link(s, destination: url)
-                        .font(.system(size: 13.5, weight: .semibold))
+                        .font(CurioTypography.rowTitleSemibold)
                         .foregroundStyle(Color.accentColor)
                 } else {
-                    Text(s).font(.system(size: 13.5, weight: .semibold))
+                    Text(s).font(CurioTypography.rowTitleSemibold)
                 }
 
             case .documentReference:
@@ -2220,19 +2243,20 @@ public struct DocumentDetailColumnView: View {
                     } label: {
                         HStack(spacing: 6) {
                             Text(targetDoc.primaryTitle(fields: targetFields))
-                                .font(.system(size: 13, weight: .semibold))
+                                .font(CurioTypography.rowTitleSemibold)
                                 .foregroundStyle(Color.accentColor)
                                 .lineLimit(1)
                             if let targetCol, targetCol.id != collection.id {
                                 Text(targetCol.name)
-                                    .font(.system(size: 10.5, weight: .medium))
+                                    .font(CurioTypography.captionMetaMedium)
                                     .foregroundStyle(.secondary)
                                     .padding(.horizontal, 6)
                                     .padding(.vertical, 1.5)
                                     .background(Color.primary.opacity(0.06), in: Capsule())
                             }
                             Image(systemName: "chevron.forward")
-                                .font(.system(size: 10, weight: .semibold))
+                                .font(CurioTypography.badge)
+                                .imageScale(.small)
                                 .foregroundStyle(Color.accentColor.opacity(0.8))
                         }
                         .allowsHitTesting(false)
@@ -2251,7 +2275,7 @@ public struct DocumentDetailColumnView: View {
                     .buttonStyle(CurioToolbarPressButtonStyle(reduceMotion: reduceMotion))
                     .contentShape(Capsule(style: .continuous))
                 } else {
-                    Text("—").font(.system(size: 13.5)).foregroundStyle(.tertiary)
+                    Text("—").font(CurioTypography.rowTitleSelected).foregroundStyle(.tertiary)
                 }
 
             case .secret:
@@ -2260,9 +2284,9 @@ public struct DocumentDetailColumnView: View {
                     CurioAnimatedSecretValueRow(
                         revealedText: revealedGroupItemSecrets[secretKey],
                         fieldName: field.name,
-                        plainFont: .system(size: 13.5, weight: .semibold, design: .monospaced),
-                        redactedFont: .system(size: 13.5, weight: .semibold),
-                        iconFont: .system(size: 12, weight: .semibold),
+                        plainFont: CurioTypography.codeValue.weight(.semibold),
+                        redactedFont: CurioTypography.rowTitleSemibold,
+                        iconFont: CurioTypography.sectionHeader,
                         usesCompactPillControls: true,
                         expandsSpacerBetweenValueAndControls: true,
                         onToggleReveal: {
@@ -2276,7 +2300,7 @@ public struct DocumentDetailColumnView: View {
                         }
                     )
                 } else {
-                    Text("—").font(.system(size: 13.5)).foregroundStyle(.tertiary)
+                    Text("—").font(CurioTypography.rowTitleSelected).foregroundStyle(.tertiary)
                 }
 
             case .select:
@@ -2289,7 +2313,7 @@ public struct DocumentDetailColumnView: View {
                             .frame(width: 7.5, height: 7.5)
                     }
                     Text(selected)
-                        .font(.system(size: 13.5, weight: .semibold))
+                        .font(CurioTypography.rowTitleSemibold)
                 }
 
             case .multiSelect:
@@ -2302,7 +2326,7 @@ public struct DocumentDetailColumnView: View {
                     ForEach(tags, id: \.self) { tag in
                         let hex = opts.first(where: { $0.name == tag })?.colorHex ?? "#007AFF"
                         Text(tag)
-                            .font(.system(size: 11.5, weight: .semibold))
+                            .font(CurioTypography.sectionHeader)
                             .foregroundStyle(Color.curioAccessibleForeground(hex: hex, colorScheme: colorScheme))
                             .lineLimit(2)
                             .truncationMode(.tail)
@@ -2317,7 +2341,7 @@ public struct DocumentDetailColumnView: View {
                 HStack(spacing: 3) {
                     ForEach(1...5, id: \.self) { i in
                         Image(systemName: i <= stars ? "star.fill" : "star")
-                            .font(.system(size: 12.5))
+                            .font(CurioTypography.secondaryMeta)
                             .foregroundStyle(i <= stars ? Color.orange : Color.secondary.opacity(0.35))
                     }
                 }
@@ -2333,12 +2357,12 @@ public struct DocumentDetailColumnView: View {
                 HStack(spacing: 5) {
                     CurioAnimatedCheckboxGlyph(
                         isChecked: checked,
-                        font: .system(size: 13.5, weight: .medium),
+                        font: CurioTypography.rowTitleSelected,
                         checkedColor: .accentColor,
                         uncheckedColor: .secondary
                     )
                     Text(checked ? "Yes" : "No")
-                        .font(.system(size: 13.5, weight: .semibold))
+                        .font(CurioTypography.rowTitleSemibold)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(field.name)
@@ -2352,7 +2376,7 @@ public struct DocumentDetailColumnView: View {
                         .frame(width: 14, height: 14)
                         .overlay(Circle().strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.75))
                     Text(hex.uppercased())
-                        .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                        .font(CurioTypography.codeSecondary.weight(.semibold))
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(field.name)
@@ -2362,7 +2386,7 @@ public struct DocumentDetailColumnView: View {
                 let rawCode = value.stringValue
                 if rawCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     Text("—")
-                        .font(.system(size: 13.5, weight: .medium))
+                        .font(CurioTypography.rowTitleSelected)
                         .foregroundStyle(.tertiary)
                 } else {
                     CurioCodeBlockCardView(
@@ -2376,7 +2400,7 @@ public struct DocumentDetailColumnView: View {
                 let rawBarcode = value.stringValue
                 if rawBarcode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     Text("—")
-                        .font(.system(size: 13.5, weight: .medium))
+                        .font(CurioTypography.rowTitleSelected)
                         .foregroundStyle(.tertiary)
                 } else {
                     CurioDocumentBarcodeFieldCard(
@@ -2390,7 +2414,7 @@ public struct DocumentDetailColumnView: View {
                 let addr = AddressFieldValue.from(value)
                 if addr.isEmpty {
                     Text("—")
-                        .font(.system(size: 13.5, weight: .medium))
+                        .font(CurioTypography.rowTitleSelected)
                         .foregroundStyle(.tertiary)
                 } else {
                     CurioDocumentAddressMapCardView(
@@ -2400,10 +2424,13 @@ public struct DocumentDetailColumnView: View {
                     )
                 }
 
+            case .multilineText:
+                CurioMacDocumentGroupLongTextSlotView(store: store, doc: doc, field: field, collection: collection, slotIndex: slotIndex, value: value)
+
             default:
                 let formatted = value.formatted(for: itemField)
                 Text(formatted.isEmpty ? "—" : formatted)
-                    .font(.system(size: 13.5, weight: itemField.kind == .multilineText ? .regular : .semibold))
+                    .font(CurioTypography.rowTitleSemibold)
                     .foregroundStyle(formatted.isEmpty ? .tertiary : .primary)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
@@ -2444,3 +2471,5 @@ public struct DocumentDetailColumnView: View {
         printOp.run()
     }
 }
+
+

@@ -229,7 +229,7 @@ public struct ShareTargetCollectionDescriptor: Codable, Hashable, Sendable, Iden
         id: UUID,
         name: String,
         iconName: String = "folder",
-        accentHex: String = "#007AFF",
+        accentHex: String = "#0088FF",
         sortOrder: Int = 0,
         fields: [ShareTargetFieldDescriptor] = [],
         isAtFreeTierCap: Bool = false
@@ -252,7 +252,7 @@ public struct ShareTargetCollectionDescriptor: Codable, Hashable, Sendable, Iden
         self.id = try c.decode(UUID.self, forKey: .id)
         self.name = try c.decode(String.self, forKey: .name)
         self.iconName = try c.decodeIfPresent(String.self, forKey: .iconName) ?? "folder"
-        self.accentHex = try c.decodeIfPresent(String.self, forKey: .accentHex) ?? "#007AFF"
+        self.accentHex = try c.decodeIfPresent(String.self, forKey: .accentHex) ?? "#0088FF"
         self.sortOrder = try c.decodeIfPresent(Int.self, forKey: .sortOrder) ?? 0
         self.fields = try c.decodeIfPresent([ShareTargetFieldDescriptor].self, forKey: .fields) ?? []
         self.isAtFreeTierCap = try c.decodeIfPresent(Bool.self, forKey: .isAtFreeTierCap) ?? false
@@ -1275,7 +1275,7 @@ extension CurioVaultSessionStore {
                 let fallbackResult = try createShareTargetCollection(
                     name: "Shared Items",
                     iconName: "tray.and.arrow.down.fill",
-                    accentHex: "#007AFF",
+                    accentHex: "#0088FF",
                     blueprints: ShareFieldAutoMapper.proposeNewCollectionFields(for: draft.inputs)
                 )
                 targetCollection = fallbackResult.collection
@@ -1287,7 +1287,7 @@ extension CurioVaultSessionStore {
             let cleanName = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
             let resolvedName = cleanName.isEmpty ? "Shared Collection" : cleanName
             let resolvedIcon = iconName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "folder.fill" : iconName
-            let resolvedAccent = accentHex.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "#007AFF" : accentHex
+            let resolvedAccent = accentHex.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "#0088FF" : accentHex
             let created = try createShareTargetCollection(
                 name: resolvedName,
                 iconName: resolvedIcon,

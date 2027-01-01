@@ -114,6 +114,9 @@ public struct EditDocumentSheet: View {
         let formStack = VStack(alignment: .leading, spacing: CurioFormMetrics.cardSpacing) {
             if let col, !col.containerKind.isNoteContainer, col.containerKind != .webClips {
                 autoFillToggleEditorCard(for: col)
+                MacAIReceiptShelfScanCard(fields: allColFields) { cands, ocrNotes in
+                    session.applyExtractedReceiptCandidates(cands, ocrNotes: ocrNotes, clearingNumericDrafts: &numericDrafts)
+                }
             }
 
             documentCoverEditorCard(allCollectionFields: allColFields)
@@ -121,6 +124,24 @@ public struct EditDocumentSheet: View {
             ForEach(subgroups, id: \.first?.id) { subgroup in
                 if subgroup.count == 1, let imgField = subgroup.first, imgField.kind == .image {
                     imageEditorCard(field: imgField)
+                } else if subgroup.count == 1, let attField = subgroup.first, attField.kind == .attachment {
+                    MacAttachmentEditorCardView(
+                        store: store,
+                        field: attField,
+                        collectionID: session.collectionID,
+                        isLockedCollection: col?.isLocked ?? false,
+                        accentHex: col?.accentHex ?? "#007AFF",
+                        value: Binding(
+                            get: { session.draftDocument.values[attField.id] ?? .empty },
+                            set: { next in
+                                if next.isEmpty {
+                                    session.draftDocument.values.removeValue(forKey: attField.id)
+                                } else {
+                                    session.draftDocument.values[attField.id] = next
+                                }
+                            }
+                        )
+                    )
                 } else if subgroup.count == 1, let grpField = subgroup.first, grpField.kind == .group {
                     groupEditorCard(field: grpField)
                 } else {
@@ -137,6 +158,15 @@ public struct EditDocumentSheet: View {
 
             if !computedFields.isEmpty, let liveCtx {
                 liveComputedPreviewCard(fields: computedFields, context: liveCtx)
+            }
+
+            if let col, col.containerKind == .collection {
+                MacDocumentPageBodyEditorCard(
+                    pageBodyString: Binding(
+                        get: { session.draftDocument.pageBodyString },
+                        set: { session.draftDocument.pageBodyString = $0 }
+                    )
+                )
             }
         }
         .animation(
@@ -185,8 +215,6 @@ public struct EditDocumentSheet: View {
                             Spacer()
 
                             CurioGlassCluster(spacing: 8) {
-                                let isStep3 = store.isTutorialStepActive(.addThirdDocument) && session.isNewDocument
-                                let hasEnteredCost = isStep3 && tutorialDraftHasPositiveCost
                                 Button {
                                     commitAndSave()
                                 } label: {
@@ -194,14 +222,6 @@ public struct EditDocumentSheet: View {
                                         .frame(width: 24, height: 24)
                                 }
                                 .curioGlassButton(prominent: true, shape: .circle)
-                                .curioTutorialTarget(
-                                    hasEnteredCost,
-                                    step: .addThirdDocument,
-                                    id: "macSaveThirdSneakerButton",
-                                    shape: .circle,
-                                    priority: 52,
-                                    insetPadding: 2
-                                )
                                 .help("Save")
                                 .accessibilityLabel("Save")
                                 .disabled(isDownloadingAutoFillCover)
@@ -229,22 +249,6 @@ public struct EditDocumentSheet: View {
             minHeight: embeddedInDetailPane ? nil : 500,
             idealHeight: embeddedInDetailPane ? nil : 590,
             maxHeight: embeddedInDetailPane ? nil : 760
-        )
-        .curioMacTutorialModalGuide(
-            store: store,
-            step: .addThirdDocument,
-            title: store.tourCoordinator.activeInterestBlueprint.addItemModalTitle,
-            instruction: tutorialDraftHasPositiveCost
-                ? "Click ✓ Save in the top-right."
-                : "Enter \(store.tourCoordinator.activeInterestBlueprint.formattedSuggestedAmountInt) in \(store.tourCoordinator.activeInterestBlueprint.amountFieldName) (or click Fill).",
-            primaryActionTitle: tutorialDraftHasPositiveCost ? nil : "Fill $\(store.tourCoordinator.activeInterestBlueprint.formattedSuggestedAmountInt)",
-            onPrimaryAction: tutorialDraftHasPositiveCost ? nil : {
-                if let cf = (store.fieldsByCollection[session.collectionID] ?? []).first(where: { $0.kind == .currency || $0.kind == .decimal }) {
-                    let bp = store.tourCoordinator.activeInterestBlueprint
-                    session.draftDocument.values[cf.id] = cf.kind == .currency ? .currency(bp.interactiveDraftItem.amount) : .decimal(NSDecimalNumber(decimal: bp.interactiveDraftItem.amount).doubleValue)
-                    numericDrafts[cf.id] = bp.formattedSuggestedAmountInt
-                }
-            }
         )
         .onChange(of: store.inlineEditSaveTrigger) { _, _ in
             if embeddedInDetailPane {
@@ -387,15 +391,15 @@ public struct EditDocumentSheet: View {
 
                     HStack(spacing: 10) {
                         Image(systemName: cf.kind.symbolName)
-                            .font(.system(size: 12, weight: .medium))
+                            .font(CurioTypography.secondaryMetaMedium)
                             .foregroundStyle(Color.accentColor)
                             .frame(width: 18)
                         Text(cf.name)
-                            .font(.system(size: 13))
+                            .font(CurioTypography.rowTitle)
                             .foregroundStyle(.secondary)
                         Spacer(minLength: 10)
                         Text(formatted.isEmpty ? "—" : formatted)
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(CurioTypography.rowTitleSemibold)
                             .foregroundStyle(formatted.isEmpty ? .tertiary : .primary)
                             .lineLimit(1)
                     }
@@ -465,11 +469,11 @@ public struct EditDocumentSheet: View {
                         } label: {
                             HStack(spacing: 4) {
                                 Image(systemName: activeCategory.symbolName)
-                                    .font(.system(size: 11.5, weight: .semibold))
+                                    .font(CurioTypography.badge)
                                 Text(activeCategory.shortName)
-                                    .font(.system(size: 11.5, weight: .medium))
+                                    .font(CurioTypography.captionMetaMedium)
                                 Image(systemName: "chevron.down")
-                                    .font(.system(size: 8, weight: .bold))
+                                    .font(CurioTypography.badge).imageScale(.small)
                             }
                             .foregroundStyle(Color.accentColor)
                             .padding(.horizontal, 8)
@@ -488,7 +492,7 @@ public struct EditDocumentSheet: View {
                                 .foregroundStyle(.secondary.opacity(0.55))
                         )
                         .textFieldStyle(.plain)
-                        .font(.system(size: 13.5))
+                        .font(CurioTypography.rowTitle)
                         .onChange(of: autoFillQuery) { _, newValue in
                             updateInstantAutoFillPreview(query: newValue, in: col)
                         }
@@ -531,22 +535,22 @@ public struct EditDocumentSheet: View {
                                             .frame(width: 44, height: 50)
                                             .overlay {
                                                 Image(systemName: activeCategory.symbolName)
-                                                    .font(.system(size: 13))
+                                                    .font(CurioTypography.rowTitle)
                                                     .foregroundStyle(.tertiary)
                                             }
                                     }
 
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(item.title)
-                                            .font(.system(size: 12, weight: .semibold))
+                                            .font(CurioTypography.sectionHeader)
                                             .foregroundStyle(.primary)
                                             .lineLimit(1)
                                         Text([item.creator, item.year.map(String.init) ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
-                                            .font(.system(size: 11))
+                                            .font(CurioTypography.captionMeta)
                                             .foregroundStyle(.secondary)
                                             .lineLimit(1)
                                         Text(item.providerName)
-                                            .font(.system(size: 10, weight: .medium))
+                                            .font(CurioTypography.captionMetaMedium)
                                             .foregroundStyle(.tertiary)
                                             .lineLimit(1)
                                     }
@@ -568,7 +572,7 @@ public struct EditDocumentSheet: View {
         var result: [[FieldDefinition]] = []
         var current: [FieldDefinition] = []
         for f in group {
-            if f.kind == .image || f.kind == .group {
+            if f.kind == .image || f.kind == .attachment || f.kind == .group {
                 if !current.isEmpty {
                     result.append(current)
                     current = []
@@ -611,7 +615,7 @@ public struct EditDocumentSheet: View {
     ) -> some View {
         Button(action: action) {
             Image(systemName: systemName)
-                .font(.system(size: 12, weight: .semibold))
+                .font(CurioTypography.sectionHeader)
                 .frame(width: 15, height: 15, alignment: .center)
         }
         .curioPillButton(compact: true)
@@ -630,7 +634,7 @@ public struct EditDocumentSheet: View {
             }
         } label: {
             Image(systemName: "photo.on.rectangle")
-                .font(.system(size: 12, weight: .semibold))
+                .font(CurioTypography.sectionHeader)
                 .foregroundStyle(Color.primary)
                 .frame(width: 15, height: 15, alignment: .center)
                 .padding(.horizontal, 11)
@@ -661,7 +665,7 @@ public struct EditDocumentSheet: View {
                         ProgressView()
                             .controlSize(.mini)
                         Text("Fetching cover…")
-                            .font(.system(size: 11, weight: .medium))
+                            .font(CurioTypography.captionMetaMedium)
                             .foregroundStyle(.secondary)
                     }
                     .padding(.top, 4)
@@ -686,7 +690,7 @@ public struct EditDocumentSheet: View {
                                 session.draftDocument.values.removeValue(forKey: field.id)
                             } label: {
                                 Image(systemName: "trash")
-                                    .font(.system(size: 10, weight: .bold))
+                                    .font(CurioTypography.badge)
                                     .foregroundStyle(.white)
                                     .frame(width: 22, height: 22)
                                     .background(Color.black.opacity(0.68), in: Circle())
@@ -872,15 +876,6 @@ public struct EditDocumentSheet: View {
 
     // MARK: Apple HIG Grouped Form Rows (Persistent Leading Label + Aligned Trailing/Value Controls)
 
-    private var tutorialDraftHasPositiveCost: Bool {
-        let fields = store.fieldsByCollection[session.collectionID] ?? []
-        guard let costField = fields.first(where: { $0.kind == .currency || $0.kind == .decimal }) else { return false }
-        if let n = session.draftDocument.values[costField.id]?.numericValue, n > 0 {
-            return true
-        }
-        return false
-    }
-
     private func defaultPrompt(for field: FieldDefinition) -> String {
         switch field.kind {
         case .url:
@@ -923,36 +918,16 @@ public struct EditDocumentSheet: View {
             )
 
         case .multilineText:
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 3) {
-                    Text(field.name)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.primary)
-                    if requiredFlag {
-                        Text("*")
-                            .font(.system(size: 12.5, weight: .semibold))
-                            .foregroundStyle(Color.accentColor)
-                            .accessibilityHidden(true)
-                    }
-                }
-                TextField(
-                    "",
-                    text: Binding(
-                        get: { currentVal.stringValue },
-                        set: { session.draftDocument.values[field.id] = $0.isEmpty ? .empty : .text($0) }
-                    ),
-                    prompt: Text("Enter \(field.name.lowercased())…").foregroundStyle(.secondary.opacity(0.50)),
-                    axis: .vertical
-                )
-                .lineLimit(3...7)
-                .textFieldStyle(.plain)
-                .font(.system(size: 13.5))
-                .accessibilityLabel(field.name)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, CurioFormMetrics.rowLeadingPadding)
-            .padding(.trailing, CurioFormMetrics.rowTrailingPadding)
-            .padding(.vertical, 11)
+            CurioMacRichTextEditorCard(
+                title: field.name,
+                rawText: Binding(
+                    get: { currentVal.stringValue },
+                    set: { session.draftDocument.values[field.id] = $0.isEmpty ? .empty : .text($0) }
+                ),
+                placeholder: "Write \(field.name.lowercased()) with rich formatting, lists, or checklists…",
+                isRequired: requiredFlag,
+                accentHex: store.collections.first(where: { $0.id == session.collectionID })?.accentHex ?? "#007AFF"
+            )
 
         case .codeBlock:
             CurioCodeBlockEditorCard(
@@ -1090,14 +1065,6 @@ public struct EditDocumentSheet: View {
                 suffixCaption: field.kind == .currency ? (field.configuration.currencyCode ?? "USD") : nil,
                 validationWarning: numWarning
             )
-            .curioTutorialTarget(
-                field.kind == .currency && store.isTutorialStepActive(.addThirdDocument) && session.isNewDocument && !tutorialDraftHasPositiveCost,
-                step: .addThirdDocument,
-                id: "macCostInputRow",
-                shape: .roundedRect(10),
-                priority: 48,
-                insetPadding: -1
-            )
 
         case .checkbox:
             CurioFormToggleRow(
@@ -1177,7 +1144,7 @@ public struct EditDocumentSheet: View {
                         Button("Set Date") {
                             session.draftDocument.values[field.id] = .date(Date())
                         }
-                        .font(.system(size: 13))
+                        .font(CurioTypography.rowTitle)
                         .foregroundStyle(Color.accentColor)
                         .buttonStyle(.plain)
                     }
@@ -1191,7 +1158,7 @@ public struct EditDocumentSheet: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text(field.name)
-                        .font(.system(size: 13.5))
+                        .font(CurioTypography.rowTitle)
                     Spacer(minLength: 12)
                     Menu {
                         Picker(
@@ -1228,10 +1195,10 @@ public struct EditDocumentSheet: View {
                                     .frame(width: 7.5, height: 7.5)
                             }
                             Text(selected.isEmpty ? "Select" : selected)
-                                .font(.system(size: 13.5, weight: selected.isEmpty ? .regular : .medium))
+                                .font(selected.isEmpty ? CurioTypography.rowTitle : CurioTypography.rowTitleSelected)
                                 .foregroundStyle(selected.isEmpty ? .secondary : .primary)
                             Image(systemName: "chevron.forward")
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(CurioTypography.badge)
                                 .foregroundStyle(.tertiary)
                         }
                     }
@@ -1251,7 +1218,7 @@ public struct EditDocumentSheet: View {
                             prompt: Text("New option name…").foregroundStyle(.secondary.opacity(0.55))
                         )
                         .textFieldStyle(.plain)
-                        .font(.system(size: 12.5))
+                        .font(CurioTypography.secondaryMeta)
                         .onSubmit {
                             addQuickOptionAndSelect(for: field, selectAsMulti: false)
                         }
@@ -1260,7 +1227,7 @@ public struct EditDocumentSheet: View {
                             addQuickOptionAndSelect(for: field, selectAsMulti: false)
                         } label: {
                             Image(systemName: "checkmark.circle.fill")
-                                .font(.system(size: 15.5))
+                                .font(CurioTypography.text(size: 15))
                                 .foregroundStyle(trimmedQuickOpt.isEmpty ? Color.secondary.opacity(0.4) : Color.accentColor)
                         }
                         .buttonStyle(.plain)
@@ -1272,7 +1239,7 @@ public struct EditDocumentSheet: View {
                             showingQuickOptionFieldID = nil
                         } label: {
                             Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 15.5))
+                                .font(CurioTypography.text(size: 15))
                                 .foregroundStyle(.secondary)
                         }
                         .buttonStyle(.plain)
@@ -1296,13 +1263,13 @@ public struct EditDocumentSheet: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text(field.name)
-                        .font(.system(size: 13.5))
+                        .font(CurioTypography.rowTitle)
                     Spacer(minLength: 12)
                     Button {
                         showingQuickOptionFieldID = (showingQuickOptionFieldID == field.id) ? nil : field.id
                     } label: {
                         Label("Add Option", systemImage: "plus")
-                            .font(.system(size: 12, weight: .medium))
+                            .font(CurioTypography.secondaryMetaMedium)
                             .allowsHitTesting(false)
                         .foregroundStyle(Color.accentColor)
                         .padding(.horizontal, 8)
@@ -1329,14 +1296,14 @@ public struct EditDocumentSheet: View {
                             HStack(spacing: 5) {
                                 if active {
                                     Image(systemName: "checkmark")
-                                        .font(.system(size: 9.5, weight: .bold))
+                                        .font(CurioTypography.badge).imageScale(.small)
                                 } else {
                                     Circle()
                                         .fill(Color(hex: opt.colorHex))
                                         .frame(width: 5.5, height: 5.5)
                                 }
                                 Text(opt.name)
-                                    .font(.system(size: 12, weight: .medium))
+                                    .font(CurioTypography.secondaryMetaMedium)
                             }
                             .foregroundStyle(active ? .white : Color(hex: opt.colorHex))
                             .padding(.horizontal, 9)
@@ -1360,7 +1327,7 @@ public struct EditDocumentSheet: View {
                             prompt: Text("New tag / set item…").foregroundStyle(.secondary.opacity(0.55))
                         )
                         .textFieldStyle(.plain)
-                        .font(.system(size: 12.5))
+                        .font(CurioTypography.secondaryMeta)
                         .onSubmit {
                             addQuickOptionAndSelect(for: field, selectAsMulti: true)
                         }
@@ -1369,7 +1336,7 @@ public struct EditDocumentSheet: View {
                             addQuickOptionAndSelect(for: field, selectAsMulti: true)
                         } label: {
                             Image(systemName: "checkmark.circle.fill")
-                                .font(.system(size: 15.5))
+                                .font(CurioTypography.text(size: 15))
                                 .foregroundStyle(trimmedQuickTag.isEmpty ? Color.secondary.opacity(0.4) : Color.accentColor)
                         }
                         .buttonStyle(.plain)
@@ -1381,7 +1348,7 @@ public struct EditDocumentSheet: View {
                             showingQuickOptionFieldID = nil
                         } label: {
                             Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 15.5))
+                                .font(CurioTypography.text(size: 15))
                                 .foregroundStyle(.secondary)
                         }
                         .buttonStyle(.plain)
@@ -1447,7 +1414,7 @@ public struct EditDocumentSheet: View {
                             session.draftDocument.values.removeValue(forKey: field.id)
                         } label: {
                             Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 12.5))
+                                .font(CurioTypography.secondaryMeta)
                                 .foregroundStyle(.secondary)
                         }
                         .buttonStyle(.plain)
@@ -1460,15 +1427,15 @@ public struct EditDocumentSheet: View {
                         HStack(spacing: 5) {
                             if let targetCol, selectedDoc != nil {
                                 Image(systemName: targetCol.iconName)
-                                    .font(.system(size: 11, weight: .semibold))
+                                    .font(CurioTypography.badge)
                                     .foregroundStyle(Color.curioAccessibleForeground(hex: targetCol.accentHex, colorScheme: colorScheme))
                             }
                             Text(selectedDoc?.primaryTitle(fields: targetFields) ?? "Choose \(targetCol?.name ?? "Document")…")
-                                .font(.system(size: 13, weight: selectedDoc != nil ? .medium : .regular))
+                                .font(selectedDoc != nil ? CurioTypography.rowTitleSelected : CurioTypography.rowTitle)
                                 .foregroundStyle(selectedDoc != nil ? Color.primary : Color.accentColor)
                                 .lineLimit(1)
                             Image(systemName: "chevron.up.chevron.down")
-                                .font(.system(size: 10, weight: .semibold))
+                                .font(CurioTypography.badge)
                                 .foregroundStyle(.tertiary)
                         }
                         .allowsHitTesting(false)
@@ -1516,16 +1483,16 @@ public struct EditDocumentSheet: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text(field.name)
-                        .font(.system(size: 13.5))
+                        .font(CurioTypography.rowTitle)
                     Spacer(minLength: 12)
                     Button {
                         activeLinkPopoverFieldID = field.id
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "plus.circle.fill")
-                                .font(.system(size: 12))
+                                .font(CurioTypography.secondaryMeta)
                             Text("Link \(targetCol?.name ?? "Documents")…")
-                                .font(.system(size: 12.5, weight: .medium))
+                                .font(CurioTypography.secondaryMetaMedium)
                         }
                         .allowsHitTesting(false)
                         .foregroundStyle(Color.accentColor)
@@ -1563,7 +1530,7 @@ public struct EditDocumentSheet: View {
                             HStack(spacing: 7) {
                                 if let targetCol {
                                     Image(systemName: targetCol.iconName)
-                                        .font(.system(size: 11, weight: .semibold))
+                                        .font(CurioTypography.badge)
                                         .foregroundStyle(Color.curioAccessibleForeground(hex: targetCol.accentHex, colorScheme: colorScheme))
                                 }
                                 Text(doc.primaryTitle(fields: targetFields))
@@ -1819,7 +1786,7 @@ public struct EditDocumentSheet: View {
                 Spacer()
                 if isFixed {
                     Text("\(items.count) \(items.count == 1 ? "field" : "fields")")
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(CurioTypography.captionMetaMedium)
                         .foregroundStyle(.secondary)
                 } else {
                     Button {
@@ -1829,9 +1796,9 @@ public struct EditDocumentSheet: View {
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "plus")
-                                .font(.system(size: 10.5, weight: .bold))
+                                .font(CurioTypography.badge)
                             Text("Add \(field.groupSingularItemLabel)")
-                                .font(.system(size: 12, weight: .medium))
+                                .font(CurioTypography.secondaryMetaMedium)
                         }
                     }
                     .curioPillButton(compact: true)
@@ -1847,9 +1814,9 @@ public struct EditDocumentSheet: View {
                     } label: {
                         HStack(spacing: 7) {
                             Image(systemName: "plus.circle.fill")
-                                .font(.system(size: 13.5))
+                                .font(CurioTypography.rowTitle)
                             Text("Add \(field.groupSingularItemLabel)")
-                                .font(.system(size: 13.5, weight: .medium))
+                                .font(CurioTypography.rowTitleSelected)
                             Spacer()
                         }
                         .foregroundStyle(Color.accentColor)
@@ -1864,7 +1831,7 @@ public struct EditDocumentSheet: View {
                         let slotValue = row.value
                         HStack(alignment: .center, spacing: 8) {
                             Text("#\(slotIndex + 1)")
-                                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                                .font(CurioTypography.codeCaption)
                                 .foregroundStyle(.secondary)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
@@ -1884,7 +1851,7 @@ public struct EditDocumentSheet: View {
                                             moveDynamicGroupSlot(field: field, from: slotIndex, delta: -1)
                                         } label: {
                                             Image(systemName: "chevron.up")
-                                                .font(.system(size: 10, weight: .semibold))
+                                                .font(CurioTypography.badge)
                                                 .foregroundStyle(.secondary)
                                                 .frame(width: 18, height: 18)
                                         }
@@ -1895,7 +1862,7 @@ public struct EditDocumentSheet: View {
                                             moveDynamicGroupSlot(field: field, from: slotIndex, delta: 1)
                                         } label: {
                                             Image(systemName: "chevron.down")
-                                                .font(.system(size: 10, weight: .semibold))
+                                                .font(CurioTypography.badge)
                                                 .foregroundStyle(.secondary)
                                                 .frame(width: 18, height: 18)
                                         }
@@ -1909,7 +1876,7 @@ public struct EditDocumentSheet: View {
                                         }
                                     } label: {
                                         Image(systemName: "minus.circle.fill")
-                                            .font(.system(size: 13))
+                                            .font(CurioTypography.rowTitle)
                                             .foregroundStyle(.secondary)
                                     }
                                     .buttonStyle(.plain)
@@ -1951,10 +1918,23 @@ public struct EditDocumentSheet: View {
                 prompt: Text(itemLabel).foregroundStyle(.secondary.opacity(0.55))
             )
             .textFieldStyle(.plain)
-            .font(.system(size: 13.5))
+            .font(CurioTypography.rowTitle)
             .frame(maxWidth: .infinity)
 
-        case .multilineText, .codeBlock:
+        case .multilineText:
+            CurioMacRichTextEditorCard(
+                title: itemLabel,
+                rawText: Binding(
+                    get: { slotValue.stringValue },
+                    set: { setGroupSlotValue(field: field, slotIndex: slotIndex, value: $0.isEmpty ? .empty : .text($0)) }
+                ),
+                placeholder: itemLabel,
+                isCompactGroupItem: true,
+                accentHex: store.collections.first(where: { $0.id == session.collectionID })?.accentHex ?? "#007AFF"
+            )
+            .frame(maxWidth: .infinity)
+
+        case .codeBlock:
             TextField(
                 "",
                 text: Binding(
@@ -1966,7 +1946,7 @@ public struct EditDocumentSheet: View {
             )
             .lineLimit(2...5)
             .textFieldStyle(.plain)
-            .font(itemKind == .codeBlock ? .system(size: 12.5, design: .monospaced) : .system(size: 13.5))
+            .font(CurioTypography.codeSecondary)
             .frame(maxWidth: .infinity)
 
         case .address:
@@ -2004,7 +1984,7 @@ public struct EditDocumentSheet: View {
                 prompt: Text("0").foregroundStyle(.secondary.opacity(0.55))
             )
             .textFieldStyle(.plain)
-            .font(.system(size: 13.5))
+            .font(CurioTypography.rowTitle)
             .frame(maxWidth: .infinity)
 
         case .decimal, .currency, .timeInterval:
@@ -2042,11 +2022,11 @@ public struct EditDocumentSheet: View {
                     prompt: Text("0").foregroundStyle(.secondary.opacity(0.55))
                 )
                 .textFieldStyle(.plain)
-                .font(.system(size: 13.5))
+                .font(CurioTypography.rowTitle)
 
                 if itemKind == .currency {
                     Text(field.configuration.currencyCode ?? "USD")
-                        .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                        .font(CurioTypography.codeCaption)
                         .foregroundStyle(.secondary)
                 }
             }
@@ -2055,7 +2035,7 @@ public struct EditDocumentSheet: View {
         case .checkbox:
             HStack {
                 Text(itemLabel)
-                    .font(.system(size: 13))
+                    .font(CurioTypography.rowTitle)
                     .foregroundStyle(.primary)
                 Spacer()
                 Toggle(
@@ -2123,7 +2103,7 @@ public struct EditDocumentSheet: View {
                     Button("Set Date") {
                         setGroupSlotValue(field: field, slotIndex: slotIndex, value: .date(Date()))
                     }
-                    .font(.system(size: 13))
+                    .font(CurioTypography.rowTitle)
                     .foregroundStyle(Color.accentColor)
                     .buttonStyle(.plain)
                 }
@@ -2165,10 +2145,10 @@ public struct EditDocumentSheet: View {
                                 .frame(width: 7.5, height: 7.5)
                         }
                         Text(selected.isEmpty ? "Select \(field.groupSingularItemLabel)…" : selected)
-                            .font(.system(size: 13, weight: selected.isEmpty ? .regular : .medium))
+                            .font(selected.isEmpty ? CurioTypography.rowTitle : CurioTypography.rowTitleSelected)
                             .foregroundStyle(selected.isEmpty ? .secondary : .primary)
                         Image(systemName: "chevron.up.chevron.down")
-                            .font(.system(size: 9.5, weight: .semibold))
+                            .font(CurioTypography.badge).imageScale(.small)
                             .foregroundStyle(.tertiary)
                     }
                 }
@@ -2196,7 +2176,7 @@ public struct EditDocumentSheet: View {
                         setGroupSlotValue(field: field, slotIndex: slotIndex, value: next.isEmpty ? .empty : .multiSelect(next))
                     } label: {
                         Text(opt.name)
-                            .font(.system(size: 11.5, weight: .medium))
+                            .font(CurioTypography.captionMetaMedium)
                             .foregroundStyle(active ? .white : Color(hex: opt.colorHex))
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
@@ -2222,7 +2202,7 @@ public struct EditDocumentSheet: View {
                 .labelsHidden()
                 if !slotValue.stringValue.isEmpty {
                     Text(slotValue.stringValue.uppercased())
-                        .font(.system(size: 12, design: .monospaced))
+                        .font(CurioTypography.codeSecondary)
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -2274,6 +2254,18 @@ public struct EditDocumentSheet: View {
                 Spacer()
             }
 
+        case .attachment:
+            MacAttachmentGroupSlotControl(
+                store: store,
+                itemLabel: itemLabel,
+                collectionID: session.collectionID,
+                isLockedCollection: store.collections.first(where: { $0.id == session.collectionID })?.isLocked ?? false,
+                slotValue: Binding(
+                    get: { slotValue },
+                    set: { setGroupSlotValue(field: field, slotIndex: slotIndex, value: $0.isEmpty ? .empty : $0) }
+                )
+            )
+
         case .secret:
             let secretKey = "\(field.id.uuidString):\(slotIndex)"
             let isRevealed = revealedGroupSecretDraftKeys.contains(secretKey)
@@ -2288,12 +2280,12 @@ public struct EditDocumentSheet: View {
                 if isRevealed {
                     TextField("", text: secretBinding, prompt: promptText)
                         .textFieldStyle(.plain)
-                        .font(.system(size: 13.5, design: .monospaced))
+                        .font(CurioTypography.codeValue)
                         .frame(maxWidth: .infinity)
                 } else {
                     SecureField("", text: secretBinding, prompt: promptText)
                         .textFieldStyle(.plain)
-                        .font(.system(size: 13.5))
+                        .font(CurioTypography.rowTitle)
                         .frame(maxWidth: .infinity)
                 }
 
@@ -2307,9 +2299,8 @@ public struct EditDocumentSheet: View {
                     }
                 } label: {
                     Image(systemName: isRevealed ? "eye.slash" : "eye")
-                        .font(.system(size: 12, weight: .medium))
+                        .font(CurioTypography.secondaryMetaMedium)
                         .foregroundStyle(.secondary)
-                        .curioEyeRevealTransition()
                         .frame(width: 22, height: 22)
                         .contentShape(Rectangle())
                 }
@@ -2336,15 +2327,15 @@ public struct EditDocumentSheet: View {
                     HStack(spacing: 5) {
                         if let targetCol, selectedDoc != nil {
                             Image(systemName: targetCol.iconName)
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(Color(hex: targetCol.accentHex))
+                                .font(CurioTypography.badge)
+                                .foregroundStyle(Color.curioAccessibleForeground(hex: targetCol.accentHex, colorScheme: colorScheme))
                         }
                         Text(selectedDoc?.primaryTitle(fields: targetFields) ?? "Choose \(targetCol?.name ?? "Document")…")
-                            .font(.system(size: 13, weight: selectedDoc != nil ? .medium : .regular))
+                            .font(selectedDoc != nil ? CurioTypography.rowTitleSelected : CurioTypography.rowTitle)
                             .foregroundStyle(selectedDoc != nil ? Color.primary : Color.accentColor)
                             .lineLimit(1)
                         Image(systemName: "chevron.up.chevron.down")
-                            .font(.system(size: 9.5, weight: .semibold))
+                            .font(CurioTypography.badge).imageScale(.small)
                             .foregroundStyle(.tertiary)
                     }
                     .allowsHitTesting(false)

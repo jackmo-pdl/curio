@@ -186,7 +186,6 @@ public struct MobileDocumentEditorSheet: View {
                             .accessibilityLabel("Cancel")
                         }
                         ToolbarItem(placement: .confirmationAction) {
-                            let highlightSave = isNewDocument && store.isTutorialStepActive(.addThirdDocument) && mobileTutorialDraftHasPositiveCost
                             Button {
                                 commitSave()
                             } label: {
@@ -194,14 +193,6 @@ public struct MobileDocumentEditorSheet: View {
                                     ProgressView()
                                 } else {
                                     CurioAppleToolbarIcon("checkmark")
-                                        .curioTutorialTarget(
-                                            highlightSave,
-                                            step: .addThirdDocument,
-                                            id: "mobileSaveThirdSneakerBtn",
-                                            shape: .circle,
-                                            priority: 52,
-                                            insetPadding: 5.5
-                                        )
                                 }
                             }
                             .disabled(isDownloadingCover)
@@ -209,32 +200,7 @@ public struct MobileDocumentEditorSheet: View {
                         }
                     }
             }
-            .curioMobileTutorialModalGuide(
-                store: store,
-                step: .addThirdDocument,
-                title: store.tourCoordinator.activeInterestBlueprint.addItemModalTitle,
-                instruction: mobileTutorialDraftHasPositiveCost
-                    ? "Tap ✓ Save in the top-right."
-                    : "Enter \(store.tourCoordinator.activeInterestBlueprint.formattedSuggestedAmountInt) in \(store.tourCoordinator.activeInterestBlueprint.amountFieldName) (or tap Fill).",
-                primaryActionTitle: mobileTutorialDraftHasPositiveCost ? nil : "Fill $\(store.tourCoordinator.activeInterestBlueprint.formattedSuggestedAmountInt)",
-                onPrimaryAction: mobileTutorialDraftHasPositiveCost ? nil : {
-                    if let cf = store.fields(for: collectionID).first(where: { $0.kind == .currency || $0.kind == .decimal }) {
-                        let amt = store.tourCoordinator.activeInterestBlueprint.interactiveDraftItem.amount
-                        draft.values[cf.id] = cf.kind == .currency ? .currency(amt) : .decimal(NSDecimalNumber(decimal: amt).doubleValue)
-                        numericInputs[cf.id] = store.tourCoordinator.activeInterestBlueprint.formattedSuggestedAmountInt
-                    }
-                }
-            )
         }
-    }
-
-    private var mobileTutorialDraftHasPositiveCost: Bool {
-        let colFields = store.fields(for: collectionID)
-        guard let costField = colFields.first(where: { $0.kind == .currency || $0.kind == .decimal }) else { return false }
-        if let n = draft.values[costField.id]?.numericValue, n > 0 {
-            return true
-        }
-        return false
     }
 
     @ViewBuilder
@@ -245,6 +211,15 @@ public struct MobileDocumentEditorSheet: View {
         groups: [EditorGroup]
     ) -> some View {
         Form {
+            if let col, !col.containerKind.isNoteContainer, col.containerKind != .webClips {
+                MobileAIReceiptShelfScanSection(fields: allCollectionFields) { cands, ocrNotes in
+                    for c in cands { draft.values[c.fieldID] = c.value }
+                    if !ocrNotes.isEmpty {
+                        let cur = (draft.pageBodyMarkdown ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                        draft.pageBodyMarkdown = cur.isEmpty ? ocrNotes : cur + "\n\n---\n" + ocrNotes
+                    }
+                }
+            }
             if let col, !col.containerKind.isNoteContainer, col.containerKind != .webClips {
                 let availableCategories = CatalogCategory.allCases.filter { $0 != .customREST || col.customCatalogConfig != nil }
                 let activeCategory = resolvedAutoFillCategory(for: col)
@@ -470,24 +445,79 @@ public struct MobileDocumentEditorSheet: View {
                 .textCase(nil)
             }
 
-            Section {
-                Toggle(
-                    "Pin",
-                    isOn: Binding(
-                        get: { draft.isFavorite },
-                        set: { shouldPin in
-                            if shouldPin {
-                                let otherPinnedCount = store.pinnedDocuments.filter { $0.id != draft.id }.count
-                                if otherPinnedCount >= DocumentRecord.maxPinnedDocuments {
-                                    UINotificationFeedbackGenerator().notificationOccurred(.warning)
-                                    store.showToast("Up to \(DocumentRecord.maxPinnedDocuments) items can be pinned — unpin one first")
-                                    return
+            if let col, col.containerKind == .collection {
+                Section {
+                    VStack(alignment: .leading, spacing: 10) {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                Button {
+                                    let prefix = "- [ ] "
+                                    let cur = draft.pageBodyString
+                                    draft.pageBodyString = cur.isEmpty ? prefix : (cur.hasSuffix("\n") ? cur + prefix : cur + "\n" + prefix)
+                                } label: {
+                                    Label("Checklist", systemImage: "checkmark.circle")
+                                        .font(.caption.weight(.semibold))
                                 }
+                                .buttonStyle(.bordered)
+                                .buttonBorderShape(.capsule)
+                                .controlSize(.small)
+
+                                Button {
+                                    let prefix = "- "
+                                    let cur = draft.pageBodyString
+                                    draft.pageBodyString = cur.isEmpty ? prefix : (cur.hasSuffix("\n") ? cur + prefix : cur + "\n" + prefix)
+                                } label: {
+                                    Label("Bullet", systemImage: "list.bullet")
+                                        .font(.caption.weight(.semibold))
+                                }
+                                .buttonStyle(.bordered)
+                                .buttonBorderShape(.capsule)
+                                .controlSize(.small)
+
+                                Button {
+                                    let prefix = "## "
+                                    let cur = draft.pageBodyString
+                                    draft.pageBodyString = cur.isEmpty ? prefix : (cur.hasSuffix("\n") ? cur + prefix : cur + "\n" + prefix)
+                                } label: {
+                                    Label("Heading", systemImage: "number")
+                                        .font(.caption.weight(.semibold))
+                                }
+                                .buttonStyle(.bordered)
+                                .buttonBorderShape(.capsule)
+                                .controlSize(.small)
                             }
-                            draft.isFavorite = shouldPin
                         }
-                    )
-                )
+
+                        ZStack(alignment: .topLeading) {
+                            if draft.pageBodyString.isEmpty {
+                                Text("Optional Markdown notes, checklists (- [ ] task), headings (#), or [[Item Links]]…")
+                                    .font(.body)
+                                    .foregroundStyle(.tertiary)
+                                    .padding(.horizontal, 4)
+                                    .padding(.vertical, 8)
+                                    .allowsHitTesting(false)
+                            }
+
+                            TextEditor(
+                                text: Binding(
+                                    get: { draft.pageBodyString },
+                                    set: { draft.pageBodyString = $0 }
+                                )
+                            )
+                            .font(.body)
+                            .scrollContentBackground(.hidden)
+                            .frame(minHeight: 112)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                } header: {
+                    CurioMobileSectionHeader("Notes & Checklist")
+                }
+                .textCase(nil)
+            }
+
+            Section {
+                Toggle("Pin", isOn: $draft.isFavorite)
             }
 
             if !isNewDocument {
@@ -925,32 +955,16 @@ public struct MobileDocumentEditorSheet: View {
             )
 
         case .multilineText:
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 3) {
-                    Text(field.name)
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.secondary)
-                    if field.isPrimaryTitle || field.isRequired {
-                        Text("*")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(Color.accentColor)
-                            .accessibilityHidden(true)
-                    }
-                }
-                TextField(
-                    "",
-                    text: Binding(
-                        get: { current.stringValue },
-                        set: { draft.values[field.id] = $0.isEmpty ? .empty : .text($0) }
-                    ),
-                    prompt: Text("Enter \(field.name.lowercased())…"),
-                    axis: .vertical
-                )
-                .lineLimit(3...8)
-                .font(.body)
-                .accessibilityLabel(field.name)
-            }
-            .padding(.vertical, 2)
+            MobileRichTextEditorCard(
+                title: field.name,
+                rawText: Binding(
+                    get: { current.stringValue },
+                    set: { draft.values[field.id] = $0.isEmpty ? .empty : .text($0) }
+                ),
+                placeholder: "Write \(field.name.lowercased()) with rich formatting, lists, or checklists…",
+                isRequired: field.isPrimaryTitle || field.isRequired,
+                accentHex: store.collections.first(where: { $0.id == collectionID })?.accentHex ?? "#007AFF"
+            )
 
         case .codeBlock:
             MobileCodeBlockEditorCard(
@@ -1071,14 +1085,6 @@ public struct MobileDocumentEditorSheet: View {
                 trailingAligned: true,
                 suffixCaption: field.kind == .currency ? (field.configuration.currencyCode ?? "USD") : nil,
                 validationWarning: decWarning
-            )
-            .curioTutorialTarget(
-                field.kind == .currency && isNewDocument && store.isTutorialStepActive(.addThirdDocument) && !mobileTutorialDraftHasPositiveCost,
-                step: .addThirdDocument,
-                id: "mobileCostInputRow",
-                shape: .roundedRect(10),
-                priority: 48,
-                insetPadding: 3
             )
 
         case .timeInterval:
@@ -1370,6 +1376,23 @@ public struct MobileDocumentEditorSheet: View {
                 }
             }
 
+        case .attachment:
+            MobileAttachmentEditorControlView(
+                store: store,
+                fieldTitle: field.name,
+                collectionID: collectionID,
+                value: Binding(
+                    get: { draft.values[field.id] ?? .empty },
+                    set: { next in
+                        if next.isEmpty {
+                            draft.values.removeValue(forKey: field.id)
+                        } else {
+                            draft.values[field.id] = next
+                        }
+                    }
+                )
+            )
+
         case .secret:
             let isRevealed = revealedSecretFieldIDs.contains(field.id)
             let secretBinding = Binding<String>(
@@ -1640,14 +1663,26 @@ public struct MobileDocumentEditorSheet: View {
             ))
             .keyboardType(.phonePad)
 
-        case .multilineText, .codeBlock:
+        case .multilineText:
+            MobileRichTextEditorCard(
+                title: placeholder,
+                rawText: Binding(
+                    get: { value.stringValue },
+                    set: { updateGroupSlot(for: field, at: slotIndex, to: $0.isEmpty ? .empty : .text($0)) }
+                ),
+                placeholder: placeholder,
+                isCompactGroupItem: true,
+                accentHex: store.collections.first(where: { $0.id == collectionID })?.accentHex ?? "#007AFF"
+            )
+
+        case .codeBlock:
             TextEditor(text: Binding(
                 get: { value.stringValue },
                 set: { updateGroupSlot(for: field, at: slotIndex, to: $0.isEmpty ? .empty : .text($0)) }
             ))
-            .font(itemKind == .codeBlock ? .system(.footnote, design: .monospaced) : .body)
-            .textInputAutocapitalization(itemKind == .codeBlock ? .never : .sentences)
-            .autocorrectionDisabled(itemKind == .codeBlock)
+            .font(.system(.footnote, design: .monospaced))
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled(true)
             .frame(minHeight: 64)
 
         case .address:
@@ -1854,6 +1889,18 @@ public struct MobileDocumentEditorSheet: View {
 
                 Spacer(minLength: 0)
             }
+
+        case .attachment:
+            MobileAttachmentEditorControlView(
+                store: store,
+                fieldTitle: placeholder,
+                collectionID: collectionID,
+                value: Binding(
+                    get: { value },
+                    set: { updateGroupSlot(for: field, at: slotIndex, to: $0.isEmpty ? .empty : $0) }
+                ),
+                compact: true
+            )
 
         case .secret:
             let secKey = "\(field.id.uuidString):\(slotIndex)"

@@ -101,6 +101,18 @@ struct CurioCollectionSummaryWidgetView: View {
     @Environment(\.widgetFamily) private var family
     @Environment(\.widgetRenderingMode) private var renderingMode
     @Environment(\.showsWidgetContainerBackground) private var showsBackground
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var cardSurface: Color {
+        guard renderingMode == .fullColor && showsBackground else {
+            return Color.primary.opacity(0.08)
+        }
+        return CurioWidgetColor.bentoCardSurface(colorScheme: colorScheme)
+    }
+
+    private var cardBorder: Color {
+        colorScheme == .dark ? Color.white.opacity(0.07) : Color.black.opacity(0.06)
+    }
 
     private var rootDeepLink: URL {
         if let summary = entry.summary {
@@ -118,7 +130,9 @@ struct CurioCollectionSummaryWidgetView: View {
             }
         }
         .widgetURL(rootDeepLink)
-        .containerBackground(.fill.tertiary, for: .widget)
+        .containerBackground(for: .widget) {
+            CurioWidgetColor.bentoCanvasBackground(colorScheme: colorScheme)
+        }
     }
 
     @ViewBuilder
@@ -147,7 +161,7 @@ struct CurioCollectionSummaryWidgetView: View {
 
     @ViewBuilder
     private func smallSystemView(_ card: CurioWidgetCollectionSummary) -> some View {
-        let accent = CurioWidgetColor.color(hex: card.accentHex)
+        let accent = CurioWidgetColor.accessibleAccent(hex: card.accentHex, colorScheme: colorScheme)
 
         if card.isPrivacyRedacted {
             VStack(alignment: .leading, spacing: 6) {
@@ -228,7 +242,7 @@ struct CurioCollectionSummaryWidgetView: View {
 
     @ViewBuilder
     private func mediumSystemView(_ card: CurioWidgetCollectionSummary) -> some View {
-        let accent = CurioWidgetColor.color(hex: card.accentHex)
+        let accent = CurioWidgetColor.accessibleAccent(hex: card.accentHex, colorScheme: colorScheme)
 
         HStack(alignment: .top, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
@@ -287,44 +301,116 @@ struct CurioCollectionSummaryWidgetView: View {
 
     @ViewBuilder
     private func largeSystemView(_ card: CurioWidgetCollectionSummary) -> some View {
-        let accent = CurioWidgetColor.color(hex: card.accentHex)
+        let accent = CurioWidgetColor.accessibleAccent(hex: card.accentHex, colorScheme: colorScheme)
 
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 10) {
                 collectionBadge(iconName: card.iconName, accent: accent, size: 32)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(card.displayTitle)
-                        .font(.headline)
+                        .font(.headline.weight(.bold))
                         .lineLimit(1)
                         .privacySensitive()
-                    Text(card.formattedItemCount)
-                        .font(.caption)
+                    Text(card.subtitle.isEmpty ? card.formattedItemCount : "\(card.formattedItemCount) — \(card.subtitle)")
+                        .font(.caption2)
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
-                Spacer()
+                Spacer(minLength: 4)
                 if !card.isPrivacyRedacted {
-                    VStack(alignment: .trailing, spacing: 1) {
-                        Text(card.primaryRollupValue)
-                            .font(.system(.title3, design: .rounded).weight(.bold))
-                            .monospacedDigit()
-                            .contentTransition(.numericText())
-                        Text(card.primaryRollupLabel)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+                    Link(destination: card.chartsDeepLinkURL(scheme: entry.urlScheme)) {
+                        Image(systemName: "chart.xyaxis.line")
+                            .symbolVariant(.none)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(renderingMode == .fullColor ? accent : .primary)
+                            .frame(width: 26, height: 26)
+                            .background(cardSurface, in: Circle())
+                            .overlay(Circle().strokeBorder(cardBorder, lineWidth: 0.75))
+                    }
+                    .widgetAccentable()
+                    .accessibilityLabel("Open \(card.displayTitle) Dashboard")
+                }
+            }
+
+            if !card.isPrivacyRedacted {
+                HStack(spacing: 8) {
+                    bentoMetricTile(
+                        label: card.primaryRollupLabel,
+                        value: card.primaryRollupValue,
+                        accent: accent,
+                        progress: card.gaugeProgress
+                    )
+
+                    if let second = card.secondaryRollups.first {
+                        bentoMetricTile(
+                            label: second.label,
+                            value: second.value,
+                            accent: accent,
+                            progress: nil
+                        )
+                    } else if let health = card.healthArcs {
+                        bentoMetricTile(
+                            label: "Completeness",
+                            value: "\(health.overallScore)%",
+                            accent: accent,
+                            progress: health.completenessRatio
+                        )
+                    } else {
+                        bentoMetricTile(
+                            label: "Items",
+                            value: "\(card.itemCount)",
+                            accent: accent,
+                            progress: nil
+                        )
                     }
                 }
             }
 
-            if !card.isPrivacyRedacted && card.trendPoints.count >= 2 {
+            if !card.isPrivacyRedacted && card.trendPoints.count >= 2 && card.gaugeProgress == nil {
                 miniSparkline(card.trendPoints, accent: accent)
-                    .frame(height: 44)
+                    .frame(height: 32)
             }
 
             Divider()
 
-            recentItemsColumn(card, accent: accent, limit: 5)
+            recentItemsColumn(card, accent: accent, limit: 4)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    @ViewBuilder
+    private func bentoMetricTile(
+        label: String,
+        value: String,
+        accent: Color,
+        progress: Double?
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(label)
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Text(value)
+                .font(.system(.subheadline, design: .rounded).weight(.bold))
+                .monospacedDigit()
+                .contentTransition(.numericText())
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .privacySensitive()
+            if let progress {
+                ProgressView(value: progress)
+                    .tint(renderingMode == .fullColor ? accent : nil)
+                    .widgetAccentable()
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(cardSurface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(cardBorder, lineWidth: 0.75)
+        )
     }
 
     @ViewBuilder
@@ -439,7 +525,7 @@ struct CurioCollectionSummaryWidgetView: View {
     private func circularLockScreenView(_ card: CurioWidgetCollectionSummary) -> some View {
         if let progress = card.gaugeProgress, !card.isPrivacyRedacted {
             Gauge(value: progress) {
-                Image(systemName: card.iconName)
+                Image(systemName: CurioWidgetColor.outlineIcon(card.iconName))
                     .font(.caption2)
                     .widgetAccentable()
             } currentValueLabel: {
@@ -452,7 +538,7 @@ struct CurioCollectionSummaryWidgetView: View {
             ZStack {
                 AccessoryWidgetBackground()
                 VStack(spacing: 2) {
-                    Image(systemName: card.iconName)
+                    Image(systemName: CurioWidgetColor.outlineIcon(card.iconName))
                         .font(.caption)
                         .widgetAccentable()
                     Text(card.primaryRollupValue)
@@ -470,7 +556,7 @@ struct CurioCollectionSummaryWidgetView: View {
     private func rectangularLockScreenView(_ card: CurioWidgetCollectionSummary) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 4) {
-                Image(systemName: card.iconName)
+                Image(systemName: CurioWidgetColor.outlineIcon(card.iconName))
                     .font(.caption.weight(.semibold))
                     .widgetAccentable()
                 Text(card.displayTitle)
@@ -505,7 +591,7 @@ struct CurioCollectionSummaryWidgetView: View {
 
     @ViewBuilder
     private func inlineLockScreenView(_ card: CurioWidgetCollectionSummary) -> some View {
-        Label("\(card.displayTitle): \(card.primaryRollupValue)", systemImage: card.iconName)
+        Label("\(card.displayTitle): \(card.primaryRollupValue)", systemImage: CurioWidgetColor.outlineIcon(card.iconName))
             .privacySensitive()
     }
     #endif
@@ -532,13 +618,18 @@ struct CurioCollectionSummaryWidgetView: View {
 
     @ViewBuilder
     private func collectionBadge(iconName: String, accent: Color, size: CGFloat) -> some View {
-        Image(systemName: iconName)
+        Image(systemName: CurioWidgetColor.outlineIcon(iconName))
+            .symbolVariant(.none)
             .font((size >= 30 ? Font.callout : .footnote).weight(.semibold))
-            .foregroundStyle(renderingMode == .fullColor ? .white : .primary)
+            .foregroundStyle(renderingMode == .fullColor ? accent : .primary)
             .frame(width: size, height: size)
             .background(
-                (renderingMode == .fullColor ? accent : Color.primary.opacity(0.16)),
-                in: RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+                (renderingMode == .fullColor ? accent.opacity(0.16) : Color.primary.opacity(0.12)),
+                in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
+                    .strokeBorder(renderingMode == .fullColor ? accent.opacity(0.22) : Color.clear, lineWidth: 0.75)
             )
             .widgetAccentable()
     }

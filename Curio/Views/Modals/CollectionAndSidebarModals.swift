@@ -101,12 +101,6 @@ public struct NewCollectionSheet: View {
             }
         }
         .curioFlexibleSheetFrame(idealWidth: 472, idealHeight: step == .templateGrid ? 570 : 550)
-        .curioMacTutorialModalGuide(
-            store: store,
-            step: .makeCollection,
-            title: "Create Sneaker Collection",
-            instruction: "Click ✓ Save in the top-right."
-        )
     }
 
     // MARK: Step 1 — Template Picker Grid
@@ -114,6 +108,8 @@ public struct NewCollectionSheet: View {
     private var templatePickerStep: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
+                MacAISchemaGeneratorCard(store: store, onCreated: { dismiss() })
+
                 // Custom + Import CSV top cards
                     HStack(spacing: 12) {
                         Button {
@@ -132,12 +128,12 @@ public struct NewCollectionSheet: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 8) {
                                 Image(systemName: "plus.rectangle.on.folder")
-                                    .font(.system(size: 20, weight: .medium))
+                                    .font(CurioTypography.featureIcon)
                                     .foregroundStyle(Color.accentColor)
                                 Text("Custom")
-                                    .font(.system(size: 14, weight: .semibold))
+                                    .font(CurioTypography.cardTitle)
                                 Text("Start from scratch and customize your own fields.")
-                                    .font(.system(size: 11.5))
+                                    .font(CurioTypography.captionMeta)
                                     .foregroundStyle(.secondary)
                                     .lineLimit(2)
                             }
@@ -155,12 +151,12 @@ public struct NewCollectionSheet: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 8) {
                                 Image(systemName: "square.and.arrow.down")
-                                    .font(.system(size: 20, weight: .medium))
-                                    .foregroundStyle(Color.green)
+                                    .font(CurioTypography.featureIcon)
+                                    .foregroundStyle(Color.curioSystemIconColor(hex: CurioSemanticAccentHex.spreadsheets, colorScheme: colorScheme))
                                 Text("Import CSV")
-                                    .font(.system(size: 14, weight: .semibold))
+                                    .font(CurioTypography.cardTitle)
                                 Text("Create a collection automatically from a CSV spreadsheet.")
-                                    .font(.system(size: 11.5))
+                                    .font(CurioTypography.captionMeta)
                                     .foregroundStyle(.secondary)
                                     .lineLimit(2)
                             }
@@ -193,8 +189,8 @@ public struct NewCollectionSheet: View {
                             } label: {
                                 VStack(alignment: .leading, spacing: 8) {
                                     Image(systemName: tpl.iconName)
-                                        .font(.system(size: 19, weight: .medium))
-                                        .foregroundStyle(Color.curioAccessibleForeground(hex: tpl.accentHex, colorScheme: colorScheme))
+                                        .font(CurioTypography.featureIcon)
+                                        .foregroundStyle(Color.curioSystemIconColor(hex: tpl.accentHex, colorScheme: colorScheme))
                                     Text(tpl.name)
                                         .font(CurioTypography.rowTitleSelected)
                                         .foregroundStyle(.primary)
@@ -262,15 +258,15 @@ public struct NewCollectionSheet: View {
                                 ForEach(Array(SneakerTutorialSpec.presetFieldsPreview.enumerated()), id: \.offset) { idx, item in
                                     HStack(spacing: 10) {
                                         Image(systemName: item.symbolName)
-                                            .font(.system(size: 13.5, weight: .medium))
+                                            .font(CurioTypography.rowTitleSelected)
                                             .foregroundStyle(Color.accentColor)
                                             .frame(width: 22)
                                         Text(item.name)
-                                            .font(.system(size: 13.5, weight: .semibold))
+                                            .font(CurioTypography.rowTitleSemibold)
                                             .foregroundStyle(.primary)
                                         Spacer()
                                         Text(item.typeBadge)
-                                            .font(.system(size: 12))
+                                            .font(CurioTypography.secondaryMeta)
                                             .foregroundStyle(.secondary)
                                     }
                                     .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
@@ -313,12 +309,12 @@ public struct NewCollectionSheet: View {
                             } label: {
                                 if showsIcon {
                                     Image(systemName: iconName)
-                                        .font(.system(size: 17, weight: .medium))
-                                        .foregroundStyle(Color.curioAccessibleForeground(hex: accentHex, colorScheme: colorScheme))
+                                        .font(CurioTypography.text(size: 17, weight: .medium))
+                                        .foregroundStyle(Color.curioSystemIconColor(hex: accentHex, colorScheme: colorScheme))
                                         .frame(width: 28, height: 24, alignment: .trailing)
                                 } else {
                                     Text("None")
-                                        .font(.system(size: 13, weight: .regular))
+                                        .font(CurioTypography.rowTitle)
                                         .foregroundStyle(.secondary)
                                         .frame(height: 24, alignment: .trailing)
                                 }
@@ -343,7 +339,7 @@ public struct NewCollectionSheet: View {
                                                 .frame(width: 28, height: 28)
                                             if selected {
                                                 Image(systemName: "checkmark")
-                                                    .font(.system(size: 12, weight: .bold))
+                                                    .font(CurioTypography.sectionHeader)
                                                     .foregroundStyle(swatch.hex.uppercased() == "#FFCC00" ? Color.black.opacity(0.82) : .white)
                                             }
                                         }
@@ -534,7 +530,7 @@ public struct NewCollectionSheet: View {
                         } label: {
                             HStack(spacing: 6) {
                                 Text("Advanced Display & Terminology")
-                                    .font(.system(size: 13.5, weight: .regular))
+                                    .font(CurioTypography.rowTitle)
                                     .foregroundStyle(.primary)
                                 Spacer()
                             }
@@ -598,14 +594,6 @@ public struct NewCollectionSheet: View {
                                 .frame(width: 24, height: 24)
                         }
                         .curioGlassButton(prominent: true, shape: .circle)
-                        .curioTutorialTarget(
-                            isTutorialMakeCol,
-                            step: .makeCollection,
-                            id: "macNewCollectionConfirmButton",
-                            shape: .circle,
-                            priority: 50,
-                            insetPadding: 2.5
-                        )
                         .help(isTutorialMakeCol ? "Create Collection" : (isCustomNew ? "Create & Customize Fields" : "Save"))
                         .accessibilityLabel(isTutorialMakeCol ? "Create" : (isCustomNew ? "Next" : "Save"))
                         .keyboardShortcut(.defaultAction)
@@ -842,12 +830,12 @@ public struct SidebarCustomizeSheet: View {
                         ForEach(Array(sections.enumerated()), id: \.element.id) { idx, pref in
                             HStack(spacing: 10) {
                                 Image(systemName: pref.kind.symbolName)
-                                    .font(.system(size: 13.5, weight: .medium))
+                                    .font(CurioTypography.rowTitleSelected)
                                     .foregroundStyle(Color.accentColor)
                                     .frame(width: 20)
 
                                 Text(pref.kind.displayName)
-                                    .font(.system(size: 13.5, weight: .medium))
+                                    .font(CurioTypography.rowTitleSelected)
 
                                 Spacer()
 
@@ -856,7 +844,7 @@ public struct SidebarCustomizeSheet: View {
                                         store.moveSidebarSection(pref.kind, delta: -1)
                                     } label: {
                                         Image(systemName: "chevron.up")
-                                            .font(.system(size: 11, weight: .semibold))
+                                            .font(CurioTypography.badge)
                                             .frame(width: 24, height: 24)
                                             .contentShape(Rectangle())
                                     }
@@ -870,7 +858,7 @@ public struct SidebarCustomizeSheet: View {
                                         store.moveSidebarSection(pref.kind, delta: 1)
                                     } label: {
                                         Image(systemName: "chevron.down")
-                                            .font(.system(size: 11, weight: .semibold))
+                                            .font(CurioTypography.badge)
                                             .frame(width: 24, height: 24)
                                             .contentShape(Rectangle())
                                     }
@@ -1036,13 +1024,6 @@ public struct FieldsManagerSheet: View {
         }
         .clipped()
         .curioFlexibleSheetFrame(idealWidth: 452, idealHeight: 590)
-        .curioMacTutorialModalGuide(
-            store: store,
-            step: store.isTutorialStepActive(.addBarcodeField) ? .addBarcodeField : .configureFieldsAndSummary,
-            title: store.isTutorialStepActive(.addBarcodeField) ? "Add Barcode Field" : "Configure Sneaker Fields",
-            instruction: fieldsSheetTutorialInstruction,
-            checklistItems: store.tutorialStep2ChecklistPills
-        )
         .alert(
             fieldDeletionPrompt?.title ?? "Delete Field?",
             isPresented: Binding(
@@ -1064,26 +1045,6 @@ public struct FieldsManagerSheet: View {
             if let prompt = fieldDeletionPrompt {
                 Text(prompt.message)
             }
-        }
-    }
-
-    private var fieldsSheetTutorialInstruction: String {
-        if store.isTutorialStepActive(.addBarcodeField) {
-            if editingFieldDraft != nil {
-                return "Click ✓ Save in the top-right."
-            }
-            return "Click Barcode / QR Code."
-        }
-        let prog = store.tourCoordinator.schemaProgress
-        if editingFieldDraft != nil {
-            return "Click ✓ Save in the top-right."
-        }
-        if !prog.hasConditionDropdown {
-            return "Click Single-Select to add Condition."
-        } else if !prog.hasPhotoField {
-            return "Click Image to add Photo."
-        } else {
-            return "Click Collection Summary Totals."
         }
     }
 
@@ -1124,24 +1085,24 @@ public struct FieldsManagerSheet: View {
                                 } label: {
                                     HStack(spacing: 12) {
                                         Image(systemName: "equal.circle")
-                                            .font(.system(size: 15, weight: .medium))
+                                            .font(CurioTypography.text(size: 15, weight: .medium))
                                             .foregroundStyle(Color.accentColor)
                                             .frame(width: 24)
                                         VStack(alignment: .leading, spacing: 2) {
                                             Text("Collection Summary Totals…")
-                                                .font(.system(size: 13.5, weight: .semibold))
+                                                .font(CurioTypography.rowTitleSemibold)
                                                 .foregroundStyle(.primary)
                                             Text(
                                                 activeCol.summaryEntries.isEmpty
                                                     ? "Calculate Sum, Average, or Count across items in this collection"
                                                     : "^[\(activeCol.summaryEntries.count) summary metric](inflect: true) configured"
                                             )
-                                            .font(.system(size: 12))
+                                            .font(CurioTypography.secondaryMeta)
                                             .foregroundStyle(.secondary)
                                         }
                                         Spacer()
                                         Image(systemName: "chevron.forward")
-                                            .font(.system(size: 11.5, weight: .medium))
+                                            .font(CurioTypography.captionMetaMedium)
                                             .foregroundStyle(.tertiary)
                                     }
                                     .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
@@ -1150,14 +1111,6 @@ public struct FieldsManagerSheet: View {
                                 }
                                 .curioInteractiveRowStyle(cornerRadius: 10)
                             }
-                            .curioTutorialTarget(
-                                highlightSummaryShortcut,
-                                step: .configureFieldsAndSummary,
-                                id: "macCollectionSummaryShortcutCard",
-                                shape: .roundedRect(CurioFormMetrics.cardCornerRadius),
-                                priority: 48,
-                                insetPadding: 2
-                            )
                             .id("summaryShortcutCard")
                         }
                     }
@@ -1168,7 +1121,7 @@ public struct FieldsManagerSheet: View {
 
                         CurioFormCard {
                             ForEach(Array(allKinds.enumerated()), id: \.element.id) { idx, kind in
-                                catalogFieldKindRow(kind: kind, isTutorialTarget: expectedKind == kind)
+                                catalogFieldKindRow(kind: kind)
                                     .id("catalogKind:\(kind.rawValue)")
 
                                 if idx < allKinds.count - 1 {
@@ -1270,7 +1223,7 @@ public struct FieldsManagerSheet: View {
                     }
                 } label: {
                     Image(systemName: "minus.circle.fill")
-                        .font(.system(size: 17, weight: .regular))
+                        .font(CurioTypography.text(size: 17))
                         .foregroundStyle(Color(hex: "#FF3B30"))
                         .frame(width: 18, height: 18)
                 }
@@ -1285,16 +1238,16 @@ public struct FieldsManagerSheet: View {
             }
 
             Image(systemName: field.kind.symbolName)
-                .font(.system(size: 15, weight: .medium))
+                .font(CurioTypography.text(size: 15, weight: .medium))
                 .foregroundStyle(Color.accentColor)
                 .frame(width: 24)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(field.name)
-                    .font(.system(size: 13.5, weight: .semibold))
+                    .font(CurioTypography.rowTitleSemibold)
                     .foregroundStyle(.primary)
                 Text(existingFieldTypeSubtitle(for: field))
-                    .font(.system(size: 12))
+                    .font(CurioTypography.secondaryMeta)
                     .foregroundStyle(.secondary)
             }
 
@@ -1302,7 +1255,7 @@ public struct FieldsManagerSheet: View {
 
             if isEditMode {
                 Image(systemName: "line.3.horizontal")
-                    .font(.system(size: 13, weight: .medium))
+                    .font(CurioTypography.rowTitleSelected)
                     .foregroundStyle(.tertiary)
                     .frame(width: 22, height: 22, alignment: .trailing)
                     .help("Drag to reorder")
@@ -1310,14 +1263,14 @@ public struct FieldsManagerSheet: View {
             } else {
                 if field.configuration.addDividerAfter {
                     Text("Divider")
-                        .font(.system(size: 10.5, weight: .medium))
+                        .font(CurioTypography.captionMetaMedium)
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
                         .background(Color.primary.opacity(0.06), in: Capsule())
                 }
                 Image(systemName: "chevron.forward")
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(CurioTypography.captionMetaMedium)
                     .foregroundStyle(.tertiary)
                     .transition(.opacity)
             }
@@ -1402,15 +1355,14 @@ public struct FieldsManagerSheet: View {
         }
     }
 
-    private func catalogFieldKindRow(kind: FieldKind, isTutorialTarget: Bool = false) -> some View {
-        let targetStep = store.tourCoordinator.activeStep ?? .configureFieldsAndSummary
-        return HStack(spacing: 12) {
+    private func catalogFieldKindRow(kind: FieldKind) -> some View {
+        HStack(spacing: 12) {
             if isEditMode {
                 Button {
                     addNewField(of: kind)
                 } label: {
                     Image(systemName: "plus.circle.fill")
-                        .font(.system(size: 17, weight: .regular))
+                        .font(CurioTypography.text(size: 17))
                         .foregroundStyle(Color(hex: "#34C759"))
                         .frame(width: 18, height: 18)
                 }
@@ -1429,12 +1381,12 @@ public struct FieldsManagerSheet: View {
             } label: {
                 HStack(spacing: 12) {
                     Image(systemName: kind.symbolName)
-                        .font(.system(size: 15, weight: .medium))
+                        .font(CurioTypography.text(size: 15, weight: .medium))
                         .foregroundStyle(Color.accentColor)
                         .frame(width: 24)
 
                     Text(kind.displayName)
-                        .font(.system(size: 13.5, weight: .regular))
+                        .font(CurioTypography.rowTitle)
                         .foregroundStyle(.primary)
                         .lineLimit(1)
 
@@ -1456,14 +1408,6 @@ public struct FieldsManagerSheet: View {
         .frame(maxWidth: .infinity, minHeight: CurioFormMetrics.rowMinHeight, alignment: .leading)
         .padding(.leading, CurioFormMetrics.rowLeadingPadding)
         .padding(.trailing, CurioFormMetrics.rowTrailingPadding)
-        .curioTutorialTarget(
-            isTutorialTarget,
-            step: targetStep,
-            id: "macCatalogFieldRow:\(kind.rawValue)",
-            shape: .roundedRect(9),
-            priority: 45,
-            insetPadding: -1
-        )
     }
 
     private func existingFieldTypeSubtitle(for field: FieldDefinition) -> String {
@@ -1642,6 +1586,8 @@ public struct FieldsManagerSheet: View {
             cfg.barcodeSymbology = .auto
             cfg.barcodeDisplaySize = .standard
             initialName = "Barcode"
+        case .attachment:
+            initialName = "Attachment"
         case .address:
             cfg.documentMapDisplay = .small
             cfg.collectionMapDisplay = .none
@@ -1655,9 +1601,9 @@ public struct FieldsManagerSheet: View {
             name: uniqueFieldName(preferred: initialName, existing: existingFields),
             kind: kind,
             sortOrder: existingCount,
-            isPrimaryTitle: existingCount == 0 && kind != .group && kind != .image && kind != .secret && kind != .codeBlock && kind != .address && !kind.isComputed,
+            isPrimaryTitle: existingCount == 0 && kind != .group && kind != .image && kind != .attachment && kind != .secret && kind != .codeBlock && kind != .address && !kind.isComputed,
             isCoverImage: kind == .image && !existingFields.contains(where: \.isCoverImage),
-            showInTable: kind != .image && kind != .secret && kind != .multilineText && kind != .codeBlock,
+            showInTable: kind != .image && kind != .attachment && kind != .secret && kind != .multilineText && kind != .codeBlock,
             configuration: cfg
         )
         isPushingDetail = true

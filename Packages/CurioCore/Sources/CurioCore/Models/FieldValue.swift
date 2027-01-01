@@ -1,6 +1,6 @@
 import Foundation
 
-/// All structured field kinds supported by Curio (25 field types including `Address / Map`, `Code Block`, and repeating `Group` fields).
+/// All structured field kinds supported by Curio (27 field types including `File / PDF`, `Barcode / QR Code`, `Address / Map`, `Code Block`, and repeating `Group` fields).
 public enum FieldKind: String, Codable, CaseIterable, Sendable, Identifiable {
     case text
     case multilineText
@@ -21,6 +21,7 @@ public enum FieldKind: String, Codable, CaseIterable, Sendable, Identifiable {
     case address
     case color
     case image
+    case attachment
     case secret
     case documentReference
     case documents
@@ -33,8 +34,8 @@ public enum FieldKind: String, Codable, CaseIterable, Sendable, Identifiable {
 
     public var displayName: String {
         switch self {
-        case .text: return "Text"
-        case .multilineText: return "Rich / Long Text"
+        case .text: return "Short Text"
+        case .multilineText: return "Long Text"
         case .codeBlock: return "Code Block"
         case .barcode: return "Barcode / QR Code"
         case .integer: return "Integer Number"
@@ -52,6 +53,7 @@ public enum FieldKind: String, Codable, CaseIterable, Sendable, Identifiable {
         case .address: return "Address / Map"
         case .color: return "Color Swatch"
         case .image: return "Image"
+        case .attachment: return "File / PDF"
         case .secret: return "Encrypted Password"
         case .documentReference: return "Document"
         case .documents: return "Documents"
@@ -65,8 +67,8 @@ public enum FieldKind: String, Codable, CaseIterable, Sendable, Identifiable {
     /// Concise 1-line subtitle clarifying unobvious database field terminology.
     public var shortSubtitle: String {
         switch self {
-        case .text: return "Single-line text, title, or identifier"
-        case .multilineText: return "Multi-paragraph notes or description"
+        case .text: return "Single-line plain text, title, or identifier"
+        case .multilineText: return "Rich-text paragraphs, headings, lists, checklists & links"
         case .codeBlock: return "Syntax-highlighted monospaced code block with language & copy"
         case .barcode: return "Scannable QR, product barcode, ISBN, or equipment label"
         case .integer: return "Whole number (e.g. pages, year, quantity)"
@@ -84,6 +86,7 @@ public enum FieldKind: String, Codable, CaseIterable, Sendable, Identifiable {
         case .address: return "Street address or coordinates with optional small or large map"
         case .color: return "Visual color swatch & hex code"
         case .image: return "Photo, icon, or image stored locally"
+        case .attachment: return "PDF, receipt, warranty, manual, or file with on-device OCR search"
         case .secret: return "AES-256-GCM encrypted secret gated by Touch ID"
         case .documentReference: return "Link to 1 record in another (or this) collection"
         case .documents: return "Link to multiple records in another (or this) collection"
@@ -97,6 +100,8 @@ public enum FieldKind: String, Codable, CaseIterable, Sendable, Identifiable {
     /// Plain-English tooltip explanation for advanced & unobvious field types.
     public var tooltipExplanation: String {
         switch self {
+        case .multilineText:
+            return "A Long Text field automatically includes rich-text formatting—supporting Bold, Italic, Strikethrough, Inline Code, Headings, Bullets, Numbered Lists, Interactive Checklists, Blockquotes, and Links—stored cleanly as portable Markdown."
         case .select:
             return "A Single-Select field lets each document choose one option from a dropdown (such as a Status or Billing Cycle). Options can live directly on this field or come from a reusable Shared List (Settings → Lists) shared across collections. It also powers Kanban Board columns."
         case .multiSelect:
@@ -123,6 +128,8 @@ public enum FieldKind: String, Codable, CaseIterable, Sendable, Identifiable {
             return "Displays a clean, scannable QR code or product barcode directly on the document, with camera/image scanning and 1-click image export."
         case .address:
             return "Stores a street address, place name, or GPS coordinates and optionally displays an interactive Small or Large Apple Map inside the document or across the collection. Respects Offline Mode so zero network requests are made until enabled."
+        case .attachment:
+            return "Stores PDFs, receipts, warranties, manuals, tickets, or files locally inside Curio's encrypted MediaVault, renders first-page PDF previews, and indexes selectable PDF text plus on-device Apple Vision OCR for instant offline search."
         default:
             return shortSubtitle
         }
@@ -131,6 +138,8 @@ public enum FieldKind: String, Codable, CaseIterable, Sendable, Identifiable {
     /// Concrete example shown inside the `?` tooltip popover.
     public var tooltipExample: String? {
         switch self {
+        case .multilineText:
+            return "Example: \"Tasting Notes\", \"Summary\", or \"Preparation Steps\" with bold highlights & checklists"
         case .select:
             return "Example: \"Reading Status\" → To Read, Reading, Finished"
         case .multiSelect:
@@ -153,6 +162,8 @@ public enum FieldKind: String, Codable, CaseIterable, Sendable, Identifiable {
             return "Example: \"9780441172719\" (ISBN), \"ITEM-00101\" (Barcode), or \"https://example.com\" (QR)"
         case .address:
             return "Example: \"One Apple Park Way, Cupertino, CA\" or \"37.3349, -122.0090\""
+        case .attachment:
+            return "Example: \"Receipt & Warranty\" (PDF / Scanned Receipt) or \"Manuals\" (Group of File / PDF)"
         default:
             return nil
         }
@@ -170,7 +181,7 @@ public enum FieldKind: String, Codable, CaseIterable, Sendable, Identifiable {
         [
             .text, .multilineText, .codeBlock, .barcode, .integer, .decimal, .currency,
             .checkbox, .rating, .date, .timeInterval,
-            .image, .url, .email, .phone, .address, .color, .secret
+            .image, .attachment, .url, .email, .phone, .address, .color, .secret
         ]
     }
 
@@ -186,6 +197,7 @@ public enum FieldKind: String, Codable, CaseIterable, Sendable, Identifiable {
             .currency,
             .checkbox,
             .image,
+            .attachment,
             .select,
             .multiSelect,
             .date,
@@ -201,7 +213,7 @@ public enum FieldKind: String, Codable, CaseIterable, Sendable, Identifiable {
         ]
     }
 
-    /// Unified `All Fields` catalog order (25 field types).
+    /// Unified `All Fields` catalog order (27 field types).
     public static var allFieldsCatalogOrder: [FieldKind] {
         [
             .text,
@@ -213,6 +225,7 @@ public enum FieldKind: String, Codable, CaseIterable, Sendable, Identifiable {
             .currency,
             .checkbox,
             .image,
+            .attachment,
             .select,
             .multiSelect,
             .date,
@@ -237,7 +250,7 @@ public enum FieldKind: String, Codable, CaseIterable, Sendable, Identifiable {
     /// avoiding `"i"` button clutter on obvious types like Text, Integer, Date, Email, URL, or Phone.
     public var needsFieldsCatalogInfoButton: Bool {
         switch self {
-        case .select, .multiSelect, .timeInterval, .codeBlock, .barcode, .address,
+        case .multilineText, .select, .multiSelect, .timeInterval, .codeBlock, .barcode, .address, .attachment,
              .documentReference, .documents, .inverseRelationship,
              .group, .formula, .summary, .secret:
             return true
@@ -249,7 +262,7 @@ public enum FieldKind: String, Codable, CaseIterable, Sendable, Identifiable {
     public var symbolName: String {
         switch self {
         case .text: return "textformat"
-        case .multilineText: return "text.alignleft"
+        case .multilineText: return "doc.richtext"
         case .codeBlock: return "curlybraces"
         case .barcode: return "barcode.viewfinder"
         case .integer: return "number"
@@ -267,6 +280,7 @@ public enum FieldKind: String, Codable, CaseIterable, Sendable, Identifiable {
         case .address: return "mappin.and.ellipse"
         case .color: return "paintpalette"
         case .image: return "photo"
+        case .attachment: return "paperclip"
         case .secret: return "key.fill"
         case .documentReference: return "arrow.turn.up.right"
         case .documents: return "square.stack.3d.up"
@@ -288,7 +302,7 @@ public enum FieldKind: String, Codable, CaseIterable, Sendable, Identifiable {
     }
 }
 
-/// Content-addressed media asset reference stored safely outside SQLite pages.
+/// Content-addressed media & attachment asset reference stored safely outside SQLite pages.
 public struct MediaReference: Codable, Hashable, Sendable {
     public var sha256: String
     public var fileExtension: String
@@ -296,6 +310,8 @@ public struct MediaReference: Codable, Hashable, Sendable {
     public var width: Int
     public var height: Int
     public var byteSize: Int
+    public var pageCount: Int?
+    public var extractedOCRText: String?
 
     public init(
         sha256: String,
@@ -303,7 +319,9 @@ public struct MediaReference: Codable, Hashable, Sendable {
         originalFilename: String,
         width: Int = 0,
         height: Int = 0,
-        byteSize: Int = 0
+        byteSize: Int = 0,
+        pageCount: Int? = nil,
+        extractedOCRText: String? = nil
     ) {
         self.sha256 = sha256
         self.fileExtension = fileExtension
@@ -311,6 +329,8 @@ public struct MediaReference: Codable, Hashable, Sendable {
         self.width = width
         self.height = height
         self.byteSize = byteSize
+        self.pageCount = pageCount
+        self.extractedOCRText = extractedOCRText
     }
 
     public var relativeFileName: String {
@@ -327,6 +347,63 @@ public struct MediaReference: Codable, Hashable, Sendable {
 
     public var encryptedRelativeThumbnailName: String {
         "\(sha256)_thumb.cenc"
+    }
+
+    public var isPDF: Bool {
+        fileExtension.lowercased() == "pdf"
+    }
+
+    public var isImageAsset: Bool {
+        ["jpg", "jpeg", "png", "webp", "heic", "gif", "tiff"].contains(fileExtension.lowercased())
+    }
+
+    public var attachmentSymbolName: String {
+        switch fileExtension.lowercased() {
+        case "pdf":
+            return "doc.richtext"
+        case "jpg", "jpeg", "png", "webp", "heic", "gif", "tiff":
+            return "photo"
+        case "csv", "tsv", "xls", "xlsx", "numbers":
+            return "tablecells"
+        case "json", "xml", "yaml", "yml", "html", "htm":
+            return "chevron.left.forwardslash.chevron.right"
+        case "zip":
+            return "doc.zipper"
+        case "txt", "md", "markdown", "rtf", "doc", "docx", "pages":
+            return "doc.text"
+        default:
+            return "doc"
+        }
+    }
+
+    public var formattedByteSize: String {
+        guard byteSize > 0 else { return "" }
+        if byteSize < 1024 {
+            return "\(byteSize) B"
+        }
+        let kb = Double(byteSize) / 1024.0
+        if kb < 1024.0 {
+            return kb >= 100 ? String(format: "%.0f KB", kb) : String(format: "%.1f KB", kb)
+        }
+        let mb = kb / 1024.0
+        return String(format: "%.1f MB", mb)
+    }
+
+    /// Clean, comma-separated metadata subtitle without inline bullet characters.
+    public var attachmentMetadataSubtitle: String {
+        var parts: [String] = []
+        let upperExt = fileExtension.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        if !upperExt.isEmpty {
+            parts.append(upperExt)
+        }
+        if let pages = pageCount, pages > 0 {
+            parts.append(pages == 1 ? "1 page" : "\(pages) pages")
+        }
+        let sizeStr = formattedByteSize
+        if !sizeStr.isEmpty {
+            parts.append(sizeStr)
+        }
+        return parts.joined(separator: ", ")
     }
 }
 
@@ -814,7 +891,7 @@ public enum FieldValue: Codable, Hashable, Sendable {
                 return unescaped
             }
             // Handle Markdown `![alt](https://...)`, `[label](https://...)`, or Airtable `shoe.jpg (https://...)`
-            if let regex = try? NSRegularExpression(pattern: #"https?://[^\s<>"')\]]+"#, options: [.caseInsensitive]),
+            if let regex = Self.cachedRemoteURLRegex,
                let match = regex.firstMatch(in: unescaped, range: NSRange(unescaped.startIndex..<unescaped.endIndex, in: unescaped)),
                let range = Range(match.range, in: unescaped) {
                 return String(unescaped[range]).trimmingCharacters(in: CharacterSet(charactersIn: ".,;"))
@@ -840,6 +917,11 @@ public enum FieldValue: Codable, Hashable, Sendable {
         }
         return httpsURL
     }
+
+    private static let cachedRemoteURLRegex: NSRegularExpression? = try? NSRegularExpression(
+        pattern: #"https?://[^\s<>"')\]]+"#,
+        options: [.caseInsensitive]
+    )
 
     /// True if `url` carries a known bitmap extension in its path or CDN format query parameter (`format=jpg`, `fm=webp`, etc.).
     public static func hasExplicitBitmapImageExtension(_ url: URL) -> Bool {
@@ -894,7 +976,7 @@ public enum FieldValue: Codable, Hashable, Sendable {
         }
 
         var results: [String] = []
-        let multiURLRegex = try? NSRegularExpression(pattern: #"https?://[^\s<>"')\]]+"#, options: [.caseInsensitive])
+        let multiURLRegex = Self.cachedRemoteURLRegex
         for chunk in primaryChunks {
             let c = chunk.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !c.isEmpty else { continue }
@@ -979,9 +1061,6 @@ public enum FieldValue: Codable, Hashable, Sendable {
     }
 
     public static func == (lhs: FieldValue, rhs: FieldValue) -> Bool {
-        if let lk = lhs.canonicalNumericEqualityKey, let rk = rhs.canonicalNumericEqualityKey {
-            return lk == rk
-        }
         switch (lhs, rhs) {
         case (.empty, .empty):
             return true
@@ -995,6 +1074,9 @@ public enum FieldValue: Codable, Hashable, Sendable {
         case (.currency(let a), .currency(let b)):
             if a.isNaN && b.isNaN { return true }
             return a == b
+        case (.currency(let dec), .decimal(let d)), (.decimal(let d), .currency(let dec)):
+            guard !dec.isNaN, let rhsDec = Self.exactDecimal(from: d) else { return false }
+            return dec == rhsDec
         case (.boolean(let a), .boolean(let b)):
             return a == b
         case (.date(let a), .date(let b)):
@@ -1025,11 +1107,6 @@ public enum FieldValue: Codable, Hashable, Sendable {
     }
 
     public func hash(into hasher: inout Hasher) {
-        if let numKey = canonicalNumericEqualityKey {
-            hasher.combine("num_dec")
-            hasher.combine(numKey)
-            return
-        }
         switch self {
         case .empty:
             hasher.combine(0)
@@ -1038,9 +1115,19 @@ public enum FieldValue: Codable, Hashable, Sendable {
         case .integer(let i):
             hasher.combine(2); hasher.combine(i)
         case .decimal(let d):
-            hasher.combine(3); hasher.combine(d.isNaN ? Double.nan.bitPattern : d.bitPattern)
+            if let numKey = canonicalNumericEqualityKey {
+                hasher.combine("num_dec")
+                hasher.combine(numKey)
+            } else {
+                hasher.combine(3); hasher.combine(d.isNaN ? Double.nan.bitPattern : d.bitPattern)
+            }
         case .currency(let dec):
-            hasher.combine(4); hasher.combine(Self.canonicalDecimalString(dec))
+            if let numKey = canonicalNumericEqualityKey {
+                hasher.combine("num_dec")
+                hasher.combine(numKey)
+            } else {
+                hasher.combine(4); hasher.combine(Self.canonicalDecimalString(dec))
+            }
         case .boolean(let b):
             hasher.combine(5); hasher.combine(b)
         case .date(let d):
@@ -1236,6 +1323,30 @@ public enum FieldValue: Codable, Hashable, Sendable {
                 .map(\.stringValue)
                 .filter { !$0.isEmpty }
                 .joined(separator: ", ")
+        }
+    }
+
+    /// Full-text searchable text combining visible field value + extracted attachment/PDF OCR text
+    /// (excluding `.secret` and raw `.documentRef` UUIDs).
+    public var fullTextSearchableString: String {
+        switch self {
+        case .empty, .secret, .documentRef, .documentRefs:
+            return ""
+        case .media(let ref):
+            if let ocr = ref.extractedOCRText?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !ocr.isEmpty {
+                return "\(ref.originalFilename) \(ocr)"
+            }
+            return ref.originalFilename
+        case .group(let items):
+            return items
+                .compactMap { item -> String? in
+                    let chunk = item.fullTextSearchableString.trimmingCharacters(in: .whitespacesAndNewlines)
+                    return chunk.isEmpty ? nil : chunk
+                }
+                .joined(separator: " ")
+        default:
+            return stringValue
         }
     }
 
@@ -1525,6 +1636,8 @@ public enum FieldValue: Codable, Hashable, Sendable {
             if let url = normalizedRemoteImageURL(from: unescaped) {
                 return .text(url.absoluteString)
             }
+            return .empty
+        case .attachment:
             return .empty
         case .text, .multilineText, .codeBlock, .barcode, .url, .email, .phone:
             return .text(unescaped)

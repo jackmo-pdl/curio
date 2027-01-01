@@ -18,11 +18,10 @@ struct CurioDocumentLinkPickerPopover: View {
 
     var body: some View {
         let targetCol = store.collections.first(where: { $0.id == targetCollectionID })
-        let isWebClipsOfflineBlocked = (targetCol?.containerKind == .webClips && CurioPrivacyPolicy.shared.isOfflineModeEnabled)
         let targetFields = store.fieldsByCollection[targetCollectionID] ?? []
         let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        let allCandidates: [DocumentRecord] = isWebClipsOfflineBlocked ? [] : store.orderedDocumentIDs.compactMap { id in
+        let allCandidates: [DocumentRecord] = store.orderedDocumentIDs.compactMap { id in
             guard let doc = store.documentsByID[id],
                   doc.collectionID == targetCollectionID,
                   doc.id != excludingDocumentID else { return nil }
@@ -45,7 +44,7 @@ struct CurioDocumentLinkPickerPopover: View {
             VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 12))
+                    .font(CurioTypography.secondaryMeta)
                     .foregroundStyle(.tertiary)
                 TextField(
                     "",
@@ -54,7 +53,7 @@ struct CurioDocumentLinkPickerPopover: View {
                         .foregroundStyle(.secondary.opacity(0.6))
                 )
                 .textFieldStyle(.plain)
-                .font(.system(size: 13))
+                .font(CurioTypography.rowTitle)
 
                 if !searchText.isEmpty {
                     Button {
@@ -73,22 +72,13 @@ struct CurioDocumentLinkPickerPopover: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
-                    if isWebClipsOfflineBlocked {
-                        HStack(spacing: 8) {
-                            Image(systemName: "wifi.slash")
-                                .foregroundStyle(.secondary)
-                            Text(WebClipCollectionSpec.offlineModeReminderMessage)
-                                .font(.system(size: 12))
-                                .foregroundStyle(.secondary)
-                        }
-                        .padding(12)
-                    } else if !allowsMultiple && !selectedIDs.isEmpty {
+                    if !allowsMultiple && !selectedIDs.isEmpty {
                         Button {
                             onUpdateIDs([])
                         } label: {
                             HStack {
                                 Text("None (Clear Link)")
-                                    .font(.system(size: 12.5))
+                                    .font(CurioTypography.secondaryMeta)
                                     .foregroundStyle(.secondary)
                                 Spacer()
                             }
@@ -102,7 +92,7 @@ struct CurioDocumentLinkPickerPopover: View {
 
                     if filtered.isEmpty {
                         Text(trimmed.isEmpty ? "No documents in \(targetCol?.name ?? "collection") yet." : "No matching documents.")
-                            .font(.system(size: 12))
+                            .font(CurioTypography.secondaryMeta)
                             .foregroundStyle(.secondary)
                             .padding(12)
                     } else {
@@ -124,17 +114,17 @@ struct CurioDocumentLinkPickerPopover: View {
                             } label: {
                                 HStack(spacing: 8) {
                                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                                        .font(.system(size: 13))
+                                        .font(CurioTypography.rowTitle)
                                         .foregroundStyle(isSelected ? Color.accentColor : Color.secondary.opacity(0.5))
 
                                     VStack(alignment: .leading, spacing: 1) {
                                         Text(cand.primaryTitle(fields: targetFields))
-                                            .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
+                                            .font(isSelected ? CurioTypography.rowTitleSemibold : CurioTypography.rowTitle)
                                             .foregroundStyle(.primary)
                                             .lineLimit(1)
                                         if !sub.isEmpty {
                                             Text(sub)
-                                                .font(.system(size: 11))
+                                                .font(CurioTypography.captionMeta)
                                                 .foregroundStyle(.secondary)
                                                 .lineLimit(1)
                                         }
@@ -143,7 +133,7 @@ struct CurioDocumentLinkPickerPopover: View {
                                     Spacer()
 
                                     Text(cand.shortID)
-                                        .font(.system(size: 10.5, design: .monospaced))
+                                        .font(CurioTypography.codeCaption)
                                         .foregroundStyle(.tertiary)
                                 }
                                 .padding(.horizontal, 10)
@@ -176,7 +166,7 @@ struct CurioDocumentLinkPickerPopover: View {
                                 Image(systemName: "plus.circle.fill")
                                     .foregroundStyle(Color.accentColor)
                                 Text("Create \"\(trimmed)\" in \(targetCol?.name ?? "Collection")")
-                                    .font(.system(size: 12.5, weight: .medium))
+                                    .font(CurioTypography.secondaryMetaMedium)
                                     .foregroundStyle(Color.accentColor)
                                     .lineLimit(1)
                                 Spacer()
@@ -299,7 +289,7 @@ public struct ListsManagerSheet: View {
                                             prompt: Text("Option").foregroundStyle(.secondary.opacity(0.55))
                                         )
                                         .textFieldStyle(.plain)
-                                        .font(.system(size: 13.5))
+                                        .font(CurioTypography.rowTitle)
 
                                         Spacer()
 
@@ -324,7 +314,7 @@ public struct ListsManagerSheet: View {
                                         prompt: Text("New option…").foregroundStyle(.secondary.opacity(0.55))
                                     )
                                     .textFieldStyle(.plain)
-                                    .font(.system(size: 13.5))
+                                    .font(CurioTypography.rowTitle)
                                     Button("Add") {
                                         let t = newOptionName.trimmingCharacters(in: .whitespaces)
                                         guard !t.isEmpty else { return }
@@ -357,7 +347,7 @@ public struct ListsManagerSheet: View {
                                         prompt: Text("New shared list name…").foregroundStyle(.secondary.opacity(0.55))
                                     )
                                     .textFieldStyle(.plain)
-                                    .font(.system(size: 13.5))
+                                    .font(CurioTypography.rowTitle)
                                     let canCreateList = !newListName.trimmingCharacters(in: .whitespaces).isEmpty
                                     Button {
                                         let t = newListName.trimmingCharacters(in: .whitespaces)
@@ -368,7 +358,7 @@ public struct ListsManagerSheet: View {
                                         selectedList = created
                                     } label: {
                                         Image(systemName: "plus.circle.fill")
-                                            .font(.system(size: 17))
+                                            .font(CurioTypography.text(size: 17))
                                             .foregroundStyle(canCreateList ? Color.accentColor : Color.secondary.opacity(0.4))
                                     }
                                     .buttonStyle(.plain)
@@ -383,7 +373,7 @@ public struct ListsManagerSheet: View {
 
                             if store.picklists.isEmpty {
                                 Text("Reusable Lists can be shared across Single-Select & Multi-Select fields in any collection.")
-                                    .font(.system(size: 12.5))
+                                    .font(CurioTypography.secondaryMeta)
                                     .foregroundStyle(.secondary)
                                     .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
                             } else {
@@ -395,13 +385,13 @@ public struct ListsManagerSheet: View {
                                             } label: {
                                                 HStack {
                                                     Text(list.name)
-                                                        .font(.system(size: 13.5, weight: .medium))
+                                                        .font(CurioTypography.rowTitleSelected)
                                                     Spacer()
                                                     Text("^[\(list.options.count) item](inflect: true)")
-                                                        .font(.system(size: 12))
+                                                        .font(CurioTypography.secondaryMeta)
                                                         .foregroundStyle(.secondary)
                                                     Image(systemName: "chevron.forward")
-                                                        .font(.system(size: 11))
+                                                        .font(CurioTypography.captionMeta)
                                                         .foregroundStyle(.tertiary)
                                                 }
                                                 .contentShape(Rectangle())
@@ -417,7 +407,7 @@ public struct ListsManagerSheet: View {
                                                 }
                                             } label: {
                                                 Image(systemName: "trash")
-                                                    .font(.system(size: 12))
+                                                    .font(CurioTypography.secondaryMeta)
                                                     .foregroundStyle(.red.opacity(0.8))
                                             }
                                             .buttonStyle(.plain)
@@ -545,15 +535,15 @@ public struct SummaryConfigSheet: View {
                                         HStack {
                                             VStack(alignment: .leading, spacing: 2) {
                                                 Text(entry.title)
-                                                    .font(.system(size: 13.5, weight: .medium))
+                                                    .font(CurioTypography.rowTitleSelected)
                                                 let fName = fields.first(where: { $0.id == entry.fieldID })?.name ?? "Documents"
                                                 Text("\(entry.function.displayName) — \(fName)")
-                                                    .font(.system(size: 11.5))
+                                                    .font(CurioTypography.captionMeta)
                                                     .foregroundStyle(.secondary)
                                             }
                                             Spacer()
                                             Text(store.evaluateSummaryEntry(entry, in: col))
-                                                .font(.system(size: 13))
+                                                .font(CurioTypography.rowTitle)
                                                 .foregroundStyle(.secondary)
                                             Button {
                                                 col.summaryEntries.remove(at: idx)
@@ -631,14 +621,6 @@ public struct SummaryConfigSheet: View {
                                         newTitle = ""
                                     }
                                     .curioGlassButton(prominent: true)
-                                    .curioTutorialTarget(
-                                        store.isTutorialStepActive(.configureFieldsAndSummary),
-                                        step: .configureFieldsAndSummary,
-                                        id: "macAddSummaryRowButton",
-                                        shape: .capsule,
-                                        priority: 52,
-                                        insetPadding: 3
-                                    )
                                 }
                                 .frame(maxWidth: .infinity, minHeight: CurioFormMetrics.rowMinHeight)
                                 .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
@@ -667,13 +649,6 @@ public struct SummaryConfigSheet: View {
                 newFunction = .sum
             }
         }
-        .curioMacTutorialModalGuide(
-            store: store,
-            step: .configureFieldsAndSummary,
-            title: "Add Total Value Summary",
-            instruction: "Click Add Summary Row.",
-            checklistItems: store.tutorialStep2ChecklistPills
-        )
     }
 }
 
@@ -823,7 +798,7 @@ public struct NewViewBuilderSheet: View {
                                         }
                                     }
                                     .buttonStyle(.plain)
-                                    .font(.system(size: 13, weight: .medium))
+                                    .font(CurioTypography.rowTitleSelected)
                                     .foregroundStyle(Color.accentColor)
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -868,7 +843,7 @@ public struct CommandAndCatalogSheet: View {
                         .foregroundStyle(.secondary.opacity(0.6))
                 )
                 .textFieldStyle(.plain)
-                .font(.system(size: 15))
+                .font(CurioTypography.text(size: 15))
                 .onChange(of: query) { _, newValue in
                     runInstantLocalPreview(for: newValue)
                 }
@@ -915,7 +890,7 @@ public struct CommandAndCatalogSheet: View {
         return VStack(spacing: 12) {
             HStack(spacing: 10) {
                 Text("Target: \(col?.name ?? "None")")
-                    .font(.system(size: 12.5))
+                    .font(CurioTypography.secondaryMeta)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
 
@@ -944,11 +919,11 @@ public struct CommandAndCatalogSheet: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: selectedCategory?.symbolName ?? "sparkles")
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(CurioTypography.badge)
                         Text(selectedCategory?.shortName ?? "Select Source")
-                            .font(.system(size: 11.5, weight: .medium))
+                            .font(CurioTypography.captionMetaMedium)
                         Image(systemName: "chevron.down")
-                            .font(.system(size: 8, weight: .bold))
+                            .font(CurioTypography.badge).imageScale(.small)
                     }
                     .foregroundStyle(Color.accentColor)
                     .padding(.horizontal, 8)
@@ -988,7 +963,7 @@ public struct CommandAndCatalogSheet: View {
                 } else if catalogResults.isEmpty {
                     Spacer()
                     Text("Type a query above and press Return to auto-fill mapped fields from \(activeCategory.displayName).")
-                        .font(.system(size: 12.5))
+                        .font(CurioTypography.secondaryMeta)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 28)
@@ -1012,17 +987,17 @@ public struct CommandAndCatalogSheet: View {
                                             .frame(width: 48, height: 54)
                                             .overlay {
                                                 Image(systemName: activeCategory.symbolName)
-                                                    .font(.system(size: 15))
+                                                    .font(CurioTypography.text(size: 15))
                                                     .foregroundStyle(.tertiary)
                                             }
                                     }
 
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(item.title)
-                                            .font(.system(size: 13.5, weight: .semibold))
+                                            .font(CurioTypography.rowTitleSemibold)
                                             .lineLimit(1)
                                         Text([item.creator, item.year.map(String.init) ?? "", item.genre, item.providerName].filter { !$0.isEmpty }.joined(separator: ", "))
-                                            .font(.system(size: 12))
+                                            .font(CurioTypography.secondaryMeta)
                                             .foregroundStyle(.secondary)
                                             .lineLimit(1)
                                     }
@@ -1059,7 +1034,7 @@ public struct CommandAndCatalogSheet: View {
                 Spacer()
                 VStack(spacing: 10) {
                     Text("Select an Auto-Fill source first:")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(CurioTypography.rowTitleSemibold)
                         .foregroundStyle(.secondary)
                     CurioWrappingFlowLayout(horizontalSpacing: 8, verticalSpacing: 8) {
                         ForEach(availableCategories) { cat in

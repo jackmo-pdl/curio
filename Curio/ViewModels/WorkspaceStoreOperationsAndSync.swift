@@ -1,3 +1,4 @@
+import LocalAuthentication
 import AppKit
 import CurioCore
 import Foundation
@@ -302,8 +303,212 @@ extension WorkspaceStore {
 
     // MARK: - Sync, Move & Quick Recipes
 
+    public var linkedSyncPeerCount: Int {
+        let _ = syncStatusRevision
+        guard syncKeyring.hasPersistedIdentityOrPeers else { return 0 }
+        return syncKeyring.trustedPeers.count
+    }
+
+    public var hasLinkedSyncPeers: Bool {
+        linkedSyncPeerCount > 0
+    }
+
+    public var canRunSameAppleIDCloudAutoSync: Bool {
+        let settings = CurioSyncSettings.shared
+        return settings.isEncryptediCloudRelayEnabled
+            && settings.isSameAppleIDAutoSyncEnabled
+            && !CurioPrivacyPolicy.shared.isOfflineModeEnabled
+            && iCloudRelay.isReadyWithoutFolderPrompt
+    }
+
+    public var isThisDeviceRevokedFromSameAppleIDSync: Bool {
+        let _ = syncStatusRevision
+        return iCloudRelay.isLocalDeviceRevokedFromSameAppleIDCluster
+    }
+
+    public func reconnectThisDeviceToSameAppleIDSync() {
+        do {
+            try syncKeyring.rotateLocalDeviceIdentityForSameAppleIDReconnect()
+            lastSyncErrorMessage = nil
+            lastSyncSummary = "Reconnecting this Mac to Encrypted iCloud Sync…"
+            syncStatusRevision &+= 1
+            Task { await synchronizeLinkedDevicesNow() }
+        } catch {
+            alertBannerMessage = error.localizedDescription
+        }
+    }
+
+    public var hasEnabledSyncMode: Bool {
+        let _ = syncStatusRevision
+        let syncSettings = CurioSyncSettings.shared
+        return syncSettings.isLocalPeerSyncEnabled || syncSettings.isEncryptediCloudRelayEnabled
+    }
+
+    public var activeSyncModesSummary: String {
+        let _ = syncStatusRevision
+        let syncSettings = CurioSyncSettings.shared
+        switch (syncSettings.isLocalPeerSyncEnabled, syncSettings.isEncryptediCloudRelayEnabled) {
+        case (true, true):
+            return "Local Wi-Fi + iCloud Relay"
+        case (true, false):
+            return "Local Wi-Fi"
+        case (false, true):
+            return "iCloud Relay"
+        case (false, false):
+            return "Off"
+        }
+    }
+
+    public var compactSyncStatusPillLabel: String {
+        let _ = syncStatusRevision
+        if isRunningSyncNow {
+            return "Syncing…"
+        }
+        let count = linkedSyncPeerCount
+        guard count > 0 else {
+            return "Sync"
+        }
+        guard hasEnabledSyncMode else {
+            return "Paused"
+        }
+        return count == 1 ? "1 Linked" : "\(count) Linked"
+    }
+
+    public var hasSyncIssueOrFailure: Bool {
+        let _ = syncStatusRevision
+        if let err = lastSyncErrorMessage, !err.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return true
+        }
+        let count = linkedSyncPeerCount
+        let syncSettings = CurioSyncSettings.shared
+        let iCloudBlockedByOffline =
+            count > 0
+            && !syncSettings.isLocalPeerSyncEnabled
+            && syncSettings.isEncryptediCloudRelayEnabled
+            && CurioPrivacyPolicy.shared.isOfflineModeEnabled
+            && (syncSettings.blindMailboxDirectoryPath?.isEmpty != false)
+            && syncSettings.blindMailboxBookmarkData == nil
+        return iCloudBlockedByOffline
+    }
+
+    public var homeSyncVisualState: CurioHomeSyncVisualState {
+        let _ = syncStatusRevision
+        if hasSyncIssueOrFailure {
+            return .error
+        }
+        if isRunningSyncNow {
+            return .active
+        }
+        let count = linkedSyncPeerCount
+        guard count > 0, hasEnabledSyncMode else {
+            return .inactive
+        }
+        return .active
+    }
+
+    public var homeSyncStatusSummaryTitle: String {
+        let _ = syncStatusRevision
+        switch homeSyncVisualState {
+        case .error:
+            return "Sync Issue"
+        case .active:
+            if isRunningSyncNow {
+                return "Syncing…"
+            }
+            let count = linkedSyncPeerCount
+            return count == 1 ? "Sync Active · 1 Linked" : "Sync Active · \(count) Linked"
+        case .inactive:
+            let count = linkedSyncPeerCount
+            return count > 0 ? "Sync Paused" : "Not Syncing"
+        }
+    }
+
+    public var homeSyncStatusDetailText: String {
+        let _ = syncStatusRevision
+        if let err = lastSyncErrorMessage, !err.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return err
+        }
+        if hasSyncIssueOrFailure {
+            return "Offline Mode is blocking Encrypted iCloud Relay while Local Wi-Fi sync is off."
+        }
+        if isRunningSyncNow {
+            return "Synchronizing encrypted changes with linked devices…"
+        }
+        let count = linkedSyncPeerCount
+        guard count > 0 else {
+            let syncSettings = CurioSyncSettings.shared
+            if syncSettings.isEncryptediCloudRelayEnabled
+                && syncSettings.isSameAppleIDAutoSyncEnabled
+                && !CurioPrivacyPolicy.shared.isOfflineModeEnabled {
+                if iCloudRelay.isLocalDeviceRevokedFromSameAppleIDCluster {
+                    return "This Mac was unlinked from your iCloud sync group. Open Sync Settings to reconnect."
+                }
+                return "Encrypted iCloud Sync is ready — turn on Encrypted iCloud Relay on your iPhone or iPad to connect automatically."
+            }
+            return "No linked devices yet. Turn on Encrypted iCloud Relay for automatic Same-Apple-ID sync, or link via QR."
+        }
+        guard hasEnabledSyncMode else {
+            return "\(count == 1 ? "1 linked device" : "\(count) linked devices") — all sync modes are currently off."
+        }
+        if let summary = lastSyncSummary, !summary.isEmpty {
+            return "\(activeSyncModesSummary) · \(summary)"
+        }
+        return "Syncing via \(activeSyncModesSummary)."
+    }
+
+    public var homeSyncStatusTooltip: String {
+        "\(homeSyncStatusSummaryTitle) — \(homeSyncStatusDetailText) (⌥⌘S)"
+    }
+
+    public var syncToolbarHelpText: String {
+        if isRunningSyncNow {
+            return "Syncing Linked Devices… (⌥⌘S)"
+        }
+        let count = linkedSyncPeerCount
+        if count == 1 {
+            return "Linked Devices & Sync — 1 linked device (⌥⌘S)"
+        } else if count > 1 {
+            return "Linked Devices & Sync — \(count) linked devices (⌥⌘S)"
+        }
+        return "Linked Devices & Sync (⌥⌘S)"
+    }
+
+    public func openLinkedDevicesSheet() {
+        guard !isAppLocked && !isOnboardingTutorialActive else { return }
+        if showLinkedDevicesSheet { return }
+        if hasActiveModalSheet {
+            showNewCollectionSheet = false
+            editingCollection = nil
+            showSidebarCustomizeSheet = false
+            showSchemaDesignerSheet = false
+            showListsManagerSheet = false
+            showSummaryConfigSheet = false
+            showChartsSheet = false
+            showNewViewSheet = false
+            documentEditorSession = nil
+            showCommandPaletteSheet = false
+            showAppSettingsSheet = false
+            showProPaywallSheet = false
+            showOfflineAutoFillConsentSheet = false
+            showVaultPassphraseUnlockSheet = false
+            showEncryptedRestorePromptSheet = false
+            showQuickRecipesSheet = false
+            webImageSearchRequest = nil
+            showNotebookEditorSheet = false
+            barcodeStudioRequest = nil
+            spatialStorageSheetRequest = nil
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) { [weak self] in
+                self?.showLinkedDevicesSheet = true
+            }
+        } else {
+            showLinkedDevicesSheet = true
+        }
+    }
+
     public func scheduleAutomaticSyncIfEnabled(delayNanoseconds: UInt64 = 1_200_000_000) {
-        guard !syncKeyring.trustedPeers.isEmpty || !pendingOfflineRotations.isEmpty else { return }
+        guard !syncKeyring.trustedPeers.isEmpty
+            || !pendingOfflineRotations.isEmpty
+            || canRunSameAppleIDCloudAutoSync else { return }
         let settings = CurioSyncSettings.shared
         let hasActiveTransport =
             (settings.isEncryptediCloudRelayEnabled && !CurioPrivacyPolicy.shared.isOfflineModeEnabled)
@@ -426,30 +631,6 @@ extension WorkspaceStore {
         }
     }
 
-    @discardableResult
-    public func applyCleanTemplateCloneRecipe(
-        from sourceDocID: UUID,
-        clearPrimaryTitle: Bool = false,
-        resetDatesToToday: Bool = true
-    ) -> DocumentRecord? {
-        do {
-            guard let cloned = try coreStore.applyCleanTemplateCloneRecipe(
-                from: sourceDocID,
-                clearPrimaryTitle: clearPrimaryTitle,
-                resetDatesToToday: resetDatesToToday
-            ) else { return nil }
-            if selectedCollectionID == cloned.collectionID {
-                selectedDocumentIDs = [cloned.id]
-                isInspectorVisible = true
-            }
-            alertBannerMessage = "Created clean template copy."
-            return cloned
-        } catch {
-            alertBannerMessage = error.localizedDescription
-            return nil
-        }
-    }
-
     // MARK: - CurioShortcutsHostStore Forwarding
 
     public func shortcutsCollections() -> [CollectionSchema] { coreStore.shortcutsCollections() }
@@ -509,4 +690,187 @@ extension WorkspaceStore {
     public func shortcutsUpsertSpreadsheet(data: Data, into collectionID: UUID, addNewColumns: Bool) throws -> SpreadsheetUpsertPlan {
         try upsertSpreadsheetData(data, into: collectionID, addNewColumns: addNewColumns)
     }
+}
+
+
+// MARK: - Opt-In Local macOS MCP Server Lifecycle & Biometric Grants (#3.6)
+
+extension WorkspaceStore {
+    private static let mcpEnabledDefaultsKey = "curio.localMCP.enabled"
+    private static let mcpAllowWritesDefaultsKey = "curio.localMCP.allowWrites"
+    private static let mcpPortDefaultsKey = "curio.localMCP.port"
+
+    public var isLocalMCPServerEnabled: Bool {
+        get { UserDefaults.standard.bool(forKey: Self.mcpEnabledDefaultsKey) }
+        set {
+            UserDefaults.standard.set(newValue, forKey: Self.mcpEnabledDefaultsKey)
+            privacyRefreshRevision &+= 1
+            applyLocalMCPServerState()
+        }
+    }
+
+    public var isLocalMCPWriteAllowed: Bool {
+        get { UserDefaults.standard.bool(forKey: Self.mcpAllowWritesDefaultsKey) }
+        set {
+            UserDefaults.standard.set(newValue, forKey: Self.mcpAllowWritesDefaultsKey)
+            privacyRefreshRevision &+= 1
+        }
+    }
+
+    public var localMCPPort: UInt16 {
+        let saved = UserDefaults.standard.integer(forKey: Self.mcpPortDefaultsKey)
+        if saved >= 1024 && saved <= 65535 {
+            return UInt16(saved)
+        }
+        return CurioLocalMCPConfigGenerator.defaultPort
+    }
+
+    public var localMCPBearerToken: String {
+        CurioLocalMCPConfigGenerator.loadOrCreateKeychainBearerToken()
+    }
+
+    public func syncLocalMCPServerOnLaunch() {
+        let isUnderXCTest = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+        guard !isUnderXCTest, isLocalMCPServerEnabled else { return }
+        applyLocalMCPServerState()
+    }
+
+    public func applyLocalMCPServerState() {
+        if isLocalMCPServerEnabled {
+            localMCPServer.start(
+                port: localMCPPort,
+                store: coreStore,
+                securityProvider: { [weak self] in
+                    guard let self else { return CurioLocalMCPSecurityContext() }
+                    return CurioLocalMCPSecurityContext(
+                        isServerEnabled: self.isLocalMCPServerEnabled,
+                        allowWriteOperations: self.isLocalMCPWriteAllowed,
+                        isAppLocked: self.isAppLocked,
+                        biometricAuthorizedCollectionIDs: self.localMCPBiometricCollectionIDs
+                    )
+                },
+                bearerTokenProvider: {
+                    CurioLocalMCPConfigGenerator.loadOrCreateKeychainBearerToken()
+                }
+            )
+        } else {
+            localMCPBiometricCollectionIDs.removeAll()
+            localMCPServer.stop()
+        }
+        privacyRefreshRevision &+= 1
+    }
+
+    public func rotateLocalMCPBearerToken() {
+        _ = CurioLocalMCPConfigGenerator.rotateKeychainBearerToken()
+        privacyRefreshRevision &+= 1
+        alertBannerMessage = "Rotated Local MCP Bearer token. Re-copy your Claude Desktop or Cursor config."
+    }
+
+    public func authorizeCollectionForLocalMCP(_ collection: CollectionSchema) {
+        let context = LAContext()
+        var authError: NSError?
+        let reason = "Allow local MCP agents on this Mac to access “\(collection.name)” while Curio remains unlocked."
+        let policy: LAPolicy = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &authError)
+            ? .deviceOwnerAuthenticationWithBiometrics
+            : .deviceOwnerAuthentication
+
+        context.evaluatePolicy(policy, localizedReason: reason) { [weak self] success, _ in
+            Task { @MainActor in
+                guard let self, success, !self.isAppLocked else { return }
+                self.localMCPBiometricCollectionIDs.insert(collection.id)
+                self.privacyRefreshRevision &+= 1
+            }
+        }
+    }
+}
+
+// MARK: - Isolated Transient Feedback & Sync Observation State
+
+/// Holds high-frequency / ephemeral UI feedback and sync indicators separately from `WorkspaceStore`
+/// so showing/dismissing banners or toggling sync spinners only re-renders tiny leaf overlay/button views.
+@MainActor
+@Observable
+public final class WorkspaceTransientFeedbackState {
+    public var alertBannerMessage: String?
+    public var showUndoDeleteBanner: Bool = false
+    public var isRunningSyncNow: Bool = false
+    public var syncStatusRevision: Int = 0
+    public var lastSyncSummary: String?
+    public var lastSyncErrorMessage: String?
+
+    public init() {}
+}
+
+public extension WorkspaceStore {
+    var alertBannerMessage: String? {
+        get { transientFeedback.alertBannerMessage }
+        set { transientFeedback.alertBannerMessage = newValue }
+    }
+
+    var showUndoDeleteBanner: Bool {
+        get { transientFeedback.showUndoDeleteBanner }
+        set { transientFeedback.showUndoDeleteBanner = newValue }
+    }
+
+    internal(set) var isRunningSyncNow: Bool {
+        get { transientFeedback.isRunningSyncNow }
+        set { transientFeedback.isRunningSyncNow = newValue }
+    }
+
+    var syncStatusRevision: Int {
+        get { transientFeedback.syncStatusRevision }
+        set { transientFeedback.syncStatusRevision = newValue }
+    }
+
+    var lastSyncSummary: String? {
+        get { transientFeedback.lastSyncSummary }
+        set { transientFeedback.lastSyncSummary = newValue }
+    }
+
+    var lastSyncErrorMessage: String? {
+        get { transientFeedback.lastSyncErrorMessage }
+        set { transientFeedback.lastSyncErrorMessage = newValue }
+    }
+
+    /// Defers non-security cold-launch disk I/O (backup-exclusion `URL.setResourceValues` and one-time legacy showcase photo scan)
+    /// off the synchronous `init()` critical path on interactive launches while keeping XCTest runs deterministic and synchronous.
+    internal func scheduleColdLaunchHousekeeping(
+        shouldCheckLegacyShowcasePhotos: Bool,
+        isUnderXCTest: Bool
+    ) {
+        if isUnderXCTest {
+            if shouldCheckLegacyShowcasePhotos {
+                _ = coreStore.upgradeLegacySyntheticShowcasePhotosIfNeeded()
+            }
+            applyBackupExclusionPolicy()
+            return
+        }
+
+        let excludeFromBackup = CurioPrivacyPolicy.shared.excludeFromSystemBackups
+        let rootURL = storageRootURL
+        let dbURL = database.databaseURL
+        let mediaURL = mediaVault.rootDirectory
+        Task.detached(priority: .utility) {
+            CurioVaultSessionStore.applyBackupExclusionPolicy(
+                exclude: excludeFromBackup,
+                storageRootURL: rootURL,
+                databaseURL: dbURL,
+                mediaRootURL: mediaURL
+            )
+        }
+
+        if shouldCheckLegacyShowcasePhotos {
+            let markerKey = "curio.perf.legacyShowcaseUpgradeChecked.v1." + rootURL.standardizedFileURL.path
+            guard !UserDefaults.standard.bool(forKey: markerKey) else { return }
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: 250_000_000)
+                guard let self, !Task.isCancelled else { return }
+                let upgraded = self.coreStore.upgradeLegacySyntheticShowcasePhotosIfNeeded()
+                if upgraded == 0 && !self.collections.isEmpty {
+                    UserDefaults.standard.set(true, forKey: markerKey)
+                }
+            }
+        }
+    }
+
 }

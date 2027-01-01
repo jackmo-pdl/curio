@@ -13,8 +13,6 @@ fileprivate enum BarcodeStudioGeneratorPreset: String, CaseIterable, Identifiabl
     case textOrLink = "Text or Link"
     case wifi = "Wi-Fi"
     case assetSKU = "Asset Label"
-    case aamvaID = "AAMVA / ID"
-    case gs1UDI = "GS1 / UDI"
     case documentLink = "Document Link"
 
     var id: String { rawValue }
@@ -69,8 +67,6 @@ public struct MobileBarcodeStudioSheet: View {
     @State private var wifiPassword: String = ""
     @State private var skuPrefix: String = "ITEM"
     @State private var skuCounter: Int = 101
-    @State private var aamvaDraft: AAMVACredentialDraft = AAMVACredentialDraft()
-    @State private var gs1Preset: MobileGS1PresetState = MobileGS1PresetState()
 
     // Sheets, Alerts & Toasts
     @State private var showDocDeepLinkPickerSheet: Bool = false
@@ -534,20 +530,12 @@ public struct MobileBarcodeStudioSheet: View {
                         wifiSSID: $wifiSSID,
                         wifiPassword: $wifiPassword,
                         skuPrefix: $skuPrefix,
-                        aamvaDraft: $aamvaDraft,
-                        gs1Preset: $gs1Preset,
                         isInlineTutorialPreview: isInlineTutorialPreview,
                         targetLabel: request.targetLabel,
                         isFocusedPickerMode: request.onApplyPayload != nil,
                         preferredCollection: preferredUnlockedCollection,
                         onSyncWiFi: {
                             syncWiFiGeneratorPayload()
-                        },
-                        onSyncAAMVA: {
-                            syncAAMVAGeneratorPayload()
-                        },
-                        onSyncGS1: {
-                            syncGS1GeneratorPayload()
                         },
                         onGenerateNextSKU: {
                             skuCounter &+= 1
@@ -604,8 +592,7 @@ public struct MobileBarcodeStudioSheet: View {
                         },
                         onSaveToWebClips: { urlStr in
                             requestSaveURLToWebClips(title: generatorTitle, urlString: urlStr, notes: "")
-                        },
-                        isTutorialHighlightUseBarcode: store.isTutorialStepActive(.generateBarcode)
+                        }
                     )
 
                 case .saved:
@@ -688,6 +675,10 @@ public struct MobileBarcodeStudioSheet: View {
                             .tag(MobileBarcodeStudioRequest.Tab.saved)
                     }
                     .pickerStyle(.segmented)
+
+                    CurioNativeGuidedTourBarcodeStudioTipView {
+                        closeStudio()
+                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 4)
@@ -701,12 +692,6 @@ public struct MobileBarcodeStudioSheet: View {
             .navigationTitle(request.targetLabel ?? "Barcode Studio")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(selectedTab == .scan ? .hidden : .visible, for: .navigationBar)
-            .curioMobileTutorialModalGuide(
-                store: store,
-                step: .generateBarcode,
-                title: store.tourCoordinator.activeInterestBlueprint.barcodeModalTitle,
-                instruction: "Tap Use below."
-            )
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button {
@@ -928,35 +913,10 @@ public struct MobileBarcodeStudioSheet: View {
         case .assetSKU:
             generatorSymbology = .code128
             generatorPayload = BarcodeEngine.generateSequentialSKU(prefix: skuPrefix, sequenceNumber: skuCounter)
-        case .aamvaID:
-            syncAAMVAGeneratorPayload()
-        case .gs1UDI:
-            syncGS1GeneratorPayload()
         case .documentLink:
             generatorSymbology = .qr
             showDocDeepLinkPickerSheet = true
         }
-    }
-
-    private func syncAAMVAGeneratorPayload() {
-        generatorSymbology = .pdf417
-        generationOptions.pdf417 = .aamvaDefault
-        generatorPayload = BarcodeAAMVACodec.buildPayload(from: aamvaDraft)
-    }
-
-    private func syncGS1GeneratorPayload() {
-        if gs1Preset.useDigitalLinkURL {
-            if generatorSymbology != .dataMatrix { generatorSymbology = .qr }
-        } else if generatorSymbology != .dataMatrix {
-            generatorSymbology = .gs1_128
-        }
-        generatorPayload = BarcodeEngine.makeGS1PresetPayload(
-            gtin: gs1Preset.gtin,
-            expirationYYMMDD: gs1Preset.expirationYYMMDD,
-            lotNumber: gs1Preset.lotNumber,
-            serialNumber: gs1Preset.serialNumber,
-            useDigitalLinkURL: gs1Preset.useDigitalLinkURL
-        )
     }
 
     private func syncWiFiGeneratorPayload() {
@@ -1419,15 +1379,11 @@ private struct BarcodeStudioCreateListView: View {
     @Binding var wifiSSID: String
     @Binding var wifiPassword: String
     @Binding var skuPrefix: String
-    @Binding var aamvaDraft: AAMVACredentialDraft
-    @Binding var gs1Preset: MobileGS1PresetState
     let isInlineTutorialPreview: Bool
     let targetLabel: String?
     let isFocusedPickerMode: Bool
     let preferredCollection: CollectionSchema?
     let onSyncWiFi: () -> Void
-    let onSyncAAMVA: () -> Void
-    let onSyncGS1: () -> Void
     let onGenerateNextSKU: () -> Void
     let onChooseDocumentLink: () -> Void
     let onApplyPayload: (BarcodeValidationDiagnosis) -> Void
@@ -1436,7 +1392,6 @@ private struct BarcodeStudioCreateListView: View {
     let onSaveToNote: (BarcodeValidationDiagnosis) -> Void
     let onSaveToDocument: (BarcodeValidationDiagnosis) -> Void
     let onSaveToWebClips: (String) -> Void
-    var isTutorialHighlightUseBarcode: Bool = false
 
     @State private var isContentExpanded: Bool = false
     @FocusState private var isContentFocused: Bool
@@ -1555,12 +1510,6 @@ private struct BarcodeStudioCreateListView: View {
                             .foregroundStyle(Color.blue)
                     }
 
-                case .aamvaID:
-                    MobileBarcodeAAMVAPresetRowsView(draft: $aamvaDraft, onChanged: onSyncAAMVA)
-
-                case .gs1UDI:
-                    MobileBarcodeGS1PresetRowsView(state: $gs1Preset, onChanged: onSyncGS1)
-
                 case .documentLink:
                     Button(action: onChooseDocumentLink) {
                         HStack(spacing: 12) {
@@ -1645,14 +1594,6 @@ private struct BarcodeStudioCreateListView: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(!diag.isValid)
-                    .curioTutorialTarget(
-                        isTutorialHighlightUseBarcode,
-                        step: .generateBarcode,
-                        id: "mobileUseBarcodeBtn",
-                        shape: .roundedRect(12),
-                        priority: 52,
-                        insetPadding: 4
-                    )
                 } else {
                     if let prefCol = preferredCollection {
                         Button {

@@ -254,7 +254,7 @@ public enum CSVAndJSONCodec {
             name: suggestedName.isEmpty ? "Imported CSV" : suggestedName,
             subtitle: "Imported from CSV (\(bodyRows.count) items)",
             iconName: "tablecells.fill",
-            accentHex: "#0D9488",
+            accentHex: "#00C8B3",
             defaultLayout: .table
         )
 
@@ -291,7 +291,7 @@ public enum CSVAndJSONCodec {
             var inlineOptions: [PicklistOption] = []
             if inferredKind == .select {
                 let uniqueVals = Array(Set(sampleCells)).sorted()
-                let palette = ["#D97706", "#2563EB", "#059669", "#7C3AED", "#DB2777", "#0891B2"]
+                let palette = ["#FF8D28", "#0088FF", "#34C759", "#CB30E0", "#FF2D55", "#00C3D0"]
                 inlineOptions = uniqueVals.enumerated().map { idx, label in
                     PicklistOption(name: label, colorHex: palette[idx % palette.count], sortOrder: idx)
                 }
@@ -532,10 +532,11 @@ public enum CSVAndJSONCodec {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .custom { date, encoder in
-            let iso = ISO8601DateFormatter()
-            iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            csvDateLock.lock()
+            let formatted = csvISOFractionalFormatter.string(from: date)
+            csvDateLock.unlock()
             var container = encoder.singleValueContainer()
-            try container.encode(iso.string(from: date))
+            try container.encode(formatted)
         }
         return try encoder.encode(archive)
     }
@@ -554,14 +555,10 @@ public enum CSVAndJSONCodec {
                 return Date(timeIntervalSinceReferenceDate: num)
             }
             let raw = try container.decode(String.self)
-            let isoFrac = ISO8601DateFormatter()
-            isoFrac.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            if let parsed = isoFrac.date(from: raw) {
-                return parsed
-            }
-            let iso = ISO8601DateFormatter()
-            iso.formatOptions = [.withInternetDateTime]
-            if let parsed = iso.date(from: raw) {
+            csvDateLock.lock()
+            let parsed = csvISOFractionalFormatter.date(from: raw) ?? csvISOFormatter.date(from: raw)
+            csvDateLock.unlock()
+            if let parsed {
                 return parsed
             }
             throw DecodingError.dataCorruptedError(in: container, debugDescription: "Invalid ISO-8601 date: \(raw)")

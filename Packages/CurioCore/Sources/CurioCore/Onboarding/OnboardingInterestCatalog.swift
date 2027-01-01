@@ -201,7 +201,7 @@ public enum OnboardingInterestCatalog {
         collectionName: "Studio Gear & Inventory",
         collectionSubtitle: "Equipment tracking, stock locations, asset values & labels",
         iconName: "shippingbox",
-        accentHex: "#0A84FF",
+        accentHex: "#0088FF",
         itemSingularName: "item",
         itemPluralName: "items",
         primaryTitleFieldName: "Item Name",
@@ -215,8 +215,8 @@ public enum OnboardingInterestCatalog {
         summaryTotalTitle: "Total Inventory",
         categoryOptions: [
             PicklistOption(name: "In Stock", colorHex: "#34C759", sortOrder: 0),
-            PicklistOption(name: "Checked Out", colorHex: "#007AFF", sortOrder: 1),
-            PicklistOption(name: "Reorder Soon", colorHex: "#FF9500", sortOrder: 2)
+            PicklistOption(name: "Checked Out", colorHex: "#0088FF", sortOrder: 1),
+            PicklistOption(name: "Reorder Soon", colorHex: "#FF8D28", sortOrder: 2)
         ],
         starterItems: [
             OnboardingDemoItemSeed(
@@ -264,7 +264,7 @@ public enum OnboardingInterestCatalog {
         collectionName: "Saved Places & Cafes",
         collectionSubtitle: "Neighborhood favorites, go-to orders, photos & dining budget",
         iconName: "fork.knife",
-        accentHex: "#FF3B30",
+        accentHex: "#FF383C",
         itemSingularName: "place",
         itemPluralName: "places",
         primaryTitleFieldName: "Place Name",
@@ -278,8 +278,8 @@ public enum OnboardingInterestCatalog {
         summaryTotalTitle: "Dining Total",
         categoryOptions: [
             PicklistOption(name: "Favorite", colorHex: "#34C759", sortOrder: 0),
-            PicklistOption(name: "Date Night", colorHex: "#AF52DE", sortOrder: 1),
-            PicklistOption(name: "Want to Try", colorHex: "#007AFF", sortOrder: 2)
+            PicklistOption(name: "Date Night", colorHex: "#CB30E0", sortOrder: 1),
+            PicklistOption(name: "Want to Try", colorHex: "#0088FF", sortOrder: 2)
         ],
         starterItems: [
             OnboardingDemoItemSeed(
@@ -386,7 +386,7 @@ public enum OnboardingInterestCatalog {
         collectionName: "Research & Reading Hub",
         collectionSubtitle: "Books, key takeaways, reading stages & bidirectional [[Notes]]",
         iconName: "book.pages",
-        accentHex: "#AF52DE",
+        accentHex: "#CB30E0",
         itemSingularName: "reference",
         itemPluralName: "references",
         primaryTitleFieldName: "Title",
@@ -400,8 +400,8 @@ public enum OnboardingInterestCatalog {
         summaryTotalTitle: "Library Total",
         categoryOptions: [
             PicklistOption(name: "Key Reference", colorHex: "#34C759", sortOrder: 0),
-            PicklistOption(name: "Reading Now", colorHex: "#007AFF", sortOrder: 1),
-            PicklistOption(name: "Up Next", colorHex: "#FF9500", sortOrder: 2)
+            PicklistOption(name: "Reading Now", colorHex: "#0088FF", sortOrder: 1),
+            PicklistOption(name: "Up Next", colorHex: "#FF8D28", sortOrder: 2)
         ],
         starterItems: [
             OnboardingDemoItemSeed(

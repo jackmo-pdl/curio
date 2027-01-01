@@ -238,7 +238,7 @@ struct CurioGallerySlideshowWidgetView: View {
                             endPoint: .bottomTrailing
                         )
                         let watermarkSide = min(geo.size.width, geo.size.height) * 0.44
-                        Image(systemName: item.collectionIconName)
+                        Image(systemName: CurioWidgetColor.outlineIcon(item.collectionIconName))
                             .resizable()
                             .scaledToFit()
                             .fontWeight(.bold)
@@ -318,7 +318,7 @@ struct CurioGallerySlideshowWidgetView: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
                     HStack(spacing: 4) {
-                        Image(systemName: item.collectionIconName)
+                        Image(systemName: CurioWidgetColor.outlineIcon(item.collectionIconName))
                             .font(.caption2.weight(.bold))
                         Text("\(item.collectionTitle.uppercased()) — \((entry.activeIndex % max(1, entry.items.count)) + 1)/\(entry.items.count)")
                             .font(.caption2.weight(.semibold))
@@ -392,7 +392,7 @@ struct CurioGallerySlideshowWidgetView: View {
         let fullColor = (renderingMode == .fullColor && showsBackground)
         let fg: Color = fullColor ? .white : .primary
         let headerTitle = entry.selectedCollection?.displayTitle ?? "Featured Shelf"
-        let headerIcon = entry.selectedCollection?.iconName ?? "books.vertical.fill"
+        let headerIcon = entry.selectedCollection.map { CurioWidgetColor.outlineIcon($0.iconName) } ?? "books.vertical"
         let shelfItems = Array(entry.items.prefix(3))
 
         VStack(alignment: .leading, spacing: 8) {
@@ -525,7 +525,7 @@ struct CurioGallerySlideshowWidgetView: View {
             } else {
                 ZStack {
                     (renderingMode == .fullColor ? accent.opacity(0.88) : Color.primary.opacity(0.16))
-                    Image(systemName: item.collectionIconName)
+                    Image(systemName: CurioWidgetColor.outlineIcon(item.collectionIconName))
                         .font(.callout.weight(.semibold))
                         .foregroundStyle(renderingMode == .fullColor ? .white : .primary)
                         .widgetAccentable()

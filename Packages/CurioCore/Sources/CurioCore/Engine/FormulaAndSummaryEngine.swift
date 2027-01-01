@@ -202,18 +202,28 @@ public enum FormulaAndSummaryEngine {
             return true
         }
 
-        // Ensure draft/unsaved document & collection schema are present in evaluation context for live form reactivity
-        var fieldsMap = context.fieldsByCollection
-        if fieldsMap[document.collectionID] == nil || fieldsMap[document.collectionID]?.isEmpty == true {
-            fieldsMap[document.collectionID] = collectionFields
+        // Only clone `fieldsByCollection` / `documentsByID` when evaluating an unsaved draft or missing schema,
+        // avoiding O(N) Copy-on-Write dictionary copies on every saved-document visibility check.
+        let needsFieldsOverride = (context.fieldsByCollection[document.collectionID]?.isEmpty ?? true)
+        let needsDocOverride = (context.documentsByID[document.id] != document)
+        let effectiveContext: FormulaEvaluationContext
+        if needsFieldsOverride || needsDocOverride {
+            var fieldsMap = context.fieldsByCollection
+            if needsFieldsOverride {
+                fieldsMap[document.collectionID] = collectionFields
+            }
+            var docsMap = context.documentsByID
+            if needsDocOverride {
+                docsMap[document.id] = document
+            }
+            effectiveContext = FormulaEvaluationContext(
+                fieldsByCollection: fieldsMap,
+                documentsByID: docsMap,
+                inverseLinksIndex: context.inverseLinksIndex
+            )
+        } else {
+            effectiveContext = context
         }
-        var docsMap = context.documentsByID
-        docsMap[document.id] = document
-        let effectiveContext = FormulaEvaluationContext(
-            fieldsByCollection: fieldsMap,
-            documentsByID: docsMap,
-            inverseLinksIndex: context.inverseLinksIndex
-        )
 
         switch rule.mode {
         case .rules:
@@ -287,6 +297,18 @@ public enum FormulaAndSummaryEngine {
         }
     }
 
+    private static func stripNonNumericCharacters(_ s: String) -> String {
+        var out = ""
+        out.reserveCapacity(s.utf8.count)
+        for scalar in s.unicodeScalars {
+            let v = scalar.value
+            if (v >= 48 && v <= 57) || v == 46 || v == 45 {
+                out.unicodeScalars.append(scalar)
+            }
+        }
+        return out
+    }
+
     private static func evaluateVisibilityClause(
         _ clause: VisibilityConditionClause,
         sourceField: FieldDefinition,
@@ -297,35 +319,45 @@ public enum FormulaAndSummaryEngine {
         let rawValue = evaluateField(sourceField, for: document, in: context, depth: depth)
         let target = clause.comparisonValue.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        let isSourceEmpty: Bool = {
-            if sourceField.kind == .documentReference || sourceField.kind == .documents || sourceField.kind == .inverseRelationship {
-                return resolveLinkedDocuments(for: sourceField, on: document, in: context).isEmpty
-            }
-            if sourceField.kind == .group && sourceField.configuration.groupItemKind == .documentReference {
-                return resolveLinkedDocuments(for: sourceField, on: document, in: context).isEmpty
-            }
-            return rawValue.isEmpty
-        }()
+        let isLinkField = sourceField.kind == .documentReference
+            || sourceField.kind == .documents
+            || sourceField.kind == .inverseRelationship
+            || (sourceField.kind == .group && sourceField.configuration.groupItemKind == .documentReference)
 
-        let renderedString: String = {
-            if sourceField.kind == .documentReference || sourceField.kind == .documents || sourceField.kind == .inverseRelationship
-                || (sourceField.kind == .group && sourceField.configuration.groupItemKind == .documentReference) {
+        var _cachedIsSourceEmpty: Bool?
+        func isSourceEmpty() -> Bool {
+            if let cached = _cachedIsSourceEmpty { return cached }
+            let empty = isLinkField
+                ? resolveLinkedDocuments(for: sourceField, on: document, in: context).isEmpty
+                : rawValue.isEmpty
+            _cachedIsSourceEmpty = empty
+            return empty
+        }
+
+        var _cachedRenderedString: String?
+        func renderedString() -> String {
+            if let cached = _cachedRenderedString { return cached }
+            let resolved: String
+            if isLinkField {
                 let linked = resolveLinkedDocuments(for: sourceField, on: document, in: context)
-                return linked.map { targetDoc in
+                resolved = linked.map { targetDoc in
                     let tf = context.fieldsByCollection[targetDoc.collectionID] ?? []
                     return targetDoc.primaryTitle(fields: tf)
                 }.joined(separator: ", ")
+            } else {
+                let fmt = rawValue.formatted(for: sourceField)
+                resolved = fmt.isEmpty ? rawValue.stringValue : fmt
             }
-            let fmt = rawValue.formatted(for: sourceField)
-            return fmt.isEmpty ? rawValue.stringValue : fmt
-        }()
+            _cachedRenderedString = resolved
+            return resolved
+        }
 
         switch clause.op {
         case .isEmpty:
-            return isSourceEmpty
+            return isSourceEmpty()
 
         case .isNotEmpty:
-            return !isSourceEmpty
+            return !isSourceEmpty()
 
         case .isTrue:
             if case .boolean(let b) = rawValue { return b }
@@ -333,7 +365,7 @@ public enum FormulaAndSummaryEngine {
 
         case .isFalse:
             if case .boolean(let b) = rawValue { return !b }
-            return isSourceEmpty || (rawValue.numericValue ?? 0) == 0
+            return isSourceEmpty() || (rawValue.numericValue ?? 0) == 0
 
         case .includesOption, .excludesOption:
             let hasMatch: Bool
@@ -353,13 +385,13 @@ public enum FormulaAndSummaryEngine {
                         || item.formatted(for: itemField).caseInsensitiveCompare(target) == .orderedSame
                 }
             default:
-                hasMatch = !target.isEmpty && renderedString.localizedCaseInsensitiveContains(target)
+                hasMatch = !target.isEmpty && renderedString().localizedCaseInsensitiveContains(target)
             }
             return clause.op == .includesOption ? hasMatch : !hasMatch
 
         case .equals, .notEquals:
             let isEqual: Bool
-            if isSourceEmpty && target.isEmpty {
+            if target.isEmpty && isSourceEmpty() {
                 isEqual = true
             } else if case .select(let opt) = rawValue {
                 isEqual = opt.caseInsensitiveCompare(target) == .orderedSame
@@ -367,10 +399,10 @@ public enum FormulaAndSummaryEngine {
                 isEqual = opts.count == 1 && opts[0].caseInsensitiveCompare(target) == .orderedSame
             } else if !target.isEmpty,
                       let lhsNum = rawValue.numericValue,
-                      let rhsNum = Double(target.replacingOccurrences(of: "[^0-9.-]", with: "", options: .regularExpression)) {
+                      let rhsNum = Double(stripNonNumericCharacters(target)) {
                 isEqual = abs(lhsNum - rhsNum) < 1e-9
             } else {
-                isEqual = renderedString.caseInsensitiveCompare(target) == .orderedSame
+                isEqual = renderedString().caseInsensitiveCompare(target) == .orderedSame
                     || rawValue.stringValue.caseInsensitiveCompare(target) == .orderedSame
             }
             return clause.op == .equals ? isEqual : !isEqual
@@ -392,7 +424,7 @@ public enum FormulaAndSummaryEngine {
                     )
                 }
             default:
-                found = renderedString.localizedCaseInsensitiveContains(target)
+                found = renderedString().localizedCaseInsensitiveContains(target)
                     || rawValue.stringValue.localizedCaseInsensitiveContains(target)
             }
             return clause.op == .contains ? found : !found
@@ -400,7 +432,7 @@ public enum FormulaAndSummaryEngine {
         case .startsWith:
             guard !target.isEmpty else { return false }
             let lowerTarget = target.lowercased()
-            return renderedString.lowercased().hasPrefix(lowerTarget)
+            return renderedString().lowercased().hasPrefix(lowerTarget)
                 || rawValue.stringValue.lowercased().hasPrefix(lowerTarget)
 
         case .greaterThan, .greaterOrEqual, .lessThan, .lessOrEqual:
@@ -414,7 +446,7 @@ public enum FormulaAndSummaryEngine {
                 default: return false
                 }
             }
-            let cleanNumericTarget = target.replacingOccurrences(of: "[^0-9.-]", with: "", options: .regularExpression)
+            let cleanNumericTarget = stripNonNumericCharacters(target)
             guard !cleanNumericTarget.isEmpty,
                   let lhsNum = rawValue.numericValue,
                   let rhsNum = Double(cleanNumericTarget) else {
@@ -1184,6 +1216,49 @@ public enum FormulaAndSummaryEngine {
         return lhs.asString.caseInsensitiveCompare(rhs.asString) == .orderedSame
     }
 
+    private static let formulaDateFormatterLock = NSLock()
+    nonisolated(unsafe) private static let formulaISOFormatter = ISO8601DateFormatter()
+    private static let formulaDateParseFormatters: [DateFormatter] = {
+        let posix = Locale(identifier: "en_US_POSIX")
+        return ["yyyy-MM-dd", "MM/dd/yyyy", "MMM d, yyyy", "MMMM d, yyyy", "yyyy/MM/dd", "dd/MM/yyyy"].map { fmt in
+            let df = DateFormatter()
+            df.locale = posix
+            df.dateFormat = fmt
+            return df
+        }
+    }()
+    private static let formulaISODayFormatter: DateFormatter = {
+        let df = DateFormatter()
+        df.locale = Locale(identifier: "en_US_POSIX")
+        df.dateFormat = "yyyy-MM-dd"
+        return df
+    }()
+    nonisolated(unsafe) private static let formulaRegexCache: NSCache<NSString, NSRegularExpression> = {
+        let c = NSCache<NSString, NSRegularExpression>()
+        c.countLimit = 128
+        return c
+    }()
+
+    private static func cachedFormulaRegex(pattern: String) -> NSRegularExpression? {
+        let key = pattern as NSString
+        if let hit = formulaRegexCache.object(forKey: key) {
+            return hit
+        }
+        guard let compiled = try? NSRegularExpression(pattern: pattern) else { return nil }
+        formulaRegexCache.setObject(compiled, forKey: key)
+        return compiled
+    }
+
+    private static func formatFormulaISODate(_ date: Date) -> String {
+        formulaDateFormatterLock.lock()
+        defer { formulaDateFormatterLock.unlock() }
+        let tz = Calendar.current.timeZone
+        if formulaISODayFormatter.timeZone != tz {
+            formulaISODayFormatter.timeZone = tz
+        }
+        return formulaISODayFormatter.string(from: date)
+    }
+
     private static func resolveDate(_ val: RuntimeVal) -> Date? {
         switch val {
         case .date(let d):
@@ -1191,15 +1266,16 @@ public enum FormulaAndSummaryEngine {
         case .str(let raw):
             let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else { return nil }
-            let isoFull = ISO8601DateFormatter()
-            if let d = isoFull.date(from: trimmed) {
+            formulaDateFormatterLock.lock()
+            defer { formulaDateFormatterLock.unlock() }
+            if let d = formulaISOFormatter.date(from: trimmed) {
                 return d
             }
-            let df = DateFormatter()
-            df.locale = Locale(identifier: "en_US_POSIX")
-            df.timeZone = Calendar.current.timeZone
-            for fmt in ["yyyy-MM-dd", "MM/dd/yyyy", "MMM d, yyyy", "MMMM d, yyyy", "yyyy/MM/dd", "dd/MM/yyyy"] {
-                df.dateFormat = fmt
+            let tz = Calendar.current.timeZone
+            for df in formulaDateParseFormatters {
+                if df.timeZone != tz {
+                    df.timeZone = tz
+                }
                 if let d = df.date(from: trimmed) {
                     return d
                 }
@@ -2090,7 +2166,7 @@ public enum FormulaAndSummaryEngine {
             let src = evalAST(args[0], on: document, in: context, depth: depth).asString
             let pattern = evalAST(args[1], on: document, in: context, depth: depth).asString
             guard !src.isEmpty, !pattern.isEmpty,
-                  let regex = try? NSRegularExpression(pattern: pattern) else {
+                  let regex = cachedFormulaRegex(pattern: pattern) else {
                 return .str("")
             }
             let nsRange = NSRange(src.startIndex..<src.endIndex, in: src)
@@ -2113,7 +2189,7 @@ public enum FormulaAndSummaryEngine {
             let src = evalAST(args[0], on: document, in: context, depth: depth).asString
             let pattern = evalAST(args[1], on: document, in: context, depth: depth).asString
             guard !pattern.isEmpty,
-                  let regex = try? NSRegularExpression(pattern: pattern) else {
+                  let regex = cachedFormulaRegex(pattern: pattern) else {
                 return .bool(false)
             }
             let nsRange = NSRange(src.startIndex..<src.endIndex, in: src)
@@ -2242,11 +2318,7 @@ public enum FormulaAndSummaryEngine {
                 : "medium"
             switch style {
             case "iso", "yyyy-mm-dd":
-                let df = DateFormatter()
-                df.locale = Locale(identifier: "en_US_POSIX")
-                df.timeZone = Calendar.current.timeZone
-                df.dateFormat = "yyyy-MM-dd"
-                return .str(df.string(from: d))
+                return .str(formatFormulaISODate(d))
             case "short":
                 return .str(d.formatted(date: .numeric, time: .omitted))
             case "long", "full":

@@ -111,7 +111,7 @@ extension CurioVaultSessionStore {
     public var shortcutsCoreVaultStore: CurioVaultSessionStore? { self }
 
     private static let shortcutsDefaultOptionPalette: [String] = [
-        "#007AFF", "#34C759", "#FF9500", "#AF52DE", "#00C7BE", "#FF2D55", "#5856D6", "#30B0C7"
+        "#0088FF", "#34C759", "#FF8D28", "#CB30E0", "#00C8B3", "#FF2D55", "#6155F5", "#00C3D0"
     ]
 
     // MARK: A. Collections & Schema Fields

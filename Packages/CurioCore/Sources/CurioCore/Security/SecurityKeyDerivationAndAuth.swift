@@ -20,6 +20,7 @@ public enum CurioSecurityError: LocalizedError, CustomLocalizedStringResourceCon
     case blockedPrivateAddress(String)
     case responseTooLarge(Int)
     case invalidImagePayload
+    case invalidAttachmentPayload
     case imageDimensionsExceeded(Int, Int)
     case pathOutsideAllowlistedVault(String)
     case missingVaultOwnershipMarker
@@ -59,6 +60,8 @@ public enum CurioSecurityError: LocalizedError, CustomLocalizedStringResourceCon
             return "Remote payload exceeded \(max(1, limit / 1024)) KB safety limit."
         case .invalidImagePayload:
             return "File is not a valid decodable image."
+        case .invalidAttachmentPayload:
+            return "File format is unsupported, corrupted, or exceeds the 50 MB attachment limit."
         case .imageDimensionsExceeded(let w, let h):
             return "Image dimensions (\(w)×\(h)) exceed decompression safety bounds."
         case .pathOutsideAllowlistedVault(let path):
@@ -103,6 +106,8 @@ public enum CurioSecurityError: LocalizedError, CustomLocalizedStringResourceCon
             return "Remote payload exceeded \(max(1, limit / 1024)) KB safety limit."
         case .invalidImagePayload:
             return "File is not a valid decodable image."
+        case .invalidAttachmentPayload:
+            return "File format is unsupported, corrupted, or exceeds the 50 MB attachment limit."
         case .imageDimensionsExceeded(let w, let h):
             return "Image dimensions (\(w)×\(h)) exceed decompression safety bounds."
         case .pathOutsideAllowlistedVault(let path):

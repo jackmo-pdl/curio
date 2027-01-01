@@ -10,10 +10,30 @@ extension MobileWorkspaceStore {
         coreStore.webClipsCollection
     }
 
+    public var savedWebClipsCount: Int {
+        guard let wc = webClipsCollection else { return 0 }
+        return documents(in: wc.id).count
+    }
+
+    public var shouldShowWebClipsSectionOnPad: Bool {
+        let isSelected = !showingPadWorkspaceHome
+            && selectedTab == 0
+            && webClipsCollection != nil
+            && selectedCollectionID == webClipsCollection?.id
+        return savedWebClipsCount > 0 || isSelected
+    }
+
+    public var shouldShowWebClipsSectionOnPhone: Bool {
+        savedWebClipsCount > 0
+    }
+
+    public func ensureWebClipsCollectionID() -> UUID? {
+        ((try? coreStore.ensureWebClipsCollection(scheduleSync: false)) ?? webClipsCollection)?.id
+    }
+
     public func configureWebClipsOnLaunch() {
         let isOffline = CurioPrivacyPolicy.shared.isOfflineModeEnabled
         WebClipSpoolQueue.shared.syncOfflineModeFlag(isOffline: isOffline)
-        coreStore.syncShareTargetCatalogToSpool()
         WebClipDarwinNotifier.startListeningInHostApp()
         ingestPendingShareItems(silent: true)
     }
@@ -28,29 +48,27 @@ extension MobileWorkspaceStore {
     }
 
     public func openWebClipsOnPad() {
-        if CurioPrivacyPolicy.shared.isOfflineModeEnabled {
-            notifyWebClipsOfflineBlocked()
-            return
-        }
         guard let wc = (try? coreStore.ensureWebClipsCollection(scheduleSync: false)) ?? webClipsCollection else {
             return
         }
-        ingestPendingWebClipsIfOnline(silent: true)
+        if !CurioPrivacyPolicy.shared.isOfflineModeEnabled {
+            ingestPendingWebClipsIfOnline(silent: true)
+        }
         selectedTab = 0
         selectedCollectionID = wc.id
         selectedDocumentID = documents(in: wc.id).first?.id
     }
 
     public func openWebClipsOnPhone() {
-        if CurioPrivacyPolicy.shared.isOfflineModeEnabled {
-            notifyWebClipsOfflineBlocked()
-            return
-        }
         guard let wc = (try? coreStore.ensureWebClipsCollection(scheduleSync: false)) ?? webClipsCollection else {
             return
         }
-        ingestPendingWebClipsIfOnline(silent: true)
-        selectedTab = 0
+        if !CurioPrivacyPolicy.shared.isOfflineModeEnabled {
+            ingestPendingWebClipsIfOnline(silent: true)
+        }
+        if selectedTab != CurioMobileTab.collections {
+            selectedTab = CurioMobileTab.home
+        }
         selectedCollectionID = wc.id
         collectionsNavPath = [.collection(wc.id)]
     }
@@ -153,32 +171,11 @@ extension MobileWorkspaceStore {
         privacyRefreshRevision &+= 1
         scheduleWidgetSnapshotRefresh(delayNanoseconds: 50_000_000)
 
-        if isOffline {
-            let wcID = webClipsCollection?.id ?? WebClipCollectionSpec.collectionID
-            collectionsNavPath.removeAll { route in
-                switch route {
-                case .collection(let cid):
-                    return cid == wcID
-                case .document(let did):
-                    return documentsByID[did]?.collectionID == wcID
-                case .allPinned:
-                    return false
-                }
-            }
-            if selectedCollectionID == wcID {
-                selectedCollectionID = rootCollections.first?.id
-                if let fallbackID = selectedCollectionID {
-                    selectedDocumentID = documents(in: fallbackID).first?.id
-                } else {
-                    selectedDocumentID = nil
-                }
-            } else if let docID = selectedDocumentID, documentsByID[docID]?.collectionID == wcID {
-                selectedDocumentID = nil
-            }
-        } else {
+        if !isOffline {
             _ = try? coreStore.ensureWebClipsCollection(scheduleSync: false)
             ingestPendingWebClipsIfOnline(silent: false)
             coreStore.scheduleBackgroundRemoteImageHydrationIfOnline(in: nil)
+            scheduleAutomaticSyncIfEnabled()
         }
     }
 
@@ -283,26 +280,29 @@ struct PadSidebarWebClipsSectionView: View {
     @Bindable var store: MobileWorkspaceStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @ViewBuilder
     var body: some View {
         let _ = store.privacyRefreshRevision
-        let isOffline = CurioPrivacyPolicy.shared.isOfflineModeEnabled
-        let wc = store.webClipsCollection
-        let isSelected = !isOffline
-            && store.selectedTab == 0
-            && wc != nil
-            && store.selectedCollectionID == wc?.id
-        let count = (!isOffline && wc != nil) ? store.documents(in: wc!.id).count : 0
+        if store.shouldShowWebClipsSectionOnPad {
+            let isOffline = CurioPrivacyPolicy.shared.isOfflineModeEnabled
+            let wc = store.webClipsCollection
+            let isSelected = !store.showingPadWorkspaceHome
+                && store.selectedTab == 0
+                && wc != nil
+                && store.selectedCollectionID == wc?.id
+            let count = store.savedWebClipsCount
 
-        Section {
+            Section {
             Button {
                 CurioMobileAppleMotion.performSelection(reduceMotion: reduceMotion) {
+                    store.showingPadWorkspaceHome = false
                     store.openWebClipsOnPad()
                 }
             } label: {
                 HStack(spacing: 11) {
                     CurioMobileBadgeIcon(
                         systemName: "globe",
-                        colorHex: isOffline ? "#8E8E93" : "#007AFF",
+                        colorHex: "#007AFF",
                         size: 26
                     )
                     Text("Web Clips")
@@ -314,35 +314,34 @@ struct PadSidebarWebClipsSectionView: View {
                         Image(systemName: "wifi.slash")
                             .font(.caption.weight(.medium))
                             .foregroundStyle(.secondary)
-                    } else {
-                        if count > 0 {
-                            Text("\(count)")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                                .monospacedDigit()
-                        }
-                        CurioAppleDisclosureChevron(isSelected: isSelected)
                     }
+                    if count > 0 {
+                        Text("\(count)")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
+                    CurioAppleDisclosureChevron(isSelected: isSelected)
                 }
                 .padding(.leading, 6)
                 .padding(.trailing, 4)
                 .padding(.vertical, 3.5)
-                .opacity(isOffline ? 0.45 : 1.0)
                 .contentShape(Rectangle())
             }
             .buttonStyle(CurioMobileInteractiveRowButtonStyle(cornerRadius: 11, showsHoverFill: !isSelected))
             .accessibilityIdentifier("Web Clips")
-            .accessibilityLabel(isOffline ? "Web Clips, Offline Mode enabled" : "Web Clips")
+            .accessibilityLabel(isOffline ? "Web Clips, \(count) saved, Offline Mode enabled" : "Web Clips")
             .listRowBackground(
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
                     .fill(isSelected ? Color.accentColor.opacity(0.15) : Color.clear)
                     .padding(.vertical, 1)
             )
-        } header: {
-            CurioMobileSectionHeader("Web Clips")
-                .padding(.leading, 6)
+            } header: {
+                CurioMobileSectionHeader("Web Clips")
+                    .padding(.leading, 6)
+            }
+            .textCase(nil)
         }
-        .textCase(nil)
     }
 }
 
@@ -351,20 +350,21 @@ struct PadSidebarWebClipsSectionView: View {
 struct PhonePinnedWebClipsSectionView: View {
     @Bindable var store: MobileWorkspaceStore
 
+    @ViewBuilder
     var body: some View {
         let _ = store.privacyRefreshRevision
-        let isOffline = CurioPrivacyPolicy.shared.isOfflineModeEnabled
-        let wc = store.webClipsCollection
-        let count = (!isOffline && wc != nil) ? store.documents(in: wc!.id).count : 0
+        if store.shouldShowWebClipsSectionOnPhone {
+            let isOffline = CurioPrivacyPolicy.shared.isOfflineModeEnabled
+            let count = store.savedWebClipsCount
 
-        Section {
+            Section {
             Button {
                 store.openWebClipsOnPhone()
             } label: {
                 HStack(spacing: 11) {
                     CurioMobileBadgeIcon(
                         systemName: "globe",
-                        colorHex: isOffline ? "#8E8E93" : "#007AFF",
+                        colorHex: "#007AFF",
                         size: 28
                     )
 
@@ -379,27 +379,26 @@ struct PhonePinnedWebClipsSectionView: View {
                         Image(systemName: "wifi.slash")
                             .font(.footnote.weight(.medium))
                             .foregroundStyle(.secondary)
-                    } else {
-                        Text("\(count)")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                        CurioAppleDisclosureChevron()
                     }
+                    Text("\(count)")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                    CurioAppleDisclosureChevron()
                 }
                 .padding(.leading, 2)
                 .padding(.vertical, 1)
-                .opacity(isOffline ? 0.45 : 1.0)
                 .contentShape(Rectangle())
             }
             .buttonStyle(CurioMobileInteractiveRowButtonStyle())
             .listRowInsets(EdgeInsets(top: 7, leading: 14, bottom: 7, trailing: 14))
             .accessibilityIdentifier("Web Clips")
-            .accessibilityLabel(isOffline ? "Web Clips, Offline Mode enabled" : "Web Clips")
-        } header: {
-            CurioMobileSectionHeader("Web Clips")
+            .accessibilityLabel(isOffline ? "Web Clips, \(count) saved, Offline Mode enabled" : "Web Clips")
+            } header: {
+                CurioMobileSectionHeader("Web Clips")
+            }
+            .textCase(nil)
         }
-        .textCase(nil)
     }
 }
 
@@ -539,7 +538,6 @@ struct MobileCollectionToolbarModifier<MenuItems: View>: ViewModifier {
     let isSplitViewContentColumn: Bool
     let activeMode: MobileWorkspaceInlineMode
     let collection: CollectionSchema
-    var tutorialDestination: CurioTutorialDestination? = nil
     let onNewDocument: () -> Void
     let onShareCollection: () -> Void
     let onReturnFromExplore: () -> Void
@@ -548,33 +546,6 @@ struct MobileCollectionToolbarModifier<MenuItems: View>: ViewModifier {
     var onOpenCharts: (() -> Void)? = nil
     var onOpenFields: (() -> Void)? = nil
     @ViewBuilder let optionsMenuContent: () -> MenuItems
-
-    private var highlightCompose: Bool {
-        tutorialDestination == .addSneakerDocument
-    }
-
-    private var highlightViewControls: Bool {
-        tutorialDestination == .exploreViewsAndTable
-    }
-
-    private var highlightCharts: Bool {
-        tutorialDestination == .exploreCharts
-    }
-
-    private var highlightFields: Bool {
-        tutorialDestination == .configureFieldsAndSummary || tutorialDestination == .addBarcodeField
-    }
-
-    @ViewBuilder
-    private func highlightedToolbarIcon(_ systemName: String, isHighlighted: Bool) -> some View {
-        CurioAppleToolbarIcon(systemName)
-            .curioTutorialGradientOutline(
-                isHighlighted,
-                shape: .circle,
-                lineWidth: 2.15,
-                insetPadding: 5.5
-            )
-    }
 
     @ViewBuilder
     private var viewSwitcherControl: some View {
@@ -589,17 +560,16 @@ struct MobileCollectionToolbarModifier<MenuItems: View>: ViewModifier {
                     }
                 }
             } label: {
-                highlightedToolbarIcon(activeMode.symbolName, isHighlighted: highlightViewControls)
+                CurioAppleToolbarIcon(activeMode.symbolName)
             }
             .accessibilityLabel("View as (\(activeMode.displayName))")
         } else {
             let isExploring = (activeMode == .table || activeMode == .kanban)
             Button(action: isExploring ? onReturnFromExplore : onToggleBrowsingMode) {
-                highlightedToolbarIcon(
+                CurioAppleToolbarIcon(
                     isExploring
                         ? collection.browsingMode.symbolName
-                        : collection.browsingMode.opposite.symbolName,
-                    isHighlighted: highlightViewControls
+                        : collection.browsingMode.opposite.symbolName
                 )
             }
             .accessibilityLabel(
@@ -626,9 +596,8 @@ struct MobileCollectionToolbarModifier<MenuItems: View>: ViewModifier {
                         }
                         onNewDocument()
                     } label: {
-                        highlightedToolbarIcon(
-                            collection.containerKind.isNoteContainer ? "square.and.pencil" : "doc.badge.plus",
-                            isHighlighted: highlightCompose
+                        CurioAppleToolbarIcon(
+                            collection.containerKind.isNoteContainer ? "square.and.pencil" : "doc.badge.plus"
                         )
                     }
                     .keyboardShortcut("n", modifiers: [.command])
@@ -642,14 +611,14 @@ struct MobileCollectionToolbarModifier<MenuItems: View>: ViewModifier {
 
                     if isStandardCol, let onOpenCharts {
                         Button(action: onOpenCharts) {
-                            highlightedToolbarIcon("chart.bar.xaxis", isHighlighted: highlightCharts)
+                            CurioAppleToolbarIcon("chart.bar.xaxis")
                         }
                         .accessibilityLabel("Charts")
                     }
 
                     if isStandardCol, let onOpenFields {
                         Button(action: onOpenFields) {
-                            highlightedToolbarIcon("slider.horizontal.3", isHighlighted: highlightFields)
+                            CurioAppleToolbarIcon("slider.horizontal.3")
                         }
                         .accessibilityLabel("Fields")
                     } else if !isSplitViewContentColumn {
@@ -662,7 +631,7 @@ struct MobileCollectionToolbarModifier<MenuItems: View>: ViewModifier {
                     Menu {
                         optionsMenuContent()
                     } label: {
-                        highlightedToolbarIcon("ellipsis", isHighlighted: highlightFields && onOpenFields == nil)
+                        CurioAppleToolbarIcon("ellipsis")
                     }
                     .accessibilityLabel("Collection Options")
                 }
@@ -671,9 +640,8 @@ struct MobileCollectionToolbarModifier<MenuItems: View>: ViewModifier {
             content.toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button(action: onNewDocument) {
-                        highlightedToolbarIcon(
-                            collection.containerKind.isNoteContainer ? "square.and.pencil" : "doc.badge.plus",
-                            isHighlighted: highlightCompose
+                        CurioAppleToolbarIcon(
+                            collection.containerKind.isNoteContainer ? "square.and.pencil" : "doc.badge.plus"
                         )
                     }
                     .keyboardShortcut("n", modifiers: [.command])
@@ -683,14 +651,14 @@ struct MobileCollectionToolbarModifier<MenuItems: View>: ViewModifier {
 
                     if isStandardCol, let onOpenCharts {
                         Button(action: onOpenCharts) {
-                            highlightedToolbarIcon("chart.bar.xaxis", isHighlighted: highlightCharts)
+                            CurioAppleToolbarIcon("chart.bar.xaxis")
                         }
                         .accessibilityLabel("Charts")
                     }
 
                     if isStandardCol, let onOpenFields {
                         Button(action: onOpenFields) {
-                            highlightedToolbarIcon("slider.horizontal.3", isHighlighted: highlightFields)
+                            CurioAppleToolbarIcon("slider.horizontal.3")
                         }
                         .accessibilityLabel("Fields")
                     }
@@ -698,7 +666,7 @@ struct MobileCollectionToolbarModifier<MenuItems: View>: ViewModifier {
                     Menu {
                         optionsMenuContent()
                     } label: {
-                        highlightedToolbarIcon("ellipsis", isHighlighted: highlightFields && onOpenFields == nil)
+                        CurioAppleToolbarIcon("ellipsis")
                     }
                     .accessibilityLabel("Collection Options")
                 }

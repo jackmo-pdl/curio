@@ -27,9 +27,9 @@ extension CurioSettingsContent {
                     } label: {
                         HStack(spacing: 5) {
                             Image(systemName: "wand.and.stars")
-                                .font(.system(size: 11.5, weight: .semibold))
+                                .font(CurioTypography.badge)
                             Text("Quick Recipes…")
-                                .font(.system(size: 12.5, weight: .medium))
+                                .font(CurioTypography.secondaryMetaMedium)
                         }
                     }
                     .curioPillButton()
@@ -92,8 +92,8 @@ extension CurioSettingsContent {
                         ForEach(Array(store.collections.enumerated()), id: \.element.id) { idx, col in
                             HStack(spacing: 10) {
                                 Image(systemName: col.iconName)
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundStyle(Color.curioAccessibleForeground(hex: col.accentHex, colorScheme: colorScheme))
+                                    .font(CurioTypography.rowTitleSemibold)
+                                    .foregroundStyle(Color.curioSystemIconColor(hex: col.accentHex, colorScheme: colorScheme))
                                     .frame(width: 20)
 
                                 Text(col.name)
@@ -134,6 +134,8 @@ extension CurioSettingsContent {
                         }
                     }
                 }
+
+                localMCPSettingsSection
 
                 CurioSectionHeader("Featured Workflows & Automations")
 
@@ -386,13 +388,13 @@ extension CurioSettingsContent {
                     if entries.isEmpty {
                         VStack(spacing: 6) {
                             Image(systemName: "checkmark.shield")
-                                .font(.system(size: 20, weight: .medium))
+                                .font(CurioTypography.featureIcon)
                                 .foregroundStyle(.secondary)
                             Text("No Shortcuts Activity in This Session")
-                                .font(.system(size: 13, weight: .medium))
+                                .font(CurioTypography.rowTitleSelected)
                                 .foregroundStyle(.primary)
                             Text("Invocations from Apple Shortcuts and Siri appear here in volatile RAM and are never saved to disk.")
-                                .font(.system(size: 11.5))
+                                .font(CurioTypography.captionMeta)
                                 .foregroundStyle(.secondary)
                                 .multilineTextAlignment(.center)
                         }
@@ -407,7 +409,7 @@ extension CurioSettingsContent {
 
                             HStack(alignment: .top, spacing: 10) {
                                 Image(systemName: isBlocked ? "hand.raised.fill" : "sparkles")
-                                    .font(.system(size: 12, weight: .semibold))
+                                    .font(CurioTypography.sectionHeader)
                                     .foregroundStyle(isBlocked ? Color.orange : Color.accentColor)
                                     .frame(width: 18)
                                     .padding(.top, 2)
@@ -415,21 +417,21 @@ extension CurioSettingsContent {
                                 VStack(alignment: .leading, spacing: 2) {
                                     HStack(spacing: 6) {
                                         Text(entry.actionName)
-                                            .font(.system(size: 13, weight: .medium))
+                                            .font(CurioTypography.rowTitleSelected)
                                             .foregroundStyle(.primary)
                                         Spacer()
                                         Text(entry.timestamp.formatted(date: .omitted, time: .standard))
-                                            .font(.system(size: 11, design: .monospaced))
+                                            .font(CurioTypography.codeCaption)
                                             .foregroundStyle(.tertiary)
                                     }
                                     HStack(spacing: 6) {
                                         Text(entry.targetLabel)
-                                            .font(.system(size: 11.5, design: .monospaced))
+                                            .font(CurioTypography.codeCaption)
                                             .foregroundStyle(.secondary)
                                             .lineLimit(1)
                                         Spacer()
                                         Text(entry.status)
-                                            .font(.system(size: 11, weight: .medium))
+                                            .font(CurioTypography.captionMetaMedium)
                                             .foregroundStyle(isBlocked ? Color.orange : .secondary)
                                             .lineLimit(1)
                                     }
@@ -466,7 +468,7 @@ extension CurioSettingsContent {
 
             HStack(spacing: 3) {
                 Text(title)
-                    .font(.system(size: 13, weight: .regular))
+                    .font(CurioTypography.rowTitle)
                     .foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
 
@@ -506,7 +508,7 @@ extension CurioSettingsContent {
 
             HStack(spacing: 3) {
                 Text(wf.title)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(CurioTypography.rowTitleSelected)
                     .foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
 
@@ -604,7 +606,7 @@ extension CurioSettingsContent {
                     HStack(alignment: .top, spacing: 12) {
                         CurioSettingsBadgeIcon(systemName: topic.iconName, colorHex: topic.colorHex)
                         Text(topic.overview)
-                            .font(.system(size: 13))
+                            .font(CurioTypography.rowTitle)
                             .foregroundStyle(.primary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -617,8 +619,8 @@ extension CurioSettingsContent {
                     ForEach(Array(topic.steps.enumerated()), id: \.offset) { idx, step in
                         HStack(alignment: .top, spacing: 11) {
                             Text("\(idx + 1)")
-                                .font(.system(size: 12, weight: .bold, design: .rounded))
-                                .foregroundStyle(Color.curioAccessibleForeground(hex: topic.colorHex, colorScheme: colorScheme))
+                                .font(CurioTypography.badgeRounded)
+                                .foregroundStyle(Color.curioSystemIconColor(hex: topic.colorHex, colorScheme: colorScheme))
                                 .frame(width: 22, height: 22)
                                 .background(
                                     Circle()
@@ -627,10 +629,10 @@ extension CurioSettingsContent {
 
                             VStack(alignment: .leading, spacing: 2.5) {
                                 Text(step.heading)
-                                    .font(.system(size: 13, weight: .semibold))
+                                    .font(CurioTypography.rowTitleSemibold)
                                     .foregroundStyle(.primary)
                                 Text(step.detail)
-                                    .font(.system(size: 12))
+                                    .font(CurioTypography.secondaryMeta)
                                     .foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -649,7 +651,7 @@ extension CurioSettingsContent {
 
                 CurioFormCard {
                     Text(topic.codeOrShortcutExample)
-                        .font(.system(size: 11.5, design: .monospaced))
+                        .font(CurioTypography.codeCaption)
                         .foregroundStyle(.primary)
                         .textSelection(.enabled)
                         .padding(10)
@@ -668,11 +670,11 @@ extension CurioSettingsContent {
                         ForEach(Array(topic.helpfulTips.enumerated()), id: \.offset) { _, tip in
                             HStack(alignment: .top, spacing: 8) {
                                 Image(systemName: "lightbulb.fill")
-                                    .font(.system(size: 11.5))
+                                    .font(CurioTypography.captionMeta)
                                     .foregroundStyle(.orange)
                                     .padding(.top, 2)
                                 Text(tip)
-                                    .font(.system(size: 12))
+                                    .font(CurioTypography.secondaryMeta)
                                     .foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -725,11 +727,11 @@ private struct QuickGuideTopicCardRow: View {
             HStack(spacing: 12) {
                 CurioSettingsBadgeIcon(systemName: topic.iconName, colorHex: topic.colorHex)
                 Text(topic.numberTitle)
-                    .font(.system(size: 13.5, weight: .semibold))
+                    .font(CurioTypography.rowTitleSemibold)
                     .foregroundStyle(.primary)
                 Spacer()
                 Image(systemName: "chevron.forward")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(CurioTypography.sectionHeader)
                     .foregroundStyle(isHovered ? .secondary : .tertiary)
                     .offset(x: isHovered ? 1.5 : 0)
             }
@@ -766,7 +768,7 @@ private struct ShortcutCompactIconPillButtonStyle: ButtonStyle {
         }()
 
         configuration.label
-            .font(.system(size: 12.5, weight: .medium))
+            .font(CurioTypography.secondaryMetaMedium)
             .foregroundStyle(Color.primary)
             .frame(width: 30, height: 26)
             .background {
@@ -787,3 +789,136 @@ private struct ShortcutCompactIconPillButtonStyle: ButtonStyle {
     }
 }
 
+
+
+extension CurioSettingsContent {
+    // MARK: - Opt-In Local macOS MCP Server Settings Section (#3.6)
+
+    @ViewBuilder
+    var localMCPSettingsSection: some View {
+        let _ = store.privacyRefreshRevision
+        let bioCollections = store.collections.filter { $0.shortcutsPolicy == .requireBiometrics }
+
+        CurioSectionHeader("Local MCP Server (macOS Agents)")
+
+        CurioFormCard {
+            CurioFormToggleRow(
+                "Enable Local MCP Server (127.0.0.1)",
+                isOn: Binding(
+                    get: { store.isLocalMCPServerEnabled },
+                    set: { store.isLocalMCPServerEnabled = $0 }
+                ),
+                iconName: "terminal",
+                iconColor: Color(hex: "#007AFF"),
+                helpMessage: "Exposes an opt-in loopback-only (127.0.0.1:\(store.localMCPPort)) Model Context Protocol endpoint protected by a 256-bit Keychain Bearer token, CollectionShortcutsPolicy, and App Lock."
+            )
+
+            CurioFormDivider()
+
+            CurioFormToggleRow(
+                "Allow MCP Write Tools",
+                isOn: Binding(
+                    get: { store.isLocalMCPWriteAllowed },
+                    set: { store.isLocalMCPWriteAllowed = $0 }
+                ),
+                iconName: "square.and.pencil",
+                iconColor: Color(hex: "#007AFF"),
+                helpMessage: "Off by default (read-only). When enabled, permits curio_create_item and curio_update_item on non-secret fields in unlocked, allowed collections."
+            )
+
+            if store.isLocalMCPServerEnabled {
+                CurioFormDivider()
+
+                CurioFormControlRow("Endpoint Status", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                    HStack(spacing: 8) {
+                        Circle()
+                            .fill(store.localMCPServer.isRunning ? Color.green : Color.orange)
+                            .frame(width: 7, height: 7)
+                        Text(
+                            store.localMCPServer.isRunning
+                                ? "127.0.0.1:\(store.localMCPServer.activePort)/mcp"
+                                : (store.localMCPServer.lastErrorMessage ?? "Stopped")
+                        )
+                        .font(CurioTypography.secondaryMeta.monospaced())
+                        .foregroundStyle(.secondary)
+                    }
+                }
+
+                CurioFormDivider()
+
+                CurioFormControlRow("Agent Config", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                    HStack(spacing: 6) {
+                        Button("Copy Claude Desktop") {
+                            let snippet = CurioLocalMCPConfigGenerator.claudeDesktopStdioConfigJSON(
+                                port: store.localMCPPort,
+                                bearerToken: store.localMCPBearerToken
+                            )
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(snippet, forType: .string)
+                            store.alertBannerMessage = "Copied claude_desktop_config.json snippet to clipboard."
+                        }
+                        .curioPillButton()
+
+                        Button("Copy Cursor / HTTP") {
+                            let snippet = CurioLocalMCPConfigGenerator.streamableHTTPConfigJSON(
+                                port: store.localMCPPort,
+                                bearerToken: store.localMCPBearerToken
+                            )
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(snippet, forType: .string)
+                            store.alertBannerMessage = "Copied .cursor/mcp.json snippet to clipboard."
+                        }
+                        .curioPillButton()
+
+                        Button("Rotate Token") {
+                            store.rotateLocalMCPBearerToken()
+                        }
+                        .curioPillButton()
+                    }
+                }
+
+                if !bioCollections.isEmpty {
+                    ForEach(bioCollections) { col in
+                        CurioFormDivider()
+                        CurioFormControlRow("Touch ID: \(col.name)", trailingInset: CurioFormMetrics.rowTrailingPadding) {
+                            let granted = store.localMCPBiometricCollectionIDs.contains(col.id)
+                            Button(granted ? "Revoke Session" : "Authorize Touch ID…") {
+                                if granted {
+                                    store.localMCPBiometricCollectionIDs.remove(col.id)
+                                    store.privacyRefreshRevision &+= 1
+                                } else {
+                                    store.authorizeCollectionForLocalMCP(col)
+                                }
+                            }
+                            .curioPillButton()
+                        }
+                    }
+                }
+
+                if !store.localMCPServer.auditEntries.isEmpty {
+                    CurioFormDivider()
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Recent Local MCP Activity")
+                            .font(CurioTypography.captionMeta.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        ForEach(store.localMCPServer.auditEntries.prefix(5)) { entry in
+                            HStack(spacing: 6) {
+                                Circle()
+                                    .fill(entry.succeeded ? Color.green : Color.red)
+                                    .frame(width: 6, height: 6)
+                                Text(entry.method)
+                                    .font(CurioTypography.captionMeta.monospaced())
+                                Text("· \(entry.detail)")
+                                    .font(CurioTypography.captionMeta)
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                            }
+                        }
+                    }
+                    .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
+                    .padding(.vertical, 8)
+                }
+            }
+        }
+    }
+}

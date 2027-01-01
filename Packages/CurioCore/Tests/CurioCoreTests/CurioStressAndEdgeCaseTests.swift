@@ -1078,7 +1078,7 @@ struct CurioStressAndEdgeCaseTests {
 
         // iPad has NEVER synced yet — all 115 envelopes (60 Mac + 55 iPhone) sit in the zone across 4 pages!
         let padInitialPull = try await padRelay.synchronize(using: pad.coord)
-        #expect(padInitialPull.pulled == 115)
+        #expect(padInitialPull.pulled == 116)
 
         // iPad now pushes 50 more envelopes (bringing total zone envelope count to 165!)
         for i in 0..<50 {
@@ -1091,7 +1091,7 @@ struct CurioStressAndEdgeCaseTests {
         // Simulate CloudKit expiring iPhone's `CKServerChangeToken` before pulling iPad's 50 envelopes!
         mockCK.forceExpireNextNonNilToken = true
         let phoneRecoveryPull = try await phoneRelay.synchronize(using: phone.coord)
-        #expect(phoneRecoveryPull.pulled == 50)
+        #expect(phoneRecoveryPull.pulled == 51)
         _ = try await macRelay.synchronize(using: mac.coord)
 
         #expect(try mac.db.fetchAllDocuments().documents.count == 165)

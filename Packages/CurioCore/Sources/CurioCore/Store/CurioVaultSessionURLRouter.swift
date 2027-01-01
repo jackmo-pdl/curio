@@ -2,20 +2,53 @@ import Foundation
 
 // MARK: - Widget Snapshot Generation & Secure `curio://` URL Router (`CurioVaultSessionStore`)
 
-@MainActor
-extension CurioVaultSessionStore {
-    public func buildWidgetSnapshot(
-        useBlindAliases: Bool? = nil,
-        isOfflineModeEnabled: Bool? = nil,
-        isAppLockEnabled: Bool? = nil,
-        urlScheme: String = CurioRuntimeProfile.primaryURLScheme,
-        now: Date = Date()
-    ) -> CurioWidgetSnapshot {
+/// Immutable `Sendable` value snapshot of the inputs needed to build and persist a `CurioWidgetSnapshot` off `@MainActor`.
+public struct CurioWidgetSnapshotBuildInput: Sendable {
+    public let collections: [CollectionSchema]
+    public let fieldsByCollection: [UUID: [FieldDefinition]]
+    public let documentsByID: [UUID: DocumentRecord]
+    public let formulaContext: FormulaEvaluationContext
+    public let unlockedCollectionIDs: Set<UUID>
+    public let mediaVault: MediaVault
+    public let isAppLocked: Bool
+    public let isAppLockEnabled: Bool
+    public let useBlindAliases: Bool
+    public let isOfflineModeEnabled: Bool
+    public let urlScheme: String
+    public let now: Date
+
+    public func build() -> CurioWidgetSnapshot {
         let docsByCol = Dictionary(grouping: documentsByID.values, by: \.collectionID)
         return CurioWidgetSnapshot.build(
             collections: collections,
             fieldsByCollection: fieldsByCollection,
             documentsByCollection: docsByCol,
+            formulaContext: formulaContext,
+            unlockedCollectionIDs: unlockedCollectionIDs,
+            mediaVault: mediaVault,
+            isAppLocked: isAppLocked,
+            isAppLockEnabled: isAppLockEnabled,
+            useBlindAliases: useBlindAliases,
+            isOfflineModeEnabled: isOfflineModeEnabled,
+            urlScheme: urlScheme,
+            now: now
+        )
+    }
+}
+
+@MainActor
+extension CurioVaultSessionStore {
+    public func makeWidgetSnapshotBuildInput(
+        useBlindAliases: Bool? = nil,
+        isOfflineModeEnabled: Bool? = nil,
+        isAppLockEnabled: Bool? = nil,
+        urlScheme: String = CurioRuntimeProfile.primaryURLScheme,
+        now: Date = Date()
+    ) -> CurioWidgetSnapshotBuildInput {
+        CurioWidgetSnapshotBuildInput(
+            collections: collections,
+            fieldsByCollection: fieldsByCollection,
+            documentsByID: documentsByID,
             formulaContext: formulaContext,
             unlockedCollectionIDs: unlockedCollectionIDs,
             mediaVault: mediaVault,
@@ -26,6 +59,22 @@ extension CurioVaultSessionStore {
             urlScheme: urlScheme,
             now: now
         )
+    }
+
+    public func buildWidgetSnapshot(
+        useBlindAliases: Bool? = nil,
+        isOfflineModeEnabled: Bool? = nil,
+        isAppLockEnabled: Bool? = nil,
+        urlScheme: String = CurioRuntimeProfile.primaryURLScheme,
+        now: Date = Date()
+    ) -> CurioWidgetSnapshot {
+        makeWidgetSnapshotBuildInput(
+            useBlindAliases: useBlindAliases,
+            isOfflineModeEnabled: isOfflineModeEnabled,
+            isAppLockEnabled: isAppLockEnabled,
+            urlScheme: urlScheme,
+            now: now
+        ).build()
     }
 
     public func ensureURLAutomationToken() -> String {
@@ -139,6 +188,10 @@ extension CurioVaultSessionStore {
                 return .openedCollection(col.id, savedViewID: matchedViewID)
             }
             return .ignored
+
+        case "home", "workspace-home":
+            hostDelegate?.vaultSessionOpenWorkspaceHome()
+            return .openedWorkspaceHome
 
         case "pinned":
             hostDelegate?.vaultSessionOpenPinned()

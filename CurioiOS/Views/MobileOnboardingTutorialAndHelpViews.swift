@@ -71,19 +71,6 @@ extension MobileWorkspaceStore {
         isOnboardingTutorialActive && !isAppLocked && tourCoordinator.activeStep == step
     }
 
-    public var activeTutorialDestination: CurioTutorialDestination? {
-        guard isOnboardingTutorialActive, !isAppLocked else { return nil }
-        return tourCoordinator.activeStep?.destination
-    }
-
-    public var hasActiveTutorialGuidedModalSheet: Bool {
-        false
-    }
-
-    public var tutorialStep2ChecklistPills: [CurioTutorialChecklistPillItem] {
-        []
-    }
-
     public func ensurePreSavedTutorialGuidesInstalledIfNeeded(
         defaults: UserDefaults = .standard,
         forcePinReset: Bool = false
@@ -113,6 +100,7 @@ extension MobileWorkspaceStore {
         CurioTipKitCoordinator.markGettingStartedOpened()
 
         selectedTab = 0
+        showingPadWorkspaceHome = false
         if let guidesCol = collections.first(where: { $0.id == CurioTutorialGuideSpec.guidesCollectionID }) {
             selectedCollectionID = guidesCol.id
             inlineModeByCollectionID[guidesCol.id] = .list
@@ -159,6 +147,32 @@ extension MobileWorkspaceStore {
         syncTipKitEligibilityState()
     }
 
+    /// Applies the user's explicit first-launch connectivity selection from `CurioWelcomeOnboardingView`.
+    public func applyWelcomeConnectivityChoice(
+        _ mode: CurioWelcomeConnectivityMode,
+        defaults: UserDefaults = .standard
+    ) {
+        CurioOnboardingState.markConnectivityModeSelected(defaults: defaults)
+        let targetOffline = mode.setsOfflineModeEnabled
+        if CurioPrivacyPolicy.shared.isOfflineModeEnabled != targetOffline {
+            CurioPrivacyPolicy.shared.isOfflineModeEnabled = targetOffline
+        } else {
+            handleOfflineModeDidChange()
+        }
+        if !targetOffline {
+            scheduleAutomaticSyncIfEnabled()
+        }
+    }
+
+    public func currentWelcomeInitialConnectivityMode(
+        defaults: UserDefaults = .standard
+    ) -> CurioWelcomeConnectivityMode {
+        CurioWelcomeConnectivityMode.defaultSelection(
+            isCurrentlyOffline: CurioPrivacyPolicy.shared.isOfflineModeEnabled,
+            hasExplicitlySelectedBefore: CurioOnboardingState.hasSelectedConnectivityMode(defaults: defaults)
+        )
+    }
+
     /// Primary CTA from `CurioWelcomeOnboardingView` ("Open Getting Started"):
     /// marks onboarding complete and opens the pre-loaded progressive "Getting Started" collection.
     public func completeWelcomeAndOpenGettingStarted() {
@@ -167,6 +181,71 @@ extension MobileWorkspaceStore {
         UserDefaults.standard.set(false, forKey: CurioOnboardingState.didSkipWalkthroughDefaultsKey)
         tourCoordinator.finishAndPersistCompletion(presentHandoff: false)
         openGettingStartedGuide()
+    }
+
+    /// Launches the 5-step interactive Guided Tour powered strictly by native Apple `TipKit` `TipView` cards.
+    public func startInteractiveGuidedTour() {
+        prepareWorkspaceForTourSession()
+        ensurePreSavedTutorialGuidesInstalledIfNeeded()
+        UserDefaults.standard.set(false, forKey: CurioOnboardingState.didSkipWalkthroughDefaultsKey)
+        tourCoordinator.finishAndPersistCompletion(presentHandoff: false)
+        openGettingStartedGuide()
+        CurioTipKitCoordinator.startGuidedTour()
+    }
+
+    /// Step 1 Guided Tour helper: flips between Gallery and List layout on `collectionID` live.
+    public func guidedTourTrySwitchLayout(for collectionID: UUID) {
+        let current = inlineMode(for: collectionID)
+        let next: MobileWorkspaceInlineMode = (current == .gallery) ? .list : .gallery
+        setInlineMode(next, for: collectionID)
+    }
+
+    /// Step 2 Guided Tour helper: toggles the starter item's `Tried It` boolean field (or first boolean field) live.
+    public func guidedTourTryCheckOffStarterItem(in collectionID: UUID) {
+        let docs = documents(in: collectionID)
+        let targetDoc = docs.first(where: { $0.id == CurioTutorialGuideSpec.startHereDocID }) ?? docs.first
+        guard let doc = targetDoc else { return }
+        let colFields = fields(for: collectionID)
+        let boolField = colFields.first(where: { $0.id == CurioTutorialGuideSpec.completedFieldID })
+            ?? colFields.first(where: { $0.kind == .checkbox })
+        if let field = boolField {
+            let currentlyChecked = (doc.values[field.id] == .boolean(true))
+            updateDocumentField(doc.id, fieldID: field.id, value: .boolean(!currentlyChecked))
+        }
+    }
+
+    /// Step 3 Guided Tour helper: navigates directly to the linked Welcome Quick Note in the Markdown Note Canvas.
+    public func guidedTourOpenLinkedWelcomeNote() {
+        ensurePreSavedTutorialGuidesInstalledIfNeeded()
+        showingPadWorkspaceHome = false
+        selectedTab = 0
+        if let note = documentsByID[CurioTutorialGuideSpec.welcomeLinkedNoteID] {
+            selectedCollectionID = note.collectionID
+            selectedDocumentID = note.id
+            collectionsNavPath = isCompactHorizontalLayout
+                ? [.collection(note.collectionID), .document(note.id)]
+                : [.document(note.id)]
+            return
+        }
+        if let qnCol = collections.first(where: { $0.containerKind == .quickNotesInbox }),
+           let firstNote = documents(in: qnCol.id).first {
+            selectedCollectionID = qnCol.id
+            selectedDocumentID = firstNote.id
+            collectionsNavPath = isCompactHorizontalLayout
+                ? [.collection(qnCol.id), .document(firstNote.id)]
+                : [.document(firstNote.id)]
+        }
+    }
+
+    /// Step 4 Guided Tour helper: opens Barcode Studio on Create pre-filled with a live `curio://` QR deep link.
+    public func guidedTourOpenBarcodeStudio() {
+        coreStore.ensureTutorialStandaloneSavedBarcodesIfNeeded()
+        openBarcodeStudio(
+            tab: .generate,
+            title: "Welcome Note Deep Link",
+            payload: CurioTutorialGuideSpec.sampleQRDeepLinkPayload,
+            symbology: .qr
+        )
     }
 
     /// Secondary "Skip" action from `CurioWelcomeOnboardingView`:
@@ -748,24 +827,6 @@ extension MobileWorkspaceStore {
     }
 }
 
-// MARK: - Modal Sheet Modifier (No Custom Banners Inside Sheets — Pure Apple HIG)
-
-public extension View {
-    func curioMobileTutorialModalGuide(
-        store: MobileWorkspaceStore,
-        step: OnboardingTourCoordinator.Step,
-        title: String,
-        instruction: String,
-        checklistItems: [CurioTutorialChecklistPillItem] = [],
-        topBarClearance: CGFloat = 62,
-        bottomClearance: CGFloat = 18,
-        primaryActionTitle: String? = nil,
-        onPrimaryAction: (() -> Void)? = nil
-    ) -> some View {
-        self
-    }
-}
-
 // MARK: - Native Inline `TipView` Banner & List Row Inside the Active Collection (`CurioiOS`)
 
 public struct MobileInlineWalkthroughTipBanner: View {
@@ -786,9 +847,23 @@ public struct MobileInlineWalkthroughTipBanner: View {
 
     public var body: some View {
         if !store.isOnboardingTutorialActive && isStandardCollection {
-            CurioNativeCollectionTipGroupView {
-                store.openBarcodeStudio(tab: .scan, title: "", payload: "", symbology: .auto)
-            }
+            CurioNativeCollectionTipGroupView(
+                onOpenBarcodeStudio: {
+                    store.openBarcodeStudio(tab: .scan, title: "", payload: "", symbology: .auto)
+                },
+                onTrySwitchLayout: {
+                    store.guidedTourTrySwitchLayout(for: collectionID)
+                },
+                onTryCheckOffStarterItem: {
+                    store.guidedTourTryCheckOffStarterItem(in: collectionID)
+                },
+                onOpenLinkedWelcomeNote: {
+                    store.guidedTourOpenLinkedWelcomeNote()
+                },
+                onOpenBarcodeStudioForTour: {
+                    store.guidedTourOpenBarcodeStudio()
+                }
+            )
         }
     }
 }
@@ -819,10 +894,23 @@ public struct MobileOptionalInlineTourHeader: View {
                     leading: 16,
                     bottom: verticalPadding,
                     trailing: 16
-                )
-            ) {
-                store.openBarcodeStudio(tab: .scan, title: "", payload: "", symbology: .auto)
-            }
+                ),
+                onOpenBarcodeStudio: {
+                    store.openBarcodeStudio(tab: .scan, title: "", payload: "", symbology: .auto)
+                },
+                onTrySwitchLayout: {
+                    store.guidedTourTrySwitchLayout(for: collectionID)
+                },
+                onTryCheckOffStarterItem: {
+                    store.guidedTourTryCheckOffStarterItem(in: collectionID)
+                },
+                onOpenLinkedWelcomeNote: {
+                    store.guidedTourOpenLinkedWelcomeNote()
+                },
+                onOpenBarcodeStudioForTour: {
+                    store.guidedTourOpenBarcodeStudio()
+                }
+            )
         }
     }
 }
@@ -845,9 +933,23 @@ public struct MobileSampleReadyInlineTipSection: View {
 
     public var body: some View {
         if !store.isOnboardingTutorialActive && isStandardCollection {
-            CurioNativeCollectionTipListRow {
-                store.openBarcodeStudio(tab: .scan, title: "", payload: "", symbology: .auto)
-            }
+            CurioNativeCollectionTipListRow(
+                onOpenBarcodeStudio: {
+                    store.openBarcodeStudio(tab: .scan, title: "", payload: "", symbology: .auto)
+                },
+                onTrySwitchLayout: {
+                    store.guidedTourTrySwitchLayout(for: collectionID)
+                },
+                onTryCheckOffStarterItem: {
+                    store.guidedTourTryCheckOffStarterItem(in: collectionID)
+                },
+                onOpenLinkedWelcomeNote: {
+                    store.guidedTourOpenLinkedWelcomeNote()
+                },
+                onOpenBarcodeStudioForTour: {
+                    store.guidedTourOpenBarcodeStudio()
+                }
+            )
         }
     }
 }
@@ -910,8 +1012,15 @@ private struct CurioMobileOnboardingHostModifier: ViewModifier {
                 )
             ) {
                 CurioWelcomeOnboardingView(
+                    initialConnectivityMode: store.currentWelcomeInitialConnectivityMode(),
+                    onApplyConnectivityMode: { mode in
+                        store.applyWelcomeConnectivityChoice(mode)
+                    },
                     onGetStarted: {
                         store.completeWelcomeAndOpenGettingStarted()
+                    },
+                    onStartGuidedTour: {
+                        store.startInteractiveGuidedTour()
                     },
                     onSkip: {
                         store.skipWelcomeOnboarding()
@@ -945,32 +1054,48 @@ public extension View {
 struct MobileHelpSettingsPage: View {
     @Bindable var store: MobileWorkspaceStore
     var onOpenQuickGuide: (() -> Void)? = nil
+    var onDismissModal: (() -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var expandedFAQIDs: Set<String> = []
     @State private var showQuickGuidePage: Bool = false
 
+    private func dismissSettingsAndPerform(delay: TimeInterval = 0.18, _ action: @escaping @MainActor () -> Void) {
+        if let onDismissModal {
+            onDismissModal()
+        } else {
+            dismiss()
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(delay))
+            action()
+        }
+    }
+
     var body: some View {
         List {
             Section {
+                helpActionRow(title: "Start Interactive Guided Tour", trailingSymbol: "chevron.forward") {
+                    dismissSettingsAndPerform {
+                        store.startInteractiveGuidedTour()
+                    }
+                }
+
                 helpActionRow(title: "Open Getting Started Guide", trailingSymbol: "chevron.forward") {
-                    dismiss()
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
+                    dismissSettingsAndPerform {
                         store.openGettingStartedGuide()
                     }
                 }
 
                 helpActionRow(title: "Show Welcome Screen…", trailingSymbol: "chevron.forward") {
-                    dismiss()
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
+                    dismissSettingsAndPerform(delay: onDismissModal == nil ? 0.14 : 0.36) {
                         store.replayOnboardingFromHelp()
                     }
                 }
 
                 helpActionRow(title: "Restore Getting Started Guides", trailingSymbol: "chevron.forward") {
-                    dismiss()
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
+                    dismissSettingsAndPerform {
                         store.restorePreSavedTutorialGuidesAndPins()
                     }
                 }
@@ -1103,11 +1228,13 @@ public struct MobileDocumentLinkedNotesSection: View {
 
     public var body: some View {
         let linkedNotes = store.coreStore.notesMentioningDocument(document.id)
+        let unlockedNotebooks = store.userNotebooks.filter { store.coreStore.isCollectionUnlocked($0) }
+        let isSplit = (horizontalSizeClass == .regular)
 
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Label(
-                    linkedNotes.isEmpty ? "Notes" : "Mentioned in Notes (\(linkedNotes.count))",
+                    linkedNotes.isEmpty ? "Linked Notes" : "Linked Notes (\(linkedNotes.count))",
                     systemImage: "note.text"
                 )
                 .font(.footnote.weight(.semibold))
@@ -1115,28 +1242,51 @@ public struct MobileDocumentLinkedNotesSection: View {
 
                 Spacer()
 
-                Button {
-                    store.createAndOpenLinkedNote(for: document, isSplitView: horizontalSizeClass == .regular)
-                } label: {
-                    Label("New Linked Note", systemImage: "plus")
-                        .font(.caption.weight(.semibold))
+                if unlockedNotebooks.isEmpty {
+                    Button {
+                        store.createAndOpenLinkedNote(for: document, isSplitView: isSplit, embedPreviewCard: true)
+                    } label: {
+                        Label("New Linked Note", systemImage: "plus")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .controlSize(.small)
+                } else {
+                    Menu {
+                        Button {
+                            store.createAndOpenLinkedNote(for: document, isSplitView: isSplit, in: nil, embedPreviewCard: true)
+                        } label: {
+                            Label("New Page in Quick Notes", systemImage: "bolt.horizontal")
+                        }
+
+                        Divider()
+
+                        Section("Notebooks") {
+                            ForEach(unlockedNotebooks) { nb in
+                                Button {
+                                    store.createAndOpenLinkedNote(for: document, isSplitView: isSplit, in: nb.id, embedPreviewCard: true)
+                                } label: {
+                                    Label(nb.name, systemImage: nb.iconName)
+                                }
+                            }
+                        }
+                    } label: {
+                        Label("New Linked Note", systemImage: "plus")
+                            .font(.caption.weight(.semibold))
+                    } primaryAction: {
+                        store.createAndOpenLinkedNote(for: document, isSplitView: isSplit, embedPreviewCard: true)
+                    }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .controlSize(.small)
                 }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .controlSize(.small)
-                .curioTutorialTarget(
-                    store.isTutorialStepActive(.addLinkedNote),
-                    step: .addLinkedNote,
-                    id: "mobileNewLinkedNoteButton",
-                    shape: .capsule,
-                    priority: 45,
-                    insetPadding: 3
-                )
             }
 
             ForEach(linkedNotes) { note in
                 let payload = store.coreStore.readNotePayload(for: note)
                 let snippet = CurioNoteMarkdownEngine.cleanPreviewSnippet(from: payload.bodyMarkdown, maxLength: 80)
+                let containerName = store.collections.first(where: { $0.id == note.collectionID })?.name
                 Button {
                     store.selectedCollectionID = note.collectionID
                     store.selectedDocumentID = note.id
@@ -1147,7 +1297,20 @@ public struct MobileDocumentLinkedNotesSection: View {
                     HStack(spacing: 10) {
                         Image(systemName: "note.text").foregroundStyle(Color(hex: "#FF9500"))
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(payload.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
+                            HStack(spacing: 6) {
+                                Text(payload.title)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(1)
+                                if let containerName {
+                                    Text(containerName)
+                                        .font(.caption2.weight(.medium))
+                                        .foregroundStyle(.secondary)
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(Color.primary.opacity(0.06), in: Capsule())
+                                }
+                            }
                             if !snippet.isEmpty {
                                 Text(snippet).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                             }

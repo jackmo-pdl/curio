@@ -106,7 +106,7 @@ public struct PicklistOption: Codable, Hashable, Sendable, Identifiable {
     public init(
         id: UUID = UUID(),
         name: String,
-        colorHex: String = "#007AFF",
+        colorHex: String = "#0088FF",
         sortOrder: Int = 0
     ) {
         self.id = id
@@ -230,7 +230,7 @@ public enum VisibilityConditionOperator: String, Codable, CaseIterable, Sendable
             return [.equals, .notEquals, .greaterThan, .greaterOrEqual, .lessThan, .lessOrEqual, .isEmpty, .isNotEmpty]
         case .text, .multilineText, .codeBlock, .barcode, .url, .email, .phone, .address, .color:
             return [.equals, .notEquals, .contains, .notContains, .startsWith, .isEmpty, .isNotEmpty]
-        case .group, .documentReference, .documents, .inverseRelationship, .image, .secret:
+        case .group, .documentReference, .documents, .inverseRelationship, .image, .attachment, .secret:
             return [.isNotEmpty, .isEmpty, .contains]
         case .formula, .summary:
             return [.equals, .notEquals, .contains, .greaterThan, .greaterOrEqual, .lessThan, .lessOrEqual, .isEmpty, .isNotEmpty]
@@ -297,6 +297,54 @@ public struct ConditionalVisibilityRule: Codable, Hashable, Sendable {
 }
 
 /// Type-specific & presentation configuration attached to a `FieldDefinition`.
+/// Lead-time offset for opt-in local `UNUserNotificationCenter` & Apple Reminders alerts on `.date` fields.
+public enum DateAlertLeadOffset: String, Codable, CaseIterable, Sendable, Identifiable {
+    case sameDay
+    case oneDayBefore
+    case threeDaysBefore
+    case oneWeekBefore
+    case thirtyDaysBefore
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .sameDay: return "On Day (9:00 AM)"
+        case .oneDayBefore: return "1 Day Before"
+        case .threeDaysBefore: return "3 Days Before"
+        case .oneWeekBefore: return "1 Week Before"
+        case .thirtyDaysBefore: return "30 Days Before"
+        }
+    }
+
+    public var dayOffset: Int {
+        switch self {
+        case .sameDay: return 0
+        case .oneDayBefore: return -1
+        case .threeDaysBefore: return -3
+        case .oneWeekBefore: return -7
+        case .thirtyDaysBefore: return -30
+        }
+    }
+}
+
+/// Optional recurrence rule for annual/monthly date fields (warranties, subscriptions, renewals, birthdays).
+public enum DateAlertRepeatRule: String, Codable, CaseIterable, Sendable, Identifiable {
+    case none
+    case monthly
+    case yearly
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .none: return "Never"
+        case .monthly: return "Monthly"
+        case .yearly: return "Yearly"
+        }
+    }
+}
+
 public struct FieldConfiguration: Codable, Hashable, Sendable {
     /// Currency ISO code (e.g. "USD", "EUR") for `.currency` and numeric formulas.
     public var currencyCode: String?
@@ -365,6 +413,12 @@ public struct FieldConfiguration: Codable, Hashable, Sendable {
     public var barcodeSymbology: BarcodeSymbologyKind
     /// Visual card height preset for `.barcode` fields inside Document Detail (`.standard` by default).
     public var barcodeDisplaySize: BarcodeDisplaySize
+    /// Enables opt-in on-device local notifications (`UNUserNotificationCenter`) for `.date` fields (`false` by default).
+    public var dateAlertEnabled: Bool
+    /// How far in advance to fire local `.date` alerts (`.sameDay` at 9:00 AM by default).
+    public var dateAlertLeadOffset: DateAlertLeadOffset
+    /// Optional monthly or yearly recurrence for `.date` alerts (`.none` by default).
+    public var dateAlertRepeatRule: DateAlertRepeatRule
 
     public init(
         currencyCode: String? = nil,
@@ -397,7 +451,10 @@ public struct FieldConfiguration: Codable, Hashable, Sendable {
         documentMapDisplay: AddressMapDisplaySize = .small,
         collectionMapDisplay: AddressMapDisplaySize = .none,
         barcodeSymbology: BarcodeSymbologyKind = .auto,
-        barcodeDisplaySize: BarcodeDisplaySize = .standard
+        barcodeDisplaySize: BarcodeDisplaySize = .standard,
+        dateAlertEnabled: Bool = false,
+        dateAlertLeadOffset: DateAlertLeadOffset = .sameDay,
+        dateAlertRepeatRule: DateAlertRepeatRule = .none
     ) {
         self.currencyCode = currencyCode
         self.inlineOptions = inlineOptions
@@ -430,6 +487,9 @@ public struct FieldConfiguration: Codable, Hashable, Sendable {
         self.collectionMapDisplay = collectionMapDisplay
         self.barcodeSymbology = barcodeSymbology
         self.barcodeDisplaySize = barcodeDisplaySize
+        self.dateAlertEnabled = dateAlertEnabled
+        self.dateAlertLeadOffset = dateAlertLeadOffset
+        self.dateAlertRepeatRule = dateAlertRepeatRule
     }
 
     enum CodingKeys: String, CodingKey {
@@ -443,6 +503,7 @@ public struct FieldConfiguration: Codable, Hashable, Sendable {
         case codeLanguage, showCodeLineNumbers
         case documentMapDisplay, collectionMapDisplay
         case barcodeSymbology, barcodeDisplaySize
+        case dateAlertEnabled, dateAlertLeadOffset, dateAlertRepeatRule
     }
 
     public init(from decoder: Decoder) throws {
@@ -479,6 +540,9 @@ public struct FieldConfiguration: Codable, Hashable, Sendable {
         self.collectionMapDisplay = try c.decodeIfPresent(AddressMapDisplaySize.self, forKey: .collectionMapDisplay) ?? .none
         self.barcodeSymbology = try c.decodeIfPresent(BarcodeSymbologyKind.self, forKey: .barcodeSymbology) ?? .auto
         self.barcodeDisplaySize = try c.decodeIfPresent(BarcodeDisplaySize.self, forKey: .barcodeDisplaySize) ?? .standard
+        self.dateAlertEnabled = try c.decodeIfPresent(Bool.self, forKey: .dateAlertEnabled) ?? false
+        self.dateAlertLeadOffset = try c.decodeIfPresent(DateAlertLeadOffset.self, forKey: .dateAlertLeadOffset) ?? .sameDay
+        self.dateAlertRepeatRule = try c.decodeIfPresent(DateAlertRepeatRule.self, forKey: .dateAlertRepeatRule) ?? .none
     }
 }
 
@@ -794,19 +858,132 @@ public enum CurioCollectionIcons {
     ]
 
     public static let swatches: [(name: String, hex: String)] = [
-        ("Blue", "#007AFF"),
-        ("Red", "#FF3B30"),
-        ("Orange", "#FF9500"),
-        ("Amber", "#FF6B35"),
+        ("Red", "#FF383C"),
+        ("Orange", "#FF8D28"),
         ("Yellow", "#FFCC00"),
         ("Green", "#34C759"),
-        ("Teal", "#00C7BE"),
-        ("Indigo", "#5856D6"),
-        ("Purple", "#AF52DE"),
-        ("Coral", "#FF6B8B"),
+        ("Mint", "#00C8B3"),
+        ("Teal", "#00C3D0"),
+        ("Cyan", "#00C0E8"),
+        ("Blue", "#0088FF"),
+        ("Indigo", "#6155F5"),
+        ("Purple", "#CB30E0"),
         ("Pink", "#FF2D55"),
-        ("Slate", "#64748B")
+        ("Brown", "#AC7F5E")
     ]
+}
+
+/// Apple HIG 12 System Color specification with exact Light and Dark sRGB tuples.
+public struct CurioSystemColorSpec: Sendable, Equatable {
+    public let name: String
+    public let lightR: UInt8
+    public let lightG: UInt8
+    public let lightB: UInt8
+    public let darkR: UInt8
+    public let darkG: UInt8
+    public let darkB: UInt8
+    public let lightHex: String
+    public let darkHex: String
+
+    public init(
+        name: String,
+        light: (UInt8, UInt8, UInt8),
+        dark: (UInt8, UInt8, UInt8),
+        lightHex: String,
+        darkHex: String
+    ) {
+        self.name = name
+        self.lightR = light.0
+        self.lightG = light.1
+        self.lightB = light.2
+        self.darkR = dark.0
+        self.darkG = dark.1
+        self.darkB = dark.2
+        self.lightHex = lightHex
+        self.darkHex = darkHex
+    }
+}
+
+extension CurioCollectionIcons {
+    public static let systemColors: [CurioSystemColorSpec] = [
+        CurioSystemColorSpec(name: "Red", light: (255, 56, 60), dark: (255, 66, 69), lightHex: "#FF383C", darkHex: "#FF4245"),
+        CurioSystemColorSpec(name: "Orange", light: (255, 141, 40), dark: (255, 146, 48), lightHex: "#FF8D28", darkHex: "#FF9230"),
+        CurioSystemColorSpec(name: "Yellow", light: (255, 204, 0), dark: (255, 214, 0), lightHex: "#FFCC00", darkHex: "#FFD600"),
+        CurioSystemColorSpec(name: "Green", light: (52, 199, 89), dark: (48, 209, 88), lightHex: "#34C759", darkHex: "#30D158"),
+        CurioSystemColorSpec(name: "Mint", light: (0, 200, 179), dark: (0, 218, 195), lightHex: "#00C8B3", darkHex: "#00DAC3"),
+        CurioSystemColorSpec(name: "Teal", light: (0, 195, 208), dark: (0, 210, 224), lightHex: "#00C3D0", darkHex: "#00D2E0"),
+        CurioSystemColorSpec(name: "Cyan", light: (0, 192, 232), dark: (60, 211, 254), lightHex: "#00C0E8", darkHex: "#3CD3FE"),
+        CurioSystemColorSpec(name: "Blue", light: (0, 136, 255), dark: (0, 145, 255), lightHex: "#0088FF", darkHex: "#0091FF"),
+        CurioSystemColorSpec(name: "Indigo", light: (97, 85, 245), dark: (109, 124, 255), lightHex: "#6155F5", darkHex: "#6D7CFF"),
+        CurioSystemColorSpec(name: "Purple", light: (203, 48, 224), dark: (219, 52, 242), lightHex: "#CB30E0", darkHex: "#DB34F2"),
+        CurioSystemColorSpec(name: "Pink", light: (255, 45, 85), dark: (255, 55, 95), lightHex: "#FF2D55", darkHex: "#FF375F"),
+        CurioSystemColorSpec(name: "Brown", light: (172, 127, 94), dark: (183, 138, 102), lightHex: "#AC7F5E", darkHex: "#B78A66")
+    ]
+
+    public static func resolvedSystemColor(forHex rawHex: String) -> CurioSystemColorSpec? {
+        let trimmed = rawHex.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let fullHex = trimmed.hasPrefix("#") ? trimmed : "#\(trimmed)"
+        if let exact = systemColors.first(where: { $0.lightHex == fullHex || $0.darkHex == fullHex }) {
+            return exact
+        }
+        switch fullHex {
+        case "#FF3B30", "#FF453A":
+            return systemColors[0] // Red
+        case "#FF9500", "#FF9F0A", "#FF6B35":
+            return systemColors[1] // Orange
+        case "#FFD60A":
+            return systemColors[2] // Yellow
+        case "#00C7BE", "#63E6E2", "#0D9488":
+            return systemColors[4] // Mint
+        case "#30B0C7", "#40C8E0":
+            return systemColors[5] // Teal
+        case "#32ADE6", "#64D2FF":
+            return systemColors[6] // Cyan
+        case "#007AFF", "#0A84FF":
+            return systemColors[7] // Blue
+        case "#5856D6", "#5E5CE6":
+            return systemColors[8] // Indigo
+        case "#AF52DE", "#BF5AF2":
+            return systemColors[9] // Purple
+        case "#FF6B8B":
+            return systemColors[10] // Pink
+        case "#A2845E", "#AC8E68", "#64748B":
+            return systemColors[11] // Brown
+        default:
+            return nil
+        }
+    }
+}
+
+/// Canonical Apple HIG semantic accent palette shared across macOS, iOS, and iPadOS
+/// for built-in sidebar containers, tools, and System Settings categories.
+public enum CurioSemanticAccentHex {
+    // MARK: - Sidebar & Home System Containers
+    public static let home = "#0088FF"
+    public static let pinned = "#FF8D28"
+    public static let quickNotes = "#FFCC00"
+    public static let webClips = "#00C0E8"
+    public static let barcodeStudio = "#6155F5"
+    public static let createBarcode = "#00C8B3"
+    public static let maps = "#34C759"
+    public static let gallery = "#FF2D55"
+    public static let recent = "#00C3D0"
+    public static let rediscover = "#CB30E0"
+    public static let offlineMuted = "#8E8E93"
+
+    // MARK: - Unified System Settings Categories (macOS, iOS & iPadOS)
+    public static let settingsClassicBlue = "#0088FF"
+    public static let spreadsheets = "#34C759"
+    public static let automation = "#6155F5"
+    public static let catalog = "#0088FF"
+    public static let lists = "#00C8B3"
+    public static let privacyAndSecurity = "#0088FF"
+    public static let storage = "#AC7F5E"
+    public static let curioPro = "#6155F5"
+    public static let helpNeutral = "#AC7F5E"
+}
+
+extension CurioCollectionIcons {
 
     /// Normalizes legacy `.fill` collection symbol names (e.g. `"folder.fill"` -> `"folder"`, `"book.fill"` -> `"book.closed"`)
     /// to their canonical base outline symbol so macOS sidebars and iOS badges render uniformly across synced devices.
@@ -1168,7 +1345,7 @@ public struct CollectionSchema: Codable, Hashable, Sendable, Identifiable {
         subtitle: String = "",
         iconName: String = "folder",
         showsIcon: Bool = true,
-        accentHex: String = "#007AFF",
+        accentHex: String = "#0088FF",
         isLocked: Bool = false,
         localOnly: Bool = false,
         defaultLayout: ViewLayoutMode = .table,
@@ -1248,7 +1425,7 @@ public struct CollectionSchema: Codable, Hashable, Sendable, Identifiable {
         self.subtitle = try c.decodeIfPresent(String.self, forKey: .subtitle) ?? ""
         self.iconName = try c.decodeIfPresent(String.self, forKey: .iconName) ?? "folder"
         self.showsIcon = try c.decodeIfPresent(Bool.self, forKey: .showsIcon) ?? true
-        self.accentHex = try c.decodeIfPresent(String.self, forKey: .accentHex) ?? "#007AFF"
+        self.accentHex = try c.decodeIfPresent(String.self, forKey: .accentHex) ?? "#0088FF"
         self.isLocked = try c.decodeIfPresent(Bool.self, forKey: .isLocked) ?? false
         self.localOnly = try c.decodeIfPresent(Bool.self, forKey: .localOnly) ?? false
         self.defaultLayout = try c.decodeIfPresent(ViewLayoutMode.self, forKey: .defaultLayout) ?? .table
@@ -1697,31 +1874,6 @@ public enum GalleryCardStyle: String, Codable, CaseIterable, Sendable, Identifia
     }
 }
 
-/// On-demand analytical and data-explorer views (`Table`, `Board`, `Charts`), distinct from primary browsing.
-public enum CollectionExploreMode: String, Codable, CaseIterable, Sendable, Identifiable {
-    case table
-    case kanban
-    case charts
-
-    public var id: String { rawValue }
-
-    public var displayName: String {
-        switch self {
-        case .table: return "Table"
-        case .kanban: return "Board"
-        case .charts: return "Charts"
-        }
-    }
-
-    public var symbolName: String {
-        switch self {
-        case .table: return "tablecells"
-        case .kanban: return "rectangle.split.3x1"
-        case .charts: return "chart.bar.xaxis"
-        }
-    }
-}
-
 /// Layout mode for the Pinned view.
 public enum PinnedLayoutMode: String, Codable, CaseIterable, Sendable, Identifiable {
     case masonry
@@ -1744,11 +1896,12 @@ public enum PinnedLayoutMode: String, Codable, CaseIterable, Sendable, Identifia
     }
 }
 
-/// Explorer layout mode (`Table`, `Gallery`, `Board`, `Charts`).
+/// Explorer layout mode (`Table`, `Gallery`, `Board`, `Calendar`, `Charts`).
 public enum ViewLayoutMode: String, Codable, CaseIterable, Sendable, Identifiable {
     case table
     case grid
     case kanban
+    case calendar
     case charts
 
     public var id: String { rawValue }
@@ -1758,6 +1911,7 @@ public enum ViewLayoutMode: String, Codable, CaseIterable, Sendable, Identifiabl
         case .table: return "Table"
         case .grid: return "Gallery"
         case .kanban: return "Board"
+        case .calendar: return "Calendar"
         case .charts: return "Charts"
         }
     }
@@ -1767,6 +1921,7 @@ public enum ViewLayoutMode: String, Codable, CaseIterable, Sendable, Identifiabl
         case .table: return "tablecells"
         case .grid: return "square.grid.2x2"
         case .kanban: return "rectangle.split.3x1"
+        case .calendar: return "calendar"
         case .charts: return "chart.bar.xaxis"
         }
     }
@@ -1894,10 +2049,12 @@ public enum NoteCoverDisplaySize: String, Codable, Hashable, Sendable, CaseItera
 public struct DocumentRecord: Codable, Hashable, Sendable, Identifiable {
     /// Deterministic AAD UUID used when sealing `coverBanner` inside locked collections.
     public static let coverBannerEncryptionContextID = UUID(uuidString: "00000000-0000-4000-8000-00000000C07E")!
-    /// Deterministic AAD UUID used when sealing presentation metadata (`coverBanner` + card layout columns) inside locked collections (`SEC-20`).
+    /// Deterministic AAD UUID used when sealing presentation metadata (`coverBanner` + card layout columns + `pageBodyMarkdown`) inside locked collections (`SEC-20`).
     public static let presentationEncryptionContextID = UUID(uuidString: "00000000-0000-4000-8000-00000000C07F")!
+    /// Synthetic per-field HLC tracking UUID for the unified Rich Markdown & Checklist Page Body (`Item 3A`).
+    public static let pageBodyFieldID = UUID(uuidString: "00000000-0000-4000-8000-00000000B0D1")!
 
-    public static let maxPinnedDocuments: Int = 6
+    public static let maxPinnedDocuments: Int = Int.max
 
     public var id: UUID
     public var shortID: String
@@ -1910,6 +2067,8 @@ public struct DocumentRecord: Codable, Hashable, Sendable, Identifiable {
     public var cardStyle: GalleryCardStyle?
     public var cardPreviewMode: CollectionCardPreviewMode?
     public var cardPreviewFieldID: UUID?
+    /// Optional Notion/Craft-style rich Markdown & interactive Checklist body attached to any collection item (`Item 3A`).
+    public var pageBodyMarkdown: String?
     public var values: [UUID: FieldValue]
 
     public init(
@@ -1924,6 +2083,7 @@ public struct DocumentRecord: Codable, Hashable, Sendable, Identifiable {
         cardStyle: GalleryCardStyle? = nil,
         cardPreviewMode: CollectionCardPreviewMode? = nil,
         cardPreviewFieldID: UUID? = nil,
+        pageBodyMarkdown: String? = nil,
         values: [UUID: FieldValue] = [:]
     ) {
         self.id = id
@@ -1937,12 +2097,32 @@ public struct DocumentRecord: Codable, Hashable, Sendable, Identifiable {
         self.cardStyle = cardStyle
         self.cardPreviewMode = cardPreviewMode
         self.cardPreviewFieldID = cardPreviewFieldID
+        self.pageBodyMarkdown = Self.cleanPageBody(pageBodyMarkdown)
         self.values = values
+    }
+
+    public static func cleanPageBody(_ raw: String?) -> String? {
+        guard let raw else { return nil }
+        return raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : raw
+    }
+
+    /// Returns `pageBodyMarkdown` only when it contains non-whitespace content, or `nil` when empty.
+    public var normalizedPageBodyMarkdown: String? {
+        Self.cleanPageBody(pageBodyMarkdown)
+    }
+
+    public var hasPageBody: Bool {
+        normalizedPageBodyMarkdown != nil
+    }
+
+    public var pageBodyString: String {
+        get { pageBodyMarkdown ?? "" }
+        set { pageBodyMarkdown = Self.cleanPageBody(newValue) }
     }
 
     enum CodingKeys: String, CodingKey {
         case id, shortID, collectionID, isFavorite, createdAt, updatedAt, coverBanner, coverDisplaySize
-        case cardStyle, cardPreviewMode, cardPreviewFieldID, values
+        case cardStyle, cardPreviewMode, cardPreviewFieldID, pageBodyMarkdown, values
     }
 
     public init(from decoder: Decoder) throws {
@@ -1959,6 +2139,7 @@ public struct DocumentRecord: Codable, Hashable, Sendable, Identifiable {
         self.cardStyle = try c.decodeIfPresent(GalleryCardStyle.self, forKey: .cardStyle)
         self.cardPreviewMode = try c.decodeIfPresent(CollectionCardPreviewMode.self, forKey: .cardPreviewMode)
         self.cardPreviewFieldID = try c.decodeIfPresent(UUID.self, forKey: .cardPreviewFieldID)
+        self.pageBodyMarkdown = Self.cleanPageBody(try c.decodeIfPresent(String.self, forKey: .pageBodyMarkdown))
         self.values = try c.decodeIfPresent([UUID: FieldValue].self, forKey: .values) ?? [:]
     }
 

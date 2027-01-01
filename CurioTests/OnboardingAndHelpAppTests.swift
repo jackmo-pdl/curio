@@ -138,35 +138,6 @@ struct OnboardingAndHelpAppTests {
         #expect(store.settingsInitialSubpage == "help")
     }
 
-    @Test("Dynamic spotlight anchor placement keeps callout cards clear of live target buttons across Mac, iPad, and iPhone")
-    func dynamicSpotlightPlacementAcrossFormFactors() {
-        let target = CGRect(x: 320, y: 120, width: 180, height: 36)
-        let macPlacement = CurioOnboardingResolvedPlacement.resolve(
-            containerSize: CGSize(width: 1280, height: 820),
-            cardSize: CGSize(width: 374, height: 248),
-            targetRect: target,
-            destination: .exploreViewsAndTable,
-            formFactor: .macDesktop,
-            topSafeMargin: 62,
-            bottomSafeMargin: 20,
-            leadingSidebarWidth: 240
-        )
-        #expect(macPlacement.pointerEdge == .leading)
-        #expect(macPlacement.cardOrigin.x >= target.maxX)
-
-        let phonePlacement = CurioOnboardingResolvedPlacement.resolve(
-            containerSize: CGSize(width: 393, height: 852),
-            cardSize: CGSize(width: 365, height: 248),
-            targetRect: CGRect(x: 24, y: 110, width: 345, height: 44),
-            destination: .createCollection,
-            formFactor: .phoneCompact,
-            topSafeMargin: 54,
-            bottomSafeMargin: 64
-        )
-        #expect(phonePlacement.pointerEdge == .top)
-        #expect(phonePlacement.cardOrigin.y >= 154)
-    }
-
     @Test("WorkspaceStore personalizes onboarding by chosen interest, opens a filled database immediately, gates TipKit, and sweeps demo artifacts on request")
     func workspaceStorePersonalizedInterestWalkthroughAndTipKit() throws {
         let rootURL = FileManager.default.temporaryDirectory
@@ -344,6 +315,63 @@ struct OnboardingAndHelpAppTests {
         #expect(store.documents(in: guidesCol.id).count == 5)
         store.resetContextualTipsFromSettings()
         #expect(!CurioBarcodeQuickScanTip.hasInteractedWithCollection)
+        #expect(CurioCollectionLayoutsTip.isPostOnboardingReady)
+
+        // 7. Distinct semantic Home & built-in container icon palette + 5-step Native TipKit Guided Tour
+        let canonicalPalette = Set(CurioCollectionIcons.swatches.map { $0.hex.uppercased() })
+        let distinctHomeAndSystemAccents = [
+            CurioSemanticAccentHex.home,
+            CurioSemanticAccentHex.pinned,
+            CurioSemanticAccentHex.quickNotes,
+            CurioSemanticAccentHex.webClips,
+            CurioSemanticAccentHex.barcodeStudio,
+            CurioSemanticAccentHex.createBarcode,
+            CurioSemanticAccentHex.maps,
+            CurioSemanticAccentHex.gallery,
+            CurioSemanticAccentHex.recent,
+            CurioSemanticAccentHex.rediscover
+        ].map { $0.uppercased() }
+        #expect(Set(distinctHomeAndSystemAccents).count == distinctHomeAndSystemAccents.count)
+        for hex in distinctHomeAndSystemAccents {
+            #expect(canonicalPalette.contains(hex))
+        }
+
+        store.startInteractiveGuidedTour()
+        #expect(!store.isOnboardingWelcomePresented)
+        #expect(store.selectedCollectionID == guidesCol.id)
+        #expect(CurioTipKitCoordinator.activeGuidedTourStep == .switchLayouts)
+        #expect(CurioGuidedTourLayoutsTip.isActiveStep)
+        #expect(!CurioCollectionLayoutsTip.isPostOnboardingReady)
+
+        // Step 1 -> Step 2 (layout flip + organic or action progression)
+        store.guidedTourTrySwitchLayout(for: guidesCol.id)
+        CurioTipKitCoordinator.advanceGuidedTour(from: .switchLayouts)
+        #expect(CurioTipKitCoordinator.activeGuidedTourStep == .checkOffAndSummary)
+        #expect(CurioGuidedTourCheckOffTip.isActiveStep)
+
+        // Step 2 -> Step 3 (toggling starter checkbox auto-advances via updateDocumentValue -> markAddItemUsed)
+        store.guidedTourTryCheckOffStarterItem(in: guidesCol.id)
+        #expect(store.documentsByID[CurioTutorialGuideSpec.startHereDocID]?.values[triedField.id] == .boolean(true))
+        #expect(CurioTipKitCoordinator.activeGuidedTourStep == .linkedNotes)
+        #expect(CurioGuidedTourLinkedNotesTip.isActiveStep)
+
+        // Step 3 -> Step 4 (opening linked Welcome Quick Note in Note Canvas)
+        CurioTipKitCoordinator.advanceGuidedTour(from: .linkedNotes)
+        store.guidedTourOpenLinkedWelcomeNote()
+        #expect(store.selectedDocumentIDs.contains(CurioTutorialGuideSpec.welcomeLinkedNoteID))
+        #expect(CurioTipKitCoordinator.activeGuidedTourStep == .noteCanvas)
+        #expect(CurioGuidedTourNoteCanvasTip.isActiveStep)
+
+        // Step 4 -> Step 5 (opening Barcode Studio pre-filled with live QR deep link)
+        store.guidedTourOpenBarcodeStudio()
+        #expect(store.barcodeStudioRequest?.initialTab == .generate)
+        #expect(store.barcodeStudioRequest?.initialPayload == CurioTutorialGuideSpec.sampleQRDeepLinkPayload)
+        #expect(CurioTipKitCoordinator.activeGuidedTourStep == .barcodeStudio)
+        #expect(CurioGuidedTourBarcodeStudioTip.isActiveStep)
+
+        // Step 5 -> Finish Guided Tour cleanly
+        CurioTipKitCoordinator.endGuidedTour(completed: true)
+        #expect(!CurioTipKitCoordinator.isGuidedTourActive)
         #expect(CurioCollectionLayoutsTip.isPostOnboardingReady)
     }
 }

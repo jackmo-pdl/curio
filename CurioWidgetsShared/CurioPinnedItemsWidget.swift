@@ -221,7 +221,7 @@ struct CurioPinnedItemsWidgetView: View {
         _ item: CurioWidgetItemPreview,
         kind: CurioResolvedBinderPresentation.ContentKind
     ) -> some View {
-        let accent = CurioWidgetColor.color(hex: item.collectionAccentHex)
+        let accent = CurioWidgetColor.accessibleAccent(hex: item.collectionAccentHex, colorScheme: colorScheme)
 
         Link(destination: item.deepLinkURL(scheme: entry.snapshot.urlScheme)) {
             HStack(spacing: 10) {
@@ -259,12 +259,13 @@ struct CurioPinnedItemsWidgetView: View {
                         .frame(width: 26, height: 26)
                         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                 } else {
-                    Image(systemName: item.collectionIconName)
+                    Image(systemName: CurioWidgetColor.outlineIcon(item.collectionIconName))
+                        .symbolVariant(.none)
                         .font(.caption2.weight(.semibold))
-                        .foregroundStyle(renderingMode == .fullColor ? .white : .primary)
+                        .foregroundStyle(renderingMode == .fullColor ? accent : .primary)
                         .frame(width: 24, height: 24)
                         .background(
-                            (renderingMode == .fullColor ? accent : Color.primary.opacity(0.14)),
+                            (renderingMode == .fullColor ? accent.opacity(0.15) : Color.primary.opacity(0.12)),
                             in: RoundedRectangle(cornerRadius: 6, style: .continuous)
                         )
                         .widgetAccentable()

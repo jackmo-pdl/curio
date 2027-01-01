@@ -1139,11 +1139,13 @@ struct NotesAndBarcodeEngineTests {
         let store = try CurioVaultSessionStore(storageRootURL: tempDir, secretStore: InMemorySecretStore())
         defer { store.close() }
 
-        // 2. Quick Notes and new Notebooks default to Apple Blue (#007AFF)
+        // 2. Quick Notes and Web Clips use distinct semantic accents while new Notebooks default to Apple Blue (#0088FF)
         let qn = try store.ensureQuickNotesInitialized(seedStarterNoteIfFirstTime: false, scheduleSync: false)
-        #expect(qn.accentHex == "#007AFF")
+        #expect(qn.accentHex == CurioSemanticAccentHex.quickNotes)
+        let wc = try store.ensureWebClipsCollection(scheduleSync: false)
+        #expect(wc.accentHex == CurioSemanticAccentHex.webClips)
         let nb = try store.createNotebook(name: "Field Notes", scheduleSync: false)
-        #expect(nb.accentHex == "#007AFF")
+        #expect(nb.accentHex == "#0088FF")
 
         // 3. Legacy synthetic .png showcase media upgrades automatically to real .jpg photograph
         let col = try store.createBlankCollection(name: "Places", isLocked: false, scheduleSync: false)
@@ -1245,5 +1247,681 @@ struct NotesAndBarcodeEngineTests {
         let secondPayload = store.readNotePayload(for: updatedSecond)
         #expect(secondPayload.bodyMarkdown.contains(doc.shortID))
         #expect(secondPayload.linkedDocumentIDs.contains(doc.id))
+    }
+
+    @Test("All built-in templates, onboarding interests, and semantic system accents align to canonical Curio swatches")
+    func canonicalPaletteAndSemanticAccentsStayAlignedAcrossTemplatesOnboardingAndContainers() {
+        let canonicalHexes = Set(CurioCollectionIcons.swatches.map { $0.hex.uppercased() })
+        #expect(canonicalHexes.count == 12)
+
+        for template in BuiltInTemplates.all {
+            #expect(
+                canonicalHexes.contains(template.accentHex.uppercased()),
+                "Built-in template '\(template.name)' used off-palette hex \(template.accentHex)"
+            )
+        }
+
+        for interest in CurioOnboardingInterest.allCases {
+            #expect(
+                canonicalHexes.contains(interest.accentHex.uppercased()),
+                "Onboarding interest '\(interest.pickerTitle)' used off-palette hex \(interest.accentHex)"
+            )
+        }
+
+        let semanticAccents = [
+            CurioSemanticAccentHex.pinned,
+            CurioSemanticAccentHex.webClips,
+            CurioSemanticAccentHex.quickNotes,
+            CurioSemanticAccentHex.barcodeStudio,
+            CurioSemanticAccentHex.spreadsheets,
+            CurioSemanticAccentHex.automation,
+            CurioSemanticAccentHex.catalog,
+            CurioSemanticAccentHex.lists,
+            CurioSemanticAccentHex.privacyAndSecurity,
+            CurioSemanticAccentHex.storage,
+            CurioSemanticAccentHex.curioPro,
+            CurioSemanticAccentHex.helpNeutral
+        ]
+        for hex in semanticAccents {
+            #expect(canonicalHexes.contains(hex.uppercased()), "Semantic accent \(hex) must belong to canonical swatches")
+        }
+    }
+
+    @Test("Step 4A Live Document Preview Cards resolve live fields, scrub secrets, enforce SEC-02/SEC-06, and index backlinks")
+    @MainActor
+    func noteLiveDocumentPreviewCardsEnforceSecurityBacklinksAndLiveFields() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-note-doc-preview-cards-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let store = try CurioVaultSessionStore(storageRootURL: dir, secretStore: InMemorySecretStore())
+        defer { store.close() }
+
+        let recoveryKey = try #require(try store.vaultKeyManager.ensureProvisionedAndReadRecoveryKey())
+        let quickNotes = try store.ensureQuickNotesInitialized(seedStarterNoteIfFirstTime: false, scheduleSync: false)
+        let lockedNotebook = try store.createNotebook(name: "Encrypted Journal", isLocked: true, scheduleSync: false)
+
+        // 1. Unlocked collection with card/table fields + a secret field that MUST NEVER appear in preview cards
+        let gearCol = try store.createBlankCollection(name: "Camera Gear", iconName: "camera", accentHex: "#007AFF", isLocked: false, scheduleSync: false)
+        let rawGearTitleF = store.fields(for: gearCol.id).first(where: \.isPrimaryTitle)
+        let titleF = try #require(rawGearTitleF)
+        let mountF = FieldDefinition(collectionID: gearCol.id, name: "Mount", kind: .text, sortOrder: 1, showInTable: true, showInCard: true)
+        let priceF = FieldDefinition(collectionID: gearCol.id, name: "Value", kind: .currency, sortOrder: 2, showInTable: true, showInCard: true)
+        let statusF = FieldDefinition(
+            collectionID: gearCol.id,
+            name: "Status",
+            kind: .select,
+            sortOrder: 3,
+            showInTable: false,
+            showInCard: false,
+            configuration: FieldConfiguration(inlineOptions: [PicklistOption(name: "In Kit", colorHex: "#34C759")])
+        )
+        let extraF = FieldDefinition(collectionID: gearCol.id, name: "Serial", kind: .text, sortOrder: 4, showInTable: false, showInCard: false)
+        let secretPinF = FieldDefinition(collectionID: gearCol.id, name: "Locker PIN", kind: .secret, sortOrder: 5, showInTable: true, showInCard: true)
+        for f in [mountF, priceF, statusF, extraF, secretPinF] {
+            try store.saveField(f, scheduleSync: false)
+        }
+
+        let cameraDoc = try store.createDocumentWithNamedFields(
+            in: gearCol.id,
+            primaryTitle: "Leica Q3",
+            namedFields: [
+                "Mount": "Fixed 28mm Summilux",
+                "Value": "5995",
+                "Status": "In Kit",
+                "Serial": "SN-559102",
+                "Locker PIN": "9942-SECRET"
+            ],
+            allowSecretFields: true
+        )
+
+        let cardRef = store.makeDocumentCardRef(for: cameraDoc, inNoteContainerID: quickNotes.id)
+        #expect(cardRef.isRedactedProtected == false)
+        #expect(cardRef.serializedBlockToken == "[[card:Leica Q3|\(cameraDoc.shortID)]]")
+
+        // 2. Canvas block parse + serialize round-trip
+        let markdown = """
+        # Shoot Packing List
+
+        Bring primary body:
+
+        \(cardRef.serializedBlockToken)
+
+        Don't forget spare batteries.
+        """
+        let blocks = CurioNoteBlockEngine.parse(markdown)
+        #expect(blocks.contains(where: {
+            if case .documentCard(let parsed) = $0.kind {
+                return parsed == cardRef
+            }
+            return false
+        }))
+        #expect(CurioNoteBlockEngine.serialize(blocks) == markdown)
+
+        // 3. Save Note with [[card:...]] and verify backlinks + live field previews + live rename reflection
+        let note = try store.createNote(in: quickNotes.id, bodyMarkdown: markdown, scheduleSync: false)
+        #expect(store.notesMentioningDocument(cameraDoc.id).map(\.id) == [note.id])
+
+        let preview1 = store.resolveNoteDocumentCardPreview(cardRef, maxFieldCount: 3)
+        if case .resolved(let docID, let colID, _, let resolvedTitle, let colName, _, _, _, _, let fields, _) = preview1 {
+            #expect(docID == cameraDoc.id)
+            #expect(colID == gearCol.id)
+            #expect(resolvedTitle == "Leica Q3")
+            #expect(colName == "Camera Gear")
+            #expect(fields.count == 3)
+            #expect(fields[0].label == "Mount")
+            #expect(fields[0].valueText == "Fixed 28mm Summilux")
+            #expect(fields[1].label == "Value")
+            #expect(!fields.contains(where: { $0.label == "Locker PIN" || $0.valueText.contains("9942") }))
+        } else {
+            Issue.record("Expected .resolved preview state for unlocked document")
+        }
+
+        // Mutating the underlying document immediately updates live card resolution without rewriting Note markdown
+        try store.updateDocumentValue(docID: cameraDoc.id, fieldID: titleF.id, value: .text("Leica Q3 43"), scheduleSync: false)
+        if case .resolved(_, _, _, let updatedTitle, _, _, _, _, _, _, _) = store.resolveNoteDocumentCardPreview(cardRef) {
+            #expect(updatedTitle == "Leica Q3 43")
+        } else {
+            Issue.record("Expected live title update on card resolution")
+        }
+
+        // 4. SEC-06 + SEC-02: Referencing a document in a LOCKED collection from an UNLOCKED Note redacts plaintext title on disk
+        let vaultCol = try store.createBlankCollection(name: "Legal Vault", isLocked: true, scheduleSync: false)
+        let rawVaultTitleF = store.fields(for: vaultCol.id).first(where: \.isPrimaryTitle)
+        let vaultTitleF = try #require(rawVaultTitleF)
+        let createdSecret = try store.createDocument(
+            in: vaultCol.id,
+            initialValues: [vaultTitleF.id: .text("Project Apollo Term Sheet")],
+            scheduleSync: false
+        )
+        let secretContract = try #require(createdSecret)
+
+        let redactedCardRef = store.makeDocumentCardRef(for: secretContract, inNoteContainerID: quickNotes.id)
+        #expect(redactedCardRef.isRedactedProtected == true)
+        #expect(redactedCardRef.serializedBlockToken == "[[card:doc:\(secretContract.shortID)]]")
+        #expect(!redactedCardRef.serializedBlockToken.contains("Apollo"))
+
+        // Inside an encrypted/locked Notebook, title hint is allowed inside the encrypted boundary
+        let lockedNoteCardRef = store.makeDocumentCardRef(for: secretContract, inNoteContainerID: lockedNotebook.id)
+        #expect(lockedNoteCardRef.isRedactedProtected == false)
+
+        // Lock protected collections -> SEC-02 MUST return .lockedVault with zero leaked title or field values
+        _ = store.lockAllProtectedCollections()
+        let lockedPreview = store.resolveNoteDocumentCardPreview(redactedCardRef)
+        if case .lockedVault(let lockedColID, let lockedColName, _) = lockedPreview {
+            #expect(lockedColID == vaultCol.id)
+            #expect(lockedColName == "Legal Vault")
+        } else {
+            Issue.record("Expected .lockedVault state when target collection is locked")
+        }
+
+        // Unlock -> immediately resolves live title
+        try store.unlockVaultWithPassphraseOrKey(recoveryKey, targetCollectionID: vaultCol.id)
+        if case .resolved(_, _, _, let unlockedTitle, _, _, _, _, _, _, _) = store.resolveNoteDocumentCardPreview(redactedCardRef) {
+            #expect(unlockedTitle == "Project Apollo Term Sheet")
+        } else {
+            Issue.record("Expected .resolved state once target collection is unlocked")
+        }
+    }
+
+    @Test("Step 4B Embedded Filtered Collection Views parse round-trip, evaluate Saved Views + inline filters, redact secrets, and enforce SEC-02")
+    @MainActor
+    func noteEmbeddedCollectionViewsEvaluateSavedViewsFiltersSecretsAndVaultLock() throws {
+        let rootURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-step4b-embedded-views-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+
+        let store = try CurioVaultSessionStore(storageRootURL: rootURL, secretStore: InMemorySecretStore())
+        defer { store.close() }
+
+        let recoveryKey = try #require(try store.vaultKeyManager.ensureProvisionedAndReadRecoveryKey())
+
+        let vendorsCol = try store.createBlankCollection(
+            name: "Vendors",
+            iconName: "shippingbox",
+            accentHex: "#FF9500",
+            isLocked: true,
+            scheduleSync: false
+        )
+        let rawTitleField = store.fields(for: vendorsCol.id).first(where: \.isPrimaryTitle)
+        let titleField = try #require(rawTitleField)
+        let statusField = FieldDefinition(
+            collectionID: vendorsCol.id,
+            name: "Status",
+            kind: .text,
+            sortOrder: 1,
+            showInTable: true,
+            showInCard: true
+        )
+        let cityField = FieldDefinition(
+            collectionID: vendorsCol.id,
+            name: "City",
+            kind: .text,
+            sortOrder: 2,
+            showInTable: true,
+            showInCard: true
+        )
+        let secretField = FieldDefinition(
+            collectionID: vendorsCol.id,
+            name: "Account PIN",
+            kind: .secret,
+            sortOrder: 3,
+            showInTable: true,
+            showInCard: true
+        )
+        for f in [statusField, cityField, secretField] {
+            try store.saveField(f, scheduleSync: false)
+        }
+
+        _ = try store.createDocumentWithNamedFields(
+            in: vendorsCol.id,
+            primaryTitle: "Acme Roasting Co",
+            namedFields: [
+                "Status": "Active",
+                "City": "Portland",
+                "Account PIN": "PIN-9911"
+            ],
+            allowSecretFields: true
+        )
+        _ = try store.createDocumentWithNamedFields(
+            in: vendorsCol.id,
+            primaryTitle: "Bluebird Ceramics",
+            namedFields: [
+                "Status": "Active",
+                "City": "Seattle",
+                "Account PIN": "PIN-8822"
+            ],
+            allowSecretFields: true
+        )
+        _ = try store.createDocumentWithNamedFields(
+            in: vendorsCol.id,
+            primaryTitle: "Cascade Packaging",
+            namedFields: [
+                "Status": "Paused",
+                "City": "Portland",
+                "Account PIN": "PIN-7733"
+            ],
+            allowSecretFields: true
+        )
+
+        let activeSavedView = SavedViewDefinition(
+            collectionID: vendorsCol.id,
+            name: "Active Vendors",
+            iconName: "checkmark.circle",
+            layout: .table,
+            sortFieldID: titleField.id,
+            sortAscending: true,
+            matchAllFilters: true,
+            filters: [
+                FilterRule(fieldID: statusField.id, op: .equals, operand: "Active")
+            ]
+        )
+        try store.saveSavedView(activeSavedView, scheduleSync: false)
+
+        // 1. Block Engine parse/serialize round-trip & clean preview stripping
+        let ref = CurioNoteEmbeddedViewRef(
+            collectionID: vendorsCol.id,
+            savedViewID: activeSavedView.id,
+            displayStyle: .table,
+            rowLimit: 5,
+            filterQuery: "Seattle"
+        )
+        let markdown = """
+        Supplier review notes:
+
+        \(ref.serializedBlockToken)
+
+        Follow up next Tuesday.
+        """
+        let parsedBlocks = CurioNoteBlockEngine.parse(markdown)
+        #expect(parsedBlocks.count == 3)
+        if case .collectionView(let parsedRef) = parsedBlocks[1].kind {
+            #expect(parsedRef == ref)
+        } else {
+            Issue.record("Expected middle block to parse as .collectionView")
+        }
+        #expect(CurioNoteBlockEngine.serialize(parsedBlocks) == markdown)
+        let cleanedPreview = CurioNoteMarkdownEngine.cleanListDisplayPreview(from: markdown)
+        #expect(!cleanedPreview.contains("[[view:"))
+        #expect(!cleanedPreview.contains(vendorsCol.id.uuidString))
+
+        // 2. Saved View + inline filterQuery evaluation & zero secret field leakage
+        let filteredResolution = store.resolveNoteEmbeddedView(ref, maxColumnCount: 3)
+        if case .resolved(
+            let resolvedColID,
+            _,
+            _,
+            _,
+            let resolvedSavedViewID,
+            let resolvedSavedViewName,
+            let availableViews,
+            let totalMatching,
+            let columns,
+            let rows
+        ) = filteredResolution {
+            #expect(resolvedColID == vendorsCol.id)
+            #expect(resolvedSavedViewID == activeSavedView.id)
+            #expect(resolvedSavedViewName == "Active Vendors")
+            #expect(availableViews.count == 1)
+            #expect(totalMatching == 1)
+            #expect(rows.map { $0.title } == ["Bluebird Ceramics"])
+            #expect(!columns.contains(where: { $0.name == "Account PIN" }))
+            #expect(columns.map { $0.name } == ["Status", "City"])
+            #expect(!rows[0].cellValues.values.contains(where: { $0.contains("PIN-") }))
+            #expect(!rows[0].fieldPreviews.contains(where: { $0.valueText.contains("PIN-") }))
+        } else {
+            Issue.record("Expected .resolved embedded view state")
+        }
+
+        // 3. Searching by secret PIN in inline filterQuery MUST NOT match (zero side-channel leakage!)
+        var secretProbeRef = ref
+        secretProbeRef.filterQuery = "PIN-8822"
+        if case .resolved(_, _, _, _, _, _, _, let secretMatchCount, _, let secretRows) = store.resolveNoteEmbeddedView(secretProbeRef) {
+            #expect(secretMatchCount == 0)
+            #expect(secretRows.isEmpty)
+        } else {
+            Issue.record("Expected .resolved empty result for secret probe filter")
+        }
+
+        // 4. SEC-02: Locking protected collections immediately returns .lockedVault
+        _ = store.lockAllProtectedCollections()
+        if case .lockedVault(let lockedID, let lockedName) = store.resolveNoteEmbeddedView(ref) {
+            #expect(lockedID == vendorsCol.id)
+            #expect(lockedName == "Vendors")
+        } else {
+            Issue.record("Expected .lockedVault when target collection is locked")
+        }
+
+        // Unlocking restores live resolution
+        try store.unlockVaultWithPassphraseOrKey(recoveryKey, targetCollectionID: vendorsCol.id)
+        var unfilteredSavedViewRef = ref
+        unfilteredSavedViewRef.filterQuery = ""
+        if case .resolved(_, _, _, _, _, _, _, let activeCount, _, let activeRows) = store.resolveNoteEmbeddedView(unfilteredSavedViewRef) {
+            #expect(activeCount == 2)
+            #expect(activeRows.map { $0.title } == ["Acme Roasting Co", "Bluebird Ceramics"])
+        } else {
+            Issue.record("Expected .resolved with 2 Active Vendors after unlock")
+        }
+    }
+
+    @MainActor
+    @Test("Step 4C Note Selection-to-Document promotion & Linked Note Pages map fields, block secrets, and enforce SEC-02/SEC-06")
+    func noteSelectionPromotionAndLinkedNotePagesMapFieldsEnforceSecurityAndBacklinks() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-step4c-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let store = try CurioVaultSessionStore(storageRootURL: tempDir, secretStore: InMemorySecretStore())
+        defer { store.close() }
+
+        let rawRecoveryKey = try store.vaultKeyManager.ensureProvisionedAndReadRecoveryKey()
+        let recoveryKey = try #require(rawRecoveryKey)
+
+        // 1. Selection analyzer strips checklist/heading markers & extracts Key: Value pairs + body notes
+        #expect(
+            CurioNoteSelectionPromotionEngine.analyze(
+                CurioNoteSelectionSlice(
+                    paragraphBlockID: UUID(),
+                    beforeMarkdown: "",
+                    selectedPlainText: "   \n  ",
+                    selectedMarkdown: "   \n  ",
+                    afterMarkdown: ""
+                )
+            ) == nil
+        )
+
+        let paraID = UUID()
+        let rawSelection = """
+        ○ Buy AeroPress XL
+        Brand: AeroPress
+        Price: 49.95
+        API Key: SECRET-DO-NOT-WRITE
+        Includes 20oz carafe and paper filters.
+        """
+        let slice = CurioNoteSelectionSlice(
+            paragraphBlockID: paraID,
+            beforeMarkdown: "Morning gear list:\n",
+            selectedPlainText: rawSelection,
+            selectedMarkdown: rawSelection,
+            afterMarkdown: "\n○ Order burr grinder"
+        )
+        let analyzedOpt = CurioNoteSelectionPromotionEngine.analyze(slice)
+        let analyzed = try #require(analyzedOpt)
+        #expect(analyzed.suggestedTitle == "Buy AeroPress XL")
+        #expect(analyzed.detectedKeyValues["Brand"] == "AeroPress")
+        #expect(analyzed.detectedKeyValues["Price"] == "49.95")
+        #expect(analyzed.detectedKeyValues["API Key"] == "SECRET-DO-NOT-WRITE")
+        #expect(analyzed.bodyNotes == "Includes 20oz carafe and paper filters.")
+
+        // 2. Promote into an unlocked collection with Brand, Price, Notes (multilineText), and API Key (.secret)
+        let gearCol = try store.createBlankCollection(
+            name: "Coffee Gear",
+            iconName: "cup.and.saucer.fill",
+            accentHex: "#C77D3B"
+        )
+        let brandField = FieldDefinition(
+            collectionID: gearCol.id,
+            name: "Brand",
+            kind: .text,
+            sortOrder: 1
+        )
+        try store.saveField(brandField)
+
+        let priceField = FieldDefinition(
+            collectionID: gearCol.id,
+            name: "Price",
+            kind: .currency,
+            sortOrder: 2
+        )
+        try store.saveField(priceField)
+
+        let notesField = FieldDefinition(
+            collectionID: gearCol.id,
+            name: "Notes",
+            kind: .multilineText,
+            sortOrder: 3
+        )
+        try store.saveField(notesField)
+
+        let secretField = FieldDefinition(
+            collectionID: gearCol.id,
+            name: "API Key",
+            kind: .secret,
+            sortOrder: 4
+        )
+        try store.saveField(secretField)
+
+        let seedQuickNote = try store.createNote(in: nil, title: "Scratchpad", bodyMarkdown: rawSelection, scheduleSync: false)
+        let quickNotesID = seedQuickNote.collectionID
+        let promoted = try store.promoteNoteSelectionToDocument(
+            analysis: analyzed,
+            inNoteContainerID: quickNotesID,
+            targetCollectionID: gearCol.id,
+            replacementMode: .inlineLink
+        )
+
+        let rawTitleField = store.fields(for: gearCol.id).first(where: \.isPrimaryTitle)
+        let titleField = try #require(rawTitleField)
+        #expect(promoted.createdDocument.values[titleField.id]?.stringValue == "Buy AeroPress XL")
+        #expect(promoted.createdDocument.values[brandField.id]?.stringValue == "AeroPress")
+        #expect(promoted.createdDocument.values[priceField.id]?.numericValue == 49.95)
+        let notesText = promoted.createdDocument.values[notesField.id]?.stringValue ?? ""
+        #expect(notesText == "Includes 20oz carafe and paper filters.")
+        // Secret fields MUST never be populated OR spilled into plaintext Notes by note-to-document promotion
+        #expect(promoted.createdDocument.values[secretField.id] == nil)
+        #expect(!notesText.contains("SECRET-DO-NOT-WRITE"))
+        #expect(promoted.inlineToken == "[[Buy AeroPress XL|\(promoted.createdDocument.shortID)]]")
+        #expect(promoted.replacementBlockKinds.count == 1)
+
+        // Verify `.previewCard` replacement splits cleanly into [paragraph(before), documentCard, paragraph(after)]
+        let cardBlocks = CurioNoteSelectionPromotionEngine.replacementBlockKinds(
+            for: analyzed,
+            mode: .previewCard,
+            inlineToken: promoted.inlineToken,
+            cardRef: promoted.cardRef
+        )
+        #expect(cardBlocks.count == 3)
+        if case .documentCard(let cardRef) = cardBlocks[1] {
+            #expect(cardRef.qualifier == promoted.createdDocument.shortID)
+            #expect(cardRef.fallbackTitle == "Buy AeroPress XL")
+        } else {
+            Issue.record("Expected .documentCard as middle block")
+        }
+
+        // 3. Linked Note Page creation with `embedPreviewCard: true` creates live preview card + instant backlink
+        let linkedPage = try store.createLinkedNote(
+            for: promoted.createdDocument.id,
+            embedPreviewCard: true,
+            scheduleSync: false
+        )
+        let linkedPayload = store.readNotePayload(for: linkedPage)
+        #expect(linkedPayload.bodyMarkdown.contains("[[card:Buy AeroPress XL|\(promoted.createdDocument.shortID)]]"))
+        #expect(store.notesMentioningDocument(promoted.createdDocument.id).contains(where: { $0.id == linkedPage.id }))
+
+        // 4. SEC-06 & SEC-02 on Protected Collection:
+        // Promoting from unlocked Quick Notes into an unlocked Protected Collection redacts plaintext title in note token
+        var vaultCol = try store.createBlankCollection(
+            name: "Private Contracts",
+            iconName: "lock.doc.fill",
+            accentHex: "#4F46E5"
+        )
+        vaultCol.isLocked = true
+        try store.updateCollection(vaultCol)
+        try store.unlockVaultWithPassphraseOrKey(recoveryKey, targetCollectionID: vaultCol.id)
+
+        let secretExcerptSlice = CurioNoteSelectionSlice(
+            paragraphBlockID: UUID(),
+            beforeMarkdown: "",
+            selectedPlainText: "Confidential Merger Term Sheet",
+            selectedMarkdown: "Confidential Merger Term Sheet",
+            afterMarkdown: ""
+        )
+        let secretAnalysisOpt = CurioNoteSelectionPromotionEngine.analyze(secretExcerptSlice)
+        let secretAnalysis = try #require(secretAnalysisOpt)
+        let protectedPromoted = try store.promoteNoteSelectionToDocument(
+            analysis: secretAnalysis,
+            inNoteContainerID: quickNotesID,
+            targetCollectionID: vaultCol.id,
+            replacementMode: .previewCard
+        )
+        #expect(!protectedPromoted.inlineToken.contains("Confidential Merger Term Sheet"))
+        #expect(protectedPromoted.cardRef.serializedBlockToken == "[[card:doc:\(protectedPromoted.createdDocument.shortID)]]")
+
+        // SEC-06 on `createLinkedNote(embedPreviewCard: true)` when falling back to unlocked Quick Notes
+        let protectedLinkedNote = try store.createLinkedNote(
+            for: protectedPromoted.createdDocument.id,
+            embedPreviewCard: true,
+            scheduleSync: false
+        )
+        let protectedNotePayload = store.readNotePayload(for: protectedLinkedNote)
+        #expect(!protectedNotePayload.title.contains("Confidential Merger Term Sheet"))
+        #expect(!protectedNotePayload.bodyMarkdown.contains("Confidential Merger Term Sheet"))
+        #expect(protectedNotePayload.bodyMarkdown.contains("[[card:doc:\(protectedPromoted.createdDocument.shortID)]]"))
+
+        // SEC-02: Locking protected collection rejects promotion with CurioSecurityError.vaultLocked
+        _ = store.lockAllProtectedCollections()
+        #expect(throws: CurioSecurityError.vaultLocked) {
+            _ = try store.promoteNoteSelectionToDocument(
+                analysis: secretAnalysis,
+                inNoteContainerID: quickNotesID,
+                targetCollectionID: vaultCol.id,
+                replacementMode: .inlineLink
+            )
+        }
+    }
+
+    @MainActor
+    @Test("Unified Structured Fields + Rich Markdown & Checklist Page Body persistence, FTS5, vault encryption, and promotion fallback")
+    func unifiedPageBodyMarkdownAndChecklistsEndToEnd() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-pagebody-test-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let secretStore = InMemorySecretStore()
+        var store: CurioVaultSessionStore? = try CurioVaultSessionStore(storageRootURL: tempDir, secretStore: secretStore)
+        defer { store?.close() }
+        let s = try #require(store)
+
+        let rawRecoveryKey = try s.vaultKeyManager.ensureProvisionedAndReadRecoveryKey()
+        let recoveryKey = try #require(rawRecoveryKey)
+
+        // 1. Unlocked collection item with structured fields + rich Markdown & checklist Page Body
+        let tripsCol = try s.createBlankCollection(
+            name: "Trips",
+            iconName: "airplane",
+            accentHex: "#0A84FF"
+        )
+        let budgetField = FieldDefinition(
+            collectionID: tripsCol.id,
+            name: "Budget",
+            kind: .currency,
+            sortOrder: 1
+        )
+        try s.saveField(budgetField)
+
+        let titleFieldOpt = s.fields(for: tripsCol.id).first { $0.isPrimaryTitle }
+        let titleField = try #require(titleFieldOpt)
+        let createdKyoto = try s.createDocument(
+            in: tripsCol.id,
+            initialValues: [
+                titleField.id: .text("Kyoto Autumn Trip"),
+                budgetField.id: .currency(2850)
+            ],
+            scheduleSync: false
+        )
+        let kyotoDoc = try #require(createdKyoto)
+
+        let initialBody = """
+        ## Packing Checklist
+        - [ ] Passport & JR Pass voucher
+        - [x] Universal USB-C travel adapter
+        > Reserve Arashiyama bamboo grove early morning slot.
+        """
+        let updatedBodyOpt = try s.updateDocumentPageBody(initialBody, for: kyotoDoc.id, scheduleSync: false)
+        let withBody = try #require(updatedBodyOpt)
+        #expect(withBody.hasPageBody == true)
+        #expect(withBody.normalizedPageBodyMarkdown == initialBody)
+
+        // Checklist toggling mutates pageBodyMarkdown in-place while preserving structured fields
+        let toggledOpt = try s.toggleDocumentPageBodyChecklist(lineIndex: 1, for: kyotoDoc.id, scheduleSync: false)
+        let toggled = try #require(toggledOpt)
+        #expect(toggled.normalizedPageBodyMarkdown?.contains("- [x] Passport & JR Pass voucher") == true)
+        #expect(toggled.values[budgetField.id]?.numericValue == 2850)
+
+        // FTS5 indexes unlocked pageBodyMarkdown
+        let ftsHits = try s.database.searchDocumentIDsFTS(query: "Arashiyama", collectionID: tripsCol.id)
+        #expect(ftsHits.contains(kyotoDoc.id))
+
+        // Summary text, JSON export, and Duplicate preserve pageBodyMarkdown
+        #expect(s.formattedDocumentSummaryText(for: toggled).contains("Arashiyama"))
+        #expect(s.documentJSONString(for: toggled).contains("pageBodyMarkdown"))
+        let duplicatedOpt = try s.duplicateDocument(docID: kyotoDoc.id, scheduleSync: false)
+        let duplicated = try #require(duplicatedOpt)
+        #expect(duplicated.normalizedPageBodyMarkdown == toggled.normalizedPageBodyMarkdown)
+
+        // Note promotion into a collection WITHOUT a dedicated Notes field preserves remaining prose in pageBodyMarkdown
+        let promoRaw = """
+        Tokyo Extension
+        Budget: 950
+        - [ ] Book Shinkansen seat
+        - [ ] TeamLab Planets tickets
+        """
+        let promoAnalysisOpt = CurioNoteSelectionPromotionEngine.analyze(
+            CurioNoteSelectionSlice(
+                paragraphBlockID: UUID(),
+                beforeMarkdown: "",
+                selectedPlainText: promoRaw,
+                selectedMarkdown: promoRaw,
+                afterMarkdown: ""
+            )
+        )
+        let promoAnalysis = try #require(promoAnalysisOpt)
+        let promoted = try s.promoteNoteSelectionToDocument(
+            analysis: promoAnalysis,
+            inNoteContainerID: nil,
+            targetCollectionID: tripsCol.id
+        )
+        #expect(promoted.createdDocument.values[budgetField.id]?.numericValue == 950)
+        #expect(promoted.createdDocument.normalizedPageBodyMarkdown?.contains("Book Shinkansen seat") == true)
+
+        // 2. Protected Collection (`SEC-20` & `SEC-02`): pageBodyMarkdown is AES-GCM encrypted at rest, NULL in plaintext column, and omitted from FTS5
+        var vaultCol = try s.createBlankCollection(
+            name: "Classified Dossiers",
+            iconName: "lock.shield",
+            accentHex: "#5E5CE6"
+        )
+        vaultCol.isLocked = true
+        try s.updateCollection(vaultCol)
+        try s.unlockVaultWithPassphraseOrKey(recoveryKey, targetCollectionID: vaultCol.id)
+
+        let vaultTitleFieldOpt = s.fields(for: vaultCol.id).first { $0.isPrimaryTitle }
+        let vaultTitleField = try #require(vaultTitleFieldOpt)
+        let createdSecretDoc = try s.createDocument(
+            in: vaultCol.id,
+            initialValues: [vaultTitleField.id: .text("Project Nightfall")],
+            scheduleSync: false
+        )
+        let secretDoc = try #require(createdSecretDoc)
+        _ = try s.updateDocumentPageBody("TOPSECRET_CODENAME_ORION\n- [ ] Rotate hardware keys", for: secretDoc.id, scheduleSync: false)
+
+        // FTS5 MUST NOT index locked collection pageBodyMarkdown
+        #expect(try s.database.searchDocumentIDsFTS(query: "TOPSECRET_CODENAME_ORION", collectionID: nil).isEmpty)
+
+        // Locking collection purges pageBodyMarkdown from in-memory DocumentRecord
+        _ = s.lockAllProtectedCollections()
+        #expect(s.documentsByID[secretDoc.id]?.pageBodyMarkdown == nil)
+
+        // Reopen store from disk: unlocked item hydrates pageBodyMarkdown immediately; locked item stays nil until unlocked
+        s.close()
+        store = nil
+
+        let reopened = try CurioVaultSessionStore(storageRootURL: tempDir, secretStore: secretStore)
+        store = reopened
+        #expect(reopened.documentsByID[kyotoDoc.id]?.normalizedPageBodyMarkdown?.contains("- [x] Passport & JR Pass voucher") == true)
+        #expect(reopened.documentsByID[secretDoc.id]?.pageBodyMarkdown == nil)
+
+        try reopened.unlockVaultWithPassphraseOrKey(recoveryKey, targetCollectionID: vaultCol.id)
+        #expect(reopened.documentsByID[secretDoc.id]?.normalizedPageBodyMarkdown?.contains("TOPSECRET_CODENAME_ORION") == true)
     }
 }

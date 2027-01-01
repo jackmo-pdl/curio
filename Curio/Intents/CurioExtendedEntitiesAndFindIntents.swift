@@ -704,6 +704,7 @@ public enum CurioShortcutFieldKind: String, AppEnum, Sendable {
     case address
     case color
     case image
+    case attachment
     case documentReference
     case documents
     case group
@@ -712,8 +713,8 @@ public enum CurioShortcutFieldKind: String, AppEnum, Sendable {
 
     public static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Field Type")
     public static let caseDisplayRepresentations: [CurioShortcutFieldKind: DisplayRepresentation] = [
-        .text: "Text",
-        .multilineText: "Long / Rich Text",
+        .text: "Short Text",
+        .multilineText: "Long Text",
         .codeBlock: "Code Block",
         .barcode: "Barcode / QR Code",
         .integer: "Integer Number",
@@ -731,6 +732,7 @@ public enum CurioShortcutFieldKind: String, AppEnum, Sendable {
         .address: "Address / Map",
         .color: "Color Swatch",
         .image: "Image / Photo",
+        .attachment: "File / PDF",
         .documentReference: "Linked Document",
         .documents: "Linked Documents (Multi)",
         .group: "Repeating Group",
@@ -759,6 +761,7 @@ public enum CurioShortcutFieldKind: String, AppEnum, Sendable {
         case .address: return .address
         case .color: return .color
         case .image: return .image
+        case .attachment: return .attachment
         case .documentReference: return .documentReference
         case .documents: return .documents
         case .group: return .group

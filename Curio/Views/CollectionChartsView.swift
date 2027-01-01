@@ -48,11 +48,14 @@ private struct UnifiedChartPoint: Identifiable, Equatable {
 
 public struct CollectionChartsView: View {
     private final class DatasetMemoBox {
+        var profileKey: String = ""
+        var profile: ChartCollectionIntelligenceProfile?
         var key: String = ""
         var dataset: UnifiedChartDataset?
     }
 
     @Bindable var store: WorkspaceStore
+    var showsInlineDashboardChrome: Bool
 
     @State private var initializedCollectionID: UUID?
     @State private var visualStyle: SimpleChartVisualStyle = .bar
@@ -70,8 +73,9 @@ public struct CollectionChartsView: View {
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    public init(store: WorkspaceStore) {
+    public init(store: WorkspaceStore, showsInlineDashboardChrome: Bool = false) {
         self.store = store
+        self.showsInlineDashboardChrome = showsInlineDashboardChrome
     }
 
     public var body: some View {
@@ -87,12 +91,21 @@ public struct CollectionChartsView: View {
         let singularCap = col?.resolvedItemSingularCapitalized ?? "Item"
         let pluralCap = col?.resolvedItemPluralCapitalized ?? "Items"
 
-        let baseProfile = ChartFieldIntelligence.analyzeCollection(
-            collection: col,
-            fields: fields,
-            documents: docs,
-            context: store.formulaContext
-        )
+        let profileKey = "\(col?.id.uuidString ?? ""):\(store.coreStore.dataRevision):\(docs.count):\(docs.first?.id.uuidString ?? ""):\(docs.last?.id.uuidString ?? ""):\(fields.count)"
+        let baseProfile: ChartCollectionIntelligenceProfile = {
+            if datasetMemo.profileKey == profileKey, let cached = datasetMemo.profile {
+                return cached
+            }
+            let analyzed = ChartFieldIntelligence.analyzeCollection(
+                collection: col,
+                fields: fields,
+                documents: docs,
+                context: store.formulaContext
+            )
+            datasetMemo.profileKey = profileKey
+            datasetMemo.profile = analyzed
+            return analyzed
+        }()
         let activeProfile = (aiRefinedProfile != nil && initializedCollectionID == col?.id)
             ? (aiRefinedProfile ?? baseProfile)
             : baseProfile
@@ -136,8 +149,26 @@ public struct CollectionChartsView: View {
                 }()
 
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        sentenceControlBar(
+                    VStack(alignment: .leading, spacing: 20) {
+                        if showsInlineDashboardChrome, let col {
+                            CollectionSubcollectionsBentoStrip(store: store, collection: col)
+
+                            if store.hasActiveCollectionQuickFilter {
+                                activeFilterBanner(accessibleAccent: accessibleAccent)
+                            }
+                        }
+
+                        overviewKPIGridSection(
+                            collection: col,
+                            fields: fields,
+                            docsCount: docs.count,
+                            pluralCap: pluralCap,
+                            dataset: dataset,
+                            resolved: resolved
+                        )
+
+                        structuredChartCard(
+                            dataset: dataset,
                             resolved: resolved,
                             summableFields: summableFields,
                             averagableFields: averagableFields,
@@ -145,21 +176,23 @@ public struct CollectionChartsView: View {
                             catFields: catFields,
                             dtFields: dtFields,
                             suggestions: activeProfile.suggestions,
+                            docsCount: docs.count,
+                            singularUnit: singularUnit,
+                            pluralUnit: pluralUnit,
                             singularCap: singularCap,
                             pluralCap: pluralCap,
                             accent: accent,
                             accessibleAccent: accessibleAccent
                         )
 
-                        unifiedChartCard(
-                            dataset: dataset,
-                            resolved: resolved,
-                            docsCount: docs.count,
-                            singularUnit: singularUnit,
-                            pluralUnit: pluralUnit,
-                            accent: accent,
-                            accessibleAccent: accessibleAccent
-                        )
+                        if !dataset.allPoints.isEmpty {
+                            breakdownCardSection(
+                                dataset: dataset,
+                                resolved: resolved,
+                                accent: accent,
+                                accessibleAccent: accessibleAccent
+                            )
+                        }
                     }
                     .onGeometryChange(for: CGFloat.self) { proxy in
                         proxy.size.width
@@ -168,8 +201,9 @@ public struct CollectionChartsView: View {
                             availableCardWidth = newWidth
                         }
                     }
-                    .padding(.horizontal, 22)
-                    .padding(.vertical, 18)
+                    .padding(.horizontal, 24)
+                    .padding(.top, 14)
+                    .padding(.bottom, 26)
                 }
                 .curioFluidScroll(edgeBlurLength: 28)
                 .onAppear {
@@ -389,9 +423,262 @@ public struct CollectionChartsView: View {
         )
     }
 
-    // MARK: - Sentence Control Bar (`[Bar | Donut | Trend]` + `Show [Metric] by [Field]`)
+    // MARK: - Overview KPI Section & Integrated Chart Controls
 
-    private func sentenceControlBar(
+    private struct DashboardKPICardItem: Identifiable {
+        let id: String
+        let label: String
+        let value: String
+        let footnote: String?
+    }
+
+    private func activeFilterBanner(accessibleAccent: Color) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "line.3.horizontal.decrease")
+                .font(CurioTypography.sectionHeader)
+                .foregroundStyle(accessibleAccent)
+                .symbolVariant(.none)
+                .accessibilityHidden(true)
+
+            Text("Showing filtered subset")
+                .font(CurioTypography.rowTitleSelected)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+
+            Spacer(minLength: 8)
+
+            Button {
+                store.clearActiveCollectionQuickFilters()
+            } label: {
+                Text("Clear Filter")
+                    .font(CurioTypography.secondaryMetaMedium)
+                    .foregroundStyle(accessibleAccent)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(
+                        Capsule()
+                            .fill(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.045))
+                    )
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .curioGroupedCard(cornerRadius: 12)
+    }
+
+    private func overviewKPIGridSection(
+        collection: CollectionSchema?,
+        fields: [FieldDefinition],
+        docsCount: Int,
+        pluralCap: String,
+        dataset: UnifiedChartDataset,
+        resolved: ResolvedChartConfiguration
+    ) -> some View {
+        let kpiItems: [DashboardKPICardItem] = {
+            var items: [DashboardKPICardItem] = [
+                DashboardKPICardItem(
+                    id: "items-count",
+                    label: pluralCap,
+                    value: "\(docsCount)",
+                    footnote: nil
+                )
+            ]
+
+            if let col = collection {
+                for entry in col.summaryEntries.prefix(2) {
+                    let entryLabel: String = {
+                        let trimmed = entry.title.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !trimmed.isEmpty { return trimmed }
+                        if let fid = entry.fieldID,
+                           let f = fields.first(where: { $0.id == fid }) {
+                            return "\(f.name) (\(entry.function.displayName))"
+                        }
+                        return entry.function.displayName
+                    }()
+                    let evaluated = store.evaluateSummaryEntry(entry, in: col)
+                    items.append(
+                        DashboardKPICardItem(
+                            id: entry.id.uuidString,
+                            label: entryLabel,
+                            value: evaluated,
+                            footnote: nil
+                        )
+                    )
+                }
+            }
+
+            let chartKPIValue = dataset.totalDisplay
+            let chartKPILabel: String = {
+                if resolved.aggregation == .average {
+                    if let mf = resolved.measureField { return "Avg \(mf.name)" }
+                    return "Average"
+                }
+                if let mf = resolved.measureField {
+                    return "Total \(mf.name)"
+                }
+                return "Plotted Total"
+            }()
+
+            if resolved.measureField != nil,
+               !items.contains(where: { $0.value == chartKPIValue }),
+               items.count < 4 {
+                items.append(
+                    DashboardKPICardItem(
+                        id: "active-chart-total",
+                        label: chartKPILabel,
+                        value: chartKPIValue,
+                        footnote: nil
+                    )
+                )
+            }
+
+            if items.count < 4,
+               resolved.grouping != .eachItem,
+               dataset.allPoints.count >= 2,
+               let top = dataset.allPoints.first {
+                let groupTitle = resolved.groupField.map { "Top \($0.name)" } ?? "Top Group"
+                items.append(
+                    DashboardKPICardItem(
+                        id: "top-group",
+                        label: groupTitle,
+                        value: top.label,
+                        footnote: top.formattedValue
+                    )
+                )
+            } else if items.count < 4,
+                      let secLabel = dataset.secondaryStatLabel,
+                      let secVal = dataset.secondaryStatValue {
+                items.append(
+                    DashboardKPICardItem(
+                        id: "secondary-stat",
+                        label: secLabel,
+                        value: secVal,
+                        footnote: nil
+                    )
+                )
+            }
+
+            return Array(items.prefix(4))
+        }()
+
+        let colCount = min(max(2, kpiItems.count), availableCardWidth < 540 ? 2 : kpiItems.count)
+        let gridColumns = Array(repeating: GridItem(.flexible(), spacing: 12), count: colCount)
+
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Overview")
+                    .font(CurioTypography.rowTitleSemibold)
+                    .foregroundStyle(.secondary)
+
+                Spacer()
+
+                if collection != nil {
+                    Button {
+                        store.showSummaryConfigSheet = true
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "slider.horizontal.3")
+                                .font(CurioTypography.captionMetaMedium)
+                                .symbolVariant(.none)
+                            Text("Edit Summaries")
+                                .font(CurioTypography.secondaryMetaMedium)
+                                .lineLimit(1)
+                        }
+                        .fixedSize(horizontal: true, vertical: false)
+                        .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            LazyVGrid(columns: gridColumns, spacing: 12) {
+                ForEach(kpiItems) { item in
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(item.label)
+                            .font(CurioTypography.secondaryMetaMedium)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text(item.value)
+                                .font(CurioTypography.titleHeading)
+                                .monospacedDigit()
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+
+                            if let footnote = item.footnote {
+                                Spacer(minLength: 4)
+                                Text(footnote)
+                                    .font(CurioTypography.secondaryMetaMedium)
+                                    .monospacedDigit()
+                                    .foregroundStyle(.tertiary)
+                                    .lineLimit(1)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 15)
+                    .padding(.vertical, 13)
+                    .curioGroupedCard(cornerRadius: 14)
+                }
+            }
+        }
+    }
+
+    private func chartStyleSegmentedPicker(
+        resolved: ResolvedChartConfiguration,
+        catFields: [FieldDefinition],
+        dtFields: [FieldDefinition],
+        accent: Color,
+        accessibleAccent: Color
+    ) -> some View {
+        HStack(spacing: 2) {
+            ForEach(resolved.availableStyles) { style in
+                let isSelected = (resolved.style == style)
+                Button {
+                    clearSelection()
+                    visualStyle = style
+                    if style == .trend, resolved.groupField?.kind != .date, let firstDate = dtFields.first {
+                        groupingTarget = .field(firstDate.id)
+                    } else if style == .donut, resolved.groupField?.kind == .date, let firstCat = catFields.first {
+                        groupingTarget = .field(firstCat.id)
+                    }
+                } label: {
+                    Label(style.title, systemImage: style.symbolName)
+                        .symbolVariant(.none)
+                        .font(isSelected ? CurioTypography.sectionHeader : CurioTypography.secondaryMetaMedium)
+                        .foregroundStyle(isSelected ? .primary : .secondary)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(
+                            Capsule()
+                                .fill(
+                                    isSelected
+                                        ? Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.09)
+                                        : Color.clear
+                                )
+                        )
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .padding(3)
+        .background(
+            Capsule()
+                .fill(Color.primary.opacity(colorScheme == .dark ? 0.07 : 0.04))
+        )
+        .accessibilityLabel("Chart style")
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private func chartControlsToolbarRow(
         resolved: ResolvedChartConfiguration,
         summableFields: [FieldDefinition],
         averagableFields: [FieldDefinition],
@@ -404,109 +691,92 @@ public struct CollectionChartsView: View {
         accent: Color,
         accessibleAccent: Color
     ) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
-            CurioWrappingFlowLayout(horizontalSpacing: 10, verticalSpacing: 8) {
-                // 1. Visual Style Segmented Capsule (Pure SwiftUI Capsule — zero NSGlassEffectView)
-                HStack(spacing: 3) {
-                    ForEach(resolved.availableStyles) { style in
-                        let isSelected = (resolved.style == style)
-                        Button {
-                            clearSelection()
-                            visualStyle = style
-                            if style == .trend, resolved.groupField?.kind != .date, let firstDate = dtFields.first {
-                                groupingTarget = .field(firstDate.id)
-                            } else if style == .donut, resolved.groupField?.kind == .date, let firstCat = catFields.first {
-                                groupingTarget = .field(firstCat.id)
-                            }
-                        } label: {
-                            Label(style.title, systemImage: style.symbolName)
-                                .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
-                                .foregroundStyle(isSelected ? accessibleAccent : .secondary)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 5.5)
-                                .background(
-                                    Capsule()
-                                        .fill(isSelected ? accent.opacity(colorScheme == .dark ? 0.20 : 0.13) : Color.clear)
-                                )
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(isSelected ? .isSelected : [])
-                    }
-                }
-                .padding(3)
-                .background(
-                    Capsule()
-                        .fill(Color.primary.opacity(colorScheme == .dark ? 0.07 : 0.045))
+        HStack(spacing: 12) {
+            HStack(spacing: 6) {
+                Text("Metric")
+                    .font(CurioTypography.secondaryMetaMedium)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+
+                metricMenu(
+                    resolved: resolved,
+                    summableFields: summableFields,
+                    averagableFields: averagableFields,
+                    numFields: numFields,
+                    catFields: catFields,
+                    dtFields: dtFields,
+                    pluralCap: pluralCap,
+                    accent: accent,
+                    accessibleAccent: accessibleAccent
                 )
-
-                // 2. Natural-Language Sentence Controls: "Show [Metric] by [Field]"
-                HStack(spacing: 7) {
-                    Text("Show")
-                        .font(.system(size: 12.5, weight: .medium))
-                        .foregroundStyle(.secondary)
-
-                    metricMenu(
-                        resolved: resolved,
-                        summableFields: summableFields,
-                        averagableFields: averagableFields,
-                        numFields: numFields,
-                        catFields: catFields,
-                        dtFields: dtFields,
-                        pluralCap: pluralCap,
-                        accent: accent,
-                        accessibleAccent: accessibleAccent
-                    )
-
-                    Text("by")
-                        .font(.system(size: 12.5, weight: .medium))
-                        .foregroundStyle(.secondary)
-
-                    groupingMenu(
-                        resolved: resolved,
-                        numFields: numFields,
-                        catFields: catFields,
-                        dtFields: dtFields,
-                        singularCap: singularCap,
-                        accent: accent,
-                        accessibleAccent: accessibleAccent
-                    )
-                }
             }
 
-            if suggestions.count >= 2 {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "sparkles")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(accessibleAccent)
-                            .accessibilityHidden(true)
+            HStack(spacing: 6) {
+                Text("Group by")
+                    .font(CurioTypography.secondaryMetaMedium)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
 
+                groupingMenu(
+                    resolved: resolved,
+                    numFields: numFields,
+                    catFields: catFields,
+                    dtFields: dtFields,
+                    singularCap: singularCap,
+                    accent: accent,
+                    accessibleAccent: accessibleAccent
+                )
+            }
+
+            Spacer(minLength: 8)
+
+            if suggestions.count >= 2 {
+                Menu {
+                    Section("Chart Presets") {
                         ForEach(suggestions) { suggestion in
                             let isCurrent = isMacSuggestionActive(suggestion, resolved: resolved)
                             Button {
                                 applyMacSuggestion(suggestion)
                             } label: {
-                                Text(suggestion.title)
-                                    .font(.system(size: 11.5, weight: isCurrent ? .semibold : .medium))
-                                    .foregroundStyle(isCurrent ? accessibleAccent : .secondary)
-                                    .lineLimit(1)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 4.5)
-                                    .background(
-                                        Capsule()
-                                            .fill(
-                                                isCurrent
-                                                    ? accent.opacity(colorScheme == .dark ? 0.20 : 0.13)
-                                                    : Color.primary.opacity(colorScheme == .dark ? 0.07 : 0.045)
-                                            )
-                                    )
+                                if isCurrent {
+                                    Label(suggestion.title, systemImage: "checkmark")
+                                } else {
+                                    Text(suggestion.title)
+                                }
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(isCurrent ? .isSelected : [])
                         }
                     }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "sparkles")
+                            .font(CurioTypography.captionMetaMedium)
+                            .symbolVariant(.none)
+                            .foregroundStyle(accessibleAccent)
+                        Text("Presets")
+                            .font(CurioTypography.secondaryMetaMedium)
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                        Image(systemName: "chevron.down")
+                            .font(CurioTypography.badge)
+                            .imageScale(.small)
+                            .foregroundStyle(.secondary)
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(
+                        Capsule()
+                            .fill(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.045))
+                    )
+                    .overlay(
+                        Capsule()
+                            .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.08), lineWidth: 0.5)
+                    )
                 }
-                .curioSmoothScrollFade(axes: .horizontal, fadeLength: 22)
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .accessibilityLabel("Chart presets")
             }
         }
     }
@@ -779,24 +1049,27 @@ public struct CollectionChartsView: View {
         accent: Color,
         accessibleAccent: Color
     ) -> some View {
-        HStack(spacing: 5) {
+        let _ = (accent, accessibleAccent)
+        return HStack(spacing: 5) {
             Text(text)
-                .font(.system(size: 12.5, weight: .semibold))
-                .foregroundStyle(accessibleAccent)
+                .font(CurioTypography.secondaryMetaMedium)
+                .foregroundStyle(.primary)
                 .lineLimit(1)
             Image(systemName: "chevron.up.chevron.down")
-                .font(.system(size: 9.5, weight: .bold))
-                .foregroundStyle(accessibleAccent.opacity(0.75))
+                .font(CurioTypography.badge)
+                .imageScale(.small)
+                .foregroundStyle(.secondary)
         }
-        .padding(.horizontal, 11)
-        .padding(.vertical, 5.5)
+        .fixedSize(horizontal: true, vertical: false)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
         .background(
             Capsule()
-                .fill(accent.opacity(colorScheme == .dark ? 0.18 : 0.11))
+                .fill(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.045))
         )
         .overlay(
             Capsule()
-                .strokeBorder(accent.opacity(colorScheme == .dark ? 0.30 : 0.20), lineWidth: 0.75)
+                .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.08), lineWidth: 0.5)
         )
     }
 
@@ -1087,14 +1360,22 @@ public struct CollectionChartsView: View {
         return .month
     }
 
-    // MARK: - Unified Single Chart Card + Ranked Rows
+    // MARK: - Structured Self-Contained Chart Card & Separate Breakdown Card
 
-    private func unifiedChartCard(
+    private func structuredChartCard(
         dataset: UnifiedChartDataset,
         resolved: ResolvedChartConfiguration,
+        summableFields: [FieldDefinition],
+        averagableFields: [FieldDefinition],
+        numFields: [FieldDefinition],
+        catFields: [FieldDefinition],
+        dtFields: [FieldDefinition],
+        suggestions: [SmartChartSuggestion],
         docsCount: Int,
         singularUnit: String,
         pluralUnit: String,
+        singularCap: String,
+        pluralCap: String,
         accent: Color,
         accessibleAccent: Color
     ) -> some View {
@@ -1106,11 +1387,11 @@ public struct CollectionChartsView: View {
         }()
 
         return VStack(alignment: .leading, spacing: 0) {
-            // 1. Fixed-Height KPI Header (0pt vertical delta across idle, hover, and selection states)
-            HStack(alignment: .top, spacing: 12) {
+            // 1. Card Header: Title + Quiet Context Subtitle on Left, Style Switcher on Right
+            HStack(alignment: .center, spacing: 14) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(dataset.title)
-                        .font(.system(size: 15.5, weight: .semibold))
+                        .font(CurioTypography.sectionTitle)
                         .foregroundStyle(.primary)
                         .lineLimit(1)
 
@@ -1121,7 +1402,7 @@ public struct CollectionChartsView: View {
                                     .fill(Color(hex: activePoint.colorHex ?? "#007AFF"))
                                     .frame(width: 7, height: 7)
                                 Text("\(activePoint.label): \(activePoint.formattedValue)")
-                                    .font(.system(size: 12, weight: .medium))
+                                    .font(CurioTypography.secondaryMetaMedium)
                                     .foregroundStyle(.primary)
                                     .lineLimit(1)
                                 if selectedPointID == activePoint.id {
@@ -1130,7 +1411,7 @@ public struct CollectionChartsView: View {
                                             store.selectedDocumentIDs = [docID]
                                             store.isInspectorVisible = true
                                         }
-                                        .font(.system(size: 11.5, weight: .semibold))
+                                        .font(CurioTypography.sectionHeader)
                                         .buttonStyle(.plain)
                                         .foregroundStyle(accessibleAccent)
                                     }
@@ -1138,58 +1419,72 @@ public struct CollectionChartsView: View {
                                         selectedPointID = nil
                                     } label: {
                                         Image(systemName: "xmark.circle.fill")
-                                            .font(.system(size: 11.5))
+                                            .font(CurioTypography.secondaryMeta)
                                             .foregroundStyle(.tertiary)
                                     }
                                     .buttonStyle(.plain)
                                     .accessibilityLabel("Clear selection")
                                 }
                             }
-                        } else if let secLabel = dataset.secondaryStatLabel, let secVal = dataset.secondaryStatValue {
-                            Text("\(secLabel): \(secVal)")
-                                .font(.system(size: 12))
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
                         } else {
-                            Text(String(localized: "^[\(docsCount) \(singularUnit)](inflect: true)"))
-                                .font(.system(size: 12))
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
+                            let groupNoun = dataset.allPoints.count == 1 ? "group" : "groups"
+                            let countPhrase = "\(docsCount) \(docsCount == 1 ? singularCap : pluralCap)"
+                            Text(
+                                dataset.allPoints.isEmpty
+                                    ? countPhrase
+                                    : "\(countPhrase) across \(dataset.allPoints.count) \(groupNoun)"
+                            )
+                            .font(CurioTypography.secondaryMeta)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
                         }
                     }
-                    .frame(height: 17, alignment: .leading)
+                    .frame(minHeight: 17, alignment: .leading)
                 }
 
                 Spacer(minLength: 8)
 
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(resolved.aggregation == .average ? "Overall Avg" : "Total")
-                        .font(.system(size: 10.5, weight: .medium))
-                        .foregroundStyle(.secondary)
-                    Text(dataset.totalDisplay)
-                        .font(.system(size: 16, weight: .bold))
-                        .monospacedDigit()
-                        .foregroundStyle(accessibleAccent)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.68)
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(accent.opacity(colorScheme == .dark ? 0.16 : 0.10))
+                chartStyleSegmentedPicker(
+                    resolved: resolved,
+                    catFields: catFields,
+                    dtFields: dtFields,
+                    accent: accent,
+                    accessibleAccent: accessibleAccent
                 )
             }
             .padding(.horizontal, 20)
-            .padding(.top, 18)
-            .padding(.bottom, 14)
+            .padding(.top, 16)
+            .padding(.bottom, 13)
 
-            // 2. Chart Plot Area
+            Divider()
+                .opacity(0.45)
+
+            // 2. Integrated Single-Row Control Bar (Metric, Group by, Presets)
+            chartControlsToolbarRow(
+                resolved: resolved,
+                summableFields: summableFields,
+                averagableFields: averagableFields,
+                numFields: numFields,
+                catFields: catFields,
+                dtFields: dtFields,
+                suggestions: suggestions,
+                singularCap: singularCap,
+                pluralCap: pluralCap,
+                accent: accent,
+                accessibleAccent: accessibleAccent
+            )
+            .padding(.horizontal, 20)
+            .padding(.vertical, 10)
+
+            Divider()
+                .opacity(0.35)
+
+            // 3. Clean Plot Canvas
             if dataset.plottedPoints.isEmpty {
                 Text("No values available for this selection yet.")
-                    .font(.system(size: 13))
+                    .font(CurioTypography.rowTitle)
                     .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 180)
+                    .frame(maxWidth: .infinity, minHeight: 190)
                     .padding(.horizontal, 20)
             } else {
                 Group {
@@ -1221,7 +1516,7 @@ public struct CollectionChartsView: View {
                     }
                 }
                 .padding(.horizontal, 20)
-                .padding(.bottom, 16)
+                .padding(.vertical, 18)
                 .accessibilityChartDescriptor(
                     SimpleMacChartAudioDescriptor(
                         title: dataset.title,
@@ -1233,22 +1528,40 @@ public struct CollectionChartsView: View {
                     )
                 )
             }
-
-            // 3. Concise Breakdown Rows (Top 6 by default + expandable disclosure)
-            if !dataset.allPoints.isEmpty {
-                Divider()
-                    .opacity(0.55)
-
-                rankedRowsSection(
-                    points: Array(dataset.allPoints.prefix(25)),
-                    totalSum: dataset.totalSumForShare,
-                    isAverageMode: resolved.aggregation == .average,
-                    accent: accent,
-                    accessibleAccent: accessibleAccent
-                )
-            }
         }
         .curioGroupedCard(cornerRadius: 16)
+    }
+
+    private func breakdownCardSection(
+        dataset: UnifiedChartDataset,
+        resolved: ResolvedChartConfiguration,
+        accent: Color,
+        accessibleAccent: Color
+    ) -> some View {
+        let summaryPrefix = resolved.aggregation == .average ? "Average" : "Total"
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Breakdown")
+                    .font(CurioTypography.rowTitleSemibold)
+                    .foregroundStyle(.secondary)
+
+                Spacer()
+
+                Text("\(summaryPrefix) \(dataset.totalDisplay)")
+                    .font(CurioTypography.secondaryMetaMedium)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+
+            rankedRowsSection(
+                points: Array(dataset.allPoints.prefix(25)),
+                totalSum: dataset.totalSumForShare,
+                isAverageMode: resolved.aggregation == .average,
+                accent: accent,
+                accessibleAccent: accessibleAccent
+            )
+            .curioGroupedCard(cornerRadius: 14)
+        }
     }
 
     private func categoryCenterX(for label: String, in proxy: ChartProxy) -> CGFloat? {
@@ -1289,11 +1602,11 @@ public struct CollectionChartsView: View {
         let clampedY = max(14, anchor.y - 16)
         return HStack(spacing: 5) {
             Text(label)
-                .font(.system(size: 11, weight: .medium))
+                .font(CurioTypography.captionMetaMedium)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             Text(value)
-                .font(.system(size: 11.5, weight: .bold))
+                .font(CurioTypography.badge)
                 .monospacedDigit()
                 .foregroundStyle(accessibleAccent)
         }
@@ -1412,7 +1725,7 @@ public struct CollectionChartsView: View {
                 AxisValueLabel {
                     if let label = value.as(String.self) {
                         Text(label)
-                            .font(.system(size: 11))
+                            .font(CurioTypography.captionMeta)
                             .lineLimit(1)
                             .truncationMode(.tail)
                             .frame(maxWidth: metrics.labelWidth)
@@ -1428,7 +1741,7 @@ public struct CollectionChartsView: View {
                     AxisValueLabel {
                         if let d = val.as(Double.self) {
                             Text(CollectionChartBuilder.formatAxisTick(d, for: mf))
-                                .font(.system(size: 10.5))
+                                .font(CurioTypography.captionMeta)
                                 .monospacedDigit()
                         }
                     }
@@ -1441,7 +1754,7 @@ public struct CollectionChartsView: View {
                     AxisValueLabel {
                         if let i = val.as(Int.self) {
                             Text("\(i)")
-                                .font(.system(size: 10.5))
+                                .font(CurioTypography.captionMeta)
                                 .monospacedDigit()
                         }
                     }
@@ -1660,7 +1973,7 @@ public struct CollectionChartsView: View {
                     AxisValueLabel {
                         if let d = val.as(Double.self) {
                             Text(CollectionChartBuilder.formatAxisTick(d, for: mf))
-                                .font(.system(size: 10.5))
+                                .font(CurioTypography.captionMeta)
                                 .monospacedDigit()
                         }
                     }
@@ -1673,7 +1986,7 @@ public struct CollectionChartsView: View {
                     AxisValueLabel {
                         if let i = val.as(Int.self) {
                             Text("\(i)")
-                                .font(.system(size: 10.5))
+                                .font(CurioTypography.captionMeta)
                                 .monospacedDigit()
                         }
                     }
@@ -1691,8 +2004,10 @@ public struct CollectionChartsView: View {
         accent: Color,
         accessibleAccent: Color
     ) -> some View {
+        let _ = accent
         let emphasizedID = hoveredPointID ?? selectedPointID
         let visiblePoints = showAllBreakdownRows ? points : Array(points.prefix(6))
+        let maxPointVal = max(0.0001, points.map { max(0, $0.value) }.max() ?? 1)
 
         return VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(visiblePoints.enumerated()), id: \.element.id) { idx, item in
@@ -1700,44 +2015,60 @@ public struct CollectionChartsView: View {
                 let sharePct = (!isAverageMode && totalSum > 0)
                     ? FieldValue.clampedInt((max(0, item.value) / totalSum * 100).rounded())
                     : nil
+                let fillFraction = min(1.0, max(0.04, max(0, item.value) / maxPointVal))
                 let rowHex = item.colorHex ?? "#007AFF"
                 let rowTint = Color(hex: rowHex)
 
                 Button {
                     handleMarkClick(item.id, in: points)
                 } label: {
-                    HStack(spacing: 11) {
+                    HStack(spacing: 12) {
                         Circle()
                             .fill(rowTint)
                             .frame(width: 8, height: 8)
 
                         Text(item.label)
-                            .font(.system(size: 13, weight: isEmphasized ? .semibold : .regular))
+                            .font(isEmphasized ? CurioTypography.rowTitleSemibold : CurioTypography.rowTitle)
                             .foregroundStyle(.primary)
                             .lineLimit(1)
 
-                        Spacer(minLength: 8)
+                        Spacer(minLength: 12)
+
+                        if !isAverageMode && availableCardWidth >= 460 {
+                            ZStack(alignment: .leading) {
+                                Capsule()
+                                    .fill(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.055))
+                                    .frame(width: 76, height: 5)
+                                Capsule()
+                                    .fill(rowTint.opacity(isEmphasized ? 0.95 : 0.72))
+                                    .frame(width: round(76 * fillFraction), height: 5)
+                            }
+                            .accessibilityHidden(true)
+                        }
 
                         if let sharePct {
                             Text("\(sharePct)%")
-                                .font(.system(size: 11.5))
+                                .font(CurioTypography.secondaryMeta)
                                 .monospacedDigit()
-                                .foregroundStyle(.tertiary)
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 40, alignment: .trailing)
                         }
 
                         Text(item.formattedValue)
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(CurioTypography.rowTitleSemibold)
                             .monospacedDigit()
                             .foregroundStyle(isEmphasized ? accessibleAccent : .primary)
+                            .frame(minWidth: 74, alignment: .trailing)
 
                         if item.representativeDocID != nil {
                             Image(systemName: "chevron.forward")
-                                .font(.system(size: 10, weight: .semibold))
+                                .font(CurioTypography.badge)
+                                .imageScale(.small)
                                 .foregroundStyle(.tertiary)
                         }
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 9)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 10)
                     .background(
                         isEmphasized
                             ? rowTint.opacity(colorScheme == .dark ? 0.12 : 0.065)
@@ -1750,7 +2081,7 @@ public struct CollectionChartsView: View {
 
                 if idx < visiblePoints.count - 1 {
                     Divider()
-                        .padding(.leading, 39)
+                        .padding(.leading, 38)
                         .opacity(0.45)
                 }
             }
@@ -1767,11 +2098,12 @@ public struct CollectionChartsView: View {
                 } label: {
                     HStack {
                         Text(showAllBreakdownRows ? "Show Less" : "Show All (\(points.count))")
-                            .font(.system(size: 12.5, weight: .medium))
+                            .font(CurioTypography.rowTitleSelected)
                             .foregroundStyle(accessibleAccent)
                         Spacer()
                         Image(systemName: showAllBreakdownRows ? "chevron.up" : "chevron.down")
-                            .font(.system(size: 10.5, weight: .semibold))
+                            .font(CurioTypography.badge)
+                            .imageScale(.small)
                             .foregroundStyle(.tertiary)
                     }
                     .padding(.horizontal, 20)
@@ -1787,17 +2119,17 @@ public struct CollectionChartsView: View {
         VStack(spacing: 12) {
             Spacer()
             Image(systemName: "chart.bar.xaxis")
-                .font(.system(size: 32, weight: .regular))
+                .font(CurioTypography.icon(size: 32, weight: .regular))
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
             Text(isEmptyDocs ? "No \(pluralUnit) to chart" : "No chartable fields yet")
-                .font(.system(size: 15.5, weight: .semibold))
+                .font(CurioTypography.sectionTitle)
             Text(
                 isEmptyDocs
                     ? "Add \(pluralUnit) to see automatic totals, breakdowns, and trends."
                     : "Add a Category, Checkbox, Date, Currency, or Number field to visualize this collection."
             )
-            .font(.system(size: 13))
+            .font(CurioTypography.rowTitle)
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)
             .frame(maxWidth: 400)

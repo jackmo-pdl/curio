@@ -433,6 +433,27 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
         URL(string: "\(urlScheme)://webclips")!
     }
 
+    public func homeDeepLinkURL() -> URL {
+        URL(string: "\(urlScheme)://home")!
+    }
+
+    public func searchDeepLinkURL(collectionID: UUID? = nil, query: String? = nil) -> URL {
+        var comps = URLComponents()
+        comps.scheme = urlScheme
+        comps.host = "search"
+        var items: [URLQueryItem] = []
+        if let collectionID {
+            items.append(URLQueryItem(name: "collection", value: collectionID.uuidString))
+        }
+        if let trimmedQuery = query?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmedQuery.isEmpty {
+            items.append(URLQueryItem(name: "q", value: trimmedQuery))
+        }
+        if !items.isEmpty {
+            comps.queryItems = items
+        }
+        return comps.url ?? URL(string: "\(urlScheme)://search")!
+    }
+
     public func quickAddDeepLinkURL(collectionID: UUID? = nil) -> URL {
         var comps = URLComponents()
         comps.scheme = urlScheme
@@ -518,6 +539,7 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
                             in: col,
                             safeFields: safeWebFields,
                             measureField: nil,
+                            measureValue: nil,
                             formulaContext: formulaContext,
                             mediaVault: mediaVault,
                             contrastCache: &contrastCache
@@ -641,25 +663,38 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
             }
 
             let primaryMeasureField = resolvePrimaryMeasureField(for: col, safeFields: safeFields)
+            var measureValuesByDocID: [UUID: Double] = [:]
+            if let mf = primaryMeasureField {
+                measureValuesByDocID.reserveCapacity(docs.count)
+                let isFormula = (mf.kind == .formula)
+                for doc in docs {
+                    let val = isFormula
+                        ? FormulaAndSummaryEngine.evaluateField(mf, for: doc, in: formulaContext)
+                        : (doc.values[mf.id] ?? .empty)
+                    if let num = val.numericValue, num.isFinite {
+                        measureValuesByDocID[doc.id] = num
+                    }
+                }
+            }
             let (trendPts, deltaText, deltaPositive) = buildCollectionTrend(
                 docs: docs,
                 safeFields: safeFields,
                 measureField: primaryMeasureField,
-                formulaContext: formulaContext,
+                measureValuesByDocID: measureValuesByDocID,
                 now: now
             )
             let catSlices = buildCategorySlices(
                 docs: docs,
                 safeFields: safeFields,
                 measureField: primaryMeasureField,
-                formulaContext: formulaContext,
+                measureValuesByDocID: measureValuesByDocID,
                 fallbackAccentHex: col.accentHex
             )
             let outliers = buildOutlierSummary(
                 docs: docs,
                 safeFields: safeFields,
                 measureField: primaryMeasureField,
-                formulaContext: formulaContext
+                measureValuesByDocID: measureValuesByDocID
             )
             let health = buildHealthArcs(
                 docs: docs,
@@ -676,28 +711,22 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
                 weightedDocTotal += docs.count
             }
 
-            let previews: [CurioWidgetItemPreview] = docs.prefix(8).map { doc in
-                makeItemPreview(
-                    for: doc,
-                    in: col,
-                    safeFields: safeFields,
-                    measureField: primaryMeasureField,
-                    formulaContext: formulaContext,
-                    mediaVault: mediaVault,
-                    contrastCache: &contrastCache
-                )
-            }
-
-            for doc in docs.prefix(16) {
+            var previews: [CurioWidgetItemPreview] = []
+            previews.reserveCapacity(min(8, docs.count))
+            for (idx, doc) in docs.prefix(16).enumerated() {
                 let preview = makeItemPreview(
                     for: doc,
                     in: col,
                     safeFields: safeFields,
                     measureField: primaryMeasureField,
+                    measureValue: measureValuesByDocID[doc.id],
                     formulaContext: formulaContext,
                     mediaVault: mediaVault,
                     contrastCache: &contrastCache
                 )
+                if idx < 8 {
+                    previews.append(preview)
+                }
                 if doc.isFavorite {
                     candidatePinned.append(preview)
                 }
@@ -717,6 +746,7 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
                             in: col,
                             safeFields: safeFields,
                             measureField: primaryMeasureField,
+                            measureValue: measureValuesByDocID[doc.id],
                             formulaContext: formulaContext,
                             mediaVault: mediaVault,
                             contrastCache: &contrastCache
@@ -884,20 +914,39 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
         }
     }
 
+    private final class WidgetContrastAnalysisCache: @unchecked Sendable {
+        private let lock = NSLock()
+        private var storage: [String: (darkPill: Bool, peak: Double)] = [:]
+        private let maxEntries = 512
+
+        func get(_ sha256: String) -> (darkPill: Bool, peak: Double)? {
+            lock.lock()
+            defer { lock.unlock() }
+            return storage[sha256]
+        }
+
+        func set(_ sha256: String, value: (darkPill: Bool, peak: Double)) {
+            lock.lock()
+            defer { lock.unlock() }
+            if storage.count >= maxEntries {
+                storage.removeAll(keepingCapacity: true)
+            }
+            storage[sha256] = value
+        }
+    }
+
+    private static let sharedContrastCache = WidgetContrastAnalysisCache()
+
     private static func formatMeasure(_ value: Double, field: FieldDefinition?) -> String {
         guard let field else {
             return "\(Int(value.rounded()))"
         }
         if field.kind == .currency || !(field.configuration.currencyCode ?? "").isEmpty {
-            let fmt = NumberFormatter()
-            fmt.numberStyle = .currency
-            fmt.currencyCode = (field.configuration.currencyCode?.isEmpty == false) ? field.configuration.currencyCode : "USD"
+            let code = (field.configuration.currencyCode?.isEmpty == false) ? (field.configuration.currencyCode ?? "USD") : "USD"
             if abs(value) >= 1000 {
-                fmt.maximumFractionDigits = 0
+                return value.formatted(.currency(code: code).precision(.fractionLength(0)))
             }
-            if let str = fmt.string(from: NSNumber(value: value)) {
-                return str
-            }
+            return value.formatted(.currency(code: code))
         }
         if field.kind == .rating {
             return String(format: "★ %.1f", value)
@@ -919,44 +968,47 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
         docs: [DocumentRecord],
         safeFields: [FieldDefinition],
         measureField: FieldDefinition?,
-        formulaContext: FormulaEvaluationContext,
+        measureValuesByDocID: [UUID: Double],
         now: Date
     ) -> (points: [CurioWidgetTrendPoint], deltaText: String, isPositive: Bool) {
         guard !docs.isEmpty else { return ([], "", true) }
 
         let cal = Calendar.current
+        let shortMonths = cal.shortMonthSymbols
         let dateField = safeFields.first(where: { $0.kind == .date })
 
-        // Try 6-month bucketed series first when dates span multiple months; otherwise use top/recent item values so every collection gets a rich curve.
-        var monthSums: [Date: Double] = [:]
-        var monthCounts: [Date: Int] = [:]
+        @inline(__always)
+        func monthLabel(for monthKey: Int) -> String {
+            let monthIdx = ((monthKey % 12) + 12) % 12
+            return monthIdx < shortMonths.count ? shortMonths[monthIdx] : ""
+        }
+
+        // Bucket by integer (year * 12 + (month - 1)) to avoid constructing a Calendar Date per document.
+        var monthSums: [Int: Double] = [:]
+        var monthCounts: [Int: Int] = [:]
         for doc in docs {
             let rawDate: Date = {
                 if let df = dateField, case .date(let d) = doc.values[df.id] { return d }
                 return doc.createdAt
             }()
             let comps = cal.dateComponents([.year, .month], from: rawDate)
-            guard let mStart = cal.date(from: comps) else { continue }
-            monthCounts[mStart, default: 0] += 1
-            if let mf = measureField,
-               let num = FormulaAndSummaryEngine.evaluateField(mf, for: doc, in: formulaContext).numericValue,
-               num.isFinite {
-                monthSums[mStart, default: 0] += num
+            guard let y = comps.year, let m = comps.month else { continue }
+            let monthKey = y * 12 + (m - 1)
+            monthCounts[monthKey, default: 0] += 1
+            if let num = measureValuesByDocID[doc.id] {
+                monthSums[monthKey, default: 0] += num
             }
         }
-
-        let fmt = DateFormatter()
-        fmt.dateFormat = "MMM"
 
         if monthCounts.keys.count >= 3 {
             let orderedMonths = monthCounts.keys.sorted().suffix(8)
             var points: [CurioWidgetTrendPoint] = []
-            for (idx, mDate) in orderedMonths.enumerated() {
-                let val = (measureField != nil) ? (monthSums[mDate] ?? 0) : Double(monthCounts[mDate] ?? 0)
+            for (idx, mKey) in orderedMonths.enumerated() {
+                let val = (measureField != nil) ? (monthSums[mKey] ?? 0) : Double(monthCounts[mKey] ?? 0)
                 points.append(
                     CurioWidgetTrendPoint(
                         index: idx,
-                        label: fmt.string(from: mDate),
+                        label: monthLabel(for: mKey),
                         value: val,
                         formattedValue: formatMeasure(val, field: measureField)
                     )
@@ -970,8 +1022,7 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
             let chronological = docs.sorted { $0.createdAt < $1.createdAt }.suffix(8)
             var points: [CurioWidgetTrendPoint] = []
             for doc in chronological {
-                guard let num = FormulaAndSummaryEngine.evaluateField(mf, for: doc, in: formulaContext).numericValue,
-                      num.isFinite else { continue }
+                guard let num = measureValuesByDocID[doc.id] else { continue }
                 let shortTitle = String(doc.primaryTitle(fields: safeFields).prefix(8))
                 points.append(
                     CurioWidgetTrendPoint(
@@ -989,17 +1040,18 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
         }
 
         // Fallback: 6-month cumulative item growth curve so even brand-new collections render a clean sparkline
-        let currentMonth = cal.date(from: cal.dateComponents([.year, .month], from: now)) ?? now
+        let nowComps = cal.dateComponents([.year, .month], from: now)
+        let currentMonthKey = (nowComps.year ?? 2026) * 12 + ((nowComps.month ?? 1) - 1)
         var running = 0
         var fallbackPoints: [CurioWidgetTrendPoint] = []
         for offset in stride(from: -5, through: 0, by: 1) {
-            let mDate = cal.date(byAdding: .month, value: offset, to: currentMonth) ?? currentMonth
-            running += monthCounts[mDate] ?? 0
+            let mKey = currentMonthKey + offset
+            running += monthCounts[mKey] ?? 0
             let effectiveVal = (offset == 0 && running == 0) ? Double(docs.count) : Double(running)
             fallbackPoints.append(
                 CurioWidgetTrendPoint(
                     index: fallbackPoints.count,
-                    label: fmt.string(from: mDate),
+                    label: monthLabel(for: mKey),
                     value: effectiveVal,
                     formattedValue: "\(Int(effectiveVal))"
                 )
@@ -1033,7 +1085,7 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
         docs: [DocumentRecord],
         safeFields: [FieldDefinition],
         measureField: FieldDefinition?,
-        formulaContext: FormulaEvaluationContext,
+        measureValuesByDocID: [UUID: Double],
         fallbackAccentHex: String
     ) -> [CurioWidgetCategorySlice] {
         guard !docs.isEmpty else { return [] }
@@ -1062,10 +1114,7 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
 
         for doc in docs {
             let names = categoryBucketNames(for: catField, on: doc)
-            let numVal: Double? = measureField.flatMap { mf in
-                let v = FormulaAndSummaryEngine.evaluateField(mf, for: doc, in: formulaContext).numericValue
-                return (v?.isFinite == true) ? v : nil
-            }
+            let numVal = measureValuesByDocID[doc.id]
             for name in names {
                 counts[name, default: 0] += 1
                 if let numVal {
@@ -1140,13 +1189,13 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
         docs: [DocumentRecord],
         safeFields: [FieldDefinition],
         measureField: FieldDefinition?,
-        formulaContext: FormulaEvaluationContext
+        measureValuesByDocID: [UUID: Double]
     ) -> CurioWidgetOutlierSummary? {
         guard let mf = measureField, !docs.isEmpty else { return nil }
         var pairs: [(title: String, val: Double)] = []
+        pairs.reserveCapacity(min(docs.count, measureValuesByDocID.count))
         for doc in docs {
-            if let num = FormulaAndSummaryEngine.evaluateField(mf, for: doc, in: formulaContext).numericValue,
-               num.isFinite {
+            if let num = measureValuesByDocID[doc.id] {
                 pairs.append((doc.primaryTitle(fields: safeFields), num))
             }
         }
@@ -1285,6 +1334,7 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
         in col: CollectionSchema,
         safeFields: [FieldDefinition],
         measureField: FieldDefinition?,
+        measureValue: Double?,
         formulaContext: FormulaEvaluationContext,
         mediaVault: MediaVault?,
         contrastCache: inout [String: (darkPill: Bool, peak: Double)]
@@ -1317,9 +1367,7 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
 
         // Badge text (primary currency/rating/numeric value)
         var badge = ""
-        if let mf = measureField,
-           let num = FormulaAndSummaryEngine.evaluateField(mf, for: doc, in: formulaContext).numericValue,
-           num.isFinite {
+        if let mf = measureField, let num = measureValue {
             badge = formatMeasure(num, field: mf)
         } else if let ratingField = safeFields.first(where: { $0.kind == .rating }),
                   case .integer(let stars) = doc.values[ratingField.id], stars > 0 {
@@ -1330,9 +1378,7 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
         var quote = ""
         if let noteField = safeFields.first(where: { $0.kind == .multilineText || ($0.kind == .text && !$0.isPrimaryTitle && !$0.isSubtitle) }),
            case .text(let rawNote) = doc.values[noteField.id] {
-            let cleaned = rawNote
-                .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
-                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let cleaned = rawNote.split(whereSeparator: \.isWhitespace).joined(separator: " ")
             if !cleaned.isEmpty {
                 quote = String(cleaned.prefix(110))
             }
@@ -1349,9 +1395,10 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
 
         if let ref = coverRef, !col.isLocked {
             coverSHA = ref.sha256
-            if let cached = contrastCache[ref.sha256] {
+            if let cached = contrastCache[ref.sha256] ?? Self.sharedContrastCache.get(ref.sha256) {
                 usesDarkPill = cached.darkPill
                 peakOpacity = cached.peak
+                contrastCache[ref.sha256] = cached
             } else if let mediaVault,
                       let imgBytes = try? mediaVault.loadImageData(
                           for: ref,
@@ -1359,12 +1406,23 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
                           isLockedDomain: false,
                           decryptionKey: nil
                       ),
-                      let src = CGImageSourceCreateWithData(imgBytes as CFData, nil),
-                      let cgImg = CGImageSourceCreateImageAtIndex(src, 0, nil) {
+                      let src = CGImageSourceCreateWithData(imgBytes as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+                      let cgImg = CGImageSourceCreateThumbnailAtIndex(
+                          src,
+                          0,
+                          [
+                              kCGImageSourceCreateThumbnailFromImageAlways: true,
+                              kCGImageSourceShouldCacheImmediately: false,
+                              kCGImageSourceCreateThumbnailWithTransform: true,
+                              kCGImageSourceThumbnailMaxPixelSize: 256
+                          ] as CFDictionary
+                      ) {
                 let spec = GalleryCardContrastAnalyzer.analyze(cgImage: cgImg)
                 usesDarkPill = spec.usesDarkPill
                 peakOpacity = spec.vignettePeakOpacity
-                contrastCache[ref.sha256] = (usesDarkPill, peakOpacity)
+                let entry = (usesDarkPill, peakOpacity)
+                contrastCache[ref.sha256] = entry
+                Self.sharedContrastCache.set(ref.sha256, value: entry)
             }
         }
 
@@ -1638,6 +1696,7 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
             Self.markExcludedFromBackup(mediaDir)
 
             // 1. Purge stale / newly-locked thumbnails first
+            var existingSHAs = Set<String>()
             if let existing = try? fm.contentsOfDirectory(at: mediaDir, includingPropertiesForKeys: nil) {
                 for url in existing {
                     let leaf = url.lastPathComponent
@@ -1645,16 +1704,18 @@ public struct CurioWidgetSnapshot: Codable, Hashable, Sendable {
                     if !allowedSHAs.contains(prefix) {
                         try? fm.removeItem(at: url)
                     } else {
-                        Self.markExcludedFromBackup(url)
+                        existingSHAs.insert(prefix)
                     }
                 }
             }
 
             // 2. Write missing downsampled 360px unlocked thumbnails
             for sha in allowedSHAs {
+                if existingSHAs.contains(sha) {
+                    continue
+                }
                 let destURL = mediaDir.appendingPathComponent("\(sha)_w360.jpg", isDirectory: false)
                 guard !fm.fileExists(atPath: destURL.path) else {
-                    Self.markExcludedFromBackup(destURL)
                     continue
                 }
 

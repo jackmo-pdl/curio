@@ -101,14 +101,20 @@ final class CurioUITests: XCTestCase {
         app.launchArguments += ["-FASTLANE_SNAPSHOT", "YES", "-ui_testing"]
         app.launch()
 
-        let settingsTab = app.tabBars.buttons["Settings"].firstMatch
+        let homeTab = app.tabBars.buttons["Home"].firstMatch
+        let collectionsTab = app.tabBars.buttons["Collections"].firstMatch
+        let notesTab = app.tabBars.buttons["Notes"].firstMatch
+        let barcodesTab = app.tabBars.buttons["Barcodes"].firstMatch
         let searchTab = app.tabBars.buttons["Search"].firstMatch
-        XCTAssertTrue(settingsTab.waitForExistence(timeout: 15))
+        XCTAssertTrue(homeTab.waitForExistence(timeout: 15))
+        XCTAssertTrue(collectionsTab.waitForExistence(timeout: 5))
+        XCTAssertTrue(notesTab.waitForExistence(timeout: 5))
+        XCTAssertTrue(barcodesTab.waitForExistence(timeout: 5))
         XCTAssertTrue(searchTab.waitForExistence(timeout: 5))
         XCTAssertGreaterThan(
             searchTab.frame.minX,
-            settingsTab.frame.maxX,
-            "Expected Search button to be visually separated to the right of the main 3-tab group"
+            barcodesTab.frame.maxX,
+            "Expected Search button to be visually separated to the right of the main 4-tab group"
         )
 
         searchTab.tap()
@@ -201,6 +207,19 @@ final class CurioUITests: XCTestCase {
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
         if isPad {
             ensureSidebarVisibleIfPad(in: app, isPad: true)
+        } else if name == "Sync" || name == "Settings" {
+            let doneButton = app.navigationBars.buttons["Done"].firstMatch
+            if doneButton.exists && doneButton.isHittable {
+                doneButton.tap()
+                _ = doneButton.waitForNonExistence(timeout: 3)
+            }
+            selectTab(named: "Home", in: app)
+            let topBarID = name == "Sync" ? "curio.home.syncStatusPill" : "curio.home.settingsButton"
+            let topButton = app.buttons[topBarID].firstMatch
+            if topButton.waitForExistence(timeout: 5) {
+                topButton.tap()
+            }
+            return
         }
 
         let tabBarButton = app.tabBars.buttons[name].firstMatch

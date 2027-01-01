@@ -29,12 +29,6 @@ public enum CurioSymbolMicroMotion {
 
 // MARK: - 1. Copy Confirmation Checkmark Morph (`doc.on.doc` ↔ `checkmark`)
 
-private struct CurioCopyCheckmarkTransitionModifier: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-    }
-}
-
 /// Self-contained Copy button that morphs `doc.on.doc` → `checkmark` for `1.2s` before morphing back.
 public struct CurioCopyFeedbackButton: View {
     public enum VisualChrome: Sendable {
@@ -160,13 +154,11 @@ private struct CurioCopyChromeButtonStyleModifier: ViewModifier {
     }
 }
 
-// MARK: - 2. Vault Lock / Unlock Padlock Swing (`lock.fill` ↔ `lock.open.fill` + `.wiggle`)
+// MARK: - 2. Vault Lock / Unlock Padlock Icon (`lock.fill` ↔ `lock.open.fill`)
 
 public struct CurioVaultPadlockIcon: View {
     public let isUnlocked: Bool
     public var failedAttemptCount: Int = 0
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(isUnlocked: Bool, failedAttemptCount: Int = 0) {
         self.isUnlocked = isUnlocked
@@ -175,25 +167,10 @@ public struct CurioVaultPadlockIcon: View {
 
     public var body: some View {
         Image(systemName: isUnlocked ? "lock.open.fill" : "lock.fill")
-            .modifier(CurioLockSymbolEffectsModifier(failedAttemptCount: failedAttemptCount))
-    }
-}
-
-private struct CurioLockSymbolEffectsModifier: ViewModifier {
-    let failedAttemptCount: Int
-
-    func body(content: Content) -> some View {
-        content
     }
 }
 
 // MARK: - 3. Secret Field Eye Reveal (`eye` ↔ `eye.slash` + Blur-to-Sharp Crossfade)
-
-private struct CurioEyeRevealTransitionModifier: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-    }
-}
 
 /// Persistent secret field display + morphing `eye` ↔ `eye.slash` toggle + `doc.on.doc` ↔ `checkmark` copy button.
 public struct CurioAnimatedSecretValueRow: View {
@@ -325,7 +302,7 @@ private struct CurioSecretBlurUnredactModifier: ViewModifier {
     }
 }
 
-// MARK: - 4. Pin / Favorite Pop (`pin` ↔ `pin.fill` + `.bounce.up`)
+// MARK: - 4. Pin / Favorite Pop (`pin` ↔ `pin.fill` + Sensory Feedback)
 
 private struct CurioPinSymbolEffectsModifier: ViewModifier {
     let isPinned: Bool
@@ -335,15 +312,7 @@ private struct CurioPinSymbolEffectsModifier: ViewModifier {
     }
 }
 
-// MARK: - 5. View Switcher & General Symbol Replace Morph
-
-private struct CurioSymbolReplaceTransitionModifier: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-    }
-}
-
-// MARK: - 6. Inline Checklist & Table Checkbox Fill (`circle` ↔ `checkmark.circle.fill`)
+// MARK: - 5. Inline Checklist & Table Checkbox Fill (`circle` ↔ `checkmark.circle.fill`)
 
 public struct CurioAnimatedCheckboxGlyph: View {
     public let isChecked: Bool
@@ -351,8 +320,6 @@ public struct CurioAnimatedCheckboxGlyph: View {
     public var checkedColor: Color = .accentColor
     public var uncheckedColor: Color = Color.secondary.opacity(0.55)
     public var playsSensoryFeedback: Bool = false
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(
         isChecked: Bool,
@@ -396,38 +363,10 @@ public struct CurioOfflineModeStatusIcon: View {
     }
 }
 
-private struct CurioActiveSyncRotationModifier: ViewModifier {
-    let isActive: Bool
-
-    func body(content: Content) -> some View {
-        content
-    }
-}
-
 // MARK: - Public Convenience Modifiers
 
 public extension View {
-    func curioCopyCheckmarkTransition() -> some View {
-        modifier(CurioCopyCheckmarkTransitionModifier())
-    }
-
-    func curioLockSymbolEffects(failedAttemptCount: Int = 0) -> some View {
-        modifier(CurioLockSymbolEffectsModifier(failedAttemptCount: failedAttemptCount))
-    }
-
-    func curioEyeRevealTransition() -> some View {
-        modifier(CurioEyeRevealTransitionModifier())
-    }
-
     func curioPinSymbolEffects(isPinned: Bool) -> some View {
         modifier(CurioPinSymbolEffectsModifier(isPinned: isPinned))
-    }
-
-    func curioSymbolReplaceTransition() -> some View {
-        modifier(CurioSymbolReplaceTransitionModifier())
-    }
-
-    func curioActiveSyncRotation(isActive: Bool) -> some View {
-        modifier(CurioActiveSyncRotationModifier(isActive: isActive))
     }
 }

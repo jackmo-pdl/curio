@@ -54,7 +54,7 @@ struct MacBarcodeNotesEditorView: View {
             VStack(alignment: .leading, spacing: 14) {
                 // Apple Notes Centered Timestamp Line
                 Text(dateStr)
-                    .font(.system(size: 12))
+                    .font(CurioTypography.secondaryMeta)
                     .foregroundStyle(.tertiary)
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding(.top, 2)
@@ -79,7 +79,7 @@ struct MacBarcodeNotesEditorView: View {
                     prompt: Text("Barcode Title").foregroundStyle(.secondary.opacity(0.5))
                 )
                 .textFieldStyle(.plain)
-                .font(.system(size: 20, weight: .semibold))
+                .font(CurioTypography.icon(size: 20, weight: .semibold))
                 .foregroundStyle(.primary)
                 .padding(.top, 2)
 
@@ -145,7 +145,7 @@ struct MacBarcodeNotesEditorView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 8) {
                         Text("Content")
-                            .font(.system(size: 12, weight: .medium))
+                            .font(CurioTypography.secondaryMetaMedium)
                             .foregroundStyle(.secondary)
 
                         Spacer(minLength: 6)
@@ -155,7 +155,7 @@ struct MacBarcodeNotesEditorView: View {
                                 isPayloadExpanded.toggle()
                             }
                         }
-                        .font(.system(size: 12))
+                        .font(CurioTypography.secondaryMeta)
                         .foregroundStyle(.secondary)
                         .buttonStyle(.plain)
                     }
@@ -163,7 +163,7 @@ struct MacBarcodeNotesEditorView: View {
                     ZStack(alignment: .topLeading) {
                         if payload.isEmpty {
                             Text("Barcode data, link, or text…")
-                                .font(.system(size: 13, design: .monospaced))
+                                .font(CurioTypography.codeValue)
                                 .foregroundStyle(.secondary.opacity(0.5))
                                 .padding(.horizontal, 13)
                                 .padding(.vertical, 10)
@@ -172,7 +172,7 @@ struct MacBarcodeNotesEditorView: View {
 
                         TextEditor(text: $payload)
                             .focused($isPayloadFocused)
-                            .font(.system(size: 13, design: .monospaced))
+                            .font(CurioTypography.codeValue)
                             .scrollContentBackground(.hidden)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 5)
@@ -196,13 +196,13 @@ struct MacBarcodeNotesEditorView: View {
                 // Clean Notes Area
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Notes")
-                        .font(.system(size: 12, weight: .medium))
+                        .font(CurioTypography.secondaryMetaMedium)
                         .foregroundStyle(.secondary)
 
                     ZStack(alignment: .topLeading) {
                         if notes.isEmpty {
                             Text("Add notes…")
-                                .font(.system(size: 14))
+                                .font(CurioTypography.fieldValue)
                                 .foregroundStyle(.tertiary)
                                 .padding(.horizontal, 13)
                                 .padding(.vertical, 10)
@@ -210,7 +210,7 @@ struct MacBarcodeNotesEditorView: View {
                         }
 
                         TextEditor(text: $notes)
-                            .font(.system(size: 14))
+                            .font(CurioTypography.fieldValue)
                             .scrollContentBackground(.hidden)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 5)
@@ -255,9 +255,9 @@ struct MacBarcodeNotesEditorView: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "chevron.down")
-                            .font(.system(size: 11.5, weight: .bold))
+                            .font(CurioTypography.badge)
                         Text(backLabel)
-                            .font(.system(size: 12.5, weight: .medium))
+                            .font(CurioTypography.secondaryMetaMedium)
                     }
                     .padding(.horizontal, 10)
                     .frame(height: 28)
@@ -310,7 +310,7 @@ struct MacBarcodeNotesEditorView: View {
                     .disabled(!diag.isValid)
                 } label: {
                     Image(systemName: copiedImageFlash ? "checkmark" : "square.and.arrow.up")
-                        .font(.system(size: 12.5, weight: .semibold))
+                        .font(CurioTypography.sectionHeader)
                         .frame(width: 28, height: 28)
                 }
                 .menuStyle(.borderlessButton)
@@ -341,16 +341,16 @@ struct MacBarcodeNotesEditorView: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 Image(systemName: icon)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(CurioTypography.rowTitleSelected)
                     .foregroundStyle(.primary)
                     .frame(width: 18)
                 Text(title)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(CurioTypography.rowTitleSelected)
                     .foregroundStyle(.primary)
                 Spacer()
                 if showsChevron {
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(CurioTypography.badge)
                         .foregroundStyle(.tertiary)
                 }
             }
@@ -378,9 +378,9 @@ struct MacBarcodeWholeActionPillButton: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Image(systemName: icon)
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .font(CurioTypography.badge)
                 Text(title)
-                    .font(.system(size: 12.5, weight: .semibold))
+                    .font(CurioTypography.sectionHeader)
                     .lineLimit(1)
             }
             .allowsHitTesting(false)
@@ -436,15 +436,15 @@ struct MacBarcodeSavedLibraryView: View {
                         .fill(Color.accentColor.opacity(colorScheme == .dark ? 0.18 : 0.10))
                         .frame(width: 60, height: 60)
                     Image(systemName: "barcode.viewfinder")
-                        .font(.system(size: 26, weight: .medium))
+                        .font(CurioTypography.icon(size: 26, weight: .medium))
                         .foregroundStyle(Color.accentColor)
                 }
 
                 Text("No Saved Barcodes Yet")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(CurioTypography.sectionTitle)
 
                 Text("Scan a barcode or create one in Barcode Studio, then save it here with notes, links, or checklists.")
-                    .font(.system(size: 13))
+                    .font(CurioTypography.rowTitle)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 320)
@@ -486,24 +486,24 @@ struct MacBarcodeSavedLibraryView: View {
                         .fill(Color.accentColor.opacity(colorScheme == .dark ? 0.18 : 0.10))
                         .frame(width: 44, height: 44)
                     Image(systemName: resolvedSym.symbolName)
-                        .font(.system(size: 18, weight: .semibold))
+                        .font(CurioTypography.titleHeading)
                         .foregroundStyle(Color.accentColor)
                 }
 
                 VStack(alignment: .leading, spacing: 2.5) {
                     Text(item.title)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(CurioTypography.cardTitle)
                         .foregroundStyle(.primary)
                         .lineLimit(1)
 
                     Text(CurioBarcodeFriendlyCopy.friendlyTitle(for: resolvedSym))
-                        .font(.system(size: 12))
+                        .font(CurioTypography.secondaryMeta)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
 
                     if !notePreview.isEmpty {
                         Text(notePreview)
-                            .font(.system(size: 11.5))
+                            .font(CurioTypography.captionMeta)
                             .foregroundStyle(.tertiary)
                             .lineLimit(1)
                     }
@@ -512,7 +512,7 @@ struct MacBarcodeSavedLibraryView: View {
                 Spacer(minLength: 8)
 
                 Image(systemName: "chevron.forward")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(CurioTypography.sectionHeader)
                     .foregroundStyle(.tertiary)
             }
             .padding(.horizontal, 15)
@@ -680,7 +680,7 @@ struct MacBarcodeDestinationPickerSheet: View {
                         CurioFormCard {
                             if candidateNotes.isEmpty {
                                 Text("No matching notes.")
-                                    .font(.system(size: 13))
+                                    .font(CurioTypography.rowTitle)
                                     .foregroundStyle(.secondary)
                                     .padding(14)
                             } else {
@@ -721,7 +721,7 @@ struct MacBarcodeDestinationPickerSheet: View {
                     CurioFormCard {
                         if colDocs.isEmpty {
                             Text("No documents in \(col.name) yet.")
-                                .font(.system(size: 13))
+                                .font(CurioTypography.rowTitle)
                                 .foregroundStyle(.secondary)
                                 .padding(14)
                         } else {
@@ -791,7 +791,7 @@ struct MacBarcodeDestinationPickerSheet: View {
                     CurioFormCard {
                         if unlockedCollections.isEmpty {
                             Text("Create or unlock a collection first to save this barcode to a document.")
-                                .font(.system(size: 13))
+                                .font(CurioTypography.rowTitle)
                                 .foregroundStyle(.secondary)
                                 .padding(14)
                         } else {
@@ -872,7 +872,7 @@ struct MacBarcodeDestinationPickerSheet: View {
         CurioFormCard {
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 13, weight: .medium))
+                    .font(CurioTypography.rowTitleSelected)
                     .foregroundStyle(.secondary)
                 TextField(
                     "",
@@ -880,7 +880,7 @@ struct MacBarcodeDestinationPickerSheet: View {
                     prompt: Text(prompt).foregroundStyle(.secondary.opacity(0.55))
                 )
                 .textFieldStyle(.plain)
-                .font(.system(size: 13.5))
+                .font(CurioTypography.rowTitle)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
@@ -895,17 +895,17 @@ struct MacBarcodeDestinationPickerSheet: View {
     ) -> some View {
         HStack(spacing: 11) {
             Image(systemName: icon)
-                .font(.system(size: 13.5, weight: .medium))
+                .font(CurioTypography.rowTitleSelected)
                 .foregroundStyle(.primary)
                 .frame(width: 19)
             VStack(alignment: .leading, spacing: 1.5) {
                 Text(title)
-                    .font(.system(size: 13.5, weight: .medium))
+                    .font(CurioTypography.rowTitleSelected)
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                 if let subtitle {
                     Text(subtitle)
-                        .font(.system(size: 11.5))
+                        .font(CurioTypography.captionMeta)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
@@ -913,7 +913,7 @@ struct MacBarcodeDestinationPickerSheet: View {
             Spacer()
             if showsChevron {
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(CurioTypography.badge)
                     .foregroundStyle(.tertiary)
             }
         }
@@ -935,16 +935,16 @@ struct MacParsedBarcodeDisclosureRow: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 Image(systemName: parsed.kind.symbolName)
-                    .font(.system(size: 13.5, weight: .semibold))
+                    .font(CurioTypography.rowTitleSemibold)
                     .foregroundStyle(Color(hex: colorScheme == .dark ? "#5AC8FA" : "#007AFF"))
                     .frame(width: 22)
 
                 VStack(alignment: .leading, spacing: 1.5) {
                     Text("Parsed \(parsed.kind.shortBadgeTitle) Details")
-                        .font(.system(size: 12.5, weight: .semibold))
+                        .font(CurioTypography.sectionHeader)
                         .foregroundStyle(.primary)
                     Text("\(parsed.totalFieldCount) structured fields — \(parsed.subtitle)")
-                        .font(.system(size: 11))
+                        .font(CurioTypography.captionMeta)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
@@ -952,7 +952,7 @@ struct MacParsedBarcodeDisclosureRow: View {
                 Spacer(minLength: 6)
 
                 Image(systemName: "chevron.forward")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(CurioTypography.badge)
                     .foregroundStyle(.secondary)
             }
             .padding(.horizontal, 13)
@@ -1011,10 +1011,10 @@ struct MacBarcodeParsedDetailsContentView: View {
                     CurioSettingsBadgeIcon(systemName: doc.kind.symbolName, colorHex: "#007AFF")
                     VStack(alignment: .leading, spacing: 2) {
                         Text(doc.title)
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(CurioTypography.cardTitle)
                             .foregroundStyle(.primary)
                         Text(doc.kind.displayName)
-                            .font(.system(size: 12))
+                            .font(CurioTypography.secondaryMeta)
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -1030,27 +1030,27 @@ struct MacBarcodeParsedDetailsContentView: View {
                         if let match = catalogMatch {
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(match.title)
-                                    .font(.system(size: 13.5, weight: .semibold))
+                                    .font(CurioTypography.rowTitleSemibold)
                                 if !match.creator.isEmpty {
                                     Text(match.creator)
-                                        .font(.system(size: 12))
+                                        .font(CurioTypography.secondaryMeta)
                                         .foregroundStyle(.secondary)
                                 }
                                 HStack(spacing: 8) {
                                     if let yr = match.year {
                                         Text(String(yr))
-                                            .font(.system(size: 11.5, design: .monospaced))
+                                            .font(CurioTypography.codeCaption)
                                             .foregroundStyle(.secondary)
                                     }
                                     if !match.genre.isEmpty {
                                         Text(match.genre)
-                                            .font(.system(size: 11.5))
+                                            .font(CurioTypography.captionMeta)
                                             .foregroundStyle(.secondary)
                                     }
                                 }
                                 if !match.summary.isEmpty {
                                     Text(match.summary)
-                                        .font(.system(size: 11.5))
+                                        .font(CurioTypography.captionMeta)
                                         .foregroundStyle(.secondary)
                                         .lineLimit(4)
                                 }
@@ -1073,7 +1073,7 @@ struct MacBarcodeParsedDetailsContentView: View {
                                             ? "Looking up \(lookup.category == .books ? "book" : "product") details…"
                                             : (catalogLookupAttemptedOnline ? "No online match found — Try Again" : "Look Up \(lookup.category == .books ? "Book" : "Product") Details")
                                     )
-                                    .font(.system(size: 13))
+                                    .font(CurioTypography.rowTitle)
                                     Spacer()
                                 }
                                 .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
@@ -1177,12 +1177,11 @@ struct MacBarcodeParsedDetailsContentView: View {
     private func actionRowLabel(title: String, icon: String, isConfirmed: Bool = false) -> some View {
         HStack(spacing: 10) {
             Image(systemName: icon)
-                .font(.system(size: 13.5, weight: .medium))
+                .font(CurioTypography.rowTitleSelected)
                 .foregroundStyle(isConfirmed ? CurioSymbolMicroMotion.confirmGreen : Color.accentColor)
-                .curioCopyCheckmarkTransition()
                 .frame(width: 20)
             Text(title)
-                .font(.system(size: 13.5))
+                .font(CurioTypography.rowTitle)
                 .foregroundStyle(isConfirmed ? CurioSymbolMicroMotion.confirmGreen : .primary)
             Spacer()
         }
@@ -1214,18 +1213,18 @@ struct MacBarcodeParsedDetailsContentView: View {
             } label: {
                 HStack(alignment: .top, spacing: 10) {
                     Text(field.label)
-                        .font(.system(size: 12.5))
+                        .font(CurioTypography.secondaryMeta)
                         .foregroundStyle(.secondary)
 
                     Spacer(minLength: 8)
 
                     if isCopied {
                         Label("Copied", systemImage: "checkmark")
-                            .font(.system(size: 11.5, weight: .semibold))
+                            .font(CurioTypography.badge)
                             .foregroundStyle(Color(hex: "#34C759"))
                     } else {
                         Text(displayValue)
-                            .font(.system(size: 13, weight: .medium))
+                            .font(CurioTypography.rowTitleSelected)
                             .foregroundStyle(.primary)
                             .multilineTextAlignment(.trailing)
                     }
@@ -1246,9 +1245,8 @@ struct MacBarcodeParsedDetailsContentView: View {
                     }
                 } label: {
                     Image(systemName: isRevealed ? "eye.slash" : "eye")
-                        .font(.system(size: 12))
+                        .font(CurioTypography.secondaryMeta)
                         .foregroundStyle(.secondary)
-                        .curioEyeRevealTransition()
                         .frame(width: 22, height: 22)
                 }
                 .buttonStyle(.plain)

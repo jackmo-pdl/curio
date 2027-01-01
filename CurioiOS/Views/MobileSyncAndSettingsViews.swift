@@ -10,6 +10,8 @@ public enum PadSyncDetailDestination: Hashable {
     case overview
     case showPairingCode
     case peer(UUID)
+    case localWiFiMode
+    case encryptediCloudRelayMode
     case transportOptions
 }
 
@@ -58,20 +60,26 @@ public enum PadSettingsCategory: String, CaseIterable, Identifiable, Hashable {
     }
 
     public var accentHex: String {
-        "#007AFF"
+        CurioSemanticAccentHex.settingsClassicBlue
     }
 }
 
 public struct MobileSyncHubView: View {
     @Bindable var store: MobileWorkspaceStore
+    public var onDismissModal: (() -> Void)? = nil
 
-    public init(store: MobileWorkspaceStore) {
+    public init(store: MobileWorkspaceStore, onDismissModal: (() -> Void)? = nil) {
         self.store = store
+        self.onDismissModal = onDismissModal
     }
 
     public var body: some View {
         NavigationStack {
-            LinkedDevicesSyncView(store: store, navigationTitle: "Sync")
+            LinkedDevicesSyncView(
+                store: store,
+                navigationTitle: "Sync",
+                onDismissModal: onDismissModal
+            )
         }
     }
 }
@@ -80,27 +88,57 @@ public struct LinkedDevicesSyncView: View {
     @Bindable var store: MobileWorkspaceStore
     public var navigationTitle: String = "Linked Devices & QR Sync"
     public var padSelection: Binding<PadSyncDetailDestination>? = nil
+    public var onDismissModal: (() -> Void)? = nil
 
+    @Environment(\.colorScheme) private var colorScheme
     @State private var showQRScanner: Bool = false
     @State private var isSyncingNow: Bool = false
+    @State private var showOfflineRelayConsentAlert: Bool = false
+    @State private var showiCloudRelayFolderPicker: Bool = false
 
     public init(
         store: MobileWorkspaceStore,
         navigationTitle: String = "Linked Devices & QR Sync",
-        padSelection: Binding<PadSyncDetailDestination>? = nil
+        padSelection: Binding<PadSyncDetailDestination>? = nil,
+        onDismissModal: (() -> Void)? = nil
     ) {
         self.store = store
         self.navigationTitle = navigationTitle
         self.padSelection = padSelection
+        self.onDismissModal = onDismissModal
     }
 
     public var body: some View {
         let _ = store.syncStatusRevision
+        let _ = store.privacyRefreshRevision
+        let syncSettings = CurioSyncSettings.shared
         let peers = store.syncKeyring.trustedPeers
         let localDesc = store.syncKeyring.localDeviceDescriptor
         let isPadSplit = (padSelection != nil)
+        let visualState = store.homeSyncVisualState
 
         return List {
+            Section {
+                HStack(spacing: 12) {
+                    Image(systemName: visualState.symbolName)
+                        .font(.headline)
+                        .foregroundStyle(visualState.iconColor(for: colorScheme))
+                        .frame(width: 28, height: 28)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(store.homeSyncStatusSummaryTitle)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.primary)
+                        Text(store.homeSyncStatusDetailText)
+                            .font(.caption)
+                            .foregroundStyle(visualState == .error ? visualState.iconColor(for: colorScheme) : .secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.vertical, 2)
+            }
+
             Section {
                 Button {
                     showQRScanner = true
@@ -146,7 +184,7 @@ public struct LinkedDevicesSyncView: View {
                     }
                 }
             } header: {
-                CurioMobileSectionHeader("Link a Device")
+                CurioMobileSectionHeader("Link via QR (Local Wi-Fi or Separate Apple ID)")
             }
             .textCase(nil)
 
@@ -214,6 +252,80 @@ public struct LinkedDevicesSyncView: View {
             .textCase(nil)
 
             Section {
+                if let padSelection {
+                    let isSelected = (padSelection.wrappedValue == .localWiFiMode)
+                    Button {
+                        CurioMobileAppleMotion.performSelection {
+                            padSelection.wrappedValue = .localWiFiMode
+                        }
+                    } label: {
+                        HStack(spacing: 12) {
+                            CurioMobileBadgeIcon(systemName: "wifi", colorHex: "#0088FF")
+                            Text("Local Wi-Fi & Hotspot")
+                                .fontWeight(isSelected ? .semibold : .regular)
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            Text(syncSettings.isLocalPeerSyncEnabled ? "On" : "Off")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                            CurioAppleDisclosureChevron()
+                        }
+                    }
+                    .buttonStyle(CurioMobileInteractiveRowButtonStyle())
+                    .listRowBackground(
+                        isSelected ? Color.accentColor.opacity(0.13) : Color(.secondarySystemGroupedBackground)
+                    )
+                } else {
+                    NavigationLink {
+                        MobileSyncModeDetailPage(store: store, mode: .localWiFi)
+                    } label: {
+                        HStack(spacing: 12) {
+                            CurioMobileBadgeIcon(systemName: "wifi", colorHex: "#0088FF")
+                            Text("Local Wi-Fi & Hotspot")
+                            Spacer()
+                            Text(syncSettings.isLocalPeerSyncEnabled ? "On" : "Off")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+
+                if let padSelection {
+                    let isSelected = (padSelection.wrappedValue == .encryptediCloudRelayMode)
+                    Button {
+                        CurioMobileAppleMotion.performSelection {
+                            padSelection.wrappedValue = .encryptediCloudRelayMode
+                        }
+                    } label: {
+                        HStack(spacing: 12) {
+                            CurioMobileBadgeIcon(systemName: "icloud.fill", colorHex: "#0088FF")
+                            Text("Encrypted iCloud Relay")
+                                .fontWeight(isSelected ? .semibold : .regular)
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            Text(syncSettings.isEncryptediCloudRelayEnabled ? "On" : "Off")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                            CurioAppleDisclosureChevron()
+                        }
+                    }
+                    .buttonStyle(CurioMobileInteractiveRowButtonStyle())
+                    .listRowBackground(
+                        isSelected ? Color.accentColor.opacity(0.13) : Color(.secondarySystemGroupedBackground)
+                    )
+                } else {
+                    NavigationLink {
+                        MobileSyncModeDetailPage(store: store, mode: .iCloudRelay)
+                    } label: {
+                        HStack(spacing: 12) {
+                            CurioMobileBadgeIcon(systemName: "icloud.fill", colorHex: "#0088FF")
+                            Text("Encrypted iCloud Relay")
+                            Spacer()
+                            Text(syncSettings.isEncryptediCloudRelayEnabled ? "On" : "Off")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+
                 Button {
                     isSyncingNow = true
                     Task {
@@ -224,11 +336,12 @@ public struct LinkedDevicesSyncView: View {
                     HStack(spacing: 12) {
                         CurioMobileBadgeIcon(
                             systemName: "arrow.triangle.2.circlepath",
-                            colorHex: "#007AFF",
+                            colorHex: CurioSemanticAccentHex.settingsClassicBlue,
                             isRotating: isSyncingNow || store.isSynchronizingInFlight
                         )
+                        let syncDisabled = isSyncingNow || (peers.isEmpty && !store.canRunSameAppleIDCloudAutoSync)
                         Text((isSyncingNow || store.isSynchronizingInFlight) ? "Syncing…" : "Sync Now")
-                            .foregroundStyle(peers.isEmpty ? .secondary : .primary)
+                            .foregroundStyle(syncDisabled ? .secondary : .primary)
                         Spacer()
                         if isSyncingNow {
                             ProgressView()
@@ -241,7 +354,7 @@ public struct LinkedDevicesSyncView: View {
                     }
                 }
                 .buttonStyle(.plain)
-                .disabled(isSyncingNow || peers.isEmpty)
+                .disabled(isSyncingNow || (peers.isEmpty && !store.canRunSameAppleIDCloudAutoSync))
 
                 if let padSelection {
                     let isSelected = (padSelection.wrappedValue == .transportOptions)
@@ -251,8 +364,8 @@ public struct LinkedDevicesSyncView: View {
                         }
                     } label: {
                         HStack(spacing: 12) {
-                            CurioMobileBadgeIcon(systemName: "antenna.radiowaves.left.and.right", colorHex: "#007AFF")
-                            Text("Sync Transport & Options")
+                            CurioMobileBadgeIcon(systemName: "slider.horizontal.3", colorHex: CurioSemanticAccentHex.settingsClassicBlue)
+                            Text("Advanced & Diagnostics")
                                 .fontWeight(isSelected ? .semibold : .regular)
                                 .foregroundStyle(.primary)
                             Spacer()
@@ -268,12 +381,15 @@ public struct LinkedDevicesSyncView: View {
                         SyncTransportOptionsPage(store: store)
                     } label: {
                         HStack(spacing: 12) {
-                            CurioMobileBadgeIcon(systemName: "antenna.radiowaves.left.and.right", colorHex: "#007AFF")
-                            Text("Sync Transport & Options")
+                            CurioMobileBadgeIcon(systemName: "slider.horizontal.3", colorHex: CurioSemanticAccentHex.settingsClassicBlue)
+                            Text("Advanced & Diagnostics")
                         }
                     }
                 }
+            } header: {
+                CurioMobileSectionHeader("Sync Modes")
             }
+            .textCase(nil)
         }
         .listStyle(.insetGrouped)
         .curioMobileListEdgeBlur()
@@ -281,17 +397,44 @@ public struct LinkedDevicesSyncView: View {
         .navigationBarTitleDisplayMode(isPadSplit ? .inline : (navigationTitle == "Sync" ? .large : .inline))
         .curioMobileCompactNavigationTitle(navigationTitle)
         .toolbar {
+            if let onDismissModal {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(action: onDismissModal) {
+                        CurioAppleToolbarIcon("xmark")
+                    }
+                    .accessibilityLabel("Done")
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 MobileInfoGuideButton(
-                    title: "Linked Devices & QR Sync",
-                    summary: "Curio links your iPhone, iPad, and Mac directly using independent device keys with zero cloud accounts or servers.",
+                    title: "Devices & Encrypted Sync",
+                    summary: "Devices signed into the same Apple ID connect automatically via end-to-end encrypted iCloud Keychain when Encrypted iCloud Relay is enabled — or link any device optically via QR code.",
                     steps: [
-                        ("Post-Quantum Device Keys", "Each device generates its own post-quantum hybrid device keypair stored in ThisDeviceOnly Keychain."),
-                        ("60-Digit Safety Numbers", "Tap any linked device to view its 60-digit Safety Number or unlink it."),
-                        ("Encrypted iCloud Relay & Local Sync", "Syncs fixed-size (4 KB, 64 KB, or 1 MB) padded ciphertext envelopes over local Wi-Fi, Encrypted iCloud Relay, or a Blind Mailbox folder — Apple never sees keys or metadata."),
-                        ("Keep on this device only", "Collections with 'Keep on this device only' enabled are strictly excluded from sync.")
+                        ("Encrypted iCloud Relay", "Automatically discovers your iPhone, iPad, and Mac on the same Apple ID via E2EE iCloud Keychain and exchanges fixed-size (4 KB, 64 KB, or 1 MB) padded ciphertext."),
+                        ("Local Wi-Fi & Hotspot", "Syncs directly peer-to-peer over Bonjour on local Wi-Fi or Personal Hotspot — even while Offline Mode is enabled."),
+                        ("60-Digit Safety Numbers", "Tap any linked device to compare its 60-digit Safety Number or unlink it."),
+                        ("Keep on this device only", "Collections marked 'Keep on this device only' are strictly excluded from sync.")
                     ]
                 )
+            }
+        }
+        .alert("Offline Mode Is On", isPresented: $showOfflineRelayConsentAlert) {
+            Button("Keep Offline", role: .cancel) {}
+            Button("Disable Offline Mode") {
+                CurioPrivacyPolicy.shared.isOfflineModeEnabled = false
+                store.privacyRefreshRevision &+= 1
+                enableEncryptediCloudRelay()
+            }
+        } message: {
+            Text("Encrypted iCloud Relay exchanges only QR-keyed post-quantum padded ciphertext over iCloud. Turn off Offline Mode to enable it?")
+        }
+        .fileImporter(
+            isPresented: $showiCloudRelayFolderPicker,
+            allowedContentTypes: [.folder],
+            allowsMultipleSelection: false
+        ) { result in
+            if case .success(let urls) = result, let folder = urls.first {
+                store.configureiCloudRelayFolderURL(folder)
             }
         }
         .fullScreenCover(isPresented: $showQRScanner) {
@@ -304,6 +447,20 @@ public struct LinkedDevicesSyncView: View {
                     }
                 }
             }
+        }
+    }
+
+    private func enableEncryptediCloudRelay() {
+        CurioSyncSettings.shared.isEncryptediCloudRelayEnabled = true
+        if ZeroKnowledgeiCloudRelay.isCloudKitContainerEntitled {
+            UIApplication.shared.registerForRemoteNotifications()
+        }
+        CurioTipKitCoordinator.markSyncServiceUsed()
+        store.syncStatusRevision &+= 1
+        if store.iCloudRelay.isReadyWithoutFolderPrompt {
+            store.scheduleAutomaticSyncIfEnabled()
+        } else {
+            showiCloudRelayFolderPicker = true
         }
     }
 }
@@ -417,8 +574,10 @@ struct ShowPairingCodePage: View {
                         using: store.syncCoordinator
                     )) == true {
                         try? store.reloadFromDatabase()
+                        store.lastSyncErrorMessage = nil
                         store.syncStatusRevision &+= 1
                         store.lastSyncSummary = "Paired & synced via Encrypted iCloud Relay"
+                        CurioTipKitCoordinator.markSyncServiceUsed()
                         store.showToast("Paired & synced")
                         break
                     }
@@ -457,6 +616,7 @@ struct ShowPairingCodePage: View {
             let ip = (port != nil) ? LocalPeerSyncService.primaryLocalIPv4Address() : nil
             if let (desc, _) = try? store.syncKeyring.createPairingSession(localHost: ip, localPort: port) {
                 activeSession = desc
+                CurioTipKitCoordinator.markSyncServiceUsed()
             }
         }
     }
@@ -550,70 +710,16 @@ struct PeerDeviceSafetyDetailPage: View {
 }
 
 struct SyncTransportOptionsPage: View {
-    private enum FolderPickerMode {
-        case blindMailbox
-        case iCloudRelay
-    }
-
     @Bindable var store: MobileWorkspaceStore
-    @State private var folderPickerMode: FolderPickerMode?
-    @State private var showOfflineRelayConsentAlert: Bool = false
+    @State private var showBlindMailboxFolderPicker: Bool = false
     @State private var showSyncDiagnostics: Bool = false
 
     var body: some View {
         let _ = store.syncStatusRevision
-        let _ = store.privacyRefreshRevision
         let syncSettings = CurioSyncSettings.shared
-        let relayBacking = store.iCloudRelay.activeTransportBacking
 
         return List {
             Section {
-                Toggle("Local Wi-Fi & Hotspot Peer Sync", isOn: Binding(
-                    get: { syncSettings.isLocalPeerSyncEnabled },
-                    set: { val in
-                        syncSettings.isLocalPeerSyncEnabled = val
-                        if val {
-                            store.localPeerSync.startListening()
-                            store.scheduleAutomaticSyncIfEnabled()
-                        } else {
-                            store.localPeerSync.stopListening()
-                        }
-                        store.syncStatusRevision &+= 1
-                    }
-                ))
-
-                Toggle("Encrypted iCloud Relay", isOn: Binding(
-                    get: { syncSettings.isEncryptediCloudRelayEnabled },
-                    set: { val in
-                        if val {
-                            if CurioPrivacyPolicy.shared.isOfflineModeEnabled {
-                                showOfflineRelayConsentAlert = true
-                            } else {
-                                enableEncryptediCloudRelay()
-                            }
-                        } else {
-                            syncSettings.isEncryptediCloudRelayEnabled = false
-                            store.syncStatusRevision &+= 1
-                        }
-                    }
-                ))
-
-                if syncSettings.isEncryptediCloudRelayEnabled && !ZeroKnowledgeiCloudRelay.isCloudKitContainerEntitled {
-                    LabeledContent("Relay Backing") {
-                        if let path = syncSettings.iCloudRelayFolderDisplayPath, !path.isEmpty {
-                            Text((path as NSString).lastPathComponent)
-                                .foregroundStyle(.secondary)
-                        } else {
-                            Text(relayBacking.displayLabel)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-
-                    Button("Choose iCloud Drive Folder…") {
-                        folderPickerMode = .iCloudRelay
-                    }
-                }
-
                 Toggle("Download Full-Resolution Media", isOn: Binding(
                     get: { syncSettings.downloadOriginalsAutomatically },
                     set: { val in
@@ -622,7 +728,7 @@ struct SyncTransportOptionsPage: View {
                     }
                 ))
             } header: {
-                CurioMobileSectionHeader("Encrypted Transports")
+                CurioMobileSectionHeader("Media Sync")
             }
             .textCase(nil)
 
@@ -638,7 +744,7 @@ struct SyncTransportOptionsPage: View {
                 }
 
                 Button("Choose Folder…") {
-                    folderPickerMode = .blindMailbox
+                    showBlindMailboxFolderPicker = true
                 }
 
                 if syncSettings.blindMailboxDirectoryPath != nil {
@@ -649,7 +755,7 @@ struct SyncTransportOptionsPage: View {
                     }
                 }
             } header: {
-                CurioMobileSectionHeader("Blind Mailbox Folder")
+                CurioMobileSectionHeader("Custom Blind Mailbox Folder")
             }
             .textCase(nil)
 
@@ -657,49 +763,28 @@ struct SyncTransportOptionsPage: View {
         }
         .listStyle(.insetGrouped)
         .curioMobileListEdgeBlur()
-        .navigationTitle("Sync Transport & Options")
+        .navigationTitle("Advanced & Diagnostics")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 MobileInfoGuideButton(
-                    title: "Sync Transport & Options",
-                    summary: "Choose how encrypted sync envelopes travel between your linked devices.",
+                    title: "Advanced Sync & Diagnostics",
+                    summary: "Configure full-resolution media downloads, optional custom folder sync, and zero-telemetry local diagnostics.",
                     steps: [
-                        ("Local Wi-Fi & Hotspot Peer Sync", "Syncs directly over local Wi-Fi or Personal Hotspot via Bonjour — works even while Offline Mode blocks internet traffic."),
-                        ("Encrypted iCloud Relay", "Syncs QR-keyed post-quantum XWingMLKEM768X25519 ratcheted, fixed-size (4 KB, 64 KB, or 1 MB) padded ciphertext envelopes through your private iCloud container anywhere — Apple never sees keys, collection names, or metadata."),
                         ("Download Full-Resolution Media", "Automatically transfers original high-resolution images in addition to fast thumbnails."),
-                        ("Blind Mailbox Folder", "Syncs padded ciphertext envelopes through any folder in Files (Proton Drive, Syncthing, NAS) without exposing metadata.")
+                        ("Custom Blind Mailbox Folder", "Optionally exchange padded ciphertext envelopes through any folder in Files (Proton Drive, Syncthing, NAS) without exposing metadata."),
+                        ("Sync Diagnostics", "Session-only scrubbed event log stored purely in device RAM.")
                     ]
                 )
             }
         }
-        .alert("Offline Mode Is On", isPresented: $showOfflineRelayConsentAlert) {
-            Button("Keep Offline", role: .cancel) {}
-            Button("Disable Offline Mode") {
-                CurioPrivacyPolicy.shared.isOfflineModeEnabled = false
-                store.privacyRefreshRevision &+= 1
-                enableEncryptediCloudRelay()
-            }
-        } message: {
-            Text("Encrypted iCloud Relay exchanges only QR-keyed post-quantum padded ciphertext over iCloud. Turn off Offline Mode to enable it?")
-        }
         .fileImporter(
-            isPresented: Binding(
-                get: { folderPickerMode != nil },
-                set: { if !$0 { folderPickerMode = nil } }
-            ),
+            isPresented: $showBlindMailboxFolderPicker,
             allowedContentTypes: [.folder],
             allowsMultipleSelection: false
         ) { result in
-            let mode = folderPickerMode
-            folderPickerMode = nil
             if case .success(let urls) = result, let folder = urls.first {
-                switch mode {
-                case .iCloudRelay:
-                    store.configureiCloudRelayFolderURL(folder)
-                case .blindMailbox, .none:
-                    store.saveBlindMailboxFolderURL(folder)
-                }
+                store.saveBlindMailboxFolderURL(folder)
             }
         }
     }
@@ -759,16 +844,6 @@ struct SyncTransportOptionsPage: View {
         }
         .textCase(nil)
     }
-
-    private func enableEncryptediCloudRelay() {
-        CurioSyncSettings.shared.isEncryptediCloudRelayEnabled = true
-        store.syncStatusRevision &+= 1
-        if store.iCloudRelay.isReadyWithoutFolderPrompt {
-            store.scheduleAutomaticSyncIfEnabled()
-        } else {
-            folderPickerMode = .iCloudRelay
-        }
-    }
 }
 
 // MARK: - 2. Root `Settings` Menu (Exact 4-Group Mac Structure, Zero Wall-of-Text Clutter)
@@ -790,6 +865,12 @@ public struct PadSyncDetailColumnView: View {
             switch selection {
             case .showPairingCode:
                 ShowPairingCodePage(store: store)
+                    .curioPadReadableColumn(maxWidth: 640)
+            case .localWiFiMode:
+                MobileSyncModeDetailPage(store: store, mode: .localWiFi)
+                    .curioPadReadableColumn(maxWidth: 640)
+            case .encryptediCloudRelayMode:
+                MobileSyncModeDetailPage(store: store, mode: .iCloudRelay)
                     .curioPadReadableColumn(maxWidth: 640)
             case .transportOptions:
                 SyncTransportOptionsPage(store: store)
@@ -864,7 +945,7 @@ public struct PadSettingsContentColumnView: View {
             Section {
                 padHelpActionRow(
                     icon: "sparkles",
-                    hex: "#636366",
+                    hex: CurioSemanticAccentHex.settingsClassicBlue,
                     title: "Getting Started",
                     trailingSymbol: "chevron.forward"
                 ) {
@@ -878,7 +959,7 @@ public struct PadSettingsContentColumnView: View {
 
                 padHelpActionRow(
                     icon: "book.closed.fill",
-                    hex: "#636366",
+                    hex: CurioSemanticAccentHex.settingsClassicBlue,
                     title: "Learn",
                     trailingSymbol: "arrow.up.right"
                 ) {
@@ -887,7 +968,7 @@ public struct PadSettingsContentColumnView: View {
 
                 padHelpActionRow(
                     icon: "doc.text.fill",
-                    hex: "#636366",
+                    hex: CurioSemanticAccentHex.settingsClassicBlue,
                     title: "Documentation",
                     trailingSymbol: "arrow.up.right"
                 ) {
@@ -896,7 +977,7 @@ public struct PadSettingsContentColumnView: View {
 
                 padHelpActionRow(
                     icon: "envelope.fill",
-                    hex: "#636366",
+                    hex: CurioSemanticAccentHex.settingsClassicBlue,
                     title: "Contact",
                     trailingSymbol: "arrow.up.right"
                 ) {
@@ -959,7 +1040,7 @@ public struct PadSettingsContentColumnView: View {
     ) -> some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                CurioMobileBadgeIcon(systemName: icon, colorHex: "#007AFF")
+                CurioMobileBadgeIcon(systemName: icon, colorHex: hex)
                 Text(title)
                     .font(.body)
                     .foregroundStyle(.primary)
@@ -1032,10 +1113,12 @@ public struct PadSettingsDetailColumnView: View {
 
 public struct MobileSettingsView: View {
     @Bindable var store: MobileWorkspaceStore
+    public var onDismissModal: (() -> Void)? = nil
     @State private var activeDestination: PadSettingsCategory?
 
-    public init(store: MobileWorkspaceStore) {
+    public init(store: MobileWorkspaceStore, onDismissModal: (() -> Void)? = nil) {
         self.store = store
+        self.onDismissModal = onDismissModal
     }
 
     public var body: some View {
@@ -1048,6 +1131,7 @@ public struct MobileSettingsView: View {
                 Section {
                     settingsButtonRow(
                         icon: "tablecells.fill",
+                        hex: PadSettingsCategory.spreadsheets.accentHex,
                         title: "Spreadsheets, Import & Export"
                     ) {
                         activeDestination = .spreadsheets
@@ -1058,6 +1142,7 @@ public struct MobileSettingsView: View {
                 Section {
                     settingsButtonRow(
                         icon: "sparkles.rectangle.stack.fill",
+                        hex: PadSettingsCategory.shortcuts.accentHex,
                         title: "Siri & Apple Shortcuts"
                     ) {
                         activeDestination = .shortcuts
@@ -1065,6 +1150,7 @@ public struct MobileSettingsView: View {
 
                     settingsButtonRow(
                         icon: "link",
+                        hex: PadSettingsCategory.urlAutomation.accentHex,
                         title: "URL & Automation"
                     ) {
                         activeDestination = .urlAutomation
@@ -1072,6 +1158,7 @@ public struct MobileSettingsView: View {
 
                     settingsButtonRow(
                         icon: "sparkles",
+                        hex: PadSettingsCategory.catalogAPIKeys.accentHex,
                         title: "Catalog Packs & API Keys"
                     ) {
                         activeDestination = .catalogAPIKeys
@@ -1082,6 +1169,7 @@ public struct MobileSettingsView: View {
                 Section {
                     settingsButtonRow(
                         icon: "list.bullet.clipboard",
+                        hex: PadSettingsCategory.lists.accentHex,
                         title: "Lists"
                     ) {
                         activeDestination = .lists
@@ -1089,6 +1177,7 @@ public struct MobileSettingsView: View {
 
                     settingsButtonRow(
                         icon: CurioPrivacyPolicy.shared.isOfflineModeEnabled ? "lock.shield.fill" : "wifi",
+                        hex: PadSettingsCategory.privacyAndSecurity.accentHex,
                         title: "Privacy & Security",
                         value: CurioPrivacyPolicy.shared.isOfflineModeEnabled ? "Offline" : nil
                     ) {
@@ -1097,6 +1186,7 @@ public struct MobileSettingsView: View {
 
                     settingsButtonRow(
                         icon: "externaldrive.fill",
+                        hex: PadSettingsCategory.storageUsage.accentHex,
                         title: "Storage Usage",
                         value: dbBytes > 0 ? ByteCountFormatter.string(fromByteCount: dbBytes, countStyle: .file) : nil
                     ) {
@@ -1105,6 +1195,7 @@ public struct MobileSettingsView: View {
 
                     settingsButtonRow(
                         icon: "crown.fill",
+                        hex: PadSettingsCategory.curioPro.accentHex,
                         title: "Curio Pro",
                         value: store.proStore.isProUnlocked ? "Lifetime Active" : "Free Tier"
                     ) {
@@ -1116,8 +1207,10 @@ public struct MobileSettingsView: View {
                 Section {
                     settingsButtonRow(
                         icon: "sparkles",
+                        hex: CurioSemanticAccentHex.settingsClassicBlue,
                         title: "Getting Started"
                     ) {
+                        onDismissModal?()
                         DispatchQueue.main.async {
                             store.openGettingStartedGuide()
                         }
@@ -1125,6 +1218,7 @@ public struct MobileSettingsView: View {
 
                     settingsButtonRow(
                         icon: "book.fill",
+                        hex: PadSettingsCategory.quickGuide.accentHex,
                         title: "Quick Guide"
                     ) {
                         activeDestination = .quickGuide
@@ -1132,6 +1226,7 @@ public struct MobileSettingsView: View {
 
                     settingsButtonRow(
                         icon: "questionmark.circle.fill",
+                        hex: PadSettingsCategory.help.accentHex,
                         title: "Help"
                     ) {
                         activeDestination = .help
@@ -1139,6 +1234,7 @@ public struct MobileSettingsView: View {
 
                     settingsButtonRow(
                         icon: "book.closed.fill",
+                        hex: CurioSemanticAccentHex.settingsClassicBlue,
                         title: "Learn",
                         trailingSymbol: "arrow.up.right"
                     ) {
@@ -1147,6 +1243,7 @@ public struct MobileSettingsView: View {
 
                     settingsButtonRow(
                         icon: "doc.text.fill",
+                        hex: CurioSemanticAccentHex.settingsClassicBlue,
                         title: "Documentation",
                         trailingSymbol: "arrow.up.right"
                     ) {
@@ -1155,6 +1252,7 @@ public struct MobileSettingsView: View {
 
                     settingsButtonRow(
                         icon: "envelope.fill",
+                        hex: CurioSemanticAccentHex.settingsClassicBlue,
                         title: "Contact",
                         trailingSymbol: "arrow.up.right"
                     ) {
@@ -1177,6 +1275,16 @@ public struct MobileSettingsView: View {
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.large)
             .curioMobileCompactNavigationTitle("Settings")
+            .toolbar {
+                if let onDismissModal {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(action: onDismissModal) {
+                            CurioAppleToolbarIcon("xmark")
+                        }
+                        .accessibilityLabel("Done")
+                    }
+                }
+            }
             .navigationDestination(item: $activeDestination) { category in
                 switch category {
                 case .spreadsheets:
@@ -1198,7 +1306,7 @@ public struct MobileSettingsView: View {
                 case .quickGuide:
                     QuickGuideSettingsPage()
                 case .help:
-                    MobileHelpSettingsPage(store: store)
+                    MobileHelpSettingsPage(store: store, onDismissModal: onDismissModal)
                 }
             }
         }
@@ -1207,6 +1315,7 @@ public struct MobileSettingsView: View {
 
     private func settingsButtonRow(
         icon: String,
+        hex: String,
         title: String,
         value: String? = nil,
         trailingSymbol: String = "chevron.forward",
@@ -1214,7 +1323,7 @@ public struct MobileSettingsView: View {
     ) -> some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                CurioMobileBadgeIcon(systemName: icon, colorHex: "#007AFF", size: 28)
+                CurioMobileBadgeIcon(systemName: icon, colorHex: hex, size: 28)
                 Text(title)
                     .font(.body)
                     .foregroundStyle(.primary)
@@ -1679,7 +1788,7 @@ struct ShortcutsSettingsPage: View {
             shortcutFileName: "Add or Configure Field in Curio",
             summary: "Create/Delete Collections, inspect/add/configure/remove Schema Fields (including Formulas, Selects & Relationships), and manage Shared Lists & List Items.",
             steps: [
-                ("Dynamic Schema Builder", "Use 'Add or Configure Field' to add any of Curio's 23 field types or update formulas/options."),
+                ("Dynamic Schema Builder", "Use 'Add or Configure Field' to add any of Curio's 27 field types or update formulas/options."),
                 ("Shared Lists", "Use Add List, Add List Item, Find or Add List Item, Get List Items, and Delete List Item.")
             ],
             example: nil
@@ -1839,7 +1948,7 @@ struct ShortcutsSettingsPage: View {
                         ShortcutWorkflowDetailPage(store: store, workflow: workflow)
                     } label: {
                         HStack(spacing: 12) {
-                            CurioMobileBadgeIcon(systemName: workflow.symbol, colorHex: workflow.colorHex)
+                            CurioMobileBadgeIcon(systemName: workflow.symbol, colorHex: CurioSemanticAccentHex.settingsClassicBlue)
                             Text(workflow.title)
                                 .font(.body)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -1914,7 +2023,7 @@ struct ShortcutsSettingsPage: View {
             ShortcutActionDetailPage(spec: spec)
         } label: {
             HStack(spacing: 12) {
-                CurioMobileBadgeIcon(systemName: spec.symbol, colorHex: spec.colorHex)
+                CurioMobileBadgeIcon(systemName: spec.symbol, colorHex: CurioSemanticAccentHex.settingsClassicBlue)
                 Text(spec.title)
             }
         }
@@ -1928,7 +2037,7 @@ struct ShortcutActionDetailPage: View {
         List {
             Section {
                 HStack(spacing: 12) {
-                    CurioMobileBadgeIcon(systemName: spec.symbol, colorHex: spec.colorHex, size: 34)
+                    CurioMobileBadgeIcon(systemName: spec.symbol, colorHex: CurioSemanticAccentHex.settingsClassicBlue, size: 34)
                     Text(spec.summary)
                         .font(.subheadline)
                 }
@@ -1992,7 +2101,7 @@ struct ShortcutWorkflowDetailPage: View {
         List {
             Section {
                 HStack(alignment: .top, spacing: 12) {
-                    CurioMobileBadgeIcon(systemName: workflow.symbol, colorHex: workflow.colorHex, size: 36)
+                    CurioMobileBadgeIcon(systemName: workflow.symbol, colorHex: CurioSemanticAccentHex.settingsClassicBlue, size: 36)
                     Text(workflow.summary)
                         .font(.subheadline)
                 }
@@ -2208,182 +2317,6 @@ struct URLAutomationSettingsPage: View {
             }
         }
         .foregroundStyle(.primary)
-    }
-}
-
-// MARK: - Subpage 2C: `Catalog API Keys`
-
-struct CatalogAPIKeysSettingsPage: View {
-    @Bindable var store: MobileWorkspaceStore
-
-    @State private var tmdbKey: String = ""
-    @State private var brandfetchKey: String = ""
-    @State private var braveSearchKey: String = ""
-    @State private var discogsKey: String = ""
-    @State private var googleBooksKey: String = ""
-    @State private var catalogProxyURL: String = ""
-
-    var body: some View {
-        Form {
-            Section {
-                NavigationLink {
-                    MobileCatalogPacksSettingsPage(store: store)
-                } label: {
-                    LabeledContent("Offline Catalog Packs") {
-                        Text("\(store.coreStore.localCatalogIndex.totalIndexedItems().formatted()) items")
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            } header: {
-                CurioMobileSectionHeaderWithInfo(
-                    title: "Offline Catalog",
-                    infoTitle: "Offline Catalog Packs",
-                    summary: "Browse installed reference packs, import .json or .gz pack files offline, or download additional catalog packs."
-                )
-            }
-            .textCase(nil)
-
-            Section {
-                mobileAPIKeyRow(
-                    label: "TMDB",
-                    prompt: "API Key or Read Token",
-                    infoTitle: "TMDB (Movies & TV)",
-                    infoSummary: "Adds high-resolution movie and TV posters, cast lists, and release metadata from The Movie Database when Online Mode is active. Curio uses the TMDB API when configured, but is not endorsed or certified by TMDB.",
-                    text: $tmdbKey,
-                    isSecret: true
-                )
-
-                mobileAPIKeyRow(
-                    label: "Brandfetch",
-                    prompt: "Client ID or pk_…",
-                    infoTitle: "Brandfetch / Logo.dev",
-                    infoSummary: "Fetches company icons and wordmarks when cataloging subscriptions, apps, or vendors online.",
-                    text: $brandfetchKey,
-                    isSecret: true
-                )
-
-                mobileAPIKeyRow(
-                    label: "Discogs",
-                    prompt: "Personal Token",
-                    infoTitle: "Discogs (Vinyl & Music)",
-                    infoSummary: "Unlocks detailed vinyl, CD, and cassette pressing editions, catalog numbers, and tracklists from Discogs.",
-                    text: $discogsKey,
-                    isSecret: true
-                )
-
-                mobileAPIKeyRow(
-                    label: "Google Books",
-                    prompt: "API Key",
-                    infoTitle: "Google Books",
-                    infoSummary: "Supplements Open Library book and ISBN lookups with additional editions, page counts, and book covers.",
-                    text: $googleBooksKey,
-                    isSecret: true
-                )
-
-                mobileAPIKeyRow(
-                    label: "Brave Search",
-                    prompt: "Web Image Key",
-                    infoTitle: "Brave Web Image Search",
-                    infoSummary: "Enables direct web image search inside Curio's image picker using your own Brave Search API key.",
-                    text: $braveSearchKey,
-                    isSecret: true
-                )
-
-                mobileAPIKeyRow(
-                    label: "Proxy URL",
-                    prompt: "https://proxy.example.com",
-                    infoTitle: "Custom Catalog Proxy URL",
-                    infoSummary: "Optional self-hosted HTTPS proxy server for routing online catalog lookups through your own endpoint.",
-                    text: $catalogProxyURL,
-                    isSecret: false
-                )
-            } header: {
-                CurioMobileSectionHeaderWithInfo(
-                    title: "Optional API Keys",
-                    summary: "You do not need any API keys to use Curio. Offline packs, Music, Books, Apps, and Logos work out of the box — add personal keys here only for specialist online sources."
-                )
-            }
-            .textCase(nil)
-
-            Section {
-                HStack(spacing: 6) {
-                    Button("Save to Keychain") {
-                        do {
-                            try store.cipher.saveAPIKey(tmdbKey, for: .tmdb)
-                            try store.cipher.saveAPIKey(brandfetchKey, for: .brandfetchClientID)
-                            try store.cipher.saveAPIKey(braveSearchKey, for: .braveSearch)
-                            try store.cipher.saveAPIKey(discogsKey, for: .discogs)
-                            try store.cipher.saveAPIKey(googleBooksKey, for: .googleBooks)
-                            try store.cipher.saveAPIKey(catalogProxyURL, for: .catalogProxyBaseURL)
-                            store.showToast("Saved API keys to Keychain")
-                        } catch {
-                            store.showToast(error.localizedDescription)
-                        }
-                    }
-                    .buttonStyle(.borderless)
-
-                    MobileInlineInfoButton(
-                        title: "Local Keychain Storage",
-                        summary: "Your optional API keys are saved exclusively in the Keychain on this device and are never uploaded to servers. Clear any field and tap Save to remove it."
-                    )
-                    Spacer()
-                }
-            }
-        }
-        .curioMobileListEdgeBlur()
-        .navigationTitle("Catalog Packs & API Keys")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                MobileInfoGuideButton(
-                    title: "Catalog Packs & API Keys",
-                    summary: "Offline Catalog Packs work right on your device without an internet connection, while Music, Books, Apps, and Logos work automatically when Online Mode is active.",
-                    steps: [
-                        ("Offline Catalog Packs", "Tap Offline Catalog Packs to view installed packs, import pack files from Files or AirDrop, or download extra packs."),
-                        ("Optional API Keys", "Add personal keys only if you want extended TMDB film posters, Discogs vinyl pressings, Google Books editions, or Brave image search."),
-                        ("Stored in Keychain Only", "Keys remain strictly on this device. Leave a field blank and tap Save to remove it.")
-                    ]
-                )
-            }
-        }
-        .onAppear {
-            tmdbKey = store.cipher.loadAPIKey(for: .tmdb) ?? ""
-            brandfetchKey = store.cipher.loadAPIKey(for: .brandfetchClientID) ?? ""
-            braveSearchKey = store.cipher.loadAPIKey(for: .braveSearch) ?? ""
-            discogsKey = store.cipher.loadAPIKey(for: .discogs) ?? ""
-            googleBooksKey = store.cipher.loadAPIKey(for: .googleBooks) ?? ""
-            catalogProxyURL = store.cipher.loadAPIKey(for: .catalogProxyBaseURL) ?? ""
-        }
-    }
-
-    private func mobileAPIKeyRow(
-        label: String,
-        prompt: String,
-        infoTitle: String,
-        infoSummary: String,
-        text: Binding<String>,
-        isSecret: Bool
-    ) -> some View {
-        HStack(spacing: 10) {
-            HStack(spacing: 4) {
-                Text(label)
-                    .font(.subheadline)
-                    .lineLimit(1)
-                MobileInlineInfoButton(title: infoTitle, summary: infoSummary)
-            }
-            .frame(width: 122, alignment: .leading)
-
-            if isSecret {
-                SecureField(prompt, text: text)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-            } else {
-                TextField(prompt, text: text)
-                    .keyboardType(.URL)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-            }
-        }
     }
 }
 

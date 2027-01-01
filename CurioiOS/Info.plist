@@ -61,11 +61,15 @@
 		<string>_curiosync._tcp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Curio uses the camera only when you scan a Mac QR pairing code or a book/media ISBN barcode.</string>
+	<string>Curio uses the camera only when you scan documents, receipts, barcodes, or a Mac QR pairing code.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Curio uses Face ID to unlock the app, open encrypted collections, and reveal secret fields.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Curio uses your local network to sync end-to-end encrypted collections directly with your linked Mac or iPad.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Curio uses Reminders only when you tap Add to Apple Reminders on a date, warranty, or renewal item.</string>
+	<key>NSRemindersUsageDescription</key>
+	<string>Curio uses Reminders only when you tap Add to Apple Reminders on a date, warranty, or renewal item.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UIRequiredDeviceCapabilities</key>

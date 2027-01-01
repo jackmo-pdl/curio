@@ -451,9 +451,9 @@ public enum BarcodeAAMVACodec {
                 return stateCode.isEmpty ? fullName : "\(fullName) — \(stateCode) ID"
             }
             if !licenseNumber.isEmpty {
-                return "\(jurisdictionName ?? "AAMVA") ID — \(licenseNumber)"
+                return "\(jurisdictionName ?? "Issued") ID — \(licenseNumber)"
             }
-            return "\(jurisdictionName ?? "AAMVA") \(docTypeLabel)"
+            return "\(jurisdictionName ?? "Issued") \(docTypeLabel)"
         }()
 
         let subtitleParts = [

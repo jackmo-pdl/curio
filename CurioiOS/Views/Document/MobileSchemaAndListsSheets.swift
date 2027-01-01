@@ -27,20 +27,6 @@ public struct MobileFieldsManagerSheet: View {
         self._isEditMode = State(initialValue: initialEditMode)
     }
 
-    private var mobileFieldsTutorialInstruction: String {
-        if store.isTutorialStepActive(.addBarcodeField) {
-            return "Tap Barcode / QR Code."
-        }
-        let prog = store.tourCoordinator.schemaProgress
-        if !prog.hasConditionDropdown {
-            return "Tap Single-Select to add Condition."
-        } else if !prog.hasPhotoField {
-            return "Tap Image to add Photo."
-        } else {
-            return "Tap Collection Summary Totals."
-        }
-    }
-
     public var body: some View {
         let existing = store.fields(for: collectionID)
         let activeCol = store.collections.first(where: { $0.id == collectionID })
@@ -137,14 +123,6 @@ public struct MobileFieldsManagerSheet: View {
                                 }
                             }
                             .buttonStyle(.plain)
-                            .curioTutorialTarget(
-                                highlightSummaryShortcut,
-                                step: .configureFieldsAndSummary,
-                                id: "mobileCollectionSummaryShortcutRow",
-                                shape: .roundedRect(12),
-                                priority: 48,
-                                insetPadding: 4
-                            )
                             .id("mobileSummaryShortcutRow")
                         } header: {
                             CurioMobileSectionHeader("Collection Summary")
@@ -186,14 +164,6 @@ public struct MobileFieldsManagerSheet: View {
                                     .buttonStyle(.plain)
                                 }
                             }
-                            .curioTutorialTarget(
-                                isTargetKind,
-                                step: store.tourCoordinator.activeStep ?? .configureFieldsAndSummary,
-                                id: "mobileCatalogFieldRow:\(kind.rawValue)",
-                                shape: .roundedRect(10),
-                                priority: 45,
-                                insetPadding: 4
-                            )
                             .id("mobileCatalogKind:\(kind.rawValue)")
                         }
                     } header: {
@@ -287,13 +257,6 @@ public struct MobileFieldsManagerSheet: View {
                 }
             }
         }
-        .curioMobileTutorialModalGuide(
-            store: store,
-            step: store.isTutorialStepActive(.addBarcodeField) ? .addBarcodeField : .configureFieldsAndSummary,
-            title: store.isTutorialStepActive(.addBarcodeField) ? "Add Barcode Field" : "Configure Sneaker Fields",
-            instruction: mobileFieldsTutorialInstruction,
-            checklistItems: store.tutorialStep2ChecklistPills
-        )
     }
 
     private func scrollMobileFieldsTarget(
@@ -348,10 +311,10 @@ public struct MobileFieldsManagerSheet: View {
         }
         let draft = FieldDefinition(
             collectionID: collectionID,
-            name: kind.displayName,
+            name: kind == .attachment ? "Attachment" : kind.displayName,
             kind: kind,
             sortOrder: sortOrder,
-            showInTable: kind != .image && kind != .secret && kind != .multilineText && kind != .codeBlock,
+            showInTable: kind != .image && kind != .attachment && kind != .secret && kind != .multilineText && kind != .codeBlock,
             configuration: config
         )
         isAddingNewField = true
@@ -480,6 +443,28 @@ struct MobileEditSingleFieldSheet: View {
                         Toggle("Show Line Numbers", isOn: $field.configuration.showCodeLineNumbers)
                     } header: {
                         CurioMobileSectionHeader("Code Block")
+                    }
+                    .textCase(nil)
+
+                case .date:
+                    Section {
+                        Toggle("Local Expiry / Reminder Alert", isOn: $field.configuration.dateAlertEnabled)
+                        if field.configuration.dateAlertEnabled {
+                            Picker("Notify", selection: $field.configuration.dateAlertLeadOffset) {
+                                ForEach(DateAlertLeadOffset.allCases) { lead in
+                                    Text(lead.displayName).tag(lead)
+                                }
+                            }
+                            Picker("Repeat", selection: $field.configuration.dateAlertRepeatRule) {
+                                ForEach(DateAlertRepeatRule.allCases) { rule in
+                                    Text(rule.displayName).tag(rule)
+                                }
+                            }
+                        }
+                    } header: {
+                        CurioMobileSectionHeader("Date Alerts & Reminders")
+                    } footer: {
+                        Text("Scheduled 100% on-device via local notifications. Protected vault collections never expose titles to Notification Center.")
                     }
                     .textCase(nil)
 
@@ -634,6 +619,19 @@ struct MobileEditSingleFieldSheet: View {
                         Toggle("Allow Web Image & Logo Search", isOn: $field.configuration.allowWebImageSearch)
                     } header: {
                         CurioMobileSectionHeader("Image Options")
+                    }
+                    .textCase(nil)
+
+                case .attachment:
+                    Section {
+                        Label(
+                            "Attach PDFs, files, or multi-page camera document scans up to 50 MB. Unlocked collections index PDF & on-device Vision OCR text for instant search; locked collections encrypt files with AES-256-GCM.",
+                            systemImage: "doc.text.magnifyingglass"
+                        )
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    } header: {
+                        CurioMobileSectionHeader("File & Document Scanner")
                     }
                     .textCase(nil)
 
@@ -907,7 +905,6 @@ struct MobileEditSingleFieldSheet: View {
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    let highlightSave = store.isTutorialStepActive(.configureFieldsAndSummary) || store.isTutorialStepActive(.addBarcodeField)
                     Button {
                         store.saveField(field)
                         if (field.kind == .documentReference || field.kind == .documents) && addInverseRelationship {
@@ -919,14 +916,6 @@ struct MobileEditSingleFieldSheet: View {
                         dismiss()
                     } label: {
                         CurioAppleToolbarIcon("checkmark")
-                            .curioTutorialTarget(
-                                highlightSave,
-                                step: store.isTutorialStepActive(.addBarcodeField) ? .addBarcodeField : .configureFieldsAndSummary,
-                                id: "mobileEditFieldCheckBtn",
-                                shape: .circle,
-                                priority: 52,
-                                insetPadding: 5.5
-                            )
                     }
                     .accessibilityLabel("Save")
                 }
@@ -958,13 +947,6 @@ struct MobileEditSingleFieldSheet: View {
                 }
             }
         }
-        .curioMobileTutorialModalGuide(
-            store: store,
-            step: store.isTutorialStepActive(.addBarcodeField) ? .addBarcodeField : .configureFieldsAndSummary,
-            title: "Save Field",
-            instruction: "Tap ✓ Save in the top-right.",
-            checklistItems: store.tutorialStep2ChecklistPills
-        )
     }
 
     @ViewBuilder
@@ -1472,11 +1454,6 @@ struct MobileEditPicklistPage: View {
     @State private var selectedColorHex: String = "#007AFF"
     @State private var listDeletionPrompt: CurioConfirmationAlertPrompt?
 
-    private let colorChoices = [
-        "#007AFF", "#5856D6", "#AF52DE", "#FF2D55",
-        "#FF9500", "#34C759", "#00C7BE", "#8E8E93"
-    ]
-
     var body: some View {
         Form {
             Section {
@@ -1520,23 +1497,25 @@ struct MobileEditPicklistPage: View {
 
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 10) {
-                            ForEach(colorChoices, id: \.self) { hex in
+                            ForEach(CurioCollectionIcons.swatches, id: \.hex) { swatch in
+                                let isSelected = selectedColorHex.caseInsensitiveCompare(swatch.hex) == .orderedSame
                                 Button {
-                                    selectedColorHex = hex
+                                    selectedColorHex = swatch.hex
                                 } label: {
-                                    Circle()
-                                        .fill(Color(hex: hex))
-                                        .frame(width: 24, height: 24)
-                                        .overlay(
-                                            Circle().strokeBorder(
-                                                selectedColorHex == hex ? Color.primary : .clear,
-                                                lineWidth: 2
-                                            )
-                                        )
+                                    ZStack {
+                                        Circle()
+                                            .fill(Color(hex: swatch.hex))
+                                            .frame(width: 26, height: 26)
+                                        if isSelected {
+                                            Image(systemName: "checkmark")
+                                                .font(.caption2.weight(.bold))
+                                                .foregroundStyle(swatch.hex.uppercased() == "#FFCC00" ? Color.black.opacity(0.82) : .white)
+                                        }
+                                    }
                                 }
                                 .buttonStyle(.plain)
-                                .accessibilityLabel("Color \(CurioColorAccessibility.colorName(forHex: hex))")
-                                .accessibilityAddTraits(selectedColorHex.caseInsensitiveCompare(hex) == .orderedSame ? .isSelected : [])
+                                .accessibilityLabel("Color \(swatch.name)")
+                                .accessibilityAddTraits(isSelected ? .isSelected : [])
                             }
                         }
                     }
@@ -1712,14 +1691,6 @@ public struct MobileSummaryConfigSheet: View {
                                         dismiss()
                                     }
                                 }
-                                .curioTutorialTarget(
-                                    store.isTutorialStepActive(.configureFieldsAndSummary),
-                                    step: .configureFieldsAndSummary,
-                                    id: "mobileAddSummaryMetricBtn",
-                                    shape: .roundedRect(10),
-                                    priority: 52,
-                                    insetPadding: 4
-                                )
                             } header: {
                                 CurioMobileSectionHeader("Add Summary Metric")
                             }
@@ -1768,13 +1739,6 @@ public struct MobileSummaryConfigSheet: View {
                 }
             }
         }
-        .curioMobileTutorialModalGuide(
-            store: store,
-            step: .configureFieldsAndSummary,
-            title: "Add Total Value Summary",
-            instruction: "Tap Add Metric.",
-            checklistItems: store.tutorialStep2ChecklistPills
-        )
     }
 }
 

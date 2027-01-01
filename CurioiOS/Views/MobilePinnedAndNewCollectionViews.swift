@@ -24,67 +24,53 @@ struct MobileUniformGalleryCardView: View {
     private let pillOverlayPadding: CGFloat = 7
     private let footerHeight: CGFloat = 44
 
-    private var coverRef: MediaReference? {
-        let activeFields = fields.filter { store.isFieldConditionallyVisible($0, on: document) }
+    private func computeSubtitle(context: FormulaEvaluationContext) -> (text: String, isRelatedLink: Bool)? {
         if showCollectionSubtitle {
-            return document.coverMedia(fields: activeFields)
+            return (collection.name, false)
         }
-        return document.resolvedCardPreviewMedia(in: collection, fields: activeFields)
-    }
-
-    private var previewAddress: AddressFieldValue? {
-        let activeFields = fields.filter { store.isFieldConditionallyVisible($0, on: document) }
-        if showCollectionSubtitle {
-            guard coverRef == nil else { return nil }
-            return document.resolvedCardPreviewAddress(in: collection, fields: activeFields)
-        }
-        return document.resolvedCardPreviewAddress(in: collection, fields: activeFields)
-    }
-
-    private var resolvedSubtitle: (text: String, isRelatedLink: Bool)? {
         let visibleListFields = fields.filter {
-            store.coreStore.shouldDisplayFieldInList($0, on: document, collectionFields: fields)
+            store.coreStore.shouldDisplayFieldInList($0, on: document, collectionFields: fields, context: context)
         }
-        let subField = visibleListFields.first(where: { !store.coreStore.isFieldValueEmpty($0, on: document) })
+        let subField = visibleListFields.first(where: { !store.coreStore.isFieldValueEmpty($0, on: document, context: context) })
             ?? visibleListFields.first
-        let fieldVal: String = {
-            guard let sf = subField else { return "" }
-            if store.coreStore.isFieldValueEmpty(sf, on: document) {
-                return sf.configuration.showCaptionInList ? "\(sf.name): —" : "—"
-            }
+        guard let sf = subField else { return nil }
+        let isEmpty = store.coreStore.isFieldValueEmpty(sf, on: document, context: context)
+        let fieldVal: String
+        if isEmpty {
+            fieldVal = sf.configuration.showCaptionInList ? "\(sf.name): —" : "—"
+        } else {
             let raw = store.displayString(for: sf, on: document).trimmingCharacters(in: .whitespacesAndNewlines)
-            if raw.isEmpty { return sf.configuration.showCaptionInList ? "\(sf.name): —" : "—" }
-            return sf.configuration.showCaptionInList ? "\(sf.name): \(raw)" : raw
-        }()
+            if raw.isEmpty {
+                fieldVal = sf.configuration.showCaptionInList ? "\(sf.name): —" : "—"
+            } else {
+                fieldVal = sf.configuration.showCaptionInList ? "\(sf.name): \(raw)" : raw
+            }
+        }
+        guard !fieldVal.isEmpty else { return nil }
         let isLink: Bool = {
-            guard let sf = subField, !store.coreStore.isFieldValueEmpty(sf, on: document) else { return false }
+            guard !isEmpty else { return false }
             switch sf.kind {
             case .documentReference, .documents, .inverseRelationship: return true
             case .group: return (sf.configuration.groupItemKind ?? .text) == .documentReference
             default: return false
             }
         }()
-
-        if showCollectionSubtitle {
-            return (collection.name, false)
-        }
-        guard !fieldVal.isEmpty else { return nil }
         return (fieldVal, isLink)
     }
 
-    private var previewSnippets: [CurioGallerySnippetLine] {
-        guard coverRef == nil && previewAddress == nil else { return [] }
-        let candidates = fields.filter {
-            !$0.isPrimaryTitle
-                && !$0.isSubtitle
-                && $0.kind != .image
-                && $0.kind != .secret
-                && !($0.kind == .group && $0.configuration.groupItemKind == .secret)
-                && (store.coreStore.shouldDisplayFieldInList($0, on: document, collectionFields: fields)
-                    || store.coreStore.shouldDisplayFieldInDocument($0, on: document, collectionFields: fields))
-        }
+    private func computePreviewSnippets(context: FormulaEvaluationContext) -> [CurioGallerySnippetLine] {
         var out: [CurioGallerySnippetLine] = []
-        for f in candidates {
+        out.reserveCapacity(4)
+        for f in fields {
+            guard !f.isPrimaryTitle,
+                  !f.isSubtitle,
+                  f.kind != .image,
+                  f.kind != .secret,
+                  !(f.kind == .group && f.configuration.groupItemKind == .secret),
+                  (store.coreStore.shouldDisplayFieldInList(f, on: document, collectionFields: fields, context: context)
+                      || store.coreStore.shouldDisplayFieldInDocument(f, on: document, collectionFields: fields, context: context)) else {
+                continue
+            }
             let val = store.displayString(for: f, on: document).trimmingCharacters(in: .whitespacesAndNewlines)
             guard !val.isEmpty else { continue }
             if f.kind == .multilineText || f.kind == .codeBlock {
@@ -110,17 +96,23 @@ struct MobileUniformGalleryCardView: View {
     }
 
     var body: some View {
+        let ctx = store.formulaContext
+        let activeFields = FormulaAndSummaryEngine.visibleFields(in: fields, on: document, context: ctx)
         let title = document.primaryTitle(fields: fields)
-        let subInfo = resolvedSubtitle
+        let subInfo = computeSubtitle(context: ctx)
         let isOverlayStyle = (cardStyle == .pillOverlay)
         let outerPad = isOverlayStyle ? pillOverlayPadding : framedPadding
         let padDiff = framedPadding - pillOverlayPadding
         let extraOverlayHeight: CGFloat = isOverlayStyle ? (8 + footerHeight + 2 * padDiff) : 0
         let aspectWidthDelta: CGFloat = isOverlayStyle ? (-2 * padDiff) : 0
         let stageRadius = max(8, cardRadius - outerPad)
-        let media = coverRef
-        let mapAddress = previewAddress
-        let snippets = previewSnippets
+        let media = showCollectionSubtitle
+            ? document.coverMedia(fields: activeFields)
+            : document.resolvedCardPreviewMedia(in: collection, fields: activeFields)
+        let mapAddress: AddressFieldValue? = (showCollectionSubtitle && media != nil)
+            ? nil
+            : document.resolvedCardPreviewAddress(in: collection, fields: activeFields)
+        let snippets = (media == nil && mapAddress == nil) ? computePreviewSnippets(context: ctx) : []
 
         VStack(alignment: .leading, spacing: isOverlayStyle ? 0 : 8) {
             CurioUniformFourThreeStage(
@@ -361,7 +353,7 @@ struct MobilePinnedTabView: View {
                     NavigationLink {
                         MobileDocumentDetailView(store: store, documentID: doc.id)
                     } label: {
-                        let col = store.collections.first(where: { $0.id == doc.collectionID })
+                        let col = store.collectionsByID[doc.collectionID]
                         let colFields = store.fields(for: doc.collectionID)
                         HStack(alignment: .center, spacing: 12) {
                             if let col {
@@ -391,7 +383,7 @@ struct MobilePinnedTabView: View {
                         } label: {
                             Label("Unpin", systemImage: "pin.slash.fill")
                         }
-                        .tint(.blue)
+                        .tint(Color(hex: CurioSemanticAccentHex.pinned))
                     }
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         Button(role: .destructive) {
@@ -952,11 +944,31 @@ struct MobileSearchSectionBucket: Identifiable {
 
 @MainActor
 enum MobileSearchSectionBuilder {
+    private struct CacheKey: Equatable {
+        let storeID: ObjectIdentifier
+        let dataRev: Int
+        let unlockedIDs: Set<UUID>
+        let isOffline: Bool
+        let query: String
+    }
+    private static var lastKey: CacheKey?
+    private static var lastResult: (sections: [MobileSearchSectionBucket], collectionsByID: [UUID: CollectionSchema])?
+
     static func buildSections(
         store: MobileWorkspaceStore,
         trimmedQuery: String
     ) -> (sections: [MobileSearchSectionBucket], collectionsByID: [UUID: CollectionSchema]) {
         let isOffline = CurioPrivacyPolicy.shared.isOfflineModeEnabled
+        let cacheKey = CacheKey(
+            storeID: ObjectIdentifier(store),
+            dataRev: store.coreStore.dataRevision &+ store.privacyRefreshRevision,
+            unlockedIDs: store.unlockedCollectionIDs,
+            isOffline: isOffline,
+            query: trimmedQuery
+        )
+        if lastKey == cacheKey, let cached = lastResult {
+            return cached
+        }
         let collectionsByID = Dictionary(uniqueKeysWithValues: store.collections.map { ($0.id, $0) })
 
         let matchesCollectionQuery: (CollectionSchema) -> Bool = { col in
@@ -999,6 +1011,7 @@ enum MobileSearchSectionBuilder {
                 if doc.primaryTitle(fields: fields).localizedCaseInsensitiveContains(trimmedQuery) { return true }
                 if doc.shortID.localizedCaseInsensitiveContains(trimmedQuery) { return true }
                 if col.name.localizedCaseInsensitiveContains(trimmedQuery) { return true }
+                if doc.normalizedPageBodyMarkdown?.localizedCaseInsensitiveContains(trimmedQuery) == true { return true }
                 return fields.contains(where: { store.displayString(for: $0, on: doc).localizedCaseInsensitiveContains(trimmedQuery) })
             }()
             guard matchesDoc else { continue }
@@ -1043,7 +1056,10 @@ enum MobileSearchSectionBuilder {
             buckets.append(MobileSearchSectionBucket(kind: .webClips, items: webClipItems))
         }
 
-        return (buckets, collectionsByID)
+        let result = (buckets, collectionsByID)
+        lastKey = cacheKey
+        lastResult = result
+        return result
     }
 }
 
@@ -1623,6 +1639,7 @@ struct MobileNewCollectionSheet: View {
         NavigationStack {
             if !showFormStep {
                 List {
+                    MobileAISchemaGeneratorSection(store: store, onCreated: { dismiss() })
                     Section {
                         Button {
                             selectedBlueprint = nil
@@ -1646,7 +1663,7 @@ struct MobileNewCollectionSheet: View {
                             showCSVImporter = true
                         } label: {
                             HStack(spacing: 12) {
-                                CurioMobileBadgeIcon(systemName: "tablecells.fill", colorHex: "#007AFF")
+                                CurioMobileBadgeIcon(systemName: "tablecells.fill", colorHex: CurioSemanticAccentHex.spreadsheets)
                                 Text("Import CSV")
                                     .font(.body)
                                     .foregroundStyle(.primary)
@@ -1966,31 +1983,16 @@ struct MobileNewCollectionSheet: View {
                         )
                     }
                     ToolbarItem(placement: .confirmationAction) {
-                        let highlightCreate = editingCollection == nil && store.isTutorialStepActive(.makeCollection)
                         Button {
                             saveCollection()
                         } label: {
                             CurioAppleToolbarIcon("checkmark")
-                                .curioTutorialTarget(
-                                    highlightCreate,
-                                    step: .makeCollection,
-                                    id: "mobileNewCollectionCheckBtn",
-                                    shape: .circle,
-                                    priority: 50,
-                                    insetPadding: 5.5
-                                )
                         }
                         .accessibilityLabel(editingCollection != nil ? "Save" : "Create")
                     }
                 }
             }
         }
-        .curioMobileTutorialModalGuide(
-            store: store,
-            step: .makeCollection,
-            title: "Create Sneaker Collection",
-            instruction: "Tap ✓ Save in the top-right."
-        )
     }
 
     private func saveCollection() {
@@ -2106,9 +2108,14 @@ struct MobileHomeTipSection: View {
 
     var body: some View {
         if !store.isOnboardingTutorialActive {
-            CurioNativeHomeGettingStartedTipView {
-                store.openGettingStartedGuide()
-            }
+            CurioNativeHomeGettingStartedTipView(
+                onOpenGettingStarted: {
+                    store.openGettingStartedGuide()
+                },
+                onStartGuidedTour: {
+                    store.startInteractiveGuidedTour()
+                }
+            )
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
@@ -2132,7 +2139,7 @@ struct MobileHomePinnedShowcaseSection: View {
     ]
 
     var body: some View {
-        let pins = Array(store.pinnedDocuments.prefix(DocumentRecord.maxPinnedDocuments))
+        let pins = store.pinnedDocuments
         if !pins.isEmpty {
             Section {
                 if isExpanded {
@@ -2274,9 +2281,9 @@ struct MobileHomeRecentGallerySection: View {
             Section {
                 if isExpanded {
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 10) {
+                        LazyHStack(spacing: 10) {
                             ForEach(recent) { doc in
-                                if let col = store.collections.first(where: { $0.id == doc.collectionID }) {
+                                if let col = store.collectionsByID[doc.collectionID] {
                                     recentGalleryCard(doc: doc, col: col)
                                 }
                             }

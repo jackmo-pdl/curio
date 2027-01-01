@@ -49,7 +49,9 @@ enum MacNoteEditorToolbarAction {
     case insertInlineText(String)
     case insertInlineLink(displayTitle: String, target: CurioNoteInlineLinkTarget)
     case insertBlock(CurioNoteCanvasBlock.Kind)
+    case insertCraftBlock(CurioCraftNoteBlock.Kind)
     case toggleTag(String)
+    case promoteSelectionToDocument
 }
 
 private struct MacNoteEditorCommandPayload {
@@ -138,25 +140,22 @@ extension WorkspaceStore {
         }
     }
 
-    public func createLinkedNote(for targetDoc: DocumentRecord) {
-        let fields = fieldsByCollection[targetDoc.collectionID] ?? []
-        let docTitle = targetDoc.primaryTitle(fields: fields)
-        let token = CurioNoteMarkdownEngine.makeWikiLinkToken(title: docTitle, shortID: targetDoc.shortID)
-        let initialBody = """
-        Linked to \(token)
-
-        ○ Add notes or action items…
-        """
-        let created = createAndSelectNewNote(
-            in: quickNotesCollection?.id,
-            title: "Notes: \(docTitle)",
-            bodyMarkdown: initialBody,
-            tags: ["Reference"],
-            linkedDocumentIDs: [targetDoc.id]
-        )
-        if let created {
-            notifyTutorialLinkedNoteCreated(noteID: created.id, targetDocumentID: targetDoc.id)
+    public func createLinkedNote(
+        for targetDoc: DocumentRecord,
+        in containerID: UUID? = nil,
+        embedPreviewCard: Bool = false
+    ) {
+        guard let created = try? coreStore.createLinkedNote(
+            for: targetDoc.id,
+            in: containerID,
+            embedPreviewCard: embedPreviewCard
+        ) else {
+            return
         }
+        invalidateCachedSidebarDocumentSnapshots()
+        scheduleWidgetSnapshotRefresh()
+        navigateToDocument(id: created.id)
+        notifyTutorialLinkedNoteCreated(noteID: created.id, targetDocumentID: targetDoc.id)
     }
 
     public func openBarcodeStudio(
@@ -168,6 +167,7 @@ extension WorkspaceStore {
         onApply: ((String, BarcodeSymbologyKind) -> Void)? = nil
     ) {
         performAfterAppUnlockIfNeeded { [weak self] in
+            CurioTipKitCoordinator.markBarcodeStudioUsed()
             self?.barcodeStudioRequest = MacBarcodeStudioRequest(
                 initialTab: tab,
                 initialTitle: title,
@@ -208,6 +208,7 @@ extension MainWorkspaceView {
     var sidebarToolsSection: some View {
         VStack(alignment: .leading, spacing: 2) {
             sidebarSectionTitleRow("Tools")
+            sidebarLinkedDevicesShortcutRow
             sidebarBarcodeStudioShortcutRow
         }
     }
@@ -217,7 +218,7 @@ extension MainWorkspaceView {
         count: Int,
         isQuickNotesInbox: Bool
     ) -> some View {
-        let isSelected = !store.showingFavoritesOnly && store.selectedCollectionID == container.id
+        let isSelected = !store.showingWorkspaceHome && !store.showingFavoritesOnly && store.selectedCollectionID == container.id
         let isUnlocked = store.isCollectionUnlocked(container)
         let isKeyWindow = showsActiveSidebarSelection
         let isSelectedAndKey = isSelected && isKeyWindow
@@ -232,14 +233,14 @@ extension MainWorkspaceView {
         } label: {
             HStack(spacing: 8) {
                 sidebarLeadingGlyph(
-                    symbol: isQuickNotesInbox ? "bolt.horizontal.circle.fill" : container.iconName,
-                    accent: Color(hex: container.accentHex),
+                    symbol: isQuickNotesInbox ? "bolt.horizontal.fill" : container.iconName,
+                    accent: Color.curioSystemIconColor(hex: container.accentHex, colorScheme: colorScheme),
                     isSelectedAndKey: isSelectedAndKey,
                     isContainerRow: true
                 )
 
                 Text(container.name)
-                    .font(.system(size: 13, weight: isSelected ? .medium : .regular))
+                    .font(isSelected ? CurioTypography.rowTitleSelected : CurioTypography.rowTitle)
                     .foregroundStyle(activeFg)
                     .curioSmoothFadeTruncation(fadeLength: 22)
 
@@ -247,13 +248,13 @@ extension MainWorkspaceView {
 
                 if container.isLocked {
                     CurioVaultPadlockIcon(isUnlocked: isUnlocked)
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(CurioTypography.badge)
                         .foregroundStyle(isSelectedAndKey ? .white.opacity(0.85) : .secondary)
                 }
 
                 if store.sidebarSettings.showItemCounts && isUnlocked && count > 0 {
                     Text("\(count)")
-                        .font(.system(size: 12, weight: .regular))
+                        .font(CurioTypography.secondaryMeta)
                         .monospacedDigit()
                         .contentTransition(.numericText())
                         .foregroundStyle(isSelectedAndKey ? .white.opacity(0.9) : .secondary)
@@ -307,14 +308,14 @@ extension MainWorkspaceView {
         } label: {
             HStack(spacing: 8) {
                 sidebarLeadingGlyph(
-                    symbol: "qrcode.viewfinder",
-                    accent: Color(hex: "#5856D6"),
+                    symbol: "barcode.viewfinder",
+                    accent: Color.curioSystemIconColor(hex: CurioSemanticAccentHex.barcodeStudio, colorScheme: colorScheme),
                     isSelectedAndKey: false,
                     isContainerRow: true
                 )
 
                 Text("Barcode Studio")
-                    .font(.system(size: 13, weight: .regular))
+                    .font(CurioTypography.rowTitle)
                     .foregroundStyle(.primary)
                     .curioSmoothFadeTruncation(fadeLength: 22)
 
@@ -336,15 +337,17 @@ public struct MacNoteToolbarControlsCluster: View {
     @Bindable var store: WorkspaceStore
     public let note: DocumentRecord
 
+    @State private var showFormatCardPopover: Bool = false
+    @State private var showFormatEmbedViewPopover: Bool = false
     @State private var showLinkPopover: Bool = false
+    @State private var documentInsertMode: MacNoteDocumentInsertMode = .inlineLink
+    @State private var showEmbedCollectionViewPopover: Bool = false
     @State private var showWebClipPopover: Bool = false
     @State private var showWebURLPopover: Bool = false
     @Environment(\.colorScheme) private var colorScheme
-    @State private var linkSearchText: String = ""
     @State private var webClipSearchText: String = ""
     @State private var webLinkTitleInput: String = ""
     @State private var webLinkURLInput: String = ""
-    @State private var selectedFilterCollectionID: UUID?
 
     public init(store: WorkspaceStore, note: DocumentRecord) {
         self.store = store
@@ -437,6 +440,7 @@ public struct MacNoteToolbarControlsCluster: View {
             CurioToolbarCapsuleMenuSlot(
                 systemImage: "textformat",
                 slotWidth: slotWidth,
+                isPopoverActive: showFormatCardPopover || showFormatEmbedViewPopover,
                 helpText: "Format & Blocks",
                 accessibilityTitle: "Format Text"
             ) {
@@ -488,9 +492,27 @@ public struct MacNoteToolbarControlsCluster: View {
 
                 Section("Blocks & Dividers") {
                     Button {
-                        send(.insertBlock(.textBlock("")))
+                        send(.insertCraftBlock(.toggleBlock(title: "", body: "", isExpanded: true)))
                     } label: {
-                        Label("Text Block", systemImage: "rectangle.and.text.magnifyingglass")
+                        Label("Toggle List", systemImage: "chevron.right.square")
+                    }
+
+                    Button {
+                        send(.insertCraftBlock(.calloutBlock(tone: .info, body: "")))
+                    } label: {
+                        Label("Info Callout", systemImage: "info.circle")
+                    }
+
+                    Button {
+                        send(.insertCraftBlock(.calloutBlock(tone: .tip, body: "")))
+                    } label: {
+                        Label("Tip Callout", systemImage: "lightbulb")
+                    }
+
+                    Button {
+                        send(.insertCraftBlock(.calloutBlock(tone: .warning, body: "")))
+                    } label: {
+                        Label("Warning Callout", systemImage: "exclamationmark.triangle")
                     }
 
                     Button {
@@ -503,6 +525,19 @@ public struct MacNoteToolbarControlsCluster: View {
                         send(.insertBlock(.codeBlock(language: "", code: "")))
                     } label: {
                         Label("Code Block", systemImage: "chevron.left.forwardslash.chevron.right")
+                    }
+
+                    Button {
+                        documentInsertMode = .previewCard
+                        showFormatCardPopover = true
+                    } label: {
+                        Label("Document Preview Card…", systemImage: "doc.richtext")
+                    }
+
+                    Button {
+                        showFormatEmbedViewPopover = true
+                    } label: {
+                        Label("Embedded Collection View…", systemImage: "tablecells")
                     }
 
                     Divider()
@@ -518,6 +553,28 @@ public struct MacNoteToolbarControlsCluster: View {
                     } label: {
                         Label("Thick Divider", systemImage: "equal")
                     }
+                }
+            }
+            .popover(isPresented: $showFormatCardPopover, arrowEdge: .bottom) {
+                CurioFluidPopoverContainer(anchor: .top) {
+                    MacNoteDocumentLinkPickerPopover(
+                        store: store,
+                        note: note,
+                        insertMode: $documentInsertMode,
+                        isPresented: $showFormatCardPopover,
+                        onSendAction: { send($0) }
+                    )
+                }
+            }
+            .popover(isPresented: $showFormatEmbedViewPopover, arrowEdge: .bottom) {
+                CurioFluidPopoverContainer(anchor: .top) {
+                    MacNoteEmbeddedCollectionViewPickerPopover(
+                        store: store,
+                        isPresented: $showFormatEmbedViewPopover,
+                        onEmbedView: { ref in
+                            send(.insertBlock(.collectionView(ref)))
+                        }
+                    )
                 }
             }
 
@@ -612,20 +669,43 @@ public struct MacNoteToolbarControlsCluster: View {
                 }
             }
 
-            // 4. Dedicated `Link` Menu (`[[Document]]`, Web Clip & Web URL)
+            // 4. Dedicated `Link` Menu (`[[Document]]`, Live Preview Card, Web Clip & Web URL)
             CurioToolbarCapsuleMenuSlot(
                 systemImage: "link",
                 slotWidth: slotWidth,
-                isPopoverActive: showLinkPopover || showWebClipPopover || showWebURLPopover,
-                helpText: "Insert Link",
+                isPopoverActive: showLinkPopover || showEmbedCollectionViewPopover || showWebClipPopover || showWebURLPopover,
+                helpText: "Insert Link or Preview Card",
                 accessibilityTitle: "Insert Link"
             ) {
                 Button {
-                    linkSearchText = ""
+                    documentInsertMode = .inlineLink
                     showLinkPopover = true
                 } label: {
                     Label("Document Link…", systemImage: "doc.text")
                 }
+
+                Button {
+                    documentInsertMode = .previewCard
+                    showLinkPopover = true
+                } label: {
+                    Label("Document Preview Card…", systemImage: "doc.richtext")
+                }
+
+                Button {
+                    showEmbedCollectionViewPopover = true
+                } label: {
+                    Label("Embedded Collection View…", systemImage: "tablecells")
+                }
+
+                Divider()
+
+                Button {
+                    send(.promoteSelectionToDocument)
+                } label: {
+                    Label("Turn Selection into Item…", systemImage: "doc.badge.plus")
+                }
+
+                Divider()
 
                 Button {
                     webClipSearchText = ""
@@ -645,7 +725,24 @@ public struct MacNoteToolbarControlsCluster: View {
             }
             .popover(isPresented: $showLinkPopover, arrowEdge: .bottom) {
                 CurioFluidPopoverContainer(anchor: .top) {
-                    documentAndCollectionLinkPopover
+                    MacNoteDocumentLinkPickerPopover(
+                        store: store,
+                        note: note,
+                        insertMode: $documentInsertMode,
+                        isPresented: $showLinkPopover,
+                        onSendAction: { send($0) }
+                    )
+                }
+            }
+            .popover(isPresented: $showEmbedCollectionViewPopover, arrowEdge: .bottom) {
+                CurioFluidPopoverContainer(anchor: .top) {
+                    MacNoteEmbeddedCollectionViewPickerPopover(
+                        store: store,
+                        isPresented: $showEmbedCollectionViewPopover,
+                        onEmbedView: { ref in
+                            send(.insertBlock(.collectionView(ref)))
+                        }
+                    )
                 }
             }
             .popover(isPresented: $showWebClipPopover, arrowEdge: .bottom) {
@@ -666,186 +763,17 @@ public struct MacNoteToolbarControlsCluster: View {
         .background(CurioToolbarIdentifierProbe(id: "curio.toolbar.noteFormattingCapsule"))
     }
 
-    private var documentAndCollectionLinkPopover: some View {
-        let unlockedCollections = store.collections.filter {
-            $0.containerKind == .collection && store.isCollectionUnlocked($0)
-        }
-        let candidates: [(doc: DocumentRecord, col: CollectionSchema, title: String)] = {
-            let q = linkSearchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            var items: [(DocumentRecord, CollectionSchema, String)] = []
-            for docID in store.orderedDocumentIDs {
-                guard let d = store.documentsByID[docID],
-                      d.id != note.id,
-                      let c = unlockedCollections.first(where: { $0.id == d.collectionID }) else {
-                    continue
-                }
-                if let filterID = selectedFilterCollectionID, c.id != filterID {
-                    continue
-                }
-                let f = store.fieldsByCollection[c.id] ?? []
-                let t = d.primaryTitle(fields: f)
-                if q.isEmpty || t.lowercased().contains(q) || c.name.lowercased().contains(q) || d.shortID.lowercased().contains(q) {
-                    items.append((d, c, t))
-                }
-                if items.count >= 40 { break }
-            }
-            return items
-        }()
-
-        let activeFilterCol = selectedFilterCollectionID.flatMap { fid in
-            unlockedCollections.first(where: { $0.id == fid })
-        }
-
-        return VStack(alignment: .leading, spacing: 11) {
-            HStack(spacing: 10) {
-                Text("Link Document")
-                    .font(.system(size: 13.5, weight: .semibold))
-                    .foregroundStyle(.primary)
-
-                Spacer(minLength: 8)
-
-                if !unlockedCollections.isEmpty {
-                    Menu {
-                        Button {
-                            selectedFilterCollectionID = nil
-                        } label: {
-                            if selectedFilterCollectionID == nil {
-                                Label("All Collections", systemImage: "checkmark")
-                            } else {
-                                Label("All Collections", systemImage: "square.stack.3d.up")
-                            }
-                        }
-
-                        Divider()
-
-                        ForEach(unlockedCollections) { col in
-                            let count = store.totalDocumentCount(in: col.id)
-                            Button {
-                                selectedFilterCollectionID = col.id
-                            } label: {
-                                if selectedFilterCollectionID == col.id {
-                                    Label("\(col.name) (\(count))", systemImage: "checkmark")
-                                } else {
-                                    Label("\(col.name) (\(count))", systemImage: col.iconName)
-                                }
-                            }
-                        }
-                    } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: activeFilterCol?.iconName ?? "square.stack.3d.up")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(Color.curioAccessibleForeground(hex: activeFilterCol?.accentHex ?? "#007AFF", colorScheme: colorScheme))
-                            Text(activeFilterCol?.name ?? "All Collections")
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(.primary)
-                                .lineLimit(1)
-                                .frame(maxWidth: 184, alignment: .leading)
-                            Image(systemName: "chevron.up.chevron.down")
-                                .font(.system(size: 9.5, weight: .bold))
-                                .foregroundStyle(.secondary)
-                        }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .curioLiquidGlassCapsule(interactive: true)
-                    }
-                    .menuStyle(.borderlessButton)
-                    .menuIndicator(.hidden)
-                    .fixedSize(horizontal: true, vertical: false)
-                }
-            }
-
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 12.5, weight: .medium))
-                    .foregroundStyle(.secondary)
-
-                TextField(
-                    "",
-                    text: $linkSearchText,
-                    prompt: Text(activeFilterCol.map { "Search in \($0.name)…" } ?? "Search documents…")
-                        .foregroundStyle(.secondary.opacity(0.6))
-                )
-                .textFieldStyle(.plain)
-                .font(.system(size: 13))
-
-                if !linkSearchText.isEmpty {
-                    Button {
-                        linkSearchText = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 12.5))
-                            .foregroundStyle(.tertiary)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Clear search")
-                }
-            }
-            .padding(.horizontal, 11)
-            .frame(height: 34)
-            .curioGroupedCard(cornerRadius: 10)
-
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 2) {
-                    if candidates.isEmpty {
-                        Text("No matching documents")
-                            .font(.system(size: 12.5))
-                            .foregroundStyle(.secondary)
-                            .padding(.vertical, 24)
-                            .frame(maxWidth: .infinity, alignment: .center)
-                    } else {
-                        ForEach(candidates, id: \.doc.id) { item in
-                            Button {
-                                send(
-                                    .insertInlineLink(
-                                        displayTitle: item.title,
-                                        target: .document(qualifier: item.doc.shortID)
-                                    )
-                                )
-                                showLinkPopover = false
-                            } label: {
-                                HStack(spacing: 11) {
-                                    CurioSettingsBadgeIcon(systemName: item.col.iconName, colorHex: item.col.accentHex)
-                                    VStack(alignment: .leading, spacing: 1.5) {
-                                        Text(item.title)
-                                            .font(.system(size: 13, weight: .medium))
-                                            .foregroundStyle(.primary)
-                                            .curioSmoothFadeTruncation(fadeLength: 22)
-                                        Text(item.col.name)
-                                            .font(.system(size: 11.5))
-                                            .foregroundStyle(.secondary)
-                                            .curioSmoothFadeTruncation(fadeLength: 20)
-                                    }
-                                    Spacer(minLength: 4)
-                                }
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 6)
-                                .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                            }
-                            .curioInteractiveRowStyle()
-                        }
-                    }
-                }
-                .padding(.vertical, 4)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .curioSmoothScrollFade(axes: .vertical, fadeLength: 26)
-            .frame(height: 276)
-        }
-        .padding(16)
-        .frame(width: 416)
-    }
-
     private var webClipLinkPopover: some View {
         let clips = store.coreStore.unlockedWebClipDocuments(matching: webClipSearchText, limit: 40)
 
         return VStack(alignment: .leading, spacing: 11) {
             Text("Link Web Clip")
-                .font(.system(size: 13.5, weight: .semibold))
+                .font(CurioTypography.cardTitle)
                 .foregroundStyle(.primary)
 
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 12.5, weight: .medium))
+                    .font(CurioTypography.secondaryMetaMedium)
                     .foregroundStyle(.secondary)
 
                 TextField(
@@ -854,14 +782,14 @@ public struct MacNoteToolbarControlsCluster: View {
                     prompt: Text("Search saved web clips…").foregroundStyle(.secondary.opacity(0.6))
                 )
                 .textFieldStyle(.plain)
-                .font(.system(size: 13))
+                .font(CurioTypography.rowTitle)
 
                 if !webClipSearchText.isEmpty {
                     Button {
                         webClipSearchText = ""
                     } label: {
                         Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 12.5))
+                            .font(CurioTypography.secondaryMeta)
                             .foregroundStyle(.tertiary)
                     }
                     .buttonStyle(.plain)
@@ -875,7 +803,7 @@ public struct MacNoteToolbarControlsCluster: View {
                 LazyVStack(alignment: .leading, spacing: 2) {
                     if clips.isEmpty {
                         Text("No saved web clips found")
-                            .font(.system(size: 12.5))
+                            .font(CurioTypography.secondaryMeta)
                             .foregroundStyle(.secondary)
                             .padding(.vertical, 24)
                             .frame(maxWidth: .infinity, alignment: .center)
@@ -894,11 +822,11 @@ public struct MacNoteToolbarControlsCluster: View {
                                     CurioSettingsBadgeIcon(systemName: "globe", colorHex: item.col.accentHex)
                                     VStack(alignment: .leading, spacing: 1.5) {
                                         Text(item.title)
-                                            .font(.system(size: 13, weight: .medium))
+                                            .font(CurioTypography.rowTitleSelected)
                                             .foregroundStyle(.primary)
                                             .curioSmoothFadeTruncation(fadeLength: 22)
                                         Text(item.subtitle)
-                                            .font(.system(size: 11.5))
+                                            .font(CurioTypography.secondaryMeta)
                                             .foregroundStyle(.secondary)
                                             .curioSmoothFadeTruncation(fadeLength: 20)
                                     }
@@ -934,7 +862,7 @@ public struct MacNoteToolbarControlsCluster: View {
 
         return VStack(alignment: .leading, spacing: 11) {
             Text("Insert Web Link")
-                .font(.system(size: 13.5, weight: .semibold))
+                .font(CurioTypography.cardTitle)
 
             CurioFormCard {
                 CurioFormLabeledTextFieldRow("Display Text", text: $webLinkTitleInput, prompt: "Apple Human Interface Guidelines", isRequired: true)
@@ -963,7 +891,7 @@ public struct MacNoteToolbarControlsCluster: View {
     }
 }
 
-// MARK: - 7. Unified Apple Notes Writing Space (`MacNoteCanvasDetailView`)
+// MARK: - 7. Craft / Notion Block-Based Note Canvas (`MacNoteCanvasDetailView`)
 
 public struct MacNoteCanvasDetailView: View {
     @Bindable var store: WorkspaceStore
@@ -976,18 +904,16 @@ public struct MacNoteCanvasDetailView: View {
     @State private var isTitleManuallyCustomized: Bool = false
     @State private var bodyDraft: String = ""
     @State private var lastPersistedBody: String = ""
-    @State private var canvasBlocks: [CurioNoteCanvasBlock] = [CurioNoteCanvasBlock(kind: .paragraph(""))]
-    @State private var paragraphHeights: [UUID: CGFloat] = [:]
-    @State private var focusedParagraphBlockID: UUID?
-    @State private var focusRequestByBlockID: [UUID: Int] = [:]
-    @State private var pendingEditorAction: (id: UUID, targetBlockID: UUID, action: MacNoteEditorToolbarAction)?
+    @State private var craftBlocks: [CurioCraftNoteBlock] = [CurioCraftNoteBlock(kind: .paragraph(""))]
+    @State private var activeBlockID: UUID?
+    @State private var focusTriggerSerial: Int = 0
+    @State private var pendingToolbarAction: (id: UUID, action: MacNoteEditorToolbarAction)?
     @State private var tagsDraft: [String] = []
     @State private var loadedNoteID: UUID?
     @State private var saveDebounceTask: Task<Void, Never>?
     @State private var isHoveringCover: Bool = false
-    @State private var hoveredBlockID: UUID?
-    @State private var copiedCodeBlockID: UUID?
     @State private var isDropTargeted: Bool = false
+    @State private var pendingPromotionAnalysis: CurioNoteSelectionAnalysis?
 
     public init(
         store: WorkspaceStore,
@@ -1019,36 +945,42 @@ public struct MacNoteCanvasDetailView: View {
         let attachedImages = store.coreStore.noteAttachedImages(for: latestDoc)
         let coverMedia = latestDoc.coverBanner
         let coverSize = latestDoc.coverDisplaySize ?? .large
-        let lastParagraphID = canvasBlocks.last(where: \.isParagraph)?.id
+        let contentColumnOffset = CurioMacCraftBlockCanvasView.contentLeadingOffset
 
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                // Optional Large / Small Note Cover (Also serves as the cover in Gallery view)
+                CurioNativeGuidedTourNoteCanvasTipView(
+                    insets: EdgeInsets(top: 10, leading: 0, bottom: 8, trailing: 0)
+                ) {
+                    store.guidedTourOpenBarcodeStudio()
+                }
+                .padding(.leading, contentColumnOffset)
+
                 if let coverMedia {
                     noteCoverHeaderStage(coverMedia: coverMedia, coverSize: coverSize)
+                        .padding(.leading, contentColumnOffset)
                         .padding(.top, 8)
                         .padding(.bottom, 6)
                 }
 
-                // Apple Notes Centered Timestamp Header
                 Text(formattedTimestampLine)
-                    .font(.system(size: 12, weight: .regular))
+                    .font(CurioTypography.secondaryMeta)
                     .foregroundStyle(.tertiary)
                     .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.leading, contentColumnOffset)
                     .padding(.top, 10)
                     .padding(.bottom, 16)
 
-                // Apple Notes Seamless Large Title ("New Note" until written; auto-derived from first line unless manually changed)
                 TextField("New Note", text: $titleDraft)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 22, weight: .semibold))
+                    .font(CurioTypography.text(size: 22, weight: .semibold))
                     .foregroundStyle(.primary)
                     .focused($isTitleFocused)
                     .onSubmit {
                         isTitleFocused = false
-                        if let firstPara = canvasBlocks.first(where: \.isParagraph)?.id {
-                            focusedParagraphBlockID = firstPara
-                            focusRequestByBlockID[firstPara, default: 0] &+= 1
+                        if let firstFlow = craftBlocks.first(where: \.isTextBearing)?.id {
+                            activeBlockID = firstFlow
+                            focusTriggerSerial &+= 1
                         }
                     }
                     .onChange(of: titleDraft) { _, newValue in
@@ -1066,9 +998,9 @@ public struct MacNoteCanvasDetailView: View {
                             titleDraft = CurioNoteTitleEngine.deriveTitle(fromBodyMarkdown: bodyDraft)
                         }
                     }
-                    .padding(.bottom, (!tagsDraft.isEmpty || !mentions.isEmpty) ? 10 : 12)
+                    .padding(.bottom, (!tagsDraft.isEmpty || !mentions.isEmpty) ? 10 : 14)
+                    .padding(.leading, contentColumnOffset)
 
-                // Linked Documents / Web Clips & Tags Strip (Whole-Element Clickable Pills)
                 if !tagsDraft.isEmpty || !mentions.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
@@ -1083,25 +1015,41 @@ public struct MacNoteCanvasDetailView: View {
                         .padding(.vertical, 2)
                     }
                     .curioSmoothScrollFade(axes: .horizontal, fadeLength: 24)
+                    .padding(.leading, contentColumnOffset)
                     .padding(.bottom, 14)
                 }
 
-                // Attached Note Photos Strip / Grid (Added via `Insert [+] -> Image…` or Drag & Drop)
                 if !attachedImages.isEmpty {
                     noteAttachedImagesGrid(attachedImages)
+                        .padding(.leading, contentColumnOffset)
                         .padding(.bottom, 16)
                 }
 
-                // Visual Apple Notes Block Canvas (Rich Paragraphs with Clickable Blue Links + Visual Dividers, Text/Quote/Code Blocks & Barcodes)
-                VStack(alignment: .leading, spacing: 10) {
-                    ForEach(canvasBlocks) { block in
-                        noteCanvasBlockView(block, isLastParagraph: block.id == lastParagraphID)
+                CurioMacCraftBlockCanvasView(
+                    store: store,
+                    note: latestDoc,
+                    blocks: $craftBlocks,
+                    activeBlockID: $activeBlockID,
+                    pendingToolbarAction: $pendingToolbarAction,
+                    externalFocusTrigger: focusTriggerSerial,
+                    onBlocksChanged: {
+                        syncMarkdownFromBlocks()
+                    },
+                    onPersistImmediately: {
+                        persistImmediately()
+                    },
+                    onOpenInlineLink: { target, visibleTitle in
+                        handleActivatedInlineLink(target: target, visibleTitle: visibleTitle)
+                    },
+                    onRequestPromoteBlock: { analysis in
+                        pendingPromotionAnalysis = analysis
                     }
-                }
+                )
             }
-            .padding(.horizontal, 34)
-            .padding(.bottom, 48)
-            .frame(maxWidth: 760, alignment: .leading)
+            .padding(.leading, 16)
+            .padding(.trailing, 16 + contentColumnOffset)
+            .padding(.bottom, 52)
+            .frame(maxWidth: 820, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .center)
         }
         .curioFluidScroll {
@@ -1140,406 +1088,51 @@ public struct MacNoteCanvasDetailView: View {
             if case .toggleTag(let tagName) = payload.action {
                 toggleTag(tagName)
             } else {
-                let targetID = focusedParagraphBlockID
-                    ?? canvasBlocks.last(where: \.isParagraph)?.id
-                    ?? ensureTrailingParagraphBlock()
-                pendingEditorAction = (UUID(), targetID, payload.action)
+                pendingToolbarAction = (UUID(), payload.action)
             }
+        }
+        .sheet(item: $pendingPromotionAnalysis) { analysis in
+            MacPromoteNoteSelectionSheet(
+                store: store,
+                sourceNoteContainerID: note.collectionID,
+                analysis: analysis,
+                onPromoted: { result, shouldOpen in
+                    applyPromotedSelectionBlocks(
+                        blockID: analysis.slice.paragraphBlockID,
+                        replacementKinds: result.replacementBlockKinds
+                    )
+                    persistImmediately()
+                    if shouldOpen {
+                        store.navigateToDocument(id: result.createdDocument.id)
+                    }
+                }
+            )
         }
     }
 
-    @Environment(\.colorScheme) private var colorScheme
-
-    private func ensureTrailingParagraphBlock() -> UUID {
-        if let last = canvasBlocks.last, last.isParagraph {
-            return last.id
+    private func applyPromotedSelectionBlocks(
+        blockID: UUID,
+        replacementKinds: [CurioNoteCanvasBlock.Kind]
+    ) {
+        guard !replacementKinds.isEmpty else { return }
+        let converted = replacementKinds.map {
+            CurioCraftNoteBlock(kind: CurioCraftBlockEditorEngine.fromLegacyCanvasBlockKind($0))
         }
-        let created = CurioNoteCanvasBlock(kind: .paragraph(""))
-        canvasBlocks.append(created)
+        if let idx = craftBlocks.firstIndex(where: { $0.id == blockID }) {
+            craftBlocks.replaceSubrange(idx...idx, with: converted)
+        } else {
+            craftBlocks.append(contentsOf: converted)
+        }
+        CurioCraftBlockEditorEngine.renumberLists(&craftBlocks)
         syncMarkdownFromBlocks()
-        return created.id
     }
 
     private func syncMarkdownFromBlocks() {
-        bodyDraft = CurioNoteBlockEngine.serialize(canvasBlocks)
+        bodyDraft = CurioCraftBlockEditorEngine.serialize(craftBlocks)
         if !isTitleManuallyCustomized && !isTitleFocused {
             titleDraft = CurioNoteTitleEngine.deriveTitle(fromBodyMarkdown: bodyDraft)
         }
         scheduleDebouncedSave()
-    }
-
-    private func removeCanvasBlock(_ blockID: UUID) {
-        canvasBlocks.removeAll { $0.id == blockID }
-        if canvasBlocks.isEmpty || !canvasBlocks[canvasBlocks.count - 1].isParagraph {
-            canvasBlocks.append(CurioNoteCanvasBlock(kind: .paragraph("")))
-        }
-        syncMarkdownFromBlocks()
-    }
-
-    private func splitParagraphAndInsertBlock(
-        paragraphID: UUID,
-        beforeMarkdown: String,
-        afterMarkdown: String,
-        insertedKind: CurioNoteCanvasBlock.Kind
-    ) {
-        guard let idx = canvasBlocks.firstIndex(where: { $0.id == paragraphID }) else {
-            let newBlock = CurioNoteCanvasBlock(kind: insertedKind)
-            let trailing = CurioNoteCanvasBlock(kind: .paragraph(""))
-            canvasBlocks.append(contentsOf: [newBlock, trailing])
-            syncMarkdownFromBlocks()
-            return
-        }
-
-        var updated = canvasBlocks
-        let newVisualBlock = CurioNoteCanvasBlock(kind: insertedKind)
-        let afterPara = CurioNoteCanvasBlock(kind: .paragraph(afterMarkdown))
-
-        if beforeMarkdown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && idx < updated.count {
-            updated[idx] = newVisualBlock
-            updated.insert(afterPara, at: idx + 1)
-        } else {
-            updated[idx] = CurioNoteCanvasBlock(id: paragraphID, kind: .paragraph(beforeMarkdown))
-            updated.insert(newVisualBlock, at: idx + 1)
-            updated.insert(afterPara, at: idx + 2)
-        }
-
-        canvasBlocks = updated
-        syncMarkdownFromBlocks()
-
-        switch insertedKind {
-        case .divider, .barcode:
-            focusedParagraphBlockID = afterPara.id
-            focusRequestByBlockID[afterPara.id, default: 0] &+= 1
-        case .textBlock, .quoteBlock, .codeBlock, .paragraph:
-            break
-        }
-    }
-
-    @ViewBuilder
-    private func noteCanvasBlockView(_ block: CurioNoteCanvasBlock, isLastParagraph: Bool) -> some View {
-        switch block.kind {
-        case .paragraph:
-            let textBinding = Binding<String>(
-                get: {
-                    guard let current = canvasBlocks.first(where: { $0.id == block.id }),
-                          case .paragraph(let s) = current.kind else { return "" }
-                    return s
-                },
-                set: { newVal in
-                    guard let idx = canvasBlocks.firstIndex(where: { $0.id == block.id }) else { return }
-                    canvasBlocks[idx].kind = .paragraph(newVal)
-                    syncMarkdownFromBlocks()
-                }
-            )
-            let heightBinding = Binding<CGFloat>(
-                get: { paragraphHeights[block.id] ?? (isLastParagraph ? 320 : 28) },
-                set: { paragraphHeights[block.id] = $0 }
-            )
-            let blockActionBinding = Binding<(id: UUID, action: MacNoteEditorToolbarAction)?>(
-                get: {
-                    guard let p = pendingEditorAction, p.targetBlockID == block.id else { return nil }
-                    return (p.id, p.action)
-                },
-                set: { next in
-                    if next == nil, pendingEditorAction?.targetBlockID == block.id {
-                        pendingEditorAction = nil
-                    }
-                }
-            )
-            let minH: CGFloat = isLastParagraph
-                ? max(280, paragraphHeights[block.id] ?? 280)
-                : max(26, paragraphHeights[block.id] ?? 26)
-
-            MacAppleNotesEditorView(
-                text: textBinding,
-                dynamicHeight: heightBinding,
-                showsPlaceholder: canvasBlocks.count == 1 && isLastParagraph,
-                minimumMeasuredHeight: isLastParagraph ? 280 : 26,
-                focusTrigger: focusRequestByBlockID[block.id] ?? 0,
-                pendingAction: blockActionBinding,
-                onBecameFocused: {
-                    focusedParagraphBlockID = block.id
-                },
-                onInsertVisualBlock: { beforeMD, afterMD, kind in
-                    splitParagraphAndInsertBlock(
-                        paragraphID: block.id,
-                        beforeMarkdown: beforeMD,
-                        afterMarkdown: afterMD,
-                        insertedKind: kind
-                    )
-                },
-                onActivateLink: { target, visibleTitle in
-                    handleActivatedInlineLink(target: target, visibleTitle: visibleTitle)
-                }
-            )
-            .frame(maxWidth: .infinity, minHeight: minH, alignment: .topLeading)
-
-        case .divider(let isThick):
-            Group {
-                if isThick {
-                    Capsule(style: .continuous)
-                        .fill(Color.primary.opacity(colorScheme == .dark ? 0.25 : 0.19))
-                        .frame(height: 2.5)
-                } else {
-                    Rectangle()
-                        .fill(Color.primary.opacity(colorScheme == .dark ? 0.15 : 0.115))
-                        .frame(height: 1)
-                }
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 22, alignment: .center)
-            .contentShape(Rectangle())
-            .contextMenu {
-                Button(role: .destructive) {
-                    removeCanvasBlock(block.id)
-                } label: {
-                    Label("Remove Divider", systemImage: "trash")
-                }
-            }
-
-        case .textBlock(let currentText):
-            let isHovered = (hoveredBlockID == block.id)
-            TextField(
-                "Write in text block…",
-                text: Binding(
-                    get: {
-                        if let b = canvasBlocks.first(where: { $0.id == block.id }),
-                           case .textBlock(let t) = b.kind { return t }
-                        return currentText
-                    },
-                    set: { next in
-                        if let idx = canvasBlocks.firstIndex(where: { $0.id == block.id }) {
-                            canvasBlocks[idx].kind = .textBlock(next)
-                            syncMarkdownFromBlocks()
-                        }
-                    }
-                ),
-                axis: .vertical
-            )
-            .textFieldStyle(.plain)
-            .font(.system(size: 14.5, weight: .regular))
-            .foregroundStyle(.primary)
-            .lineSpacing(4)
-            .padding(.leading, 14)
-            .padding(.trailing, 30)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .fill(Color.primary.opacity(colorScheme == .dark ? 0.075 : 0.04))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.085), lineWidth: 1)
-            )
-            .overlay(alignment: .topTrailing) {
-                Button {
-                    removeCanvasBlock(block.id)
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 9.5, weight: .bold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 20, height: 20)
-                        .background(
-                            Circle()
-                                .fill(Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.07))
-                        )
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .padding(7)
-                .opacity(isHovered ? 1 : 0)
-                .allowsHitTesting(isHovered)
-            }
-            .onHover { hovering in
-                hoveredBlockID = hovering ? block.id : (hoveredBlockID == block.id ? nil : hoveredBlockID)
-            }
-            .contextMenu {
-                Button {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(currentText, forType: .string)
-                } label: {
-                    Label("Copy Text", systemImage: "doc.on.doc")
-                }
-                Divider()
-                Button(role: .destructive) {
-                    removeCanvasBlock(block.id)
-                } label: {
-                    Label("Remove Text Block", systemImage: "trash")
-                }
-            }
-
-        case .quoteBlock(let currentQuote):
-            let isHovered = (hoveredBlockID == block.id)
-            HStack(alignment: .top, spacing: 12) {
-                Capsule(style: .continuous)
-                    .fill(Color.primary.opacity(colorScheme == .dark ? 0.28 : 0.20))
-                    .frame(width: 3)
-                    .padding(.vertical, 2)
-
-                TextField(
-                    "Quote…",
-                    text: Binding(
-                        get: {
-                            if let b = canvasBlocks.first(where: { $0.id == block.id }),
-                               case .quoteBlock(let q) = b.kind { return q }
-                            return currentQuote
-                        },
-                        set: { next in
-                            if let idx = canvasBlocks.firstIndex(where: { $0.id == block.id }) {
-                                canvasBlocks[idx].kind = .quoteBlock(next)
-                                syncMarkdownFromBlocks()
-                            }
-                        }
-                    ),
-                    axis: .vertical
-                )
-                .textFieldStyle(.plain)
-                .font(.system(size: 15, weight: .regular))
-                .foregroundStyle(.primary.opacity(0.84))
-                .lineSpacing(4)
-                .padding(.trailing, 24)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(.vertical, 4)
-            .padding(.leading, 2)
-            .overlay(alignment: .topTrailing) {
-                Button {
-                    removeCanvasBlock(block.id)
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 9.5, weight: .bold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 20, height: 20)
-                        .background(
-                            Circle()
-                                .fill(Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.07))
-                        )
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .padding(.top, 2)
-                .opacity(isHovered ? 1 : 0)
-                .allowsHitTesting(isHovered)
-            }
-            .onHover { hovering in
-                hoveredBlockID = hovering ? block.id : (hoveredBlockID == block.id ? nil : hoveredBlockID)
-            }
-            .contextMenu {
-                Button(role: .destructive) {
-                    removeCanvasBlock(block.id)
-                } label: {
-                    Label("Remove Quote Block", systemImage: "trash")
-                }
-            }
-
-        case .codeBlock(let lang, let currentCode):
-            let isCopied = (copiedCodeBlockID == block.id)
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 8) {
-                    Text(lang.isEmpty ? "Code" : lang.uppercased())
-                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(.secondary)
-
-                    Spacer()
-
-                    Button {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(currentCode, forType: .string)
-                        withAnimation(CurioSymbolMicroMotion.quickSpring) {
-                            copiedCodeBlockID = block.id
-                        }
-                        Task { @MainActor in
-                            try? await Task.sleep(nanoseconds: 1_200_000_000)
-                            if copiedCodeBlockID == block.id {
-                                withAnimation(.easeOut(duration: 0.2)) { copiedCodeBlockID = nil }
-                            }
-                        }
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
-                                .font(.system(size: 10, weight: .semibold))
-                                .curioCopyCheckmarkTransition()
-                            Text(isCopied ? "Copied" : "Copy")
-                                .font(.system(size: 11, weight: .medium))
-                        }
-                        .foregroundStyle(isCopied ? CurioSymbolMicroMotion.confirmGreen : .secondary)
-                    }
-                    .buttonStyle(.plain)
-
-                    Button {
-                        removeCanvasBlock(block.id)
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 9.5, weight: .bold))
-                            .foregroundStyle(.tertiary)
-                            .frame(width: 18, height: 18)
-                    }
-                    .buttonStyle(.plain)
-                    .help("Remove code block")
-                }
-                .padding(.horizontal, 12)
-                .frame(height: 28)
-                .background(Color.primary.opacity(colorScheme == .dark ? 0.04 : 0.022))
-
-                Rectangle()
-                    .fill(Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.07))
-                    .frame(height: 1)
-
-                TextField(
-                    "// Enter code…",
-                    text: Binding(
-                        get: {
-                            if let b = canvasBlocks.first(where: { $0.id == block.id }),
-                               case .codeBlock(_, let c) = b.kind { return c }
-                            return currentCode
-                        },
-                        set: { next in
-                            if let idx = canvasBlocks.firstIndex(where: { $0.id == block.id }) {
-                                canvasBlocks[idx].kind = .codeBlock(language: lang, code: next)
-                                syncMarkdownFromBlocks()
-                            }
-                        }
-                    ),
-                    axis: .vertical
-                )
-                .textFieldStyle(.plain)
-                .font(.system(size: 13, weight: .regular, design: .monospaced))
-                .autocorrectionDisabled(true)
-                .lineSpacing(3.5)
-                .padding(.horizontal, 13)
-                .padding(.vertical, 11)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .background(
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .fill(Color.primary.opacity(colorScheme == .dark ? 0.095 : 0.046))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.095), lineWidth: 1)
-            )
-            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-
-        case .barcode(let sym, let payload, let displayMode):
-            CurioNoteEmbeddedBarcodeCard(
-                payload: payload,
-                symbology: sym,
-                displayMode: displayMode,
-                onSelectDisplayMode: { nextMode in
-                    if let idx = canvasBlocks.firstIndex(where: { $0.id == block.id }) {
-                        canvasBlocks[idx].kind = .barcode(symbology: sym, payload: payload, displayMode: nextMode)
-                        syncMarkdownFromBlocks()
-                    }
-                },
-                onOpenInStudio: {
-                    store.openBarcodeStudio(tab: .generate, payload: payload, symbology: sym)
-                },
-                onRemove: {
-                    removeCanvasBlock(block.id)
-                }
-            )
-        }
     }
 
     private func linkedDocumentAttachmentPill(_ mention: CurioNoteDocumentMention) -> some View {
@@ -1599,7 +1192,7 @@ public struct MacNoteCanvasDetailView: View {
                             coverSize == .large ? "Small" : "Large",
                             systemImage: coverSize == .large ? "rectangle.compress.vertical" : "rectangle.expand.vertical"
                         )
-                        .font(.system(size: 11.5, weight: .semibold))
+                        .font(CurioTypography.badge)
                     }
                     .curioPillButton(compact: true)
                     .help(coverSize == .large ? "Switch to Small Cover" : "Switch to Large Cover")
@@ -1613,7 +1206,7 @@ public struct MacNoteCanvasDetailView: View {
                         )
                     } label: {
                         Image(systemName: "photo")
-                            .font(.system(size: 11.5, weight: .semibold))
+                            .font(CurioTypography.badge)
                     }
                     .curioPillButton(compact: true)
                     .help("Replace Cover")
@@ -1622,7 +1215,7 @@ public struct MacNoteCanvasDetailView: View {
                         try? store.coreStore.removeNoteCover(for: note.id)
                     } label: {
                         Image(systemName: "trash")
-                            .font(.system(size: 11.5, weight: .semibold))
+                            .font(CurioTypography.badge)
                     }
                     .curioPillButton(compact: true)
                     .help("Remove Cover")
@@ -1705,7 +1298,8 @@ public struct MacNoteCanvasDetailView: View {
                         try? store.coreStore.removeAttachedImageFromNote(sha256: ref.sha256, noteID: note.id)
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 10, weight: .bold))
+                            .font(CurioTypography.badge)
+                            .imageScale(.small)
                             .foregroundStyle(.primary)
                             .frame(width: 22, height: 22)
                             .curioLiquidGlassCapsule(interactive: true)
@@ -1762,14 +1356,15 @@ public struct MacNoteCanvasDetailView: View {
     private func tagAttachmentPill(_ tag: String) -> some View {
         HStack(spacing: 5) {
             Text("#\(tag)")
-                .font(.system(size: 12, weight: .medium))
+                .font(CurioTypography.secondaryMetaMedium)
                 .foregroundStyle(Color(hex: "#FF9500"))
             Button {
                 tagsDraft.removeAll { $0.caseInsensitiveCompare(tag) == .orderedSame }
                 persistImmediately()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 9.5, weight: .bold))
+                    .font(CurioTypography.badge)
+                    .imageScale(.small)
                     .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
@@ -1800,9 +1395,11 @@ public struct MacNoteCanvasDetailView: View {
             let lookupKey = (qualifier?.isEmpty == false) ? qualifier! : visibleTitle
             openLinkedDocument(matchingQualifier: lookupKey, fallbackTitle: visibleTitle)
         case .externalURL(let rawURL):
-            if let url = URL(string: rawURL) {
-                NSWorkspace.shared.open(url)
+            guard !CurioPrivacyPolicy.shared.isOfflineModeEnabled,
+                  let safeURL = FieldValue.safeClickableURL(from: rawURL) else {
+                return
             }
+            NSWorkspace.shared.open(safeURL)
         }
     }
 
@@ -1817,7 +1414,6 @@ public struct MacNoteCanvasDetailView: View {
             store.navigateToDocument(id: targetID)
             return
         }
-        // Direct fallback lookup by UUID, Short ID, or primary title across unlocked collections
         let unlockedColIDs = Set(store.collections.filter { store.isCollectionUnlocked($0) }.map(\.id))
         if let direct = store.orderedDocumentIDs.compactMap({ store.documentsByID[$0] }).first(where: { d in
             guard unlockedColIDs.contains(d.collectionID) else { return false }
@@ -1848,15 +1444,14 @@ public struct MacNoteCanvasDetailView: View {
         titleDraft = autoDerived ? derived : payload.title
         bodyDraft = payload.bodyMarkdown
         lastPersistedBody = payload.bodyMarkdown
-        canvasBlocks = CurioNoteBlockEngine.parse(payload.bodyMarkdown)
-        paragraphHeights.removeAll()
-        let firstParaID = canvasBlocks.first(where: \.isParagraph)?.id
-        focusedParagraphBlockID = firstParaID
+        craftBlocks = CurioCraftBlockEditorEngine.parse(payload.bodyMarkdown)
+        let firstFlowID = craftBlocks.first(where: \.isTextBearing)?.id
+        activeBlockID = firstFlowID
         tagsDraft = payload.tags
         if store.coreStore.ephemeralNewNoteIDs.contains(currentDoc.id),
            payload.bodyMarkdown.isEmpty,
-           let firstParaID {
-            focusRequestByBlockID[firstParaID, default: 0] &+= 1
+           firstFlowID != nil {
+            focusTriggerSerial &+= 1
         }
     }
 
@@ -1897,551 +1492,5 @@ public struct MacNoteCanvasDetailView: View {
         lastPersistedBody = bodyDraft
         store.invalidateCachedSidebarDocumentSnapshots()
         store.scheduleWidgetSnapshotRefresh()
-    }
-}
-
-// MARK: - 8. Native AppKit Apple Notes Live Writing View (`MacAppleNotesEditorView` — Display-Only Full-Element Clickable Blue Links)
-
-private struct MacAppleNotesEditorView: NSViewRepresentable {
-    @Binding var text: String
-    @Binding var dynamicHeight: CGFloat
-    var showsPlaceholder: Bool = true
-    var minimumMeasuredHeight: CGFloat = 280
-    var focusTrigger: Int
-    @Binding var pendingAction: (id: UUID, action: MacNoteEditorToolbarAction)?
-    var onBecameFocused: () -> Void = {}
-    var onInsertVisualBlock: (String, String, CurioNoteCanvasBlock.Kind) -> Void
-    var onActivateLink: (CurioNoteInlineLinkTarget, String) -> Void
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(parent: self)
-    }
-
-    func makeNSView(context: Context) -> AppleNotesNSTextView {
-        let tv = AppleNotesNSTextView()
-        tv.delegate = context.coordinator
-        tv.coordinatorRef = context.coordinator
-        tv.showsPlaceholderHint = showsPlaceholder
-        tv.isRichText = true
-        tv.importsGraphics = false
-        tv.allowsUndo = true
-        tv.drawsBackground = false
-        tv.isAutomaticQuoteSubstitutionEnabled = false
-        tv.isAutomaticDashSubstitutionEnabled = false
-        tv.isAutomaticLinkDetectionEnabled = false
-        tv.isVerticallyResizable = true
-        tv.isHorizontallyResizable = false
-        tv.textContainerInset = NSSize(width: 0, height: 3)
-        tv.textContainer?.lineFragmentPadding = 0
-        tv.textContainer?.widthTracksTextView = true
-        tv.font = NSFont.systemFont(ofSize: 15, weight: .regular)
-        tv.textColor = NSColor.labelColor
-        tv.insertionPointColor = NSColor.controlAccentColor
-        tv.linkTextAttributes = [
-            .foregroundColor: NSColor.systemBlue,
-            .cursor: NSCursor.pointingHand
-        ]
-        context.coordinator.hydrateAttributedMarkdown(text, into: tv)
-        context.coordinator.recalculateHeight(for: tv)
-        return tv
-    }
-
-    func updateNSView(_ nsView: AppleNotesNSTextView, context: Context) {
-        context.coordinator.parent = self
-        nsView.showsPlaceholderHint = showsPlaceholder
-
-        if !context.coordinator.isMutatingFromDelegate {
-            let currentSerialized = context.coordinator.serializedMarkdown(from: nsView)
-            if currentSerialized != text {
-                let selected = nsView.selectedRanges
-                context.coordinator.hydrateAttributedMarkdown(text, into: nsView)
-                let maxLen = (nsView.string as NSString).length
-                if let firstRange = selected.first?.rangeValue, firstRange.location + firstRange.length <= maxLen {
-                    nsView.selectedRanges = selected
-                }
-                context.coordinator.recalculateHeight(for: nsView)
-            }
-        }
-
-        if context.coordinator.lastFocusTrigger != focusTrigger {
-            context.coordinator.lastFocusTrigger = focusTrigger
-            nsView.window?.makeFirstResponder(nsView)
-            context.coordinator.parent.onBecameFocused()
-        }
-
-        if let cmd = pendingAction, context.coordinator.lastHandledActionID != cmd.id {
-            context.coordinator.lastHandledActionID = cmd.id
-            let action = cmd.action
-            DispatchQueue.main.async {
-                context.coordinator.performToolbarAction(action, on: nsView)
-                self.pendingAction = nil
-            }
-        }
-    }
-
-    final class AppleNotesNSTextView: NSTextView {
-        weak var coordinatorRef: Coordinator?
-        var showsPlaceholderHint: Bool = true
-
-        override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
-            true
-        }
-
-        override func becomeFirstResponder() -> Bool {
-            let ok = super.becomeFirstResponder()
-            if ok {
-                coordinatorRef?.parent.onBecameFocused()
-            }
-            return ok
-        }
-
-        override func paste(_ sender: Any?) {
-            pasteAsPlainText(sender)
-        }
-
-        override func draw(_ dirtyRect: NSRect) {
-            super.draw(dirtyRect)
-            if showsPlaceholderHint && string.isEmpty {
-                let placeholder: NSString = "Start writing, add a checklist, or insert links and blocks…"
-                let attrs: [NSAttributedString.Key: Any] = [
-                    .font: NSFont.systemFont(ofSize: 15, weight: .regular),
-                    .foregroundColor: NSColor.placeholderTextColor
-                ]
-                placeholder.draw(at: NSPoint(x: 0, y: 3), withAttributes: attrs)
-            }
-        }
-
-        override func layout() {
-            super.layout()
-            window?.invalidateCursorRects(for: self)
-            coordinatorRef?.recalculateHeight(for: self)
-        }
-
-        override func resetCursorRects() {
-            super.resetCursorRects()
-            guard let lm = layoutManager, let tc = textContainer, let storage = textStorage, storage.length > 0 else {
-                return
-            }
-            lm.ensureLayout(for: tc)
-            let origin = textContainerOrigin
-            for item in CurioNoteRichTextAttributedCodec.extractLinkRanges(from: storage) where NSMaxRange(item.range) <= storage.length {
-                let glyphRange = lm.glyphRange(forCharacterRange: item.range, actualCharacterRange: nil)
-                lm.enumerateEnclosingRects(
-                    forGlyphRange: glyphRange,
-                    withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0),
-                    in: tc
-                ) { rect, _ in
-                    let viewRect = rect.offsetBy(dx: origin.x, dy: origin.y).insetBy(dx: -5, dy: -4)
-                    self.addCursorRect(viewRect, cursor: .pointingHand)
-                }
-            }
-        }
-
-        private func hitTestInlineLink(at localPoint: NSPoint) -> (url: URL, visibleTitle: String)? {
-            guard let lm = layoutManager, let tc = textContainer, let storage = textStorage, storage.length > 0 else {
-                return nil
-            }
-            lm.ensureLayout(for: tc)
-            let origin = textContainerOrigin
-            let containerPt = NSPoint(x: localPoint.x - origin.x, y: localPoint.y - origin.y)
-            let fullNS = storage.string as NSString
-            for item in CurioNoteRichTextAttributedCodec.extractLinkRanges(from: storage) where NSMaxRange(item.range) <= fullNS.length {
-                let glyphRange = lm.glyphRange(forCharacterRange: item.range, actualCharacterRange: nil)
-                var matched = false
-                lm.enumerateEnclosingRects(
-                    forGlyphRange: glyphRange,
-                    withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0),
-                    in: tc
-                ) { rect, stop in
-                    if rect.insetBy(dx: -5, dy: -4).contains(containerPt) {
-                        matched = true
-                        stop.pointee = true
-                    }
-                }
-                if matched {
-                    return (item.url, fullNS.substring(with: item.range))
-                }
-            }
-            return nil
-        }
-
-        override func mouseDown(with event: NSEvent) {
-            let localPoint = convert(event.locationInWindow, from: nil)
-            let fullNS = string as NSString
-            if fullNS.length > 0 {
-                // 1. Full-element single-click link hit test across EVERY fragment rect of the blue link
-                if let hit = hitTestInlineLink(at: localPoint) {
-                    coordinatorRef?.activateLinkURL(hit.url, visibleTitle: hit.visibleTitle)
-                    return
-                }
-
-                // 2. 1-click toggle on Apple Notes checklist markers (`○ ` / `◉ ` or `- [ ] ` / `- [x] `)
-                let charIdx = min(characterIndexForInsertion(at: localPoint), max(0, fullNS.length - 1))
-                let lineRange = fullNS.lineRange(for: NSRange(location: charIdx, length: 0))
-                let lineStr = fullNS.substring(with: lineRange)
-                let toggles: [(from: String, to: String, hitWidth: CGFloat)] = [
-                    ("○ ", "◉ ", 24),
-                    ("◉ ", "○ ", 24),
-                    ("- [ ] ", "- [x] ", 42),
-                    ("- [x] ", "- [ ] ", 42),
-                    ("- [X] ", "- [ ] ", 42)
-                ]
-                let leadingSpaces = lineStr.prefix { $0 == " " || $0 == "\t" }.count
-                let afterIndent = String(lineStr.dropFirst(leadingSpaces))
-                for toggle in toggles where afterIndent.hasPrefix(toggle.from) {
-                    let prefixLen = (toggle.from as NSString).length
-                    let prefixRange = NSRange(location: lineRange.location + leadingSpaces, length: prefixLen)
-                    if localPoint.x <= toggle.hitWidth + CGFloat(leadingSpaces * 8)
-                        || NSLocationInRange(charIdx, prefixRange) {
-                        if shouldChangeText(in: prefixRange, replacementString: toggle.to) {
-                            replaceCharacters(in: prefixRange, with: toggle.to)
-                            didChangeText()
-                            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
-                        }
-                        return
-                    }
-                }
-            }
-            super.mouseDown(with: event)
-        }
-    }
-
-    @MainActor
-    final class Coordinator: NSObject, NSTextViewDelegate {
-        var parent: MacAppleNotesEditorView
-        var isMutatingFromDelegate: Bool = false
-        var lastFocusTrigger: Int = 0
-        var lastHandledActionID: UUID?
-
-        init(parent: MacAppleNotesEditorView) {
-            self.parent = parent
-        }
-
-        private var baseTypingAttributes: [NSAttributedString.Key: Any] {
-            let para = NSMutableParagraphStyle()
-            para.lineSpacing = 5.5
-            para.paragraphSpacing = 4
-            return [
-                .font: NSFont.systemFont(ofSize: 15, weight: .regular),
-                .foregroundColor: NSColor.labelColor,
-                .paragraphStyle: para
-            ]
-        }
-
-        func hydrateAttributedMarkdown(_ markdown: String, into tv: NSTextView) {
-            let attr = CurioNoteRichTextAttributedCodec.makeAttributedString(from: markdown)
-            tv.textStorage?.setAttributedString(attr)
-            applyTypography(to: tv)
-        }
-
-        func serializedMarkdown(from tv: NSTextView) -> String {
-            guard let storage = tv.textStorage else { return tv.string }
-            return CurioNoteRichTextAttributedCodec.serializeMarkdown(from: storage)
-        }
-
-        func activateLinkURL(_ url: URL, visibleTitle: String) {
-            guard let decoded = CurioNoteInlineLinkTarget.decode(from: url) else { return }
-            parent.onActivateLink(decoded, visibleTitle)
-        }
-
-        func textView(_ textView: NSTextView, clickedOnLink link: Any, at charIndex: Int) -> Bool {
-            let url = (link as? URL) ?? ((link as? String).flatMap(URL.init(string:)))
-            guard let url else { return false }
-            let visible: String = {
-                guard let storage = textView.textStorage, charIndex < storage.length else { return "" }
-                var eff = NSRange(location: 0, length: 0)
-                _ = storage.attribute(CurioNoteRichTextAttributedCodec.linkTargetAttributeKey, at: charIndex, effectiveRange: &eff)
-                    ?? storage.attribute(.link, at: charIndex, effectiveRange: &eff)
-                guard eff.length > 0, NSMaxRange(eff) <= (storage.string as NSString).length else { return "" }
-                return (storage.string as NSString).substring(with: eff)
-            }()
-            activateLinkURL(url, visibleTitle: visible)
-            return true
-        }
-
-        func textViewDidChangeSelection(_ notification: Notification) {
-            guard let tv = notification.object as? AppleNotesNSTextView else { return }
-            if tv.selectedRange().length == 0 {
-                tv.typingAttributes = baseTypingAttributes
-            }
-        }
-
-        func textDidChange(_ notification: Notification) {
-            guard let tv = notification.object as? AppleNotesNSTextView else { return }
-            isMutatingFromDelegate = true
-            applyTypography(to: tv)
-            parent.text = serializedMarkdown(from: tv)
-            recalculateHeight(for: tv)
-            tv.needsDisplay = true
-            isMutatingFromDelegate = false
-        }
-
-        func textView(_ textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
-            guard commandSelector == #selector(NSResponder.insertNewline(_:)) else {
-                return false
-            }
-            let ns = textView.string as NSString
-            let sel = textView.selectedRange()
-            guard sel.length == 0, sel.location <= ns.length else { return false }
-
-            let lineRange = ns.lineRange(for: NSRange(location: sel.location, length: 0))
-            let rawLine = ns.substring(with: lineRange).replacingOccurrences(of: "\n", with: "")
-
-            let continuations: [(match: String, next: String)] = [
-                ("○ ", "○ "),
-                ("◉ ", "○ "),
-                ("- [ ] ", "- [ ] "),
-                ("- [x] ", "- [ ] "),
-                ("• ", "• "),
-                ("- ", "- ")
-            ]
-
-            for item in continuations where rawLine.hasPrefix(item.match) {
-                let remainder = String(rawLine.dropFirst(item.match.count)).trimmingCharacters(in: .whitespaces)
-                if remainder.isEmpty {
-                    let removeLen = (rawLine as NSString).length
-                    let removeRange = NSRange(location: lineRange.location, length: removeLen)
-                    if textView.shouldChangeText(in: removeRange, replacementString: "") {
-                        textView.replaceCharacters(in: removeRange, with: "")
-                        textView.didChangeText()
-                    }
-                    return true
-                } else if sel.location >= lineRange.location + (item.match as NSString).length {
-                    textView.typingAttributes = baseTypingAttributes
-                    textView.insertText("\n" + item.next, replacementRange: sel)
-                    return true
-                }
-            }
-            textView.typingAttributes = baseTypingAttributes
-            return false
-        }
-
-        func performToolbarAction(_ action: MacNoteEditorToolbarAction, on tv: AppleNotesNSTextView) {
-            tv.window?.makeFirstResponder(tv)
-            let ns = tv.string as NSString
-            let sel = tv.selectedRange()
-            let safeLoc = min(sel.location, ns.length)
-
-            switch action {
-            case .toggleChecklist:
-                if ns.length == 0 {
-                    tv.insertText("○ ", replacementRange: NSRange(location: 0, length: 0))
-                    return
-                }
-                let lineRange = ns.lineRange(for: NSRange(location: safeLoc, length: 0))
-                let lineStr = ns.substring(with: lineRange)
-                if lineStr.hasPrefix("○ ") {
-                    let r = NSRange(location: lineRange.location, length: ("○ " as NSString).length)
-                    if tv.shouldChangeText(in: r, replacementString: "") {
-                        tv.replaceCharacters(in: r, with: "")
-                        tv.didChangeText()
-                    }
-                } else if lineStr.hasPrefix("◉ ") {
-                    let r = NSRange(location: lineRange.location, length: ("◉ " as NSString).length)
-                    if tv.shouldChangeText(in: r, replacementString: "") {
-                        tv.replaceCharacters(in: r, with: "")
-                        tv.didChangeText()
-                    }
-                } else {
-                    tv.insertText("○ ", replacementRange: NSRange(location: lineRange.location, length: 0))
-                }
-
-            case .applyLinePrefix(let prefix):
-                if ns.length == 0 {
-                    tv.insertText(prefix, replacementRange: NSRange(location: 0, length: 0))
-                    return
-                }
-                let lineRange = ns.lineRange(for: NSRange(location: safeLoc, length: 0))
-                let lineStr = ns.substring(with: lineRange)
-                if lineStr.hasPrefix(prefix) {
-                    let r = NSRange(location: lineRange.location, length: (prefix as NSString).length)
-                    if tv.shouldChangeText(in: r, replacementString: "") {
-                        tv.replaceCharacters(in: r, with: "")
-                        tv.didChangeText()
-                    }
-                } else {
-                    var existingPrefixLen = 0
-                    for candidate in ["### ", "## ", "# ", "• "] where lineStr.hasPrefix(candidate) {
-                        existingPrefixLen = (candidate as NSString).length
-                        break
-                    }
-                    let replaceRange = NSRange(location: lineRange.location, length: existingPrefixLen)
-                    if tv.shouldChangeText(in: replaceRange, replacementString: prefix) {
-                        tv.replaceCharacters(in: replaceRange, with: prefix)
-                        tv.didChangeText()
-                    }
-                }
-
-            case .wrapSelection(let prefix, let suffix, let placeholder):
-                if sel.length > 0 && sel.location + sel.length <= ns.length {
-                    let current = ns.substring(with: sel)
-                    tv.insertText(prefix + current + suffix, replacementRange: sel)
-                } else {
-                    let inserted = prefix + placeholder + suffix
-                    tv.insertText(inserted, replacementRange: NSRange(location: safeLoc, length: 0))
-                    let selectStart = safeLoc + (prefix as NSString).length
-                    let selectLen = (placeholder as NSString).length
-                    tv.setSelectedRange(NSRange(location: selectStart, length: selectLen))
-                }
-
-            case .insertInlineText(let snippet):
-                let needsSpace = safeLoc > 0
-                    && !snippet.hasPrefix("\n")
-                    && !snippet.hasPrefix(" ")
-                    && ns.substring(with: NSRange(location: safeLoc - 1, length: 1)) != " "
-                    && ns.substring(with: NSRange(location: safeLoc - 1, length: 1)) != "\n"
-                let payload = (needsSpace ? " " : "") + snippet
-                tv.typingAttributes = baseTypingAttributes
-                tv.insertText(payload, replacementRange: NSRange(location: safeLoc, length: min(sel.length, ns.length - safeLoc)))
-
-            case .insertInlineLink(let displayTitle, let target):
-                let cleanTitle = displayTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !cleanTitle.isEmpty, let encodedURL = target.encodedAttributeURL(), let storage = tv.textStorage else { return }
-                let safeInsertLoc = CurioNoteRichTextAttributedCodec.safeSplitLocation(in: storage, proposedUTF16Location: safeLoc)
-                let needsLeadingSpace = safeInsertLoc > 0
-                    && (storage.string as NSString).substring(with: NSRange(location: safeInsertLoc - 1, length: 1)) != " "
-                    && (storage.string as NSString).substring(with: NSRange(location: safeInsertLoc - 1, length: 1)) != "\n"
-
-                let composite = NSMutableAttributedString()
-                if needsLeadingSpace {
-                    composite.append(NSAttributedString(string: " ", attributes: baseTypingAttributes))
-                }
-                var linkAttrs = baseTypingAttributes
-                linkAttrs[.font] = NSFont.systemFont(ofSize: 15, weight: .medium)
-                linkAttrs[.foregroundColor] = NSColor.systemBlue
-                linkAttrs[CurioNoteRichTextAttributedCodec.linkTargetAttributeKey] = encodedURL
-                linkAttrs[.link] = encodedURL
-                composite.append(NSAttributedString(string: cleanTitle, attributes: linkAttrs))
-                composite.append(NSAttributedString(string: " ", attributes: baseTypingAttributes))
-
-                let replaceLen = (safeInsertLoc == safeLoc) ? min(sel.length, storage.length - safeInsertLoc) : 0
-                let replaceRange = NSRange(location: safeInsertLoc, length: replaceLen)
-                storage.replaceCharacters(in: replaceRange, with: composite)
-                let newCursor = safeInsertLoc + composite.length
-                tv.setSelectedRange(NSRange(location: newCursor, length: 0))
-                tv.typingAttributes = baseTypingAttributes
-                tv.didChangeText()
-
-            case .insertBlock(let kind):
-                guard let storage = tv.textStorage else { return }
-                let parts = CurioNoteRichTextAttributedCodec.splitMarkdown(from: storage, at: safeLoc)
-                parent.onInsertVisualBlock(parts.before, parts.after, kind)
-
-            case .toggleTag:
-                break
-            }
-        }
-
-        func recalculateHeight(for tv: NSTextView) {
-            guard let lm = tv.layoutManager, let tc = tv.textContainer else { return }
-            lm.ensureLayout(for: tc)
-            let used = lm.usedRect(for: tc).height
-            let minH = parent.minimumMeasuredHeight
-            let pad: CGFloat = minH >= 200 ? 48 : 10
-            let target = max(minH, ceil(used) + pad)
-            if abs(parent.dynamicHeight - target) > 2 {
-                DispatchQueue.main.async {
-                    self.parent.dynamicHeight = target
-                }
-            }
-        }
-
-        func applyTypography(to tv: NSTextView) {
-            guard !tv.hasMarkedText(), let storage = tv.textStorage else { return }
-            let fullNS = storage.string as NSString
-            let fullRange = NSRange(location: 0, length: fullNS.length)
-            let baseAttrs = baseTypingAttributes
-            tv.typingAttributes = baseAttrs
-
-            guard fullRange.length > 0 else { return }
-
-            // Preserve all display-only inline link ranges across typography passes
-            let preservedLinks = CurioNoteRichTextAttributedCodec.extractLinkRanges(from: storage)
-
-            storage.beginEditing()
-            storage.setAttributes(baseAttrs, range: fullRange)
-
-            var index = 0
-            while index < fullNS.length {
-                let lineRange = fullNS.lineRange(for: NSRange(location: index, length: 0))
-                let line = fullNS.substring(with: lineRange)
-                let trimmed = line.trimmingCharacters(in: .whitespaces)
-
-                if trimmed.hasPrefix("# ") {
-                    storage.addAttribute(.font, value: NSFont.systemFont(ofSize: 19, weight: .semibold), range: lineRange)
-                    let hashRange = (line as NSString).range(of: "# ")
-                    if hashRange.location != NSNotFound {
-                        storage.addAttribute(.foregroundColor, value: NSColor.tertiaryLabelColor, range: NSRange(location: lineRange.location + hashRange.location, length: hashRange.length))
-                    }
-                } else if trimmed.hasPrefix("## ") {
-                    storage.addAttribute(.font, value: NSFont.systemFont(ofSize: 16.5, weight: .medium), range: lineRange)
-                    let hashRange = (line as NSString).range(of: "## ")
-                    if hashRange.location != NSNotFound {
-                        storage.addAttribute(.foregroundColor, value: NSColor.tertiaryLabelColor, range: NSRange(location: lineRange.location + hashRange.location, length: hashRange.length))
-                    }
-                } else if trimmed.hasPrefix("### ") {
-                    storage.addAttribute(.font, value: NSFont.systemFont(ofSize: 15.5, weight: .medium), range: lineRange)
-                    let hashRange = (line as NSString).range(of: "### ")
-                    if hashRange.location != NSNotFound {
-                        storage.addAttribute(.foregroundColor, value: NSColor.tertiaryLabelColor, range: NSRange(location: lineRange.location + hashRange.location, length: hashRange.length))
-                    }
-                } else if trimmed.hasPrefix("◉ ") || trimmed.hasPrefix("- [x] ") || trimmed.hasPrefix("- [X] ") {
-                    storage.addAttributes(
-                        [
-                            .foregroundColor: NSColor.secondaryLabelColor,
-                            .strikethroughStyle: NSUnderlineStyle.single.rawValue,
-                            .strikethroughColor: NSColor.tertiaryLabelColor
-                        ],
-                        range: lineRange
-                    )
-                    let marker = trimmed.hasPrefix("◉ ") ? "◉" : "- [x]"
-                    let mRange = (line as NSString).range(of: marker, options: .caseInsensitive)
-                    if mRange.location != NSNotFound {
-                        let absMarker = NSRange(location: lineRange.location + mRange.location, length: mRange.length)
-                        storage.addAttributes(
-                            [
-                                .foregroundColor: NSColor.systemOrange,
-                                .font: NSFont.systemFont(ofSize: 16, weight: .semibold),
-                                .strikethroughStyle: 0
-                            ],
-                            range: absMarker
-                        )
-                    }
-                } else if trimmed.hasPrefix("○ ") || trimmed.hasPrefix("- [ ] ") {
-                    let marker = trimmed.hasPrefix("○ ") ? "○" : "- [ ]"
-                    let mRange = (line as NSString).range(of: marker)
-                    if mRange.location != NSNotFound {
-                        let absMarker = NSRange(location: lineRange.location + mRange.location, length: mRange.length)
-                        storage.addAttributes(
-                            [
-                                .foregroundColor: NSColor.secondaryLabelColor,
-                                .font: NSFont.systemFont(ofSize: 16, weight: .medium)
-                            ],
-                            range: absMarker
-                        )
-                    }
-                }
-
-                index = NSMaxRange(lineRange)
-            }
-
-            // Re-apply full-element blue link styling across every preserved link range
-            for item in preservedLinks where NSMaxRange(item.range) <= fullNS.length {
-                let currentFont = (storage.attribute(.font, at: item.range.location, effectiveRange: nil) as? NSFont)
-                    ?? NSFont.systemFont(ofSize: 15, weight: .medium)
-                let linkFont = NSFont.systemFont(ofSize: currentFont.pointSize, weight: .medium)
-                storage.addAttributes(
-                    [
-                        CurioNoteRichTextAttributedCodec.linkTargetAttributeKey: item.url,
-                        .link: item.url,
-                        .foregroundColor: NSColor.systemBlue,
-                        .font: linkFont
-                    ],
-                    range: item.range
-                )
-            }
-
-            storage.endEditing()
-        }
     }
 }

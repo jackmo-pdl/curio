@@ -64,11 +64,11 @@ public enum CurioExampleShowcase {
             id: id("E1000000-0000-4000-8000-000000000001"),
             name: "Billing & Expense Categories",
             options: [
-                PicklistOption(id: id("E1000000-0000-4000-8000-000000000101"), name: "Cloud & Productivity", colorHex: "#007AFF", sortOrder: 0),
+                PicklistOption(id: id("E1000000-0000-4000-8000-000000000101"), name: "Cloud & Productivity", colorHex: "#0088FF", sortOrder: 0),
                 PicklistOption(id: id("E1000000-0000-4000-8000-000000000102"), name: "Fitness & Health", colorHex: "#34C759", sortOrder: 1),
-                PicklistOption(id: id("E1000000-0000-4000-8000-000000000103"), name: "Media & News", colorHex: "#FF9500", sortOrder: 2),
-                PicklistOption(id: id("E1000000-0000-4000-8000-000000000104"), name: "Design & Dev Tools", colorHex: "#5856D6", sortOrder: 3),
-                PicklistOption(id: id("E1000000-0000-4000-8000-000000000105"), name: "Infrastructure", colorHex: "#00C7BE", sortOrder: 4)
+                PicklistOption(id: id("E1000000-0000-4000-8000-000000000103"), name: "Media & News", colorHex: "#FF8D28", sortOrder: 2),
+                PicklistOption(id: id("E1000000-0000-4000-8000-000000000104"), name: "Design & Dev Tools", colorHex: "#6155F5", sortOrder: 3),
+                PicklistOption(id: id("E1000000-0000-4000-8000-000000000105"), name: "Infrastructure", colorHex: "#00C8B3", sortOrder: 4)
             ]
         )
 
@@ -76,10 +76,10 @@ public enum CurioExampleShowcase {
             id: id("E1000000-0000-4000-8000-000000000002"),
             name: "Client Account Tiers",
             options: [
-                PicklistOption(id: id("E1000000-0000-4000-8000-000000000201"), name: "Enterprise", colorHex: "#5856D6", sortOrder: 0),
-                PicklistOption(id: id("E1000000-0000-4000-8000-000000000202"), name: "Growth Retainer", colorHex: "#007AFF", sortOrder: 1),
-                PicklistOption(id: id("E1000000-0000-4000-8000-000000000203"), name: "Studio Partner", colorHex: "#00C7BE", sortOrder: 2),
-                PicklistOption(id: id("E1000000-0000-4000-8000-000000000204"), name: "Advisory", colorHex: "#FF9500", sortOrder: 3)
+                PicklistOption(id: id("E1000000-0000-4000-8000-000000000201"), name: "Enterprise", colorHex: "#6155F5", sortOrder: 0),
+                PicklistOption(id: id("E1000000-0000-4000-8000-000000000202"), name: "Growth Retainer", colorHex: "#0088FF", sortOrder: 1),
+                PicklistOption(id: id("E1000000-0000-4000-8000-000000000203"), name: "Studio Partner", colorHex: "#00C8B3", sortOrder: 2),
+                PicklistOption(id: id("E1000000-0000-4000-8000-000000000204"), name: "Advisory", colorHex: "#FF8D28", sortOrder: 3)
             ]
         )
 
@@ -87,10 +87,10 @@ public enum CurioExampleShowcase {
             id: id("E1000000-0000-4000-8000-000000000003"),
             name: "Studio Capabilities",
             options: [
-                PicklistOption(id: id("E1000000-0000-4000-8000-000000000301"), name: "macOS & iOS", colorHex: "#007AFF", sortOrder: 0),
-                PicklistOption(id: id("E1000000-0000-4000-8000-000000000302"), name: "Brand Systems", colorHex: "#AF52DE", sortOrder: 1),
-                PicklistOption(id: id("E1000000-0000-4000-8000-000000000303"), name: "Data Architecture", colorHex: "#00C7BE", sortOrder: 2),
-                PicklistOption(id: id("E1000000-0000-4000-8000-000000000304"), name: "Industrial Design", colorHex: "#FF9500", sortOrder: 3),
+                PicklistOption(id: id("E1000000-0000-4000-8000-000000000301"), name: "macOS & iOS", colorHex: "#0088FF", sortOrder: 0),
+                PicklistOption(id: id("E1000000-0000-4000-8000-000000000302"), name: "Brand Systems", colorHex: "#CB30E0", sortOrder: 1),
+                PicklistOption(id: id("E1000000-0000-4000-8000-000000000303"), name: "Data Architecture", colorHex: "#00C8B3", sortOrder: 2),
+                PicklistOption(id: id("E1000000-0000-4000-8000-000000000304"), name: "Industrial Design", colorHex: "#FF8D28", sortOrder: 3),
                 PicklistOption(id: id("E1000000-0000-4000-8000-000000000305"), name: "Web Platform", colorHex: "#34C759", sortOrder: 4)
             ]
         )
@@ -107,7 +107,7 @@ public enum CurioExampleShowcase {
             name: "Home & Recipes",
             subtitle: "Everyday cooking box with prep timers, tags & repeating ingredients",
             iconName: "house",
-            accentHex: "#FF9500",
+            accentHex: "#FF8D28",
             defaultLayout: .grid,
             catalogCategory: .generalWiki,
             autoFillEnabled: false,
@@ -146,9 +146,9 @@ public enum CurioExampleShowcase {
             showInTable: true,
             configuration: FieldConfiguration(
                 inlineOptions: [
-                    PicklistOption(id: id("F2010000-0000-4000-8000-000000000101"), name: "Weeknight Dinner", colorHex: "#FF9500", sortOrder: 0),
-                    PicklistOption(id: id("F2010000-0000-4000-8000-000000000102"), name: "Weekend Baking", colorHex: "#AF52DE", sortOrder: 1),
-                    PicklistOption(id: id("F2010000-0000-4000-8000-000000000103"), name: "Brunch", colorHex: "#007AFF", sortOrder: 2),
+                    PicklistOption(id: id("F2010000-0000-4000-8000-000000000101"), name: "Weeknight Dinner", colorHex: "#FF8D28", sortOrder: 0),
+                    PicklistOption(id: id("F2010000-0000-4000-8000-000000000102"), name: "Weekend Baking", colorHex: "#CB30E0", sortOrder: 1),
+                    PicklistOption(id: id("F2010000-0000-4000-8000-000000000103"), name: "Brunch", colorHex: "#0088FF", sortOrder: 2),
                     PicklistOption(id: id("F2010000-0000-4000-8000-000000000104"), name: "Dessert", colorHex: "#FF2D55", sortOrder: 3)
                 ],
                 showCaptionInList: false
@@ -164,10 +164,10 @@ public enum CurioExampleShowcase {
             configuration: FieldConfiguration(
                 inlineOptions: [
                     PicklistOption(id: id("F2010000-0000-4000-8000-000000000201"), name: "Vegetarian", colorHex: "#34C759", sortOrder: 0),
-                    PicklistOption(id: id("F2010000-0000-4000-8000-000000000202"), name: "30-Min", colorHex: "#007AFF", sortOrder: 1),
-                    PicklistOption(id: id("F2010000-0000-4000-8000-000000000203"), name: "High Protein", colorHex: "#FF9500", sortOrder: 2),
-                    PicklistOption(id: id("F2010000-0000-4000-8000-000000000204"), name: "One-Pan", colorHex: "#00C7BE", sortOrder: 3),
-                    PicklistOption(id: id("F2010000-0000-4000-8000-000000000205"), name: "Make Ahead", colorHex: "#5856D6", sortOrder: 4)
+                    PicklistOption(id: id("F2010000-0000-4000-8000-000000000202"), name: "30-Min", colorHex: "#0088FF", sortOrder: 1),
+                    PicklistOption(id: id("F2010000-0000-4000-8000-000000000203"), name: "High Protein", colorHex: "#FF8D28", sortOrder: 2),
+                    PicklistOption(id: id("F2010000-0000-4000-8000-000000000204"), name: "One-Pan", colorHex: "#00C8B3", sortOrder: 3),
+                    PicklistOption(id: id("F2010000-0000-4000-8000-000000000205"), name: "Make Ahead", colorHex: "#6155F5", sortOrder: 4)
                 ],
                 showCaptionInList: false
             )
@@ -363,7 +363,7 @@ public enum CurioExampleShowcase {
             name: "Subscriptions & Bills",
             subtitle: "Recurring memberships with live monthly/annual formulas & renewal dates",
             iconName: "clock.arrow.circlepath",
-            accentHex: "#007AFF",
+            accentHex: "#0088FF",
             defaultLayout: .table,
             catalogCategory: .generalWiki,
             autoFillEnabled: false,
@@ -425,9 +425,9 @@ public enum CurioExampleShowcase {
             showInTable: true,
             configuration: FieldConfiguration(
                 inlineOptions: [
-                    PicklistOption(id: id("F2020000-0000-4000-8000-000000000101"), name: "Monthly", colorHex: "#007AFF", sortOrder: 0),
+                    PicklistOption(id: id("F2020000-0000-4000-8000-000000000101"), name: "Monthly", colorHex: "#0088FF", sortOrder: 0),
                     PicklistOption(id: id("F2020000-0000-4000-8000-000000000102"), name: "Yearly", colorHex: "#34C759", sortOrder: 1),
-                    PicklistOption(id: id("F2020000-0000-4000-8000-000000000103"), name: "Weekly", colorHex: "#FF9500", sortOrder: 2)
+                    PicklistOption(id: id("F2020000-0000-4000-8000-000000000103"), name: "Weekly", colorHex: "#FF8D28", sortOrder: 2)
                 ],
                 addDividerAfter: true,
                 showCaptionInList: false
@@ -674,7 +674,7 @@ public enum CurioExampleShowcase {
             name: "Vinyl & Design Objects",
             subtitle: "Pressings, industrial classics, color swatches & fixed W×D×H dimensions",
             iconName: "opticaldisc",
-            accentHex: "#AF52DE",
+            accentHex: "#CB30E0",
             defaultLayout: .grid,
             catalogCategory: .musicAndVinyl,
             autoFillEnabled: true,
@@ -736,9 +736,9 @@ public enum CurioExampleShowcase {
             showInTable: false,
             configuration: FieldConfiguration(
                 inlineOptions: [
-                    PicklistOption(id: id("F2030000-0000-4000-8000-000000000101"), name: "First Pressing", colorHex: "#AF52DE", sortOrder: 0),
-                    PicklistOption(id: id("F2030000-0000-4000-8000-000000000102"), name: "180g Audiophile", colorHex: "#007AFF", sortOrder: 1),
-                    PicklistOption(id: id("F2030000-0000-4000-8000-000000000103"), name: "Museum Permanent Collection", colorHex: "#FF9500", sortOrder: 2),
+                    PicklistOption(id: id("F2030000-0000-4000-8000-000000000101"), name: "First Pressing", colorHex: "#CB30E0", sortOrder: 0),
+                    PicklistOption(id: id("F2030000-0000-4000-8000-000000000102"), name: "180g Audiophile", colorHex: "#0088FF", sortOrder: 1),
+                    PicklistOption(id: id("F2030000-0000-4000-8000-000000000103"), name: "Museum Permanent Collection", colorHex: "#FF8D28", sortOrder: 2),
                     PicklistOption(id: id("F2030000-0000-4000-8000-000000000104"), name: "Original Packaging", colorHex: "#34C759", sortOrder: 3)
                 ],
                 addDividerAfter: true
@@ -806,11 +806,56 @@ public enum CurioExampleShowcase {
                 barcodeDisplaySize: .standard
             )
         )
+        let oReceiptPDF = FieldDefinition(
+            id: id("F2030000-0000-4000-8000-000000000011"),
+            collectionID: objectsColID,
+            name: "Provenance & Service PDF",
+            kind: .attachment,
+            sortOrder: 10,
+            showInTable: false,
+            showInCard: false,
+            configuration: FieldConfiguration(
+                hideIfEmptyInList: true
+            )
+        )
 
         let mediaInRainbows = makeMedia(vault: mediaVault, filename: "obj-in-rainbows.png", primaryHex: "#E05A47", secondaryHex: "#1E1B4B", badgeText: "45 RPM", captionText: "In Rainbows Discbox", motif: .vinyl)
         let mediaBraun = makeMedia(vault: mediaVault, filename: "obj-braun-tp1.png", primaryHex: "#64748B", secondaryHex: "#1E293B", badgeText: "TP 1", captionText: "Braun Frankfurt 1959", motif: .vinyl)
         let mediaKindOfBlue = makeMedia(vault: mediaVault, filename: "obj-kind-of-blue.png", primaryHex: "#1D4ED8", secondaryHex: "#0F172A", badgeText: "LP", captionText: "Cobalt Mono Pressing", motif: .vinyl)
         let mediaAkari = makeMedia(vault: mediaVault, filename: "obj-akari-1a.png", primaryHex: "#D97706", secondaryHex: "#451A03", badgeText: "1A", captionText: "Washi & Bamboo", motif: .vinyl)
+
+        let braunServicePDF: MediaReference? = {
+            let pdfBytes = AttachmentDocumentOCREngine.generateVectorDocumentPDF(
+                title: "Braun TP 1 — Conservation & Service Certificate",
+                subtitle: "Frankfurt Atelier Audio Restoration · Certificate #BRN-2024-019",
+                lines: [
+                    "Object: Braun TP 1 Transistor Radio & Portable Phonograph (1959)",
+                    "Designer: Dieter Rams — Braun AG, Frankfurt am Main",
+                    "Serial / Asset Tag: BRAUN-TP1-1959",
+                    "Service Completed: Capacitor recap, tonearm stylus alignment, 45 RPM governor calibration",
+                    "Insured Replacement Valuation: $1,850.00 USD"
+                ]
+            )
+            if let vault = mediaVault {
+                return try? vault.ingestAttachmentData(
+                    pdfBytes,
+                    originalFilename: "Braun-TP1-Service-Certificate.pdf",
+                    performOCR: false
+                )
+            }
+            guard !pdfBytes.isEmpty else { return nil }
+            let inspection = AttachmentDocumentOCREngine.inspectPDF(data: pdfBytes, performVisionOCR: false)
+            return MediaReference(
+                sha256: String(repeating: "b", count: 64),
+                fileExtension: "pdf",
+                originalFilename: "Braun-TP1-Service-Certificate.pdf",
+                width: inspection.pixelWidth,
+                height: inspection.pixelHeight,
+                byteSize: pdfBytes.count,
+                pageCount: inspection.pageCount,
+                extractedOCRText: inspection.extractedText
+            )
+        }()
 
         let objDoc1 = DocumentRecord(
             id: id("D2030000-0000-4000-8000-000000000001"),
@@ -846,7 +891,8 @@ public enum CurioExampleShowcase {
                 oYear.id: .integer(1959),
                 oValue.id: .decimal(1850.00),
                 oNotes.id: .text("Anodized aluminum chassis with natural cowhide carry strap; serviced cartridge and capacitor recap in 2024."),
-                oBarcode.id: .text("BRAUN-TP1-1959")
+                oBarcode.id: .text("BRAUN-TP1-1959"),
+                oReceiptPDF.id: braunServicePDF.map(FieldValue.media) ?? .empty
             ]
         )
         let objDoc3 = DocumentRecord(
@@ -1090,7 +1136,7 @@ public enum CurioExampleShowcase {
             name: "Client Accounts",
             subtitle: "CRM directory with automatic project backlinks & rolled-up contract value",
             iconName: "person.crop.circle",
-            accentHex: "#5856D6",
+            accentHex: "#6155F5",
             defaultLayout: .table,
             catalogCategory: .generalWiki,
             autoFillEnabled: false,
@@ -1109,7 +1155,7 @@ public enum CurioExampleShowcase {
             name: "Projects & SOWs",
             subtitle: "Sub-collection linking Clients & Deliverables with live budget & completion rollups",
             iconName: "briefcase",
-            accentHex: "#00C7BE",
+            accentHex: "#00C8B3",
             defaultLayout: .kanban,
             catalogCategory: .generalWiki,
             autoFillEnabled: false,
@@ -1325,8 +1371,8 @@ public enum CurioExampleShowcase {
             configuration: FieldConfiguration(
                 inlineOptions: [
                     PicklistOption(id: id("F2060000-0000-4000-8000-000000000101"), name: "Discovery", colorHex: "#64748B", sortOrder: 0),
-                    PicklistOption(id: id("F2060000-0000-4000-8000-000000000102"), name: "In Progress", colorHex: "#007AFF", sortOrder: 1),
-                    PicklistOption(id: id("F2060000-0000-4000-8000-000000000103"), name: "In Review", colorHex: "#FF9500", sortOrder: 2),
+                    PicklistOption(id: id("F2060000-0000-4000-8000-000000000102"), name: "In Progress", colorHex: "#0088FF", sortOrder: 1),
+                    PicklistOption(id: id("F2060000-0000-4000-8000-000000000103"), name: "In Review", colorHex: "#FF8D28", sortOrder: 2),
                     PicklistOption(id: id("F2060000-0000-4000-8000-000000000104"), name: "Delivered", colorHex: "#34C759", sortOrder: 3)
                 ],
                 showCaptionInList: false
@@ -1975,7 +2021,7 @@ public enum CurioExampleShowcase {
             // 2. Subscriptions & Bills
             sService, sIcon, sCategory, sAmount, sCycle, sAutoPay, sStartDate, sTrialEnds, sManageURL, sMonthlyCost, sAnnualSpend, sNextRenewal,
             // 3. Vinyl & Design Objects
-            oTitle, oArt, oMaker, oColor, oTags, oDims, oYear, oValue, oNotes, oBarcode,
+            oTitle, oArt, oMaker, oColor, oTags, oDims, oYear, oValue, oNotes, oBarcode, oReceiptPDF,
             // 4. Logins & API Keys
             vAccount, vEmail, vURL, vSecret, vHardware2FA, vRecoveryGroup, vNotes, vCliSnippet,
             // 5. Client Accounts

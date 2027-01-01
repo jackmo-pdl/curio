@@ -13,24 +13,43 @@ extension WorkspaceStore {
         !CurioPrivacyPolicy.shared.isOfflineModeEnabled
     }
 
+    public var savedWebClipsCount: Int {
+        guard let wc = webClipsCollection else { return 0 }
+        return totalDocumentCount(in: wc.id)
+    }
+
+    public var isWebClipsSectionSelected: Bool {
+        guard let wcID = webClipsCollection?.id else { return false }
+        return !showingWorkspaceHome && !showingFavoritesOnly && selectedCollectionID == wcID
+    }
+
+    /// Auto-hides the dedicated Web Clips container row when 0 clips exist unless currently selected (#2.5).
+    public var shouldShowWebClipsInSidebar: Bool {
+        savedWebClipsCount > 0 || isWebClipsSectionSelected
+    }
+
+    public func beginNewWebClipSheet() {
+        guard let wc = (try? coreStore.ensureWebClipsCollection(scheduleSync: false)) ?? webClipsCollection else {
+            return
+        }
+        selectCollection(wc.id)
+        beginNewDocumentSheet(in: wc.id)
+    }
+
     public func configureWebClipsOnLaunch() {
         let isOffline = CurioPrivacyPolicy.shared.isOfflineModeEnabled
         WebClipSpoolQueue.shared.syncOfflineModeFlag(isOffline: isOffline)
-        coreStore.syncShareTargetCatalogToSpool()
         WebClipDarwinNotifier.startListeningInHostApp()
         ingestPendingShareItems(silent: true)
     }
 
     public func openWebClipsSection() {
-        if CurioPrivacyPolicy.shared.isOfflineModeEnabled {
-            NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
-            alertBannerMessage = WebClipCollectionSpec.offlineModeReminderMessage
-            return
-        }
         guard let wc = (try? coreStore.ensureWebClipsCollection(scheduleSync: false)) ?? webClipsCollection else {
             return
         }
-        ingestPendingWebClipsIfOnline(silent: true)
+        if !CurioPrivacyPolicy.shared.isOfflineModeEnabled {
+            ingestPendingWebClipsIfOnline(silent: true)
+        }
         selectCollection(wc.id)
     }
 
@@ -128,28 +147,11 @@ extension WorkspaceStore {
         privacyRefreshRevision &+= 1
         scheduleWidgetSnapshotRefresh(delayNanoseconds: 50_000_000)
 
-        if isOffline {
-            if let active = activeCollection, active.containerKind == .webClips {
-                if let fallback = rootCollections.first {
-                    selectCollection(fallback.id, recordHistory: false)
-                } else {
-                    selectedCollectionID = nil
-                    closeActiveDocument()
-                }
-            }
-            if let wcID = webClipsCollection?.id {
-                let filteredSelection = selectedDocumentIDs.filter { documentsByID[$0]?.collectionID != wcID }
-                if filteredSelection.count != selectedDocumentIDs.count {
-                    selectedDocumentIDs = filteredSelection
-                    if filteredSelection.isEmpty {
-                        isInspectorVisible = false
-                    }
-                }
-            }
-        } else {
+        if !isOffline {
             _ = try? coreStore.ensureWebClipsCollection(scheduleSync: false)
             ingestPendingWebClipsIfOnline(silent: false)
             coreStore.scheduleBackgroundRemoteImageHydrationIfOnline(in: nil)
+            scheduleAutomaticSyncIfEnabled()
         }
     }
 
@@ -223,29 +225,23 @@ extension WorkspaceStore {
 // MARK: - MainWorkspaceView Sidebar & Gallery Views for Web Clips
 
 extension MainWorkspaceView {
+    @ViewBuilder
     var sidebarWebClipsSection: some View {
         let _ = store.privacyRefreshRevision
-        let isOffline = CurioPrivacyPolicy.shared.isOfflineModeEnabled
-        let clipCount: Int = {
-            guard !isOffline, let wc = store.webClipsCollection else { return 0 }
-            return store.totalDocumentCount(in: wc.id)
-        }()
-
-        return VStack(alignment: .leading, spacing: 2) {
-            sidebarSectionTitleRow("Web Clips")
-            sidebarWebClipsRow(isOffline: isOffline, count: clipCount)
+        if store.shouldShowWebClipsInSidebar {
+            let isOffline = CurioPrivacyPolicy.shared.isOfflineModeEnabled
+            let clipCount = store.savedWebClipsCount
+            VStack(alignment: .leading, spacing: 2) {
+                sidebarSectionTitleRow("Web Clips")
+                sidebarWebClipsRow(isOffline: isOffline, count: clipCount)
+            }
         }
     }
 
     func sidebarWebClipsRow(isOffline: Bool, count: Int) -> some View {
-        let wcID = store.webClipsCollection?.id
-        let isSelected = !isOffline
-            && !store.showingFavoritesOnly
-            && wcID != nil
-            && store.selectedCollectionID == wcID
+        let isSelected = store.isWebClipsSectionSelected
         let isKeyWindow = showsActiveSidebarSelection
         let isSelectedAndKey = isSelected && isKeyWindow
-
         let activeFg: Color = isSelectedAndKey ? .white : .primary
 
         return Button {
@@ -257,13 +253,13 @@ extension MainWorkspaceView {
             HStack(spacing: 8) {
                 sidebarLeadingGlyph(
                     symbol: "globe",
-                    accent: isOffline ? .secondary : Color(hex: "#007AFF"),
+                    accent: Color.curioSystemIconColor(hex: CurioSemanticAccentHex.webClips, colorScheme: colorScheme),
                     isSelectedAndKey: isSelectedAndKey,
                     isContainerRow: true
                 )
 
                 Text("Web Clips")
-                    .font(.system(size: 13, weight: isSelected ? .medium : .regular))
+                    .font(isSelected ? CurioTypography.rowTitleSelected : CurioTypography.rowTitle)
                     .foregroundStyle(activeFg)
                     .curioSmoothFadeTruncation(fadeLength: 22)
 
@@ -271,11 +267,13 @@ extension MainWorkspaceView {
 
                 if isOffline {
                     Image(systemName: "wifi.slash")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.secondary)
-                } else if store.sidebarSettings.showItemCounts {
+                        .font(CurioTypography.captionMetaMedium)
+                        .foregroundStyle(isSelectedAndKey ? .white.opacity(0.85) : .secondary)
+                }
+
+                if store.sidebarSettings.showItemCounts && count > 0 {
                     Text("\(count)")
-                        .font(.system(size: 12, weight: .regular))
+                        .font(CurioTypography.secondaryMeta)
                         .monospacedDigit()
                         .contentTransition(.numericText())
                         .foregroundStyle(isSelectedAndKey ? .white.opacity(0.9) : .secondary)
@@ -284,15 +282,14 @@ extension MainWorkspaceView {
             .padding(.leading, 13)
             .padding(.trailing, 12)
             .padding(.vertical, 7.5)
-            .opacity(isOffline ? 0.45 : 1.0)
             .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
         .curioSidebarRowStyle(isSelected: isSelected, isWindowActive: isKeyWindow, cornerRadius: 9)
-        .help(isOffline ? WebClipCollectionSpec.offlineModeReminderMessage : "Open Web Clips gallery")
+        .help(isOffline ? "Open saved Web Clips (Offline Mode active)" : "Open Web Clips")
         .accessibilityIdentifier("curio.sidebar.webClips")
         .accessibilityLabel(
             isOffline
-                ? "Web Clips, unavailable while Offline Mode is enabled"
+                ? "Web Clips, \(count) saved, Offline Mode enabled"
                 : "Web Clips, \(count) \(count == 1 ? "clip" : "clips")"
         )
     }
@@ -300,13 +297,13 @@ extension MainWorkspaceView {
     func webClipsEmptyGalleryState(for col: CollectionSchema) -> some View {
         VStack(spacing: 12) {
             Image(systemName: "globe")
-                .font(.system(size: 30, weight: .regular))
+                .font(CurioTypography.icon(size: 30, weight: .regular))
                 .foregroundStyle(.tertiary)
             Text("No Web Clips Yet")
-                .font(.system(size: 14, weight: .medium))
+                .font(CurioTypography.fieldValueMedium)
                 .foregroundStyle(.secondary)
             Text("Share any webpage or selected text from Safari using the Share menu to save clips here.")
-                .font(.system(size: 12.5))
+                .font(CurioTypography.secondaryMeta)
                 .foregroundStyle(.tertiary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 320)

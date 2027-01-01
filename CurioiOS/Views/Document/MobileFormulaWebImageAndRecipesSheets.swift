@@ -151,6 +151,9 @@ public struct MobileFormulaGuidePage: View {
         )
 
         List {
+            MobileAIFormulaAssistantSection(collectionFields: collectionFields) { expr in
+                onUseExample(expr)
+            }
             Section {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
@@ -1099,73 +1102,6 @@ struct MobileClipboardQuickRecipePage: View {
         .curioMobileListEdgeBlur()
         .navigationTitle("Paste Key-Value / Rows")
         .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-struct MobileCleanTemplateQuickRecipePage: View {
-    @Bindable var store: MobileWorkspaceStore
-    let collection: CollectionSchema
-    let initialSourceDocumentID: UUID?
-    var onCompleted: () -> Void
-
-    @State private var selectedDocID: UUID?
-    @State private var clearPrimaryTitle: Bool = false
-    @State private var resetDatesToToday: Bool = true
-
-    var body: some View {
-        let docs = store.documents(in: collection.id)
-        let cFields = store.fields(for: collection.id)
-        let resolvedDocID = selectedDocID ?? initialSourceDocumentID ?? docs.first?.id
-
-        Form {
-            if docs.isEmpty {
-                Section {
-                    Text("Add at least one document to \(collection.name) first.")
-                        .foregroundStyle(.secondary)
-                }
-            } else {
-                Section {
-                    Picker("Source Document", selection: Binding<UUID?>(
-                        get: { resolvedDocID },
-                        set: { selectedDocID = $0 }
-                    )) {
-                        ForEach(docs) { doc in
-                            Text(doc.primaryTitle(fields: cFields)).tag(UUID?.some(doc.id))
-                        }
-                    }
-
-                    Toggle("Clear Primary Title", isOn: $clearPrimaryTitle)
-                    Toggle("Reset Dates to Today", isOn: $resetDatesToToday)
-                } header: {
-                    CurioMobileSectionHeader("Template Options")
-                }
-                .textCase(nil)
-
-                Section {
-                    Button {
-                        guard let sourceID = resolvedDocID else { return }
-                        if let cloned = store.runCloneCleanTemplateRecipe(
-                            sourceDocumentID: sourceID,
-                            clearPrimaryTitle: clearPrimaryTitle,
-                            resetDatesToToday: resetDatesToToday
-                        ) {
-                            store.openDocumentInUI(cloned.id)
-                            onCompleted()
-                        }
-                    } label: {
-                        Text("Create Clean Template Copy")
-                            .fontWeight(.semibold)
-                            .frame(maxWidth: .infinity)
-                    }
-                }
-            }
-        }
-        .curioMobileListEdgeBlur()
-        .navigationTitle("Duplicate as Clean Template")
-        .navigationBarTitleDisplayMode(.inline)
-        .onAppear {
-            selectedDocID = initialSourceDocumentID ?? docs.first?.id
-        }
     }
 }
 

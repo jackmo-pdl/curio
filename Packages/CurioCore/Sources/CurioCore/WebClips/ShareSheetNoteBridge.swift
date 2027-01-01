@@ -318,7 +318,7 @@ extension CurioVaultSessionStore {
                     id: NotesCollectionSpec.quickNotesCollectionID,
                     name: "Quick Notes",
                     iconName: "note.text",
-                    accentHex: "#FF9500",
+                    accentHex: CurioSemanticAccentHex.quickNotes,
                     isQuickNotesInbox: true,
                     sortOrder: -1000
                 )

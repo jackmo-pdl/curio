@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 public enum SneakerTutorialSpec {
     public static let defaultCollectionName = "Sneaker Collection"
     public static let defaultIconName = "shoe"
-    public static let defaultAccentHex = "#FF6B35"
+    public static let defaultAccentHex = "#FF8D28"
     public static let singularItemName = "sneaker"
     public static let pluralItemName = "sneakers"
 

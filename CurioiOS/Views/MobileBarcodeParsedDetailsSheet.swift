@@ -235,7 +235,6 @@ struct MobileBarcodeParsedDetailsSheet: View {
                             systemImage: didCopyAllFields ? "checkmark" : "doc.on.doc"
                         )
                         .foregroundStyle(didCopyAllFields ? CurioSymbolMicroMotion.confirmGreen : Color.accentColor)
-                        .curioCopyCheckmarkTransition()
                     }
                 } header: {
                     CurioMobileSectionHeader("Actions")
@@ -333,7 +332,6 @@ struct MobileBarcodeParsedDetailsSheet: View {
                     Image(systemName: isRevealed ? "eye.slash" : "eye")
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(.secondary)
-                        .curioEyeRevealTransition()
                         .frame(width: 26, height: 24)
                 }
                 .buttonStyle(.borderless)

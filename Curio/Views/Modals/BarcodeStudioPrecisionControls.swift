@@ -191,7 +191,7 @@ struct MacBarcodeFormatOptionsSubpageView: View {
                 CurioFormControlRow(
                     "Compaction",
                     helpTitle: "PDF417 Compaction Mode",
-                    helpMessage: "Automatic switches optimally between Text, Byte, and Numeric modes (and uses single-byte shifts for AAMVA control delimiters)."
+                    helpMessage: "Automatic switches optimally between Text, Byte, and Numeric modes while preserving raw control delimiters."
                 ) {
                     Picker("Compaction", selection: $options.pdf417.compactionMode) {
                         ForEach(BarcodePDF417CompactionMode.allCases) { mode in
@@ -208,7 +208,7 @@ struct MacBarcodeFormatOptionsSubpageView: View {
                 CurioFormControlRow(
                     "Error Recovery",
                     helpTitle: "PDF417 Error Correction (0–8)",
-                    helpMessage: "Controls the number of Mod-929 Reed-Solomon recovery codewords (2 to 512). Automatic selects Level 5 for AAMVA IDs."
+                    helpMessage: "Controls the number of Mod-929 Reed-Solomon recovery codewords (2 to 512). Automatic selects an optimal recovery level from your payload."
                 ) {
                     Picker("Error Recovery", selection: eccBinding) {
                         Text("Automatic").tag(-1)
@@ -226,7 +226,7 @@ struct MacBarcodeFormatOptionsSubpageView: View {
                 CurioFormControlRow(
                     "Data Columns",
                     helpTitle: "PDF417 Data Columns (1–30)",
-                    helpMessage: "Leave blank for Automatic (13 columns for AAMVA credentials, ~3.4:1 aspect ratio for general text), or enter 1 to 30.",
+                    helpMessage: "Leave blank for Automatic sizing (~3.4:1 aspect ratio for general text), or enter 1 to 30.",
                     trailingInset: CurioFormMetrics.rowTrailingPadding
                 ) {
                     TextField(
@@ -236,7 +236,7 @@ struct MacBarcodeFormatOptionsSubpageView: View {
                     )
                     .textFieldStyle(.plain)
                     .multilineTextAlignment(.trailing)
-                    .font(.system(size: 13.5))
+                    .font(CurioTypography.rowTitle)
                     .frame(width: 112)
                     .accessibilityLabel("Data Columns")
                     .onChange(of: columnsText) { _, next in
@@ -265,7 +265,7 @@ struct MacBarcodeFormatOptionsSubpageView: View {
                     )
                     .textFieldStyle(.plain)
                     .multilineTextAlignment(.trailing)
-                    .font(.system(size: 13.5))
+                    .font(CurioTypography.rowTitle)
                     .frame(width: 112)
                     .accessibilityLabel("Rows")
                     .onChange(of: rowsText) { _, next in
@@ -295,7 +295,7 @@ struct MacBarcodeFormatOptionsSubpageView: View {
                     "Preserve Control Characters",
                     isOn: $options.pdf417.preserveRawControlCharacters,
                     helpTitle: "Preserve Raw Control Characters",
-                    helpMessage: "Keeps exact CR, LF, RS (0x1E), FS (0x1C), and fixed-width trailing spaces intact for AAMVA IDs and structured manifests."
+                    helpMessage: "Keeps exact CR, LF, RS (0x1E), FS (0x1C), and fixed-width trailing spaces intact for structured manifests and transport records."
                 )
                 .tint(Color(hex: "#007AFF"))
             }
@@ -303,83 +303,7 @@ struct MacBarcodeFormatOptionsSubpageView: View {
     }
 }
 
-// MARK: - 2. macOS AAMVA / PDF417 & GS1 / UDI Preset Inputs (Same Font, Blue Switches & Rounded Text Inputs)
-
-struct MacBarcodeAAMVAPresetInputsView: View {
-    @Binding var draft: AAMVACredentialDraft
-    var onChanged: () -> Void
-
-    @Environment(\.colorScheme) private var colorScheme
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                presetTextField("First Name", text: $draft.firstName)
-                presetTextField("Last Name", text: $draft.lastName)
-            }
-
-            HStack(spacing: 8) {
-                presetTextField("License / ID Number", text: $draft.licenseNumber, monospaced: true)
-                presetTextField("State (CA)", text: $draft.stateCode, monospaced: true)
-                    .frame(width: 96)
-            }
-
-            HStack(spacing: 8) {
-                presetTextField("Birth (YYYY-MM-DD)", text: $draft.dateOfBirthISO, monospaced: true)
-                presetTextField("Expires (YYYY-MM-DD)", text: $draft.expirationDateISO, monospaced: true)
-            }
-
-            presetTextField("Street Address", text: $draft.streetAddress)
-
-            HStack(spacing: 8) {
-                presetTextField("City", text: $draft.city)
-                presetTextField("Postal Code", text: $draft.postalCode, monospaced: true)
-                    .frame(width: 124)
-            }
-
-            HStack(spacing: 12) {
-                Text("REAL ID Compliant")
-                    .font(.system(size: 13.5))
-                    .foregroundStyle(.primary)
-                CurioInfoTooltipButton(
-                    title: "AAMVA REAL ID Indicator",
-                    message: "Encodes DDA compliance ('F' for REAL ID compliant, 'N' for non-compliant) inside a byte-accurate AAMVA CDS v10 PDF417 subfile."
-                )
-                Spacer()
-                Toggle("REAL ID Compliant", isOn: $draft.isRealIDCompliant)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .tint(Color(hex: "#007AFF"))
-                    .accessibilityLabel("REAL ID Compliant")
-                    .onChange(of: draft.isRealIDCompliant) { _, _ in onChanged() }
-            }
-            .padding(.horizontal, 12)
-            .frame(minHeight: 38)
-            .background(
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .fill(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.045))
-            )
-        }
-    }
-
-    private func presetTextField(_ prompt: String, text: Binding<String>, monospaced: Bool = false) -> some View {
-        TextField(
-            "",
-            text: text,
-            prompt: Text(prompt).foregroundStyle(.secondary.opacity(0.55))
-        )
-        .textFieldStyle(.plain)
-        .font(.system(size: 13.5, design: monospaced ? .monospaced : .default))
-        .accessibilityLabel(prompt)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .fill(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.045))
-        )
-        .onChange(of: text.wrappedValue) { _, _ in onChanged() }
-    }
-}
+// MARK: - 2. macOS GS1 / UDI Preset Inputs (Same Font, Blue Switches & Rounded Text Inputs)
 
 struct MacBarcodeGS1PresetInputsView: View {
     @Binding var gtin: String
@@ -404,7 +328,7 @@ struct MacBarcodeGS1PresetInputsView: View {
 
             HStack(spacing: 12) {
                 Text("GS1 Digital Link URL")
-                    .font(.system(size: 13.5))
+                    .font(CurioTypography.rowTitle)
                     .foregroundStyle(.primary)
                 CurioInfoTooltipButton(
                     title: "GS1 Digital Link vs. GS1-128",
@@ -434,7 +358,7 @@ struct MacBarcodeGS1PresetInputsView: View {
             prompt: Text(prompt).foregroundStyle(.secondary.opacity(0.55))
         )
         .textFieldStyle(.plain)
-        .font(.system(size: 13.5, design: .monospaced))
+        .font(CurioTypography.codeValue)
         .accessibilityLabel(prompt)
         .padding(.horizontal, 12)
         .padding(.vertical, 8)

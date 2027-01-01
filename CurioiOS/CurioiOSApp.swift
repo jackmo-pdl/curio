@@ -2,6 +2,7 @@ import AppIntents
 import CurioCore
 import SwiftUI
 import UIKit
+import UserNotifications
 
 @MainActor
 final class CurioiOSSceneDelegate: NSObject, UIWindowSceneDelegate {
@@ -26,7 +27,53 @@ final class CurioiOSSceneDelegate: NSObject, UIWindowSceneDelegate {
 }
 
 @MainActor
-final class CurioiOSAppDelegate: NSObject, UIApplicationDelegate {
+final class CurioiOSAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+            UNUserNotificationCenter.current().delegate = self
+        }
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil,
+           ZeroKnowledgeiCloudRelay.isCloudKitContainerEntitled,
+           CurioSyncSettings.shared.isEncryptediCloudRelayEnabled,
+           !CurioPrivacyPolicy.shared.isOfflineModeEnabled {
+            application.registerForRemoteNotifications()
+        }
+        return true
+    }
+
+    func application(
+        _ application: UIApplication,
+        didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+        fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
+    ) {
+        guard CurioSyncSettings.shared.isEncryptediCloudRelayEnabled,
+              !CurioPrivacyPolicy.shared.isOfflineModeEnabled else {
+            completionHandler(.noData)
+            return
+        }
+        Task { @MainActor in
+            await MobileWorkspaceStore.shared.synchronizeLinkedDevicesNow(silentToast: true)
+            completionHandler(.newData)
+        }
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        let deepLink = response.notification.request.content.userInfo["curioDeepLink"] as? String
+        if let deepLink, let url = URL(string: deepLink) {
+            Task { @MainActor in
+                MobileWorkspaceStore.shared.handleIncomingURL(url)
+            }
+        }
+        completionHandler()
+    }
+
     func application(
         _ application: UIApplication,
         configurationForConnecting connectingSceneSession: UISceneSession,

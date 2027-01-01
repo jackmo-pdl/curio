@@ -82,7 +82,7 @@ public enum BarcodeSymbologyKind: String, Codable, CaseIterable, Sendable, Ident
         case .auto: return "Automatically picks ISBN/EAN, UPC, GS1-128, QR, PDF417, or Code 128 from the value"
         case .qr: return "2D matrix for URLs, deep links, Wi-Fi credentials, payments, and smart-home setup"
         case .dataMatrix: return "ISO/IEC 16022 ECC 200 2D matrix for medical UDI, electronics, and small components"
-        case .pdf417: return "ISO/IEC 15438 stacked 2D barcode for AAMVA IDs, shipping manifests, and boarding passes"
+        case .pdf417: return "ISO/IEC 15438 stacked 2D barcode for shipping manifests, boarding passes, and structured records"
         case .aztec: return "Compact center-bullseye 2D code for transit passes, airline tickets, and lab vials"
         case .code128: return "Auto A/B/C subset-optimized 1D barcode for SKUs, serial numbers, and asset tags"
         case .gs1_128: return "FNC1 logistics & medical 1D barcode encoding GS1 Application Identifiers (GTIN, Lot, Expiry)"
@@ -310,7 +310,7 @@ public enum BarcodePayloadSemanticKind: Hashable, Sendable {
         case .medicalUDI: return "Medical UDI"
         case .paymentQR: return "Payment QR"
         case .smartHomeSetup: return "Smart Home Setup"
-        case .aamvaID: return "AAMVA ID"
+        case .aamvaID: return "ID / Record"
         case .wifiNetwork(let ssid, _): return ssid.isEmpty ? "Wi-Fi" : "Wi-Fi — \(ssid)"
         case .email: return "Email"
         case .phone: return "Phone"
@@ -839,7 +839,7 @@ public enum BarcodeEngine {
                 isValid: true,
                 resolvedSymbology: .pdf417,
                 normalizedPayload: workingPayload,
-                statusMessage: BarcodeAAMVACodec.looksLikeAAMVA(workingPayload) ? "AAMVA PDF417" : "PDF417 Label",
+                statusMessage: "PDF417 Label",
                 checksumVerified: true,
                 semanticKind: semantic
             )
@@ -1077,6 +1077,39 @@ public enum BarcodeEngine {
     }
 
     #if canImport(CoreGraphics)
+    private final class CachedBarcodeCGImage: NSObject, @unchecked Sendable {
+        let image: CGImage
+        init(_ image: CGImage) { self.image = image }
+    }
+
+    private final class BarcodeRenderCacheStore: @unchecked Sendable {
+        let cache: NSCache<NSString, CachedBarcodeCGImage> = {
+            let c = NSCache<NSString, CachedBarcodeCGImage>()
+            c.countLimit = 128
+            c.totalCostLimit = 24 * 1024 * 1024 // 24 MB decoded RGBA bitmap cap
+            return c
+        }()
+    }
+
+    private static let renderCacheStore = BarcodeRenderCacheStore()
+
+    /// Evicts all cached rendered barcode bitmaps (invoked on vault lock, wipe, and memory warnings).
+    public static func clearRenderCache() {
+        renderCacheStore.cache.removeAllObjects()
+    }
+
+    private static func renderCacheKey(
+        normalizedPayload: String,
+        resolvedSymbology: BarcodeSymbologyKind,
+        options: BarcodeGenerationOptions,
+        targetPixelWidth: Int,
+        targetPixelHeight: Int?
+    ) -> NSString {
+        let pdf = options.pdf417
+        let key = "\(resolvedSymbology.rawValue)|\(targetPixelWidth)|\(targetPixelHeight ?? -1)|\(options.qrCorrectionLevel.rawValue)|\(options.dataMatrixPreferRectangular ? 1 : 0)|\(options.code39IncludeMod43Checksum ? 1 : 0)|\(options.itf14IncludeBearerBars ? 1 : 0)|\(options.codabarStartGuard)\(options.codabarStopGuard)|\(pdf.dataColumns ?? -1):\(pdf.rows ?? -1):\(pdf.errorCorrectionLevel ?? -1):\(pdf.compactionMode.rawValue):\(pdf.isCompact ? 1 : 0):\(pdf.preserveRawControlCharacters ? 1 : 0):\(pdf.moduleHeightRatio.bitPattern)|\(normalizedPayload)"
+        return key as NSString
+    }
+
     #if canImport(CoreImage) && !os(watchOS)
     private static let sharedCIContext = CIContext(options: [.useSoftwareRenderer: false])
     #endif
@@ -1097,34 +1130,50 @@ public enum BarcodeEngine {
         guard diag.isValid else { return nil }
 
         let resolved = diag.resolvedSymbology
-        if let matrix = encode2DMatrix(payload: diag.normalizedPayload, symbology: resolved, options: resolvedOptions) {
-            return render2DMatrixToCGImage(matrix: matrix, targetPixelWidth: max(280, targetPixelWidth))
+        let cacheKey = renderCacheKey(
+            normalizedPayload: diag.normalizedPayload,
+            resolvedSymbology: resolved,
+            options: resolvedOptions,
+            targetPixelWidth: targetPixelWidth,
+            targetPixelHeight: targetPixelHeight
+        )
+        if let cached = renderCacheStore.cache.object(forKey: cacheKey) {
+            return cached.image
         }
 
-        if let modules = encodeLinearModules(payload: diag.normalizedPayload, symbology: resolved, options: resolvedOptions) {
+        let rendered: CGImage?
+        if let matrix = encode2DMatrix(payload: diag.normalizedPayload, symbology: resolved, options: resolvedOptions) {
+            rendered = render2DMatrixToCGImage(matrix: matrix, targetPixelWidth: max(280, targetPixelWidth))
+        } else if let modules = encodeLinearModules(payload: diag.normalizedPayload, symbology: resolved, options: resolvedOptions) {
             let barScale = max(3, targetPixelWidth / max(1, modules.count))
             let width = modules.count * barScale
             let height = targetPixelHeight ?? max(140, Int(Double(width) * 0.34))
             let drawBearer = (resolved == .itf14 && resolvedOptions.itf14IncludeBearerBars)
-            return renderLinearModulesToCGImage(
+            rendered = renderLinearModulesToCGImage(
                 modules: modules,
                 width: width,
                 height: height,
                 barScale: barScale,
                 drawBearerBars: drawBearer
             )
+        } else {
+            #if canImport(CoreImage) && !os(watchOS)
+            rendered = renderCoreImageBarcode(
+                normalizedPayload: diag.normalizedPayload,
+                symbology: resolved,
+                options: resolvedOptions,
+                targetPixelWidth: max(240, targetPixelWidth)
+            )
+            #else
+            rendered = nil
+            #endif
         }
 
-        #if canImport(CoreImage) && !os(watchOS)
-        return renderCoreImageBarcode(
-            normalizedPayload: diag.normalizedPayload,
-            symbology: resolved,
-            options: resolvedOptions,
-            targetPixelWidth: max(240, targetPixelWidth)
-        )
-        #else
-        return nil
-        #endif
+        if let rendered {
+            let cost = max(1, rendered.bytesPerRow * rendered.height)
+            renderCacheStore.cache.setObject(CachedBarcodeCGImage(rendered), forKey: cacheKey, cost: cost)
+        }
+        return rendered
     }
 
     private static func render2DMatrixToCGImage(

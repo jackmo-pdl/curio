@@ -164,4 +164,124 @@ struct AuditAPIAppBugTests {
             #expect(coldLaunchProStore.canInsertDocuments(currentCountInCollection: 100, adding: 1) == true)
         }
     }
+
+    @Test("macOS top-level Device Sync opens LinkedDevicesSyncSheet from root WorkspaceStore, routes curio://sync, and remains unlocked on Free Tier")
+    func macTopLevelDeviceSyncRootSheetAndFreeTierSync() async throws {
+        let rootDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-top-level-sync-\(UUID().uuidString)", isDirectory: true)
+        let storeADir = rootDir.appendingPathComponent("storeA", isDirectory: true)
+        let peerBDir = rootDir.appendingPathComponent("peerB", isDirectory: true)
+        let mailboxDir = rootDir.appendingPathComponent("mailbox", isDirectory: true)
+        try FileManager.default.createDirectory(at: storeADir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: peerBDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: mailboxDir, withIntermediateDirectories: true)
+        let savedMailboxPath = CurioSyncSettings.shared.blindMailboxDirectoryPath
+        let savedMailboxBookmark = CurioSyncSettings.shared.blindMailboxBookmarkData
+        let savedICloudRelay = CurioSyncSettings.shared.isEncryptediCloudRelayEnabled
+        let savedLocalPeer = CurioSyncSettings.shared.isLocalPeerSyncEnabled
+        let savedAllowURL = CurioPrivacyPolicy.shared.allowExternalURLScheme
+        defer {
+            CurioSyncSettings.shared.blindMailboxDirectoryPath = savedMailboxPath
+            CurioSyncSettings.shared.blindMailboxBookmarkData = savedMailboxBookmark
+            CurioSyncSettings.shared.isEncryptediCloudRelayEnabled = savedICloudRelay
+            CurioSyncSettings.shared.isLocalPeerSyncEnabled = savedLocalPeer
+            CurioPrivacyPolicy.shared.allowExternalURLScheme = savedAllowURL
+            try? FileManager.default.removeItem(at: rootDir)
+        }
+
+        CurioSyncSettings.shared.isEncryptediCloudRelayEnabled = false
+        CurioSyncSettings.shared.isLocalPeerSyncEnabled = false
+
+        let freeSecrets = InMemorySecretStore()
+        let freeProStore = CurioProStore(
+            channel: .appStore,
+            secretStore: freeSecrets,
+            testingOverrideUnlocked: false
+        )
+        #expect(freeProStore.isProUnlocked == false)
+
+        let storeA = try WorkspaceStore(
+            storageRootURL: storeADir,
+            secretStore: freeSecrets,
+            proStore: freeProStore
+        )
+        #expect(storeA.proStore.isProUnlocked == false)
+        #expect(storeA.hasLinkedSyncPeers == false)
+        #expect(storeA.linkedSyncPeerCount == 0)
+        #expect(storeA.compactSyncStatusPillLabel == "Sync")
+        #expect(storeA.homeSyncVisualState == .inactive)
+        #expect(storeA.syncKeyring.hasPersistedIdentityOrPeers == false)
+        #expect(storeA.showLinkedDevicesSheet == false)
+
+        // 1. Direct root presentation via top-level sidebar / Workspace Home / Tools menu action
+        storeA.openLinkedDevicesSheet()
+        #expect(storeA.showLinkedDevicesSheet == true)
+        #expect(storeA.hasActiveModalSheet == true)
+        #expect(storeA.hasActiveModalSheetOrAlert == true)
+
+        // 2. App Lock transient sheet dismissal clears showLinkedDevicesSheet
+        storeA.dismissTransientSheetsForAppLock()
+        #expect(storeA.showLinkedDevicesSheet == false)
+
+        // 3. External URL routing (`curio://sync`) opens root LinkedDevicesSyncSheet
+        CurioPrivacyPolicy.shared.allowExternalURLScheme = true
+        storeA.handleIncomingURL(try #require(URL(string: "curio://sync")))
+        #expect(storeA.showLinkedDevicesSheet == true)
+
+        // 4. Pairing and Blind Mailbox sync work end-to-end on Free Tier without Curio Pro
+        CurioSyncSettings.shared.blindMailboxBookmarkData = nil
+        CurioSyncSettings.shared.blindMailboxDirectoryPath = mailboxDir.path
+
+        let peerB = try CurioVaultSessionStore(storageRootURL: peerBDir, secretStore: InMemorySecretStore())
+        defer { peerB.close() }
+        let (descB, _) = try storeA.syncKeyring.createPairingSession()
+        let grantB = try storeA.syncKeyring.approveJoinRequest(
+            try peerB.syncKeyring.buildJoinRequest(from: descB),
+            vaultKeyManager: storeA.vaultKeyManager
+        )
+        try peerB.syncKeyring.acceptEpochGrant(grantB, from: descB, vaultKeyManager: peerB.vaultKeyManager)
+
+        #expect(storeA.hasLinkedSyncPeers == true)
+        #expect(storeA.linkedSyncPeerCount == 1)
+        #expect(storeA.syncToolbarHelpText.contains("1 linked device"))
+
+        let prevLocal = CurioSyncSettings.shared.isLocalPeerSyncEnabled
+        let previCloud = CurioSyncSettings.shared.isEncryptediCloudRelayEnabled
+        defer {
+            CurioSyncSettings.shared.isLocalPeerSyncEnabled = prevLocal
+            CurioSyncSettings.shared.isEncryptediCloudRelayEnabled = previCloud
+        }
+
+        CurioSyncSettings.shared.isLocalPeerSyncEnabled = true
+        CurioSyncSettings.shared.isEncryptediCloudRelayEnabled = true
+        #expect(storeA.activeSyncModesSummary == "Local Wi-Fi + iCloud Relay")
+        #expect(storeA.compactSyncStatusPillLabel == "1 Linked")
+        #expect(storeA.homeSyncVisualState == .active)
+        #expect(storeA.homeSyncStatusTooltip.contains("Sync Active"))
+
+        storeA.lastSyncErrorMessage = "Simulated relay error"
+        #expect(storeA.homeSyncVisualState == .error)
+        #expect(storeA.homeSyncVisualState.symbolName == "exclamationmark.arrow.triangle.2.circlepath")
+        #expect(storeA.homeSyncStatusTooltip.contains("Simulated relay error"))
+        storeA.lastSyncErrorMessage = nil
+
+        CurioSyncSettings.shared.isLocalPeerSyncEnabled = false
+        CurioSyncSettings.shared.isEncryptediCloudRelayEnabled = false
+        #expect(storeA.activeSyncModesSummary == "Off")
+        #expect(storeA.compactSyncStatusPillLabel == "Paused")
+        #expect(storeA.homeSyncVisualState == .inactive)
+
+        CurioSyncSettings.shared.isLocalPeerSyncEnabled = prevLocal
+        CurioSyncSettings.shared.isEncryptediCloudRelayEnabled = previCloud
+
+        CurioTipKitCoordinator.configureIfNeeded(resetForTesting: true)
+        #expect(CurioHomeSyncStatusTip.hasUsedSyncService == false)
+        await storeA.synchronizeLinkedDevicesNow()
+        #expect(CurioHomeSyncStatusTip.hasUsedSyncService == true)
+        CurioTipKitCoordinator.setHomeSyncTipSurfaceReady(true)
+        #expect(CurioHomeSyncStatusTip.isHomeReadyForSyncTip == true)
+        let syncedFiles = (try? FileManager.default.contentsOfDirectory(at: mailboxDir, includingPropertiesForKeys: nil)) ?? []
+        let envCount = syncedFiles.filter { $0.pathExtension == "curioenv" }.count
+        #expect(envCount >= 1)
+    }
 }

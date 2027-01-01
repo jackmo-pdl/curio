@@ -49,160 +49,6 @@ public enum CurioSyncError: LocalizedError, Sendable, Equatable {
     }
 }
 
-/// User-configurable sync preferences (local P2P allowed even while Internet Offline Mode is ON).
-public final class CurioSyncSettings: @unchecked Sendable {
-    public static let shared = CurioSyncSettings()
-
-    private let lock = NSLock()
-    private let defaults: UserDefaults
-
-    private enum Keys {
-        static let localP2PEnabled = "curio.sync.localP2PEnabled"
-        static let encryptedICloudRelayEnabled = "curio.sync.encryptedICloudRelayEnabled"
-        static let iCloudRelayBookmark = "curio.sync.iCloudRelayBookmarkData"
-        static let iCloudRelayDisplayPath = "curio.sync.iCloudRelayFolderDisplayPath"
-        static let downloadOriginalsAuto = "curio.sync.downloadOriginalsAutomatically"
-        static let blindMailboxPath = "curio.sync.blindMailboxDirectoryPath"
-        static let blindMailboxBookmark = "curio.sync.blindMailboxBookmarkData"
-        static let cloudKitZoneChangeToken = "curio.sync.ckZoneChangeToken.v2"
-        static let cloudKitZoneCreated = "curio.sync.ckZoneCreated.v2"
-    }
-
-    public init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
-    }
-
-    public var hasExplicitLocalPeerSyncPreference: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return defaults.object(forKey: Keys.localP2PEnabled) != nil
-    }
-
-    public var isLocalPeerSyncEnabled: Bool {
-        get {
-            lock.lock()
-            defer { lock.unlock() }
-            if defaults.object(forKey: Keys.localP2PEnabled) == nil {
-                return false
-            }
-            return defaults.bool(forKey: Keys.localP2PEnabled)
-        }
-        set {
-            lock.lock()
-            defaults.set(newValue, forKey: Keys.localP2PEnabled)
-            lock.unlock()
-        }
-    }
-
-    /// Opt-in 1-click Zero-Knowledge Encrypted iCloud Relay (`false` by default; requires Offline Mode to be OFF).
-    public var isEncryptediCloudRelayEnabled: Bool {
-        get {
-            lock.lock()
-            defer { lock.unlock() }
-            return defaults.bool(forKey: Keys.encryptedICloudRelayEnabled)
-        }
-        set {
-            lock.lock()
-            defaults.set(newValue, forKey: Keys.encryptedICloudRelayEnabled)
-            lock.unlock()
-        }
-    }
-
-    public var iCloudRelayBookmarkData: Data? {
-        get {
-            lock.lock()
-            defer { lock.unlock() }
-            return defaults.data(forKey: Keys.iCloudRelayBookmark)
-        }
-        set {
-            lock.lock()
-            defaults.set(newValue, forKey: Keys.iCloudRelayBookmark)
-            lock.unlock()
-        }
-    }
-
-    public var iCloudRelayFolderDisplayPath: String? {
-        get {
-            lock.lock()
-            defer { lock.unlock() }
-            return defaults.string(forKey: Keys.iCloudRelayDisplayPath)
-        }
-        set {
-            lock.lock()
-            defaults.set(newValue, forKey: Keys.iCloudRelayDisplayPath)
-            lock.unlock()
-        }
-    }
-
-    public var downloadOriginalsAutomatically: Bool {
-        get {
-            lock.lock()
-            defer { lock.unlock() }
-            if defaults.object(forKey: Keys.downloadOriginalsAuto) == nil {
-                return true
-            }
-            return defaults.bool(forKey: Keys.downloadOriginalsAuto)
-        }
-        set {
-            lock.lock()
-            defaults.set(newValue, forKey: Keys.downloadOriginalsAuto)
-            lock.unlock()
-        }
-    }
-
-    public var blindMailboxDirectoryPath: String? {
-        get {
-            lock.lock()
-            defer { lock.unlock() }
-            return defaults.string(forKey: Keys.blindMailboxPath)
-        }
-        set {
-            lock.lock()
-            defaults.set(newValue, forKey: Keys.blindMailboxPath)
-            lock.unlock()
-        }
-    }
-
-    public var blindMailboxBookmarkData: Data? {
-        get {
-            lock.lock()
-            defer { lock.unlock() }
-            return defaults.data(forKey: Keys.blindMailboxBookmark)
-        }
-        set {
-            lock.lock()
-            defaults.set(newValue, forKey: Keys.blindMailboxBookmark)
-            lock.unlock()
-        }
-    }
-
-    public var cloudKitZoneChangeTokenData: Data? {
-        get {
-            lock.lock()
-            defer { lock.unlock() }
-            return defaults.data(forKey: Keys.cloudKitZoneChangeToken)
-        }
-        set {
-            lock.lock()
-            defaults.set(newValue, forKey: Keys.cloudKitZoneChangeToken)
-            lock.unlock()
-        }
-    }
-
-    public var isCloudKitZoneCreated: Bool {
-        get {
-            lock.lock()
-            defer { lock.unlock() }
-            return defaults.bool(forKey: Keys.cloudKitZoneCreated)
-        }
-        set {
-            lock.lock()
-            defaults.set(newValue, forKey: Keys.cloudKitZoneCreated)
-            lock.unlock()
-        }
-    }
-}
-
 // MARK: - 1. Hybrid Post-Quantum KEM (`XWingMLKEM768X25519` + `X25519` Fallback)
 
 public enum SyncKEMAlgorithm: String, Codable, Sendable {
@@ -348,7 +194,7 @@ public struct TrustedPeerDevice: Codable, Hashable, Sendable, Identifiable {
         return Data(hasher.finalize())
     }
 
-    fileprivate static func appendLengthPrefixed(_ field: Data, to buffer: inout Data) {
+    static func appendLengthPrefixed(_ field: Data, to buffer: inout Data) {
         let len = UInt32(clamping: field.count)
         buffer.append(UInt8((len >> 24) & 0xFF))
         buffer.append(UInt8((len >> 16) & 0xFF))
@@ -773,6 +619,9 @@ struct PersistedSyncKeyringState: Codable, Sendable {
     var lastExportedSeqByTransport: [String: Int64] = [:]
     var pendingEpochRotations: [EpochRotationEnvelope] = []
     var deliveredRotationTransports: [String: [String]] = [:]
+    var sameAppleIDClusterID: UUID? = nil
+    var sameAppleIDClusterCreatedAtUnixMillis: Int64? = nil
+    var revokedPeerDeviceIDs: [UUID] = []
 
     enum CodingKeys: String, CodingKey {
         case localDeviceID, localDeviceName, localPlatform
@@ -785,6 +634,7 @@ struct PersistedSyncKeyringState: Codable, Sendable {
         case lastExportedChangeSeq
         case lastExportedSeqByTransport
         case pendingEpochRotations, deliveredRotationTransports
+        case sameAppleIDClusterID, sameAppleIDClusterCreatedAtUnixMillis, revokedPeerDeviceIDs
     }
 
     init(
@@ -859,6 +709,9 @@ struct PersistedSyncKeyringState: Codable, Sendable {
         lastExportedSeqByTransport = try c.decodeIfPresent([String: Int64].self, forKey: .lastExportedSeqByTransport) ?? [:]
         pendingEpochRotations = try c.decodeIfPresent([EpochRotationEnvelope].self, forKey: .pendingEpochRotations) ?? []
         deliveredRotationTransports = try c.decodeIfPresent([String: [String]].self, forKey: .deliveredRotationTransports) ?? [:]
+        sameAppleIDClusterID = try c.decodeIfPresent(UUID.self, forKey: .sameAppleIDClusterID)
+        sameAppleIDClusterCreatedAtUnixMillis = try c.decodeIfPresent(Int64.self, forKey: .sameAppleIDClusterCreatedAtUnixMillis)
+        revokedPeerDeviceIDs = try c.decodeIfPresent([UUID].self, forKey: .revokedPeerDeviceIDs) ?? []
     }
 }
 
@@ -1550,6 +1403,7 @@ public final class CurioSyncKeyring: @unchecked Sendable {
         // Reset mesh export cursors and the newly paired device's LAN cursor to 0 so the newly paired device
         // receives an initial snapshot + cluster roster while preserving existing peers' confirmed LAN cursors!
         s.lastExportedChangeSeq = 0
+        s.revokedPeerDeviceIDs.removeAll { $0 == request.joinerDevice.deviceID }
         let joinerLanKey = "lan:\(request.joinerDevice.deviceID.uuidString)"
         s.lastExportedSeqByTransport = s.lastExportedSeqByTransport.filter { key, _ in
             key.hasPrefix("lan:") && key != joinerLanKey
@@ -1706,6 +1560,8 @@ public final class CurioSyncKeyring: @unchecked Sendable {
         s.pendingEpochRotations.removeAll { $0.newEpochNumber <= payload.epochNumber }
 
         let otherPeers = payload.trustedPeers.filter { $0.deviceID != s.localDeviceID }
+        let peerIDSet = Set(otherPeers.map(\.deviceID))
+        s.revokedPeerDeviceIDs.removeAll { peerIDSet.contains($0) || $0 == s.localDeviceID }
         s.trustedPeers = otherPeers
         _state = s
         try persistLocked(s)
@@ -1721,6 +1577,9 @@ public final class CurioSyncKeyring: @unchecked Sendable {
 
         var s = try resolvedStateLocked()
         s.trustedPeers.removeAll { $0.deviceID == revokedDeviceID }
+        if !s.revokedPeerDeviceIDs.contains(revokedDeviceID) {
+            s.revokedPeerDeviceIDs.append(revokedDeviceID)
+        }
         s.lastExportedSeqByTransport.removeValue(forKey: "lan:\(revokedDeviceID.uuidString)")
         s.epochNumber &+= 1
         s.syncRootKeyData = try PBKDF2KeyDerivator.randomSalt(byteCount: 32)
@@ -1835,6 +1694,9 @@ public final class CurioSyncKeyring: @unchecked Sendable {
         guard newRoot.count == 32 else { throw CurioSyncError.kemFailure }
 
         s.trustedPeers.removeAll { $0.deviceID == notice.revokedDeviceID }
+        if !s.revokedPeerDeviceIDs.contains(notice.revokedDeviceID) {
+            s.revokedPeerDeviceIDs.append(notice.revokedDeviceID)
+        }
         s.lastExportedSeqByTransport.removeValue(forKey: "lan:\(notice.revokedDeviceID.uuidString)")
         s.epochNumber = notice.newEpochNumber
         s.syncRootKeyData = newRoot
@@ -1848,6 +1710,183 @@ public final class CurioSyncKeyring: @unchecked Sendable {
         s.deliveredRotationTransports = s.deliveredRotationTransports.filter { retainedKeys.contains($0.key) }
         _state = s
         try persistLocked(s)
+    }
+
+    // MARK: Same-Apple-ID Zero-Knowledge Keychain Bootstrap & Peer Discovery
+
+    public struct KeyringClusterSnapshot: Sendable {
+        public var localDeviceID: UUID
+        public var epochNumber: UInt64
+        public var syncRootKeyData: Data
+        public var sameAppleIDClusterID: UUID?
+        public var clusterCreatedAtUnixMillis: Int64?
+        public var trustedPeers: [TrustedPeerDevice]
+        public var revokedPeerDeviceIDs: Set<UUID>
+    }
+
+    public func currentClusterSnapshot() throws -> KeyringClusterSnapshot {
+        lock.lock()
+        defer { lock.unlock() }
+        let s = try resolvedStateLocked()
+        return KeyringClusterSnapshot(
+            localDeviceID: s.localDeviceID,
+            epochNumber: s.epochNumber,
+            syncRootKeyData: s.syncRootKeyData,
+            sameAppleIDClusterID: s.sameAppleIDClusterID,
+            clusterCreatedAtUnixMillis: s.sameAppleIDClusterCreatedAtUnixMillis,
+            trustedPeers: s.trustedPeers,
+            revokedPeerDeviceIDs: Set(s.revokedPeerDeviceIDs)
+        )
+    }
+
+    public var currentOutboundRatchetStep: UInt64 {
+        lock.lock()
+        defer { lock.unlock() }
+        return (try? resolvedStateLocked().senderNextStep) ?? 0
+    }
+
+    @discardableResult
+    public func adoptSameAppleIDClusterSeed(_ seed: SameAppleIDCloudSyncSeed) throws -> Bool {
+        guard seed.isWellFormed else { return false }
+        lock.lock()
+        defer { lock.unlock() }
+        var s = try resolvedStateLocked()
+        guard !seed.revokedDeviceIDs.contains(s.localDeviceID) else { return false }
+
+        let keyChanged = (s.epochNumber != seed.epochNumber || s.syncRootKeyData != seed.syncRootKeyData)
+        let mergedRevoked = Array(Set(s.revokedPeerDeviceIDs).union(seed.revokedDeviceIDs))
+        let beforePeerCount = s.trustedPeers.count
+        let revokedSet = Set(mergedRevoked)
+        s.trustedPeers.removeAll { revokedSet.contains($0.deviceID) }
+        let metadataChanged = (s.sameAppleIDClusterID != seed.clusterID)
+            || (s.sameAppleIDClusterCreatedAtUnixMillis != seed.createdAtUnixMillis)
+            || (Set(s.revokedPeerDeviceIDs) != revokedSet)
+            || (s.trustedPeers.count != beforePeerCount)
+
+        s.sameAppleIDClusterID = seed.clusterID
+        s.sameAppleIDClusterCreatedAtUnixMillis = seed.createdAtUnixMillis
+        s.revokedPeerDeviceIDs = mergedRevoked
+
+        if keyChanged {
+            s.epochNumber = seed.epochNumber
+            s.syncRootKeyData = seed.syncRootKeyData
+            s.senderNextStep = 0
+            s.senderChainKeyData = nil
+            s.receiverNextStepByPeer = [:]
+            s.receiverChainKeyByPeer = [:]
+            s.skippedMessageKeys = [:]
+            s.lastExportedChangeSeq = 0
+            s.lastExportedSeqByTransport.removeValue(forKey: "cloudkit")
+            s.lastExportedSeqByTransport.removeValue(forKey: "icloud-drive")
+            s.pendingEpochRotations.removeAll { $0.newEpochNumber <= seed.epochNumber }
+        }
+        if keyChanged || metadataChanged {
+            _state = s
+            try persistLocked(s)
+        }
+        return keyChanged
+    }
+
+    public func makeSignedSameAppleIDPeerCard(
+        for seed: SameAppleIDCloudSyncSeed,
+        now: Date = Date()
+    ) throws -> SignedSameAppleIDPeerCard {
+        lock.lock()
+        defer { lock.unlock() }
+        let s = try resolvedStateLocked()
+        let peer = TrustedPeerDevice(
+            deviceID: s.localDeviceID,
+            deviceName: s.localDeviceName,
+            platform: s.localPlatform,
+            ed25519PublicKey: s.ed25519PublicKeyRaw,
+            kemAlgorithm: s.kemAlgorithm,
+            kemPublicKey: s.kemPublicKeyRaw,
+            fallbackX25519PublicKey: s.fallbackX25519PublicKeyRaw,
+            linkedAt: now
+        )
+        let millis = FieldValue.clampedInt64(now.timeIntervalSince1970 * 1000.0)
+        let body = SignedSameAppleIDPeerCard.transcript(
+            version: 1,
+            clusterID: seed.clusterID,
+            epochNumber: seed.epochNumber,
+            peer: peer,
+            announcedAtUnixMillis: millis
+        )
+        let signingPriv = try Curve25519.Signing.PrivateKey(rawRepresentation: s.ed25519PrivateKeyRaw)
+        let sig = try signingPriv.signature(for: body)
+        var macInput = body
+        TrustedPeerDevice.appendLengthPrefixed(sig, to: &macInput)
+        let mac = Data(HMAC<SHA256>.authenticationCode(for: macInput, using: seed.derivePeerAnnouncementAuthKey()))
+        return SignedSameAppleIDPeerCard(
+            version: 1,
+            clusterID: seed.clusterID,
+            epochNumber: seed.epochNumber,
+            peer: peer,
+            announcedAtUnixMillis: millis,
+            ed25519SelfSignature: sig,
+            clusterHMACTag: mac
+        )
+    }
+
+    @discardableResult
+    public func ingestVerifiedSameAppleIDPeer(
+        _ card: SignedSameAppleIDPeerCard,
+        activeSeed: SameAppleIDCloudSyncSeed
+    ) throws -> Bool {
+        guard card.verify(against: activeSeed) else { return false }
+        lock.lock()
+        defer { lock.unlock() }
+        var s = try resolvedStateLocked()
+        let peerID = card.peer.deviceID
+        guard peerID != s.localDeviceID,
+              !s.revokedPeerDeviceIDs.contains(peerID) else { return false }
+
+        if let idx = s.trustedPeers.firstIndex(where: { $0.deviceID == peerID }) {
+            let existing = s.trustedPeers[idx]
+            let keysChanged = (existing.ed25519PublicKey != card.peer.ed25519PublicKey)
+                || (existing.kemPublicKey != card.peer.kemPublicKey)
+                || (existing.fallbackX25519PublicKey != card.peer.fallbackX25519PublicKey)
+            if keysChanged || existing.deviceName != card.peer.deviceName || existing.platform != card.peer.platform {
+                var updated = card.peer
+                updated.linkedAt = existing.linkedAt
+                updated.lastSyncedAt = existing.lastSyncedAt
+                s.trustedPeers[idx] = updated
+                if existing.ed25519PublicKey != card.peer.ed25519PublicKey {
+                    let chainPrefix = "mesh:\(s.epochNumber):\(peerID.uuidString)"
+                    s.receiverNextStepByPeer.removeValue(forKey: chainPrefix)
+                    s.receiverChainKeyByPeer.removeValue(forKey: chainPrefix)
+                }
+                _state = s
+                try persistLocked(s)
+            }
+            return false
+        }
+
+        s.trustedPeers.append(card.peer)
+        s.lastExportedChangeSeq = 0
+        s.lastExportedSeqByTransport.removeValue(forKey: "cloudkit")
+        s.lastExportedSeqByTransport.removeValue(forKey: "icloud-drive")
+        _state = s
+        try persistLocked(s)
+        return true
+    }
+
+    /// Explicit user-triggered reconnect when this device was previously unlinked: rotates a fresh local device identity
+    /// and keypair so it can cleanly rejoin the Apple ID sync cluster without reusing a revoked device ID.
+    @discardableResult
+    public func rotateLocalDeviceIdentityForSameAppleIDReconnect() throws -> UUID {
+        lock.lock()
+        defer { lock.unlock() }
+        let prev = try resolvedStateLocked()
+        var fresh = try Self.makeFreshPersistedState(
+            defaultDeviceName: prev.localDeviceName,
+            platform: prev.localPlatform
+        )
+        fresh.revokedPeerDeviceIDs = prev.revokedPeerDeviceIDs.filter { $0 != fresh.localDeviceID }
+        _state = fresh
+        transientReadOnlyDescriptor = nil
+        try persistLocked(fresh)
+        return fresh.localDeviceID
     }
 
     // MARK: Forward-Secret Symmetric Hash Ratchet (`HKDF-SHA256`)

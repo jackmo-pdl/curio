@@ -70,6 +70,7 @@ public final class ZeroKnowledgeiCloudRelay: @unchecked Sendable {
     public static let envelopeRecordType = "CurioSealedEnvelope"
     public static let rotationRecordType = "CurioEpochRotation"
     public static let pairingRecordType = "CurioPairingHandshake"
+    public static let peerAnnouncementRecordType = "CurioPeerAnnouncement"
     private static let subscriptionRegisteredKey = "curio.sync.ckZoneSubscriptionRegistered.v2"
     fileprivate static var customZoneID: CKRecordZone.ID {
         CKRecordZone.ID(zoneName: customZoneName, ownerName: CKCurrentUserDefaultName)
@@ -96,20 +97,90 @@ public final class ZeroKnowledgeiCloudRelay: @unchecked Sendable {
     private let privacyPolicy: CurioPrivacyPolicy
     private let customRelayDirectoryURL: URL?
     private let customCloudKitBackend: CloudKitZoneRelayBackend?
+    private let synchronizableKeychainBackend: SynchronizableKeychainBackendProtocol?
     private let mailboxRelay = BlindMailboxSyncRelay()
     private let activeEnvelopeCacheLock = NSLock()
     private var cachedZoneEnvelopesByName: [String: PaddedSealedEnvelope] = [:]
+    private var cachedPeerAnnouncementsByName: [String: Data] = [:]
+    private var lastPublishedPeerCardDigest: String?
+    private var lastLocalRevokedState: Bool = false
+
+    public var isLocalDeviceRevokedFromSameAppleIDCluster: Bool {
+        activeEnvelopeCacheLock.withLock { lastLocalRevokedState }
+    }
 
     public init(
         syncSettings: CurioSyncSettings = .shared,
         privacyPolicy: CurioPrivacyPolicy = .shared,
         customRelayDirectoryURL: URL? = nil,
-        cloudKitBackend: CloudKitZoneRelayBackend? = nil
+        cloudKitBackend: CloudKitZoneRelayBackend? = nil,
+        synchronizableKeychainBackend: SynchronizableKeychainBackendProtocol? = nil
     ) {
         self.syncSettings = syncSettings
         self.privacyPolicy = privacyPolicy
         self.customRelayDirectoryURL = customRelayDirectoryURL
         self.customCloudKitBackend = cloudKitBackend
+        if let synchronizableKeychainBackend {
+            self.synchronizableKeychainBackend = synchronizableKeychainBackend
+        } else if cloudKitBackend == nil,
+                  customRelayDirectoryURL == nil,
+                  ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+            self.synchronizableKeychainBackend = SystemSynchronizableKeychainBackend()
+        } else {
+            self.synchronizableKeychainBackend = nil
+        }
+    }
+
+    /// Reconciles or publishes the Same-Apple-ID zero-knowledge sync cluster seed in iCloud Keychain (`kSecAttrSynchronizable`)
+    /// whenever Encrypted iCloud Relay + Same-Apple-ID Auto-Sync are enabled and Offline Mode is OFF.
+    @discardableResult
+    public func reconcileSameAppleIDBootstrapIfEnabled(
+        using coordinator: CurioSyncCoordinator
+    ) -> SameAppleIDBootstrapReconcileResult? {
+        guard !privacyPolicy.isOfflineModeEnabled,
+              syncSettings.isSameAppleIDAutoSyncEnabled,
+              let synchronizableKeychainBackend else {
+            activeEnvelopeCacheLock.withLock { lastLocalRevokedState = false }
+            return nil
+        }
+        guard let outcome = try? SameAppleIDKeychainBootstrap.reconcile(
+            keyring: coordinator.keyring,
+            vaultKeyManager: coordinator.vaultKeyManager,
+            backend: synchronizableKeychainBackend
+        ) else {
+            return nil
+        }
+        activeEnvelopeCacheLock.withLock {
+            lastLocalRevokedState = outcome.isLocalDeviceRevoked
+            if outcome.didAdoptNewClusterKey {
+                cachedZoneEnvelopesByName.removeAll()
+                cachedPeerAnnouncementsByName.removeAll()
+                lastPublishedPeerCardDigest = nil
+                syncSettings.cloudKitZoneChangeTokenData = nil
+            }
+        }
+        return outcome
+    }
+
+    /// Immediately propagates an unlinked/revoked peer device and the rotated post-quantum epoch key into Synchronizable Keychain.
+    public func notifyPeerUnlinked(
+        _ revokedDeviceID: UUID,
+        using coordinator: CurioSyncCoordinator
+    ) {
+        guard !privacyPolicy.isOfflineModeEnabled,
+              syncSettings.isSameAppleIDAutoSyncEnabled,
+              let synchronizableKeychainBackend else {
+            return
+        }
+        SameAppleIDKeychainBootstrap.recordPeerRevocation(
+            revokedDeviceID: revokedDeviceID,
+            keyring: coordinator.keyring,
+            vaultKeyManager: coordinator.vaultKeyManager,
+            backend: synchronizableKeychainBackend
+        )
+        activeEnvelopeCacheLock.withLock {
+            lastPublishedPeerCardDigest = nil
+        }
     }
 
     // MARK: - 1. Crash-Safe Runtime Entitlement Inspection (Zero `CKException` Risk)
@@ -335,20 +406,30 @@ public final class ZeroKnowledgeiCloudRelay: @unchecked Sendable {
             throw CurioSecurityError.offlineModeActive
         }
 
-        let persistedRotations = coordinator.keyring.pendingEpochRotations
-        guard !coordinator.keyring.trustedPeers.isEmpty || !pendingRotations.isEmpty || !persistedRotations.isEmpty else {
+        let bootstrapOutcome = reconcileSameAppleIDBootstrapIfEnabled(using: coordinator)
+        if bootstrapOutcome?.isLocalDeviceRevoked == true {
             return (0, 0)
+        }
+        let activeSameAppleIDSeed = bootstrapOutcome?.activeSeed
+
+        let persistedRotations = coordinator.keyring.pendingEpochRotations
+        if activeSameAppleIDSeed == nil {
+            guard !coordinator.keyring.trustedPeers.isEmpty || !pendingRotations.isEmpty || !persistedRotations.isEmpty else {
+                return (0, 0)
+            }
         }
 
         if customCloudKitBackend != nil || (customRelayDirectoryURL == nil && Self.isCloudKitContainerEntitled) {
             return try await synchronizeViaCloudKit(
                 using: coordinator,
-                pendingRotations: pendingRotations
+                pendingRotations: pendingRotations,
+                activeSameAppleIDSeed: activeSameAppleIDSeed
             )
         } else {
             return try synchronizeViaUbiquityOrDirectory(
                 using: coordinator,
-                pendingRotations: pendingRotations
+                pendingRotations: pendingRotations,
+                activeSameAppleIDSeed: activeSameAppleIDSeed
             )
         }
     }
@@ -364,7 +445,8 @@ public final class ZeroKnowledgeiCloudRelay: @unchecked Sendable {
 
     private func synchronizeViaCloudKit(
         using coordinator: CurioSyncCoordinator,
-        pendingRotations: [EpochRotationEnvelope]
+        pendingRotations: [EpochRotationEnvelope],
+        activeSameAppleIDSeed: SameAppleIDCloudSyncSeed?
     ) async throws -> (pushed: Int, pulled: Int) {
         let backend = resolvedCloudKitBackend()
         try await backend.ensureCustomZoneAndSubscription(settings: syncSettings)
@@ -372,6 +454,40 @@ public final class ZeroKnowledgeiCloudRelay: @unchecked Sendable {
         var pushed = 0
         var pulled = 0
         let localID = coordinator.keyring.localDeviceDescriptor.deviceID
+
+        // 0. Publish our signed Same-Apple-ID peer announcement card (and prune any revoked peer cards)
+        if let activeSeed = activeSameAppleIDSeed,
+           let card = try? coordinator.keyring.makeSignedSameAppleIDPeerCard(for: activeSeed),
+           let cardBytes = try? JSONEncoder().encode(card) {
+            let fpB64 = card.peer.publicKeyFingerprint.base64EncodedString()
+            let cardDigest = "\(activeSeed.clusterID.uuidString):\(activeSeed.epochNumber):\(card.peer.deviceName):\(fpB64)"
+            let shouldPublishCard: Bool = activeEnvelopeCacheLock.withLock {
+                lastPublishedPeerCardDigest != cardDigest || syncSettings.cloudKitZoneChangeTokenData == nil
+            }
+            let revokedCardDeletes = activeSeed.revokedDeviceIDs.map { "peer_card_\($0.uuidString.uppercased())" }
+            if shouldPublishCard {
+                let cardRec = CloudKitZoneStoredRecord(
+                    recordName: "peer_card_\(localID.uuidString.uppercased())",
+                    recordType: Self.peerAnnouncementRecordType,
+                    payloadBytes: cardBytes,
+                    epochNumber: activeSeed.epochNumber
+                )
+                try await modifyZoneRecordsWithZoneRecovery(
+                    backend: backend,
+                    saving: [cardRec],
+                    deleting: revokedCardDeletes
+                )
+                activeEnvelopeCacheLock.withLock {
+                    lastPublishedPeerCardDigest = cardDigest
+                }
+            } else if !revokedCardDeletes.isEmpty {
+                try? await modifyZoneRecordsWithZoneRecovery(
+                    backend: backend,
+                    saving: [],
+                    deleting: revokedCardDeletes
+                )
+            }
+        }
 
         // 1. Push any outbound EpochRotationEnvelope records into `CurioZeroKnowledgeZone`
         let effectiveRotations = coordinator.keyring.pendingEpochRotations(
@@ -399,7 +515,35 @@ public final class ZeroKnowledgeiCloudRelay: @unchecked Sendable {
             activeEnvelopeCacheLock.withLock {
                 for delName in deletedNames {
                     cachedZoneEnvelopesByName.removeValue(forKey: delName)
+                    cachedPeerAnnouncementsByName.removeValue(forKey: delName)
                 }
+            }
+        }
+
+        // 2b. Verify & ingest any Same-Apple-ID `CurioPeerAnnouncement` records BEFORE decrypting envelopes
+        var unverifiedPeerCardNames = Set<String>()
+        if let activeSeed = activeSameAppleIDSeed {
+            var candidatePeerPayloads: [String: Data] = activeEnvelopeCacheLock.withLock {
+                cachedPeerAnnouncementsByName
+            }
+            for rec in fetchedRecords where rec.recordType == Self.peerAnnouncementRecordType {
+                candidatePeerPayloads[rec.recordName] = rec.payloadBytes
+            }
+            for (recName, payload) in candidatePeerPayloads {
+                guard let card = try? JSONDecoder().decode(SignedSameAppleIDPeerCard.self, from: payload) else {
+                    continue
+                }
+                if card.peer.deviceID == localID || activeSeed.revokedDeviceIDs.contains(card.peer.deviceID) {
+                    continue
+                }
+                if card.verify(against: activeSeed) {
+                    _ = try? coordinator.keyring.ingestVerifiedSameAppleIDPeer(card, activeSeed: activeSeed)
+                } else {
+                    unverifiedPeerCardNames.insert(recName)
+                }
+            }
+            activeEnvelopeCacheLock.withLock {
+                cachedPeerAnnouncementsByName = candidatePeerPayloads.filter { unverifiedPeerCardNames.contains($0.key) }
             }
         }
 
@@ -498,7 +642,7 @@ public final class ZeroKnowledgeiCloudRelay: @unchecked Sendable {
 
         let deletedSet = Set(recordNamesToDelete)
         activeEnvelopeCacheLock.withLock {
-            if deferredOrFailedNames.isEmpty && !failedRotationApply {
+            if deferredOrFailedNames.isEmpty && !failedRotationApply && unverifiedPeerCardNames.isEmpty {
                 cachedZoneEnvelopesByName.removeAll()
                 syncSettings.cloudKitZoneChangeTokenData = candidateNextToken
             } else {
@@ -522,7 +666,8 @@ public final class ZeroKnowledgeiCloudRelay: @unchecked Sendable {
                 includeFullOriginals: syncSettings.downloadOriginalsAutomatically,
                 transportID: "cloudkit",
                 channel: .mesh,
-                deferCursorCommit: true
+                deferCursorCommit: true,
+                allowSolitaryClusterSeed: activeSameAppleIDSeed != nil
             ) else {
                 break
             }
@@ -708,7 +853,8 @@ public final class ZeroKnowledgeiCloudRelay: @unchecked Sendable {
 
     private func synchronizeViaUbiquityOrDirectory(
         using coordinator: CurioSyncCoordinator,
-        pendingRotations: [EpochRotationEnvelope]
+        pendingRotations: [EpochRotationEnvelope],
+        activeSameAppleIDSeed: SameAppleIDCloudSyncSeed? = nil
     ) throws -> (pushed: Int, pulled: Int) {
         guard let scope = resolveFallbackRelayScope() else {
             throw CurioSyncError.transportError("Select your iCloud Drive folder to enable Encrypted iCloud Relay.")
@@ -728,7 +874,8 @@ public final class ZeroKnowledgeiCloudRelay: @unchecked Sendable {
         let res = try mailboxRelay.synchronize(
             using: coordinator,
             directoryURL: scope.relayDirectoryURL,
-            pendingRotations: pendingRotations
+            pendingRotations: pendingRotations,
+            activeSameAppleIDSeed: activeSameAppleIDSeed
         )
 
         privacyPolicy.recordSyncRelayActivity(
@@ -1080,7 +1227,8 @@ private final class LiveCloudKitZoneRelayBackend: CloudKitZoneRelayBackend {
             switch item.recordType {
             case ZeroKnowledgeiCloudRelay.rotationRecordType:
                 rec["rotationBytes"] = item.payloadBytes as CKRecordValue
-            case ZeroKnowledgeiCloudRelay.pairingRecordType:
+            case ZeroKnowledgeiCloudRelay.pairingRecordType,
+                 ZeroKnowledgeiCloudRelay.peerAnnouncementRecordType:
                 rec["payloadBytes"] = item.payloadBytes as CKRecordValue
             default:
                 if item.payloadBytes.count > 262_144 {

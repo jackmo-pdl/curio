@@ -12,6 +12,51 @@ import UIKit
 
 public extension Color {
     init(hex: String) {
+        if let spec = CurioCollectionIcons.resolvedSystemColor(forHex: hex) {
+            #if os(macOS)
+            let dynamicNSColor = NSColor(name: nil) { appearance in
+                let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                if isDark {
+                    return NSColor(
+                        srgbRed: CGFloat(spec.darkR) / 255.0,
+                        green: CGFloat(spec.darkG) / 255.0,
+                        blue: CGFloat(spec.darkB) / 255.0,
+                        alpha: 1.0
+                    )
+                } else {
+                    return NSColor(
+                        srgbRed: CGFloat(spec.lightR) / 255.0,
+                        green: CGFloat(spec.lightG) / 255.0,
+                        blue: CGFloat(spec.lightB) / 255.0,
+                        alpha: 1.0
+                    )
+                }
+            }
+            self.init(nsColor: dynamicNSColor)
+            return
+            #elseif canImport(UIKit)
+            let dynamicUIColor = UIColor { traits in
+                if traits.userInterfaceStyle == .dark {
+                    return UIColor(
+                        red: CGFloat(spec.darkR) / 255.0,
+                        green: CGFloat(spec.darkG) / 255.0,
+                        blue: CGFloat(spec.darkB) / 255.0,
+                        alpha: 1.0
+                    )
+                } else {
+                    return UIColor(
+                        red: CGFloat(spec.lightR) / 255.0,
+                        green: CGFloat(spec.lightG) / 255.0,
+                        blue: CGFloat(spec.lightB) / 255.0,
+                        alpha: 1.0
+                    )
+                }
+            }
+            self.init(uiColor: dynamicUIColor)
+            return
+            #endif
+        }
+
         let cleaned = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
         var int: UInt64 = 0
         Scanner(string: cleaned).scanHexInt64(&int)
@@ -22,7 +67,7 @@ public extension Color {
         case 3:
             (r, g, b) = (((int >> 8) & 0xF) * 17, ((int >> 4) & 0xF) * 17, (int & 0xF) * 17)
         default:
-            (r, g, b) = (0, 122, 255)
+            (r, g, b) = (0, 136, 255)
         }
         self.init(
             .sRGB,
@@ -31,6 +76,30 @@ public extension Color {
             blue: Double(b) / 255.0,
             opacity: 1.0
         )
+    }
+
+    /// Resolves any Apple HIG System Color (or legacy Curio accent hex) to its exact Light or Dark sRGB value.
+    static func curioSystemIconColor(hex: String, colorScheme: ColorScheme) -> Color {
+        if let spec = CurioCollectionIcons.resolvedSystemColor(forHex: hex) {
+            if colorScheme == .dark {
+                return Color(
+                    .sRGB,
+                    red: Double(spec.darkR) / 255.0,
+                    green: Double(spec.darkG) / 255.0,
+                    blue: Double(spec.darkB) / 255.0,
+                    opacity: 1.0
+                )
+            } else {
+                return Color(
+                    .sRGB,
+                    red: Double(spec.lightR) / 255.0,
+                    green: Double(spec.lightG) / 255.0,
+                    blue: Double(spec.lightB) / 255.0,
+                    opacity: 1.0
+                )
+            }
+        }
+        return Color(hex: hex)
     }
 
     func toHexString() -> String {
@@ -90,19 +159,11 @@ public extension Color {
         }
         guard normalized.count == 6 else { return "Custom color" }
 
+        if let spec = CurioCollectionIcons.resolvedSystemColor(forHex: "#\(normalized)") {
+            return spec.name
+        }
+
         let namedSwatches: [String: String] = [
-            "007AFF": "Blue",
-            "FF3B30": "Red",
-            "FF9500": "Orange",
-            "FFCC00": "Yellow",
-            "34C759": "Green",
-            "5856D6": "Indigo",
-            "AF52DE": "Purple",
-            "FF6B8B": "Coral",
-            "FF2D55": "Pink",
-            "00C7BE": "Teal",
-            "30B0C7": "Cyan",
-            "A2845E": "Brown",
             "8E8E93": "Gray"
         ]
         if let exact = namedSwatches[normalized] {
@@ -362,34 +423,10 @@ public struct CurioCodeBlockCardView: View {
             return .caption.weight(.semibold)
             #endif
         }()
-        let metaFont: Font = {
-            #if os(macOS)
-            return .system(size: 11, weight: .medium)
-            #else
-            return .caption2.weight(.medium)
-            #endif
-        }()
-        let copyFont: Font = {
-            #if os(macOS)
-            return CurioTypography.badge
-            #else
-            return .caption2.weight(.semibold)
-            #endif
-        }()
-        let lineNumberFont: Font = {
-            #if os(macOS)
-            return .system(size: 12, weight: .regular, design: .monospaced)
-            #else
-            return .system(.caption, design: .monospaced)
-            #endif
-        }()
-        let codeFont: Font = {
-            #if os(macOS)
-            return CurioTypography.codeValue
-            #else
-            return .system(.footnote, design: .monospaced)
-            #endif
-        }()
+        let metaFont: Font = CurioTypography.captionMetaMedium
+        let copyFont: Font = CurioTypography.badge
+        let lineNumberFont: Font = CurioTypography.codeSecondary
+        let codeFont: Font = CurioTypography.codeValue
 
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
@@ -887,25 +924,13 @@ public enum CurioColorAccessibility {
     public static func colorName(forHex rawHex: String) -> String {
         let normalized = rawHex.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         let fullHex = normalized.hasPrefix("#") ? normalized : "#\(normalized)"
-        if let swatch = CurioCollectionIcons.swatches.first(where: { $0.hex.uppercased() == fullHex }) {
-            return swatch.name
+        if let spec = CurioCollectionIcons.resolvedSystemColor(forHex: fullHex) {
+            return spec.name
         }
-        switch fullHex {
-        case "#007AFF": return "Blue"
-        case "#FF3B30": return "Red"
-        case "#FF9500": return "Orange"
-        case "#FF6B35": return "Amber"
-        case "#FFCC00": return "Yellow"
-        case "#34C759": return "Green"
-        case "#5856D6": return "Indigo"
-        case "#AF52DE": return "Purple"
-        case "#FF6B8B": return "Coral"
-        case "#FF2D55": return "Pink"
-        case "#00C7BE": return "Teal"
-        case "#32ADE6": return "Cyan"
-        case "#64748B", "#8E8E93": return "Slate"
-        default: return "Color \(fullHex)"
+        if fullHex == "#8E8E93" {
+            return "Gray"
         }
+        return "Color \(fullHex)"
     }
 
     public static func parseRGB(_ rawHex: String) -> (r: Double, g: Double, b: Double) {
@@ -998,6 +1023,38 @@ public extension Color {
     static func curioAccessibleForeground(hex: String, colorScheme: ColorScheme) -> Color {
         let rgb = CurioColorAccessibility.accessibleForegroundRGB(forHex: hex, colorScheme: colorScheme)
         return Color(.sRGB, red: rgb.r, green: rgb.g, blue: rgb.b, opacity: 1.0)
+    }
+}
+
+/// Canonical 3-state visual status for the Home Sync indicator across macOS, iOS, and iPadOS:
+/// - `.active`: Green when sync is active (linked devices with an enabled sync mode, or sync in progress)
+/// - `.inactive`: Light grey when not currently syncing (no linked devices or all sync modes disabled)
+/// - `.error`: Red when a sync error or blocked sync configuration occurs
+public enum CurioHomeSyncVisualState: String, Sendable, Equatable {
+    case active
+    case inactive
+    case error
+
+    public func iconColor(for colorScheme: ColorScheme) -> Color {
+        switch self {
+        case .active:
+            return Color.curioSystemIconColor(hex: "#34C759", colorScheme: colorScheme)
+        case .inactive:
+            return colorScheme == .dark
+                ? Color(.sRGB, red: 152.0 / 255.0, green: 152.0 / 255.0, blue: 157.0 / 255.0, opacity: 1.0)
+                : Color(.sRGB, red: 174.0 / 255.0, green: 174.0 / 255.0, blue: 178.0 / 255.0, opacity: 1.0)
+        case .error:
+            return Color.curioSystemIconColor(hex: "#FF383C", colorScheme: colorScheme)
+        }
+    }
+
+    public var symbolName: String {
+        switch self {
+        case .active, .inactive:
+            return "arrow.triangle.2.circlepath"
+        case .error:
+            return "exclamationmark.arrow.triangle.2.circlepath"
+        }
     }
 }
 
@@ -1337,35 +1394,49 @@ private struct CurioSmoothFadeTruncationModifier: ViewModifier {
             }
         }
         .curioSynchronizeRetinaMaskScale(isActive: isOverflowing, token: token, displayScale: displayScale)
-        .mask(alignment: .leading) {
-            fadeMask(for: slotWidth, overflow: overflow)
-        }
+        .modifier(
+            CurioConditionalFadeMaskModifier(
+                isActive: slotWidth > 0.5 && isOverflowing,
+                fadeLength: fadeLength,
+                slotWidth: slotWidth,
+                overflow: overflow
+            )
+        )
     }
+}
+
+private struct CurioConditionalFadeMaskModifier: ViewModifier {
+    let isActive: Bool
+    let fadeLength: CGFloat
+    let slotWidth: CGFloat
+    let overflow: CGFloat
 
     @ViewBuilder
-    private func fadeMask(for slotW: CGFloat, overflow: CGFloat) -> some View {
-        if slotW > 0.5 && overflow > 0.5 {
+    func body(content: Content) -> some View {
+        if isActive {
             let ramp = min(1.0, overflow / 12.0)
-            let overallAlpha = Double(max(0.0, min(1.0, slotW / 18.0)))
-            let effectiveFade = min(slotW, max(6.0, fadeLength * ramp))
-            let fadeStart = max(0.0, min(1.0, (slotW - effectiveFade) / max(1.0, slotW)))
+            let overallAlpha = Double(max(0.0, min(1.0, slotWidth / 18.0)))
+            let effectiveFade = min(slotWidth, max(6.0, fadeLength * ramp))
+            let fadeStart = max(0.0, min(1.0, (slotWidth - effectiveFade) / max(1.0, slotWidth)))
             let midStopA = fadeStart + (1.0 - fadeStart) * 0.38
             let midStopB = fadeStart + (1.0 - fadeStart) * 0.74
             let endAlpha = overallAlpha * Double(1.0 - ramp)
 
-            LinearGradient(
-                stops: [
-                    .init(color: .black.opacity(overallAlpha), location: 0.0),
-                    .init(color: .black.opacity(overallAlpha), location: fadeStart),
-                    .init(color: .black.opacity(overallAlpha * (1.0 - 0.35 * Double(ramp))), location: midStopA),
-                    .init(color: .black.opacity(overallAlpha * (1.0 - 0.78 * Double(ramp))), location: midStopB),
-                    .init(color: .black.opacity(endAlpha), location: 1.0)
-                ],
-                startPoint: .leading,
-                endPoint: .trailing
-            )
+            content.mask(alignment: .leading) {
+                LinearGradient(
+                    stops: [
+                        .init(color: .black.opacity(overallAlpha), location: 0.0),
+                        .init(color: .black.opacity(overallAlpha), location: fadeStart),
+                        .init(color: .black.opacity(overallAlpha * (1.0 - 0.35 * Double(ramp))), location: midStopA),
+                        .init(color: .black.opacity(overallAlpha * (1.0 - 0.78 * Double(ramp))), location: midStopB),
+                        .init(color: .black.opacity(endAlpha), location: 1.0)
+                    ],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+            }
         } else {
-            Color.black
+            content
         }
     }
 }
@@ -1572,6 +1643,7 @@ public struct CurioCraftDocumentPreviewStage: View {
     public var body: some View {
         let h = max(1, stageSize.height)
         let accent = Color(hex: accentHex)
+        let accessibleAccent = Color.curioAccessibleForeground(hex: accentHex, colorScheme: colorScheme)
 
         if snippets.isEmpty {
             ZStack {
@@ -1585,8 +1657,8 @@ public struct CurioCraftDocumentPreviewStage: View {
                 )
 
                 Image(systemName: fallbackSymbol.isEmpty ? "doc.text" : fallbackSymbol)
-                    .font(.system(size: 24, weight: .medium))
-                    .foregroundStyle(accent.opacity(colorScheme == .dark ? 0.88 : 0.78))
+                    .font(CurioTypography.heroIcon)
+                    .foregroundStyle(accessibleAccent.opacity(colorScheme == .dark ? 0.90 : 0.85))
                     .offset(y: reservesBottomOverlaySpace ? -8 : 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -1609,18 +1681,18 @@ public struct CurioCraftDocumentPreviewStage: View {
                             if let label = item.label, !label.isEmpty {
                                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                                     Text(label)
-                                        .font(.system(size: 10, weight: .semibold))
+                                        .font(CurioTypography.badge)
                                         .foregroundStyle(.secondary)
                                         .lineLimit(1)
                                         .fixedSize()
                                     Text(item.value)
-                                        .font(.system(size: 10.5, weight: .regular))
+                                        .font(CurioTypography.captionMeta)
                                         .foregroundStyle(.primary.opacity(0.86))
                                         .curioSmoothFadeTruncation(fadeLength: 18)
                                 }
                             } else {
                                 Text(item.value)
-                                    .font(.system(size: 10.5, weight: .regular))
+                                    .font(CurioTypography.captionMeta)
                                     .foregroundStyle(.secondary)
                                     .lineLimit(2)
                                     .multilineTextAlignment(.leading)
@@ -1758,7 +1830,7 @@ public struct CurioPillOverlayBottomBar: View {
                             .layoutPriority(1)
 
                         Text(cleanSub)
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(CurioTypography.badge)
                             .foregroundStyle(adjacentInk)
                             .curioSmoothFadeTruncation(fadeLength: 18)
                             .shadow(color: subtitleShadowColor, radius: 2, x: 0, y: 0.75)
@@ -1767,7 +1839,7 @@ public struct CurioPillOverlayBottomBar: View {
                 } else if hasSubtitle {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(cleanSub)
-                            .font(.system(size: 10.5, weight: .semibold))
+                            .font(CurioTypography.badge)
                             .foregroundStyle(adjacentInk)
                             .curioSmoothFadeTruncation(fadeLength: 18)
                             .shadow(color: subtitleShadowColor, radius: 2, x: 0, y: 0.75)
@@ -1824,7 +1896,7 @@ public struct CurioPillOverlayBottomBar: View {
 
     private func titleCapsule(fill: Color, ink: Color, border: Color) -> some View {
         Text(title)
-            .font(.system(size: 11.5, weight: .semibold))
+            .font(CurioTypography.badge)
             .foregroundStyle(ink)
             .lineLimit(1)
             .truncationMode(.tail)
@@ -1924,17 +1996,17 @@ public struct CurioDonutCenterAnnotationView: View {
                         .fixedSize(horizontal: true, vertical: true)
                 }
 
-                // 4. Compact legible value size (`11.5pt bold`)
+                // 4. Compact legible value size (`11pt bold` floor on macOS / `.caption2.bold()` on iOS)
                 VStack(spacing: 1) {
                     Text(caption)
-                        .font(.system(size: 10, weight: .medium))
+                        .font(CurioTypography.captionMetaMedium)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .frame(maxWidth: captionCapW)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(valueText)
-                        .font(.system(size: 11.5, weight: .bold))
+                        .font(CurioTypography.badge.weight(.bold))
                         .monospacedDigit()
                         .foregroundStyle(valueColor)
                         .lineLimit(1)
@@ -1943,7 +2015,7 @@ public struct CurioDonutCenterAnnotationView: View {
 
                 // 5. Value-only at compact legible size when vertical space is tight (e.g. large Dynamic Type)
                 Text(valueText)
-                    .font(.system(size: 11.5, weight: .bold))
+                    .font(CurioTypography.badge.weight(.bold))
                     .monospacedDigit()
                     .foregroundStyle(valueColor)
                     .lineLimit(1)
@@ -1963,110 +2035,7 @@ public struct CurioDonutCenterAnnotationView: View {
     }
 }
 
-// MARK: - Shared Onboarding Tutorial Gradient Element Outline (Buttons, Pills & Section Containers)
-
-public enum CurioTutorialHighlightShape: Equatable, Sendable {
-    case circle
-    case capsule
-    case roundedRect(CGFloat)
-}
-
-public enum CurioTutorialGradientPalette {
-    public static let ringColors: [Color] = [Color.accentColor]
-
-    public static func rotatingGradient(angleDegrees: Double) -> AngularGradient {
-        AngularGradient(
-            colors: [Color.accentColor, Color.accentColor],
-            center: .center,
-            angle: .degrees(0)
-        )
-    }
-
-    public static var outlineGradient: LinearGradient {
-        LinearGradient(
-            colors: [Color.accentColor.opacity(0.35), Color.accentColor.opacity(0.35)],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
-    }
-
-    public static var accentDotGradient: LinearGradient {
-        LinearGradient(
-            colors: [Color.accentColor, Color.accentColor],
-            startPoint: .leading,
-            endPoint: .trailing
-        )
-    }
-}
-
-/// Clean, crisp single-color Apple accent outline around an emphasized control—zero rainbow gradient, zero blurry glow, zero spinning motion.
-public struct CurioTutorialPulsingGlowOverlayView: View {
-    public let shape: CurioTutorialHighlightShape
-    public let lineWidth: CGFloat
-    public let insetPadding: CGFloat
-
-    public init(
-        shape: CurioTutorialHighlightShape,
-        lineWidth: CGFloat = 1.75,
-        insetPadding: CGFloat = 2
-    ) {
-        self.shape = shape
-        self.lineWidth = min(lineWidth, 2.0)
-        self.insetPadding = insetPadding
-    }
-
-    public var body: some View {
-        strokedContour(width: lineWidth, extraRadius: max(0, insetPadding))
-            .padding(-insetPadding)
-            .allowsHitTesting(false)
-    }
-
-    @ViewBuilder
-    private func strokedContour(width: CGFloat, extraRadius: CGFloat) -> some View {
-        switch shape {
-        case .circle:
-            Circle()
-                .strokeBorder(Color.accentColor, lineWidth: width)
-        case .capsule:
-            Capsule(style: .continuous)
-                .strokeBorder(Color.accentColor, lineWidth: width)
-        case .roundedRect(let radius):
-            RoundedRectangle(cornerRadius: max(4, radius + extraRadius * 0.5), style: .continuous)
-                .strokeBorder(Color.accentColor, lineWidth: width)
-        }
-    }
-}
-
-private struct CurioTutorialGradientOutlineModifier: ViewModifier {
-    let isHighlighted: Bool
-    let shape: CurioTutorialHighlightShape
-    let lineWidth: CGFloat
-    let insetPadding: CGFloat
-
-    func body(content: Content) -> some View {
-        // Native TipKit handles all in-app feature highlighting—no custom row or button outlines.
-        content
-    }
-}
-
 public extension View {
-    /// Draws a unified pulsing luminous gradient outline & soft gradient light around a button, pill, card, or input box without altering its layout size.
-    func curioTutorialGradientOutline(
-        _ isHighlighted: Bool,
-        shape: CurioTutorialHighlightShape,
-        lineWidth: CGFloat = 2.15,
-        insetPadding: CGFloat = 2
-    ) -> some View {
-        modifier(
-            CurioTutorialGradientOutlineModifier(
-                isHighlighted: isHighlighted,
-                shape: shape,
-                lineWidth: lineWidth,
-                insetPadding: insetPadding
-            )
-        )
-    }
-
     /// Flexible modal sheet frame with sensible `min / ideal / max` bounds so macOS sheets adapt gracefully to narrower screens, zoomed displays, and taller content without clipping.
     func curioFlexibleSheetFrame(
         idealWidth: CGFloat,
@@ -2200,6 +2169,191 @@ public enum CurioTypography {
         .system(size: 11, weight: .regular, design: .monospaced)
         #else
         .caption.monospaced()
+        #endif
+    }
+
+    /// Section / Header Emblem & Major Group Title (`16pt semibold` on macOS, `.headline` on iOS).
+    public static var sectionTitle: Font {
+        #if os(macOS)
+        .system(size: 16, weight: .semibold)
+        #else
+        .headline
+        #endif
+    }
+
+    /// Rounded Metric & Summary Tile Figure (`16pt semibold rounded` on macOS, `.headline` rounded semibold on iOS).
+    public static var sectionTitleRounded: Font {
+        #if os(macOS)
+        .system(size: 16, weight: .semibold, design: .rounded)
+        #else
+        .system(.headline, design: .rounded).weight(.semibold)
+        #endif
+    }
+
+    /// Prominent Overview & Dashboard Section Heading (`18pt semibold` on macOS, `.title3.semibold()` on iOS).
+    public static var titleHeading: Font {
+        #if os(macOS)
+        .system(size: 18, weight: .semibold)
+        #else
+        .title3.weight(.semibold)
+        #endif
+    }
+
+    /// Primary Card, Popover & Prominent Pill Title (`14pt semibold` on macOS, `.body.semibold()` on iOS).
+    public static var cardTitle: Font {
+        #if os(macOS)
+        .system(size: 14, weight: .semibold)
+        #else
+        .body.weight(.semibold)
+        #endif
+    }
+
+    /// Emphasized Row, Popover Subhead & Swipe Glyph (`13pt semibold` on macOS, `.body.semibold()` on iOS).
+    public static var rowTitleSemibold: Font {
+        #if os(macOS)
+        .system(size: 13, weight: .semibold)
+        #else
+        .body.weight(.semibold)
+        #endif
+    }
+
+    /// Unified Top-Toolbar & Modal-Header SF Symbol (`13pt medium` on macOS, `.subheadline.medium()` on iOS).
+    public static var toolbarIcon: Font {
+        #if os(macOS)
+        .system(size: 13, weight: .medium)
+        #else
+        .subheadline.weight(.medium)
+        #endif
+    }
+
+    /// Compact Caption Metadata (`11pt regular` minimum floor on macOS, `.caption2` on iOS).
+    public static var captionMeta: Font {
+        #if os(macOS)
+        .system(size: 11, weight: .regular)
+        #else
+        .caption2
+        #endif
+    }
+
+    /// Emphasized Compact Caption Metadata (`11pt medium` minimum floor on macOS, `.caption2.medium()` on iOS).
+    public static var captionMetaMedium: Font {
+        #if os(macOS)
+        .system(size: 11, weight: .medium)
+        #else
+        .caption2.weight(.medium)
+        #endif
+    }
+
+    /// Rounded Step & Counter Badge (`11pt bold rounded` on macOS, `.caption2` rounded bold on iOS).
+    public static var badgeRounded: Font {
+        #if os(macOS)
+        .system(size: 11, weight: .bold, design: .rounded)
+        #else
+        .system(.caption2, design: .rounded).weight(.bold)
+        #endif
+    }
+
+    /// Monospaced Inspector Secret, Short ID & Field Value (`14pt semibold monospaced` on macOS, `.body.monospaced().semibold()` on iOS).
+    public static var codeFieldValue: Font {
+        #if os(macOS)
+        .system(size: 14, weight: .semibold, design: .monospaced)
+        #else
+        .body.monospaced().weight(.semibold)
+        #endif
+    }
+
+    /// Secondary Monospaced Line Number & Table Code Cell (`12pt monospaced` on macOS, `.caption.monospaced()` on iOS).
+    public static var codeSecondary: Font {
+        #if os(macOS)
+        .system(size: 12, weight: .regular, design: .monospaced)
+        #else
+        .caption.monospaced()
+        #endif
+    }
+
+    /// Inline Popover / Utility Action SF Symbol (`18pt semibold` on macOS, `.headline.semibold()` on iOS).
+    public static var inlineActionIcon: Font {
+        #if os(macOS)
+        .system(size: 18, weight: .semibold)
+        #else
+        .headline.weight(.semibold)
+        #endif
+    }
+
+    /// Feature Card / Thumbnail / Empty-Notice SF Symbol (`20pt medium` on macOS, `.title3.medium()` on iOS).
+    public static var featureIcon: Font {
+        #if os(macOS)
+        .system(size: 20, weight: .medium)
+        #else
+        .title3.weight(.medium)
+        #endif
+    }
+
+    /// Hero Placeholder / Fallback Card / Map Pin SF Symbol (`24pt medium` on macOS, `.title2.medium()` on iOS).
+    public static var heroIcon: Font {
+        #if os(macOS)
+        .system(size: 24, weight: .medium)
+        #else
+        .title2.weight(.medium)
+        #endif
+    }
+
+    /// Calm Empty-State & Placeholder SF Symbol (`28pt regular` on macOS, `.title` on iOS).
+    public static var emptyStateIcon: Font {
+        #if os(macOS)
+        .system(size: 28, weight: .regular)
+        #else
+        .title
+        #endif
+    }
+
+    /// Focused / Selected Map Annotation Pin SF Symbol (`28pt bold` on macOS, `.title.bold()` on iOS).
+    public static var focusedMapPinIcon: Font {
+        #if os(macOS)
+        .system(size: 28, weight: .bold)
+        #else
+        .title.weight(.bold)
+        #endif
+    }
+
+    /// Onboarding Spotlight Emblem SF Symbol (`30pt semibold` on macOS, `.largeTitle.semibold()` on iOS).
+    public static var spotlightHeroIcon: Font {
+        #if os(macOS)
+        .system(size: 30, weight: .semibold)
+        #else
+        .largeTitle.weight(.semibold)
+        #endif
+    }
+
+    /// Quantized text helper for user-configurable field presentation font sizes (`>= 11pt` integer scale on macOS, Dynamic Type on iOS).
+    public static func text(size: CGFloat, weight: Font.Weight = .regular) -> Font {
+        icon(size: size, weight: weight)
+    }
+
+    /// Quantized SF Symbol helper for parameterized control APIs (`>= 11pt` integer scale on macOS, Dynamic Type on iOS).
+    public static func icon(size: CGFloat, weight: Font.Weight = .medium) -> Font {
+        let clamped = max(11, size.rounded())
+        #if os(macOS)
+        return .system(size: clamped, weight: weight)
+        #else
+        switch clamped {
+        case ..<12:
+            return .caption2.weight(weight)
+        case ..<13:
+            return .footnote.weight(weight)
+        case ..<14:
+            return .subheadline.weight(weight)
+        case ..<17:
+            return .body.weight(weight)
+        case ..<21:
+            return .title3.weight(weight)
+        case ..<25:
+            return .title2.weight(weight)
+        case ..<29:
+            return .title.weight(weight)
+        default:
+            return .largeTitle.weight(weight)
+        }
         #endif
     }
 }

@@ -17,7 +17,7 @@ public struct CurioQuickAddControl: ControlWidget {
             intent: CurioControlQuickAddConfiguration.self
         ) { configuration in
             let titleText = configuration.collection?.title ?? "Quick Add"
-            let symbol = configuration.collection?.iconName ?? "plus.square.on.square"
+            let symbol = configuration.collection.map { CurioWidgetColor.outlineIcon($0.iconName) } ?? "plus.square.on.square"
             ControlWidgetButton(
                 action: CurioControlQuickAddIntent(
                     collectionIDString: configuration.collection?.id.uuidString
@@ -31,8 +31,7 @@ public struct CurioQuickAddControl: ControlWidget {
     }
 }
 
-#if os(iOS)
-@available(iOS 18.0, *)
+@available(iOS 18.0, macOS 26.0, *)
 public struct CurioScanBarcodeControl: ControlWidget {
     public static let kind: String = "com.curiodb.control.scanBarcode"
 
@@ -45,10 +44,43 @@ public struct CurioScanBarcodeControl: ControlWidget {
             }
         }
         .displayName("Scan Barcode")
-        .description("Open Curio's barcode scanner from Control Center, Lock Screen, or the Action Button.")
+        .description("Open Curio's Barcode Studio to scan or look up books, vinyl, games, or media items.")
     }
 }
-#endif
+
+@available(iOS 18.0, macOS 26.0, *)
+public struct CurioSearchCollectionsControl: ControlWidget {
+    public static let kind: String = "com.curiodb.control.searchCollections"
+
+    public init() {}
+
+    public var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: Self.kind) {
+            ControlWidgetButton(action: CurioControlSearchIntent()) {
+                Label("Search Curio", systemImage: "magnifyingglass")
+            }
+        }
+        .displayName("Search Collections")
+        .description("Jump straight to global search across your unlocked Curio collections.")
+    }
+}
+
+@available(iOS 18.0, macOS 26.0, *)
+public struct CurioOpenHomeControl: ControlWidget {
+    public static let kind: String = "com.curiodb.control.openHome"
+
+    public init() {}
+
+    public var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: Self.kind) {
+            ControlWidgetButton(action: CurioControlOpenHomeIntent()) {
+                Label("Workspace Home", systemImage: "house")
+            }
+        }
+        .displayName("Open Workspace Home")
+        .description("Open Curio directly to your Workspace Home Bento overview.")
+    }
+}
 
 @available(iOS 18.0, macOS 26.0, *)
 public struct CurioOpenPinnedControl: ControlWidget {
@@ -59,7 +91,7 @@ public struct CurioOpenPinnedControl: ControlWidget {
     public var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: Self.kind) {
             ControlWidgetButton(action: CurioControlOpenPinnedIntent()) {
-                Label("Pinned Items", systemImage: "pin.fill")
+                Label("Pinned Items", systemImage: "pin")
             }
         }
         .displayName("Open Pinned")
@@ -76,7 +108,7 @@ public struct CurioLockVaultsControl: ControlWidget {
     public var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: Self.kind) {
             ControlWidgetButton(action: CurioLockVaultsIntent()) {
-                Label("Lock Collections", systemImage: "lock.shield.fill")
+                Label("Lock Collections", systemImage: "lock.shield")
             }
         }
         .displayName("Lock Protected Collections")

@@ -596,7 +596,7 @@ public struct CurioTrackpadSwipeRow<Content: View>: View {
                             Capsule(style: .continuous)
                                 .fill(Color(hex: "#FF9500"))
                             Image(systemName: isPinned ? "pin.slash.fill" : "pin.fill")
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(CurioTypography.cardTitle)
                                 .foregroundStyle(.white)
                                 .curioPinSymbolEffects(isPinned: isPinned)
                                 .scaleEffect(0.75 + 0.25 * progress)
@@ -639,7 +639,7 @@ public struct CurioTrackpadSwipeRow<Content: View>: View {
                                 Circle()
                                     .fill(Color(hex: "#007AFF"))
                                 Image(systemName: "square.and.arrow.up")
-                                    .font(.system(size: 13.5, weight: .semibold))
+                                    .font(CurioTypography.rowTitleSemibold)
                                     .foregroundStyle(.white)
                                     .offset(y: -0.5)
                             }
@@ -666,7 +666,7 @@ public struct CurioTrackpadSwipeRow<Content: View>: View {
                             Capsule(style: .continuous)
                                 .fill(Color(hex: "#FF3B30"))
                             Image(systemName: "trash.fill")
-                                .font(.system(size: 13.5, weight: .semibold))
+                                .font(CurioTypography.rowTitleSemibold)
                                 .foregroundStyle(.white)
                         }
                         .frame(width: redWidth, height: 36)

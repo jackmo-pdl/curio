@@ -16,9 +16,24 @@ extension WorkspaceStore {
                 self?.presentMainWindowAndNewDocument(in: targetColID)
             }
         }
+        router.onOpenBarcodeScanner = { [weak self] targetColID in
+            self?.performAfterAppUnlockIfNeeded {
+                self?.vaultSessionPresentBarcodeScanner(collectionID: targetColID)
+            }
+        }
         router.onOpenPinned = { [weak self] in
             self?.performAfterAppUnlockIfNeeded {
                 self?.vaultSessionOpenPinned()
+            }
+        }
+        router.onOpenWorkspaceHome = { [weak self] in
+            self?.performAfterAppUnlockIfNeeded {
+                self?.vaultSessionOpenWorkspaceHome()
+            }
+        }
+        router.onOpenSearch = { [weak self] in
+            self?.performAfterAppUnlockIfNeeded {
+                self?.vaultSessionFocusGlobalSearch(collectionID: nil)
             }
         }
         router.onLockProtectedVaults = { [weak self] in
@@ -32,25 +47,52 @@ extension WorkspaceStore {
         }
 
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
-            refreshWidgetSnapshotNow()
+            scheduleWidgetSnapshotRefresh(delayNanoseconds: 50_000_000)
         }
     }
 
-    public func scheduleWidgetSnapshotRefresh(delayNanoseconds: UInt64 = 180_000_000) {
+    public func scheduleWidgetSnapshotRefresh(delayNanoseconds: UInt64 = 300_000_000) {
         guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
         widgetSnapshotDebounceTask?.cancel()
         widgetSnapshotDebounceTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: delayNanoseconds)
+            if delayNanoseconds > 0 {
+                try? await Task.sleep(nanoseconds: delayNanoseconds)
+            }
+            guard let self, !Task.isCancelled else { return }
+            self.coreStore.syncShareTargetCatalogToSpool()
+            let input = self.coreStore.makeWidgetSnapshotBuildInput(
+                useBlindAliases: CurioPrivacyPolicy.shared.useBlindShortcutAliases
+            )
+            let rootURL = self.storageRootURL
+            let worker = Task.detached(priority: .utility) {
+                let snapshot = input.build()
+                guard !Task.isCancelled else { return }
+                try? snapshot.save(fallbackDirectoryURL: rootURL)
+                guard !Task.isCancelled else { return }
+                snapshot.syncWidgetThumbnails(from: input.mediaVault, fallbackDirectoryURL: rootURL)
+            }
+            await withTaskCancellationHandler {
+                await worker.value
+            } onCancel: {
+                worker.cancel()
+            }
             guard !Task.isCancelled else { return }
-            self?.refreshWidgetSnapshotNow()
+            self.reconcileLocalDateNotifications(requestPermissionIfNeeded: false)
+            WidgetCenter.shared.reloadAllTimelines()
+            if #available(macOS 26.0, *) {
+                ControlCenter.shared.reloadAllControls()
+            }
         }
     }
 
     public func refreshWidgetSnapshotNow() {
+        widgetSnapshotDebounceTask?.cancel()
+        widgetSnapshotDebounceTask = nil
         coreStore.syncShareTargetCatalogToSpool()
         let snapshot = coreStore.buildWidgetSnapshot(useBlindAliases: CurioPrivacyPolicy.shared.useBlindShortcutAliases)
         try? snapshot.save(fallbackDirectoryURL: storageRootURL)
         snapshot.syncWidgetThumbnails(from: coreStore.mediaVault, fallbackDirectoryURL: storageRootURL)
+        reconcileLocalDateNotifications(requestPermissionIfNeeded: false)
         WidgetCenter.shared.reloadAllTimelines()
         if #available(macOS 26.0, *) {
             ControlCenter.shared.reloadAllControls()
@@ -165,6 +207,22 @@ extension WorkspaceStore {
         presentMainWindowAndNewDocument(in: collectionID)
     }
 
+    public func vaultSessionPresentBarcodeScanner(collectionID: UUID?) {
+        activateMainWindow()
+        guard !isAppLocked else { return }
+        if let collectionID,
+           let col = collections.first(where: { $0.id == collectionID }),
+           isCollectionUnlocked(col) {
+            selectCollection(col.id)
+        }
+        openBarcodeStudio(tab: .scan)
+    }
+
+    public func vaultSessionOpenWorkspaceHome() {
+        activateMainWindow()
+        openWorkspaceHome()
+    }
+
     public func vaultSessionFocusGlobalSearch(collectionID: UUID?) {
         activateMainWindow()
         if let collectionID {
@@ -259,7 +317,9 @@ extension WorkspaceStore {
     // MARK: - Full-App Biometric Lock Sheet & Policy Helpers
 
     internal func dismissTransientSheetsForAppLock() {
+        localMCPBiometricCollectionIDs.removeAll()
         showAppSettingsSheet = false
+        showLinkedDevicesSheet = false
         barcodeStudioRequest = nil
         documentEditorSession = nil
         inlineDocumentEditSession = nil

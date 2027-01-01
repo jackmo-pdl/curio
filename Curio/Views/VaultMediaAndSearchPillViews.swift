@@ -246,7 +246,7 @@ public struct CurioGlobalSearchPill: View {
                             .fill(Color.primary.opacity(isCompactSearchHovered ? (colorScheme == .dark ? 0.105 : 0.062) : 0))
                             .padding(2.5)
                         Image(systemName: "magnifyingglass")
-                            .font(.system(size: CurioTopBarMetrics.iconFontSize, weight: CurioTopBarMetrics.iconFontWeight))
+                            .font(CurioTypography.toolbarIcon)
                             .imageScale(CurioTopBarMetrics.iconImageScale)
                             .foregroundStyle(Color.primary)
                             .scaleEffect(!reduceMotion && isCompactSearchHovered ? 1.04 : 1.0)
@@ -288,14 +288,15 @@ public struct CurioGlobalSearchPill: View {
                             ? Color.accentColor.opacity(colorScheme == .dark ? 0.20 : 0.12)
                             : (isScopeHovered ? Color.primary.opacity(colorScheme == .dark ? 0.095 : 0.055) : Color.clear)
                     )
-                    .frame(width: 26, height: 24)
+                    .frame(width: 28, height: 24)
                     .allowsHitTesting(false)
 
-                HStack(spacing: 2.5) {
+                HStack(spacing: 2) {
                     Image(systemName: "magnifyingglass")
-                        .font(.system(size: 13.5, weight: .medium))
+                        .font(CurioTypography.toolbarIcon)
                     Image(systemName: "chevron.down")
-                        .font(.system(size: 8, weight: .bold))
+                        .font(CurioTypography.badge)
+                        .imageScale(.small)
                 }
                 .foregroundStyle(
                     store.activeQuickSearchToken != nil || isScopeMenuOpen
@@ -370,7 +371,7 @@ public struct CurioGlobalSearchPill: View {
                     }
                 } label: {
                     Image(systemName: activeToken.symbolName)
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(CurioTypography.badge)
                         .foregroundStyle(.white)
                         .frame(width: 20, height: 20)
                         .background(Color.accentColor, in: Circle())
@@ -418,7 +419,7 @@ public struct CurioGlobalSearchPill: View {
                     setFocused(false)
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 13.5))
+                        .font(CurioTypography.fieldValue)
                         .foregroundStyle(isClearHovered ? .primary : .secondary)
                 }
                 .buttonStyle(CurioToolbarPressButtonStyle(reduceMotion: reduceMotion))
@@ -457,26 +458,56 @@ public enum CurioImageMemoryCache {
     public static let shared: NSCache<NSString, NSImage> = {
         let cache = NSCache<NSString, NSImage>()
         cache.countLimit = 256
+        cache.totalCostLimit = 96 * 1024 * 1024 // 96 MB decoded bitmap cap
         return cache
     }()
 
     public static let cgImages: NSCache<NSString, CGImageEntry> = {
         let cache = NSCache<NSString, CGImageEntry>()
         cache.countLimit = 256
+        cache.totalCostLimit = 48 * 1024 * 1024 // 48 MB decoded CGImage cap
         return cache
     }()
+
+    public static func byteCost(for cgImage: CGImage) -> Int {
+        max(1024, cgImage.bytesPerRow * cgImage.height)
+    }
+
+    public static func byteCost(for nsImage: NSImage) -> Int {
+        if let cg = nsImage.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+            return byteCost(for: cg)
+        }
+        let w = max(1, Int(nsImage.size.width.rounded()))
+        let h = max(1, Int(nsImage.size.height.rounded()))
+        return max(1024, w * h * 4)
+    }
+
+    public static func store(nsImage: NSImage, forKey key: NSString) {
+        shared.setObject(nsImage, forKey: key, cost: byteCost(for: nsImage))
+    }
+
+    public static func store(cgImage: CGImage, forKey key: NSString) {
+        cgImages.setObject(CGImageEntry(cgImage), forKey: key, cost: byteCost(for: cgImage))
+    }
+
+    public static func store(nsImage: NSImage, cgImage: CGImage, forKey key: NSString) {
+        let cost = byteCost(for: cgImage)
+        shared.setObject(nsImage, forKey: key, cost: cost)
+        cgImages.setObject(CGImageEntry(cgImage), forKey: key, cost: cost)
+    }
 
     public static func evictAll() {
         shared.removeAllObjects()
         cgImages.removeAllObjects()
+        BarcodeEngine.clearRenderCache()
     }
 }
 
 public struct VaultThumbnailImage: View {
     private struct SendableDecodedMedia: @unchecked Sendable {
         let cgImage: CGImage
-        let standardContrast: GalleryOverlayContrastSpec
-        let increasedContrast: GalleryOverlayContrastSpec
+        let standardContrast: GalleryOverlayContrastSpec?
+        let increasedContrast: GalleryOverlayContrastSpec?
     }
 
     public let mediaRef: MediaReference
@@ -530,7 +561,7 @@ public struct VaultThumbnailImage: View {
             let wantOrig = preferOriginal
             let maxPixel = wantOrig ? 2_048 : 512
 
-            let decoded: SendableDecodedMedia? = await Task.detached(priority: .userInitiated) {
+            let decoded: SendableDecodedMedia? = await Task.detached(priority: .userInitiated) { () -> SendableDecodedMedia? in
                 guard let data = Self.loadRawDataOffMain(
                     mediaRef: ref,
                     vault: activeVault,
@@ -563,21 +594,21 @@ public struct VaultThumbnailImage: View {
                 size: NSSize(width: decoded.cgImage.width, height: decoded.cgImage.height)
             )
             let nsKey = cacheKeyString as NSString
-            CurioImageMemoryCache.shared.setObject(nsImg, forKey: nsKey)
-            CurioImageMemoryCache.cgImages.setObject(
-                CurioImageMemoryCache.CGImageEntry(decoded.cgImage),
-                forKey: nsKey
-            )
-            CurioGalleryContrastCache.storePrecomputed(
-                mediaKey: ref.sha256,
-                increasedContrast: false,
-                spec: decoded.standardContrast
-            )
-            CurioGalleryContrastCache.storePrecomputed(
-                mediaKey: ref.sha256,
-                increasedContrast: true,
-                spec: decoded.increasedContrast
-            )
+            CurioImageMemoryCache.store(nsImage: nsImg, cgImage: decoded.cgImage, forKey: nsKey)
+            if let stdSpec = decoded.standardContrast {
+                CurioGalleryContrastCache.storePrecomputed(
+                    mediaKey: ref.sha256,
+                    increasedContrast: false,
+                    spec: stdSpec
+                )
+            }
+            if let hiSpec = decoded.increasedContrast {
+                CurioGalleryContrastCache.storePrecomputed(
+                    mediaKey: ref.sha256,
+                    increasedContrast: true,
+                    spec: hiSpec
+                )
+            }
             asyncLoadedImage = nsImg
         }
     }
@@ -626,6 +657,80 @@ public struct VaultThumbnailImage: View {
         return CGSize(width: fittedW, height: fittedH)
     }
 
+    @MainActor
+    public static func decodeAndCacheOffMain(
+        mediaRef: MediaReference,
+        vault: MediaVault,
+        preferOriginal: Bool,
+        computeOverlayContrast: Bool = false
+    ) async -> (nsImage: NSImage, cgImage: CGImage)? {
+        let cacheKeyString = "\(mediaRef.sha256)-\(preferOriginal ? "orig" : "thumb")"
+        let nsKey = cacheKeyString as NSString
+        if let cachedNS = CurioImageMemoryCache.shared.object(forKey: nsKey),
+           let cachedCG = CurioImageMemoryCache.cgImages.object(forKey: nsKey)?.image {
+            return (cachedNS, cachedCG)
+        }
+
+        let decKey = CurioAppEnvironment.shared.activeStore.vaultKeyManager.unlockedSymmetricKey
+        let maxPixel = preferOriginal ? 2_048 : 512
+
+        let decoded: SendableDecodedMedia? = await Task.detached(priority: .userInitiated) { () -> SendableDecodedMedia? in
+            guard let data = Self.loadRawDataOffMain(
+                mediaRef: mediaRef,
+                vault: vault,
+                preferOriginal: preferOriginal,
+                decryptionKey: decKey
+            ),
+            let cg = Self.decodeDownsampledCGImage(from: data, maxPixelSize: maxPixel) else {
+                return nil
+            }
+            if computeOverlayContrast {
+                let stdSpec = GalleryCardContrastAnalyzer.analyze(
+                    cgImage: cg,
+                    bottomFraction: 0.44,
+                    increasedContrast: false
+                )
+                let hiSpec = GalleryCardContrastAnalyzer.analyze(
+                    cgImage: cg,
+                    bottomFraction: 0.44,
+                    increasedContrast: true
+                )
+                return SendableDecodedMedia(
+                    cgImage: cg,
+                    standardContrast: stdSpec,
+                    increasedContrast: hiSpec
+                )
+            }
+            return SendableDecodedMedia(
+                cgImage: cg,
+                standardContrast: nil,
+                increasedContrast: nil
+            )
+        }.value
+
+        guard !Task.isCancelled, let decoded else { return nil }
+        let nsImg = NSImage(
+            cgImage: decoded.cgImage,
+            size: NSSize(width: decoded.cgImage.width, height: decoded.cgImage.height)
+        )
+        CurioImageMemoryCache.store(nsImage: nsImg, cgImage: decoded.cgImage, forKey: nsKey)
+        if let stdSpec = decoded.standardContrast {
+            CurioGalleryContrastCache.storePrecomputed(
+                mediaKey: mediaRef.sha256,
+                increasedContrast: false,
+                spec: stdSpec
+            )
+        }
+        if let hiSpec = decoded.increasedContrast {
+            CurioGalleryContrastCache.storePrecomputed(
+                mediaKey: mediaRef.sha256,
+                increasedContrast: true,
+                spec: hiSpec
+            )
+        }
+        return (nsImg, decoded.cgImage)
+    }
+
     public static func cachedOrLoadedNSImage(
         mediaRef: MediaReference,
         vault: MediaVault,
@@ -641,17 +746,17 @@ public struct VaultThumbnailImage: View {
         if preferOriginal,
            let origData = try? vault.loadImageData(for: mediaRef, preferOriginal: true, decryptionKey: decKey),
            let img = CurioDocumentShareHelper.normalizedPixelSizeImage(from: origData) {
-            CurioImageMemoryCache.shared.setObject(img, forKey: key)
+            CurioImageMemoryCache.store(nsImage: img, forKey: key)
             return img
         }
         if let thumbData = try? vault.loadImageData(for: mediaRef, preferOriginal: false, decryptionKey: decKey),
            let img = CurioDocumentShareHelper.normalizedPixelSizeImage(from: thumbData) {
-            CurioImageMemoryCache.shared.setObject(img, forKey: key)
+            CurioImageMemoryCache.store(nsImage: img, forKey: key)
             return img
         }
         if let origData = try? vault.loadImageData(for: mediaRef, preferOriginal: true, decryptionKey: decKey),
            let img = CurioDocumentShareHelper.normalizedPixelSizeImage(from: origData) {
-            CurioImageMemoryCache.shared.setObject(img, forKey: key)
+            CurioImageMemoryCache.store(nsImage: img, forKey: key)
             return img
         }
         return nil
@@ -674,7 +779,7 @@ public struct VaultThumbnailImage: View {
         let cg = nsImage.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
             return nil
         }
-        CurioImageMemoryCache.cgImages.setObject(CurioImageMemoryCache.CGImageEntry(cg), forKey: key)
+        CurioImageMemoryCache.store(cgImage: cg, forKey: key)
         return cg
     }
 }
@@ -691,7 +796,11 @@ public struct VaultFittedImagePreview: View {
     public var showsSubtleBorder: Bool = true
     public var uniformContainer: Bool = false
     public var contentPadding: CGFloat = 0
+    public var placeholderSymbol: String = "photo"
+    public var placeholderAccent: Color? = nil
     @Environment(\.colorScheme) private var colorScheme
+    @State private var asyncLoadedImage: NSImage?
+    @State private var asyncLoadedKey: String = ""
 
     public init(
         mediaRef: MediaReference,
@@ -702,7 +811,9 @@ public struct VaultFittedImagePreview: View {
         cornerRadius: CGFloat = 8,
         showsSubtleBorder: Bool = true,
         uniformContainer: Bool = false,
-        contentPadding: CGFloat = 0
+        contentPadding: CGFloat = 0,
+        placeholderSymbol: String = "photo",
+        placeholderAccent: Color? = nil
     ) {
         self.mediaRef = mediaRef
         self.vault = vault
@@ -713,131 +824,98 @@ public struct VaultFittedImagePreview: View {
         self.showsSubtleBorder = showsSubtleBorder
         self.uniformContainer = uniformContainer
         self.contentPadding = contentPadding
+        self.placeholderSymbol = placeholderSymbol
+        self.placeholderAccent = placeholderAccent
+    }
+
+    private var cacheKeyString: String {
+        "\(mediaRef.sha256)-\(preferOriginal ? "orig" : "thumb")"
     }
 
     public var body: some View {
-        if let nsImage = VaultThumbnailImage.cachedOrLoadedNSImage(
-            mediaRef: mediaRef,
-            vault: vault,
-            preferOriginal: preferOriginal
-        ) {
-            if uniformContainer {
-                let innerMaxW = max(16, maxWidth - contentPadding * 2)
-                let innerMaxH = max(16, maxHeight - contentPadding * 2)
-                let size = VaultThumbnailImage.fittedDimensions(
-                    for: nsImage.size,
-                    maxWidth: innerMaxW,
-                    maxHeight: innerMaxH,
-                    minSide: min(16, min(innerMaxW, innerMaxH))
-                )
-                let innerRadius = max(4, cornerRadius - max(2, contentPadding * 0.5))
-                ZStack {
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .fill(Color.primary.opacity(colorScheme == .dark ? 0.065 : 0.04))
+        let key = cacheKeyString
+        let resolvedImage = CurioImageMemoryCache.shared.object(forKey: key as NSString)
+            ?? (asyncLoadedKey == key ? asyncLoadedImage : nil)
 
+        Group {
+            if let nsImage = resolvedImage {
+                if uniformContainer {
+                    let innerMaxW = max(16, maxWidth - contentPadding * 2)
+                    let innerMaxH = max(16, maxHeight - contentPadding * 2)
+                    let size = VaultThumbnailImage.fittedDimensions(
+                        for: nsImage.size,
+                        maxWidth: innerMaxW,
+                        maxHeight: innerMaxH,
+                        minSide: min(16, min(innerMaxW, innerMaxH))
+                    )
+                    let innerRadius = max(4, cornerRadius - max(2, contentPadding * 0.5))
+                    ZStack {
+                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                            .fill(Color.primary.opacity(colorScheme == .dark ? 0.065 : 0.04))
+
+                        Image(nsImage: nsImage)
+                            .resizable()
+                            .interpolation(.high)
+                            .frame(width: size.width, height: size.height)
+                            .clipShape(RoundedRectangle(cornerRadius: innerRadius, style: .continuous))
+                    }
+                    .frame(width: maxWidth, height: maxHeight)
+                    .overlay {
+                        if showsSubtleBorder {
+                            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75)
+                        }
+                    }
+                    .fixedSize()
+                } else {
+                    let size = VaultThumbnailImage.fittedDimensions(
+                        for: nsImage.size,
+                        maxWidth: maxWidth,
+                        maxHeight: maxHeight,
+                        minSide: min(22, min(maxWidth, maxHeight))
+                    )
                     Image(nsImage: nsImage)
                         .resizable()
                         .interpolation(.high)
                         .frame(width: size.width, height: size.height)
-                        .clipShape(RoundedRectangle(cornerRadius: innerRadius, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+                        .overlay {
+                            if showsSubtleBorder {
+                                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                                    .strokeBorder(Color.primary.opacity(0.09), lineWidth: 0.75)
+                            }
+                        }
+                        .fixedSize()
                 }
-                .frame(width: maxWidth, height: maxHeight)
-                .overlay {
-                    if showsSubtleBorder {
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75)
-                    }
-                }
-                .fixedSize()
             } else {
-                let size = VaultThumbnailImage.fittedDimensions(
-                    for: nsImage.size,
-                    maxWidth: maxWidth,
-                    maxHeight: maxHeight,
-                    minSide: min(22, min(maxWidth, maxHeight))
-                )
-                Image(nsImage: nsImage)
-                    .resizable()
-                    .interpolation(.high)
-                    .frame(width: size.width, height: size.height)
-                    .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-                    .overlay {
-                        if showsSubtleBorder {
-                            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                                .strokeBorder(Color.primary.opacity(0.09), lineWidth: 0.75)
-                        }
-                    }
-                    .fixedSize()
-            }
-        } else {
-            ZStack {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(Color.primary.opacity(0.05))
-                Image(systemName: "photo")
-                    .foregroundStyle(.secondary)
-            }
-            .frame(
-                width: uniformContainer ? maxWidth : min(maxWidth, 44),
-                height: uniformContainer ? maxHeight : min(maxHeight, 44)
-            )
-        }
-    }
-}
-
-/// Strictly width-bounded Gallery card cover that never overflows its grid cell horizontally
-/// and displays portrait book covers uncropped over a soft ambient cover backdrop.
-public struct VaultGalleryCoverHeader: View {
-    public let mediaRef: MediaReference
-    public let vault: MediaVault
-    public var height: CGFloat = 144
-    public var cornerRadius: CGFloat = 10
-
-    public init(
-        mediaRef: MediaReference,
-        vault: MediaVault,
-        height: CGFloat = 144,
-        cornerRadius: CGFloat = 10
-    ) {
-        self.mediaRef = mediaRef
-        self.vault = vault
-        self.height = height
-        self.cornerRadius = cornerRadius
-    }
-
-    public var body: some View {
-        Color.clear
-            .frame(height: height)
-            .frame(maxWidth: .infinity)
-            .overlay {
-                GeometryReader { proxy in
-                    let w = max(1, proxy.size.width)
-                    let h = max(1, proxy.size.height)
-                    if let nsImage = VaultThumbnailImage.cachedOrLoadedNSImage(
-                        mediaRef: mediaRef,
-                        vault: vault,
-                        preferOriginal: false
-                    ) {
-                        Image(nsImage: nsImage)
-                            .resizable()
-                            .interpolation(.high)
-                            .scaledToFill()
-                            .frame(width: w, height: h)
-                            .clipped()
-                    } else {
-                        ZStack {
-                            Color.primary.opacity(0.05)
-                            Image(systemName: "photo")
-                                .foregroundStyle(.secondary)
-                        }
-                        .frame(width: w, height: h)
-                    }
+                ZStack {
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .fill(placeholderAccent.map { $0.opacity(0.14) } ?? Color.primary.opacity(0.05))
+                    Image(systemName: placeholderSymbol)
+                        .foregroundStyle(placeholderAccent ?? Color.secondary)
                 }
+                .frame(
+                    width: uniformContainer ? maxWidth : min(maxWidth, 44),
+                    height: uniformContainer ? maxHeight : min(maxHeight, 44)
+                )
             }
-            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.65)
-            )
+        }
+        .task(id: key) {
+            if let cached = CurioImageMemoryCache.shared.object(forKey: key as NSString) {
+                asyncLoadedImage = cached
+                asyncLoadedKey = key
+                return
+            }
+            if let decoded = await VaultThumbnailImage.decodeAndCacheOffMain(
+                mediaRef: mediaRef,
+                vault: vault,
+                preferOriginal: preferOriginal,
+                computeOverlayContrast: false
+            ) {
+                asyncLoadedImage = decoded.nsImage
+                asyncLoadedKey = key
+            }
+        }
     }
 }
 
@@ -888,7 +966,7 @@ struct CurioImageQuickLookSheet: View {
                 .accessibilityLabel("Close Preview")
 
                 Text(item.title)
-                    .font(.system(size: 13.5, weight: .semibold))
+                    .font(CurioTypography.cardTitle)
                     .lineLimit(1)
 
                 Spacer()
@@ -926,7 +1004,7 @@ struct CurioImageQuickLookSheet: View {
                         .padding(20)
                 } else {
                     Text("Unable to load image preview.")
-                        .font(.system(size: 13))
+                        .font(CurioTypography.rowTitle)
                         .foregroundStyle(.secondary)
                 }
             }
@@ -1050,7 +1128,7 @@ public struct CurioToolbarShareAndEllipsisCapsule<MenuContent: View>: View {
                         .fill(Color.primary.opacity(shareHighlight ? (colorScheme == .dark ? 0.105 : 0.062) : 0))
                         .padding(2.5)
                     Image(systemName: "square.and.arrow.up")
-                        .font(.system(size: CurioTopBarMetrics.iconFontSize, weight: CurioTopBarMetrics.iconFontWeight))
+                        .font(CurioTypography.toolbarIcon)
                         .imageScale(CurioTopBarMetrics.iconImageScale)
                         .foregroundStyle(Color.primary.opacity(isShareEnabled ? 1.0 : 0.35))
                         .scaleEffect(!reduceMotion && shareHighlight ? 1.04 : 1.0)
@@ -1076,7 +1154,7 @@ public struct CurioToolbarShareAndEllipsisCapsule<MenuContent: View>: View {
                     .allowsHitTesting(false)
 
                 Image(systemName: "ellipsis")
-                    .font(.system(size: CurioTopBarMetrics.iconFontSize, weight: CurioTopBarMetrics.iconFontWeight))
+                    .font(CurioTypography.toolbarIcon)
                     .imageScale(CurioTopBarMetrics.iconImageScale)
                     .foregroundStyle(
                         isMenuOpen
@@ -1089,8 +1167,9 @@ public struct CurioToolbarShareAndEllipsisCapsule<MenuContent: View>: View {
                 Menu {
                     menuContent()
                 } label: {
-                    Image(nsImage: CurioHitTargetImage.transparent(width: slotWidth, height: height))
-                        .frame(width: slotWidth, height: height)
+                    let hitSide = min(height, max(26, slotWidth - 11))
+                    Image(nsImage: CurioHitTargetImage.transparent(width: hitSide, height: hitSide))
+                        .frame(width: hitSide, height: hitSide)
                         .contentShape(Rectangle())
                 }
                 .menuStyle(.borderlessButton)
@@ -1101,12 +1180,15 @@ public struct CurioToolbarShareAndEllipsisCapsule<MenuContent: View>: View {
             }
             .frame(width: slotWidth, height: height)
             .scaleEffect(!reduceMotion && menuPressBounce ? 0.93 : 1.0)
-            .background(CurioMenuTrackingProbe(isMenuOpen: $isMenuOpen, pressBounceActive: $menuPressBounce))
+            .background(
+                CurioMenuTrackingProbe(
+                    isMenuOpen: $isMenuOpen,
+                    pressBounceActive: $menuPressBounce,
+                    isHovered: $isMenuHovered
+                )
+            )
             .animation(CurioMotion.hoverAnimation, value: isMenuHovered)
             .animation(CurioMotion.pressSpring, value: isMenuOpen)
-            .onHover { hovering in
-                isMenuHovered = hovering
-            }
             .help(menuHelpText)
         }
         .padding(.horizontal, outerInset)

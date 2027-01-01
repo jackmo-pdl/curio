@@ -311,7 +311,9 @@ extension CurioVaultSessionStore {
                                 originalFilename: asset.reference.originalFilename,
                                 width: asset.reference.width,
                                 height: asset.reference.height,
-                                byteSize: asset.reference.byteSize
+                                byteSize: asset.reference.byteSize,
+                                pageCount: asset.reference.pageCount,
+                                extractedOCRText: asset.reference.extractedOCRText
                             )
 
                             if needsLocked {
@@ -484,15 +486,13 @@ extension CurioVaultSessionStore {
         for sha in orderedSHAs {
             guard let ref = candidateRefsBySHA[sha] else { continue }
             autoreleasepool {
-                let origBytes = try? mediaVault.loadImageData(
+                let origBytes = try? mediaVault.loadOriginalOnlyData(
                     for: ref,
-                    preferOriginal: true,
                     isLockedDomain: false,
                     decryptionKey: nil
                 )
-                let thumbBytes: Data? = (origBytes == nil) ? (try? mediaVault.loadImageData(
+                let thumbBytes: Data? = (origBytes == nil) ? (try? mediaVault.loadThumbnailOnlyData(
                     for: ref,
-                    preferOriginal: false,
                     isLockedDomain: false,
                     decryptionKey: nil
                 )) : nil
@@ -624,15 +624,13 @@ extension CurioVaultSessionStore {
                     if entry.hasLockedRef && resolvedKey == nil {
                         throw CurioSecurityError.vaultLocked
                     }
-                    let origBytes = try? mediaVault.loadImageData(
+                    let origBytes = try? mediaVault.loadOriginalOnlyData(
                         for: entry.ref,
-                        preferOriginal: true,
                         isLockedDomain: entry.hasLockedRef ? true : nil,
                         decryptionKey: resolvedKey
                     )
-                    let thumbBytes: Data? = (origBytes == nil) ? (try? mediaVault.loadImageData(
+                    let thumbBytes: Data? = (origBytes == nil) ? (try? mediaVault.loadThumbnailOnlyData(
                         for: entry.ref,
-                        preferOriginal: false,
                         isLockedDomain: entry.hasLockedRef ? true : nil,
                         decryptionKey: resolvedKey
                     )) : nil

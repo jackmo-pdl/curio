@@ -12,6 +12,8 @@ public enum MobileWorkspaceInlineMode: String, CaseIterable, Sendable, Identifia
     case gallery
     case table
     case kanban
+    case calendar
+    case dashboard
 
     public var id: String { rawValue }
 
@@ -21,6 +23,8 @@ public enum MobileWorkspaceInlineMode: String, CaseIterable, Sendable, Identifia
         case .gallery: return "Gallery"
         case .table: return "Table"
         case .kanban: return "Board"
+        case .calendar: return "Calendar"
+        case .dashboard: return "Dashboard"
         }
     }
 
@@ -30,6 +34,8 @@ public enum MobileWorkspaceInlineMode: String, CaseIterable, Sendable, Identifia
         case .gallery: return "square.grid.2x2"
         case .table: return "tablecells"
         case .kanban: return "rectangle.split.3x1"
+        case .calendar: return "calendar"
+        case .dashboard: return "chart.bar.xaxis"
         }
     }
 
@@ -38,12 +44,18 @@ public enum MobileWorkspaceInlineMode: String, CaseIterable, Sendable, Identifia
         case .table: return .table
         case .grid: return .gallery
         case .kanban: return .kanban
-        case .charts: return .list
+        case .calendar: return .calendar
+        case .charts: return .dashboard
         }
     }
 }
 
 // MARK: - Native Apple-Style Full-Bleed Table View (Pinned Header + Clamped Orthogonal Scroll)
+
+private final class MobileTableWidthMemoBox {
+    var key = ""
+    var widths: [UUID: CGFloat] = [:]
+}
 
 struct MobileInlineTableView: View {
     @Bindable var store: MobileWorkspaceStore
@@ -59,6 +71,15 @@ struct MobileInlineTableView: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var groupByFieldOverride: UUID?? = nil
+    @State private var widthMemo = MobileTableWidthMemoBox()
+
+    private func memoizedFittedColumnWidths(for cols: [FieldDefinition]) -> [UUID: CGFloat] {
+        let key = "\(collection.id.uuidString):\(store.coreStore.dataRevision):\(docs.count):\(docs.first?.id.uuidString ?? ""):\(docs.last?.id.uuidString ?? ""):\(cols.map(\.id.uuidString).joined(separator: ","))"
+        if widthMemo.key == key { return widthMemo.widths }
+        let computed = fittedColumnWidths(for: cols)
+        widthMemo.key = key; widthMemo.widths = computed
+        return computed
+    }
 
     private func fittedColumnWidths(for cols: [FieldDefinition]) -> [UUID: CGFloat] {
         let sampleDocs = Array(docs.prefix(40))
@@ -131,7 +152,7 @@ struct MobileInlineTableView: View {
             }
             return $0.isPrimaryTitle || $0.showInList || $0.showInDocument
         }
-        let colWidths = fittedColumnWidths(for: cols)
+        let colWidths = memoizedFittedColumnWidths(for: cols)
         let selectCandidates = fields.filter { $0.kind == .select }
         let activeGroupField: FieldDefinition? = {
             if let explicit = groupByFieldOverride {
@@ -466,6 +487,22 @@ struct MobileInlineTableView: View {
                             .padding(.vertical, 3.5)
                             .background(Color(hex: hex).opacity(colorScheme == .dark ? 0.22 : 0.13), in: Capsule())
                             .lineLimit(1)
+                    } else if f.kind == .attachment {
+                        if case .media(let mediaRef) = doc.values[f.id] {
+                            HStack(spacing: 5) {
+                                Image(systemName: mediaRef.attachmentSymbolName)
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                Text(mediaRef.originalFilename)
+                                    .font(.subheadline)
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(1)
+                            }
+                        } else {
+                            Text(emptyPlaceholder)
+                                .font(.subheadline)
+                                .foregroundStyle(Color.secondary.opacity(0.45))
+                        }
                     } else if f.kind == .barcode {
                         let rawCode = (doc.values[f.id]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                         if rawCode.isEmpty {
@@ -513,7 +550,7 @@ struct MobileInlineTableView: View {
                         if f.isPrimaryTitle && doc.isFavorite {
                             Image(systemName: "pin.fill")
                                 .font(.caption2)
-                                .foregroundStyle(Color.blue)
+                                .foregroundStyle(Color.curioAccessibleForeground(hex: CurioSemanticAccentHex.pinned, colorScheme: colorScheme))
                         }
                     }
                 }
@@ -583,22 +620,27 @@ struct MobileInlineBoardView: View {
                     Divider().opacity(0.45)
                 }
 
+                let docsByLane: [String: [DocumentRecord]] = {
+                    guard let bf = activeBoardField else { return lanes.reduce(into: [:]) { $0[$1.title] = docs } }
+                    var grouped: [String: [DocumentRecord]] = [:]
+                    for d in docs {
+                        let key: String
+                        if bf.kind == .checkbox {
+                            let checked = if case .boolean(let b) = d.values[bf.id] { b } else { false }
+                            key = checked ? "Checked" : "Unchecked"
+                        } else {
+                            let raw = store.displayString(for: bf, on: d)
+                            key = raw.isEmpty ? "Uncategorized" : raw
+                        }
+                        grouped[key, default: []].append(d)
+                    }
+                    return grouped
+                }()
+
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(alignment: .top, spacing: 14) {
                         ForEach(lanes, id: \.title) { lane in
-                            let laneDocs = docs.filter { d in
-                                guard let bf = activeBoardField else { return true }
-                                if bf.kind == .checkbox {
-                                    let checked: Bool = {
-                                        if case .boolean(let b) = d.values[bf.id] { return b }
-                                        return false
-                                    }()
-                                    return lane.title == "Checked" ? checked : !checked
-                                }
-                                let raw = store.displayString(for: bf, on: d)
-                                if lane.title == "Uncategorized" { return raw.isEmpty }
-                                return raw == lane.title
-                            }
+                            let laneDocs = docsByLane[lane.title] ?? []
                             if lane.title != "Uncategorized" || !laneDocs.isEmpty {
                                 VStack(alignment: .leading, spacing: 0) {
                                     // Pinned Lane Header (never scrolls out of view)
@@ -803,20 +845,11 @@ struct MobileCollectionChartsSheet: View {
             .navigationTitle("\(collection.name) — Charts")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    let highlightClose = store.isTutorialStepActive(.viewCharts)
+                ToolbarItem(placement: .cancellationAction) {
                     Button {
                         dismiss()
                     } label: {
                         CurioAppleToolbarIcon("xmark")
-                            .curioTutorialTarget(
-                                highlightClose,
-                                step: .viewCharts,
-                                id: "mobileCloseChartsBtn",
-                                shape: .circle,
-                                priority: 48,
-                                insetPadding: 5.5
-                            )
                     }
                     .accessibilityLabel("Done")
                 }
@@ -829,12 +862,6 @@ struct MobileCollectionChartsSheet: View {
         .onDisappear {
             store.notifyTutorialChartsSheetVisibilityChanged(isOpen: false)
         }
-        .curioMobileTutorialModalGuide(
-            store: store,
-            step: .viewCharts,
-            title: "Live Collection Charts",
-            instruction: "Tap ✕ in the top-right when ready."
-        )
     }
 }
 
@@ -875,11 +902,17 @@ private enum MobileChartGroupTarget: Equatable {
     case eachItem
 }
 
+private final class MobileChartMemoBox {
+    var profileKey: String = ""
+    var profile: ChartCollectionIntelligenceProfile?
+}
+
 struct MobileInlineChartsView: View {
     @Bindable var store: MobileWorkspaceStore
     let collection: CollectionSchema
     let docs: [DocumentRecord]
     let fields: [FieldDefinition]
+    var showsInlineDashboardChrome: Bool = false
 
     @State private var initializedCollectionID: UUID?
     @State private var visualStyle: MobileSimpleChartStyle = .bar
@@ -889,7 +922,9 @@ struct MobileInlineChartsView: View {
     @State private var hoveredDonutCategory: String?
     @State private var showAllBreakdownRows: Bool = false
     @State private var aiRefinedProfile: ChartCollectionIntelligenceProfile?
+    @State private var chartMemo = MobileChartMemoBox()
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var groupByFieldOverride: UUID?? = nil
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -897,12 +932,13 @@ struct MobileInlineChartsView: View {
     var body: some View {
         let accent = Color.blue
         let accessibleAccent = Color.curioAccessibleForeground(hex: "#007AFF", colorScheme: colorScheme)
-        let baseProfile = ChartFieldIntelligence.analyzeCollection(
-            collection: collection,
-            fields: fields,
-            documents: docs,
-            context: store.formulaContext
-        )
+        let profileKey = "\(collection.id.uuidString):\(store.coreStore.dataRevision):\(docs.count):\(docs.first?.id.uuidString ?? ""):\(docs.last?.id.uuidString ?? ""):\(fields.count)"
+        let baseProfile: ChartCollectionIntelligenceProfile = {
+            if chartMemo.profileKey == profileKey, let cached = chartMemo.profile { return cached }
+            let analyzed = ChartFieldIntelligence.analyzeCollection(collection: collection, fields: fields, documents: docs, context: store.formulaContext)
+            chartMemo.profileKey = profileKey; chartMemo.profile = analyzed
+            return analyzed
+        }()
         let activeProfile = (aiRefinedProfile != nil && initializedCollectionID == collection.id)
             ? (aiRefinedProfile ?? baseProfile)
             : baseProfile
@@ -998,23 +1034,19 @@ struct MobileInlineChartsView: View {
             return visualStyle
         }()
 
+        let resolvedCurrencyCode: String? = {
+            guard let mf = resolvedMetric.field else { return nil }
+            if let code = mf.configuration.currencyCode, !code.isEmpty {
+                return code
+            }
+            return mf.kind == .currency ? "USD" : nil
+        }()
         let formatVal: (Double) -> String = { val in
-            if let mf = resolvedMetric.field {
-                if let code = mf.configuration.currencyCode, !code.isEmpty {
-                    let fmt = NumberFormatter()
-                    fmt.numberStyle = .currency
-                    fmt.currencyCode = code
-                    if let s = fmt.string(from: NSNumber(value: val)) { return s }
-                }
-                if mf.kind == .currency {
-                    let fmt = NumberFormatter()
-                    fmt.numberStyle = .currency
-                    fmt.currencyCode = "USD"
-                    if let s = fmt.string(from: NSNumber(value: val)) { return s }
-                }
+            if let code = resolvedCurrencyCode {
+                return val.formatted(.currency(code: code))
             }
             return (val.isFinite && val.truncatingRemainder(dividingBy: 1) == 0 && abs(val) < 1e15)
-                ? NumberFormatter.localizedString(from: NSNumber(value: FieldValue.clampedInt64(val)), number: .decimal)
+                ? FieldValue.clampedInt64(val).formatted(.number)
                 : String(format: "%.2f", val)
         }
 
@@ -1051,430 +1083,443 @@ struct MobileInlineChartsView: View {
             : "\(metricTitle) by \(groupTitle)"
 
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                VStack(alignment: .leading, spacing: 11) {
-                    Picker("Chart Style", selection: Binding(
-                        get: { effectiveStyle },
-                        set: { newStyle in
-                            selectedChartCategory = nil
-                            visualStyle = newStyle
-                            if newStyle == .trend, activeGroupField?.kind != .date, let firstDate = dateCandidates.first {
-                                groupTarget = .field(firstDate.id)
-                            } else if newStyle == .donut, activeGroupField?.kind == .date, let firstCat = catCandidates.first {
-                                groupTarget = .field(firstCat.id)
-                            }
-                        }
-                    )) {
-                        ForEach(availableStyles) { st in
-                            Label(st.title, systemImage: st.symbolName).tag(st)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .accessibilityLabel("Chart Style")
-
-                    CurioWrappingFlowLayout(horizontalSpacing: 8, verticalSpacing: 8) {
-                        HStack(spacing: 6) {
-                            Text("Show")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-
-                            Menu {
-                                if !catCandidates.isEmpty || !dateCandidates.isEmpty {
-                                    Button {
-                                        selectedChartCategory = nil
-                                        metricMode = .count
-                                        if groupTarget == .eachItem {
-                                            if let firstCat = catCandidates.first {
-                                                groupTarget = .field(firstCat.id)
-                                            } else if let firstDate = dateCandidates.first {
-                                                groupTarget = .field(firstDate.id)
-                                            }
-                                        }
-                                    } label: {
-                                        if resolvedMetric.field == nil {
-                                            Label("\(pluralCap) Count", systemImage: "checkmark")
-                                        } else {
-                                            Text("\(pluralCap) Count")
-                                        }
-                                    }
-                                }
-
-                                if resolvedGroup == .eachItem {
-                                    if !numericCandidates.isEmpty {
-                                        Section("Value Field") {
-                                            ForEach(numericCandidates) { mf in
-                                                Button {
-                                                    selectedChartCategory = nil
-                                                    metricMode = .sum(mf.id)
-                                                } label: {
-                                                    if resolvedMetric.field?.id == mf.id {
-                                                        Label(mf.name, systemImage: "checkmark")
-                                                    } else {
-                                                        Text(mf.name)
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                } else {
-                                    let validSummable = summableCandidates.filter { $0.id != activeGroupField?.id }
-                                    let validAveragable = averagableCandidates.filter { $0.id != activeGroupField?.id }
-
-                                    if !validSummable.isEmpty {
-                                        Section("Total (Sum)") {
-                                            ForEach(validSummable) { mf in
-                                                Button {
-                                                    selectedChartCategory = nil
-                                                    metricMode = .sum(mf.id)
-                                                } label: {
-                                                    if resolvedMetric.field?.id == mf.id && !isAverageMetric {
-                                                        Label("Total \(mf.name)", systemImage: "checkmark")
-                                                    } else {
-                                                        Text("Total \(mf.name)")
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    if !validAveragable.isEmpty {
-                                        Section("Average") {
-                                            ForEach(validAveragable) { mf in
-                                                Button {
-                                                    selectedChartCategory = nil
-                                                    metricMode = .average(mf.id)
-                                                    if visualStyle == .donut {
-                                                        visualStyle = (activeGroupField?.kind == .date) ? .trend : .bar
-                                                    }
-                                                } label: {
-                                                    if resolvedMetric.field?.id == mf.id && isAverageMetric {
-                                                        Label("Average \(mf.name)", systemImage: "checkmark")
-                                                    } else {
-                                                        Text("Average \(mf.name)")
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            } label: {
-                                HStack(spacing: 5) {
-                                    Text(metricTitle)
-                                        .fontWeight(.semibold)
-                                        .lineLimit(1)
-                                    Image(systemName: "chevron.up.chevron.down")
-                                        .font(.caption2.weight(.bold))
-                                }
-                                .font(.subheadline)
-                                .foregroundStyle(accessibleAccent)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 7)
-                                .background(accent.opacity(0.12), in: Capsule())
-                            }
-                            .accessibilityLabel("Show metric: \(metricTitle)")
-                        }
-
-                        HStack(spacing: 6) {
-                            Text("by")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-
-                            Menu {
-                                if !catCandidates.isEmpty {
-                                    Section("Categories") {
-                                        ForEach(catCandidates) { cf in
-                                            Button {
-                                                selectedChartCategory = nil
-                                                groupTarget = .field(cf.id)
-                                                if visualStyle == .trend { visualStyle = .bar }
-                                                if resolvedMetric.field?.id == cf.id {
-                                                    metricMode = .count
-                                                }
-                                            } label: {
-                                                if activeGroupField?.id == cf.id {
-                                                    Label(cf.name, systemImage: "checkmark")
-                                                } else {
-                                                    Text(cf.name)
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                                if !dateCandidates.isEmpty {
-                                    Section("Dates") {
-                                        ForEach(dateCandidates) { df in
-                                            Button {
-                                                selectedChartCategory = nil
-                                                groupTarget = .field(df.id)
-                                                if visualStyle == .donut { visualStyle = .trend }
-                                            } label: {
-                                                if activeGroupField?.id == df.id {
-                                                    Label(df.name, systemImage: "checkmark")
-                                                } else {
-                                                    Text(df.name)
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                                if !numericCandidates.isEmpty {
-                                    Divider()
-                                    Button {
-                                        selectedChartCategory = nil
-                                        groupTarget = .eachItem
-                                        if visualStyle == .trend { visualStyle = .bar }
-                                        if resolvedMetric.field == nil, let firstNum = numericCandidates.first {
-                                            metricMode = .sum(firstNum.id)
-                                        }
-                                    } label: {
-                                        if resolvedGroup == .eachItem {
-                                            Label("Each \(singularCap)", systemImage: "checkmark")
-                                        } else {
-                                            Text("Each \(singularCap)")
-                                        }
-                                    }
-                                }
-                            } label: {
-                                HStack(spacing: 5) {
-                                    Text(groupTitle)
-                                        .fontWeight(.semibold)
-                                        .lineLimit(1)
-                                    Image(systemName: "chevron.up.chevron.down")
-                                        .font(.caption2.weight(.bold))
-                                }
-                                .font(.subheadline)
-                                .foregroundStyle(accessibleAccent)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 7)
-                                .background(accent.opacity(0.12), in: Capsule())
-                            }
-                            .accessibilityLabel("Group by: \(groupTitle)")
-                        }
-                    }
-
-                    if activeProfile.suggestions.count >= 2 {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 7) {
-                                Image(systemName: "sparkles")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(accessibleAccent)
-                                    .accessibilityHidden(true)
-
-                                ForEach(activeProfile.suggestions) { suggestion in
-                                    let isCurrentSuggestion = isSuggestionActive(
-                                        suggestion,
-                                        effectiveStyle: effectiveStyle,
-                                        resolvedMetric: resolvedMetric,
-                                        resolvedGroup: resolvedGroup
-                                    )
-                                    Button {
-                                        withAnimation(reduceMotion ? nil : .snappy(duration: 0.22, extraBounce: 0)) {
-                                            applySmartSuggestion(suggestion)
-                                        }
-                                    } label: {
-                                        Text(suggestion.title)
-                                            .font(.caption.weight(isCurrentSuggestion ? .semibold : .medium))
-                                            .foregroundStyle(isCurrentSuggestion ? accessibleAccent : .secondary)
-                                            .lineLimit(1)
-                                            .padding(.horizontal, 10)
-                                            .padding(.vertical, 5.5)
-                                            .background(
-                                                Capsule()
-                                                    .fill(
-                                                        isCurrentSuggestion
-                                                            ? accent.opacity(colorScheme == .dark ? 0.22 : 0.14)
-                                                            : Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.05)
-                                                    )
-                                            )
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityAddTraits(isCurrentSuggestion ? .isSelected : [])
-                                }
-                            }
-                        }
-                        .curioSmoothScrollFade(axes: .horizontal, fadeLength: 22)
-                    }
+            VStack(alignment: .leading, spacing: 18) {
+                if showsInlineDashboardChrome && store.hasActiveQuickFilter(in: collection.id) {
+                    mobileActiveFilterBanner(accessibleAccent: accessibleAccent)
                 }
-                .padding(14)
-                .background(
-                    Color(.secondarySystemGroupedBackground),
-                    in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+
+                mobileOverviewKPIGridSection(
+                    pluralCap: pluralCap,
+                    resolvedMetric: resolvedMetric,
+                    isAverageMetric: isAverageMetric,
+                    totalFormatted: totalFormatted,
+                    activeGroupField: activeGroupField,
+                    resolvedGroup: resolvedGroup,
+                    points: points,
+                    highestPoint: computed.highestPoint
                 )
 
-                VStack(alignment: .leading, spacing: 14) {
+                // Section 2: Self-Contained Chart Card
+                VStack(alignment: .leading, spacing: 0) {
                     let effectiveHeaderCategory = hoveredDonutCategory ?? selectedChartCategory
-                    HStack(alignment: .top) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(chartTitle)
-                                .font(.headline)
-                            Group {
-                                if let selCat = effectiveHeaderCategory,
-                                   let selItem = points.first(where: { $0.label == selCat }) {
-                                    HStack(spacing: 6) {
-                                        Text("\(selItem.label): \(selItem.formatted)")
-                                            .font(.subheadline.weight(.medium))
-                                            .foregroundStyle(.primary)
-                                            .lineLimit(1)
-                                        if selectedChartCategory != nil {
-                                            Button {
-                                                selectedChartCategory = nil
-                                            } label: {
-                                                Image(systemName: "xmark.circle.fill")
-                                                    .font(.caption)
-                                                    .foregroundStyle(.tertiary)
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(alignment: .center, spacing: 12) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(chartTitle)
+                                    .font(.headline)
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(1)
+
+                                Group {
+                                    if let selCat = effectiveHeaderCategory,
+                                       let selItem = points.first(where: { $0.label == selCat }) {
+                                        HStack(spacing: 6) {
+                                            Text("\(selItem.label): \(selItem.formatted)")
+                                                .font(.footnote.weight(.medium))
+                                                .foregroundStyle(.primary)
+                                                .lineLimit(1)
+                                            if selectedChartCategory != nil {
+                                                Button {
+                                                    selectedChartCategory = nil
+                                                } label: {
+                                                    Image(systemName: "xmark.circle.fill")
+                                                        .font(.caption)
+                                                        .foregroundStyle(.tertiary)
+                                                }
+                                                .buttonStyle(.plain)
+                                                .accessibilityLabel("Clear chart selection")
                                             }
-                                            .buttonStyle(.plain)
-                                            .accessibilityLabel("Clear chart selection")
+                                        }
+                                    } else {
+                                        let groupNoun = points.count == 1 ? "group" : "groups"
+                                        Text(
+                                            points.isEmpty
+                                                ? countSummaryText
+                                                : "\(countSummaryText) across \(points.count) \(groupNoun)"
+                                        )
+                                        .font(.footnote)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                    }
+                                }
+                            }
+
+                            Spacer(minLength: 4)
+
+                            if horizontalSizeClass == .regular {
+                                Picker("Chart Style", selection: Binding(
+                                    get: { effectiveStyle },
+                                    set: { newStyle in
+                                        selectedChartCategory = nil
+                                        visualStyle = newStyle
+                                        if newStyle == .trend, activeGroupField?.kind != .date, let firstDate = dateCandidates.first {
+                                            groupTarget = .field(firstDate.id)
+                                        } else if newStyle == .donut, activeGroupField?.kind == .date, let firstCat = catCandidates.first {
+                                            groupTarget = .field(firstCat.id)
                                         }
                                     }
-                                } else if let top = computed.highestPoint {
-                                    Text("Highest: \(top.label) (\(top.formatted))")
-                                        .font(.subheadline)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
-                                } else {
-                                    Text(countSummaryText)
-                                        .font(.subheadline)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
+                                )) {
+                                    ForEach(availableStyles) { st in
+                                        Text(st.title).tag(st)
+                                    }
+                                }
+                                .pickerStyle(.segmented)
+                                .frame(maxWidth: 220)
+                                .accessibilityLabel("Chart Style")
+                            }
+                        }
+
+                        if horizontalSizeClass != .regular {
+                            Picker("Chart Style", selection: Binding(
+                                get: { effectiveStyle },
+                                set: { newStyle in
+                                    selectedChartCategory = nil
+                                    visualStyle = newStyle
+                                    if newStyle == .trend, activeGroupField?.kind != .date, let firstDate = dateCandidates.first {
+                                        groupTarget = .field(firstDate.id)
+                                    } else if newStyle == .donut, activeGroupField?.kind == .date, let firstCat = catCandidates.first {
+                                        groupTarget = .field(firstCat.id)
+                                    }
+                                }
+                            )) {
+                                ForEach(availableStyles) { st in
+                                    Text(st.title).tag(st)
                                 }
                             }
-                            .frame(height: 20, alignment: .leading)
+                            .pickerStyle(.segmented)
+                            .accessibilityLabel("Chart Style")
                         }
-                        Spacer()
-                        VStack(alignment: .trailing, spacing: 1) {
-                            Text(isAverageMetric ? "Avg" : "Total")
-                                .font(.caption2.weight(.medium))
-                                .foregroundStyle(.secondary)
-                            Text(totalFormatted)
-                                .font(.headline.weight(.bold))
-                                .monospacedDigit()
-                                .foregroundStyle(accessibleAccent)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.68)
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 16)
+                    .padding(.bottom, 13)
 
-                    if points.isEmpty {
-                        Text("Add \(pluralLower) or a chartable field to visualize this collection.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, minHeight: 180)
-                    } else if effectiveStyle == .donut {
-                        let donutPoints = Array(points.prefix(6))
-                        let effectiveDonutCategory = hoveredDonutCategory ?? selectedChartCategory
-                        let activeDonutItem = effectiveDonutCategory.flatMap { sel in donutPoints.first(where: { $0.label == sel }) }
+                    Divider()
+                        .opacity(0.5)
 
-                        Chart(donutPoints, id: \.label) { item in
-                            let isDimmed = effectiveDonutCategory != nil && effectiveDonutCategory != item.label
-                            SectorMark(
-                                angle: .value(metricTitle, max(0.0001, item.value)),
-                                innerRadius: .ratio(0.62),
-                                angularInset: 2.0
-                            )
-                            .cornerRadius(5)
-                            .foregroundStyle(by: .value("Category", item.label))
-                            .opacity(isDimmed ? 0.34 : 1.0)
-                            .accessibilityLabel(item.label)
-                            .accessibilityValue("\(metricTitle): \(item.formatted)")
-                        }
-                        .chartBackground { proxy in
-                            GeometryReader { geo in
-                                if let plotFrame = proxy.plotFrame {
-                                    let rect = geo[plotFrame]
-                                    CurioDonutCenterAnnotationView(
-                                        plotRect: rect,
-                                        innerRadiusRatio: 0.62,
-                                        caption: activeDonutItem?.label ?? (isAverageMetric ? "Avg" : "Total"),
-                                        valueText: activeDonutItem?.formatted ?? totalFormatted,
-                                        valueColor: activeDonutItem != nil ? accessibleAccent : .primary
-                                    )
-                                }
-                            }
-                        }
-                        .chartOverlay { proxy in
-                            GeometryReader { geo in
-                                if let plotFrame = proxy.plotFrame {
-                                    let plotRect = geo[plotFrame]
-                                    Color.clear
-                                        .contentShape(Rectangle())
-                                        .onContinuousHover(coordinateSpace: .local) { phase in
-                                            switch phase {
-                                            case .active(let loc):
-                                                let hit = Self.hitTestMobileDonutSlice(
-                                                    location: loc,
-                                                    plotRect: plotRect,
-                                                    innerRadiusRatio: 0.62,
-                                                    slices: donutPoints
-                                                )
-                                                if hoveredDonutCategory != hit {
-                                                    hoveredDonutCategory = hit
+                    // Integrated Single-Row Control Strip (Metric, Group by, Presets)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 10) {
+                            HStack(spacing: 6) {
+                                Text("Metric")
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+
+                                Menu {
+                                    if !catCandidates.isEmpty || !dateCandidates.isEmpty {
+                                        Button {
+                                            selectedChartCategory = nil
+                                            metricMode = .count
+                                            if groupTarget == .eachItem {
+                                                if let firstCat = catCandidates.first {
+                                                    groupTarget = .field(firstCat.id)
+                                                } else if let firstDate = dateCandidates.first {
+                                                    groupTarget = .field(firstDate.id)
                                                 }
-                                            case .ended:
-                                                if hoveredDonutCategory != nil {
-                                                    hoveredDonutCategory = nil
+                                            }
+                                        } label: {
+                                            if resolvedMetric.field == nil {
+                                                Label("\(pluralCap) Count", systemImage: "checkmark")
+                                            } else {
+                                                Text("\(pluralCap) Count")
+                                            }
+                                        }
+                                    }
+
+                                    if resolvedGroup == .eachItem {
+                                        if !numericCandidates.isEmpty {
+                                            Section("Value Field") {
+                                                ForEach(numericCandidates) { mf in
+                                                    Button {
+                                                        selectedChartCategory = nil
+                                                        metricMode = .sum(mf.id)
+                                                    } label: {
+                                                        if resolvedMetric.field?.id == mf.id {
+                                                            Label(mf.name, systemImage: "checkmark")
+                                                        } else {
+                                                            Text(mf.name)
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
-                                        .gesture(
-                                            SpatialTapGesture(coordinateSpace: .local)
-                                                .onEnded { event in
+                                    } else {
+                                        let validSummable = summableCandidates.filter { $0.id != activeGroupField?.id }
+                                        let validAveragable = averagableCandidates.filter { $0.id != activeGroupField?.id }
+
+                                        if !validSummable.isEmpty {
+                                            Section("Total (Sum)") {
+                                                ForEach(validSummable) { mf in
+                                                    Button {
+                                                        selectedChartCategory = nil
+                                                        metricMode = .sum(mf.id)
+                                                    } label: {
+                                                        if resolvedMetric.field?.id == mf.id && !isAverageMetric {
+                                                            Label("Total \(mf.name)", systemImage: "checkmark")
+                                                        } else {
+                                                            Text("Total \(mf.name)")
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        if !validAveragable.isEmpty {
+                                            Section("Average") {
+                                                ForEach(validAveragable) { mf in
+                                                    Button {
+                                                        selectedChartCategory = nil
+                                                        metricMode = .average(mf.id)
+                                                        if visualStyle == .donut {
+                                                            visualStyle = (activeGroupField?.kind == .date) ? .trend : .bar
+                                                        }
+                                                    } label: {
+                                                        if resolvedMetric.field?.id == mf.id && isAverageMetric {
+                                                            Label("Average \(mf.name)", systemImage: "checkmark")
+                                                        } else {
+                                                            Text("Average \(mf.name)")
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                } label: {
+                                    mobileControlPillLabel(text: metricTitle)
+                                }
+                                .accessibilityLabel("Show metric: \(metricTitle)")
+                            }
+
+                            HStack(spacing: 6) {
+                                Text("Group by")
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+
+                                Menu {
+                                    if !catCandidates.isEmpty {
+                                        Section("Categories") {
+                                            ForEach(catCandidates) { cf in
+                                                Button {
+                                                    selectedChartCategory = nil
+                                                    groupTarget = .field(cf.id)
+                                                    if visualStyle == .trend { visualStyle = .bar }
+                                                    if resolvedMetric.field?.id == cf.id {
+                                                        metricMode = .count
+                                                    }
+                                                } label: {
+                                                    if activeGroupField?.id == cf.id {
+                                                        Label(cf.name, systemImage: "checkmark")
+                                                    } else {
+                                                        Text(cf.name)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if !dateCandidates.isEmpty {
+                                        Section("Dates") {
+                                            ForEach(dateCandidates) { df in
+                                                Button {
+                                                    selectedChartCategory = nil
+                                                    groupTarget = .field(df.id)
+                                                    if visualStyle == .donut { visualStyle = .trend }
+                                                } label: {
+                                                    if activeGroupField?.id == df.id {
+                                                        Label(df.name, systemImage: "checkmark")
+                                                    } else {
+                                                        Text(df.name)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if !numericCandidates.isEmpty {
+                                        Divider()
+                                        Button {
+                                            selectedChartCategory = nil
+                                            groupTarget = .eachItem
+                                            if visualStyle == .trend { visualStyle = .bar }
+                                            if resolvedMetric.field == nil, let firstNum = numericCandidates.first {
+                                                metricMode = .sum(firstNum.id)
+                                            }
+                                        } label: {
+                                            if resolvedGroup == .eachItem {
+                                                Label("Each \(singularCap)", systemImage: "checkmark")
+                                            } else {
+                                                Text("Each \(singularCap)")
+                                            }
+                                        }
+                                    }
+                                } label: {
+                                    mobileControlPillLabel(text: groupTitle)
+                                }
+                                .accessibilityLabel("Group by: \(groupTitle)")
+                            }
+
+                            if activeProfile.suggestions.count >= 2 {
+                                Menu {
+                                    Section("Chart Presets") {
+                                        ForEach(activeProfile.suggestions) { suggestion in
+                                            let isCurrentSuggestion = isSuggestionActive(
+                                                suggestion,
+                                                effectiveStyle: effectiveStyle,
+                                                resolvedMetric: resolvedMetric,
+                                                resolvedGroup: resolvedGroup
+                                            )
+                                            Button {
+                                                withAnimation(reduceMotion ? nil : .snappy(duration: 0.22, extraBounce: 0)) {
+                                                    applySmartSuggestion(suggestion)
+                                                }
+                                            } label: {
+                                                if isCurrentSuggestion {
+                                                    Label(suggestion.title, systemImage: "checkmark")
+                                                } else {
+                                                    Text(suggestion.title)
+                                                }
+                                            }
+                                        }
+                                    }
+                                } label: {
+                                    HStack(spacing: 5) {
+                                        Image(systemName: "sparkles")
+                                            .font(.caption2.weight(.semibold))
+                                            .symbolVariant(.none)
+                                            .foregroundStyle(accessibleAccent)
+                                        Text("Presets")
+                                            .font(.footnote.weight(.medium))
+                                            .foregroundStyle(.primary)
+                                            .lineLimit(1)
+                                        Image(systemName: "chevron.down")
+                                            .font(.caption2.weight(.semibold))
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    .fixedSize(horizontal: true, vertical: false)
+                                    .padding(.horizontal, 11)
+                                    .padding(.vertical, 6)
+                                    .background(Color(.tertiarySystemGroupedBackground), in: Capsule())
+                                    .overlay(
+                                        Capsule()
+                                            .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.07), lineWidth: 0.5)
+                                    )
+                                }
+                                .accessibilityLabel("Chart presets")
+                            }
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                    }
+
+                    Divider()
+                        .opacity(0.4)
+
+                    // Plot Canvas
+                    Group {
+                        if points.isEmpty {
+                            Text("Add \(pluralLower) or a chartable field to visualize this collection.")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, minHeight: 180)
+                        } else if effectiveStyle == .donut {
+                            let donutPoints = Array(points.prefix(6))
+                            let effectiveDonutCategory = hoveredDonutCategory ?? selectedChartCategory
+                            let activeDonutItem = effectiveDonutCategory.flatMap { sel in donutPoints.first(where: { $0.label == sel }) }
+
+                            Chart(donutPoints, id: \.label) { item in
+                                let isDimmed = effectiveDonutCategory != nil && effectiveDonutCategory != item.label
+                                SectorMark(
+                                    angle: .value(metricTitle, max(0.0001, item.value)),
+                                    innerRadius: .ratio(0.62),
+                                    angularInset: 2.0
+                                )
+                                .cornerRadius(5)
+                                .foregroundStyle(by: .value("Category", item.label))
+                                .opacity(isDimmed ? 0.34 : 1.0)
+                                .accessibilityLabel(item.label)
+                                .accessibilityValue("\(metricTitle): \(item.formatted)")
+                            }
+                            .chartBackground { proxy in
+                                GeometryReader { geo in
+                                    if let plotFrame = proxy.plotFrame {
+                                        let rect = geo[plotFrame]
+                                        CurioDonutCenterAnnotationView(
+                                            plotRect: rect,
+                                            innerRadiusRatio: 0.62,
+                                            caption: activeDonutItem?.label ?? (isAverageMetric ? "Avg" : "Total"),
+                                            valueText: activeDonutItem?.formatted ?? totalFormatted,
+                                            valueColor: activeDonutItem != nil ? accessibleAccent : .primary
+                                        )
+                                    }
+                                }
+                            }
+                            .chartOverlay { proxy in
+                                GeometryReader { geo in
+                                    if let plotFrame = proxy.plotFrame {
+                                        let plotRect = geo[plotFrame]
+                                        Color.clear
+                                            .contentShape(Rectangle())
+                                            .onContinuousHover(coordinateSpace: .local) { phase in
+                                                switch phase {
+                                                case .active(let loc):
                                                     let hit = Self.hitTestMobileDonutSlice(
-                                                        location: event.location,
+                                                        location: loc,
                                                         plotRect: plotRect,
                                                         innerRadiusRatio: 0.62,
                                                         slices: donutPoints
                                                     )
-                                                    if let hit {
-                                                        UISelectionFeedbackGenerator().selectionChanged()
-                                                        selectedChartCategory = (selectedChartCategory == hit) ? nil : hit
-                                                    } else {
-                                                        selectedChartCategory = nil
+                                                    if hoveredDonutCategory != hit {
+                                                        hoveredDonutCategory = hit
+                                                    }
+                                                case .ended:
+                                                    if hoveredDonutCategory != nil {
+                                                        hoveredDonutCategory = nil
                                                     }
                                                 }
-                                        )
+                                            }
+                                            .gesture(
+                                                SpatialTapGesture(coordinateSpace: .local)
+                                                    .onEnded { event in
+                                                        let hit = Self.hitTestMobileDonutSlice(
+                                                            location: event.location,
+                                                            plotRect: plotRect,
+                                                            innerRadiusRatio: 0.62,
+                                                            slices: donutPoints
+                                                        )
+                                                        if let hit {
+                                                            UISelectionFeedbackGenerator().selectionChanged()
+                                                            selectedChartCategory = (selectedChartCategory == hit) ? nil : hit
+                                                        } else {
+                                                            selectedChartCategory = nil
+                                                        }
+                                                    }
+                                            )
+                                    }
                                 }
                             }
+                            .frame(height: 244)
+                            .onDisappear { hoveredDonutCategory = nil }
+                        } else {
+                            MobileResponsiveBarLineChartView(
+                                points: points.map { ($0.label, $0.value, $0.formatted) },
+                                metricLabel: metricTitle,
+                                isLineTrend: effectiveStyle == .trend,
+                                accent: accent,
+                                differentiateWithoutColor: differentiateWithoutColor,
+                                selectedCategory: $selectedChartCategory
+                            )
                         }
-                        .frame(height: 250)
-                        .onDisappear { hoveredDonutCategory = nil }
-
-                        mobileRankedBreakdownRows(
-                            points: points,
-                            totalValue: computed.shareDenominator,
-                            showPercentage: !isAverageMetric,
-                            accent: accent,
-                            accessibleAccent: accessibleAccent
-                        )
-                    } else {
-                        MobileResponsiveBarLineChartView(
-                            points: points.map { ($0.label, $0.value, $0.formatted) },
-                            metricLabel: metricTitle,
-                            isLineTrend: effectiveStyle == .trend,
-                            accent: accent,
-                            differentiateWithoutColor: differentiateWithoutColor,
-                            selectedCategory: $selectedChartCategory
-                        )
-
-                        Divider()
-                            .padding(.top, 2)
-
-                        mobileRankedBreakdownRows(
-                            points: points,
-                            totalValue: computed.shareDenominator,
-                            showPercentage: !isAverageMetric,
-                            accent: accent,
-                            accessibleAccent: accessibleAccent
-                        )
                     }
+                    .padding(16)
                 }
-                .padding(18)
                 .background(
                     Color(.secondarySystemGroupedBackground),
-                    in: RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.05), lineWidth: 0.5)
                 )
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel("\(chartTitle) totaling \(totalFormatted) across \(countSummaryText).")
@@ -1487,6 +1532,38 @@ struct MobileInlineChartsView: View {
                         points: points.map { ($0.label, $0.value, $0.formatted) }
                     )
                 )
+
+                // Section 3: Separate Breakdown Card
+                if !points.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("Breakdown")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Text("\(isAverageMetric ? "Average" : "Total") \(totalFormatted)")
+                                .font(.caption.weight(.medium))
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                        }
+
+                        mobileRankedBreakdownRows(
+                            points: points,
+                            totalValue: computed.shareDenominator,
+                            showPercentage: !isAverageMetric,
+                            accent: accent,
+                            accessibleAccent: accessibleAccent
+                        )
+                        .background(
+                            Color(.secondarySystemGroupedBackground),
+                            in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.05), lineWidth: 0.5)
+                        )
+                    }
+                }
             }
             .padding(16)
         }
@@ -1806,6 +1883,197 @@ struct MobileInlineChartsView: View {
         return (capped, overall, max(0.0001, overall), capped.first)
     }
 
+    private struct MobileDashboardKPICardItem: Identifiable {
+        let id: String
+        let label: String
+        let value: String
+        let footnote: String?
+    }
+
+    private func mobileActiveFilterBanner(accessibleAccent: Color) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "line.3.horizontal.decrease")
+                .font(.caption.weight(.semibold))
+                .symbolVariant(.none)
+                .foregroundStyle(accessibleAccent)
+                .accessibilityHidden(true)
+
+            Text("Showing filtered subset")
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+
+            Spacer(minLength: 8)
+
+            Button {
+                store.clearQuickFilters(in: collection.id)
+            } label: {
+                Text("Clear Filter")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(accessibleAccent)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Color(.tertiarySystemGroupedBackground), in: Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
+        .background(
+            Color(.secondarySystemGroupedBackground),
+            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.05), lineWidth: 0.5)
+        )
+    }
+
+    private func mobileOverviewKPIGridSection(
+        pluralCap: String,
+        resolvedMetric: (mode: MobileChartMetricMode, field: FieldDefinition?),
+        isAverageMetric: Bool,
+        totalFormatted: String,
+        activeGroupField: FieldDefinition?,
+        resolvedGroup: MobileChartGroupTarget,
+        points: [MobilePointRow],
+        highestPoint: MobilePointRow?
+    ) -> some View {
+        let baseMetrics = MobileCollectionBentoMetricsResolver.resolve(
+            store: store,
+            collection: collection,
+            documents: docs
+        )
+        let kpiItems: [MobileDashboardKPICardItem] = {
+            var items: [MobileDashboardKPICardItem] = []
+            if baseMetrics.isEmpty {
+                items.append(
+                    MobileDashboardKPICardItem(
+                        id: "items-count",
+                        label: pluralCap,
+                        value: "\(docs.count)",
+                        footnote: nil
+                    )
+                )
+            } else {
+                for m in baseMetrics.prefix(3) {
+                    items.append(
+                        MobileDashboardKPICardItem(
+                            id: m.id,
+                            label: m.label,
+                            value: m.value,
+                            footnote: nil
+                        )
+                    )
+                }
+            }
+
+            if let mf = resolvedMetric.field, items.count < 4 {
+                let chartLabel = isAverageMetric ? "Avg \(mf.name)" : "Total \(mf.name)"
+                if !items.contains(where: { $0.value == totalFormatted }) {
+                    items.append(
+                        MobileDashboardKPICardItem(
+                            id: "active-chart-total",
+                            label: chartLabel,
+                            value: totalFormatted,
+                            footnote: nil
+                        )
+                    )
+                }
+            }
+
+            if items.count < 4,
+               resolvedGroup != .eachItem,
+               points.count >= 2,
+               let top = highestPoint ?? points.first {
+                let topLabel = activeGroupField.map { "Top \($0.name)" } ?? "Top Group"
+                items.append(
+                    MobileDashboardKPICardItem(
+                        id: "top-group",
+                        label: topLabel,
+                        value: top.label,
+                        footnote: top.formatted
+                    )
+                )
+            }
+
+            return Array(items.prefix(4))
+        }()
+
+        let columnCount = (horizontalSizeClass == .regular)
+            ? min(max(2, kpiItems.count), 4)
+            : 2
+        let gridColumns = Array(repeating: GridItem(.flexible(), spacing: 10), count: columnCount)
+
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("Overview")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+            LazyVGrid(columns: gridColumns, spacing: 10) {
+                ForEach(kpiItems) { item in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(item.label)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text(item.value)
+                                .font(.title3.weight(.semibold))
+                                .monospacedDigit()
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+
+                            if let footnote = item.footnote {
+                                Spacer(minLength: 4)
+                                Text(footnote)
+                                    .font(.caption)
+                                    .monospacedDigit()
+                                    .foregroundStyle(.tertiary)
+                                    .lineLimit(1)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
+                    .background(
+                        Color(.secondarySystemGroupedBackground),
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.05), lineWidth: 0.5)
+                    )
+                }
+            }
+        }
+    }
+
+    private func mobileControlPillLabel(text: String) -> some View {
+        HStack(spacing: 5) {
+            Text(text)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+            Image(systemName: "chevron.up.chevron.down")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+        }
+        .fixedSize(horizontal: true, vertical: false)
+        .padding(.horizontal, 11)
+        .padding(.vertical, 6)
+        .background(Color(.tertiarySystemGroupedBackground), in: Capsule())
+        .overlay(
+            Capsule()
+                .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.07), lineWidth: 0.5)
+        )
+    }
+
     private func mobileRankedBreakdownRows(
         points: [MobilePointRow],
         totalValue: Double,
@@ -1815,12 +2083,14 @@ struct MobileInlineChartsView: View {
     ) -> some View {
         let cappedPoints = Array(points.prefix(20))
         let visiblePoints = showAllBreakdownRows ? cappedPoints : Array(cappedPoints.prefix(6))
+        let maxPointVal = max(0.0001, cappedPoints.map { max(0, $0.value) }.max() ?? 1)
 
         return VStack(spacing: 0) {
             ForEach(Array(visiblePoints.enumerated()), id: \.element.label) { idx, item in
                 let pct = (showPercentage && totalValue > 0)
                     ? FieldValue.clampedInt((max(0, item.value) / totalValue * 100).rounded())
                     : nil
+                let fillFraction = min(1.0, max(0.04, max(0, item.value) / maxPointVal))
                 let isSelected = (selectedChartCategory == item.label)
 
                 Button {
@@ -1834,40 +2104,60 @@ struct MobileInlineChartsView: View {
                         selectedChartCategory = item.label
                     }
                 } label: {
-                    HStack(spacing: 8) {
-                        Text("\(idx + 1).")
-                            .font(.caption.weight(.semibold))
+                    HStack(spacing: 10) {
+                        Text("\(idx + 1)")
+                            .font(.caption.weight(.medium))
                             .monospacedDigit()
                             .foregroundStyle(isSelected ? accessibleAccent : .secondary)
-                            .frame(width: 22, alignment: .leading)
+                            .frame(width: 18, alignment: .leading)
+
                         Text(item.label)
                             .font(.subheadline.weight(isSelected ? .semibold : .regular))
                             .foregroundStyle(.primary)
                             .lineLimit(1)
-                        Spacer()
+
+                        Spacer(minLength: 8)
+
+                        if showPercentage && horizontalSizeClass == .regular {
+                            ZStack(alignment: .leading) {
+                                Capsule()
+                                    .fill(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.06))
+                                    .frame(width: 72, height: 5)
+                                Capsule()
+                                    .fill(accent.opacity(isSelected ? 0.95 : 0.72))
+                                    .frame(width: round(72 * fillFraction), height: 5)
+                            }
+                            .accessibilityHidden(true)
+                        }
+
                         if let pct {
                             Text("\(pct)%")
-                                .font(.caption)
+                                .font(.footnote)
                                 .monospacedDigit()
-                                .foregroundStyle(.tertiary)
+                                .foregroundStyle(.secondary)
+                                .frame(width: 40, alignment: .trailing)
                         }
+
                         Text(item.formatted)
                             .font(.subheadline.weight(.semibold))
                             .monospacedDigit()
                             .foregroundStyle(isSelected ? accessibleAccent : .primary)
+                            .frame(minWidth: 68, alignment: .trailing)
                     }
-                    .padding(.vertical, 9)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 11)
+                    .background(isSelected ? accent.opacity(colorScheme == .dark ? 0.12 : 0.06) : Color.clear)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
 
                 if idx < visiblePoints.count - 1 {
-                    Divider().padding(.leading, 30)
+                    Divider().padding(.leading, 44)
                 }
             }
 
             if cappedPoints.count > 6 {
-                Divider().padding(.leading, 30)
+                Divider().padding(.leading, 16)
                 Button {
                     withAnimation(.spring(duration: 0.25)) {
                         showAllBreakdownRows.toggle()
@@ -1882,13 +2172,13 @@ struct MobileInlineChartsView: View {
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(.tertiary)
                     }
-                    .padding(.vertical, 9)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 11)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(.top, 2)
     }
 
     private static func hitTestMobileDonutSlice(
@@ -2191,45 +2481,5 @@ struct MobileResponsiveBarLineChartView: View {
                 containerWidth = newWidth
             }
         }
-    }
-}
-
-struct MobileChartAudioDescriptor: AXChartDescriptorRepresentable, Sendable {
-    let title: String
-    let metricLabel: String
-    let totalFormatted: String
-    let isContinuousLine: Bool
-    let points: [(label: String, value: Double, formatted: String)]
-
-    func makeChartDescriptor() -> AXChartDescriptor {
-        let xAxis = AXCategoricalDataAxisDescriptor(
-            title: "Category",
-            categoryOrder: points.map(\.label)
-        )
-        let values = points.map(\.value)
-        let minVal = min(0, values.min() ?? 0)
-        let maxVal = max(1, values.max() ?? 1)
-        let yAxis = AXNumericDataAxisDescriptor(
-            title: metricLabel,
-            range: minVal...maxVal,
-            gridlinePositions: []
-        ) { value in
-            String(format: "%.2f", value)
-        }
-        let series = AXDataSeriesDescriptor(
-            name: metricLabel,
-            isContinuous: isContinuousLine,
-            dataPoints: points.map { pt in
-                AXDataPoint(x: pt.label, y: pt.value, label: "\(pt.label): \(pt.formatted)")
-            }
-        )
-        return AXChartDescriptor(
-            title: title,
-            summary: "\(points.count) categories totaling \(totalFormatted).",
-            xAxis: xAxis,
-            yAxis: yAxis,
-            additionalAxes: [],
-            series: [series]
-        )
     }
 }

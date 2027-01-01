@@ -60,6 +60,10 @@
 	<string>Curio uses the camera only when you scan a 1D or 2D barcode in Barcode Studio.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Curio uses Touch ID to unlock the app, open private collections, and reveal encrypted secret fields.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Curio uses Reminders only when you tap Add to Apple Reminders on a date, warranty, or renewal item.</string>
+	<key>NSRemindersUsageDescription</key>
+	<string>Curio uses Reminders only when you tap Add to Apple Reminders on a date, warranty, or renewal item.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Curio uses your local Wi-Fi or Personal Hotspot to sync end-to-end encrypted collections directly between your Mac, iPhone, and iPad without cloud servers.</string>
 	<key>UTExportedTypeDeclarations</key>

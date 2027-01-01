@@ -3,22 +3,54 @@ import AppKit
 import CurioCore
 import SwiftUI
 import UniformTypeIdentifiers
+import UserNotifications
 
 @MainActor
-final class CurioMacAppDelegate: NSObject, NSApplicationDelegate {
+final class CurioMacAppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
+    private var lastForegroundSyncCheckAt: TimeInterval = 0
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
-        if ZeroKnowledgeiCloudRelay.isCloudKitContainerEntitled
-            && CurioSyncSettings.shared.isEncryptediCloudRelayEnabled
-            && !CurioPrivacyPolicy.shared.isOfflineModeEnabled {
-            NSApplication.shared.registerForRemoteNotifications()
+        if Bundle.main.bundlePath.hasSuffix(".app") {
+            UNUserNotificationCenter.current().delegate = self
         }
+        if CurioSyncSettings.shared.isEncryptediCloudRelayEnabled
+            && !CurioPrivacyPolicy.shared.isOfflineModeEnabled {
+            if ZeroKnowledgeiCloudRelay.isCloudKitContainerEntitled {
+                NSApplication.shared.registerForRemoteNotifications()
+            }
+            CurioAppEnvironment.shared.activeStore.scheduleAutomaticSyncIfEnabled(delayNanoseconds: 700_000_000)
+        }
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil,
+              CurioSyncSettings.shared.isEncryptediCloudRelayEnabled,
+              !CurioPrivacyPolicy.shared.isOfflineModeEnabled else { return }
+        let now = Date().timeIntervalSince1970
+        guard now - lastForegroundSyncCheckAt >= 15 else { return }
+        lastForegroundSyncCheckAt = now
+        CurioAppEnvironment.shared.activeStore.scheduleAutomaticSyncIfEnabled(delayNanoseconds: 400_000_000)
     }
 
     func application(_ application: NSApplication, didReceiveRemoteNotification userInfo: [String: Any]) {
         guard CurioSyncSettings.shared.isEncryptediCloudRelayEnabled,
               !CurioPrivacyPolicy.shared.isOfflineModeEnabled else { return }
         CurioAppEnvironment.shared.activeStore.scheduleAutomaticSyncIfEnabled(delayNanoseconds: 250_000_000)
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        let deepLink = response.notification.request.content.userInfo["curioDeepLink"] as? String
+        if let deepLink, let url = URL(string: deepLink) {
+            Task { @MainActor in
+                CurioAppEnvironment.shared.activeStore.handleIncomingURL(url)
+            }
+        }
+        completionHandler()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -150,6 +182,11 @@ struct CurioApp: App {
                     store.showNotebookEditorSheet = true
                 }
                 .disabled(isLocked || store.isOnboardingTutorialActive)
+
+                Button("New Web Clip…") {
+                    store.beginNewWebClipSheet()
+                }
+                .disabled(isLocked || store.isOnboardingTutorialActive)
                 
                 Divider()
                 
@@ -157,6 +194,12 @@ struct CurioApp: App {
                     store.openBarcodeStudio(tab: .scan)
                 }
                 .keyboardShortcut("b", modifiers: [.command, .option])
+                .disabled(isLocked || store.isOnboardingTutorialActive)
+
+                Button("Storage, Lending & QR Labels…") {
+                    store.openSpatialStorageModal(tab: .storage)
+                }
+                .keyboardShortcut("l", modifiers: [.command, .option])
                 .disabled(isLocked || store.isOnboardingTutorialActive)
             }
             
@@ -295,6 +338,12 @@ struct CurioApp: App {
                 }
                 .keyboardShortcut("3", modifiers: [.command, .shift])
                 .disabled(isLocked || store.showingFavoritesOnly || store.activeCollection == nil || store.activeCollection?.containerKind != .collection)
+
+                Button("as Calendar") {
+                    store.setInlineWorkspaceMode(.calendar)
+                }
+                .keyboardShortcut("5", modifiers: [.command, .shift])
+                .disabled(isLocked || store.showingFavoritesOnly || store.activeCollection == nil || store.activeCollection?.containerKind != .collection)
                 
                 Divider()
                 
@@ -337,8 +386,14 @@ struct CurioApp: App {
                 .disabled(isLocked)
             }
             
-            // MARK: Go Menu (Back, Pinned & Quick Collection Jump)
+            // MARK: Go Menu (Home, Back, Pinned & Quick Collection Jump)
             CommandMenu("Go") {
+                Button("Home") {
+                    store.openWorkspaceHome()
+                }
+                .keyboardShortcut("h", modifiers: [.command, .shift])
+                .disabled(isLocked)
+
                 Button("Back") {
                     if store.isViewingDocumentFromGallery {
                         store.returnToInlineGalleryGrid()
@@ -462,8 +517,23 @@ struct CurioApp: App {
                 .disabled(isLocked || store.selectedDocumentIDs.isEmpty)
             }
             
-            // MARK: Tools Menu (Vault Lock, Security, API Keys, Shortcuts & Integrations)
+            // MARK: Tools Menu (Device Sync, Vault Lock, Security, API Keys, Shortcuts & Integrations)
             CommandMenu("Tools") {
+                Button("Linked Devices & Sync…") {
+                    presentAppWindowAndOpenLinkedDevices()
+                }
+                .keyboardShortcut("s", modifiers: [.command, .option])
+                .disabled(isLocked || store.isOnboardingTutorialActive)
+                
+                Button(store.isRunningSyncNow ? "Syncing Linked Devices…" : "Sync Linked Devices Now") {
+                    Task { @MainActor in
+                        await store.synchronizeLinkedDevicesNow()
+                    }
+                }
+                .disabled(isLocked || !store.hasLinkedSyncPeers || store.isRunningSyncNow)
+                
+                Divider()
+                
                 Button("Lock Curio") {
                     store.lockAppNow()
                 }
@@ -526,6 +596,16 @@ struct CurioApp: App {
                     store.openGettingStartedGuide()
                 }
                 .disabled(isLocked)
+
+                Button("Start Interactive Guided Tour") {
+                    NSApp.activate(ignoringOtherApps: true)
+                    if let win = NSApp.windows.first(where: { $0.canBecomeKey }) {
+                        win.makeKeyAndOrderFront(nil)
+                    }
+                    CurioFocusHelper.resignActiveTextInput()
+                    store.startInteractiveGuidedTour()
+                }
+                .disabled(isLocked)
                 
                 Button("Show Welcome Screen…") {
                     NSApp.activate(ignoringOtherApps: true)
@@ -575,6 +655,16 @@ struct CurioApp: App {
                 }
             }
         }
+    }
+    
+    private func presentAppWindowAndOpenLinkedDevices() {
+        guard !store.isAppLocked else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        if let win = NSApp.windows.first(where: { $0.canBecomeKey }) {
+            win.makeKeyAndOrderFront(nil)
+        }
+        CurioFocusHelper.resignActiveTextInput()
+        store.openLinkedDevicesSheet()
     }
     
     private func presentAppWindowAndOpenSettings(subpage: String?) {

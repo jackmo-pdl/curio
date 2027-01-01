@@ -380,7 +380,6 @@ struct MobileFirstTimeDecryptionKeySheet: View {
                                 didCopyKey ? "Copied Decryption Key" : "Copy Decryption Key",
                                 systemImage: didCopyKey ? "checkmark" : "doc.on.doc"
                             )
-                            .curioCopyCheckmarkTransition()
                             .font(.body.weight(.semibold))
                             .frame(maxWidth: .infinity)
                         }
@@ -932,7 +931,7 @@ struct MobileProPaywallContent: View {
         List {
             Section {
                 VStack(spacing: 12) {
-                    CurioMobileBadgeIcon(systemName: "crown.fill", colorHex: "#5856D6", size: 52)
+                    CurioMobileBadgeIcon(systemName: "crown.fill", colorHex: CurioSemanticAccentHex.settingsClassicBlue, size: 52)
                         .padding(.top, 6)
 
                     Text("Curio Pro")
@@ -961,7 +960,7 @@ struct MobileProPaywallContent: View {
 
             Section {
                 Label("Unlimited documents in every collection", systemImage: "infinity")
-                Label("All 23 field types, Group fields & live formulas", systemImage: "function")
+                Label("All 27 field types, Group fields & live formulas", systemImage: "function")
                 Label("Encrypted Device Sync & Protected Collections", systemImage: "lock.shield.fill")
                 Label("Universal Purchase + Family Sharing", systemImage: "person.2.fill")
             } header: {
@@ -1081,17 +1080,17 @@ enum MobileQuickGuideTopic: String, CaseIterable, Identifiable {
     var overview: String {
         switch self {
         case .collections:
-            return "Organize books, subscriptions, research, inventory, or media into structured collections — and nest sub-collections cleanly inside parent folders."
+            return "Organize gear, warranties, books, subscriptions, research, or media into structured collections — describe any collection in plain English for 100% on-device AI field design, pick a template, or nest sub-collections."
         case .fieldsAndFormulas:
-            return "Customize every collection with 23 specialized field types — including repeating Group fields, Conditional Visibility rules, live Formulas, and cross-collection Summary rollups."
+            return "Customize every collection with 27 specialized field types — including File / PDF attachments (searchable offline via Vision OCR), repeating Group fields, Conditional Visibility, Natural-Language Formulas, and Summary rollups."
         case .documentsAndLinks:
-            return "Capture rich documents with cover art, encrypted passwords, and two-way relational links that connect documents across collections."
+            return "Capture rich items with live Camera Receipt/Shelf field scan, built-in Markdown & Checklist Page Notes, live [[card:...]] / [[view:...]] embeds, and two-way relational links."
         case .summaryExplorerCharts:
-            return "Aggregate live totals in the Summary card, switch between List, Gallery, Table, and Board views, or open the Charts modal."
+            return "Aggregate live totals in the Summary card, switch across List, Gallery, Map, Table, Board, Calendar, and Charts, or organize Room → Shelf → Box storage bins with printable Avery QR labels."
         case .spreadsheetsImportExport:
-            return "Round-trip tables effortlessly with Apple Numbers, Excel, and Google Sheets without creating duplicate rows, or back up your entire workspace."
+            return "Sync automatically across your Apple Account end-to-end encrypted via iCloud, round-trip tables with Numbers/Excel/Sheets, import Notion ZIPs, or back up your entire workspace."
         case .shortcutsAndDeepLinks:
-            return "Automate Curio with 12 native Apple Shortcuts actions and zero-code curio:// quick-capture and deep-link URLs."
+            return "Automate Curio with 53 native Apple Shortcuts actions, 35 starter workflows, interactive Home Screen widgets, and zero-code curio:// quick-capture URLs."
         }
     }
 
@@ -1099,42 +1098,40 @@ enum MobileQuickGuideTopic: String, CaseIterable, Identifiable {
         switch self {
         case .collections:
             return [
-                ("Create a Collection", "Tap + in Collections to start from a custom schema, import a CSV file, or pick a curated template."),
+                ("Create or Describe with On-Device AI", "Tap + in Collections to describe any collection in plain English for on-device AI field design, import a CSV/Notion archive, or pick a curated template."),
                 ("Nest Sub-collections", "Set Location to any parent collection when creating or editing a collection."),
                 ("Protect Sensitive Data", "Enable 'Protect with password / Face ID' for AES-256-GCM encryption at rest, or 'Keep on this device only' to exclude a collection from sync."),
-                ("Pin Key Documents", "Swipe right on any document or tap the pin icon so important items stay handy in the Pinned tab.")
+                ("Pin Key Documents", "Swipe right on any item or tap the pin icon so important items stay handy in the Pinned hub.")
             ]
         case .fieldsAndFormulas:
             return [
-                ("Open Fields", "Open any collection or document and tap ⋯ → Fields to add, edit, or reorder fields."),
-                ("Repeating Group Fields", "Add a Group field to capture either a fixed number of numbered slots or a dynamic '+ Add' list of any item type."),
-                ("Conditional Field Visibility", "Enable 'Show Only When Conditions Match' on any field to dynamically show or hide fields based on visual rules or formulas."),
-                ("Write Live Formulas", "Add a Formula field and tap field tokens like {Amount} to compute math, conditionals, or cross-link expressions."),
+                ("Open Fields & Attach Searchable PDFs", "Tap ⋯ → Fields to add 27 field types — including File / PDF attachments (indexed offline via Vision OCR) and Date fields with local Expiry Reminders."),
+                ("Repeating Group & Conditional Fields", "Add a Group field for dynamic repeating lists, or enable Conditional Visibility to dynamically show or hide fields."),
+                ("Natural-Language Formula Assistant", "Inside any Formula field, describe a calculation in plain English (e.g. 'price with 8.25% tax') or tap {Field} tokens across 62 built-in functions."),
                 ("Aggregate with Summary Fields", "Add a Summary field pointing to a Document, Documents, or Inverse Relationship field to calculate Count, Sum, Average, Min, or Max.")
             ]
         case .documentsAndLinks:
             return [
-                ("Add & Edit Documents", "Tap the compose icon (pencil in a square) in a collection or document to create a new document, or tap the dials icon next to it inside a document to edit that document."),
-                ("Link Across Collections", "Add a Document (single link) or Documents (multi-link) field targeting another collection."),
-                ("Automatic Two-Way Relationships", "Keep 'Add Inverse Relationship' enabled so the target collection automatically lists every back-linked document."),
-                ("Auto-Fill & Barcode Scan", "Enable 'Auto fill from online catalog' on a collection to scan ISBN/EAN barcodes or search public catalogs.")
+                ("Camera Receipt & Barcode Scan", "When adding or editing an item, tap Camera, Photo, or PDF under Vision Receipt & Shelf Field Scan to auto-fill prices, dates, and serials on-device — or scan ISBN/UPC barcodes."),
+                ("Page Notes & Live [[Embeds]]", "Scroll below any item's fields to jot checklists (- [ ]) and Markdown notes directly on that item. In Notebooks, type [[ to link items or embed [[card:...]] and [[view:...]] blocks."),
+                ("Two-Way Relationships & Web Clips", "Connect items across collections with automatic reciprocal backlinks, or share Safari pages into Curio for offline-readable Web Clips.")
             ]
         case .summaryExplorerCharts:
             return [
-                ("Configure Summary", "Tap ⋯ → Summary in a collection to show live document counts, Sums, Averages, Mins, or Maxes."),
-                ("Switch View Modes", "Tap the View Mode button in the toolbar to switch cleanly between List, Gallery, Table, and Board."),
-                ("Open Charts Modal", "Tap the Charts button or ⋯ → Charts to open Bar, Donut, and Trend Swift Charts in a popup sheet.")
+                ("Configure Live Summary", "Tap ⋯ → Summary in a collection to show live item counts, Sums, Averages, Mins, Maxes, or Percent True metrics."),
+                ("Switch Across 7 Views & Calendar", "Tap the View Mode button to switch between List, Gallery, Map, Table, Board, and Calendar — or open Bar, Donut, and Trend Swift Charts."),
+                ("Storage Bins, Lending & QR Box Labels", "Tap ⋯ → Storage, Lending & QR Box Labels… to map Room → Shelf → Box → Item, track loaned items with due dates, and print Avery 5160 / 5163 / 22806 QR sticker sheets.")
             ]
         case .spreadsheetsImportExport:
             return [
-                ("Copy & Paste Tables", "Open Settings → Spreadsheets, Import & Export to copy a collection for Numbers, Excel, or Google Sheets."),
-                ("Idempotent Sync", "Paste & Sync Rows or Sync Spreadsheet File matches rows by Short ID or Title — updating existing documents cleanly without duplicates."),
+                ("Zero-QR Same-Apple-ID Encrypted Sync", "Devices signed into your Apple Account sync automatically end-to-end encrypted via iCloud, with optional QR pairing for Local Wi-Fi or separate accounts."),
+                ("Copy, Paste & Notion Import", "Open Settings → Spreadsheets, Import & Export to round-trip rows with Numbers/Excel/Sheets by Short ID or Title, or import Notion export ZIPs."),
                 ("Encrypted Backups", "Export a zero-knowledge AES-256-GCM encrypted .curioarchive or lossless JSON backup anytime.")
             ]
         case .shortcutsAndDeepLinks:
             return [
-                ("Apple Shortcuts", "Search for 'Curio' in Apple Shortcuts to automate Add Document, Find Documents, Calculate Summary, and Sync Spreadsheet."),
-                ("Instant URL Capture", "Open curio://add?collection=Name&title=Item&Field=Value links from notes, launchers, or bookmarklets.")
+                ("53 Apple Shortcuts Actions & 35 Starters", "Open Settings → Siri & Apple Shortcuts (or the Apple Shortcuts app) to automate Create, Update, Search, Barcode Lookup, Calculate Summary, and Sync Spreadsheet."),
+                ("Instant URL Capture & Widgets", "Open curio://add?collection=Name&title=Item&Field=Value links from notes or launchers, and add Curio widgets to your Home Screen.")
             ]
         }
     }
@@ -1142,13 +1139,13 @@ enum MobileQuickGuideTopic: String, CaseIterable, Identifiable {
     var example: String {
         switch self {
         case .collections:
-            return "Collections → + → Custom / Import CSV / Templates"
+            return "Collections → + → Describe with AI / Templates / Import CSV"
         case .fieldsAndFormulas:
             return "IF({Duration} == \"Year\", {Amount} / 12, {Amount})\nROUND({Price} * 1.0825, 2)"
         case .documentsAndLinks:
-            return "curio://open?id=AB12CD"
+            return "[[Item Title]]   [[card:Item Title]]   [[view:Collection/View]]"
         case .summaryExplorerCharts:
-            return "View Mode → List, Gallery, Table, Board  |  ⋯ → Charts"
+            return "Views → List, Gallery, Map, Table, Board, Calendar  |  ⋯ → Storage & QR Labels"
         case .spreadsheetsImportExport:
             return "Matched columns on Paste/Sync: Short ID, Title, and Field Names"
         case .shortcutsAndDeepLinks:
@@ -1166,7 +1163,7 @@ struct QuickGuideSettingsPage: View {
                         QuickGuideTopicDetailPage(topic: topic)
                     } label: {
                         HStack(spacing: 12) {
-                            CurioMobileBadgeIcon(systemName: topic.iconName, colorHex: topic.colorHex)
+                            CurioMobileBadgeIcon(systemName: topic.iconName, colorHex: CurioSemanticAccentHex.settingsClassicBlue)
                             Text(topic.numberTitle)
                                 .font(.body)
                         }
@@ -1189,7 +1186,7 @@ struct QuickGuideTopicDetailPage: View {
         List {
             Section {
                 HStack(alignment: .top, spacing: 12) {
-                    CurioMobileBadgeIcon(systemName: topic.iconName, colorHex: topic.colorHex, size: 34)
+                    CurioMobileBadgeIcon(systemName: topic.iconName, colorHex: CurioSemanticAccentHex.settingsClassicBlue, size: 34)
                     Text(topic.overview)
                         .font(.subheadline)
                 }
@@ -1201,7 +1198,7 @@ struct QuickGuideTopicDetailPage: View {
                     HStack(alignment: .top, spacing: 12) {
                         Text("\(idx + 1)")
                             .font(.caption.weight(.bold))
-                            .foregroundStyle(Color.curioAccessibleForeground(hex: topic.colorHex, colorScheme: colorScheme))
+                            .foregroundStyle(Color.curioSystemIconColor(hex: topic.colorHex, colorScheme: colorScheme))
                             .frame(width: 22, height: 22)
                             .background(Color(hex: topic.colorHex).opacity(0.14), in: Circle())
 
@@ -1670,7 +1667,6 @@ struct MobileAppLockOverlayView: View {
                     Image(systemName: bioSymbol)
                         .font(.largeTitle.weight(.medium))
                         .foregroundStyle(Color.accentColor)
-                        .curioLockSymbolEffects(failedAttemptCount: store.passphraseFailureRevision)
                 }
 
                 VStack(spacing: 8) {
@@ -1919,6 +1915,194 @@ struct MobileTopLevelPrivacyShieldWindowHost: UIViewRepresentable {
             hideShieldWindow()
             hostingController = nil
             shieldWindow = nil
+        }
+    }
+}
+
+// MARK: - Mobile Sync Mode Detail Page (Local Wi-Fi & Encrypted iCloud Relay)
+
+struct MobileSyncModeDetailPage: View {
+    enum Mode {
+        case localWiFi
+        case iCloudRelay
+    }
+
+    @Bindable var store: MobileWorkspaceStore
+    let mode: Mode
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var showOfflineRelayConsentAlert: Bool = false
+    @State private var showiCloudRelayFolderPicker: Bool = false
+
+    private var title: String {
+        switch mode {
+        case .localWiFi:
+            return "Local Wi-Fi & Hotspot"
+        case .iCloudRelay:
+            return "Encrypted iCloud Relay"
+        }
+    }
+
+    private var iconName: String {
+        switch mode {
+        case .localWiFi:
+            return "wifi"
+        case .iCloudRelay:
+            return "icloud.fill"
+        }
+    }
+
+    private var bulletPoints: [String] {
+        switch mode {
+        case .localWiFi:
+            return [
+                "Syncs directly peer-to-peer between your iPhone, iPad, and Mac over local Wi-Fi or Personal Hotspot.",
+                "Works even while Offline Mode is enabled — requires zero internet access, accounts, or servers.",
+                "Protected end-to-end with QR-keyed post-quantum encryption and verifiable 60-digit Safety Numbers."
+            ]
+        case .iCloudRelay:
+            return [
+                "Automatically connects your iPhone, iPad, and Mac on the same Apple ID via end-to-end encrypted iCloud Keychain — no QR scan needed.",
+                "Exchanges only fixed-size (4 KB, 64 KB, or 1 MB) padded ciphertext envelopes through your private iCloud container.",
+                "Zero cloud key custody — neither Apple nor Curio ever sees collection names, item titles, or unencrypted keys (RAM-Only Vault keys are never uploaded)."
+            ]
+        }
+    }
+
+    var body: some View {
+        let _ = store.syncStatusRevision
+        let _ = store.privacyRefreshRevision
+        let syncSettings = CurioSyncSettings.shared
+        let relayBacking = store.iCloudRelay.activeTransportBacking
+
+        return List {
+            Section {
+                Toggle(isOn: Binding(
+                    get: {
+                        mode == .localWiFi
+                            ? syncSettings.isLocalPeerSyncEnabled
+                            : syncSettings.isEncryptediCloudRelayEnabled
+                    },
+                    set: { enabled in
+                        if mode == .localWiFi {
+                            store.setLocalPeerSyncEnabled(enabled)
+                        } else if enabled {
+                            if CurioPrivacyPolicy.shared.isOfflineModeEnabled {
+                                showOfflineRelayConsentAlert = true
+                            } else {
+                                enableEncryptediCloudRelay()
+                            }
+                        } else {
+                            syncSettings.isEncryptediCloudRelayEnabled = false
+                            CurioTipKitCoordinator.markSyncServiceUsed()
+                            store.syncStatusRevision &+= 1
+                        }
+                    }
+                )) {
+                    HStack(spacing: 12) {
+                        CurioMobileBadgeIcon(systemName: iconName, colorHex: "#0088FF")
+                        Text(title)
+                    }
+                }
+
+                if mode == .iCloudRelay && syncSettings.isEncryptediCloudRelayEnabled {
+                    Toggle("Automatic Same-Apple-ID Sync", isOn: Binding(
+                        get: { syncSettings.isSameAppleIDAutoSyncEnabled },
+                        set: { autoEnabled in
+                            syncSettings.isSameAppleIDAutoSyncEnabled = autoEnabled
+                            store.syncStatusRevision &+= 1
+                            if autoEnabled {
+                                store.scheduleAutomaticSyncIfEnabled()
+                            }
+                        }
+                    ))
+
+                    if store.isThisDeviceRevokedFromSameAppleIDSync {
+                        Button {
+                            store.reconnectThisDeviceToSameAppleIDSync()
+                        } label: {
+                            HStack {
+                                Label("Reconnect This Device", systemImage: "arrow.triangle.2.circlepath.icloud")
+                                Spacer()
+                            }
+                        }
+                    }
+                }
+
+                if mode == .iCloudRelay
+                    && syncSettings.isEncryptediCloudRelayEnabled
+                    && !ZeroKnowledgeiCloudRelay.isCloudKitContainerEntitled {
+                    Button {
+                        showiCloudRelayFolderPicker = true
+                    } label: {
+                        LabeledContent("Relay Folder") {
+                            Text(
+                                (syncSettings.iCloudRelayFolderDisplayPath.flatMap { !$0.isEmpty ? ($0 as NSString).lastPathComponent : nil })
+                                    ?? relayBacking.displayLabel
+                            )
+                            .foregroundStyle(.secondary)
+                        }
+                    }
+                    .foregroundStyle(.primary)
+                }
+            }
+
+            Section {
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(Array(bulletPoints.enumerated()), id: \.offset) { _, point in
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Circle()
+                                .fill(Color.curioSystemIconColor(hex: "#0088FF", colorScheme: colorScheme))
+                                .frame(width: 6, height: 6)
+                                .offset(y: -1)
+                            Text(point)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                .padding(.vertical, 6)
+            } header: {
+                CurioMobileSectionHeader("How It Works")
+            }
+            .textCase(nil)
+        }
+        .listStyle(.insetGrouped)
+        .curioMobileListEdgeBlur()
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .alert("Offline Mode Is On", isPresented: $showOfflineRelayConsentAlert) {
+            Button("Keep Offline", role: .cancel) {}
+            Button("Disable Offline Mode") {
+                CurioPrivacyPolicy.shared.isOfflineModeEnabled = false
+                store.privacyRefreshRevision &+= 1
+                enableEncryptediCloudRelay()
+            }
+        } message: {
+            Text("Encrypted iCloud Relay exchanges only zero-knowledge post-quantum padded ciphertext over iCloud. Turn off Offline Mode to enable it?")
+        }
+        .fileImporter(
+            isPresented: $showiCloudRelayFolderPicker,
+            allowedContentTypes: [.folder],
+            allowsMultipleSelection: false
+        ) { result in
+            if case .success(let urls) = result, let folder = urls.first {
+                store.configureiCloudRelayFolderURL(folder)
+            }
+        }
+    }
+
+    private func enableEncryptediCloudRelay() {
+        CurioSyncSettings.shared.isEncryptediCloudRelayEnabled = true
+        if ZeroKnowledgeiCloudRelay.isCloudKitContainerEntitled {
+            UIApplication.shared.registerForRemoteNotifications()
+        }
+        CurioTipKitCoordinator.markSyncServiceUsed()
+        store.syncStatusRevision &+= 1
+        if store.iCloudRelay.isReadyWithoutFolderPrompt {
+            store.scheduleAutomaticSyncIfEnabled()
+        } else {
+            showiCloudRelayFolderPicker = true
         }
     }
 }

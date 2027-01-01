@@ -380,7 +380,7 @@ extension CurioVaultSessionStore {
         subtitle: String = "",
         iconName: String = "folder",
         showsIcon: Bool = true,
-        accentHex: String = "#007AFF",
+        accentHex: String = "#0088FF",
         parentID: UUID? = nil,
         isLocked: Bool = false,
         localOnly: Bool = false,
@@ -693,7 +693,7 @@ extension CurioVaultSessionStore {
         let ctx = context ?? formulaContext
         let lv = FormulaAndSummaryEngine.evaluateField(field, for: lhs, in: ctx)
         let rv = FormulaAndSummaryEngine.evaluateField(field, for: rhs, in: ctx)
-        if let ln = lv.numericValue, let rn = rv.numericValue {
+        if let ln = lv.numericValue, let rn = rv.numericValue, ln.isFinite, rn.isFinite {
             if ln < rn { return .orderedAscending }
             if ln > rn { return .orderedDescending }
             return .orderedSame
@@ -706,6 +706,67 @@ extension CurioVaultSessionStore {
         let ls = displayString(for: field, on: lhs, context: ctx)
         let rs = displayString(for: field, on: rhs, context: ctx)
         return ls.localizedStandardCompare(rs)
+    }
+
+    /// Schwartzian-transform document sort: evaluates `field` once per document (`O(N)`)
+    /// instead of `2 * O(N log N)` times during comparison, preserving exact `compareDocuments` order.
+    public func sortedDocuments(
+        _ documents: [DocumentRecord],
+        by field: FieldDefinition,
+        ascending: Bool,
+        context: FormulaEvaluationContext? = nil
+    ) -> [DocumentRecord] {
+        guard documents.count > 1 else { return documents }
+        let ctx = context ?? formulaContext
+        struct SortEntry {
+            let doc: DocumentRecord
+            let numeric: Double?
+            let date: Date?
+            var displayText: String
+        }
+        var entries: [SortEntry] = []
+        entries.reserveCapacity(documents.count)
+        var allNumeric = true
+        var allDates = true
+        for doc in documents {
+            let val = FormulaAndSummaryEngine.evaluateField(field, for: doc, in: ctx)
+            let num: Double?
+            if let raw = val.numericValue, raw.isFinite {
+                num = raw
+            } else {
+                num = nil
+                allNumeric = false
+            }
+            let date: Date?
+            if case .date(let d) = val {
+                date = d
+            } else {
+                date = nil
+                allDates = false
+            }
+            entries.append(SortEntry(doc: doc, numeric: num, date: date, displayText: ""))
+        }
+        if !allNumeric && !allDates {
+            for idx in entries.indices {
+                entries[idx].displayText = displayString(for: field, on: entries[idx].doc, context: ctx)
+            }
+        }
+        entries.sort { lhs, rhs in
+            let cmp: ComparisonResult
+            if let ln = lhs.numeric, let rn = rhs.numeric {
+                if ln < rn { cmp = .orderedAscending }
+                else if ln > rn { cmp = .orderedDescending }
+                else { cmp = .orderedSame }
+            } else if let ld = lhs.date, let rd = rhs.date {
+                if ld < rd { cmp = .orderedAscending }
+                else if ld > rd { cmp = .orderedDescending }
+                else { cmp = .orderedSame }
+            } else {
+                cmp = lhs.displayText.localizedStandardCompare(rhs.displayText)
+            }
+            return ascending ? (cmp == .orderedAscending) : (cmp == .orderedDescending)
+        }
+        return entries.map(\.doc)
     }
 
     @discardableResult
@@ -899,6 +960,10 @@ extension CurioVaultSessionStore {
                 lines.append("\(field.name): \(val)")
             }
         }
+        if let pageBody = doc.normalizedPageBodyMarkdown {
+            lines.append("")
+            lines.append(pageBody)
+        }
         lines.append("Short ID: \(doc.shortID)")
         return lines.joined(separator: "\n")
     }
@@ -909,7 +974,7 @@ extension CurioVaultSessionStore {
         let visible = FormulaAndSummaryEngine.visibleFields(in: allFields, on: doc, context: ctx).filter {
             $0.kind != .secret && !($0.kind == .group && $0.configuration.groupItemKind == .secret)
         }
-        let reservedKeys = Set(["id", "shortid"])
+        let reservedKeys = Set(["id", "shortid", "pagebodymarkdown"])
         var payload: [String: String] = [:]
         for f in visible {
             let val = displayString(for: f, on: doc, context: ctx)
@@ -917,6 +982,9 @@ extension CurioVaultSessionStore {
                 let key = reservedKeys.contains(f.name.lowercased()) ? "field_\(f.name)" : f.name
                 payload[key] = val
             }
+        }
+        if let pageBody = doc.normalizedPageBodyMarkdown {
+            payload["pageBodyMarkdown"] = pageBody
         }
         payload["id"] = doc.id.uuidString
         payload["shortID"] = doc.shortID
@@ -1026,31 +1094,5 @@ extension CurioVaultSessionStore {
         scheduleBackgroundRemoteImageHydrationIfOnline(in: col.id)
         hostDelegate?.vaultSessionScheduleAutomaticSync()
         return hydrated
-    }
-
-    @discardableResult
-    public func applyCleanTemplateCloneRecipe(
-        from sourceDocID: UUID,
-        clearPrimaryTitle: Bool = false,
-        resetDatesToToday: Bool = true
-    ) throws -> DocumentRecord? {
-        guard let sourceDoc = documentsByID[sourceDocID],
-              let col = collections.first(where: { $0.id == sourceDoc.collectionID }),
-              isCollectionUnlocked(col) else {
-            return nil
-        }
-        let currentCount = totalDocumentCount(in: col.id)
-        if let delegate = hostDelegate, !delegate.vaultSessionCanInsertDocuments(currentCountInCollection: currentCount, adding: 1) {
-            delegate.vaultSessionDidHitFreeTierLimit()
-            return nil
-        }
-        let colFields = fieldsByCollection[col.id] ?? []
-        let cloned = QuickRecipeEngine.cloneDocumentAsCleanTemplate(
-            sourceDoc,
-            fields: colFields,
-            clearPrimaryTitle: clearPrimaryTitle,
-            resetDatesToToday: resetDatesToToday
-        )
-        return try upsertDocument(cloned, editedFieldIDs: Set(cloned.values.keys))
     }
 }

@@ -1,6 +1,5 @@
 import AppKit
 import CoreImage
-import CryptoKit
 import CurioCore
 import Foundation
 import SwiftUI
@@ -247,7 +246,7 @@ struct CurioAppTests {
         #expect(bavel.isFavorite == true)
     }
 
-    @Test("Siri Shortcuts AppIntents & Local Data Bridge API execute CRUD, live Formula reads, Spreadsheet Sync, and CSRF/Token guards")
+    @Test("Siri Shortcuts AppIntents execute CRUD, live Formula reads, Spreadsheet Sync, Summaries, and CSV Export")
     func shortcutsIntentsAndDataBridgeAPI() async throws {
         let tempRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("curio-intents-bridge-\(UUID().uuidString)", isDirectory: true)
@@ -320,77 +319,22 @@ struct CurioAppTests {
         #expect(exportedCSV.contains("Linear Pro"))
         #expect(exportedCSV.contains("iCloud+"))
 
-        // 6. DataBridgeRouter security & REST/CSV verification
-        let bearer = "curio_sk_test_secret_token_1234567890"
-        let feed = "curio_feed_readonly_token_1234567890"
-
-        // Unauthenticated -> 401
-        let unauthResp = DataBridgeRouter.handle(
-            DataBridgeHTTPRequest(method: "GET", rawTarget: "/api/v1/health", headers: ["Host": "127.0.0.1:51420"]),
-            store: store,
-            bearerToken: bearer,
-            feedToken: feed,
-            allowQueryFeedToken: true
-        )
-        #expect(unauthResp.statusCode == 401)
-
-        // Browser Origin header -> 403 Forbidden (anti-CSRF)
-        let csrfResp = DataBridgeRouter.handle(
-            DataBridgeHTTPRequest(
-                method: "GET",
-                rawTarget: "/api/v1/collections",
-                headers: ["Host": "127.0.0.1:51420", "Origin": "https://evil.example", "Authorization": "Bearer \(bearer)"]
-            ),
-            store: store,
-            bearerToken: bearer,
-            feedToken: feed,
-            allowQueryFeedToken: true
-        )
-        #expect(csrfResp.statusCode == 403)
-
-        // Read-only ?feed_token= works for live CSV feed, but is rejected on POST write routes!
-        let liveCSVResp = DataBridgeRouter.handle(
-            DataBridgeHTTPRequest(
-                method: "GET",
-                rawTarget: "/api/v1/collections/\(subCol.id.uuidString)/csv?feed_token=\(feed)",
-                headers: ["Host": "127.0.0.1:51420"]
-            ),
-            store: store,
-            bearerToken: bearer,
-            feedToken: feed,
-            allowQueryFeedToken: true
-        )
-        #expect(liveCSVResp.statusCode == 200)
-        #expect((String(data: liveCSVResp.body, encoding: .utf8) ?? "").contains("Linear Pro"))
-
-        let feedWriteAttempt = DataBridgeRouter.handle(
-            DataBridgeHTTPRequest(
-                method: "POST",
-                rawTarget: "/api/v1/collections/\(subCol.id.uuidString)/documents?feed_token=\(feed)",
-                headers: ["Host": "127.0.0.1:51420"],
-                body: Data("{\"title\":\"Blocked\"}".utf8)
-            ),
-            store: store,
-            bearerToken: bearer,
-            feedToken: feed,
-            allowQueryFeedToken: true
-        )
-        #expect(feedWriteAttempt.statusCode == 401)
-
-        // Full Bearer token POST creates document via REST API
-        let postResp = DataBridgeRouter.handle(
-            DataBridgeHTTPRequest(
-                method: "POST",
-                rawTarget: "/api/v1/collections/\(subCol.id.uuidString)/documents",
-                headers: ["Host": "127.0.0.1:51420", "Authorization": "Bearer \(bearer)"],
-                body: Data("{\"title\":\"Raycast Pro\",\"fields\":{\"Amount\":8,\"Duration\":\"Month\"}}".utf8)
-            ),
-            store: store,
-            bearerToken: bearer,
-            feedToken: feed,
-            allowQueryFeedToken: true
-        )
-        #expect(postResp.statusCode == 201)
+        // 6. Local MCP Server Router security & read/write verification (replaces retired Local Data Bridge)
+        let lockedMCP = CurioLocalMCPRouter.handleSingleMessage(["jsonrpc": "2.0", "id": 1, "method": "tools/list"], in: store.coreStore, security: CurioLocalMCPSecurityContext(isServerEnabled: true, allowWriteOperations: false, isAppLocked: true))
+        #expect(((lockedMCP?["error"] as? [String: Any])?["code"] as? Int) == -32001)
+        let disabledMCP = CurioLocalMCPRouter.handleSingleMessage(["jsonrpc": "2.0", "id": 2, "method": "tools/list"], in: store.coreStore, security: CurioLocalMCPSecurityContext(isServerEnabled: false, allowWriteOperations: false, isAppLocked: false))
+        #expect(((disabledMCP?["error"] as? [String: Any])?["code"] as? Int) == -32000)
+        let readOnlySec = CurioLocalMCPSecurityContext(isServerEnabled: true, allowWriteOperations: false, isAppLocked: false)
+        let listResp = try #require(CurioLocalMCPRouter.handleSingleMessage(["jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": ["name": "curio_query_items", "arguments": ["collection_id": subCol.id.uuidString]]], in: store.coreStore, security: readOnlySec))
+        let listResult = listResp["result"] as? [String: Any]
+        let listText = ((listResult?["content"] as? [[String: Any]])?.first?["text"] as? String) ?? ""
+        #expect(listResult?["isError"] as? Bool != true)
+        #expect(listText.contains("Linear Pro"))
+        let writeDenied = try #require(CurioLocalMCPRouter.handleSingleMessage(["jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": ["name": "curio_create_item", "arguments": ["collection_id": subCol.id.uuidString, "fields": ["Title": "Blocked"]]]], in: store.coreStore, security: readOnlySec))
+        #expect((writeDenied["result"] as? [String: Any])?["isError"] as? Bool == true)
+        let writeSec = CurioLocalMCPSecurityContext(isServerEnabled: true, allowWriteOperations: true, isAppLocked: false)
+        let createResp = try #require(CurioLocalMCPRouter.handleSingleMessage(["jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": ["name": "curio_create_item", "arguments": ["collection_id": subCol.id.uuidString, "fields": ["Title": "Raycast Pro", "Amount": "8", "Duration": "Month"]]]], in: store.coreStore, security: writeSec))
+        #expect((createResp["result"] as? [String: Any])?["isError"] as? Bool != true)
         #expect(store.totalDocumentCount(in: subCol.id) == 3)
     }
 
@@ -494,63 +438,31 @@ struct CurioAppTests {
         #expect(store.allPinnedDocuments.contains(where: { $0.id == apollo.id }))
     }
 
-    @Test("Dual-channel CurioProStore: Free Tier default, Ed25519 Direct .dmg license verification, tamper rejection, Keychain persistence & App Store channel isolation")
-    func dualChannelLicensingAndStoreKitIsolation() async throws {
-        let testKeyPair = Curve25519.Signing.PrivateKey()
+    @Test("CurioProStore: App Store Free Tier default, 100-item per-collection cap, and debug test override")
+    func appStoreProStoreFreeTierAndUnlockOverride() {
         let memSecrets = InMemorySecretStore()
-
-        // 1. Direct .dmg starts on Free Tier (not auto-unlocked)
-        let dmgStore = CurioProStore(
-            channel: .directDMG,
-            secretStore: memSecrets,
-            customVerifierPublicKey: testKeyPair.publicKey
-        )
-        #expect(dmgStore.isProUnlocked == false)
-        #expect(dmgStore.canInsertDocuments(currentCountInCollection: 100, adding: 1) == false)
-
-        // 2. Valid Ed25519 signed CURIO1 license activates Lifetime Pro & persists in SecretStore
-        let validPayload = CurioDirectLicensePayload(
-            licenseID: "lic_test_001",
-            purchaserEmail: "collector@curiodb.app",
-            productID: CurioProStore.lifetimeProductID,
-            edition: "lifetime",
-            issuedAt: 1_763_080_000
-        )
-        let signedToken = try CurioLicenseVerifier.sign(payload: validPayload, privateKey: testKeyPair)
-        let activated = await dmgStore.activateDirectLicense(signedToken)
-        #expect(activated == true)
-        #expect(dmgStore.isProUnlocked == true)
-        #expect(dmgStore.activatedDirectLicense?.purchaserEmail == "collector@curiodb.app")
-        #expect(dmgStore.canInsertDocuments(currentCountInCollection: 10_000, adding: 1) == true)
-
-        // Reloading a fresh CurioProStore against the same SecretStore restores the verified license offline
-        let reloadedDMGStore = CurioProStore(
-            channel: .directDMG,
-            secretStore: memSecrets,
-            customVerifierPublicKey: testKeyPair.publicKey
-        )
-        #expect(reloadedDMGStore.isProUnlocked == true)
-        #expect(reloadedDMGStore.activatedDirectLicense?.licenseID == "lic_test_001")
-
-        // 3. Tampered signature or wrong keypair is cryptographically rejected
-        let attackerKey = Curve25519.Signing.PrivateKey()
-        let forgedToken = try CurioLicenseVerifier.sign(payload: validPayload, privateKey: attackerKey)
-        reloadedDMGStore.deactivateDirectLicense()
-        #expect(reloadedDMGStore.isProUnlocked == false)
-        let forgedResult = await reloadedDMGStore.activateDirectLicense(forgedToken)
-        #expect(forgedResult == false)
-        #expect(reloadedDMGStore.isProUnlocked == false)
-
-        // 4. Mac App Store channel strictly blocks external license keys (App Review Guideline 3.1.1 compliance)
-        let masStore = CurioProStore(
+        let proStore = CurioProStore(
             channel: .appStore,
-            secretStore: memSecrets,
-            customVerifierPublicKey: testKeyPair.publicKey
+            secretStore: memSecrets
         )
-        #expect(masStore.isProUnlocked == false)
-        let masLicenseAttempt = await masStore.activateDirectLicense(signedToken)
-        #expect(masLicenseAttempt == false)
-        #expect(masStore.isProUnlocked == false)
+        #expect(proStore.channel == .appStore)
+        #expect(proStore.isProUnlocked == false)
+        #expect(proStore.remainingFreeDocuments(currentCountInCollection: 0) == 100)
+        #expect(proStore.remainingFreeDocuments(currentCountInCollection: 99) == 1)
+        #expect(proStore.remainingFreeDocuments(currentCountInCollection: 100) == 0)
+        #expect(proStore.canInsertDocuments(currentCountInCollection: 99, adding: 1) == true)
+        #expect(proStore.canInsertDocuments(currentCountInCollection: 99, adding: 2) == false)
+        #expect(proStore.canInsertDocuments(currentCountInCollection: 100, adding: 1) == false)
+
+        proStore.testingOverrideUnlocked = true
+        #expect(proStore.isProUnlocked == true)
+        #expect(proStore.canInsertDocuments(currentCountInCollection: 10_000, adding: 1) == true)
+        #expect(proStore.canInsertDocuments(currentCountInCollection: 10_000, adding: 500) == true)
+
+        proStore.testingOverrideUnlocked = false
+        #expect(proStore.isProUnlocked == false)
+        #expect(proStore.remainingFreeDocuments(currentCountInCollection: 50) == 50)
+        #expect(proStore.canInsertDocuments(currentCountInCollection: 100, adding: 1) == false)
     }
 
     @Test("Modal popup fluid scroll preserves native Retina sharpness (zero NSScrollView CALayer.filters) and engages CABackdropLayer top header overlay on scroll")
@@ -1054,6 +966,12 @@ struct CurioAppTests {
                 #expect(abs(rectInWindow.minX) <= 0.5)
                 #expect(rectInWindow.width >= CurioTopBarMetrics.sidebarMinWidth - 0.5)
                 #expect(abs(rectInWindow.height - minWinHeight) <= 1.5)
+            }
+
+            let syncProbes = findIdentifiedViews(id: "curio.sidebar.syncButton", in: hosting)
+            #expect(syncProbes.count == 1)
+            if let syncBtn = syncProbes.first {
+                #expect(syncBtn.bounds.width >= 30)
             }
 
             let settingsProbes = findIdentifiedViews(id: "curio.sidebar.settingsButton", in: hosting)
@@ -2028,7 +1946,7 @@ private struct HostedResizableWorkspace: View {
     }
 }
 
-@Suite("Curio Workspace Stress, DataBridge Security & Break-UI Harness")
+@Suite("Curio Workspace Stress & Break-UI Harness")
 @MainActor
 struct CurioWorkspaceStressAndBreakUITests {
 
@@ -2138,80 +2056,6 @@ struct CurioWorkspaceStressAndBreakUITests {
         galleryHost.frame = NSRect(x: 0, y: 0, width: 1280, height: 760)
         galleryHost.layoutSubtreeIfNeeded()
         #expect(galleryHost.bounds.width == 1280)
-    }
-
-    @Test("DataBridgeRouter blocks Origin headers and invalid tokens, plus Known Issue for DNS-rebinding Host prefix bypass")
-    func dataBridgeSecurityFuzzAndDNSRebindingRegression() throws {
-        let tempRoot = FileManager.default.temporaryDirectory
-            .appendingPathComponent("curio-bridge-sec-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: tempRoot) }
-
-        let store = try WorkspaceStore(storageRootURL: tempRoot, secretStore: InMemorySecretStore())
-        defer { store.close() }
-        let bearer = "valid-bearer-secret-token-12345"
-        let feed = "valid-feed-secret-token-67890"
-
-        // 1. Browser Origin header is strictly blocked (403)
-        let originReq = DataBridgeHTTPRequest(
-            method: "GET",
-            rawTarget: "/api/v1/collections",
-            headers: [
-                "Host": "127.0.0.1:51420",
-                "Origin": "https://evil.example",
-                "Authorization": "Bearer \(bearer)"
-            ]
-        )
-        #expect(DataBridgeRouter.handle(originReq, store: store, bearerToken: bearer, feedToken: feed, allowQueryFeedToken: true).statusCode == 403)
-
-        // 2. Missing / wrong token is rejected (401)
-        let unauthReq = DataBridgeHTTPRequest(
-            method: "GET",
-            rawTarget: "/api/v1/collections",
-            headers: ["Host": "127.0.0.1:51420", "Authorization": "Bearer wrong-token"]
-        )
-        #expect(DataBridgeRouter.handle(unauthReq, store: store, bearerToken: bearer, feedToken: feed, allowQueryFeedToken: true).statusCode == 401)
-
-        // 3. DNS-rebinding hosts, missing Host, and Sec-Fetch-* browser headers all return 403 Forbidden
-        for badHeaders in [
-            ["Host": "localhost.attacker.example:51420", "Authorization": "Bearer \(bearer)"],
-            ["Host": "127.0.0.1.nip.io:51420", "Authorization": "Bearer \(bearer)"],
-            ["Authorization": "Bearer \(bearer)"],
-            ["Host": "127.0.0.1:51420", "Sec-Fetch-Mode": "cors", "Authorization": "Bearer \(bearer)"]
-        ] {
-            let badReq = DataBridgeHTTPRequest(method: "GET", rawTarget: "/api/v1/collections", headers: badHeaders)
-            #expect(DataBridgeRouter.handle(badReq, store: store, bearerToken: bearer, feedToken: feed, allowQueryFeedToken: true).statusCode == 403)
-        }
-
-        // 4. Negative/overflowing Content-Length & Transfer-Encoding are rejected at HTTP framing layer
-        let negCL = Data("POST /api/v1/collections HTTP/1.1\r\nHost: 127.0.0.1:51420\r\nContent-Length: -42\r\n\r\n".utf8)
-        if case .invalid(let status, _) = LocalDataBridgeServer.parseHTTPBuffer(negCL) {
-            #expect(status == 400)
-        } else {
-            Issue.record("Expected 400 on negative Content-Length")
-        }
-
-        // 5. Scoped feed_token works ONLY for its bound (collectionID, format) and rejects cross-collection replay
-        let cols = store.collections
-        if cols.count >= 2 {
-            let scopedCol0CSV = DataBridgeRouter.deriveScopedFeedToken(rootFeedToken: feed, collectionID: cols[0].id, format: "csv")
-            let okCSV = DataBridgeRouter.handle(
-                DataBridgeHTTPRequest(method: "GET", rawTarget: "/api/v1/collections/\(cols[0].id.uuidString)/csv?feed_token=\(scopedCol0CSV)", headers: ["Host": "127.0.0.1:51420"]),
-                store: store,
-                bearerToken: bearer,
-                feedToken: feed,
-                allowQueryFeedToken: true
-            )
-            #expect(okCSV.statusCode == 200)
-
-            let replayCol1 = DataBridgeRouter.handle(
-                DataBridgeHTTPRequest(method: "GET", rawTarget: "/api/v1/collections/\(cols[1].id.uuidString)/csv?feed_token=\(scopedCol0CSV)", headers: ["Host": "127.0.0.1:51420"]),
-                store: store,
-                bearerToken: bearer,
-                feedToken: feed,
-                allowQueryFeedToken: true
-            )
-            #expect(replayCol1.statusCode == 401)
-        }
     }
 
     @Test("Known Vault Isolation Issues: Plaintext backup exfiltration, cross-collection formula leak, and unprotect data wipe")
@@ -2458,7 +2302,7 @@ struct CurioWorkspaceStressAndBreakUITests {
         store.documentEditorSession = nil
     }
 
-    @Test("All 4 inline workspace modes (List, Gallery, Table, Board) switch cleanly, clamp Table/Board scroll elasticity, and present Charts as a modal sheet")
+    @Test("All 6 inline workspace modes (List, Gallery, Table, Board, Calendar, Dashboard) switch cleanly, clamp Table/Board scroll elasticity, and present Charts as a modal sheet")
     func inlineWorkspaceModesCycleAndSplitInspectorSelection() throws {
         func findNSScrollViews(in root: NSView) -> [NSScrollView] {
             var found: [NSScrollView] = []
@@ -2486,7 +2330,7 @@ struct CurioWorkspaceStressAndBreakUITests {
         #expect(store.activeInlineMode == .list)
         let firstDoc = try #require(store.visibleDocuments.first)
 
-        #expect(WorkspaceInlineMode.allCases == [.list, .gallery, .table, .kanban])
+        #expect(WorkspaceInlineMode.allCases == [.list, .gallery, .table, .kanban, .calendar, .dashboard])
 
         for mode in WorkspaceInlineMode.allCases {
             store.returnToInlineGalleryGrid()
@@ -2597,8 +2441,8 @@ struct CurioWorkspaceStressAndBreakUITests {
         #expect(store.documentsByID[docToDelete.id] != nil)
 
         // 5. QuickRecipesSheet honors initial kind and source document
-        store.openQuickRecipesSheet(kind: .cloneCleanTemplate, sourceDocumentID: docToDelete.id)
-        #expect(store.quickRecipesInitialKind == .cloneCleanTemplate)
+        store.openQuickRecipesSheet(kind: .subscriptionQuickAdd, sourceDocumentID: docToDelete.id)
+        #expect(store.quickRecipesInitialKind == .subscriptionQuickAdd)
         #expect(store.quickRecipesSourceDocumentID == docToDelete.id)
         let recipeHost = NSHostingView(rootView: QuickRecipesSheet(store: store))
         recipeHost.frame = NSRect(x: 0, y: 0, width: 520, height: 480)
@@ -3208,6 +3052,78 @@ struct CurioWorkspaceStressAndBreakUITests {
         #expect(abs(noteCapsule.bounds.width - 162) <= 0.5)
         #expect(abs(noteCapsule.bounds.height - 36) <= 0.5)
 
+        // Regression check: Verify `paperclip` and `link` menu slots inside `MacNoteToolbarControlsCluster`
+        // have strictly disjoint NSPopUpButton and ProbeNSView frames (no hover or menu-open highlight bleed).
+        let isolatedWindow = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 240, height: 80),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        let clusterHost = NSHostingView(
+            rootView: MacNoteToolbarControlsCluster(store: store, note: createdNote)
+                .padding(16)
+        )
+        clusterHost.frame = NSRect(x: 0, y: 0, width: 240, height: 80)
+        isolatedWindow.contentView = clusterHost
+        clusterHost.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.04))
+
+        func collectSubviews<T: NSView>(of type: T.Type, in root: NSView) -> [T] {
+            var found: [T] = []
+            if let typed = root as? T {
+                found.append(typed)
+            }
+            for child in root.subviews {
+                found.append(contentsOf: collectSubviews(of: type, in: child))
+            }
+            return found
+        }
+
+        let isolatedCapsule = try #require(findIdentifiedView(id: "curio.toolbar.noteFormattingCapsule", in: clusterHost))
+        let popupButtons = collectSubviews(of: NSPopUpButton.self, in: clusterHost)
+            .sorted { $0.convert($0.bounds, to: isolatedCapsule).minX < $1.convert($1.bounds, to: isolatedCapsule).minX }
+        #expect(popupButtons.count == 3)
+        if popupButtons.count == 3 {
+            let formatRect = popupButtons[0].convert(popupButtons[0].bounds, to: isolatedCapsule)
+            let attachRect = popupButtons[1].convert(popupButtons[1].bounds, to: isolatedCapsule)
+            let linkRect = popupButtons[2].convert(popupButtons[2].bounds, to: isolatedCapsule)
+            #expect(formatRect.width >= 26 && formatRect.width <= 38.5)
+            #expect(attachRect.width >= 26 && attachRect.width <= 38.5)
+            #expect(linkRect.width >= 26 && linkRect.width <= 38.5)
+            #expect(formatRect.height >= 24)
+            #expect(attachRect.height >= 24)
+            #expect(linkRect.height >= 24)
+            #expect(!formatRect.intersects(attachRect))
+            #expect(!attachRect.intersects(linkRect))
+        }
+
+        let menuProbes = collectSubviews(of: CurioMenuTrackingProbe.ProbeNSView.self, in: clusterHost)
+            .sorted { $0.convert($0.bounds, to: isolatedCapsule).minX < $1.convert($1.bounds, to: isolatedCapsule).minX }
+        #expect(menuProbes.count == 3)
+        if menuProbes.count == 3 {
+            let p0 = menuProbes[0].convert(menuProbes[0].bounds, to: isolatedCapsule)
+            let p1 = menuProbes[1].convert(menuProbes[1].bounds, to: isolatedCapsule)
+            let p2 = menuProbes[2].convert(menuProbes[2].bounds, to: isolatedCapsule)
+            #expect(!p0.intersects(p1))
+            #expect(!p1.intersects(p2))
+        }
+
+        // Verify Note block gutter layout invariant & multi-row block drag-reordering + numbered list renumbering
+        #expect(CurioMacCraftBlockCanvasView.contentLeadingOffset == CurioMacCraftBlockCanvasView.leadingGutterWidth + CurioMacCraftBlockCanvasView.leadingGutterSpacing)
+        var dragBlocks = CurioCraftBlockEditorEngine.parse("""
+        1. First item
+        2. Second item
+        3. Third item
+        """)
+        #expect(dragBlocks.count == 3)
+        let movedThirdID = dragBlocks[2].id
+        let movedThird = dragBlocks.remove(at: 2)
+        dragBlocks.insert(movedThird, at: 0)
+        CurioCraftBlockEditorEngine.renumberLists(&dragBlocks)
+        #expect(dragBlocks[0].id == movedThirdID)
+        #expect(CurioCraftBlockEditorEngine.serialize(dragBlocks) == "1. Third item\n2. First item\n3. Second item")
+
         let shareEllipsisProbe = NSHostingView(
             rootView: CurioToolbarShareAndEllipsisCapsule(
                 shareHelpText: "Share Note",
@@ -3242,5 +3158,55 @@ struct CurioWorkspaceStressAndBreakUITests {
         tags = store.coreStore.readNotePayload(for: updatedDoc).tags
         #expect(!tags.contains("Idea"))
         #expect(tags.contains("DesignReview"))
+    }
+
+    @Test("macOS WorkspaceStore routes curio://home, curio://scan, and charts=1 widget deep links to Workspace Home, Barcode Studio Scan, and inline Dashboard")
+    func macWidgetDeepLinksHomeScanAndInlineDashboard() throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-mac-widget-deeplinks-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let prevExternal = CurioPrivacyPolicy.shared.allowExternalURLScheme
+        defer { CurioPrivacyPolicy.shared.allowExternalURLScheme = prevExternal }
+        CurioPrivacyPolicy.shared.allowExternalURLScheme = true
+
+        let store = try WorkspaceStore(
+            storageRootURL: tempRoot,
+            secretStore: InMemorySecretStore()
+        )
+        defer { store.coreStore.close() }
+
+        let col = try #require(store.userCollections.first)
+        store.selectCollection(col.id)
+        #expect(store.showingWorkspaceHome == false)
+
+        let snap = store.coreStore.buildWidgetSnapshot()
+        let colSummary = try #require(snap.unlockedCollections.first(where: { $0.id == col.id }))
+
+        // 1. curio://home opens Workspace Home
+        store.handleIncomingURL(snap.homeDeepLinkURL())
+        #expect(store.showingWorkspaceHome == true)
+
+        // 2. curio://collection?id=...&charts=true exits Workspace Home and activates inline .dashboard mode
+        store.handleIncomingURL(colSummary.chartsDeepLinkURL())
+        #expect(store.showingWorkspaceHome == false)
+        #expect(store.selectedCollectionID == col.id)
+        #expect(store.inlineModeByCollectionID[col.id] == .dashboard)
+
+        // 3. curio://search?collection=...&q=... scopes and populates search query
+        store.handleIncomingURL(snap.searchDeepLinkURL(collectionID: col.id, query: " Dieter Rams "))
+        #expect(store.selectedCollectionID == col.id)
+        #expect(store.searchScope == .currentCollection)
+        #expect(store.searchQuery == "Dieter Rams")
+
+        // 4. curio://scan?collection=... presents Barcode Studio on the Scan tab
+        store.handleIncomingURL(snap.barcodeScanDeepLinkURL(collectionID: col.id))
+        #expect(store.barcodeStudioRequest?.initialTab == .scan)
+
+        // 4. Verify new widget configuration intent initializes cleanly
+        let sampleEntity = CurioWidgetSampleSnapshot.placeholderSnapshot().unlockedCollections.first.map(CurioWidgetCollectionEntity.init(summary:))
+        let rediscoverIntent = CurioSelectRediscoverWidgetIntent(collection: sampleEntity)
+        #expect(rediscoverIntent.collection?.id == sampleEntity?.id)
+        #expect(sampleEntity?.iconName.hasSuffix(".fill") == false)
     }
 }

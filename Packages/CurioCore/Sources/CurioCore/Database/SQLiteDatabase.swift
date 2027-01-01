@@ -59,14 +59,15 @@ public struct FieldHLCStamp: Codable, Hashable, Sendable, Comparable {
 }
 
 /// Encrypted presentation envelope stored inside `documents.cover_media_blob` (`cover_media_tag = 'vault_meta_enc'`)
-/// for locked collections so `card_style`, `card_preview_mode`, `card_preview_field_id`, and `cover_display_size`
-/// remain `NULL` in plaintext SQLite columns at rest (`SEC-20`).
-private struct LockedDocumentPresentationEnvelope: Codable {
+/// for locked collections so `card_style`, `card_preview_mode`, `card_preview_field_id`, `cover_display_size`,
+/// and `page_body_markdown` remain `NULL` in plaintext SQLite columns at rest (`SEC-20`).
+internal struct LockedDocumentPresentationEnvelope: Codable {
     var coverBanner: MediaReference?
     var coverDisplaySize: NoteCoverDisplaySize?
     var cardStyle: GalleryCardStyle?
     var cardPreviewMode: CollectionCardPreviewMode?
     var cardPreviewFieldID: UUID?
+    var pageBodyMarkdown: String?
 }
 
 /// Normalized SQLite3 + FTS5 + Cross-Document Graph persistence engine (`CKSyncEngine` & Signal-Sync ready).
@@ -75,6 +76,8 @@ public final class CurioDatabase: @unchecked Sendable {
     internal let queue = DispatchQueue(label: "com.curiodb.sqlite.serial", qos: .userInitiated)
     internal let remoteSyncApplyLock = NSLock()
     internal let localHLC = HybridLogicalClock()
+    internal let jsonEncoder = JSONEncoder()
+    internal let jsonDecoder = JSONDecoder()
     internal var cachedLocalSyncDeviceID: String?
     internal var transactionDepth: Int = 0
     internal var db: OpaquePointer?
@@ -124,13 +127,14 @@ public final class CurioDatabase: @unchecked Sendable {
 
     private func configureAndMigrate() throws {
         try withSerialQueue {
-            try execRaw("PRAGMA busy_timeout = 5000;")
-            try execRaw("PRAGMA journal_mode = WAL;")
-            try execRaw("PRAGMA synchronous = NORMAL;")
-            try execRaw("PRAGMA foreign_keys = ON;")
-            try execRaw("PRAGMA secure_delete = ON;")
-
             try execRaw("""
+            PRAGMA busy_timeout = 5000;
+            PRAGMA journal_mode = WAL;
+            PRAGMA synchronous = NORMAL;
+            PRAGMA foreign_keys = ON;
+            PRAGMA secure_delete = ON;
+            PRAGMA temp_store = MEMORY;
+            PRAGMA cache_size = -16000;
             CREATE TABLE IF NOT EXISTS schema_migrations (
                 version INTEGER PRIMARY KEY,
                 applied_at REAL NOT NULL
@@ -222,10 +226,52 @@ public final class CurioDatabase: @unchecked Sendable {
                     bindings: [.int(12), .double(Date().timeIntervalSince1970)]
                 )
             }
+            if currentVersion < 13 {
+                try applyMigrationV13()
+                try runPrepared(
+                    "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?);",
+                    bindings: [.int(13), .double(Date().timeIntervalSince1970)]
+                )
+            }
+            if currentVersion < 14 {
+                // Self-heal any database that recorded overlapping V8–V13 version numbers across dev builds
+                // once before recording the V14 schema sentinel, then build the O(log N) FTS5 rowid map.
+                try ensureLatestSchemaIntegrity()
+                try applyMigrationV14()
+                try runPrepared(
+                    "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?);",
+                    bindings: [.int(14), .double(Date().timeIntervalSince1970)]
+                )
+            } else {
+                // Fast O(1) sqlite_master guard so databases with missing `deleted_entities` still self-heal.
+                let hasDeletedEntities = try querySingleInt(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'deleted_entities';"
+                ) > 0
+                if !hasDeletedEntities {
+                    try ensureLatestSchemaIntegrity()
+                }
+            }
+        }
+    }
 
-            // Self-heal any database that recorded overlapping V8–V12 version numbers across dev builds
-            // so idempotent tables (`deleted_entities`) and columns (`browsing_mode`, `card_style`, etc.) are always present.
-            try ensureLatestSchemaIntegrity()
+    private func applyMigrationV14() throws {
+        try execRaw("""
+        CREATE TABLE IF NOT EXISTS documents_fts_map (
+            doc_id TEXT PRIMARY KEY,
+            collection_id TEXT NOT NULL,
+            fts_rowid INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_documents_fts_map_collection
+            ON documents_fts_map(collection_id);
+        """)
+        let hasFTSTable = try querySingleInt(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'documents_fts';"
+        ) > 0
+        if hasFTSTable {
+            try execRaw("""
+            INSERT OR REPLACE INTO documents_fts_map (doc_id, collection_id, fts_rowid)
+            SELECT doc_id, collection_id, rowid FROM documents_fts;
+            """)
         }
     }
 
@@ -235,6 +281,24 @@ public final class CurioDatabase: @unchecked Sendable {
         try applyMigrationV10()
         try applyMigrationV11()
         try applyMigrationV12()
+        try applyMigrationV13()
+    }
+
+    private func applyMigrationV13() throws {
+        let hasDocumentsTable = try querySingleInt(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'documents';"
+        ) > 0
+        guard hasDocumentsTable else { return }
+
+        var docColumns = Set<String>()
+        try queryPrepared("PRAGMA table_info(documents);") { stmt in
+            if let colName = colText(stmt, 1) {
+                docColumns.insert(colName)
+            }
+        }
+        if !docColumns.contains("page_body_markdown") {
+            try execRaw("ALTER TABLE documents ADD COLUMN page_body_markdown TEXT;")
+        }
     }
 
     private func applyMigrationV12() throws {
@@ -578,7 +642,66 @@ public final class CurioDatabase: @unchecked Sendable {
             try execRaw("INSERT INTO documents_fts(documents_fts) VALUES('rebuild');")
             try execRaw("PRAGMA wal_checkpoint(TRUNCATE);")
             try execRaw("VACUUM;")
+            try execRaw("""
+            DELETE FROM documents_fts_map;
+            INSERT OR REPLACE INTO documents_fts_map (doc_id, collection_id, fts_rowid)
+            SELECT doc_id, collection_id, rowid FROM documents_fts;
+            """)
             try execRaw("PRAGMA wal_checkpoint(TRUNCATE);")
+        }
+    }
+
+    private func deleteFTSDocumentLocked(docID: String) throws {
+        var rowids: [Int64] = []
+        try queryPrepared(
+            "SELECT fts_rowid FROM documents_fts_map WHERE doc_id = ?;",
+            bindings: [.text(docID)]
+        ) { stmt in
+            rowids.append(sqlite3_column_int64(stmt, 0))
+        }
+        guard !rowids.isEmpty else { return }
+        for rid in rowids {
+            try runPrepared("DELETE FROM documents_fts WHERE rowid = ?;", bindings: [.int(rid)])
+        }
+        try runPrepared("DELETE FROM documents_fts_map WHERE doc_id = ?;", bindings: [.text(docID)])
+    }
+
+    private func deleteFTSCollectionLocked(collectionID: String) throws {
+        var rowids: [Int64] = []
+        try queryPrepared(
+            "SELECT fts_rowid FROM documents_fts_map WHERE collection_id = ?;",
+            bindings: [.text(collectionID)]
+        ) { stmt in
+            rowids.append(sqlite3_column_int64(stmt, 0))
+        }
+        for rid in rowids {
+            try runPrepared("DELETE FROM documents_fts WHERE rowid = ?;", bindings: [.int(rid)])
+        }
+        try runPrepared("DELETE FROM documents_fts_map WHERE collection_id = ?;", bindings: [.text(collectionID)])
+    }
+
+    private func upsertFTSDocumentLocked(
+        docID: String,
+        collectionID: String,
+        title: String,
+        body: String
+    ) throws {
+        try deleteFTSDocumentLocked(docID: docID)
+        try runPrepared(
+            "INSERT INTO documents_fts (doc_id, collection_id, title_text, body_text) VALUES (?, ?, ?, ?);",
+            bindings: [
+                .text(docID),
+                .text(collectionID),
+                .text(title),
+                .text(body)
+            ]
+        )
+        if let handle = db {
+            let rowid = sqlite3_last_insert_rowid(handle)
+            try runPrepared(
+                "INSERT OR REPLACE INTO documents_fts_map (doc_id, collection_id, fts_rowid) VALUES (?, ?, ?);",
+                bindings: [.text(docID), .text(collectionID), .int(rowid)]
+            )
         }
     }
 
@@ -624,7 +747,7 @@ public final class CurioDatabase: @unchecked Sendable {
                 let name = colText(stmt, 2) ?? "Untitled"
                 let subtitle = colText(stmt, 3) ?? ""
                 let iconName = colText(stmt, 4) ?? "folder"
-                let accentHex = colText(stmt, 5) ?? "#007AFF"
+                let accentHex = colText(stmt, 5) ?? "#0088FF"
                 let isLocked = sqlite3_column_int64(stmt, 6) != 0
                 let layout = ViewLayoutMode(rawValue: colText(stmt, 7) ?? "table") ?? .table
                 let cat = CatalogCategory(rawValue: colText(stmt, 8) ?? "books") ?? .books
@@ -1098,7 +1221,7 @@ public final class CurioDatabase: @unchecked Sendable {
         documents: [DocumentRecord],
         inverseIndex: [FormulaEvaluationContext.InverseLinkKey: [UUID]]
     ) {
-        let decoder = JSONDecoder()
+        let decoder = jsonDecoder
         var lockedCollectionIDs: Set<UUID> = []
         try queryPrepared("SELECT id, is_locked FROM collections;") { stmt in
             guard let idStr = colText(stmt, 0), let id = UUID(uuidString: idStr) else { return }
@@ -1125,7 +1248,7 @@ public final class CurioDatabase: @unchecked Sendable {
             """
             SELECT id, short_id, collection_id, is_favorite, created_at, updated_at,
                    cover_media_tag, cover_media_blob, card_style, card_preview_mode, card_preview_field_id,
-                   cover_display_size
+                   cover_display_size, page_body_markdown
             FROM documents
             ORDER BY created_at DESC;
             """
@@ -1142,6 +1265,7 @@ public final class CurioDatabase: @unchecked Sendable {
             var docCardPreviewMode = allowHydration ? colText(stmt, 9).flatMap(CollectionCardPreviewMode.init(rawValue:)) : nil
             var docCardPreviewFieldID = allowHydration ? colText(stmt, 10).flatMap(UUID.init(uuidString:)) : nil
             var docCoverDisplaySize = allowHydration ? colText(stmt, 11).flatMap(NoteCoverDisplaySize.init(rawValue:)) : nil
+            var docPageBodyMarkdown = allowHydration ? DocumentRecord.cleanPageBody(colText(stmt, 12)) : nil
             if allowHydration,
                let coverTag = colText(stmt, 6),
                let coverBlob = colBlob(stmt, 7) {
@@ -1159,6 +1283,7 @@ public final class CurioDatabase: @unchecked Sendable {
                         docCardStyle = meta.cardStyle ?? docCardStyle
                         docCardPreviewMode = meta.cardPreviewMode ?? docCardPreviewMode
                         docCardPreviewFieldID = meta.cardPreviewFieldID ?? docCardPreviewFieldID
+                        docPageBodyMarkdown = DocumentRecord.cleanPageBody(meta.pageBodyMarkdown) ?? docPageBodyMarkdown
                     }
                 } else if coverTag == "vault_enc" {
                     if let cipher = vaultCipher,
@@ -1186,6 +1311,7 @@ public final class CurioDatabase: @unchecked Sendable {
                 cardStyle: docCardStyle,
                 cardPreviewMode: docCardPreviewMode,
                 cardPreviewFieldID: docCardPreviewFieldID,
+                pageBodyMarkdown: docPageBodyMarkdown,
                 values: [:]
             )
             docOrder.append(id)
@@ -1421,7 +1547,7 @@ public final class CurioDatabase: @unchecked Sendable {
             }
         }
 
-        let encoder = JSONEncoder()
+        let encoder = jsonEncoder
         var coverTagText: String? = nil
         var coverBlobData: Data? = nil
         if collectionIsLocked {
@@ -1430,7 +1556,8 @@ public final class CurioDatabase: @unchecked Sendable {
                 document.coverDisplaySize != nil ||
                 document.cardStyle != nil ||
                 document.cardPreviewMode != nil ||
-                document.cardPreviewFieldID != nil
+                document.cardPreviewFieldID != nil ||
+                document.normalizedPageBodyMarkdown != nil
             if hasAnyPresentationMeta {
                 guard let cipher = vaultCipher, cipher.isVaultKeyAvailable else {
                     throw CurioSecurityError.vaultLocked
@@ -1440,7 +1567,8 @@ public final class CurioDatabase: @unchecked Sendable {
                     coverDisplaySize: document.coverDisplaySize,
                     cardStyle: document.cardStyle,
                     cardPreviewMode: document.cardPreviewMode,
-                    cardPreviewFieldID: document.cardPreviewFieldID
+                    cardPreviewFieldID: document.cardPreviewFieldID,
+                    pageBodyMarkdown: document.normalizedPageBodyMarkdown
                 )
                 let plainMetaJSON = try encoder.encode(metaEnv)
                 let sealedMeta = try cipher.encryptRecordValue(
@@ -1485,9 +1613,9 @@ public final class CurioDatabase: @unchecked Sendable {
                     INSERT INTO documents (
                         id, short_id, collection_id, is_favorite, created_at, updated_at,
                         cover_media_tag, cover_media_blob, card_style, card_preview_mode, card_preview_field_id,
-                        cover_display_size
+                        cover_display_size, page_body_markdown
                     )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(id) DO UPDATE SET
                         short_id = excluded.short_id,
                         collection_id = excluded.collection_id,
@@ -1498,7 +1626,8 @@ public final class CurioDatabase: @unchecked Sendable {
                         card_style = excluded.card_style,
                         card_preview_mode = excluded.card_preview_mode,
                         card_preview_field_id = excluded.card_preview_field_id,
-                        cover_display_size = excluded.cover_display_size;
+                        cover_display_size = excluded.cover_display_size,
+                        page_body_markdown = excluded.page_body_markdown;
                     """,
                     bindings: [
                         .text(document.id.uuidString),
@@ -1512,7 +1641,8 @@ public final class CurioDatabase: @unchecked Sendable {
                         collectionIsLocked ? .null : (document.cardStyle.map { .text($0.rawValue) } ?? .null),
                         collectionIsLocked ? .null : (document.cardPreviewMode.map { .text($0.rawValue) } ?? .null),
                         collectionIsLocked ? .null : (document.cardPreviewFieldID.map { .text($0.uuidString) } ?? .null),
-                        collectionIsLocked ? .null : (document.coverDisplaySize.map { .text($0.rawValue) } ?? .null)
+                        collectionIsLocked ? .null : (document.coverDisplaySize.map { .text($0.rawValue) } ?? .null),
+                        collectionIsLocked ? .null : (document.normalizedPageBodyMarkdown.map { .text($0) } ?? .null)
                     ]
                 )
                 break
@@ -1668,30 +1798,31 @@ public final class CurioDatabase: @unchecked Sendable {
                         for item in items {
                             if case .secret = item { continue }
                             if case .documentRef = item { continue }
-                            let s = item.stringValue
+                            let s = item.fullTextSearchableString
                             if !s.isEmpty { searchableChunks.append(s) }
                         }
                     default:
-                        let s = val.stringValue
+                        let s = val.fullTextSearchableString
                         if !s.isEmpty { searchableChunks.append(s) }
                     }
                 }
             }
         }
 
-        try runPrepared("DELETE FROM documents_fts WHERE doc_id = ?;", bindings: [.text(document.id.uuidString)])
         if !collectionIsLocked {
+            if let pageBody = document.normalizedPageBodyMarkdown {
+                searchableChunks.append(pageBody)
+            }
             let title = document.primaryTitle(fields: collectionFields)
             let body = searchableChunks.joined(separator: " ")
-            try runPrepared(
-                "INSERT INTO documents_fts (doc_id, collection_id, title_text, body_text) VALUES (?, ?, ?, ?);",
-                bindings: [
-                    .text(document.id.uuidString),
-                    .text(document.collectionID.uuidString),
-                    .text(title),
-                    .text(body)
-                ]
+            try upsertFTSDocumentLocked(
+                docID: document.id.uuidString,
+                collectionID: document.collectionID.uuidString,
+                title: title,
+                body: body
             )
+        } else {
+            try deleteFTSDocumentLocked(docID: document.id.uuidString)
         }
 
         let clearedFieldIDs = previouslyPopulatedFieldIDs
@@ -1929,7 +2060,7 @@ public final class CurioDatabase: @unchecked Sendable {
     ) throws {
         try runPrepared("DELETE FROM document_links WHERE source_doc_id = ?;", bindings: [.text(document.id.uuidString)])
         if collectionIsLocked, let cipher = vaultCipher {
-            let encoder = JSONEncoder()
+            let encoder = jsonEncoder
             for (fieldID, val) in document.values where validFieldIDs.contains(fieldID) && !val.isEmpty {
                 switch val {
                 case .documentRef(let targetID):
@@ -2033,7 +2164,7 @@ public final class CurioDatabase: @unchecked Sendable {
         try withSerialQueue {
             try inTransaction {
                 for id in ids {
-                    try runPrepared("DELETE FROM documents_fts WHERE doc_id = ?;", bindings: [.text(id.uuidString)])
+                    try deleteFTSDocumentLocked(docID: id.uuidString)
                     try runPrepared("DELETE FROM documents WHERE id = ?;", bindings: [.text(id.uuidString)])
                     try recordDeletedEntityTombstoneLocked(entityType: "document", entityID: id)
                     try recordChangeLog(entityType: "document", entityID: id, op: "delete")
@@ -2129,8 +2260,8 @@ public final class CurioDatabase: @unchecked Sendable {
         return true
     }
 
-    private func fetchAllFieldsLocked() throws -> [FieldDefinition] {
-        let decoder = JSONDecoder()
+    internal func fetchAllFieldsLocked() throws -> [FieldDefinition] {
+        let decoder = jsonDecoder
         var fields: [FieldDefinition] = []
         try queryPrepared("SELECT id, collection_id, name, kind, config_json FROM fields;") { stmt in
             guard let idStr = colText(stmt, 0), let id = UUID(uuidString: idStr),

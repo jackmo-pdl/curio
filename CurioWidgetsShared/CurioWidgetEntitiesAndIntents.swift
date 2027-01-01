@@ -35,11 +35,64 @@ public enum CurioWidgetColor {
         )
     }
 
-    public static let obsidianTop = Color(.sRGB, red: 0.114, green: 0.118, blue: 0.141, opacity: 1.0)
-    public static let obsidianBottom = Color(.sRGB, red: 0.075, green: 0.078, blue: 0.098, opacity: 1.0)
-    public static let journalIndigoTop = Color(.sRGB, red: 0.282, green: 0.298, blue: 0.416, opacity: 1.0)
-    public static let journalIndigoBottom = Color(.sRGB, red: 0.125, green: 0.141, blue: 0.216, opacity: 1.0)
+    public static let obsidianTop = Color(.sRGB, red: 0.110, green: 0.114, blue: 0.137, opacity: 1.0)
+    public static let obsidianBottom = Color(.sRGB, red: 0.071, green: 0.075, blue: 0.094, opacity: 1.0)
+    public static let journalIndigoTop = Color(.sRGB, red: 0.245, green: 0.220, blue: 0.388, opacity: 1.0)
+    public static let journalIndigoBottom = Color(.sRGB, red: 0.110, green: 0.118, blue: 0.188, opacity: 1.0)
     public static let stocksGreen = Color(.sRGB, red: 0.188, green: 0.820, blue: 0.345, opacity: 1.0)
+    public static let stocksAmber = Color(.sRGB, red: 1.000, green: 0.624, blue: 0.039, opacity: 1.0)
+    public static let curioPurple = Color(.sRGB, red: 0.686, green: 0.322, blue: 0.871, opacity: 1.0)
+
+    /// Returns a WCAG-balanced foreground accent on light or dark widget surfaces matching Curio's Bento design system.
+    public static func accessibleAccent(hex: String, colorScheme: ColorScheme) -> Color {
+        let cleaned = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
+        var int: UInt64 = 0
+        Scanner(string: cleaned).scanHexInt64(&int)
+        let r, g, b: Double
+        switch cleaned.count {
+        case 6:
+            r = Double((int >> 16) & 0xFF) / 255.0
+            g = Double((int >> 8) & 0xFF) / 255.0
+            b = Double(int & 0xFF) / 255.0
+        case 3:
+            r = Double(((int >> 8) & 0xF) * 17) / 255.0
+            g = Double(((int >> 4) & 0xF) * 17) / 255.0
+            b = Double((int & 0xF) * 17) / 255.0
+        default:
+            r = 0.0; g = 0.478; b = 1.0
+        }
+        let luma = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        if colorScheme == .dark && luma < 0.36 {
+            let boost = min(0.45, 0.40 - luma)
+            return Color(
+                .sRGB,
+                red: min(1.0, r + boost * (1.0 - r)),
+                green: min(1.0, g + boost * (1.0 - g)),
+                blue: min(1.0, b + boost * (1.0 - b)),
+                opacity: 1.0
+            )
+        } else if colorScheme == .light && luma > 0.62 {
+            let factor = max(0.56, 0.58 / max(0.01, luma))
+            return Color(.sRGB, red: r * factor, green: g * factor, blue: b * factor, opacity: 1.0)
+        }
+        return Color(.sRGB, red: r, green: g, blue: b, opacity: 1.0)
+    }
+
+    public static func bentoCanvasBackground(colorScheme: ColorScheme) -> Color {
+        colorScheme == .dark
+            ? Color(.sRGB, red: 0.098, green: 0.102, blue: 0.125, opacity: 1.0)
+            : Color(.sRGB, red: 0.953, green: 0.955, blue: 0.973, opacity: 1.0)
+    }
+
+    public static func bentoCardSurface(colorScheme: ColorScheme) -> Color {
+        colorScheme == .dark
+            ? Color(.sRGB, red: 0.153, green: 0.157, blue: 0.188, opacity: 1.0)
+            : Color.white
+    }
+
+    public static func outlineIcon(_ rawName: String) -> String {
+        CurioCollectionIcons.outlineName(for: rawName)
+    }
 }
 
 public enum CurioWidgetImageLoader {
@@ -150,7 +203,7 @@ public enum CurioWidgetSampleSnapshot {
             subtitle: "Don Norman",
             collectionID: booksID,
             collectionTitle: "Reading List",
-            collectionIconName: "book.closed.fill",
+            collectionIconName: "book.closed",
             collectionAccentHex: "#FF9500",
             isPinned: true,
             updatedAt: now.addingTimeInterval(-1_800),
@@ -164,7 +217,7 @@ public enum CurioWidgetSampleSnapshot {
             subtitle: "Miles Davis — 1959 First Press",
             collectionID: vinylID,
             collectionTitle: "Vinyl Crate",
-            collectionIconName: "opticaldisc.fill",
+            collectionIconName: "opticaldisc",
             collectionAccentHex: "#32ADE6",
             isPinned: true,
             updatedAt: now.addingTimeInterval(-3_600),
@@ -241,7 +294,7 @@ public enum CurioWidgetSampleSnapshot {
             id: booksID,
             displayTitle: "Reading List",
             subtitle: "Books & notes",
-            iconName: "book.closed.fill",
+            iconName: "book.closed",
             accentHex: "#FF9500",
             itemCount: 18,
             formattedItemCount: "18 books",
@@ -274,7 +327,7 @@ public enum CurioWidgetSampleSnapshot {
             id: vinylID,
             displayTitle: "Vinyl Crate",
             subtitle: "First pressings",
-            iconName: "opticaldisc.fill",
+            iconName: "opticaldisc",
             accentHex: "#32ADE6",
             itemCount: 24,
             formattedItemCount: "24 records",
@@ -358,6 +411,8 @@ public final class CurioWidgetActionRouter {
     private var pendingOpenNewDocumentRequests: [UUID?] = []
     private var pendingOpenBarcodeScannerRequests: [UUID?] = []
     private var hasPendingOpenPinnedRequest: Bool = false
+    private var hasPendingOpenHomeRequest: Bool = false
+    private var hasPendingOpenSearchRequest: Bool = false
 
     public var onOpenNewDocument: (@MainActor (UUID?) -> Void)? {
         didSet {
@@ -395,6 +450,34 @@ public final class CurioWidgetActionRouter {
             hasPendingOpenPinnedRequest = false
             if authorizeControlIntent(
                 actionName: "Open Pinned Items",
+                targetCollectionID: nil,
+                recordAllowedAudit: false
+            ) {
+                handler()
+            }
+        }
+    }
+
+    public var onOpenWorkspaceHome: (@MainActor () -> Void)? {
+        didSet {
+            guard let handler = onOpenWorkspaceHome, hasPendingOpenHomeRequest else { return }
+            hasPendingOpenHomeRequest = false
+            if authorizeControlIntent(
+                actionName: "Open Workspace Home",
+                targetCollectionID: nil,
+                recordAllowedAudit: false
+            ) {
+                handler()
+            }
+        }
+    }
+
+    public var onOpenSearch: (@MainActor () -> Void)? {
+        didSet {
+            guard let handler = onOpenSearch, hasPendingOpenSearchRequest else { return }
+            hasPendingOpenSearchRequest = false
+            if authorizeControlIntent(
+                actionName: "Search Collections",
                 targetCollectionID: nil,
                 recordAllowedAudit: false
             ) {
@@ -490,6 +573,38 @@ public final class CurioWidgetActionRouter {
             handler()
         } else {
             hasPendingOpenPinnedRequest = true
+        }
+    }
+
+    public func routeOpenWorkspaceHome(actionName: String = "Open Workspace Home") {
+        guard authorizeControlIntent(
+            actionName: actionName,
+            targetCollectionID: nil,
+            recordAllowedAudit: true
+        ) else {
+            return
+        }
+
+        if let handler = onOpenWorkspaceHome {
+            handler()
+        } else {
+            hasPendingOpenHomeRequest = true
+        }
+    }
+
+    public func routeOpenSearch(actionName: String = "Search Collections") {
+        guard authorizeControlIntent(
+            actionName: actionName,
+            targetCollectionID: nil,
+            recordAllowedAudit: true
+        ) else {
+            return
+        }
+
+        if let handler = onOpenSearch {
+            handler()
+        } else {
+            hasPendingOpenSearchRequest = true
         }
     }
 
@@ -609,7 +724,7 @@ public struct CurioWidgetCollectionEntity: AppEntity, Identifiable, Sendable {
         self.id = summary.id
         self.title = summary.displayTitle
         self.formattedCount = summary.formattedItemCount
-        self.iconName = summary.iconName
+        self.iconName = CurioWidgetColor.outlineIcon(summary.iconName)
     }
 
     public var displayRepresentation: DisplayRepresentation {
@@ -673,6 +788,23 @@ public enum CurioStatsSmallFocusStyle: String, AppEnum, Sendable {
 }
 
 // MARK: - 5. Widget & Control Configuration Intents
+
+// MARK: - 1. Rediscover Spotlight Configuration Intent
+
+public struct CurioSelectRediscoverWidgetIntent: WidgetConfigurationIntent {
+    public static let title: LocalizedStringResource = "Choose Rediscover Scope"
+    public static let description = IntentDescription("Surface daily highlights from all unlocked collections or a single collection.")
+
+    @Parameter(title: "Collection")
+    public var collection: CurioWidgetCollectionEntity?
+
+    public init() {}
+
+    public init(collection: CurioWidgetCollectionEntity?) {
+        self.init()
+        self.collection = collection
+    }
+}
 
 public struct SelectWidgetCollectionIntent: WidgetConfigurationIntent {
     public static let title: LocalizedStringResource = "Choose Collection"
@@ -753,7 +885,7 @@ public struct CurioBinderSourceEntity: AppEntity, Identifiable, Sendable {
         self.id = summary.id
         self.title = summary.displayTitle
         self.subtitle = summary.formattedItemCount
-        self.iconName = summary.iconName
+        self.iconName = CurioWidgetColor.outlineIcon(summary.iconName)
     }
 
     public static func pinnedEntity(snapshot: CurioWidgetSnapshot) -> CurioBinderSourceEntity {
@@ -765,7 +897,7 @@ public struct CurioBinderSourceEntity: AppEntity, Identifiable, Sendable {
             id: pinnedID,
             title: "Pinned",
             subtitle: sub,
-            iconName: "folder.fill"
+            iconName: "pin"
         )
     }
 
@@ -1026,7 +1158,7 @@ public struct CurioResolvedBinderPresentation: Sendable {
                 return CurioResolvedBinderPresentation(
                     kind: .collection(col.id),
                     headerTitle: col.displayTitle,
-                    headerIconName: col.iconName,
+                    headerIconName: CurioWidgetColor.outlineIcon(col.iconName),
                     totalCount: col.itemCount,
                     items: Array(col.recentItems.prefix(maxRows)),
                     headerDeepLinkURL: col.collectionDeepLinkURL(scheme: snapshot.urlScheme),
@@ -1075,12 +1207,12 @@ public struct CurioResolvedBinderPresentation: Sendable {
         return CurioResolvedBinderPresentation(
             kind: .pinned,
             headerTitle: "Pinned",
-            headerIconName: "folder.fill",
+            headerIconName: "pin",
             totalCount: snapshot.pinnedItems.count,
             items: Array(snapshot.pinnedItems.prefix(maxRows)),
             headerDeepLinkURL: snapshot.pinnedDeepLinkURL(),
             quickAddDeepLinkURL: snapshot.quickAddDeepLinkURL(),
-            collectionAccentHex: nil,
+            collectionAccentHex: CurioSemanticAccentHex.pinned,
             emptyTitle: "No Pinned Items Yet",
             emptySubtitle: "Pin important documents or web clips in unlocked collections to keep them one tap away."
         )
@@ -1170,6 +1302,7 @@ public struct CurioShuffleRediscoverIntent: AppIntent {
     public func perform() async throws -> some IntentResult {
         CurioWidgetInteractiveState.advanceRediscover(for: scopeKey)
         WidgetCenter.shared.reloadTimelines(ofKind: "com.curiodb.widget.vaultStats")
+        WidgetCenter.shared.reloadTimelines(ofKind: "com.curiodb.widget.rediscover")
         return .result()
     }
 }
@@ -1209,11 +1342,10 @@ public struct CurioControlQuickAddIntent: AppIntent {
     }
 }
 
-#if os(iOS)
 public struct CurioControlScanBarcodeIntent: AppIntent {
     public static let title: LocalizedStringResource = "Scan Barcode or ISBN"
     public static let description = IntentDescription(
-        "Opens Curio's camera barcode scanner to look up books, vinyl, games, or media items.",
+        "Opens Curio's Barcode Studio to scan or look up books, vinyl, games, or media items.",
         categoryName: "Open & Navigate"
     )
     public static let openAppWhenRun: Bool = true
@@ -1242,7 +1374,42 @@ public struct CurioControlScanBarcodeIntent: AppIntent {
         return .result()
     }
 }
-#endif
+
+public struct CurioControlSearchIntent: AppIntent {
+    public static let title: LocalizedStringResource = "Search Collections"
+    public static let description = IntentDescription(
+        "Opens Curio directly to global workspace search.",
+        categoryName: "Open & Navigate"
+    )
+    public static let openAppWhenRun: Bool = true
+    public static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
+
+    public init() {}
+
+    @MainActor
+    public func perform() async throws -> some IntentResult {
+        CurioWidgetActionRouter.shared.routeOpenSearch(actionName: "Search Collections")
+        return .result()
+    }
+}
+
+public struct CurioControlOpenHomeIntent: AppIntent {
+    public static let title: LocalizedStringResource = "Open Workspace Home"
+    public static let description = IntentDescription(
+        "Opens Curio directly to the Workspace Home Bento overview.",
+        categoryName: "Open & Navigate"
+    )
+    public static let openAppWhenRun: Bool = true
+    public static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
+
+    public init() {}
+
+    @MainActor
+    public func perform() async throws -> some IntentResult {
+        CurioWidgetActionRouter.shared.routeOpenWorkspaceHome(actionName: "Open Workspace Home")
+        return .result()
+    }
+}
 
 public struct CurioControlOpenPinnedIntent: AppIntent {
     public static let title: LocalizedStringResource = "Open Pinned Items"

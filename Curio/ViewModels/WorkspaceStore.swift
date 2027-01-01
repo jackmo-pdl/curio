@@ -131,6 +131,8 @@ private final class NotificationObserverCleanupBag: @unchecked Sendable {
 public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHostStore {
     // MARK: - Unified Core Session Store & Services
     public let coreStore: CurioVaultSessionStore
+    public let localMCPServer = CurioLocalMCPLoopbackServer()
+    public var localMCPBiometricCollectionIDs: Set<UUID> = []
     public let proStore: CurioProStore
     public let localPeerSync: LocalPeerSyncService
     public let blindMailboxRelay = BlindMailboxSyncRelay()
@@ -147,6 +149,7 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
     public var syncCoordinator: CurioSyncCoordinator { coreStore.syncCoordinator }
 
     public var collections: [CollectionSchema] { coreStore.collections }
+    public var collectionsByID: [UUID: CollectionSchema] { coreStore.collectionsByID }
     public var picklists: [PicklistDefinition] { coreStore.picklists }
     public var fieldsByCollection: [UUID: [FieldDefinition]] { coreStore.fieldsByCollection }
     public var savedViews: [SavedViewDefinition] { coreStore.savedViews }
@@ -163,11 +166,10 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
     }
     public var formulaContext: FormulaEvaluationContext { coreStore.formulaContext }
 
-    public var syncStatusRevision: Int = 0
-    public var lastSyncSummary: String?
+    /// Isolated `@Observable` transient sync & toast state so status/banner flips never invalidate `MainWorkspaceView.body`.
+    public let transientFeedback = WorkspaceTransientFeedbackState()
     @ObservationIgnored internal var autoSyncDebounceTask: Task<Void, Never>?
     @ObservationIgnored internal var widgetSnapshotDebounceTask: Task<Void, Never>?
-    public internal(set) var isRunningSyncNow: Bool = false
 
     // MARK: - Zero-Lag Memoization Caches
     private struct VisibleDocsCacheKey: Equatable {
@@ -187,11 +189,13 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
 
     @ObservationIgnored private var _cachedPinnedDocs: (rev: Int, unlocked: Set<UUID>, docs: [DocumentRecord])?
     @ObservationIgnored private var _cachedVisibleDocs: (key: VisibleDocsCacheKey, docs: [DocumentRecord])?
+    @ObservationIgnored private var _cachedCrossSearch: (rev: Int, unlocked: Set<UUID>, colID: UUID?, query: String, token: WorkspaceQuickSearchToken?, docs: [DocumentRecord])?
     @ObservationIgnored private let persistSidebarToUserDefaults: Bool
 
     // MARK: - Navigation & 3-Column UI State
     public var selectedCollectionID: UUID?
     public var selectedSavedViewID: UUID?
+    public var showingWorkspaceHome: Bool = false
     public var showingFavoritesOnly: Bool = false
     public var pinnedLayoutMode: PinnedLayoutMode = .list {
         didSet {
@@ -259,6 +263,9 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
             case .kanban:
                 inlineModeByCollectionID[colID] = .kanban
                 inlineGalleryCollectionIDs.remove(colID)
+            case .calendar:
+                inlineModeByCollectionID[colID] = .calendar
+                inlineGalleryCollectionIDs.remove(colID)
             case .charts:
                 if collections.first(where: { $0.id == colID })?.containerKind != .webClips {
                     showChartsSheet = true
@@ -278,8 +285,6 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
     public var isSummaryCollapsed: Bool = false
 
     // MARK: - Security & Session State
-    public var alertBannerMessage: String?
-    public var showUndoDeleteBanner: Bool = false
     public var pendingConfirmationPrompt: CurioConfirmationAlertPrompt?
     public var privacyRefreshRevision: Int = 0
     public var isApplicationActive: Bool = true
@@ -294,7 +299,7 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
                 lastAppUnlockTimestamp = Date().timeIntervalSince1970
             }
             if !isCompletingWorkspaceInit && isAppLocked != oldValue {
-                if storageRootURL == nil && ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+                if isDefaultAppStorageRoot && ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
                     WebClipSpoolQueue.shared.syncAppLockFlag(
                         isAppLockEnabled: isAppLocked || CurioPrivacyPolicy.shared.isAppLockEnabled
                     )
@@ -335,6 +340,7 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
     public var commandPaletteInitialTab: Int = 0
     public var showProPaywallSheet: Bool = false
     public var showAppSettingsSheet: Bool = false
+    public var showLinkedDevicesSheet: Bool = false
     public var settingsInitialSubpage: String?
     public var requestCSVImportDialog: Bool = false
     public var requestSpreadsheetSyncDialog: Bool = false
@@ -355,6 +361,7 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
     public var showNotebookEditorSheet: Bool = false
     public var editingNotebookSheetTarget: CollectionSchema?
     public var barcodeStudioRequest: MacBarcodeStudioRequest?
+    public var spatialStorageSheetRequest: MacSpatialStorageSheetRequest?
     public let tourCoordinator: OnboardingTourCoordinator
     public var isOnboardingTutorialActive: Bool = false
     public var onboardingTutorialStepIndex: Int = 0
@@ -389,6 +396,7 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
             || showNewViewSheet
             || showCommandPaletteSheet
             || showAppSettingsSheet
+            || showLinkedDevicesSheet
             || showProPaywallSheet
             || showOfflineAutoFillConsentSheet
             || showVaultPassphraseUnlockSheet
@@ -397,6 +405,7 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
             || webImageSearchRequest != nil
             || showNotebookEditorSheet
             || barcodeStudioRequest != nil
+            || spatialStorageSheetRequest != nil
     }
 
     public func openSettingsModal(subpage: String? = nil) {
@@ -414,6 +423,7 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
             showNewViewSheet = false
             documentEditorSession = nil
             showCommandPaletteSheet = false
+            showLinkedDevicesSheet = false
             showProPaywallSheet = false
             showOfflineAutoFillConsentSheet = false
             showVaultPassphraseUnlockSheet = false
@@ -422,6 +432,7 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
             webImageSearchRequest = nil
             showNotebookEditorSheet = false
             barcodeStudioRequest = nil
+            spatialStorageSheetRequest = nil
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) { [weak self] in
                 self?.showAppSettingsSheet = true
             }
@@ -518,21 +529,26 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
         self.localPeerSync = resolvedLocalPeer
         sessionStore.hostDelegate = self
 
-        if collections.isEmpty {
+        let isUnderXCTestLaunch = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+        let didSeedEmptyWorkspace = collections.isEmpty
+        if didSeedEmptyWorkspace {
             try seedInitialShowcaseWorkspace()
-        } else {
-            _ = coreStore.upgradeLegacySyntheticShowcasePhotosIfNeeded()
         }
         UserDefaults.standard.set(true, forKey: CurioExampleShowcase.seedDefaultsKey)
         configureNotesOnLaunch()
         configureWebClipsOnLaunch()
-        applyBackupExclusionPolicy()
+        scheduleColdLaunchHousekeeping(
+            shouldCheckLegacyShowcasePhotos: !didSeedEmptyWorkspace,
+            isUnderXCTest: isUnderXCTestLaunch
+        )
         installSecurityLifecycleObservers()
         resolvedLocalPeer.onSyncApplied = { [weak self] in
             Task { @MainActor in
                 try? self?.reloadFromDatabase()
+                self?.lastSyncErrorMessage = nil
                 self?.syncStatusRevision &+= 1
                 self?.lastSyncSummary = "Synced over local encrypted channel"
+                CurioTipKitCoordinator.markSyncServiceUsed()
             }
         }
         if CurioSyncSettings.shared.isLocalPeerSyncEnabled &&
@@ -551,6 +567,7 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
         }
         isCompletingWorkspaceInit = false
         configureWidgetsOnLaunch()
+        syncLocalMCPServerOnLaunch()
         configureOnboardingTourCoordinator()
     }
 
@@ -563,6 +580,7 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
         widgetSnapshotDebounceTask?.cancel()
         backgroundAutoLockTask?.cancel()
         localPeerSync.stopListening()
+        localMCPServer.stop()
         observerBag.removeAll()
         coreStore.close()
     }
@@ -601,8 +619,8 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
             win.makeKeyAndOrderFront(nil)
         }
         selectCollection(collectionID)
-        if openCharts, collections.first(where: { $0.id == collectionID })?.containerKind != .webClips {
-            showChartsSheet = true
+        if openCharts, let col = collections.first(where: { $0.id == collectionID }), col.containerKind != .webClips {
+            setInlineWorkspaceMode(.dashboard, for: col.id)
         }
     }
 
@@ -767,6 +785,7 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
     func invalidateCachedSidebarDocumentSnapshots() {
         _cachedPinnedDocs = nil
         _cachedVisibleDocs = nil
+        _cachedCrossSearch = nil
     }
 
     public var allPinnedDocuments: [DocumentRecord] {
@@ -781,8 +800,8 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
                 .filter { !isCollectionUnlocked($0) || (isOffline && $0.containerKind == .webClips) }
                 .map(\.id)
         )
-        let pinned = orderedDocumentIDs.compactMap { id -> DocumentRecord? in
-            guard let doc = documentsByID[id], doc.isFavorite, !blockedSet.contains(doc.collectionID) else { return nil }
+        let pinned = coreStore.orderedPinnedDocumentIDs.compactMap { id -> DocumentRecord? in
+            guard let doc = documentsByID[id], !blockedSet.contains(doc.collectionID) else { return nil }
             return doc
         }
         _cachedPinnedDocs = (rev, unlocked, pinned)
@@ -834,17 +853,23 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
 
     public var crossCollectionSearchMatches: [DocumentRecord] {
         guard searchScope == .allCollections, isSearchingWorkspace, !showingFavoritesOnly else { return [] }
+        let rev = coreStore.dataRevision &+ privacyRefreshRevision
+        let unlocked = unlockedCollectionIDs
+        if let cached = _cachedCrossSearch,
+           cached.rev == rev, cached.unlocked == unlocked,
+           cached.colID == selectedCollectionID, cached.query == searchQuery, cached.token == activeQuickSearchToken {
+            return cached.docs
+        }
         let trimmedSearch = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         let ctx = formulaContext
         let isOffline = CurioPrivacyPolicy.shared.isOfflineModeEnabled
-        let otherUnlockedColIDs = Set(
-            collections
-                .filter { $0.id != selectedCollectionID && isCollectionUnlocked($0) && !(isOffline && $0.containerKind == .webClips) }
-                .map(\.id)
-        )
-        guard !otherUnlockedColIDs.isEmpty else { return [] }
+        let otherUnlockedColIDs = Set(collections.filter { $0.id != selectedCollectionID && isCollectionUnlocked($0) && !(isOffline && $0.containerKind == .webClips) }.map(\.id))
+        guard !otherUnlockedColIDs.isEmpty else {
+            _cachedCrossSearch = (rev, unlocked, selectedCollectionID, searchQuery, activeQuickSearchToken, [])
+            return []
+        }
 
-        var candidates: [DocumentRecord] = orderedDocumentIDs.compactMap { id in
+        var candidates = orderedDocumentIDs.compactMap { id -> DocumentRecord? in
             guard let doc = documentsByID[id], otherUnlockedColIDs.contains(doc.collectionID) else { return nil }
             return doc
         }
@@ -856,24 +881,28 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
             let lockedColIDs = Set(collections.filter(\.isLocked).map(\.id))
             if let ftsIDs = try? database.searchDocumentIDsFTS(query: trimmedSearch), !ftsIDs.isEmpty {
                 let rankMap = Dictionary(uniqueKeysWithValues: ftsIDs.enumerated().map { ($1, $0) })
-                let ftsMatches = candidates
-                    .filter { rankMap[$0.id] != nil }
-                    .sorted { (rankMap[$0.id] ?? .max) < (rankMap[$1.id] ?? .max) }
+                let ftsMatches = candidates.filter { rankMap[$0.id] != nil }.sorted { (rankMap[$0.id] ?? .max) < (rankMap[$1.id] ?? .max) }
                 let unlockedProtectedMatches = candidates.filter { doc in
                     guard lockedColIDs.contains(doc.collectionID), rankMap[doc.id] == nil else { return false }
                     let docFields = fieldsByCollection[doc.collectionID] ?? []
                     if doc.primaryTitle(fields: docFields).lowercased().contains(lower) { return true }
+                    if let body = doc.normalizedPageBodyMarkdown, body.lowercased().contains(lower) { return true }
                     return docFields.contains { displayString(for: $0, on: doc, context: ctx).lowercased().contains(lower) }
                 }
                 let combined = ftsMatches + unlockedProtectedMatches
-                if !combined.isEmpty { return combined }
+                if !combined.isEmpty {
+                    _cachedCrossSearch = (rev, unlocked, selectedCollectionID, searchQuery, activeQuickSearchToken, combined)
+                    return combined
+                }
             }
             candidates = candidates.filter { doc in
                 let docFields = fieldsByCollection[doc.collectionID] ?? []
                 if doc.primaryTitle(fields: docFields).lowercased().contains(lower) { return true }
+                if let body = doc.normalizedPageBodyMarkdown, body.lowercased().contains(lower) { return true }
                 return docFields.contains { displayString(for: $0, on: doc, context: ctx).lowercased().contains(lower) }
             }
         }
+        _cachedCrossSearch = (rev, unlocked, selectedCollectionID, searchQuery, activeQuickSearchToken, candidates)
         return candidates
     }
 
@@ -941,6 +970,7 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
                 let lower = trimmedSearch.lowercased()
                 candidates = candidates.filter { doc in
                     if doc.primaryTitle(fields: fields).lowercased().contains(lower) { return true }
+                    if let body = doc.normalizedPageBodyMarkdown, body.lowercased().contains(lower) { return true }
                     return fields.contains { displayString(for: $0, on: doc, context: ctx).lowercased().contains(lower) }
                 }
             }
@@ -958,10 +988,7 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
         }
 
         if let sortFieldID = activeSortFieldID, let sortField = fields.first(where: { $0.id == sortFieldID }) {
-            candidates.sort { lhs, rhs in
-                let cmp = coreStore.compareDocuments(lhs, rhs, by: sortField, context: ctx)
-                return sortAscending ? (cmp == .orderedAscending) : (cmp == .orderedDescending)
-            }
+            candidates = coreStore.sortedDocuments(candidates, by: sortField, ascending: sortAscending, context: ctx)
         }
 
         _cachedVisibleDocs = (cacheKey, candidates)
@@ -1158,6 +1185,7 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
         if recordHistory && (!showingFavoritesOnly || (selectingDocumentID != nil && !selectedDocumentIDs.contains(selectingDocumentID!))) {
             pushHistorySnapshotIfNeeded(prev)
         }
+        showingWorkspaceHome = false
         showingFavoritesOnly = true
         selectedSavedViewID = nil
         isMultiSelectMode = false
@@ -1177,17 +1205,12 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
     }
 
     public func selectCollection(_ id: UUID, selectingDocumentID: UUID? = nil, recordHistory: Bool = true) {
-        if let targetCol = collections.first(where: { $0.id == id }),
-           targetCol.containerKind == .webClips,
-           CurioPrivacyPolicy.shared.isOfflineModeEnabled {
-            alertBannerMessage = WebClipCollectionSpec.offlineModeReminderMessage
-            return
-        }
         let prev = currentNavigationSnapshot
         let isSamePage = !showingFavoritesOnly && selectedSavedViewID == nil && selectedCollectionID == id
         if recordHistory && (!isSamePage || (selectingDocumentID != nil && !selectedDocumentIDs.contains(selectingDocumentID!))) {
             pushHistorySnapshotIfNeeded(prev)
         }
+        showingWorkspaceHome = false
         showingFavoritesOnly = false
         selectedSavedViewID = nil
         selectedCollectionID = id
@@ -1238,8 +1261,10 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
             setInlineWorkspaceMode(.gallery, for: view.collectionID)
         case .kanban:
             setInlineWorkspaceMode(.kanban, for: view.collectionID)
+        case .calendar:
+            setInlineWorkspaceMode(.calendar, for: view.collectionID)
         case .charts:
-            showChartsSheet = true
+            setInlineWorkspaceMode(.dashboard, for: view.collectionID)
         }
         activeKanbanFieldID = view.kanbanFieldID ?? fieldsByCollection[view.collectionID]?.first(where: { $0.kind == .select || $0.kind == .checkbox })?.id
         activeSortFieldID = view.sortFieldID
@@ -1344,13 +1369,15 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
         switch host {
         case "pro":
             showProPaywallSheet = true
+        case "sync", "linked-devices":
+            openLinkedDevicesSheet()
         case "webclips", "web-clips":
             _ = coreStore.routeIncomingCurioURL(url, fallbackCollectionID: selectedCollectionID)
             if queryItems.first(where: { $0.name == "action" })?.value == "new",
                let wc = webClipsCollection {
                 beginNewDocumentSheet(in: wc.id)
             }
-        case "collections", "pinned", "search", "collection", "view", "add", "new", "new-sheet", "open", "document", "scan":
+        case "home", "workspace-home", "collections", "pinned", "search", "collection", "view", "add", "new", "new-sheet", "open", "document", "scan":
             _ = coreStore.routeIncomingCurioURL(
                 url,
                 fallbackCollectionID: showingFavoritesOnly ? nil : selectedCollectionID
@@ -1389,7 +1416,9 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
             if isRunningSyncNow { return }
         }
 
-        guard !syncKeyring.trustedPeers.isEmpty || !pendingOfflineRotations.isEmpty else {
+        let allowCloudBootstrap = canRunSameAppleIDCloudAutoSync
+            || (!silent && CurioSyncSettings.shared.isEncryptediCloudRelayEnabled && CurioSyncSettings.shared.isSameAppleIDAutoSyncEnabled && !CurioPrivacyPolicy.shared.isOfflineModeEnabled)
+        guard !syncKeyring.trustedPeers.isEmpty || !pendingOfflineRotations.isEmpty || allowCloudBootstrap else {
             if !silent {
                 lastSyncSummary = "No linked devices yet."
                 syncStatusRevision &+= 1
@@ -1500,19 +1529,24 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
                     summary: summaryText
                 )
             }
+            lastSyncErrorMessage = nil
             lastSyncSummary = summaryText
             syncStatusRevision &+= 1
+            CurioTipKitCoordinator.markSyncServiceUsed()
         } catch {
             ZeroTelemetryDiagnostics.shared.record(subsystem: "Sync", code: "SYNC_NOW", summary: error.localizedDescription)
+            lastSyncErrorMessage = error.localizedDescription
             lastSyncSummary = error.localizedDescription
             if !silent { alertBannerMessage = error.localizedDescription }
             syncStatusRevision &+= 1
+            CurioTipKitCoordinator.markSyncServiceUsed()
         }
     }
 
     public func unlinkPeerDevice(_ deviceID: UUID) {
         do {
             let rotations = try syncKeyring.unlinkPeerDevice(deviceID)
+            iCloudRelay.notifyPeerUnlinked(deviceID, using: syncCoordinator)
             for rot in rotations where !pendingOfflineRotations.contains(where: {
                 $0.newEpochNumber == rot.newEpochNumber
                     && $0.recipientDeviceID == rot.recipientDeviceID
@@ -1817,6 +1851,7 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
         do {
             try coreStore.saveField(field)
             notifyTutorialFieldSaved(field)
+            if field.kind == .date { reconcileLocalDateNotifications(requestPermissionIfNeeded: field.configuration.dateAlertEnabled) }
             if field.kind == .image || (field.kind == .group && field.configuration.groupItemKind == .image) {
                 promptOrHydrateImportedImagesIfNeeded(in: field.collectionID)
             }
@@ -2400,6 +2435,7 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
     public func updateDocumentValue(docID: UUID, fieldID: UUID, value: FieldValue) {
         do {
             try coreStore.updateDocumentValue(docID: docID, fieldID: fieldID, value: value)
+            CurioTipKitCoordinator.markAddItemUsed()
         } catch {
             ZeroTelemetryDiagnostics.shared.record(subsystem: "Database", code: "UPDATE_FIELD", summary: error.localizedDescription)
             alertBannerMessage = error.localizedDescription
@@ -2407,21 +2443,23 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
     }
 
     public func toggleFavorite(docID: UUID) {
-        if let doc = documentsByID[docID], !doc.isFavorite {
-            let unlockedPinnedCount = documentsByID.values.filter { candidate in
-                guard candidate.isFavorite,
-                      let col = collections.first(where: { $0.id == candidate.collectionID }) else {
-                    return false
-                }
-                return isCollectionUnlocked(col)
-            }.count
-            if unlockedPinnedCount >= DocumentRecord.maxPinnedDocuments {
-                showUndoDeleteBanner = false
-                alertBannerMessage = "Up to \(DocumentRecord.maxPinnedDocuments) items can be pinned — unpin one first."
-                return
-            }
-        }
         try? coreStore.toggleFavorite(docID: docID)
+    }
+
+    public func updateDocumentPageBody(_ markdown: String?, for docID: UUID, scheduleSync: Bool = true) {
+        do {
+            _ = try coreStore.updateDocumentPageBody(markdown, for: docID, scheduleSync: scheduleSync)
+        } catch {
+            alertBannerMessage = error.localizedDescription
+        }
+    }
+
+    public func toggleDocumentPageBodyChecklist(lineIndex: Int, for docID: UUID) {
+        do {
+            _ = try coreStore.toggleDocumentPageBodyChecklist(lineIndex: lineIndex, for: docID)
+        } catch {
+            alertBannerMessage = error.localizedDescription
+        }
     }
 
     @discardableResult
@@ -2435,23 +2473,6 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
             alertBannerMessage = error.localizedDescription
             return nil
         }
-    }
-
-    public func regenerateShortID(docID: UUID) {
-        do {
-            try coreStore.regenerateShortID(docID: docID)
-        } catch {
-            ZeroTelemetryDiagnostics.shared.record(subsystem: "Database", code: "SHORT_ID", summary: error.localizedDescription)
-            alertBannerMessage = error.localizedDescription
-        }
-    }
-
-    public func formattedDocumentSummaryText(for doc: DocumentRecord) -> String {
-        coreStore.formattedDocumentSummaryText(for: doc, includeDividerLine: true)
-    }
-
-    public func deleteSelectedDocuments() {
-        deleteDocuments(ids: Array(selectedDocumentIDs))
     }
 
     public func deleteDocuments(ids: [UUID]) {
@@ -2472,19 +2493,4 @@ public final class WorkspaceStore: CurioPlatformHostDelegate, CurioShortcutsHost
             alertBannerMessage = error.localizedDescription
         }
     }
-
-    public func undoLastDelete() {
-        do {
-            let restored = try coreStore.undoLastDelete()
-            guard !restored.isEmpty else { return }
-            selectedDocumentIDs = Set(restored.map(\.id))
-            isInspectorVisible = !selectedDocumentIDs.isEmpty
-            showUndoDeleteBanner = false
-            alertBannerMessage = restored.count == 1 ? "Restored deleted document." : "Restored \(restored.count) deleted documents."
-        } catch {
-            showUndoDeleteBanner = false
-            alertBannerMessage = error.localizedDescription
-        }
-    }
-
 }

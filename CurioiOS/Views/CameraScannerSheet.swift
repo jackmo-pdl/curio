@@ -299,7 +299,6 @@ public struct PadFloatingSidebarModeSwitcher: View {
                             .font(.body)
                             .imageScale(.large)
                             .foregroundStyle(isSelected ? Color.accentColor : .primary)
-                            .curioActiveSyncRotation(isActive: isSyncing && item.slot == 2)
                             .overlay(alignment: .topTrailing) {
                                 if item.showsDot {
                                     Circle()
@@ -575,7 +574,7 @@ public struct CurioMobileBadgeIcon: View {
         let scaledSize = size * scaleFactor
         Image(systemName: systemName)
             .font(dynamicSymbolFont)
-            .foregroundStyle(Color.curioAccessibleForeground(hex: colorHex, colorScheme: colorScheme))
+            .foregroundStyle(Color.curioSystemIconColor(hex: colorHex, colorScheme: colorScheme))
             .frame(width: scaledSize, height: scaledSize)
             .accessibilityHidden(true)
     }
@@ -1080,13 +1079,18 @@ private struct CurioMobileNavigationTitleSizingBridge: UIViewControllerRepresent
     final class ProbeViewController: UIViewController {
         var lastTitleKey: String = ""
         var style: CurioMobileNavigationBarTypography.TitleSizingStyle = .compactDetail
+        private var lastAppliedNavBarID: ObjectIdentifier?
+        private var lastAppliedStyle: CurioMobileNavigationBarTypography.TitleSizingStyle?
+        private var lastAppliedTitleKey: String?
+        private var lastAppliedContentSizeCategory: UIContentSizeCategory?
+        private var lastAppliedSubviewCount: Int = -1
 
         override func viewDidLoad() {
             super.viewDidLoad()
             view.isUserInteractionEnabled = false
             view.backgroundColor = .clear
             registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: Self, _) in
-                self.syncNavigationBar()
+                self.syncNavigationBar(force: true)
             }
         }
 
@@ -1097,7 +1101,7 @@ private struct CurioMobileNavigationTitleSizingBridge: UIViewControllerRepresent
 
         override func viewWillAppear(_ animated: Bool) {
             super.viewWillAppear(animated)
-            syncNavigationBar()
+            syncNavigationBar(force: true)
         }
 
         override func viewDidAppear(_ animated: Bool) {
@@ -1110,14 +1114,31 @@ private struct CurioMobileNavigationTitleSizingBridge: UIViewControllerRepresent
             syncNavigationBar()
         }
 
-        func syncNavigationBar(scheduleFollowUp: Bool = false) {
-            if let navBar = resolveNavigationBar() {
-                CurioMobileNavigationBarTypography.apply(to: navBar, style: style)
-            }
+        func syncNavigationBar(scheduleFollowUp: Bool = false, force: Bool = false) {
+            guard let navBar = resolveNavigationBar() else { return }
+            let navBarID = ObjectIdentifier(navBar)
+            let category = traitCollection.preferredContentSizeCategory
+            let subviewCount = navBar.subviews.count
+            let needsApply = force
+                || lastAppliedNavBarID != navBarID
+                || lastAppliedStyle != style
+                || lastAppliedTitleKey != lastTitleKey
+                || lastAppliedContentSizeCategory != category
+                || lastAppliedSubviewCount != subviewCount
+            guard needsApply else { return }
+
+            CurioMobileNavigationBarTypography.apply(to: navBar, style: style)
+            lastAppliedNavBarID = navBarID
+            lastAppliedStyle = style
+            lastAppliedTitleKey = lastTitleKey
+            lastAppliedContentSizeCategory = category
+            lastAppliedSubviewCount = navBar.subviews.count
+
             if scheduleFollowUp {
                 DispatchQueue.main.async { [weak self] in
                     guard let self, let navBar = self.resolveNavigationBar() else { return }
                     CurioMobileNavigationBarTypography.apply(to: navBar, style: self.style)
+                    self.lastAppliedSubviewCount = navBar.subviews.count
                 }
             }
         }
@@ -1149,9 +1170,10 @@ private struct CurioMobileNavigationTitleSizingBridge: UIViewControllerRepresent
 
     func updateUIViewController(_ uiViewController: ProbeViewController, context: Context) {
         let changed = (uiViewController.lastTitleKey != titleKey || uiViewController.style != style)
+        guard changed else { return }
         uiViewController.lastTitleKey = titleKey
         uiViewController.style = style
-        uiViewController.syncNavigationBar(scheduleFollowUp: changed)
+        uiViewController.syncNavigationBar(scheduleFollowUp: true, force: true)
     }
 }
 
@@ -1200,14 +1222,16 @@ public extension View {
     }
 
     /// Clamps `ScrollView` elasticity for Table and Board panes so users cannot drag or pull headers/rows into empty space.
+    /// Uses native Liquid Glass soft scroll edges instead of nested offscreen `.mask` passes for crisp 120Hz scrolling.
     func curioMobileClampedScroll(axes: Axis.Set = .vertical) -> some View {
-        self
+        let softEdges: Edge.Set = axes.contains(.vertical) ? .bottom : [.leading, .trailing]
+        return self
             .scrollBounceBehavior(.basedOnSize, axes: axes)
             .background(
                 CurioMobileClampedScrollBridge(axes: axes)
                     .frame(width: 0, height: 0)
             )
-            .curioSmoothScrollFade(axes: axes, fadeLength: 20)
+            .curioMobileSoftScrollEdges(softEdges)
     }
 
     /// Progressive scroll edge blur (`0% → 100%` S-curve `UIVisualEffectView` backdrop blur + feather) as content enters and leaves the viewable area,
@@ -1335,7 +1359,7 @@ public struct MobileInfoGuideSheet: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) {
                     Button {
                         dismiss()
                     } label: {
@@ -2015,57 +2039,6 @@ public struct MobileNoteWebClipPickerSheet: View {
     }
 }
 
-public struct MobileNoteWebURLLinkSheet: View {
-    public var onInsertLink: (String, CurioNoteInlineLinkTarget) -> Void
-
-    @Environment(\.dismiss) private var dismiss
-    @State private var displayTitle: String = ""
-    @State private var rawURL: String = ""
-
-    public init(onInsertLink: @escaping (String, CurioNoteInlineLinkTarget) -> Void) {
-        self.onInsertLink = onInsertLink
-    }
-
-    public var body: some View {
-        let cleanTitle = displayTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-        let cleanURL = rawURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        let normalizedURL: String = {
-            guard !cleanURL.isEmpty else { return "" }
-            return cleanURL.contains("://") ? cleanURL : "https://\(cleanURL)"
-        }()
-        let canInsert = !cleanTitle.isEmpty && !normalizedURL.isEmpty
-
-        NavigationStack {
-            Form {
-                Section {
-                    TextField("Display Text", text: $displayTitle)
-                    TextField("https://example.com", text: $rawURL)
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                }
-            }
-            .navigationTitle("Insert Web Link")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { CurioAppleToolbarIcon("xmark") }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Insert") {
-                        guard canInsert else { return }
-                        onInsertLink(cleanTitle, .externalURL(normalizedURL))
-                        dismiss()
-                    }
-                    .fontWeight(.semibold)
-                    .disabled(!canInsert)
-                }
-            }
-        }
-        .presentationDetents([.medium])
-    }
-}
-
 public enum MobileNoteEditorAction {
     case toggleChecklist
     case applyLinePrefix(String)
@@ -2073,6 +2046,7 @@ public enum MobileNoteEditorAction {
     case insertInlineText(String)
     case insertInlineLink(displayTitle: String, target: CurioNoteInlineLinkTarget)
     case insertBlock(CurioNoteCanvasBlock.Kind)
+    case promoteSelectionToDocument
 }
 
 public struct MobileAppleNotesEditorView: UIViewRepresentable {
@@ -2085,6 +2059,8 @@ public struct MobileAppleNotesEditorView: UIViewRepresentable {
     public var onBecameFocused: () -> Void = {}
     public var onInsertVisualBlock: (String, String, CurioNoteCanvasBlock.Kind) -> Void
     public var onActivateLink: (CurioNoteInlineLinkTarget, String) -> Void
+    public var paragraphBlockID: UUID
+    public var onPromoteSelection: (CurioNoteSelectionAnalysis) -> Void
 
     public init(
         text: Binding<String>,
@@ -2095,7 +2071,9 @@ public struct MobileAppleNotesEditorView: UIViewRepresentable {
         pendingAction: Binding<(id: UUID, action: MobileNoteEditorAction)?>,
         onBecameFocused: @escaping () -> Void = {},
         onInsertVisualBlock: @escaping (String, String, CurioNoteCanvasBlock.Kind) -> Void,
-        onActivateLink: @escaping (CurioNoteInlineLinkTarget, String) -> Void
+        onActivateLink: @escaping (CurioNoteInlineLinkTarget, String) -> Void,
+        paragraphBlockID: UUID = UUID(),
+        onPromoteSelection: @escaping (CurioNoteSelectionAnalysis) -> Void = { _ in }
     ) {
         self._text = text
         self._dynamicHeight = dynamicHeight
@@ -2106,6 +2084,8 @@ public struct MobileAppleNotesEditorView: UIViewRepresentable {
         self.onBecameFocused = onBecameFocused
         self.onInsertVisualBlock = onInsertVisualBlock
         self.onActivateLink = onActivateLink
+        self.paragraphBlockID = paragraphBlockID
+        self.onPromoteSelection = onPromoteSelection
     }
 
     public func makeCoordinator() -> Coordinator {
@@ -2415,7 +2395,40 @@ public struct MobileAppleNotesEditorView: UIViewRepresentable {
             case .insertBlock(let kind):
                 let parts = CurioNoteRichTextAttributedCodec.splitMarkdown(from: tv.textStorage, at: safeLoc)
                 parent.onInsertVisualBlock(parts.before, parts.after, kind)
+
+            case .promoteSelectionToDocument:
+                requestSelectionPromotion(from: tv, overrideRange: nil)
             }
+        }
+
+        public func textView(
+            _ textView: UITextView,
+            editMenuForTextIn range: NSRange,
+            suggestedActions: [UIMenuElement]
+        ) -> UIMenu? {
+            guard !textView.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                return UIMenu(children: suggestedActions)
+            }
+            let promoteAction = UIAction(
+                title: "Turn into Item…",
+                image: UIImage(systemName: "doc.badge.plus")
+            ) { [weak self, weak textView] _ in
+                guard let self, let textView else { return }
+                self.requestSelectionPromotion(from: textView, overrideRange: range)
+            }
+            return UIMenu(children: [promoteAction] + suggestedActions)
+        }
+
+        func requestSelectionPromotion(from tv: UITextView, overrideRange: NSRange?) {
+            guard let slice = CurioNoteRichTextAttributedCodec.sliceSelection(
+                from: tv.textStorage,
+                selectedRange: overrideRange ?? tv.selectedRange,
+                paragraphBlockID: parent.paragraphBlockID
+            ),
+            let analysis = CurioNoteSelectionPromotionEngine.analyze(slice) else {
+                return
+            }
+            parent.onPromoteSelection(analysis)
         }
 
         func recalculateHeight(for tv: UITextView) {

@@ -977,7 +977,7 @@ IF(EMPTY({Warranty Expires}), &quot;None&quot;,
     <ul>
       <li><b>Geometry &amp; error correction:</b> Configurable data columns (<code>1..30</code>), rows (<code>3..90</code>), error-correction levels (<code>0..8</code>), and module height ratio (<code>2.0..6.0</code>).</li>
       <li><b>Compaction modes:</b> <code>auto</code>, <code>text</code>, <code>byte</code>, and <code>numeric</code>, with raw control-character preservation.</li>
-      <li><b>Credential preset:</b> Built-in <code>aamvaDefault</code> profile (<code>13</code> columns, error correction <code>5</code>) for North American IDs.</li>
+      <li><b>High-density profile:</b> Supports fixed multi-column transport and manifest layouts (such as <code>13</code> columns with error-correction level <code>5</code>).</li>
     </ul>
   </div>
 </div><div class="cd-api-item">
@@ -1020,7 +1020,7 @@ IF(EMPTY({Warranty Expires}), &quot;None&quot;,
 
 <section>
   <p><code>BarcodeVisionPipeline</code> pairs Apple’s Vision framework with a bundled on-device CoreML region detector to read barcodes fast and privately.</p>
-  <p>Once decoded, Curio’s offline parsers (<code>BarcodePayloadParser</code>, <code>BarcodeExtendedStandardsParser</code>, and <code>BarcodeAAMVACodec</code>) translate 20 structured standards into labeled fields without network calls.</p>
+  <p>Once decoded, Curio’s offline parsers (<code>BarcodePayloadParser</code> and <code>BarcodeExtendedStandardsParser</code>) translate 20 structured standards into labeled fields without network calls.</p>
 </section>
 <section class="cd-block">
   <h3>2-Stage Vision Revision 4 + CoreML Detection Pipeline</h3>
@@ -1050,11 +1050,11 @@ IF(EMPTY({Warranty Expires}), &quot;None&quot;,
   <h3>20 Offline Structured Payload Standards</h3>
   <div class="cd-api-list">
     <div class="cd-api-item">
-  <div class="cd-api-sig"><span class="cd-api-obj">AAMVA Driver’s License / ID</span> <span class="cd-api-tag">BarcodeAAMVACodec · CDS v01–v10+</span></div>
+  <div class="cd-api-sig"><span class="cd-api-obj">Structured PDF417 Records</span> <span class="cd-api-tag">ISO/IEC 15438 · ANSI Subfiles</span></div>
   <div class="cd-api-desc">
     <ul>
-      <li>Parses and builds byte-exact ANSI/AAMVA PDF417 credentials across 60+ US state and Canadian provincial IINs (<code>636014</code> CA, <code>636001</code> NY, <code>636015</code> TX, <code>636012</code> ON, and more).</li>
-      <li>Decodes elements sequentially in the exact order encoded in the barcode as plain-text <code>Label: Readable Value</code> lines (names, DOB/expiry dates, addresses, vehicle classes, and Real ID indicators).</li>
+      <li>Recognizes ANSI subfile headers and structured PDF417 transport or ID payloads completely offline without network calls.</li>
+      <li>Decodes elements sequentially in the exact order encoded in the barcode as plain-text <code>Label: Readable Value</code> lines.</li>
     </ul>
   </div>
 </div><div class="cd-api-item">

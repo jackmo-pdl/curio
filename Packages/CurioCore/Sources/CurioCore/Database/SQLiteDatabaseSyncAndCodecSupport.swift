@@ -327,6 +327,332 @@ extension CurioDatabase {
         }
     }
 
+    /// Fetches all field HLC maps in a single SQLite scan (eliminates N+1 queries during full initial sync).
+    public func fetchAllFieldHLCMaps() throws -> [UUID: [UUID: FieldHLCStamp]] {
+        try withSerialQueue {
+            var result: [UUID: [UUID: FieldHLCStamp]] = [:]
+            try queryPrepared(
+                "SELECT doc_id, field_id, physical_ms, counter, device_id FROM field_hlc;"
+            ) { stmt in
+                guard let dStr = colText(stmt, 0), let docID = UUID(uuidString: dStr),
+                      let fStr = colText(stmt, 1), let fid = UUID(uuidString: fStr),
+                      let dev = colText(stmt, 4) else { return }
+                let phys = sqlite3_column_int64(stmt, 2)
+                let ctr = Int32(sqlite3_column_int64(stmt, 3))
+                result[docID, default: [:]][fid] = FieldHLCStamp(physicalMillis: phys, counter: ctr, deviceID: dev)
+            }
+            return result
+        }
+    }
+
+    /// Fetches field HLC maps only for the specified document IDs in chunked `IN` queries (`O(changed)`).
+    public func fetchFieldHLCMaps(for docIDs: [UUID]) throws -> [UUID: [UUID: FieldHLCStamp]] {
+        guard !docIDs.isEmpty else { return [:] }
+        let uniqueIDs = Array(Set(docIDs))
+        return try withSerialQueue {
+            var result: [UUID: [UUID: FieldHLCStamp]] = [:]
+            let chunkSize = 400
+            var offset = 0
+            while offset < uniqueIDs.count {
+                let end = min(offset + chunkSize, uniqueIDs.count)
+                let slice = uniqueIDs[offset..<end]
+                let placeholders = Array(repeating: "?", count: slice.count).joined(separator: ",")
+                let bindings: [SQLBind] = slice.map { .text($0.uuidString) }
+                try queryPrepared(
+                    "SELECT doc_id, field_id, physical_ms, counter, device_id FROM field_hlc WHERE doc_id IN (\(placeholders));",
+                    bindings: bindings
+                ) { stmt in
+                    guard let dStr = colText(stmt, 0), let docID = UUID(uuidString: dStr),
+                          let fStr = colText(stmt, 1), let fid = UUID(uuidString: fStr),
+                          let dev = colText(stmt, 4) else { return }
+                    let phys = sqlite3_column_int64(stmt, 2)
+                    let ctr = Int32(sqlite3_column_int64(stmt, 3))
+                    result[docID, default: [:]][fid] = FieldHLCStamp(physicalMillis: phys, counter: ctr, deviceID: dev)
+                }
+                offset = end
+            }
+            return result
+        }
+    }
+
+    /// Fetches and hydrates only the requested document IDs (`O(ids.count)` instead of scanning the entire database),
+    /// matching `fetchAllDocuments` vault-decryption, link-target existence, and legacy currency upgrade semantics.
+    public func fetchDocuments(
+        ids: [UUID],
+        unlockedCollectionIDs: Set<UUID>? = nil
+    ) throws -> [DocumentRecord] {
+        guard !ids.isEmpty else { return [] }
+        let uniqueIDs = Array(Set(ids))
+        return try withSerialQueue {
+            let decoder = jsonDecoder
+            var lockedCollectionIDs: Set<UUID> = []
+            try queryPrepared("SELECT id, is_locked FROM collections;") { stmt in
+                guard let idStr = colText(stmt, 0), let id = UUID(uuidString: idStr) else { return }
+                if sqlite3_column_int64(stmt, 1) != 0 {
+                    lockedCollectionIDs.insert(id)
+                }
+            }
+
+            func isCollectionHydrationAllowed(_ colID: UUID) -> Bool {
+                guard lockedCollectionIDs.contains(colID) else { return true }
+                if let unlockedSet = unlockedCollectionIDs, !unlockedSet.contains(colID) {
+                    return false
+                }
+                if let cipher = vaultCipher {
+                    return cipher.isVaultKeyAvailable
+                }
+                return true
+            }
+
+            var docOrder: [UUID] = []
+            var docMap: [UUID: DocumentRecord] = [:]
+            let chunkSize = 400
+            var offset = 0
+            while offset < uniqueIDs.count {
+                let end = min(offset + chunkSize, uniqueIDs.count)
+                let slice = uniqueIDs[offset..<end]
+                let placeholders = Array(repeating: "?", count: slice.count).joined(separator: ",")
+                let bindings: [SQLBind] = slice.map { .text($0.uuidString) }
+                try queryPrepared(
+                    """
+                    SELECT id, short_id, collection_id, is_favorite, created_at, updated_at,
+                           cover_media_tag, cover_media_blob, card_style, card_preview_mode, card_preview_field_id,
+                           cover_display_size, page_body_markdown
+                    FROM documents
+                    WHERE id IN (\(placeholders))
+                    ORDER BY created_at DESC;
+                    """,
+                    bindings: bindings
+                ) { stmt in
+                    guard let idStr = colText(stmt, 0), let id = UUID(uuidString: idStr),
+                          let shortID = colText(stmt, 1),
+                          let colStr = colText(stmt, 2), let colID = UUID(uuidString: colStr) else { return }
+                    let fav = sqlite3_column_int64(stmt, 3) != 0
+                    let created = Date(timeIntervalSince1970: sqlite3_column_double(stmt, 4))
+                    let updated = Date(timeIntervalSince1970: sqlite3_column_double(stmt, 5))
+                    let allowHydration = isCollectionHydrationAllowed(colID)
+                    var coverBanner: MediaReference? = nil
+                    var docCardStyle = allowHydration ? colText(stmt, 8).flatMap(GalleryCardStyle.init(rawValue:)) : nil
+                    var docCardPreviewMode = allowHydration ? colText(stmt, 9).flatMap(CollectionCardPreviewMode.init(rawValue:)) : nil
+                    var docCardPreviewFieldID = allowHydration ? colText(stmt, 10).flatMap(UUID.init(uuidString:)) : nil
+                    var docCoverDisplaySize = allowHydration ? colText(stmt, 11).flatMap(NoteCoverDisplaySize.init(rawValue:)) : nil
+                    var docPageBodyMarkdown = allowHydration ? DocumentRecord.cleanPageBody(colText(stmt, 12)) : nil
+                    if allowHydration,
+                       let coverTag = colText(stmt, 6),
+                       let coverBlob = colBlob(stmt, 7) {
+                        if coverTag == "vault_meta_enc" {
+                            if let cipher = vaultCipher,
+                               let decrypted = try? cipher.decryptRecordValue(
+                                   coverBlob,
+                                   collectionID: colID,
+                                   docID: id,
+                                   fieldID: DocumentRecord.presentationEncryptionContextID
+                               ),
+                               let meta = try? decoder.decode(LockedDocumentPresentationEnvelope.self, from: decrypted) {
+                                coverBanner = meta.coverBanner
+                                docCoverDisplaySize = meta.coverDisplaySize ?? docCoverDisplaySize
+                                docCardStyle = meta.cardStyle ?? docCardStyle
+                                docCardPreviewMode = meta.cardPreviewMode ?? docCardPreviewMode
+                                docCardPreviewFieldID = meta.cardPreviewFieldID ?? docCardPreviewFieldID
+                                docPageBodyMarkdown = DocumentRecord.cleanPageBody(meta.pageBodyMarkdown) ?? docPageBodyMarkdown
+                            }
+                        } else if coverTag == "vault_enc" {
+                            if let cipher = vaultCipher,
+                               let decrypted = try? cipher.decryptRecordValue(
+                                   coverBlob,
+                                   collectionID: colID,
+                                   docID: id,
+                                   fieldID: DocumentRecord.coverBannerEncryptionContextID
+                               ) {
+                                coverBanner = try? decoder.decode(MediaReference.self, from: decrypted)
+                            }
+                        } else if coverTag == "media_json" {
+                            coverBanner = try? decoder.decode(MediaReference.self, from: coverBlob)
+                        }
+                    }
+                    let rec = DocumentRecord(
+                        id: id,
+                        shortID: shortID,
+                        collectionID: colID,
+                        isFavorite: fav,
+                        createdAt: created,
+                        updatedAt: updated,
+                        coverBanner: coverBanner,
+                        coverDisplaySize: docCoverDisplaySize,
+                        cardStyle: docCardStyle,
+                        cardPreviewMode: docCardPreviewMode,
+                        cardPreviewFieldID: docCardPreviewFieldID,
+                        pageBodyMarkdown: docPageBodyMarkdown,
+                        values: [:]
+                    )
+                    docOrder.append(id)
+                    docMap[id] = rec
+                }
+                offset = end
+            }
+
+            guard !docOrder.isEmpty else { return [] }
+            let fetchedIDs = docOrder
+
+            var rawLinksBySourceField: [UUID: [UUID: [UUID]]] = [:]
+            var referencedTargetIDs: Set<UUID> = []
+
+            offset = 0
+            while offset < fetchedIDs.count {
+                let end = min(offset + chunkSize, fetchedIDs.count)
+                let slice = fetchedIDs[offset..<end]
+                let placeholders = Array(repeating: "?", count: slice.count).joined(separator: ",")
+                let bindings: [SQLBind] = slice.map { .text($0.uuidString) }
+                try queryPrepared(
+                    "SELECT doc_id, field_id, value_tag, text_val, num_val, int_val, blob_val FROM document_values WHERE doc_id IN (\(placeholders));",
+                    bindings: bindings
+                ) { stmt in
+                    guard let docStr = colText(stmt, 0), let docID = UUID(uuidString: docStr),
+                          let colID = docMap[docID]?.collectionID,
+                          isCollectionHydrationAllowed(colID),
+                          let fieldStr = colText(stmt, 1), let fieldID = UUID(uuidString: fieldStr),
+                          let tag = colText(stmt, 2) else { return }
+                    if tag == "vault_enc" {
+                        guard let blob = colBlob(stmt, 6),
+                              let cipher = vaultCipher,
+                              let decryptedJSON = try? cipher.decryptRecordValue(
+                                  blob,
+                                  collectionID: colID,
+                                  docID: docID,
+                                  fieldID: fieldID
+                              ),
+                              let fv = try? decoder.decode(FieldValue.self, from: decryptedJSON) else {
+                            return
+                        }
+                        switch fv {
+                        case .documentRef(let targetID):
+                            referencedTargetIDs.insert(targetID)
+                            var cur = rawLinksBySourceField[docID, default: [:]][fieldID, default: []]
+                            if !cur.contains(targetID) {
+                                cur.append(targetID)
+                                rawLinksBySourceField[docID, default: [:]][fieldID] = cur
+                            }
+                        case .documentRefs(let targetIDs):
+                            var cur = rawLinksBySourceField[docID, default: [:]][fieldID, default: []]
+                            for targetID in targetIDs where !cur.contains(targetID) {
+                                referencedTargetIDs.insert(targetID)
+                                cur.append(targetID)
+                            }
+                            rawLinksBySourceField[docID, default: [:]][fieldID] = cur
+                        default:
+                            docMap[docID]?.values[fieldID] = fv
+                        }
+                    } else {
+                        let fv = decodeValueRow(tag: tag, stmt: stmt, decoder: decoder)
+                        docMap[docID]?.values[fieldID] = fv
+                    }
+                }
+                offset = end
+            }
+
+            offset = 0
+            while offset < fetchedIDs.count {
+                let end = min(offset + chunkSize, fetchedIDs.count)
+                let slice = fetchedIDs[offset..<end]
+                let placeholders = Array(repeating: "?", count: slice.count).joined(separator: ",")
+                let bindings: [SQLBind] = slice.map { .text($0.uuidString) }
+                try queryPrepared(
+                    "SELECT source_doc_id, field_id, target_doc_id FROM document_links WHERE source_doc_id IN (\(placeholders)) ORDER BY position ASC, source_doc_id ASC;",
+                    bindings: bindings
+                ) { stmt in
+                    guard let sStr = colText(stmt, 0), let sourceID = UUID(uuidString: sStr),
+                          let fStr = colText(stmt, 1), let fieldID = UUID(uuidString: fStr),
+                          let tStr = colText(stmt, 2), let targetID = UUID(uuidString: tStr),
+                          let sourceColID = docMap[sourceID]?.collectionID,
+                          isCollectionHydrationAllowed(sourceColID) else { return }
+                    if case .group = docMap[sourceID]?.values[fieldID] { return }
+                    referencedTargetIDs.insert(targetID)
+                    var cur = rawLinksBySourceField[sourceID, default: [:]][fieldID, default: []]
+                    if !cur.contains(targetID) {
+                        cur.append(targetID)
+                        rawLinksBySourceField[sourceID, default: [:]][fieldID] = cur
+                    }
+                }
+                offset = end
+            }
+
+            // Confirm referenced link targets still exist in `documents` (matches `fetchAllDocumentsLocked` semantics).
+            var existingTargetIDs: Set<UUID> = []
+            if !referencedTargetIDs.isEmpty {
+                let unverified = Array(referencedTargetIDs.filter {
+                    if docMap[$0] != nil {
+                        existingTargetIDs.insert($0)
+                        return false
+                    }
+                    return true
+                })
+                var tOffset = 0
+                while tOffset < unverified.count {
+                    let end = min(tOffset + chunkSize, unverified.count)
+                    let slice = unverified[tOffset..<end]
+                    let placeholders = Array(repeating: "?", count: slice.count).joined(separator: ",")
+                    let bindings: [SQLBind] = slice.map { .text($0.uuidString) }
+                    try queryPrepared(
+                        "SELECT id FROM documents WHERE id IN (\(placeholders));",
+                        bindings: bindings
+                    ) { stmt in
+                        if let idStr = colText(stmt, 0), let id = UUID(uuidString: idStr) {
+                            existingTargetIDs.insert(id)
+                        }
+                    }
+                    tOffset = end
+                }
+            }
+
+            let fieldsByID = try Dictionary(uniqueKeysWithValues: fetchAllFieldsLocked().map { ($0.id, $0) })
+            for docID in docOrder {
+                guard var doc = docMap[docID] else { continue }
+                var didUpgrade = false
+                for (fid, val) in doc.values {
+                    guard let f = fieldsByID[fid] else { continue }
+                    if f.kind == .currency, case .decimal(let d) = val, let dec = FieldValue.exactDecimal(from: d) {
+                        doc.values[fid] = .currency(dec)
+                        didUpgrade = true
+                    } else if f.kind == .group, f.configuration.groupItemKind == .currency, case .group(let items) = val {
+                        var upgradedItems = items
+                        var itemChanged = false
+                        for (idx, item) in items.enumerated() {
+                            if case .decimal(let d) = item, let dec = FieldValue.exactDecimal(from: d) {
+                                upgradedItems[idx] = .currency(dec)
+                                itemChanged = true
+                            }
+                        }
+                        if itemChanged {
+                            doc.values[fid] = .group(upgradedItems)
+                            didUpgrade = true
+                        }
+                    }
+                }
+                if didUpgrade {
+                    docMap[docID] = doc
+                }
+            }
+
+            for (sourceID, fieldDict) in rawLinksBySourceField {
+                guard let sourceColID = docMap[sourceID]?.collectionID,
+                      isCollectionHydrationAllowed(sourceColID) else { continue }
+                for (fieldID, targets) in fieldDict {
+                    guard let field = fieldsByID[fieldID] else { continue }
+                    let validTargets = targets.filter { existingTargetIDs.contains($0) }
+                    if field.kind == .documentReference, let first = validTargets.first {
+                        docMap[sourceID]?.values[fieldID] = .documentRef(first)
+                    } else if field.kind == .documents, !validTargets.isEmpty {
+                        docMap[sourceID]?.values[fieldID] = .documentRefs(validTargets)
+                    }
+                }
+            }
+
+            return docOrder
+                .compactMap { docMap[$0] }
+                .sorted { $0.createdAt > $1.createdAt }
+        }
+    }
+
     public func bulkStampFieldHLC(
         _ entries: [(docID: UUID, fieldIDs: Set<UUID>)],
         stamp: FieldHLCStamp

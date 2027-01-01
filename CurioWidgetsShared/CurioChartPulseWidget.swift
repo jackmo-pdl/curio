@@ -436,7 +436,7 @@ struct CurioChartPulseWidgetView: View {
             // Top Elevated Chart Stage
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
-                    Image(systemName: card.iconName)
+                    Image(systemName: CurioWidgetColor.outlineIcon(card.iconName))
                         .font(.caption.weight(.bold))
                         .foregroundStyle(renderingMode == .fullColor ? .white : .primary)
                         .frame(width: 28, height: 28)
@@ -565,7 +565,7 @@ struct CurioChartPulseWidgetView: View {
     private func lockScreenSparklineView(_ card: CurioWidgetCollectionSummary) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 4) {
-                Image(systemName: card.iconName)
+                Image(systemName: CurioWidgetColor.outlineIcon(card.iconName))
                     .font(.caption2.weight(.bold))
                     .widgetAccentable()
                 Text(card.displayTitle)
@@ -668,7 +668,7 @@ struct CurioChartPulseWidgetView: View {
                 .frame(width: 28, height: 28)
                 .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         } else {
-            Image(systemName: item.collectionIconName)
+            Image(systemName: CurioWidgetColor.outlineIcon(item.collectionIconName))
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(renderingMode == .fullColor ? .white : .primary)
                 .frame(width: 28, height: 28)

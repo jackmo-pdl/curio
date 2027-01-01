@@ -428,16 +428,18 @@ public enum SpreadsheetBridgeCodec {
             default:
                 return value.stringValue
             }
-        case .image:
+        case .image, .attachment:
             switch value {
             case .media(let ref):
                 return ref.originalFilename
             case .text(let pending):
-                if let url = FieldValue.normalizedRemoteImageURL(from: pending) {
-                    return url.absoluteString
-                }
-                if FieldValue.decodeInlineDataImageURI(pending) != nil {
-                    return pending
+                if field.kind == .image {
+                    if let url = FieldValue.normalizedRemoteImageURL(from: pending) {
+                        return url.absoluteString
+                    }
+                    if FieldValue.decodeInlineDataImageURI(pending) != nil {
+                        return pending
+                    }
                 }
                 return ""
             default:
@@ -510,13 +512,13 @@ public enum SpreadsheetBridgeCodec {
                                 "title": target.primaryTitle(fields: tf)
                             ]
                         }
-                    } else if field.configuration.groupItemKind == .image,
+                    } else if field.configuration.groupItemKind == .image || field.configuration.groupItemKind == .attachment,
                               case .group(let items) = doc.values[field.id]?.scrubbedForPlaintextExport {
                         fieldDict[key] = items.compactMap { item -> Any? in
                             if case .media(let ref) = item {
                                 return ref.originalFilename
                             }
-                            if case .text(let pending) = item {
+                            if field.configuration.groupItemKind == .image, case .text(let pending) = item {
                                 if let url = FieldValue.normalizedRemoteImageURL(from: pending) {
                                     return url.absoluteString
                                 }
@@ -536,10 +538,10 @@ public enum SpreadsheetBridgeCodec {
                     } else {
                         fieldDict[key] = [Any]()
                     }
-                case .image:
+                case .image, .attachment:
                     if case .media(let ref) = doc.values[field.id] {
                         fieldDict[key] = ref.originalFilename
-                    } else if case .text(let pending) = doc.values[field.id] {
+                    } else if field.kind == .image, case .text(let pending) = doc.values[field.id] {
                         if let url = FieldValue.normalizedRemoteImageURL(from: pending) {
                             fieldDict[key] = url.absoluteString
                         } else if FieldValue.decodeInlineDataImageURI(pending) != nil {
@@ -846,12 +848,14 @@ public enum SpreadsheetBridgeCodec {
                     if isRelationshipField(field) && !rawText.isEmpty {
                         pendingRelationshipCells.append((existing.id, field, rawText))
                     }
-                    let isImageField = field.kind == .image || (field.kind == .group && field.configuration.groupItemKind == .image)
-                    if isImageField {
+                    let isMediaField = field.kind == .image
+                        || field.kind == .attachment
+                        || (field.kind == .group && (field.configuration.groupItemKind == .image || field.configuration.groupItemKind == .attachment))
+                    if isMediaField {
                         if rawText.isEmpty {
                             continue
                         }
-                        if field.kind == .image,
+                        if (field.kind == .image || field.kind == .attachment),
                            case .media(let existingRef) = existing.values[field.id],
                            rawText == existingRef.originalFilename {
                             continue

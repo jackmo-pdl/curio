@@ -397,7 +397,6 @@ public enum QuickRecipeKind: String, CaseIterable, Sendable, Identifiable {
     case subscriptionQuickAdd
     case urlBookmark
     case structuredClipboard
-    case cloneCleanTemplate
 
     public var id: String { rawValue }
 
@@ -406,7 +405,6 @@ public enum QuickRecipeKind: String, CaseIterable, Sendable, Identifiable {
         case .subscriptionQuickAdd: return "Quick-Add Subscription"
         case .urlBookmark: return "Save URL Bookmark"
         case .structuredClipboard: return "Import Clipboard Key=Value / Table"
-        case .cloneCleanTemplate: return "Clone Document as Clean Template"
         }
     }
 
@@ -418,8 +416,6 @@ public enum QuickRecipeKind: String, CaseIterable, Sendable, Identifiable {
             return "Extracts clean URL, host domain, and readable title from any link or Markdown bookmark."
         case .structuredClipboard:
             return "Turns Key: Value text, JSON, or copied spreadsheet rows into structured Curio documents."
-        case .cloneCleanTemplate:
-            return "Duplicates a record's category & structure while scrubbing secrets, unique IDs, and stale dates."
         }
     }
 
@@ -428,7 +424,6 @@ public enum QuickRecipeKind: String, CaseIterable, Sendable, Identifiable {
         case .subscriptionQuickAdd: return "creditcard.and.123"
         case .urlBookmark: return "safari"
         case .structuredClipboard: return "doc.on.clipboard"
-        case .cloneCleanTemplate: return "doc.on.doc"
         }
     }
 
@@ -437,7 +432,6 @@ public enum QuickRecipeKind: String, CaseIterable, Sendable, Identifiable {
         case .subscriptionQuickAdd: return "Netflix $15.49/mo"
         case .urlBookmark: return "https://curiodb.app/guide — Curio Field Reference"
         case .structuredClipboard: return "Title: Dune\nAuthor: Frank Herbert\nPages: 412"
-        case .cloneCleanTemplate: return "Select any document to clone cleanly"
         }
     }
 }
@@ -1046,7 +1040,7 @@ public enum CurioShortcutShowcaseCatalog {
             title: "Water Habit Tracker",
             badge: "Hydration + Live Formulas",
             symbol: "drop.fill",
-            colorHex: "#0A84FF",
+            colorHex: "#0088FF",
             shortcutFileName: "Water Habit Tracker in Curio",
             recommendedTemplateID: "hydration",
             recommendedTemplateName: "Water & Habit Log",
@@ -1072,7 +1066,7 @@ public enum CurioShortcutShowcaseCatalog {
             title: "Smart Home Away & Vault Lock",
             badge: "Home Scene + Vault Security",
             symbol: "house.badge.wifi",
-            colorHex: "#00C7BE",
+            colorHex: "#00C8B3",
             shortcutFileName: "Smart Home Away & Vault Lock in Curio",
             recommendedTemplateID: "smarthome",
             recommendedTemplateName: "Smart Home & Matter",
@@ -1124,7 +1118,7 @@ public enum CurioShortcutShowcaseCatalog {
             title: "Save Matter QR Sticker Photo",
             badge: "Photos/Camera → EXIF-Safe Cover",
             symbol: "qrcode.viewfinder",
-            colorHex: "#32ADE6",
+            colorHex: "#00C0E8",
             shortcutFileName: "Save Matter QR Sticker Photo to Curio",
             recommendedTemplateID: "smarthome",
             recommendedTemplateName: "Smart Home & Matter",
@@ -1150,7 +1144,7 @@ public enum CurioShortcutShowcaseCatalog {
             title: "Auto-Log iPhone Trigger or Receipt",
             badge: "Apple Pay, Messages & NFC",
             symbol: "bell.badge.fill",
-            colorHex: "#FF9500",
+            colorHex: "#FF8D28",
             shortcutFileName: "Auto-Log iPhone Trigger Event to Curio",
             recommendedTemplateID: "expenses",
             recommendedTemplateName: "Expenses",
@@ -1176,7 +1170,7 @@ public enum CurioShortcutShowcaseCatalog {
             title: "Instant Vinyl, Film & Media Auto-Fill",
             badge: "Catalog + Cover Art + Open",
             symbol: "sparkles",
-            colorHex: "#AF52DE",
+            colorHex: "#CB30E0",
             shortcutFileName: "Instant Media & ISBN Lookup into Curio",
             recommendedTemplateID: "vinyl",
             recommendedTemplateName: "Music & Vinyl",
@@ -1228,7 +1222,7 @@ public enum CurioShortcutShowcaseCatalog {
             title: "Directions to Curio Place in Apple Maps",
             badge: "Typed Location → Apple Maps",
             symbol: "map.fill",
-            colorHex: "#30B0C7",
+            colorHex: "#00C3D0",
             shortcutFileName: "Navigate to Curio Address in Apple Maps",
             recommendedTemplateID: "places",
             recommendedTemplateName: "Places & Restaurants",

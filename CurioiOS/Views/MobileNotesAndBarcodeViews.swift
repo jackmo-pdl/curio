@@ -6,209 +6,7 @@ import TipKit
 import UIKit
 import Vision
 
-// MARK: - 1. Mobile Keyboard Dismissal Bridge & Barcode Studio Request
-
-public enum CurioMobileKeyboardDismisser {
-    @MainActor
-    public static func dismiss() {
-        UIApplication.shared.sendAction(
-            #selector(UIResponder.resignFirstResponder),
-            to: nil,
-            from: nil,
-            for: nil
-        )
-    }
-
-    @MainActor
-    fileprivate static func activeTextInputFirstResponder(in root: UIView?) -> UIView? {
-        guard let root else { return nil }
-        if root.isFirstResponder, root is UITextInput {
-            return root
-        }
-        for sub in root.subviews {
-            if let hit = activeTextInputFirstResponder(in: sub) {
-                return hit
-            }
-        }
-        return nil
-    }
-}
-
-private final class CurioKeepKeyboardActiveMarkerView: UIView {
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        isUserInteractionEnabled = false
-        backgroundColor = .clear
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-}
-
-private struct CurioKeepKeyboardOpenRegionBridge: UIViewRepresentable {
-    func makeUIView(context: Context) -> CurioKeepKeyboardActiveMarkerView {
-        CurioKeepKeyboardActiveMarkerView()
-    }
-
-    func updateUIView(_ uiView: CurioKeepKeyboardActiveMarkerView, context: Context) {}
-}
-
-@MainActor
-private final class CurioWindowOutsideTapRecognizer: UITapGestureRecognizer, UIGestureRecognizerDelegate {
-    var activeHostCount: Int = 0
-
-    init() {
-        super.init(target: nil, action: nil)
-        cancelsTouchesInView = false
-        delaysTouchesBegan = false
-        delaysTouchesEnded = false
-        delegate = self
-        addTarget(self, action: #selector(handleWindowTap(_:)))
-    }
-
-    @objc private func handleWindowTap(_ recognizer: UITapGestureRecognizer) {
-        guard recognizer.state == .ended else { return }
-        CurioMobileKeyboardDismisser.dismiss()
-    }
-
-    func gestureRecognizer(
-        _ gestureRecognizer: UIGestureRecognizer,
-        shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
-    ) -> Bool {
-        true
-    }
-
-    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        guard let window = touch.window,
-              CurioMobileKeyboardDismisser.activeTextInputFirstResponder(in: window) != nil else {
-            return false
-        }
-
-        if Self.isTouch(touch, insideKeepOpenMarkerIn: window) {
-            return false
-        }
-
-        // Strict outside-the-box check: tapping ANYWHERE inside a UITextField or editable UITextView
-        // (including empty space inside a multi-line TextEditor box) keeps focus inside that box.
-        var candidate: UIView? = touch.view
-        while let view = candidate {
-            if view is UITextField {
-                return false
-            }
-            if let tv = view as? UITextView, tv.isEditable {
-                return false
-            }
-            if view is UIControl {
-                return false
-            }
-            candidate = view.superview
-        }
-        return true
-    }
-
-    private static func isTouch(_ touch: UITouch, insideKeepOpenMarkerIn root: UIView) -> Bool {
-        if let marker = root as? CurioKeepKeyboardActiveMarkerView, !marker.isHidden, marker.alpha > 0.01 {
-            let pt = touch.location(in: marker)
-            if marker.bounds.contains(pt) {
-                return true
-            }
-        }
-        for sub in root.subviews where !sub.isHidden && sub.alpha > 0.01 {
-            if isTouch(touch, insideKeepOpenMarkerIn: sub) {
-                return true
-            }
-        }
-        return false
-    }
-}
-
-private struct CurioTapOutsideKeyboardDismissInjector: UIViewRepresentable {
-    func makeUIView(context: Context) -> ProbeView {
-        ProbeView()
-    }
-
-    func updateUIView(_ uiView: ProbeView, context: Context) {
-        uiView.attachToWindowIfNeeded()
-    }
-
-    static func dismantleUIView(_ uiView: ProbeView, coordinator: ()) {
-        uiView.detachFromWindowIfNeeded()
-    }
-
-    final class ProbeView: UIView {
-        private weak var attachedWindow: UIWindow?
-
-        override init(frame: CGRect) {
-            super.init(frame: frame)
-            isUserInteractionEnabled = false
-            backgroundColor = .clear
-        }
-
-        @available(*, unavailable)
-        required init?(coder: NSCoder) {
-            fatalError("init(coder:) has not been implemented")
-        }
-
-        override func willMove(toWindow newWindow: UIWindow?) {
-            super.willMove(toWindow: newWindow)
-            if newWindow == nil {
-                detachFromWindowIfNeeded()
-            }
-        }
-
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            attachToWindowIfNeeded()
-        }
-
-        func attachToWindowIfNeeded() {
-            guard let win = window else { return }
-            if attachedWindow === win { return }
-            detachFromWindowIfNeeded()
-            if let existing = win.gestureRecognizers?.first(where: { $0 is CurioWindowOutsideTapRecognizer }) as? CurioWindowOutsideTapRecognizer {
-                existing.activeHostCount += 1
-            } else {
-                let recognizer = CurioWindowOutsideTapRecognizer()
-                recognizer.activeHostCount = 1
-                win.addGestureRecognizer(recognizer)
-            }
-            attachedWindow = win
-        }
-
-        func detachFromWindowIfNeeded() {
-            guard let win = attachedWindow else { return }
-            if let existing = win.gestureRecognizers?.first(where: { $0 is CurioWindowOutsideTapRecognizer }) as? CurioWindowOutsideTapRecognizer {
-                existing.activeHostCount = max(0, existing.activeHostCount - 1)
-                if existing.activeHostCount == 0 {
-                    win.removeGestureRecognizer(existing)
-                }
-            }
-            attachedWindow = nil
-        }
-    }
-}
-
-extension View {
-    /// Dismisses any active iOS keyboard whenever the user taps strictly outside any text box (TextField / TextEditor).
-    public func curioDismissKeyboardOnTapOutside() -> some View {
-        background(
-            CurioTapOutsideKeyboardDismissInjector()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .allowsHitTesting(false)
-        )
-    }
-
-    /// Marks a floating formatting toolbar so tapping its buttons keeps the active keyboard open.
-    public func curioKeepKeyboardOpenRegion() -> some View {
-        background(
-            CurioKeepKeyboardOpenRegionBridge()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .allowsHitTesting(false)
-        )
-    }
-}
+// MARK: - 1. Barcode Studio Request
 
 public struct MobileBarcodeStudioRequest: Identifiable {
     public enum Tab: Int, CaseIterable, Identifiable {
@@ -273,9 +71,9 @@ extension MobileWorkspaceStore {
     }
 
     public func openNoteContainerOnPhone(_ container: CollectionSchema) {
-        selectedTab = 0
+        selectedTab = CurioMobileTab.notes
         selectedCollectionID = container.id
-        collectionsNavPath = [.collection(container.id)]
+        notesTabNavPath = [.collection(container.id)]
     }
 
     @discardableResult
@@ -309,11 +107,16 @@ extension MobileWorkspaceStore {
             coreStore.registerEphemeralNewNote(note.id)
             privacyRefreshRevision &+= 1
             scheduleWidgetSnapshotRefresh()
-            selectedTab = 0
             selectedCollectionID = note.collectionID
             selectedDocumentID = note.id
-            if !isSplitView {
-                collectionsNavPath = [.collection(note.collectionID), .document(note.id)]
+            if isSplitView {
+                selectedTab = CurioMobileTab.home
+            } else if isOnboardingTutorialActive {
+                selectedTab = CurioMobileTab.home
+                homeNavPath = [.collection(note.collectionID), .document(note.id)]
+            } else {
+                selectedTab = CurioMobileTab.notes
+                notesTabNavPath = [.collection(note.collectionID), .document(note.id)]
             }
             return note
         } catch {
@@ -327,10 +130,12 @@ extension MobileWorkspaceStore {
         collectionID: UUID,
         isRegularWidth: Bool
     ) {
-        let stillOpenInNavStack = collectionsNavPath.contains(.document(noteID))
+        let stillOpenInNavStack = homeNavPath.contains(.document(noteID))
+            || collectionsTabNavPath.contains(.document(noteID))
+            || notesTabNavPath.contains(.document(noteID))
         let stillOpenInSplitDetail = isRegularWidth
-            && collectionsNavPath.isEmpty
-            && (selectedTab == 0 || selectedTab == 1)
+            && homeNavPath.isEmpty
+            && (selectedTab == CurioMobileTab.home || selectedTab == CurioMobileTab.padAllPinned)
             && selectedCollectionID == collectionID
             && selectedDocumentID == noteID
         guard !stillOpenInNavStack && !stillOpenInSplitDetail else { return }
@@ -344,26 +149,27 @@ extension MobileWorkspaceStore {
         }
     }
 
-    public func createAndOpenLinkedNote(for targetDoc: DocumentRecord, isSplitView: Bool) {
-        let colFields = fields(for: targetDoc.collectionID)
-        let docTitle = targetDoc.primaryTitle(fields: colFields)
-        let token = CurioNoteMarkdownEngine.makeWikiLinkToken(title: docTitle, shortID: targetDoc.shortID)
-        let body = """
-        Linked to \(token)
-
-        ○ Add notes or action items…
-        """
-        let created = createAndOpenNewNote(
-            in: quickNotesCollection?.id,
-            isSplitView: isSplitView,
-            title: "Notes: \(docTitle)",
-            bodyMarkdown: body,
-            tags: ["Reference"],
-            linkedDocumentIDs: [targetDoc.id]
-        )
-        if let created {
-            notifyTutorialLinkedNoteCreated(noteID: created.id, targetDocumentID: targetDoc.id)
+    public func createAndOpenLinkedNote(
+        for targetDoc: DocumentRecord,
+        isSplitView: Bool,
+        in containerID: UUID? = nil,
+        embedPreviewCard: Bool = false
+    ) {
+        guard let created = try? coreStore.createLinkedNote(
+            for: targetDoc.id,
+            in: containerID,
+            embedPreviewCard: embedPreviewCard
+        ) else {
+            return
         }
+        privacyRefreshRevision &+= 1
+        scheduleWidgetSnapshotRefresh()
+        selectedCollectionID = created.collectionID
+        selectedDocumentID = created.id
+        if !isSplitView {
+            collectionsNavPath.append(.document(created.id))
+        }
+        notifyTutorialLinkedNoteCreated(noteID: created.id, targetDocumentID: targetDoc.id)
     }
 
     public func openBarcodeStudio(
@@ -376,6 +182,7 @@ extension MobileWorkspaceStore {
         onApply: ((String, BarcodeSymbologyKind) -> Void)? = nil
     ) {
         performAfterAppUnlockIfNeeded { [weak self] in
+            CurioTipKitCoordinator.markBarcodeStudioUsed()
             self?.barcodeStudioRequest = MobileBarcodeStudioRequest(
                 initialTab: tab,
                 initialTitle: title,
@@ -436,17 +243,30 @@ struct MobileSidebarPlusCreateMenu: View {
             } label: {
                 Label("New Quick Note", systemImage: "square.and.pencil")
             }
+
+            Button {
+                if let wcID = store.ensureWebClipsCollectionID() {
+                    onNewDocumentInCollection(wcID)
+                }
+            } label: {
+                Label("New Web Clip…", systemImage: "globe")
+            }
+
+            Divider()
+
+            Button {
+                store.openBarcodeStudio(tab: .scan)
+            } label: {
+                Label("Scan Barcode", systemImage: "barcode.viewfinder")
+            }
+
+            Button {
+                store.openBarcodeStudio(tab: .generate)
+            } label: {
+                Label("Create Barcode", systemImage: "qrcode")
+            }
         } label: {
-            let highlightCreate = store.isTutorialStepActive(.makeCollection) && !store.hasActiveTutorialGuidedModalSheet
             CurioAppleToolbarIcon("plus")
-                .curioTutorialTarget(
-                    highlightCreate,
-                    step: .makeCollection,
-                    id: "mobileTopBarPlusCreateBtn",
-                    shape: .circle,
-                    priority: 40,
-                    insetPadding: 5.5
-                )
         }
         .accessibilityLabel("Create New")
         .sheet(isPresented: $showCollectionDestinationSheet) {
@@ -491,11 +311,12 @@ struct PadSidebarNotesSectionView: View {
     }
 
     private func padNoteContainerRow(_ container: CollectionSchema, isQuickNotes: Bool) -> some View {
-        let isSelected = store.selectedTab == 0 && store.selectedCollectionID == container.id
+        let isSelected = !store.showingPadWorkspaceHome && store.selectedTab == 0 && store.selectedCollectionID == container.id
         let count = store.documents(in: container.id).count
 
         return Button {
             CurioMobileAppleMotion.performSelection(reduceMotion: reduceMotion) {
+                store.showingPadWorkspaceHome = false
                 store.openNoteContainerOnPad(container)
             }
         } label: {
@@ -571,7 +392,7 @@ struct PadSidebarToolsSectionView: View {
                     store.openBarcodeStudio(tab: .scan)
                 } label: {
                     HStack(spacing: 11) {
-                        CurioMobileBadgeIcon(systemName: "barcode.viewfinder", colorHex: "#007AFF", size: 26)
+                        CurioMobileBadgeIcon(systemName: "barcode.viewfinder", colorHex: CurioSemanticAccentHex.barcodeStudio, size: 26)
                         Text("Barcode Studio")
                             .font(.subheadline)
                             .foregroundStyle(.primary)
@@ -604,7 +425,7 @@ struct PhoneToolsSectionView: View {
                     store.openBarcodeStudio(tab: .scan)
                 } label: {
                     HStack(spacing: 11) {
-                        CurioMobileBadgeIcon(systemName: "barcode.viewfinder", colorHex: "#007AFF", size: 28)
+                        CurioMobileBadgeIcon(systemName: "barcode.viewfinder", colorHex: CurioSemanticAccentHex.barcodeStudio, size: 28)
                         Text("Barcode Studio")
                             .font(.body)
                             .foregroundStyle(.primary)
@@ -717,7 +538,6 @@ public struct MobileNotebookEditorSheet: View {
     @State private var isLocked: Bool
 
     private let icons = ["book.pages", "note.text", "checklist", "lightbulb", "bookmark", "graduationcap", "terminal", "archivebox"]
-    private let colors = ["#007AFF", "#FF9500", "#34C759", "#5856D6", "#FF2D55", "#AF52DE", "#00C7BE", "#64748B"]
 
     public init(store: MobileWorkspaceStore, existingNotebook: CollectionSchema?) {
         self.store = store
@@ -757,22 +577,36 @@ public struct MobileNotebookEditorSheet: View {
                     }
                     .padding(.vertical, 4)
 
-                    HStack(spacing: 12) {
-                        ForEach(colors, id: \.self) { hex in
-                            Button {
-                                accentHex = hex
-                            } label: {
-                                Circle()
-                                    .fill(Color(hex: hex))
-                                    .frame(width: 26, height: 26)
-                                    .overlay(
-                                        Circle().strokeBorder(Color.white, lineWidth: accentHex == hex ? 2.5 : 0)
-                                    )
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(CurioCollectionIcons.swatches, id: \.hex) { swatch in
+                                let isSelected = accentHex.caseInsensitiveCompare(swatch.hex) == .orderedSame
+                                Button {
+                                    accentHex = swatch.hex
+                                } label: {
+                                    ZStack {
+                                        Circle()
+                                            .fill(Color(hex: swatch.hex))
+                                            .frame(width: 30, height: 30)
+                                        if isSelected {
+                                            Image(systemName: "checkmark")
+                                                .font(.caption.weight(.bold))
+                                                .foregroundStyle(swatch.hex.uppercased() == "#FFCC00" ? Color.black.opacity(0.82) : .white)
+                                        }
+                                    }
+                                    .frame(width: 44, height: 44)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Accent color \(swatch.name)")
+                                .accessibilityAddTraits(isSelected ? .isSelected : [])
                             }
-                            .buttonStyle(.plain)
                         }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 2)
                     }
-                    .padding(.vertical, 4)
+                    .curioMobileFluidScroll(axes: .horizontal, edgeFadeLength: 26)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
                 } header: {
                     CurioMobileSectionHeader("Appearance")
                 }
@@ -856,13 +690,13 @@ public struct MobileNoteCanvasDetailView: View {
     @State private var isTitleManuallyCustomized: Bool = false
     @State private var bodyDraft: String = ""
     @State private var lastPersistedBody: String = ""
-    @State private var canvasBlocks: [CurioNoteCanvasBlock] = [CurioNoteCanvasBlock(kind: .paragraph(""))]
-    @State private var paragraphHeights: [UUID: CGFloat] = [:]
-    @State private var focusedParagraphBlockID: UUID?
-    @State private var focusRequestByBlockID: [UUID: Int] = [:]
-    @State private var pendingAction: (id: UUID, targetBlockID: UUID, action: MobileNoteEditorAction)?
+    @State private var craftBlocks: [CurioCraftNoteBlock] = [CurioCraftNoteBlock(kind: .paragraph(""))]
+    @State private var activeBlockID: UUID?
+    @State private var focusTriggerSerial: Int = 0
+    @State private var pendingAction: (id: UUID, action: MobileNoteEditorAction)?
     @State private var tagsDraft: [String] = []
     @State private var showLinkPickerSheet: Bool = false
+    @State private var showEmbedCollectionViewSheet: Bool = false
     @State private var showWebClipPickerSheet: Bool = false
     @State private var showWebURLSheet: Bool = false
     @State private var showTagPickerSheet: Bool = false
@@ -875,9 +709,8 @@ public struct MobileNoteCanvasDetailView: View {
     @State private var isNoteKeyboardVisible: Bool = false
     @State private var isNoteToolsExpanded: Bool = false
     @Namespace private var noteToolsGlassNamespace
-    @State private var linkSearchQuery: String = ""
-    @State private var selectedFilterCollectionID: UUID?
-    @State private var newTagText: String = ""
+    @State private var documentInsertMode: MobileNoteDocumentInsertMode = .inlineLink
+    @State private var pendingPromotionAnalysis: CurioNoteSelectionAnalysis?
     @State private var loadedNoteID: UUID?
     @State private var debounceTask: Task<Void, Never>?
 
@@ -943,7 +776,6 @@ public struct MobileNoteCanvasDetailView: View {
         let mentions = store.coreStore.resolveNoteMentions(in: bodyDraft).filter {
             !$0.displayTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
-        let lastParagraphID = canvasBlocks.last(where: \.isParagraph)?.id
 
         let sidePadding: CGFloat = horizontalSizeClass == .regular ? 32 : 20
 
@@ -953,6 +785,12 @@ public struct MobileNoteCanvasDetailView: View {
 
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 0) {
+                    CurioNativeGuidedTourNoteCanvasTipView(
+                        insets: EdgeInsets(top: 10, leading: 0, bottom: 8, trailing: 0)
+                    ) {
+                        store.guidedTourOpenBarcodeStudio()
+                    }
+
                     MobileNoteCoverBannerView(
                         store: store,
                         note: note,
@@ -977,9 +815,9 @@ public struct MobileNoteCanvasDetailView: View {
                             if newValue.contains("\n") {
                                 titleDraft = newValue.replacingOccurrences(of: "\n", with: " ")
                                 isTitleFocused = false
-                                if let firstPara = canvasBlocks.first(where: \.isParagraph)?.id {
-                                    focusedParagraphBlockID = firstPara
-                                    focusRequestByBlockID[firstPara, default: 0] &+= 1
+                                if let firstFlow = craftBlocks.first(where: \.isTextBearing)?.id {
+                                    activeBlockID = firstFlow
+                                    focusTriggerSerial &+= 1
                                 }
                             }
                             let trimmed = titleDraft.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1024,18 +862,47 @@ public struct MobileNoteCanvasDetailView: View {
                     .frame(width: innerContentWidth, alignment: .leading)
                     .padding(.bottom, 12)
 
-                    VStack(alignment: .leading, spacing: 10) {
-                        ForEach(canvasBlocks) { block in
-                            mobileNoteBlockView(block, isLastParagraph: block.id == lastParagraphID)
-                                .frame(width: innerContentWidth, alignment: .leading)
+                    MobileCraftBlockCanvasView(
+                        store: store,
+                        note: note,
+                        blocks: $craftBlocks,
+                        activeBlockID: $activeBlockID,
+                        pendingAction: $pendingAction,
+                        externalFocusTrigger: focusTriggerSerial,
+                        onBlocksChanged: {
+                            syncMarkdownFromBlocks()
+                        },
+                        onPersistNow: {
+                            persistNow()
+                        },
+                        onOpenDocument: { targetID in
+                            navigateToDocument(targetID)
+                        },
+                        onOpenCollection: { collectionID in
+                            store.selectedCollectionID = collectionID
+                            if horizontalSizeClass != .regular {
+                                store.collectionsNavPath.append(.collection(collectionID))
+                            }
+                        },
+                        onOpenInlineLink: { target, visibleTitle in
+                            handleActivatedInlineLink(target: target, visibleTitle: visibleTitle)
+                        },
+                        onRequestDocPicker: { mode in
+                            documentInsertMode = mode
+                            showLinkPickerSheet = true
+                        },
+                        onRequestEmbedCollectionView: {
+                            showEmbedCollectionViewSheet = true
+                        },
+                        onRequestPromoteBlock: { analysis in
+                            pendingPromotionAnalysis = analysis
                         }
-                    }
+                    )
                     .frame(width: innerContentWidth, alignment: .leading)
 
-                    // Interactive trailing Note space: taps out of the keyboard when active, or starts typing at the bottom when closed
                     Color.clear
                         .frame(width: innerContentWidth)
-                        .frame(minHeight: 240)
+                        .frame(minHeight: 220)
                         .contentShape(Rectangle())
                         .onTapGesture {
                             if isNoteKeyboardVisible || isTitleFocused {
@@ -1043,8 +910,8 @@ public struct MobileNoteCanvasDetailView: View {
                                 CurioMobileKeyboardDismisser.dismiss()
                             } else {
                                 let targetID = ensureTrailingParagraph()
-                                focusedParagraphBlockID = targetID
-                                focusRequestByBlockID[targetID, default: 0] &+= 1
+                                activeBlockID = targetID
+                                focusTriggerSerial &+= 1
                             }
                         }
                 }
@@ -1156,7 +1023,24 @@ public struct MobileNoteCanvasDetailView: View {
                 pickedNoteCoverItem = nil
             }
         }
-        .sheet(isPresented: $showLinkPickerSheet) { linkRecordPickerSheet }
+        .sheet(isPresented: $showLinkPickerSheet) {
+            MobileNoteDocumentLinkPickerSheet(
+                store: store,
+                note: note,
+                insertMode: $documentInsertMode,
+                isPresented: $showLinkPickerSheet,
+                onSendAction: { sendAction($0) }
+            )
+        }
+        .sheet(isPresented: $showEmbedCollectionViewSheet) {
+            MobileNoteEmbeddedCollectionViewPickerSheet(
+                store: store,
+                isPresented: $showEmbedCollectionViewSheet,
+                onEmbedView: { ref in
+                    sendAction(.insertBlock(.collectionView(ref)))
+                }
+            )
+        }
         .sheet(isPresented: $showWebClipPickerSheet) {
             MobileNoteWebClipPickerSheet(store: store) { title, target in
                 sendAction(.insertInlineLink(displayTitle: title, target: target))
@@ -1167,7 +1051,47 @@ public struct MobileNoteCanvasDetailView: View {
                 sendAction(.insertInlineLink(displayTitle: title, target: target))
             }
         }
-        .sheet(isPresented: $showTagPickerSheet) { tagEditorSheet }
+        .sheet(isPresented: $showTagPickerSheet) {
+            MobileNoteTagEditorSheet(
+                tagsDraft: $tagsDraft,
+                isPresented: $showTagPickerSheet,
+                onPersist: { persistNow() }
+            )
+        }
+        .sheet(item: $pendingPromotionAnalysis) { analysis in
+            MobilePromoteNoteSelectionSheet(
+                store: store,
+                sourceNoteContainerID: note.collectionID,
+                analysis: analysis,
+                onPromoted: { result, shouldOpen in
+                    applyPromotedSelectionBlocks(
+                        paragraphID: analysis.slice.paragraphBlockID,
+                        replacementKinds: result.replacementBlockKinds
+                    )
+                    persistNow()
+                    if shouldOpen {
+                        navigateToDocument(result.createdDocument.id)
+                    }
+                }
+            )
+        }
+    }
+
+    private func applyPromotedSelectionBlocks(
+        paragraphID: UUID,
+        replacementKinds: [CurioNoteCanvasBlock.Kind]
+    ) {
+        guard !replacementKinds.isEmpty else { return }
+        let converted = replacementKinds.map {
+            CurioCraftNoteBlock(kind: CurioCraftBlockEditorEngine.fromLegacyCanvasBlockKind($0))
+        }
+        if let idx = craftBlocks.firstIndex(where: { $0.id == paragraphID }) {
+            craftBlocks.replaceSubrange(idx...idx, with: converted)
+        } else {
+            craftBlocks.append(contentsOf: converted)
+        }
+        CurioCraftBlockEditorEngine.renumberLists(&craftBlocks)
+        syncMarkdownFromBlocks()
     }
 
     private func collapseNoteToolsAfter(_ work: () -> Void) {
@@ -1221,14 +1145,30 @@ public struct MobileNoteCanvasDetailView: View {
             }
 
             Section("Blocks & Dividers") {
-                Button { run { sendAction(.insertBlock(.textBlock(""))) } } label: {
-                    Label("Text Block", systemImage: "rectangle.and.text.magnifyingglass")
+                Button { run { sendAction(.applyLinePrefix(">> ")) } } label: {
+                    Label("Toggle List", systemImage: "chevron.right.square")
+                }
+                Button { run { sendAction(.applyLinePrefix("! ")) } } label: {
+                    Label("Callout", systemImage: "info.circle")
                 }
                 Button { run { sendAction(.insertBlock(.quoteBlock(""))) } } label: {
                     Label("Quote Block", systemImage: "text.quote")
                 }
                 Button { run { sendAction(.insertBlock(.codeBlock(language: "", code: ""))) } } label: {
                     Label("Code Block", systemImage: "chevron.left.forwardslash.chevron.right")
+                }
+                Button {
+                    run {
+                        documentInsertMode = .previewCard
+                        showLinkPickerSheet = true
+                    }
+                } label: {
+                    Label("Document Preview Card…", systemImage: "doc.richtext")
+                }
+                Button {
+                    run { showEmbedCollectionViewSheet = true }
+                } label: {
+                    Label("Embedded Collection View…", systemImage: "tablecells")
                 }
                 Divider()
                 Button { run { sendAction(.insertBlock(.divider(isThick: false))) } } label: {
@@ -1317,12 +1257,37 @@ public struct MobileNoteCanvasDetailView: View {
         Menu {
             Button {
                 run {
-                    linkSearchQuery = ""
+                    documentInsertMode = .inlineLink
                     showLinkPickerSheet = true
                 }
             } label: {
                 Label("Document Link…", systemImage: "doc.text")
             }
+
+            Button {
+                run {
+                    documentInsertMode = .previewCard
+                    showLinkPickerSheet = true
+                }
+            } label: {
+                Label("Document Preview Card…", systemImage: "doc.richtext")
+            }
+
+            Button {
+                run { showEmbedCollectionViewSheet = true }
+            } label: {
+                Label("Embedded Collection View…", systemImage: "tablecells")
+            }
+
+            Divider()
+
+            Button {
+                run { sendAction(.promoteSelectionToDocument) }
+            } label: {
+                Label("Turn Selection into Item…", systemImage: "doc.badge.plus")
+            }
+
+            Divider()
 
             Button { run { showWebClipPickerSheet = true } } label: {
                 Label("Web Clip…", systemImage: "globe")
@@ -1443,7 +1408,10 @@ public struct MobileNoteCanvasDetailView: View {
             HStack(spacing: 6) {
                 Image(systemName: docCol?.iconName ?? "doc.text")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(
+                        docCol.map { Color.curioAccessibleForeground(hex: $0.accentHex, colorScheme: colorScheme) }
+                            ?? Color.accentColor
+                    )
                 Text(mention.displayTitle)
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(Color.accentColor)
@@ -1479,7 +1447,7 @@ public struct MobileNoteCanvasDetailView: View {
         HStack(spacing: 5) {
             Text("#\(tag)")
                 .font(.footnote.weight(.medium))
-                .foregroundStyle(Color(hex: "#FF9500"))
+                .foregroundStyle(Color.curioAccessibleForeground(hex: "#FF9500", colorScheme: colorScheme))
             Button {
                 tagsDraft.removeAll { $0.caseInsensitiveCompare(tag) == .orderedSame }
                 persistNow()
@@ -1497,288 +1465,25 @@ public struct MobileNoteCanvasDetailView: View {
     }
 
     private func sendAction(_ action: MobileNoteEditorAction) {
-        let targetID = focusedParagraphBlockID
-            ?? canvasBlocks.last(where: \.isParagraph)?.id
-            ?? ensureTrailingParagraph()
-        pendingAction = (UUID(), targetID, action)
+        pendingAction = (UUID(), action)
     }
 
     private func ensureTrailingParagraph() -> UUID {
-        if let last = canvasBlocks.last, last.isParagraph {
+        if let last = craftBlocks.last, last.isTextBearing {
             return last.id
         }
-        let created = CurioNoteCanvasBlock(kind: .paragraph(""))
-        canvasBlocks.append(created)
+        let created = CurioCraftNoteBlock(kind: .paragraph(""))
+        craftBlocks.append(created)
         syncMarkdownFromBlocks()
         return created.id
     }
 
     private func syncMarkdownFromBlocks() {
-        bodyDraft = CurioNoteBlockEngine.serialize(canvasBlocks)
+        bodyDraft = CurioCraftBlockEditorEngine.serialize(craftBlocks)
         if !isTitleManuallyCustomized && !isTitleFocused {
             titleDraft = CurioNoteTitleEngine.deriveTitle(fromBodyMarkdown: bodyDraft)
         }
         scheduleSave()
-    }
-
-    private func removeCanvasBlock(_ blockID: UUID) {
-        canvasBlocks.removeAll { $0.id == blockID }
-        if canvasBlocks.isEmpty || !canvasBlocks[canvasBlocks.count - 1].isParagraph {
-            canvasBlocks.append(CurioNoteCanvasBlock(kind: .paragraph("")))
-        }
-        syncMarkdownFromBlocks()
-    }
-
-    private func splitParagraphAndInsertBlock(
-        paragraphID: UUID,
-        beforeMarkdown: String,
-        afterMarkdown: String,
-        insertedKind: CurioNoteCanvasBlock.Kind
-    ) {
-        guard let idx = canvasBlocks.firstIndex(where: { $0.id == paragraphID }) else {
-            canvasBlocks.append(contentsOf: [CurioNoteCanvasBlock(kind: insertedKind), CurioNoteCanvasBlock(kind: .paragraph(""))])
-            syncMarkdownFromBlocks()
-            return
-        }
-        var updated = canvasBlocks
-        let newBlock = CurioNoteCanvasBlock(kind: insertedKind)
-        let afterPara = CurioNoteCanvasBlock(kind: .paragraph(afterMarkdown))
-        if beforeMarkdown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && idx < updated.count {
-            updated[idx] = newBlock
-            updated.insert(afterPara, at: idx + 1)
-        } else {
-            updated[idx] = CurioNoteCanvasBlock(id: paragraphID, kind: .paragraph(beforeMarkdown))
-            updated.insert(newBlock, at: idx + 1)
-            updated.insert(afterPara, at: idx + 2)
-        }
-        canvasBlocks = updated
-        syncMarkdownFromBlocks()
-    }
-
-    @ViewBuilder
-    private func mobileNoteBlockView(_ block: CurioNoteCanvasBlock, isLastParagraph: Bool) -> some View {
-        switch block.kind {
-        case .paragraph:
-            let minH: CGFloat = max(34, paragraphHeights[block.id] ?? 34)
-            MobileAppleNotesEditorView(
-                text: Binding(
-                    get: {
-                        guard let b = canvasBlocks.first(where: { $0.id == block.id }),
-                              case .paragraph(let s) = b.kind else { return "" }
-                        return s
-                    },
-                    set: { next in
-                        if let idx = canvasBlocks.firstIndex(where: { $0.id == block.id }) {
-                            canvasBlocks[idx].kind = .paragraph(next)
-                            syncMarkdownFromBlocks()
-                        }
-                    }
-                ),
-                dynamicHeight: Binding(
-                    get: { paragraphHeights[block.id] ?? 34 },
-                    set: { paragraphHeights[block.id] = $0 }
-                ),
-                showsPlaceholder: canvasBlocks.count == 1 && isLastParagraph,
-                minimumMeasuredHeight: 34,
-                focusTrigger: focusRequestByBlockID[block.id] ?? 0,
-                pendingAction: Binding(
-                    get: {
-                        guard let p = pendingAction, p.targetBlockID == block.id else { return nil }
-                        return (p.id, p.action)
-                    },
-                    set: { next in
-                        if next == nil, pendingAction?.targetBlockID == block.id { pendingAction = nil }
-                    }
-                ),
-                onBecameFocused: { focusedParagraphBlockID = block.id },
-                onInsertVisualBlock: { beforeMD, afterMD, kind in
-                    splitParagraphAndInsertBlock(paragraphID: block.id, beforeMarkdown: beforeMD, afterMarkdown: afterMD, insertedKind: kind)
-                },
-                onActivateLink: { target, visibleTitle in
-                    handleActivatedInlineLink(target: target, visibleTitle: visibleTitle)
-                }
-            )
-            .frame(maxWidth: .infinity, minHeight: minH, alignment: .topLeading)
-
-        case .divider(let isThick):
-            Group {
-                if isThick {
-                    Capsule(style: .continuous)
-                        .fill(Color.primary.opacity(colorScheme == .dark ? 0.25 : 0.19))
-                        .frame(height: 2.5)
-                } else {
-                    Rectangle()
-                        .fill(Color.primary.opacity(colorScheme == .dark ? 0.15 : 0.12))
-                        .frame(height: 1)
-                }
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 22, alignment: .center)
-            .contentShape(Rectangle())
-            .contextMenu {
-                Button(role: .destructive) { removeCanvasBlock(block.id) } label: {
-                    Label("Remove Divider", systemImage: "trash")
-                }
-            }
-
-        case .textBlock(let cur):
-            TextField(
-                "Write in text block…",
-                text: Binding(
-                    get: {
-                        if let b = canvasBlocks.first(where: { $0.id == block.id }), case .textBlock(let t) = b.kind { return t }
-                        return cur
-                    },
-                    set: { next in
-                        if let idx = canvasBlocks.firstIndex(where: { $0.id == block.id }) {
-                            canvasBlocks[idx].kind = .textBlock(next)
-                            syncMarkdownFromBlocks()
-                        }
-                    }
-                ),
-                axis: .vertical
-            )
-            .font(.callout)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.045), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.085), lineWidth: 1))
-            .contextMenu {
-                Button(role: .destructive) { removeCanvasBlock(block.id) } label: {
-                    Label("Remove Text Block", systemImage: "trash")
-                }
-            }
-
-        case .quoteBlock(let cur):
-            HStack(alignment: .top, spacing: 12) {
-                Capsule(style: .continuous)
-                    .fill(Color.primary.opacity(colorScheme == .dark ? 0.28 : 0.20))
-                    .frame(width: 3)
-                    .padding(.vertical, 2)
-                TextField(
-                    "Quote…",
-                    text: Binding(
-                        get: {
-                            if let b = canvasBlocks.first(where: { $0.id == block.id }), case .quoteBlock(let q) = b.kind { return q }
-                            return cur
-                        },
-                        set: { next in
-                            if let idx = canvasBlocks.firstIndex(where: { $0.id == block.id }) {
-                                canvasBlocks[idx].kind = .quoteBlock(next)
-                                syncMarkdownFromBlocks()
-                            }
-                        }
-                    ),
-                    axis: .vertical
-                )
-                .font(.callout)
-                .foregroundStyle(.primary.opacity(0.85))
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(.vertical, 4)
-            .contextMenu {
-                Button(role: .destructive) { removeCanvasBlock(block.id) } label: {
-                    Label("Remove Quote Block", systemImage: "trash")
-                }
-            }
-
-        case .codeBlock(let lang, let cur):
-            let isCopied = (copiedCodeBlockID == block.id)
-            VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    Text(lang.isEmpty ? "Code" : lang.uppercased())
-                        .font(.system(.caption2, design: .monospaced).weight(.semibold))
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Button {
-                        UIPasteboard.general.string = cur
-                        CurioSymbolMicroMotion.fireLightImpact()
-                        withAnimation(CurioSymbolMicroMotion.quickSpring) {
-                            copiedCodeBlockID = block.id
-                        }
-                        Task { @MainActor in
-                            try? await Task.sleep(nanoseconds: 1_200_000_000)
-                            if copiedCodeBlockID == block.id {
-                                withAnimation(.easeOut(duration: 0.2)) {
-                                    copiedCodeBlockID = nil
-                                }
-                            }
-                        }
-                    } label: {
-                        Label(isCopied ? "Copied" : "Copy", systemImage: isCopied ? "checkmark" : "doc.on.doc")
-                            .font(.caption2.weight(.medium))
-                            .foregroundStyle(isCopied ? CurioSymbolMicroMotion.confirmGreen : .secondary)
-                            .curioCopyCheckmarkTransition()
-                    }
-                    .buttonStyle(.plain)
-                    Button { removeCanvasBlock(block.id) } label: {
-                        Image(systemName: "xmark").font(.caption2.weight(.bold)).foregroundStyle(.tertiary)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Remove Code Block")
-                    .padding(.leading, 8)
-                }
-                .padding(.horizontal, 12)
-                .frame(height: 28)
-                .background(Color.primary.opacity(colorScheme == .dark ? 0.04 : 0.022))
-
-                Rectangle().fill(Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.07)).frame(height: 1)
-
-                TextField(
-                    "// Enter code…",
-                    text: Binding(
-                        get: {
-                            if let b = canvasBlocks.first(where: { $0.id == block.id }), case .codeBlock(_, let c) = b.kind { return c }
-                            return cur
-                        },
-                        set: { next in
-                            if let idx = canvasBlocks.firstIndex(where: { $0.id == block.id }) {
-                                canvasBlocks[idx].kind = .codeBlock(language: lang, code: next)
-                                syncMarkdownFromBlocks()
-                            }
-                        }
-                    ),
-                    axis: .vertical
-                )
-                .font(.system(.footnote, design: .monospaced))
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .padding(.horizontal, 13)
-                .padding(.vertical, 11)
-            }
-            .background(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.048), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.095), lineWidth: 1))
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-
-        case .barcode(let sym, let payload, let displayMode):
-            CurioNoteEmbeddedBarcodeCard(
-                payload: payload,
-                symbology: sym,
-                displayMode: displayMode,
-                onSelectDisplayMode: { nextMode in
-                    if let idx = canvasBlocks.firstIndex(where: { $0.id == block.id }) {
-                        canvasBlocks[idx].kind = .barcode(symbology: sym, payload: payload, displayMode: nextMode)
-                        syncMarkdownFromBlocks()
-                    }
-                },
-                onOpenInStudio: {
-                    store.openBarcodeStudio(
-                        tab: .generate,
-                        payload: payload,
-                        symbology: sym,
-                        targetLabel: "Note"
-                    ) { nextCode, nextSym in
-                        let resolved = nextSym == .auto ? BarcodeEngine.inferSymbology(for: nextCode) : nextSym
-                        if let idx = canvasBlocks.firstIndex(where: { $0.id == block.id }) {
-                            canvasBlocks[idx].kind = .barcode(symbology: resolved, payload: nextCode, displayMode: displayMode)
-                            syncMarkdownFromBlocks()
-                        }
-                    }
-                },
-                onRemove: { removeCanvasBlock(block.id) }
-            )
-        }
     }
 
     private func handleActivatedInlineLink(target: CurioNoteInlineLinkTarget, visibleTitle: String) {
@@ -1806,170 +1511,12 @@ public struct MobileNoteCanvasDetailView: View {
                 navigateToDocument(direct.id)
             }
         case .externalURL(let rawURL):
-            if let url = URL(string: rawURL) {
-                openURL(url)
+            guard !CurioPrivacyPolicy.shared.isOfflineModeEnabled,
+                  let safeURL = FieldValue.safeClickableURL(from: rawURL) else {
+                return
             }
+            openURL(safeURL)
         }
-    }
-
-    private var linkRecordPickerSheet: some View {
-        let unlockedCollections = store.collections.filter {
-            $0.containerKind == .collection && store.coreStore.isCollectionUnlocked($0)
-        }
-        let q = linkSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let items: [(doc: DocumentRecord, col: CollectionSchema, title: String)] = store.orderedDocumentIDs.compactMap { id in
-            guard let d = store.documentsByID[id],
-                  d.id != note.id,
-                  let c = unlockedCollections.first(where: { $0.id == d.collectionID }) else { return nil }
-            if let filterID = selectedFilterCollectionID, c.id != filterID {
-                return nil
-            }
-            let t = d.primaryTitle(fields: store.fields(for: c.id))
-            return (q.isEmpty || t.lowercased().contains(q) || c.name.lowercased().contains(q)) ? (d, c, t) : nil
-        }
-
-        let activeFilterCol = selectedFilterCollectionID.flatMap { fid in
-            unlockedCollections.first(where: { $0.id == fid })
-        }
-
-        return NavigationStack {
-            List {
-                ForEach(unlockedCollections) { col in
-                    let colItems = items.filter { $0.col.id == col.id }
-                    if !colItems.isEmpty {
-                        Section {
-                            ForEach(colItems, id: \.doc.id) { item in
-                                Button {
-                                    sendAction(
-                                        .insertInlineLink(
-                                            displayTitle: item.title,
-                                            target: .document(qualifier: item.doc.shortID)
-                                        )
-                                    )
-                                    showLinkPickerSheet = false
-                                } label: {
-                                    CurioMobileSlideUpPickerRow(
-                                        iconName: col.iconName,
-                                        title: item.title
-                                    )
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        } header: {
-                            CurioMobileSectionHeader(col.name)
-                        }
-                        .textCase(nil)
-                    }
-                }
-            }
-            .listStyle(.insetGrouped)
-            .curioMobileListEdgeBlur()
-            .scrollDismissesKeyboard(.interactively)
-            .curioDismissKeyboardOnTapOutside()
-            .searchable(text: $linkSearchQuery, prompt: activeFilterCol.map { "Search in \($0.name)…" } ?? "Search documents…")
-            .navigationTitle("Link Document")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { showLinkPickerSheet = false }
-                }
-                if !unlockedCollections.isEmpty {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Menu {
-                            Button {
-                                selectedFilterCollectionID = nil
-                            } label: {
-                                Label("All Collections", systemImage: selectedFilterCollectionID == nil ? "checkmark" : "square.stack.3d.up")
-                            }
-                            Divider()
-                            ForEach(unlockedCollections) { col in
-                                Button {
-                                    selectedFilterCollectionID = col.id
-                                } label: {
-                                    Label(col.name, systemImage: selectedFilterCollectionID == col.id ? "checkmark" : col.iconName)
-                                }
-                            }
-                        } label: {
-                            CurioAppleToolbarIcon("line.3.horizontal.decrease.circle")
-                        }
-                        .accessibilityLabel("Filter Collection")
-                    }
-                }
-            }
-        }
-        .presentationDetents([.medium, .large])
-    }
-
-    private var tagEditorSheet: some View {
-        let customTags = tagsDraft.filter { tag in
-            !NotesCollectionSpec.defaultTagPresets.contains(where: { $0.name.caseInsensitiveCompare(tag) == .orderedSame })
-        }
-
-        return NavigationStack {
-            List {
-                Section {
-                    HStack {
-                        TextField("Custom tag…", text: $newTagText)
-                        Button("Add") {
-                            let clean = newTagText.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "#", with: "")
-                            if !clean.isEmpty, !tagsDraft.contains(where: { $0.caseInsensitiveCompare(clean) == .orderedSame }) {
-                                tagsDraft.append(clean)
-                                persistNow()
-                            }
-                            newTagText = ""
-                        }
-                        .disabled(newTagText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }
-                }
-                Section {
-                    ForEach(NotesCollectionSpec.defaultTagPresets) { opt in
-                        let selected = tagsDraft.contains(where: { $0.caseInsensitiveCompare(opt.name) == .orderedSame })
-                        Button {
-                            if selected {
-                                tagsDraft.removeAll { $0.caseInsensitiveCompare(opt.name) == .orderedSame }
-                            } else {
-                                tagsDraft.append(opt.name)
-                            }
-                            persistNow()
-                        } label: {
-                            HStack {
-                                Circle().fill(Color(hex: opt.colorHex)).frame(width: 10, height: 10)
-                                Text(opt.name).foregroundStyle(.primary)
-                                Spacer()
-                                if selected { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
-                            }
-                        }
-                    }
-
-                    ForEach(customTags, id: \.self) { custom in
-                        Button {
-                            tagsDraft.removeAll { $0.caseInsensitiveCompare(custom) == .orderedSame }
-                            persistNow()
-                        } label: {
-                            HStack {
-                                Circle().fill(Color(hex: "#FF9500")).frame(width: 10, height: 10)
-                                Text("#\(custom)").foregroundStyle(.primary)
-                                Spacer()
-                                Image(systemName: "checkmark").foregroundStyle(Color.accentColor)
-                            }
-                        }
-                    }
-                } header: {
-                    CurioMobileSectionHeader("Tags")
-                }
-                .textCase(nil)
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .curioDismissKeyboardOnTapOutside()
-            .navigationTitle("Tags")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button { showTagPickerSheet = false } label: { CurioAppleToolbarIcon("xmark") }
-                }
-            }
-        }
-        .presentationDetents([.medium])
     }
 
     private func navigateToDocument(_ targetID: UUID) {
@@ -1997,15 +1544,14 @@ public struct MobileNoteCanvasDetailView: View {
         titleDraft = autoDerived ? derived : payload.title
         bodyDraft = payload.bodyMarkdown
         lastPersistedBody = payload.bodyMarkdown
-        canvasBlocks = CurioNoteBlockEngine.parse(payload.bodyMarkdown)
-        paragraphHeights.removeAll()
-        let firstParaID = canvasBlocks.first(where: \.isParagraph)?.id
-        focusedParagraphBlockID = firstParaID
+        craftBlocks = CurioCraftBlockEditorEngine.parse(payload.bodyMarkdown)
+        let firstFlowID = craftBlocks.first(where: \.isTextBearing)?.id
+        activeBlockID = firstFlowID
         tagsDraft = payload.tags
         if store.coreStore.ephemeralNewNoteIDs.contains(latest.id),
            payload.bodyMarkdown.isEmpty,
-           let firstParaID {
-            focusRequestByBlockID[firstParaID, default: 0] &+= 1
+           firstFlowID != nil {
+            focusTriggerSerial &+= 1
         }
     }
 

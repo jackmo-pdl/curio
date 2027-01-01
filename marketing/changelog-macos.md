@@ -1,44 +1,71 @@
-# Curio for Mac — Official Changelog & Release Notes (`v2.9.2`)
+# Curio for Mac — Official Changelog & Release Notes (`v2.9.2`, Build `40`)
 
 > **Product:** Curio for Mac (`com.curiodb.app` · `https://apps.apple.com/app/curio/id6834726486`)  
-> **Latest Version:** `v2.9.2` (Build `39`) — Released `2026-12-26`  
+> **Latest Release:** `v2.9.2` (Build `40`, `2026-12-31`) · Previous baseline `v2.9.2` (Build `39`, `2026-12-26`)  
 > **Compatibility:** `macOS 15.0` Sequoia or later (Apple silicon `arm64` / `arm64e`, styled natively in macOS Liquid Glass)  
-> **Pricing:** **Curio Free** (`$0` forever — unlimited collections & notebooks, up to 100 items per collection, all **26 field types** and every feature unlocked) + **Curio Pro** (`$12.99 USD one-time` Universal Purchase `com.curiodb.app.pro.lifetime` — unlocks unlimited items across Mac, iPhone, and iPad with Apple Family Sharing; zero subscriptions)  
+> **Pricing:** **Curio Free** (`$0` forever — unlimited collections & notebooks, up to 100 items per collection, all **27 field types** and every feature unlocked) + **Curio Pro** (`$12.99 USD one-time` Universal Purchase `com.curiodb.app.pro.lifetime` — unlocks unlimited items across Mac, iPhone, and iPad with Apple Family Sharing; zero subscriptions)  
 > **Companion Changelog:** [Curio for iPhone & iPad (`marketing/changelog-ios.md`)](changelog-ios.md) · [Unified Index (`../CHANGELOG.md`)](../CHANGELOG.md)
 
 ---
 
-## 1. Mac App Store Connect — "What's New in This Version" (`v2.9.2`)
+## 1. Mac App Store Connect — "What's New in This Version" (`v2.9.2`, Build `40`)
 
-> **Validation:** Plain-text copy-paste block strictly under Apple App Store Connect's `4,000`-character limit (**`1,666 / 4,000` characters** · `1,676` UTF-8 bytes).
+> **Validation:** Plain-text copy-paste block strictly under Apple App Store Connect's `4,000`-character limit (**`2,114 / 4,000` characters** · `2,134` UTF-8 bytes).
 
 ```text
-Curio 2.9.2 streamlines onboarding with a built-in Getting Started guide collection and contextual Apple TipKit hints, delivers a comprehensive Liquid Glass, keyboard navigation, and accessibility refinement across macOS, and hardens Full-App Touch ID Lock, encrypted Share Sheet capture, and peer-to-peer sync security.
+Our biggest update yet expands Curio for Mac with block-based Notes & live database embeds, File / PDF attachments with offline OCR, on-device AI tools, Calendar & expiry alerts, printable QR storage labels, automatic Zero-QR encrypted sync, an opt-in Local MCP Server, and a major speed overhaul.
 
-• Streamlined Getting Started & Contextual Tips: Explore a clean Getting Started collection with 5 visual guides right in your workspace alongside unobtrusive Apple TipKit hints as you use views, fields, and linked notes—with 1-click replay or reset anytime from Help.
-• Refined macOS Liquid Glass, Sheets & Keyboard Flow: Simplified top toolbars and progressive-disclosure inspectors, standardized 4pt spacing and flexible resizable modal sheets across every dialog, full keyboard focus rings and arrow-key navigation across List, Gallery, Table, and Board views, monospaced numeric counts, and cleaner dot-free metadata across the app and Desktop widgets.
-• Accessibility, Contrast & Motion Polish: Luminance-aware badge contrast in Light and Dark Mode, Differentiate Without Color selection borders, complete VoiceOver labels and toast announcements with extended reading time, and full Reduce Motion support.
-• Deeper App Lock, Vault, Clipboard & Sync Security: Full-App Touch ID Lock now shields all 53 Apple Shortcuts actions, Desktop widgets, Share Sheet target lists, and incoming curio:// links while locked, adds screen-capture protection to modal sheets and instant 0-second lock on app switch, clears sensitive Wi-Fi/2FA barcode copies after 45 seconds, and strengthens local Wi-Fi sync authentication and Share Sheet encryption.
+• Block-Based Notes & Live Database Embeds: Write in Quick Notes and Notebooks using an 18-command "/" Slash menu (checklists, collapsible toggles, callouts, quotes, code blocks, dividers, and barcodes), embed live item preview cards and filtered collection tables inside notes, manage unified Linked Notes under every item, and edit rich-text Long Text fields anywhere.
+• 27th Field Type — File / PDF with Offline OCR: Attach receipts, manuals, and warranties with native Quick Look preview and offline Vision OCR indexed directly into SQLite FTS5 search.
+• On-Device Intelligence & Opt-In Local MCP Server: Generate schemas and validated formulas from plain English, extract receipt fields locally with zero cloud uploads, or enable the loopback-only Local MCP Server (127.0.0.1, Touch ID & App Lock gated) to connect Claude Desktop and Cursor privately.
+• Calendar, Timeline & Expiry Alerts: Switch to Calendar & Timeline view, enable local expiry and renewal alerts, send due dates to Apple Reminders, or export .ics schedules.
+• Storage Bins, Lending & Printable QR Labels: Map Room > Shelf > Box > Item hierarchies, track loaned items with Due Back alerts, and print multi-up Avery or A4 QR box sticker sheets.
+• Automatic Zero-QR Encrypted Sync: Devices on the same Apple Account now sync end-to-end encrypted updates automatically without scanning a QR code—alongside strict Offline Mode and QR Local Wi-Fi sync.
+• Workspace Home, Dashboard & Widgets: Browse Pinned & Recent items from Workspace Home, add Bento summaries and Inline Dashboards, pin unlimited items, and use 7 interactive Desktop widgets.
+• Major Performance & Typography Polish: Up to 216x faster collection queries, off-main-thread image decoding and widget generation, unified crisp macOS typography, and full Touch ID App Lock hardening.
 ```
 
 ---
 
-## 2. Website & GitHub Release Summary (`v2.9.2`, Build `39`)
+## 2. Website & GitHub Release Summary (`v2.9.2`, Build `40`)
 
-Use this concise summary on GitHub Releases, announcements, and `download.html` *(note: keep `website/download.html` on `v2.9.1` while App Store review is pending)*:
+Use this concise summary on GitHub Releases, announcements, and `download.html`:
 
-- **Release:** **Curio 2.9.2** (Build `39`) · Released `2026-12-26`
 - **Distribution:** Apple App Store Universal Purchase (`https://apps.apple.com/app/curio/id6834726486`) & Open Source (`GPLv3`)
 - **System Requirements:** `macOS 15.0+` (Apple silicon) · `iOS 18.0+` · `iPadOS 18.0+`
-- **Highlights in 2.9.2:**
-  - **Streamlined `Getting Started` Guides & Contextual `TipKit` Discovery:** Calm first-open onboarding backed by a single **`Getting Started`** collection (`5` visual guides, `1` pinned welcome item) and progressive native Apple **`TipKit`** hints, replayable or resettable anytime from `Help`.
-  - **macOS Liquid Glass, Flexible Sheets, Keyboard Navigation & Accessibility Overhaul:** Simplified top toolbars and progressive-disclosure inspectors, `CurioSpacing` 4pt grid + unified `52pt` modal headers + `.curioFlexibleSheetFrame(...)` across `100%` of macOS modal sheets, full keyboard focus rings and arrow-key traversal across List, Gallery, Table, Board, and sheets, monospaced numeric counts, `100%` Dynamic Type across Desktop widgets, VoiceOver labels + `NSAccessibility` toast announcements, luminance-aware badge contrast, `accessibilityReduceMotion` guards, and zero inline bullet separators across the app and widgets.
-  - **Full-App Touch ID Lock, Share Sheet & E2EE Sync Hardening (`SEC-01` – `SEC-25`):** Enforced Full-App Lock across all **53 Apple Shortcuts actions**, Desktop widgets, Share Sheet target catalogs, and incoming `curio://` links, added sheet-window screen-capture blocking (`NSWindow.sharingType = .none`) and instant `0s` lock on app deactivation, extended 45-second `localOnly` `ConcealedClipboard` protection to sensitive Wi-Fi/`otpauth://` barcode copies, unified App Group Data Protection Keychain Share Sheet spooling, and hardened local Wi-Fi peer authentication and atomic inbound sync commits.
+- **Headline Highlights:**
+  - **Block-Based Notes, Live Database Embeds & Automatic Rich-Text `Long Text`:** Standalone Notes & Notebooks now feature a 13-block `/` Slash editor (`18` commands including interactive checklists, collapsible toggles, 5-tone callouts, quotes, syntax code blocks, dividers, and barcodes), live `[[card:...]]` item preview cards and `[[view:...]]` filtered collection embeds, unified item **Linked Notes**, and automatic rich-text formatting in all `Long Text` fields.
+  - **27th Field Type — `File / PDF` with Offline Vision OCR:** Attach receipts, warranties, and manuals up to `50 MB` encrypted in `MediaVault` with native macOS `PDFView` / Quick Look previews and offline `PDFKit` + Vision OCR indexed directly into SQLite FTS5.
+  - **On-Device Intelligence & Opt-In Local macOS MCP Server:** Describe collections in plain English to generate typed schemas, draft validated Curio formulas, and extract receipt totals/dates/barcodes locally with zero cloud uploads—or enable the loopback-only Local MCP Server (`127.0.0.1`, 256-bit Keychain Bearer auth, Touch ID & App Lock gated) for Claude Desktop and Cursor.
+  - **Date Intelligence — Calendar & Timeline View, Expiry Alerts & Apple Reminders:** Switch any collection inline to `Calendar` (`Month` grid + `Timeline` agenda), enable local on-device expiry notifications (zero-leak excluded for locked collections), hand off to Apple Reminders in 1 click, or export `.ics` files.
+  - **Spatial Storage (`Room → Shelf → Box → Item`), 1-Click Lending & Avery QR Box Labels:** Map nested physical storage locations, check out loaned gear with automatic Due Back reminders and lending logs, and print multi-up Avery (`5160`, `5163`, `22806`, `L7163` A4) QR box sticker sheets.
+  - **Automatic Zero-QR Same-Apple-ID Encrypted iCloud Sync:** Devices on the same Apple Account discover and sync post-quantum `XWingMLKEM768X25519` + `AES-256-GCM` envelopes automatically without scanning a QR code, alongside first-run choice for Strict Offline Air-Gap and optional QR-paired Local Wi-Fi sync.
+  - **Workspace Home, Inline Dashboard, 7 Widgets, Notion ZIP Import & Major Speed Overhaul:** New `Workspace Home`, Bento summaries, Quick-Filter chips, unlimited `Pinned` items, `7` Desktop widgets + `6` Control Center controls (`macOS 26+`), Notion ZIP workspace import, up to `216×` faster collection indexing, and off-main-thread thumbnail/widget rendering.
   - **Simple One-Time Pricing:** **Curio Free** (`$0` forever, up to 100 items per collection, every feature unlocked) + **Curio Pro** (`$12.99` one-time Universal Purchase across Mac, iPhone, and iPad with Family Sharing).
 
 ---
 
 ## 3. Complete macOS Version History
+
+### [2.9.2] — 2026-12-31 (Build 40)
+
+#### Block-Based Notes, Live Database Embeds & Rich-Text `Long Text`
+- **Block-Based Notes & Notebooks:** Upgraded standalone Quick Notes and Notebooks to a 13-block editor with an 18-command `/` Slash menu (Text, Headings 1–3, Checklist, Bulleted/Numbered Lists, Collapsible Toggle List, 5-tone Callouts, Quote, Syntax Code Block, Thin/Bold Dividers, Live Item Preview Cards, Embedded Collection Views, Barcodes/QR), live Markdown prefix triggers, `+` / `⋮⋮` block handles, 5-level indentation, and 100% lossless Markdown storage.
+- **Notes ↔ Database Bridge & Unified Linked Notes:** Embed live `[[card:...]]` item preview cards and live filtered `[[view:...]]` collection views (with inline `+ New Item`) inside Notes, promote highlighted text into a collection item in 1 click, and manage searchable existing-note links and inline rich-text notes beneath every collection item.
+- **Automatic Rich-Text `Long Text` (`Short Text` / `Long Text` Rename):** Renamed `Text` → `Short Text` and `Rich / Long Text` → `Long Text` across all 21 repeating `Group` item types, with live-styled headings, Markdown, `[[Document]]` wiki links, interactive checklists, and smart Return continuation.
+
+#### 27th Field Type (`File / PDF` OCR), On-Device AI & Opt-In Local MCP Server
+- **`File / PDF` Attachment Field (`FieldKind.attachment`):** Store encrypted files up to `50 MB` in `MediaVault` with native macOS `PDFView` / Quick Look preview and offline `PDFKit` + Vision OCR indexed into SQLite FTS5.
+- **100% On-Device Intelligence:** Describe a collection in plain English to generate typed fields, picklists, formulas, and expiry alerts; draft validated Curio formulas from plain English; and extract receipt totals, dates, serials, and barcodes from photos or PDFs with zero cloud uploads.
+- **Opt-In Local macOS MCP Server (`127.0.0.1`):** Loopback-only Model Context Protocol server with 6 tools, 256-bit Keychain Bearer auth, Touch ID & App Lock & locked-vault/secret redaction, and 1-click config export for Claude Desktop and Cursor.
+
+#### Calendar & Timeline, Spatial Storage, Zero-QR Sync & Workspace Overhaul
+- **Calendar & Timeline View + Local Expiry Alerts:** Inline `Calendar` view (`Month` 6×7 grid + `Timeline` agenda), opt-in local notifications (`UNUserNotificationCenter`) per Date field, 1-click Apple Reminders handoff (`EventKit`), and `.ics` calendar export.
+- **Spatial Storage, 1-Click Lending & Printable Avery QR Box Labels:** Nested `Room → Shelf → Box → Item` hierarchy with auto-SKUs and `curio://` QR deep links, 1-click *Lent To / Due Back* tracking, and multi-up Avery (`5160`, `5163`, `22806`, `L7163` A4) printable PDF sticker sheets.
+- **Zero-QR Same-Apple-ID Encrypted iCloud Sync & First-Run Welcome Choice:** Automatic post-quantum E2EE device discovery across the same Apple Account via synchronizable iCloud Keychain + CloudKit/iCloud Drive, paired with a first-run choice between **Encrypted Sync & Clips** and **Strict Offline Air-Gap** (0 pre-consent packets; saved Web Clips work 100% offline).
+- **Workspace Home, Inline Dashboard, 7 Widgets, Notion ZIP Import & Performance (Phases 0–4):** Added `Workspace Home`, Bento collection headers, Quick-Filter chips, `Inline Dashboard`, unlimited `Pinned` items, `Workspace Home` / `Rediscover Spotlight` / `Vault Stats` widgets (7 Desktop widgets total), Notion ZIP archive import, unified `CurioTypography`, off-main-thread thumbnail/widget decoding, ~216× faster collection indexing, and ~780× faster cached barcode rendering.
+
+---
 
 ### [2.9.2] — 2026-12-26 (Build 39)
 
@@ -74,8 +101,8 @@ Use this concise summary on GitHub Releases, announcements, and `download.html` 
 - **First-Open Welcome Card, `OnboardingTourCoordinator` & Dynamic Spotlight Walkthrough (Build 36):**
   - Added a bullet-only **First-Open Welcome Card** (`Offline Mode ON · Zero accounts required`) and event-driven **`OnboardingTourCoordinator`** state machine connecting **`Make a Collection → Modify Fields & Lists`** as one hands-on schema flow, anchoring non-blocking Liquid Glass spotlight callouts via `Anchor<CGRect>` preferences across `Add & Link Items`, `Views & Charts`, and `Notes & Notebooks`, and leaving self-explanatory stages (`Barcode Studio`, `Web Clips`, `How It All Connects`) unlocked for `1`-click progression.
 - **Full-Screen Barcode Studio (`⌥⌘B`), `Barcode / QR Code` Field Type & Vision/CoreML Engine:**
-  - Added `Barcode / QR Code` (`FieldKind.barcode`, **26 field types** total) rendering scannable 1D/2D codes on documents with configurable format, card display size (`Compact`, `Standard`, `Large`), image scanning, and 1-click PNG export.
-  - Added full-screen **Barcode Studio** (`Scan`, `Create`, `Saved`) with **14 concrete ISO 1D/2D precision encoders** (pure-Swift `DataMatrix ECC 200` across all 30 symbol sizes, pure-Swift `PDF417` & Compact PDF417 with column/row/EC/compaction controls, `QR Code`, `Aztec`, `Code 128` Auto A/B/C, `GS1-128`, `EAN-13` + 2/5-digit add-ons, `EAN-8`, `UPC-A`, `UPC-E`, `ITF-14`, `Code 39`, `Code 93`, `Codabar`), batch multi-line generation, and a byte-exact **AAMVA Driver's License / ID** credential builder.
+  - Added `Barcode / QR Code` (`FieldKind.barcode`, **26 field types** total at release) rendering scannable 1D/2D codes on documents with configurable format, card display size (`Compact`, `Standard`, `Large`), image scanning, and 1-click PNG export.
+  - Added full-screen **Barcode Studio** (`Scan`, `Create`, `Saved`) with **14 concrete ISO 1D/2D precision encoders** (pure-Swift `DataMatrix ECC 200` across all 30 symbol sizes, pure-Swift `PDF417` & Compact PDF417 with column/row/EC/compaction controls, `QR Code`, `Aztec`, `Code 128` Auto A/B/C, `GS1-128`, `EAN-13` + 2/5-digit add-ons, `EAN-8`, `UPC-A`, `UPC-E`, `ITF-14`, `Code 39`, `Code 93`, `Codabar`) and batch multi-line generation.
   - Added 2-stage `BarcodeVisionDetector` (`VNDetectBarcodesRequestRevision4` across 24 symbologies + on-device `CurioBarcodeRegionDetector` CoreML pre-detector with rectangle crop enhancement + multi-frame consensus), **20-standard offline structured payload decoding**, workspace document/deep-link matching, minimalist save-to-Document / save-to-Note flows, and the `Open Barcode Studio` Apple Shortcut (**53 Apple Shortcuts actions** total).
 - **Notes & Notebooks (`⌥⌘N`), Two-Way `[[Document]]` Links, Share-to-Note & Note Moving:**
   - Added **Quick Notes** and custom **Notebooks** in the sidebar with Apple Notes–style first-line titles, automatic empty-note discard on exit, Markdown, checklists, tags, cover banners & photo attachments, inline embedded barcodes (`Image Only`, `Data Only`, `Image & Data`), **Move Note** across notebooks, and live `@` / `[[Document]]` links with reciprocal backlinks on referenced items.

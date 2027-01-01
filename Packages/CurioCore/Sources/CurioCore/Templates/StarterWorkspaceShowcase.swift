@@ -180,7 +180,7 @@ public enum StarterWorkspaceShowcase {
             name: "Places to Try",
             subtitle: "Restaurants, coffee bars & date-night recs with live Apple Maps pins & go-to orders",
             iconName: "fork.knife",
-            accentHex: "#FF3B30",
+            accentHex: "#FF383C",
             defaultLayout: .table,
             catalogCategory: .generalWiki,
             autoFillEnabled: false,
@@ -220,10 +220,10 @@ public enum StarterWorkspaceShowcase {
             showInTable: true,
             configuration: FieldConfiguration(
                 inlineOptions: [
-                    PicklistOption(id: detUUID(141), name: "Dinner", colorHex: "#FF3B30", sortOrder: 0),
-                    PicklistOption(id: detUUID(142), name: "Coffee & Bakery", colorHex: "#FF9500", sortOrder: 1),
+                    PicklistOption(id: detUUID(141), name: "Dinner", colorHex: "#FF383C", sortOrder: 0),
+                    PicklistOption(id: detUUID(142), name: "Coffee & Bakery", colorHex: "#FF8D28", sortOrder: 1),
                     PicklistOption(id: detUUID(143), name: "Cocktails & Hi-Fi", colorHex: "#AF52DE", sortOrder: 2),
-                    PicklistOption(id: detUUID(144), name: "Weekend Spot", colorHex: "#007AFF", sortOrder: 3)
+                    PicklistOption(id: detUUID(144), name: "Weekend Spot", colorHex: "#0088FF", sortOrder: 3)
                 ],
                 showCaptionInList: false
             )
@@ -237,8 +237,8 @@ public enum StarterWorkspaceShowcase {
             showInTable: true,
             configuration: FieldConfiguration(
                 inlineOptions: [
-                    PicklistOption(id: detUUID(145), name: "Want to Try", colorHex: "#007AFF", sortOrder: 0),
-                    PicklistOption(id: detUUID(146), name: "Booked", colorHex: "#FF9500", sortOrder: 1),
+                    PicklistOption(id: detUUID(145), name: "Want to Try", colorHex: "#0088FF", sortOrder: 0),
+                    PicklistOption(id: detUUID(146), name: "Booked", colorHex: "#FF8D28", sortOrder: 1),
                     PicklistOption(id: detUUID(147), name: "Favorite", colorHex: "#34C759", sortOrder: 2)
                 ],
                 showCaptionInList: false
@@ -277,8 +277,8 @@ public enum StarterWorkspaceShowcase {
                 PicklistOption(id: detUUID(151), name: "Date Night", colorHex: "#FF2D55", sortOrder: 0),
                 PicklistOption(id: detUUID(152), name: "Walk-In Friendly", colorHex: "#34C759", sortOrder: 1),
                 PicklistOption(id: detUUID(153), name: "Patio", colorHex: "#00C7BE", sortOrder: 2),
-                PicklistOption(id: detUUID(154), name: "Late Night", colorHex: "#5856D6", sortOrder: 3),
-                PicklistOption(id: detUUID(155), name: "Must Order", colorHex: "#FF9500", sortOrder: 4)
+                PicklistOption(id: detUUID(154), name: "Late Night", colorHex: "#6155F5", sortOrder: 3),
+                PicklistOption(id: detUUID(155), name: "Must Order", colorHex: "#FF8D28", sortOrder: 4)
             ])
         )
         let plPrice = FieldDefinition(
@@ -290,8 +290,8 @@ public enum StarterWorkspaceShowcase {
             showInTable: false,
             configuration: FieldConfiguration(inlineOptions: [
                 PicklistOption(id: detUUID(161), name: "$", colorHex: "#34C759", sortOrder: 0),
-                PicklistOption(id: detUUID(162), name: "$$", colorHex: "#007AFF", sortOrder: 1),
-                PicklistOption(id: detUUID(163), name: "$$$", colorHex: "#FF9500", sortOrder: 2),
+                PicklistOption(id: detUUID(162), name: "$$", colorHex: "#0088FF", sortOrder: 1),
+                PicklistOption(id: detUUID(163), name: "$$$", colorHex: "#FF8D28", sortOrder: 2),
                 PicklistOption(id: detUUID(164), name: "$$$$", colorHex: "#AF52DE", sortOrder: 3)
             ])
         )
@@ -343,7 +343,7 @@ public enum StarterWorkspaceShowcase {
             name: "People & Occasions",
             subtitle: "Sub-collection with automatic gift backlinks & planned budget rollups",
             iconName: "person.2",
-            accentHex: "#5856D6",
+            accentHex: "#6155F5",
             defaultLayout: .table,
             catalogCategory: .generalWiki,
             autoFillEnabled: false,
@@ -392,7 +392,7 @@ public enum StarterWorkspaceShowcase {
             configuration: FieldConfiguration(inlineOptions: [
                 PicklistOption(id: detUUID(241), name: "Grail", colorHex: "#AF52DE", sortOrder: 0),
                 PicklistOption(id: detUUID(242), name: "Must Get", colorHex: "#FF2D55", sortOrder: 1),
-                PicklistOption(id: detUUID(243), name: "Next Up", colorHex: "#007AFF", sortOrder: 2),
+                PicklistOption(id: detUUID(243), name: "Next Up", colorHex: "#0088FF", sortOrder: 2),
                 PicklistOption(id: detUUID(244), name: "Picked Up", colorHex: "#34C759", sortOrder: 3)
             ])
         )
@@ -540,7 +540,7 @@ public enum StarterWorkspaceShowcase {
             name: "Recipes & Drinks",
             subtitle: "Go-to weeknight dinners, bakes & cafe drinks with timers & ingredient lists",
             iconName: "flame",
-            accentHex: "#FF9500",
+            accentHex: "#FF8D28",
             defaultLayout: .grid,
             catalogCategory: .generalWiki,
             autoFillEnabled: false,
@@ -581,9 +581,9 @@ public enum StarterWorkspaceShowcase {
             showInTable: true,
             configuration: FieldConfiguration(
                 inlineOptions: [
-                    PicklistOption(id: detUUID(441), name: "Weeknight Dinner", colorHex: "#FF3B30", sortOrder: 0),
+                    PicklistOption(id: detUUID(441), name: "Weeknight Dinner", colorHex: "#FF383C", sortOrder: 0),
                     PicklistOption(id: detUUID(442), name: "Coffee & Matcha", colorHex: "#34C759", sortOrder: 1),
-                    PicklistOption(id: detUUID(443), name: "Weekend Bake", colorHex: "#FF9500", sortOrder: 2),
+                    PicklistOption(id: detUUID(443), name: "Weekend Bake", colorHex: "#FF8D28", sortOrder: 2),
                     PicklistOption(id: detUUID(444), name: "Hosting", colorHex: "#AF52DE", sortOrder: 3)
                 ],
                 showCaptionInList: false
@@ -598,8 +598,8 @@ public enum StarterWorkspaceShowcase {
             showInTable: true,
             configuration: FieldConfiguration(
                 inlineOptions: [
-                    PicklistOption(id: detUUID(451), name: "Under 30 Min", colorHex: "#007AFF", sortOrder: 0),
-                    PicklistOption(id: detUUID(452), name: "High Protein", colorHex: "#FF9500", sortOrder: 1),
+                    PicklistOption(id: detUUID(451), name: "Under 30 Min", colorHex: "#0088FF", sortOrder: 0),
+                    PicklistOption(id: detUUID(452), name: "High Protein", colorHex: "#FF8D28", sortOrder: 1),
                     PicklistOption(id: detUUID(453), name: "Crowd Pleaser", colorHex: "#FF2D55", sortOrder: 2),
                     PicklistOption(id: detUUID(454), name: "One-Pan", colorHex: "#00C7BE", sortOrder: 3),
                     PicklistOption(id: detUUID(455), name: "Morning Ritual", colorHex: "#34C759", sortOrder: 4)
@@ -657,7 +657,7 @@ public enum StarterWorkspaceShowcase {
             name: "Subscriptions & Trials",
             subtitle: "Recurring memberships & free trials with live monthly/annual burn & cancel alerts",
             iconName: "clock.arrow.circlepath",
-            accentHex: "#007AFF",
+            accentHex: "#0088FF",
             defaultLayout: .table,
             catalogCategory: .generalWiki,
             autoFillEnabled: false,
@@ -697,10 +697,10 @@ public enum StarterWorkspaceShowcase {
             showInTable: true,
             configuration: FieldConfiguration(
                 inlineOptions: [
-                    PicklistOption(id: detUUID(541), name: "AI & Apps", colorHex: "#5856D6", sortOrder: 0),
+                    PicklistOption(id: detUUID(541), name: "AI & Apps", colorHex: "#6155F5", sortOrder: 0),
                     PicklistOption(id: detUUID(542), name: "Music & Streaming", colorHex: "#FF2D55", sortOrder: 1),
                     PicklistOption(id: detUUID(543), name: "Fitness & Health", colorHex: "#34C759", sortOrder: 2),
-                    PicklistOption(id: detUUID(544), name: "Cloud & Storage", colorHex: "#007AFF", sortOrder: 3)
+                    PicklistOption(id: detUUID(544), name: "Cloud & Storage", colorHex: "#0088FF", sortOrder: 3)
                 ],
                 showCaptionInList: false
             )
@@ -723,9 +723,9 @@ public enum StarterWorkspaceShowcase {
             showInTable: true,
             configuration: FieldConfiguration(
                 inlineOptions: [
-                    PicklistOption(id: detUUID(551), name: "Monthly", colorHex: "#007AFF", sortOrder: 0),
+                    PicklistOption(id: detUUID(551), name: "Monthly", colorHex: "#0088FF", sortOrder: 0),
                     PicklistOption(id: detUUID(552), name: "Yearly", colorHex: "#34C759", sortOrder: 1),
-                    PicklistOption(id: detUUID(553), name: "Weekly", colorHex: "#FF9500", sortOrder: 2)
+                    PicklistOption(id: detUUID(553), name: "Weekly", colorHex: "#FF8D28", sortOrder: 2)
                 ],
                 addDividerAfter: true,
                 showCaptionInList: false

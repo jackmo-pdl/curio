@@ -424,7 +424,6 @@ final class KeychainBundleSessionCache: @unchecked Sendable {
 public enum CurioRuntimeProfile: Sendable {
     public static let appSupportDirectoryName = "Curio"
     public static let defaultKeychainService = "com.curiodb.app.secrets"
-    public static let defaultLoopbackPort: UInt16 = 51420
     public static let primaryURLScheme = "curio"
 }
 
@@ -913,30 +912,121 @@ public final class CurioVaultKeyManager: VaultRecordCipherProtocol, @unchecked S
 
         let activeKey = try resolveOrCreateActiveKey()
 
+        do {
+            lock.lock()
+            defer { lock.unlock() }
+
+            let salt = try PBKDF2KeyDerivator.randomSalt(byteCount: 32)
+            let kek = try PBKDF2KeyDerivator.deriveSymmetricKey(secret: trimmed, salt: salt, iterations: iterations)
+            let aad = Data("curio.vault.wrapped_dek.v1:\(iterations)".utf8)
+            let rawDEK = activeKey.withUnsafeBytes { Data($0) }
+            let sealed = try AES.GCM.seal(rawDEK, using: kek, authenticating: aad)
+            guard let combined = sealed.combined else {
+                throw CurioSecurityError.encryptionFailed
+            }
+
+            let envelope = WrappedVaultKeyEnvelope(
+                iterations: iterations,
+                saltBase64: salt.base64EncodedString(),
+                combinedCiphertextBase64: combined.base64EncodedString()
+            )
+            let encoded = try JSONEncoder().encode(envelope)
+            try store.writeData(encoded, account: wrappedDEKAccount)
+            try persistVerifierLocked(for: activeKey)
+            // Purge unwrapped key from Keychain so key lives strictly in RAM while unlocked!
+            try store.deleteData(account: recoveryKeyAccount)
+            try store.deleteData(account: rawDEKAccount)
+            volatileSessionKey = activeKey
+        }
+        SameAppleIDKeychainBootstrap.scrubSyncedVaultMaterialIfPresent()
+    }
+
+    /// Non-mutating reader returning an already-provisioned Everyday Keychain 28-character Decryption Key,
+    /// or `nil` when unprovisioned or when RAM-Only Passphrase Mode is active. Never mutates `volatileSessionKey`.
+    public func readExistingKeychainRecoveryKeyIfPresent() -> String? {
         lock.lock()
         defer { lock.unlock() }
-
-        let salt = try PBKDF2KeyDerivator.randomSalt(byteCount: 32)
-        let kek = try PBKDF2KeyDerivator.deriveSymmetricKey(secret: trimmed, salt: salt, iterations: iterations)
-        let aad = Data("curio.vault.wrapped_dek.v1:\(iterations)".utf8)
-        let rawDEK = activeKey.withUnsafeBytes { Data($0) }
-        let sealed = try AES.GCM.seal(rawDEK, using: kek, authenticating: aad)
-        guard let combined = sealed.combined else {
-            throw CurioSecurityError.encryptionFailed
+        if store.hasAccount(wrappedDEKAccount) {
+            return nil
         }
+        guard store.hasAccount(recoveryKeyAccount),
+              let data = try? store.readData(account: recoveryKeyAccount),
+              let raw = String(data: data, encoding: .utf8),
+              let normalized = try? CrockfordRecoveryKey.normalizeFormattedKey(raw) else {
+            return nil
+        }
+        return normalized
+    }
 
-        let envelope = WrappedVaultKeyEnvelope(
-            iterations: iterations,
-            saltBase64: salt.base64EncodedString(),
-            combinedCiphertextBase64: combined.base64EncodedString()
-        )
-        let encoded = try JSONEncoder().encode(envelope)
-        try store.writeData(encoded, account: wrappedDEKAccount)
-        try persistVerifierLocked(for: activeKey)
-        // Purge unwrapped key from Keychain so key lives strictly in RAM while unlocked!
-        try store.deleteData(account: recoveryKeyAccount)
-        try store.deleteData(account: rawDEKAccount)
-        volatileSessionKey = activeKey
+    /// Non-mutating reader returning an already-provisioned Everyday Keychain 32-byte raw DEK (from `.curioarchive` restore),
+    /// or `nil` when unprovisioned or when RAM-Only Passphrase Mode is active. Never mutates `volatileSessionKey`.
+    public func readExistingKeychainRawDEKIfPresent() -> Data? {
+        lock.lock()
+        defer { lock.unlock() }
+        if store.hasAccount(wrappedDEKAccount) {
+            return nil
+        }
+        guard store.hasAccount(rawDEKAccount),
+              let raw = try? store.readData(account: rawDEKAccount),
+              raw.count == 32 else {
+            return nil
+        }
+        return raw
+    }
+
+    /// Non-destructively adopts a Same-Apple-ID iCloud Keychain-synced 28-character Decryption Key into local `ThisDeviceOnly` Keychain
+    /// when Everyday Keychain Mode is active and no conflicting local Vault key exists. Does NOT unlock `volatileSessionKey`.
+    public func adoptSyncedRecoveryKeyIfCompatible(_ rawRecoveryKey: String) {
+        guard let canonical = try? CrockfordRecoveryKey.normalizeFormattedKey(rawRecoveryKey),
+              let derived = try? CrockfordRecoveryKey.deriveVaultSymmetricKey(fromRecoveryKey: canonical) else {
+            return
+        }
+        lock.lock()
+        defer { lock.unlock() }
+        if store.hasAccount(wrappedDEKAccount) {
+            return
+        }
+        let candidateTag = computeVerifierTag(for: derived)
+        if let existingVerifier = try? store.readData(account: verifierAccount), !existingVerifier.isEmpty {
+            guard existingVerifier == candidateTag else { return }
+        } else if store.hasAccount(recoveryKeyAccount),
+                  let existingData = try? store.readData(account: recoveryKeyAccount),
+                  let existingStr = String(data: existingData, encoding: .utf8),
+                  let existingCanonical = try? CrockfordRecoveryKey.normalizeFormattedKey(existingStr),
+                  existingCanonical != canonical {
+            return
+        } else if store.hasAccount(rawDEKAccount),
+                  let existingRaw = try? store.readData(account: rawDEKAccount),
+                  existingRaw.count == 32,
+                  computeVerifierTag(for: SymmetricKey(data: existingRaw)) != candidateTag {
+            return
+        }
+        try? store.writeData(Data(canonical.utf8), account: recoveryKeyAccount)
+        try? store.deleteData(account: rawDEKAccount)
+        try? persistVerifierLocked(for: derived)
+    }
+
+    /// Non-destructively adopts a Same-Apple-ID iCloud Keychain-synced 32-byte raw DEK into local `ThisDeviceOnly` Keychain
+    /// when Everyday Keychain Mode is active and no conflicting local Vault key exists. Does NOT unlock `volatileSessionKey`.
+    public func adoptSyncedRawDEKIfCompatible(_ rawDEK: Data) {
+        guard rawDEK.count == 32 else { return }
+        let derived = SymmetricKey(data: rawDEK)
+        lock.lock()
+        defer { lock.unlock() }
+        if store.hasAccount(wrappedDEKAccount) || store.hasAccount(recoveryKeyAccount) {
+            return
+        }
+        let candidateTag = computeVerifierTag(for: derived)
+        if let existingVerifier = try? store.readData(account: verifierAccount), !existingVerifier.isEmpty {
+            guard existingVerifier == candidateTag else { return }
+        } else if store.hasAccount(rawDEKAccount),
+                  let existingRaw = try? store.readData(account: rawDEKAccount),
+                  existingRaw.count == 32,
+                  computeVerifierTag(for: SymmetricKey(data: existingRaw)) != candidateTag {
+            return
+        }
+        try? store.writeData(rawDEK, account: rawDEKAccount)
+        try? persistVerifierLocked(for: derived)
     }
 
     /// Restores Everyday Touch ID Keychain mode by supplying the 28-character Decryption Key.

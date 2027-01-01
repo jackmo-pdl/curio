@@ -12,6 +12,7 @@ struct BarcodePrecisionAndStandardsTests {
     private static let zxingReaderPath = "/opt/homebrew/Cellar/zxing-cpp/3.2.1/bin/ZXingReader"
 
     private func decodeWithZXingIfInstalled(pngData: Data) throws -> String? {
+        #if os(macOS)
         guard FileManager.default.isExecutableFile(atPath: Self.zxingReaderPath) else {
             return nil
         }
@@ -33,6 +34,9 @@ struct BarcodePrecisionAndStandardsTests {
             return ""
         }
         return String(data: outData, encoding: .utf8) ?? ""
+        #else
+        return nil
+        #endif
     }
 
     // MARK: - 1. DataMatrix (ECC 200) Square & Rectangular Round-Trip

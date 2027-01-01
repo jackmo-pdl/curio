@@ -92,6 +92,10 @@ struct CurioiOSAppTests {
         let binderIntent = CurioBinderWidgetConfigurationIntent(target: nil, showWebClips: true, topBarColor: .blue)
         #expect(binderIntent.showWebClips == true)
         #expect(binderIntent.topBarColor == .blue)
+
+        let rediscoverIntent = CurioSelectRediscoverWidgetIntent(collection: firstCol)
+        #expect(rediscoverIntent.collection?.id == firstCol?.id)
+        #expect(firstCol?.iconName.hasSuffix(".fill") == false)
     }
 
     @Test("iPad compact multitasking size-class transitions reconcile Pinned & Search tabs, parent deletion promotes sub-collections, and vault lock pops locked routes")
@@ -451,18 +455,15 @@ struct CurioiOSAppTests {
         store.removeActiveOnboardingSampleCollection()
         #expect(!store.collections.contains(where: { $0.id == invDemoID }))
 
-        // Verify 5-pin maximum cap and Recent Items horizontal shelf query
-        #expect(store.pinnedDocuments.count <= DocumentRecord.maxPinnedDocuments)
-        let unlockedCandidates = store.recentDocuments(limit: 10)
+        // Verify unlimited pinning (> 6 items) and Recent Items horizontal shelf query
+        let unlockedCandidates = store.recentDocuments(limit: 12)
         #expect(!unlockedCandidates.isEmpty)
-        for doc in unlockedCandidates where !doc.isFavorite && store.pinnedDocuments.count < DocumentRecord.maxPinnedDocuments {
+        for doc in unlockedCandidates where !doc.isFavorite {
             store.toggleFavorite(doc.id)
         }
-        #expect(store.pinnedDocuments.count == DocumentRecord.maxPinnedDocuments)
-        if let sixthUnpinned = store.recentDocuments(limit: 12).first(where: { !$0.isFavorite }) {
-            store.toggleFavorite(sixthUnpinned.id)
-            #expect(store.pinnedDocuments.count == DocumentRecord.maxPinnedDocuments)
-            #expect(store.documentsByID[sixthUnpinned.id]?.isFavorite == false)
+        #expect(store.pinnedDocuments.count >= min(7, unlockedCandidates.count))
+        for doc in unlockedCandidates {
+            #expect(store.documentsByID[doc.id]?.isFavorite == true)
         }
     }
 
@@ -557,6 +558,52 @@ struct CurioiOSAppTests {
         #expect(CurioBarcodeQuickScanTip.hasInteractedWithCollection)
         store.resetContextualTipsFromSettings()
         #expect(!CurioBarcodeQuickScanTip.hasInteractedWithCollection)
+
+        // 5. Distinct semantic Home & built-in container icon accents + 5-step Native TipKit Guided Tour in live UIWindow
+        let canonicalPalette = Set(CurioCollectionIcons.swatches.map { $0.hex.uppercased() })
+        let distinctAccents = [
+            CurioSemanticAccentHex.home,
+            CurioSemanticAccentHex.pinned,
+            CurioSemanticAccentHex.quickNotes,
+            CurioSemanticAccentHex.webClips,
+            CurioSemanticAccentHex.barcodeStudio,
+            CurioSemanticAccentHex.createBarcode,
+            CurioSemanticAccentHex.maps,
+            CurioSemanticAccentHex.gallery,
+            CurioSemanticAccentHex.recent,
+            CurioSemanticAccentHex.rediscover
+        ].map { $0.uppercased() }
+        #expect(Set(distinctAccents).count == distinctAccents.count)
+        for hex in distinctAccents {
+            #expect(canonicalPalette.contains(hex))
+        }
+
+        store.startInteractiveGuidedTour()
+        try await Task.sleep(for: .milliseconds(120))
+        #expect(CurioTipKitCoordinator.activeGuidedTourStep == .switchLayouts)
+        #expect(store.selectedCollectionID == guidesCol.id)
+
+        store.guidedTourTrySwitchLayout(for: guidesCol.id)
+        CurioTipKitCoordinator.advanceGuidedTour(from: .switchLayouts)
+        #expect(CurioTipKitCoordinator.activeGuidedTourStep == .checkOffAndSummary)
+
+        store.guidedTourTryCheckOffStarterItem(in: guidesCol.id)
+        #expect(CurioTipKitCoordinator.activeGuidedTourStep == .linkedNotes)
+
+        CurioTipKitCoordinator.advanceGuidedTour(from: .linkedNotes)
+        store.guidedTourOpenLinkedWelcomeNote()
+        try await Task.sleep(for: .milliseconds(120))
+        #expect(store.selectedDocumentID == CurioTutorialGuideSpec.welcomeLinkedNoteID)
+        #expect(CurioTipKitCoordinator.activeGuidedTourStep == .noteCanvas)
+
+        store.guidedTourOpenBarcodeStudio()
+        #expect(store.barcodeStudioRequest?.initialTab == .generate)
+        #expect(store.barcodeStudioRequest?.initialPayload == CurioTutorialGuideSpec.sampleQRDeepLinkPayload)
+        #expect(CurioTipKitCoordinator.activeGuidedTourStep == .barcodeStudio)
+
+        CurioTipKitCoordinator.endGuidedTour(completed: true)
+        store.barcodeStudioRequest = nil
+        #expect(!CurioTipKitCoordinator.isGuidedTourActive)
     }
 
     @MainActor
@@ -773,6 +820,8 @@ struct CurioiOSAppTests {
         store.pendingExternalRestoreData = Data([0x01, 0x02])
         store.showOfflineAutoFillConsentSheet = true
         store.showProPaywallSheet = true
+        store.showSyncHubSheet = true
+        store.showSettingsSheet = true
         store.pendingOpenChartsCollectionID = col.id
         store.pendingOpenMapCollectionID = col.id
 
@@ -788,10 +837,323 @@ struct CurioiOSAppTests {
         #expect(store.pendingExternalRestoreData == nil)
         #expect(store.showOfflineAutoFillConsentSheet == false)
         #expect(store.showProPaywallSheet == false)
+        #expect(store.showSyncHubSheet == false)
+        #expect(store.showSettingsSheet == false)
         #expect(store.pendingOpenChartsCollectionID == nil)
         #expect(store.pendingOpenMapCollectionID == nil)
 
         store.copySensitiveSecret("WIFI:T:WPA;S:CorpVault;P:top-secret-psk;;", expireAfterSeconds: 45)
         #expect(UIPasteboard.general.string == "WIFI:T:WPA;S:CorpVault;P:top-secret-psk;;")
+    }
+
+    @Test("iPadOS & iPhone widget deep links route curio://home, clear showingPadWorkspaceHome on collection/document open, and activate inline Dashboard on iPad")
+    func mobileWidgetWorkspaceHomeAndInlineDashboardRouting() throws {
+        let rootURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-ios-widget-home-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+
+        let prevExternal = CurioPrivacyPolicy.shared.allowExternalURLScheme
+        defer { CurioPrivacyPolicy.shared.allowExternalURLScheme = prevExternal }
+        CurioPrivacyPolicy.shared.allowExternalURLScheme = true
+
+        let store = try MobileWorkspaceStore(storageRootURL: rootURL, secretStore: InMemorySecretStore())
+        defer { store.coreStore.close() }
+
+        let col = try store.coreStore.createBlankCollection(name: "Studio Archive", scheduleSync: false)
+        let titleField = try #require(store.fields(for: col.id).first(where: { $0.isPrimaryTitle }))
+        let doc = try #require(
+            try store.coreStore.createDocument(
+                in: col.id,
+                initialValues: [titleField.id: .text("OP-1 Field")],
+                scheduleSync: false
+            )
+        )
+
+        let snap = store.coreStore.buildWidgetSnapshot()
+        let colSummary = try #require(snap.unlockedCollections.first(where: { $0.id == col.id }))
+        let itemPreview = try #require(colSummary.recentItems.first(where: { $0.id == doc.id }))
+
+        // iPad regular horizontal layout
+        store.updateHorizontalSizeClass(isCompact: false)
+        store.handleIncomingURL(snap.homeDeepLinkURL())
+        #expect(store.showingPadWorkspaceHome == true)
+
+        // Opening collection charts from widget clears showingPadWorkspaceHome and switches iPad to inline .dashboard
+        store.handleIncomingURL(colSummary.chartsDeepLinkURL())
+        #expect(store.showingPadWorkspaceHome == false)
+        #expect(store.selectedCollectionID == col.id)
+        #expect(store.inlineMode(for: col.id) == .dashboard)
+        #expect(store.pendingOpenChartsCollectionID == nil)
+
+        // Return to iPad Home, then open a document from widget -> clears showingPadWorkspaceHome and selects document
+        store.handleIncomingURL(snap.homeDeepLinkURL())
+        #expect(store.showingPadWorkspaceHome == true)
+        store.handleIncomingURL(itemPreview.deepLinkURL())
+        #expect(store.showingPadWorkspaceHome == false)
+        #expect(store.selectedDocumentID == doc.id)
+
+        // Compact iPhone layout -> charts=true presents charts sheet via pendingOpenChartsCollectionID
+        store.updateHorizontalSizeClass(isCompact: true)
+        store.selectedTab = 2
+        store.handleIncomingURL(snap.homeDeepLinkURL())
+        #expect(store.selectedTab == 0)
+        store.handleIncomingURL(colSummary.chartsDeepLinkURL())
+        #expect(store.pendingOpenChartsCollectionID == col.id)
+    }
+
+    @Test("Home header live Sync status pill & Settings modal actions reflect 2 sync modes across Free and Pro without eager Keychain identity creation")
+    @MainActor
+    func mobileHomeHeaderSyncStatusPillAndTwoModeParity() throws {
+        let rootA = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-ios-sync-pill-a-\(UUID().uuidString)", isDirectory: true)
+        let rootB = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-ios-sync-pill-b-\(UUID().uuidString)", isDirectory: true)
+        defer {
+            try? FileManager.default.removeItem(at: rootA)
+            try? FileManager.default.removeItem(at: rootB)
+        }
+
+        let prevLocal = CurioSyncSettings.shared.isLocalPeerSyncEnabled
+        let previCloud = CurioSyncSettings.shared.isEncryptediCloudRelayEnabled
+        defer {
+            CurioSyncSettings.shared.isLocalPeerSyncEnabled = prevLocal
+            CurioSyncSettings.shared.isEncryptediCloudRelayEnabled = previCloud
+        }
+
+        let freeSecrets = InMemorySecretStore()
+        let freeProStore = CurioProStore(
+            channel: .appStore,
+            secretStore: freeSecrets,
+            testingOverrideUnlocked: false
+        )
+        #expect(freeProStore.isProUnlocked == false)
+
+        let store = try MobileWorkspaceStore(
+            storageRootURL: rootA,
+            secretStore: freeSecrets,
+            proStore: freeProStore
+        )
+        defer { store.close() }
+
+        // 1. Fresh launch reads compactSyncStatusPillLabel without generating a Keychain device identity
+        #expect(store.syncKeyring.hasPersistedIdentityOrPeers == false)
+        #expect(store.linkedSyncPeerCount == 0)
+        #expect(store.hasLinkedSyncPeers == false)
+        #expect(store.compactSyncStatusPillLabel == "Sync")
+        #expect(store.homeSyncVisualState == .inactive)
+        #expect(store.syncKeyring.hasPersistedIdentityOrPeers == false)
+
+        // 2. Both primary sync modes (Local Wi-Fi & Encrypted iCloud Relay) toggle freely on Free Tier
+        CurioSyncSettings.shared.isLocalPeerSyncEnabled = true
+        CurioSyncSettings.shared.isEncryptediCloudRelayEnabled = false
+        #expect(store.hasEnabledSyncMode == true)
+        #expect(store.activeSyncModesSummary == "Local Wi-Fi")
+
+        CurioSyncSettings.shared.isLocalPeerSyncEnabled = false
+        CurioSyncSettings.shared.isEncryptediCloudRelayEnabled = true
+        #expect(store.hasEnabledSyncMode == true)
+        #expect(store.activeSyncModesSummary == "iCloud Relay")
+
+        CurioSyncSettings.shared.isLocalPeerSyncEnabled = true
+        CurioSyncSettings.shared.isEncryptediCloudRelayEnabled = true
+        #expect(store.activeSyncModesSummary == "Local Wi-Fi + iCloud Relay")
+
+        // 3. Pair a second device on Free Tier -> pill transitions from "Sync" to "1 Linked", and "Paused" when both modes off
+        let peerB = try CurioVaultSessionStore(storageRootURL: rootB, secretStore: InMemorySecretStore())
+        defer { peerB.close() }
+        let (desc, _) = try store.syncKeyring.createPairingSession()
+        let grant = try store.syncKeyring.approveJoinRequest(
+            try peerB.syncKeyring.buildJoinRequest(from: desc),
+            vaultKeyManager: store.vaultKeyManager
+        )
+        try peerB.syncKeyring.acceptEpochGrant(grant, from: desc, vaultKeyManager: peerB.vaultKeyManager)
+
+        #expect(store.linkedSyncPeerCount == 1)
+        #expect(store.compactSyncStatusPillLabel == "1 Linked")
+        #expect(store.homeSyncVisualState == .active)
+        #expect(store.homeSyncStatusSummaryTitle.contains("Sync Active"))
+
+        store.lastSyncErrorMessage = "Simulated mobile sync error"
+        #expect(store.homeSyncVisualState == .error)
+        #expect(store.homeSyncStatusDetailText == "Simulated mobile sync error")
+        store.lastSyncErrorMessage = nil
+
+        CurioSyncSettings.shared.isLocalPeerSyncEnabled = false
+        CurioSyncSettings.shared.isEncryptediCloudRelayEnabled = false
+        #expect(store.hasEnabledSyncMode == false)
+        #expect(store.activeSyncModesSummary == "Off")
+        #expect(store.compactSyncStatusPillLabel == "Paused")
+        #expect(store.homeSyncVisualState == .inactive)
+
+        CurioTipKitCoordinator.configureIfNeeded(resetForTesting: true)
+        #expect(CurioHomeSyncStatusTip.hasUsedSyncService == false)
+        store.setLocalPeerSyncEnabled(true)
+        #expect(CurioHomeSyncStatusTip.hasUsedSyncService == true)
+        CurioTipKitCoordinator.setHomeSyncTipSurfaceReady(true)
+        #expect(CurioHomeSyncStatusTip.isHomeReadyForSyncTip == true)
+
+        // 4. Home header modal presentation actions work cleanly when unlocked
+        store.openSyncHubModal()
+        #expect(store.showSyncHubSheet == true)
+        store.showSyncHubSheet = false
+
+        store.openSettingsModal()
+        #expect(store.showSettingsSheet == true)
+        store.showSettingsSheet = false
+    }
+
+    @Test("5-slot iPhone primary navigation: independent Home/Collections/Notes stacks, deep links, and multi-stack vault lock scrubbing")
+    func fiveSlotNavigationIndependentStacksAndVaultScrubbing() throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("curio-ios-five-slot-nav-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let store = try MobileWorkspaceStore(storageRootURL: tempRoot, secretStore: InMemorySecretStore())
+        defer { store.close() }
+        store.updateHorizontalSizeClass(isCompact: true)
+
+        let regularCol = try #require(store.rootCollections.first)
+        let vaultCol = try store.coreStore.createBlankCollection(
+            name: "Secret Research",
+            isLocked: true,
+            scheduleSync: false
+        )
+        let vaultDoc = try #require(
+            try store.coreStore.createDocument(in: vaultCol.id, scheduleSync: false)
+        )
+        let vaultNotebook = try store.coreStore.createNotebook(
+            name: "Private Journal",
+            iconName: "book.closed",
+            accentHex: "#AF52DE",
+            isLocked: true
+        )
+        let vaultNote = try store.coreStore.createNote(
+            in: vaultNotebook.id,
+            title: "Confidential Entry",
+            bodyMarkdown: "Top secret body"
+        )
+
+        // 1. Active `collectionsNavPath` proxies cleanly to each compact tab's independent stack
+        store.selectedTab = CurioMobileTab.home
+        store.collectionsNavPath = [.collection(vaultCol.id), .document(vaultDoc.id)]
+        #expect(store.homeNavPath == [.collection(vaultCol.id), .document(vaultDoc.id)])
+        #expect(store.collectionsTabNavPath.isEmpty)
+        #expect(store.notesTabNavPath.isEmpty)
+
+        store.selectedTab = CurioMobileTab.collections
+        store.collectionsNavPath = [.collection(regularCol.id), .collection(vaultCol.id)]
+        #expect(store.collectionsTabNavPath == [.collection(regularCol.id), .collection(vaultCol.id)])
+        #expect(store.homeNavPath == [.collection(vaultCol.id), .document(vaultDoc.id)])
+
+        store.selectedTab = CurioMobileTab.notes
+        store.collectionsNavPath = [.collection(vaultNotebook.id), .document(vaultNote.id)]
+        #expect(store.notesTabNavPath == [.collection(vaultNotebook.id), .document(vaultNote.id)])
+
+        // 2. SEC-02: Locking protected vaults scrubs EVERY navigation stack (`Home`, `Collections`, and `Notes`), not just the currently visible tab
+        store.selectedTab = CurioMobileTab.barcodes
+        store.lockAllProtectedCollections()
+        #expect(store.homeNavPath.isEmpty)
+        #expect(store.collectionsTabNavPath == [.collection(regularCol.id)])
+        #expect(store.notesTabNavPath.isEmpty)
+
+        // 3. Creating a quick note on iPhone routes directly into the dedicated Notes tab
+        let createdNote = try #require(store.createAndOpenNewNote(isSplitView: false, title: "Field Observation"))
+        #expect(store.selectedTab == CurioMobileTab.notes)
+        #expect(store.notesTabNavPath.last == .document(createdNote.id))
+
+        // 4. Deep links (`curio://collections`, `curio://notes`, `curio://barcodes`, `curio://sync`, `curio://settings`)
+        store.handleIncomingURL(try #require(URL(string: "curio://collections")))
+        #expect(store.selectedTab == CurioMobileTab.collections)
+        #expect(store.collectionsTabNavPath.isEmpty)
+
+        store.handleIncomingURL(try #require(URL(string: "curio://notes")))
+        #expect(store.selectedTab == CurioMobileTab.notes)
+        #expect(store.notesTabNavPath.isEmpty)
+
+        store.handleIncomingURL(try #require(URL(string: "curio://barcodes")))
+        #expect(store.selectedTab == CurioMobileTab.barcodes)
+
+        store.handleIncomingURL(try #require(URL(string: "curio://sync")))
+        #expect(store.selectedTab == CurioMobileTab.home)
+        #expect(store.showSyncHubSheet == true)
+        store.showSyncHubSheet = false
+
+        store.handleIncomingURL(try #require(URL(string: "curio://settings")))
+        #expect(store.selectedTab == CurioMobileTab.home)
+        #expect(store.showSettingsSheet == true)
+        store.showSettingsSheet = false
+
+        // 5. Multitasking transition from compact primary tab (`Notes`) to regular iPad SplitView reconciles cleanly
+        store.openNotesTabOnPhone()
+        store.updateHorizontalSizeClass(isCompact: false)
+        #expect(store.selectedTab == CurioMobileTab.home)
+        #expect(store.showingPadWorkspaceHome == false)
+        #expect(store.selectedCollectionID == store.quickNotesCollection?.id)
+    }
+
+    @Test("Batch 1 Typography Unification: CurioTypography tokens and shared DesignSystem views lay out cleanly across Dynamic Type sizes")
+    func curioTypographyTokensAndDesignSystemViewsScaleCleanly() {
+        let tokens: [Font] = [
+            CurioTypography.brandDisplay,
+            CurioTypography.sheetTitle,
+            CurioTypography.sectionTitle,
+            CurioTypography.cardTitle,
+            CurioTypography.sectionHeader,
+            CurioTypography.rowTitle,
+            CurioTypography.rowTitleSelected,
+            CurioTypography.rowTitleSemibold,
+            CurioTypography.toolbarIcon,
+            CurioTypography.fieldValue,
+            CurioTypography.fieldValueMedium,
+            CurioTypography.secondaryMeta,
+            CurioTypography.secondaryMetaMedium,
+            CurioTypography.captionMeta,
+            CurioTypography.captionMetaMedium,
+            CurioTypography.badge,
+            CurioTypography.badgeRounded,
+            CurioTypography.codeValue,
+            CurioTypography.codeSecondary,
+            CurioTypography.codeCaption,
+            CurioTypography.inlineActionIcon,
+            CurioTypography.featureIcon,
+            CurioTypography.heroIcon,
+            CurioTypography.focusedMapPinIcon,
+            CurioTypography.spotlightHeroIcon,
+            CurioTypography.sectionTitleRounded,
+            CurioTypography.titleHeading,
+            CurioTypography.codeFieldValue,
+            CurioTypography.emptyStateIcon,
+            CurioTypography.icon(size: 9.5, weight: .semibold),
+            CurioTypography.icon(size: 14, weight: .medium),
+            CurioTypography.icon(size: 24, weight: .bold),
+            CurioTypography.text(size: 12.5, weight: .semibold)
+        ]
+        #expect(tokens.count == 33)
+
+        let probeView = VStack(spacing: 8) {
+            ForEach(Array(tokens.enumerated()), id: \.offset) { idx, font in
+                Text("Token \(idx)")
+                    .font(font)
+            }
+            CurioDonutCenterAnnotationView(
+                plotRect: CGRect(x: 0, y: 0, width: 140, height: 140),
+                caption: "Total Items",
+                valueText: "1,248",
+                valueColor: .primary
+            )
+            .frame(width: 96, height: 96)
+
+            CurioTableBarcodeCellBadgeView(payload: "9780131103627", symbology: .ean13)
+        }
+        .frame(width: 320)
+
+        for dynamicSize in [DynamicTypeSize.medium, DynamicTypeSize.xxxLarge, DynamicTypeSize.accessibility3] {
+            let host = UIHostingController(rootView: probeView.dynamicTypeSize(dynamicSize))
+            host.view.frame = CGRect(x: 0, y: 0, width: 320, height: 900)
+            host.view.setNeedsLayout()
+            host.view.layoutIfNeeded()
+            let fitting = host.sizeThatFits(in: CGSize(width: 320, height: 4000))
+            #expect(fitting.width > 0 && fitting.height > 0)
+        }
     }
 }

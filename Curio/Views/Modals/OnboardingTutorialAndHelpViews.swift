@@ -69,19 +69,6 @@ extension WorkspaceStore {
         isOnboardingTutorialActive && !isAppLocked && tourCoordinator.activeStep == step
     }
 
-    public var activeTutorialDestination: CurioTutorialDestination? {
-        guard isOnboardingTutorialActive, !isAppLocked else { return nil }
-        return tourCoordinator.activeStep?.destination
-    }
-
-    public var hasActiveTutorialGuidedModalSheet: Bool {
-        false
-    }
-
-    public var tutorialStep2ChecklistPills: [CurioTutorialChecklistPillItem] {
-        []
-    }
-
     public func ensurePreSavedTutorialGuidesInstalledIfNeeded(
         defaults: UserDefaults = .standard,
         forcePinReset: Bool = false
@@ -159,6 +146,32 @@ extension WorkspaceStore {
         syncTipKitEligibilityState()
     }
 
+    /// Applies the user's explicit first-launch connectivity selection from `CurioWelcomeOnboardingView`.
+    public func applyWelcomeConnectivityChoice(
+        _ mode: CurioWelcomeConnectivityMode,
+        defaults: UserDefaults = .standard
+    ) {
+        CurioOnboardingState.markConnectivityModeSelected(defaults: defaults)
+        let targetOffline = mode.setsOfflineModeEnabled
+        if CurioPrivacyPolicy.shared.isOfflineModeEnabled != targetOffline {
+            CurioPrivacyPolicy.shared.isOfflineModeEnabled = targetOffline
+        } else {
+            handleOfflineModeDidChange()
+        }
+        if !targetOffline {
+            scheduleAutomaticSyncIfEnabled()
+        }
+    }
+
+    public func currentWelcomeInitialConnectivityMode(
+        defaults: UserDefaults = .standard
+    ) -> CurioWelcomeConnectivityMode {
+        CurioWelcomeConnectivityMode.defaultSelection(
+            isCurrentlyOffline: CurioPrivacyPolicy.shared.isOfflineModeEnabled,
+            hasExplicitlySelectedBefore: CurioOnboardingState.hasSelectedConnectivityMode(defaults: defaults)
+        )
+    }
+
     /// Primary CTA from `CurioWelcomeOnboardingView` ("Open Getting Started"):
     /// marks onboarding complete and opens the pre-loaded progressive "Getting Started" collection.
     public func completeWelcomeAndOpenGettingStarted() {
@@ -167,6 +180,62 @@ extension WorkspaceStore {
         UserDefaults.standard.set(false, forKey: CurioOnboardingState.didSkipWalkthroughDefaultsKey)
         tourCoordinator.finishAndPersistCompletion(presentHandoff: false)
         openGettingStartedGuide()
+    }
+
+    /// Launches the 5-step interactive Guided Tour powered strictly by native Apple `TipKit` `TipView` cards.
+    public func startInteractiveGuidedTour() {
+        prepareWorkspaceForTourSession()
+        ensurePreSavedTutorialGuidesInstalledIfNeeded()
+        UserDefaults.standard.set(false, forKey: CurioOnboardingState.didSkipWalkthroughDefaultsKey)
+        tourCoordinator.finishAndPersistCompletion(presentHandoff: false)
+        openGettingStartedGuide()
+        CurioTipKitCoordinator.startGuidedTour()
+    }
+
+    /// Step 1 Guided Tour helper: flips between Gallery and List layout on `collectionID` live.
+    public func guidedTourTrySwitchLayout(for collectionID: UUID) {
+        let current = inlineModeByCollectionID[collectionID] ?? .list
+        let target: WorkspaceInlineMode = (current == .gallery) ? .list : .gallery
+        setInlineWorkspaceMode(target, for: collectionID)
+    }
+
+    /// Step 2 Guided Tour helper: checks off the starter item's `Tried It` boolean field (or first boolean field) live.
+    public func guidedTourTryCheckOffStarterItem(in collectionID: UUID) {
+        let docs = documents(in: collectionID)
+        let targetDoc = docs.first(where: { $0.id == CurioTutorialGuideSpec.startHereDocID }) ?? docs.first
+        guard let doc = targetDoc else { return }
+        let colFields = fieldsByCollection[collectionID] ?? []
+        let boolField = colFields.first(where: { $0.id == CurioTutorialGuideSpec.completedFieldID })
+            ?? colFields.first(where: { $0.kind == .checkbox })
+        if let field = boolField {
+            let currentlyChecked = (doc.values[field.id] == .boolean(true))
+            updateDocumentValue(docID: doc.id, fieldID: field.id, value: .boolean(!currentlyChecked))
+        }
+        isSummaryCollapsed = false
+    }
+
+    /// Step 3 Guided Tour helper: opens the linked Welcome Quick Note in the Markdown Note Canvas.
+    public func guidedTourOpenLinkedWelcomeNote() {
+        ensurePreSavedTutorialGuidesInstalledIfNeeded()
+        if let note = documentsByID[CurioTutorialGuideSpec.welcomeLinkedNoteID] {
+            selectCollection(note.collectionID, selectingDocumentID: note.id, recordHistory: true)
+            return
+        }
+        if let qnCol = collections.first(where: { $0.containerKind == .quickNotesInbox }),
+           let firstNote = documents(in: qnCol.id).first {
+            selectCollection(qnCol.id, selectingDocumentID: firstNote.id, recordHistory: true)
+        }
+    }
+
+    /// Step 4 Guided Tour helper: opens Barcode Studio on Create pre-filled with a live `curio://` QR deep link.
+    public func guidedTourOpenBarcodeStudio() {
+        coreStore.ensureTutorialStandaloneSavedBarcodesIfNeeded()
+        openBarcodeStudio(
+            tab: .generate,
+            title: "Welcome Note Deep Link",
+            payload: CurioTutorialGuideSpec.sampleQRDeepLinkPayload,
+            symbology: .qr
+        )
     }
 
     /// Secondary "Skip" action from `CurioWelcomeOnboardingView`:
@@ -321,6 +390,7 @@ extension WorkspaceStore {
             documentEditorSession = nil
             showCommandPaletteSheet = false
             showAppSettingsSheet = false
+            showLinkedDevicesSheet = false
             showProPaywallSheet = false
             showOfflineAutoFillConsentSheet = false
             showVaultPassphraseUnlockSheet = false
@@ -738,24 +808,6 @@ extension WorkspaceStore {
     }
 }
 
-// MARK: - Modal Sheet Modifier (No Custom Banners Inside Sheets — Pure Apple HIG)
-
-public extension View {
-    func curioMacTutorialModalGuide(
-        store: WorkspaceStore,
-        step: OnboardingTourCoordinator.Step,
-        title: String,
-        instruction: String,
-        checklistItems: [CurioTutorialChecklistPillItem] = [],
-        topBarClearance: CGFloat = 60,
-        bottomClearance: CGFloat = 14,
-        primaryActionTitle: String? = nil,
-        onPrimaryAction: (() -> Void)? = nil
-    ) -> some View {
-        self
-    }
-}
-
 // MARK: - Native Inline `TipView` Banner Inside the Active Collection (macOS)
 
 public struct MacSampleReadyInlineTipBanner: View {
@@ -782,9 +834,24 @@ public struct MacSampleReadyInlineTipBanner: View {
 
     public var body: some View {
         if !store.isOnboardingTutorialActive && isStandardCollection {
-            CurioNativeCollectionTipGroupView(insets: insets) {
-                store.openBarcodeStudio(tab: .scan, title: "", payload: "", symbology: .auto)
-            }
+            CurioNativeCollectionTipGroupView(
+                insets: insets,
+                onOpenBarcodeStudio: {
+                    store.openBarcodeStudio(tab: .scan, title: "", payload: "", symbology: .auto)
+                },
+                onTrySwitchLayout: {
+                    store.guidedTourTrySwitchLayout(for: collectionID)
+                },
+                onTryCheckOffStarterItem: {
+                    store.guidedTourTryCheckOffStarterItem(in: collectionID)
+                },
+                onOpenLinkedWelcomeNote: {
+                    store.guidedTourOpenLinkedWelcomeNote()
+                },
+                onOpenBarcodeStudioForTour: {
+                    store.guidedTourOpenBarcodeStudio()
+                }
+            )
         }
     }
 }
@@ -798,9 +865,14 @@ public struct MacPinnedHomeGettingStartedTipBanner: View {
 
     public var body: some View {
         if !store.isOnboardingTutorialActive {
-            CurioNativeHomeGettingStartedTipView {
-                store.openGettingStartedGuide()
-            }
+            CurioNativeHomeGettingStartedTipView(
+                onOpenGettingStarted: {
+                    store.openGettingStartedGuide()
+                },
+                onStartGuidedTour: {
+                    store.startInteractiveGuidedTour()
+                }
+            )
         }
     }
 }
@@ -809,17 +881,9 @@ public struct MacPinnedHomeGettingStartedTipBanner: View {
 
 public struct MacOnboardingTutorialCalloutOverlay: View {
     @Bindable var store: WorkspaceStore
-    public let sidebarWidth: CGFloat
-    public let anchors: [CurioOnboardingSpotlightAnchor]
 
-    public init(
-        store: WorkspaceStore,
-        sidebarWidth: CGFloat = 256,
-        anchors: [CurioOnboardingSpotlightAnchor] = []
-    ) {
+    public init(store: WorkspaceStore) {
         self.store = store
-        self.sidebarWidth = sidebarWidth
-        self.anchors = anchors
     }
 
     public var body: some View {
@@ -836,8 +900,15 @@ public struct MacOnboardingTutorialCalloutOverlay: View {
                 )
             ) {
                 CurioWelcomeOnboardingView(
+                    initialConnectivityMode: store.currentWelcomeInitialConnectivityMode(),
+                    onApplyConnectivityMode: { mode in
+                        store.applyWelcomeConnectivityChoice(mode)
+                    },
                     onGetStarted: {
                         store.completeWelcomeAndOpenGettingStarted()
+                    },
+                    onStartGuidedTour: {
+                        store.startInteractiveGuidedTour()
                     },
                     onSkip: {
                         store.skipWelcomeOnboarding()
@@ -855,6 +926,10 @@ extension CurioSettingsContent {
         ScrollView {
             VStack(alignment: .leading, spacing: CurioFormMetrics.cardSpacing) {
                 CurioFormCard {
+                    plainHelpRow(title: "Start Interactive Guided Tour", trailingSymbol: "chevron.forward") {
+                        launchGuidedTourFromSettings()
+                    }
+                    CurioFormDivider()
                     plainHelpRow(title: "Open Getting Started Guide", trailingSymbol: "chevron.forward") {
                         launchGettingStartedFromSettings()
                     }
@@ -897,10 +972,10 @@ extension CurioSettingsContent {
                     HStack(spacing: 10) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Contact")
-                                .font(.system(size: 13.5))
+                                .font(CurioTypography.rowTitle)
                                 .foregroundStyle(.primary)
                             Text(CurioHelpResources.supportEmail)
-                                .font(.system(size: 12))
+                                .font(CurioTypography.secondaryMeta)
                                 .foregroundStyle(.secondary)
                                 .textSelection(.enabled)
                         }
@@ -938,11 +1013,11 @@ extension CurioSettingsContent {
         Button(action: action) {
             HStack {
                 Text(title)
-                    .font(.system(size: 13.5))
+                    .font(CurioTypography.rowTitle)
                     .foregroundStyle(.primary)
                 Spacer()
                 Image(systemName: trailingSymbol)
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .font(CurioTypography.badge)
                     .foregroundStyle(.tertiary)
             }
             .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)
@@ -950,6 +1025,19 @@ extension CurioSettingsContent {
             .contentShape(Rectangle())
         }
         .curioInteractiveRowStyle()
+    }
+
+    func launchGuidedTourFromSettings() {
+        if let onClose {
+            onClose()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
+                store.startInteractiveGuidedTour()
+            }
+        } else {
+            DispatchQueue.main.async {
+                store.startInteractiveGuidedTour()
+            }
+        }
     }
 
     func launchGettingStartedFromSettings() {
@@ -999,12 +1087,12 @@ private struct MacHelpFAQListCard: View {
                     } label: {
                         HStack(spacing: 10) {
                             Text(item.question)
-                                .font(.system(size: 13.5))
+                                .font(CurioTypography.rowTitle)
                                 .foregroundStyle(.primary)
                                 .multilineTextAlignment(.leading)
                             Spacer(minLength: 8)
                             Image(systemName: "chevron.forward")
-                                .font(.system(size: 11.5, weight: .semibold))
+                                .font(CurioTypography.badge)
                                 .foregroundStyle(.tertiary)
                                 .rotationEffect(.degrees(isExpanded ? 90 : 0))
                         }
@@ -1016,7 +1104,7 @@ private struct MacHelpFAQListCard: View {
 
                     if isExpanded {
                         Text(item.answer)
-                            .font(.system(size: 12.5))
+                            .font(CurioTypography.secondaryMeta)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.horizontal, CurioFormMetrics.rowLeadingPadding)

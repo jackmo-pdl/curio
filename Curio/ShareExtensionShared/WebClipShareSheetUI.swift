@@ -1443,7 +1443,6 @@ struct WebClipShareSheetView: View {
     #if canImport(AppKit)
     private static let macHeaderHeight: CGFloat = 52
     private static let macControlDiameter: CGFloat = 36
-    private static let macIconFontSize: CGFloat = 15
 
     private var macShareSheetBody: some View {
         VStack(spacing: 0) {
@@ -1478,7 +1477,7 @@ struct WebClipShareSheetView: View {
                             macGroupedCard {
                                 TextField("Write a note…", text: $model.noteBodyText, axis: .vertical)
                                     .textFieldStyle(.plain)
-                                    .font(.system(size: 13.5))
+                                    .font(CurioTypography.fieldValue)
                                     .lineLimit(6...13)
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 10)
@@ -1489,7 +1488,7 @@ struct WebClipShareSheetView: View {
                                 VStack(alignment: .leading, spacing: 0) {
                                     TextField("Page title", text: $model.title, axis: .vertical)
                                         .textFieldStyle(.plain)
-                                        .font(.system(size: 13.5, weight: .medium))
+                                        .font(CurioTypography.fieldValueMedium)
                                         .lineLimit(1...3)
                                         .padding(.horizontal, 12)
                                         .padding(.vertical, 10)
@@ -1505,7 +1504,7 @@ struct WebClipShareSheetView: View {
 
                                             TextField("Excerpt", text: $model.excerpt, axis: .vertical)
                                                 .textFieldStyle(.plain)
-                                                .font(.system(size: 12.5))
+                                                .font(CurioTypography.secondaryMeta)
                                                 .foregroundStyle(.secondary)
                                                 .lineLimit(2...4)
                                         }
@@ -1517,7 +1516,7 @@ struct WebClipShareSheetView: View {
 
                                     TextField("Add a note…", text: $model.note, axis: .vertical)
                                         .textFieldStyle(.plain)
-                                        .font(.system(size: 13))
+                                        .font(CurioTypography.rowTitle)
                                         .lineLimit(3...6)
                                         .padding(.horizontal, 12)
                                         .padding(.vertical, 10)
@@ -1531,7 +1530,7 @@ struct WebClipShareSheetView: View {
                                 macGroupedCard {
                                     TextField("Collection name", text: $model.spreadsheetCollectionName)
                                         .textFieldStyle(.plain)
-                                        .font(.system(size: 13.5, weight: .medium))
+                                        .font(CurioTypography.fieldValueMedium)
                                         .padding(.horizontal, 12)
                                         .padding(.vertical, 10)
                                 }
@@ -1566,7 +1565,7 @@ struct WebClipShareSheetView: View {
                 if !model.existingNotes.isEmpty {
                     HStack {
                         Text("Save To")
-                            .font(.system(size: 13))
+                            .font(CurioTypography.rowTitle)
                             .foregroundStyle(.secondary)
                         Spacer()
                         Picker("Save To", selection: $model.noteSaveAction) {
@@ -1589,11 +1588,11 @@ struct WebClipShareSheetView: View {
                     if model.existingNotes.count > 6 {
                         HStack(spacing: 6) {
                             Image(systemName: "magnifyingglass")
-                                .font(.system(size: 11.5, weight: .medium))
+                                .font(CurioTypography.captionMetaMedium)
                                 .foregroundStyle(.secondary)
                             TextField("Filter notes…", text: $model.existingNoteSearchQuery)
                                 .textFieldStyle(.plain)
-                                .font(.system(size: 12.5))
+                                .font(CurioTypography.secondaryMeta)
                         }
                         .padding(.horizontal, 12)
                         .padding(.vertical, 7)
@@ -1604,7 +1603,7 @@ struct WebClipShareSheetView: View {
                     let notes = model.filteredExistingNotes
                     if notes.isEmpty {
                         Text("No matching notes")
-                            .font(.system(size: 12.5))
+                            .font(CurioTypography.secondaryMeta)
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 10)
@@ -1618,16 +1617,16 @@ struct WebClipShareSheetView: View {
                                     } label: {
                                         HStack(spacing: 8) {
                                             Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                                                .font(.system(size: 13, weight: .medium))
+                                                .font(CurioTypography.rowTitleSelected)
                                                 .foregroundStyle(isSelected ? Color.accentColor : Color.secondary.opacity(0.45))
                                                 .accessibilityHidden(true)
                                             VStack(alignment: .leading, spacing: 1) {
                                                 Text(item.title)
-                                                    .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
+                                                    .font(isSelected ? CurioTypography.rowTitleSemibold : CurioTypography.rowTitle)
                                                     .foregroundStyle(.primary)
                                                     .lineLimit(1)
                                                 Text(item.previewSnippet.isEmpty ? item.containerName : "\(item.containerName) — \(item.previewSnippet)")
-                                                    .font(.system(size: 11.5))
+                                                    .font(CurioTypography.captionMeta)
                                                     .foregroundStyle(.secondary)
                                                     .lineLimit(1)
                                             }
@@ -1647,7 +1646,7 @@ struct WebClipShareSheetView: View {
                 } else {
                     HStack {
                         Text("Notebook")
-                            .font(.system(size: 13))
+                            .font(CurioTypography.rowTitle)
                             .foregroundStyle(.secondary)
                         Spacer()
                         if model.noteContainers.count > 1 {
@@ -1670,7 +1669,7 @@ struct WebClipShareSheetView: View {
                                     ? "\(model.selectedNoteContainer.name) (100/100)"
                                     : model.selectedNoteContainer.name
                             )
-                            .font(.system(size: 13, weight: .medium))
+                            .font(CurioTypography.rowTitleSelected)
                             .foregroundStyle(model.selectedNoteContainer.isAtFreeTierCap ? .orange : .primary)
                         }
                     }
@@ -1709,7 +1708,7 @@ struct WebClipShareSheetView: View {
 
             HStack(spacing: 6) {
                 Text(model.navigationHeaderTitle)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(CurioTypography.cardTitle)
                 if model.isLoadingMetadata {
                     ProgressView()
                         .controlSize(.small)
@@ -1747,7 +1746,7 @@ struct WebClipShareSheetView: View {
                         .tint(prominent ? .white : .primary)
                 } else {
                     Image(systemName: systemImage)
-                        .font(.system(size: Self.macIconFontSize, weight: .semibold))
+                        .font(CurioTypography.sheetTitle)
                         .imageScale(.medium)
                         .foregroundStyle(
                             prominent
@@ -1922,7 +1921,7 @@ struct WebClipShareSheetView: View {
                 thumbShape
                     .fill(Color.accentColor.opacity(colorScheme == .dark ? 0.18 : 0.11))
                 Image(systemName: model.captureMode == .webClip ? "safari" : headerBadgeSymbol)
-                    .font(.system(size: 20, weight: .medium))
+                    .font(CurioTypography.featureIcon)
                     .foregroundStyle(Color.accentColor)
             }
             .frame(width: 48, height: 48)
@@ -2061,3 +2060,38 @@ private struct MacShareCircleSurfaceModifier: ViewModifier {
     }
 }
 #endif
+// MARK: - Share Extension Semantic Typography Mirror
+
+private enum CurioTypography {
+    static var sheetTitle: Font { .title3.weight(.semibold) }
+    static var cardTitle: Font { .headline }
+    static var fieldValue: Font { .body }
+    static var fieldValueMedium: Font { .body.weight(.medium) }
+    static var rowTitle: Font { .body }
+    static var rowTitleSelected: Font { .body.weight(.medium) }
+    static var rowTitleSemibold: Font { .body.weight(.semibold) }
+    static var secondaryMeta: Font { .callout }
+    static var captionMeta: Font {
+        #if canImport(AppKit)
+        .subheadline
+        #else
+        .caption
+        #endif
+    }
+    static var captionMetaMedium: Font {
+        #if canImport(AppKit)
+        .subheadline.weight(.medium)
+        #else
+        .caption.weight(.medium)
+        #endif
+    }
+    static var featureIcon: Font {
+        #if canImport(AppKit)
+        .title2.weight(.medium)
+        #else
+        .title3.weight(.medium)
+        #endif
+    }
+}
+
+

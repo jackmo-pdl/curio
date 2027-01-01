@@ -1383,7 +1383,7 @@
     <li><b>2D Matrix &amp; Stacked:</b> <i>QR Code</i>, <i>DataMatrix (ECC 200)</i>, <i>PDF417</i>, and <i>Aztec</i></li>
     <li><b>Retail &amp; Books:</b> <i>EAN-13 / ISBN</i> (with optional 2- or 5-digit add-ons), <i>EAN-8</i>, <i>UPC-A</i>, and <i>UPC-E</i></li>
     <li><b>Inventory &amp; Industrial:</b> <i>Code 128</i>, <i>GS1-128</i>, <i>ITF-14</i>, <i>Code 39</i>, <i>Code 93</i>, and <i>Codabar</i></li>
-    <li><b>Fine-grained controls &amp; builders:</b> Customize error correction, PDF417 rows/columns, check digits, or fill guided structured builders (such as Wi-Fi, GS1, or AAMVA IDs).</li>
+    <li><b>Fine-grained controls &amp; builders:</b> Customize error correction, PDF417 rows/columns, check digits, or fill guided structured builders (such as Wi-Fi, vCard contacts, GS1, or <code>curio://</code> links).</li>
   </ul>
 </section>
 <section class="cd-block">
@@ -1399,7 +1399,7 @@
   </div>
 </article>
 
-<article id="barcode-decoding" class="cd-topic" data-aliases="barcode-parser,aamva">
+<article id="barcode-decoding" class="cd-topic" data-aliases="barcode-parser">
   <h2 class="cd-page-title">Structured barcode decoding</h2>
   <div class="cd-body">
 
@@ -1422,9 +1422,9 @@
   </ul>
 </section>
 <section class="cd-block">
-  <h3>Driver’s Licenses, Travel &amp; Payments</h3>
+  <h3>Transport, Travel &amp; Payments</h3>
   <ul>
-    <li><b>AAMVA Driver’s Licenses &amp; IDs:</b> Decodes North American PDF417 barcodes into clean plain-text lines in the exact order encoded on the card (plus an interactive AAMVA builder in Create mode).</li>
+    <li><b>Structured PDF417 Records:</b> Decodes multi-field PDF417 transport and ID labels into clean plain-text lines in the exact order encoded on the barcode.</li>
     <li><b>IATA Boarding Passes:</b> Parses passenger, flight, route, seat, and date fields from airline boarding passes.</li>
     <li><b>Payment QR Codes:</b> Decodes <i>EMVCo</i> merchant QR payloads and European <i>SEPA EPC</i> payment codes.</li>
   </ul>

@@ -347,43 +347,23 @@ private enum CurioAddressTypography {
     }
 
     static var primaryTitle: Font {
-        #if os(macOS)
-        .system(size: 14.5, weight: .semibold)
-        #else
-        .body.weight(.semibold)
-        #endif
+        CurioTypography.cardTitle
     }
 
     static func body(emphasized: Bool = false) -> Font {
-        #if os(macOS)
-        .system(size: 13.5, weight: emphasized ? .medium : .regular)
-        #else
-        emphasized ? .body.weight(.medium) : .body
-        #endif
+        emphasized ? CurioTypography.fieldValueMedium : CurioTypography.fieldValue
     }
 
     static var editorInput: Font {
-        #if os(macOS)
-        .system(size: 13.5)
-        #else
-        .body
-        #endif
+        CurioTypography.fieldValue
     }
 
     static var caption: Font {
-        #if os(macOS)
-        .system(size: 13)
-        #else
-        .subheadline
-        #endif
+        CurioTypography.rowTitle
     }
 
     static var captionSemibold: Font {
-        #if os(macOS)
-        .system(size: 13, weight: .medium)
-        #else
-        .subheadline.weight(.medium)
-        #endif
+        CurioTypography.rowTitleSelected
     }
 }
 
@@ -596,12 +576,8 @@ public struct CurioDocumentAddressMapCardView: View {
         #endif
     }
 
-    private var actionIconFontSize: CGFloat {
-        #if os(macOS)
-        14.5
-        #else
-        16.5
-        #endif
+    private var actionIconFont: Font {
+        CurioTypography.fieldValueMedium
     }
 
     public var body: some View {
@@ -633,7 +609,7 @@ public struct CurioDocumentAddressMapCardView: View {
                             CurioAddressPlatformBridge.openExternalURL(dirURL)
                         } label: {
                             Image(systemName: "arrow.triangle.turn.up.right.diamond.fill")
-                                .font(.system(size: actionIconFontSize, weight: .medium))
+                                .font(actionIconFont)
                                 .foregroundStyle(CurioAddressTypography.linkBlue)
                                 .frame(width: actionButtonDiameter, height: actionButtonDiameter)
                                 .background(
@@ -650,7 +626,7 @@ public struct CurioDocumentAddressMapCardView: View {
                         copyAddressSummary()
                     } label: {
                         Image(systemName: didCopy ? "checkmark" : "doc.on.doc")
-                            .font(.system(size: actionIconFontSize - 0.5, weight: .medium))
+                            .font(actionIconFont)
                             .foregroundStyle(didCopy ? CurioSymbolMicroMotion.confirmGreen : Color.secondary)
                             .frame(width: actionButtonDiameter, height: actionButtonDiameter)
                             .background(
@@ -665,7 +641,7 @@ public struct CurioDocumentAddressMapCardView: View {
                     #if os(macOS)
                     CurioCardEllipsisMenu(
                         size: actionButtonDiameter,
-                        iconSize: actionIconFontSize - 0.5,
+                        iconSize: 14,
                         showsRestingBackground: true,
                         accessibilityTitle: "Address and map options",
                         helpText: "Address & Map Options"
@@ -677,7 +653,7 @@ public struct CurioDocumentAddressMapCardView: View {
                         addressMenuContent
                     } label: {
                         Image(systemName: "ellipsis")
-                            .font(.system(size: actionIconFontSize, weight: .medium))
+                            .font(actionIconFont)
                             .foregroundStyle(.secondary)
                             .frame(width: actionButtonDiameter, height: actionButtonDiameter)
                             .background(
@@ -820,7 +796,7 @@ public struct CurioDocumentAddressMapCardView: View {
                             }
                         } label: {
                             Image(systemName: "mappin.circle.fill")
-                                .font(.system(size: 24, weight: .bold))
+                                .font(CurioTypography.heroIcon.weight(.bold))
                                 .foregroundStyle(CurioAddressTypography.linkBlue, Color.white)
                                 .shadow(color: .black.opacity(0.24), radius: 3, y: 1.5)
                         }
@@ -1559,7 +1535,7 @@ public struct CurioCollectionMultiPinMapCardView: View {
                         let isSelected = (pair.entry.documentID == selectedDocumentID) || (mapSelectedEntryID == pair.entry.id)
                         Annotation(pair.entry.documentTitle, coordinate: pair.coordinate) {
                             Image(systemName: "mappin.circle.fill")
-                                .font(.system(size: isSelected ? 25 : 21, weight: .bold))
+                                .font(isSelected ? CurioTypography.heroIcon.weight(.bold) : CurioTypography.featureIcon.weight(.bold))
                                 .foregroundStyle(
                                     CurioAddressTypography.linkBlue,
                                     Color.white
@@ -1700,21 +1676,20 @@ public struct CurioCollectionFullMapSheet: View {
                     .navigationTitle("\(collectionName) Map")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button {
+                                dismiss()
+                            } label: {
+                                CurioAppleToolbarIcon("xmark")
+                            }
+                            .accessibilityLabel("Done")
+                        }
                         if !plottedEntries.isEmpty && !isOfflineMode {
-                            ToolbarItem(placement: .topBarLeading) {
+                            ToolbarItem(placement: .topBarTrailing) {
                                 Button("Fit All") {
                                     fitAllPins()
                                 }
                             }
-                        }
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button {
-                                dismiss()
-                            } label: {
-                                Image(systemName: "xmark")
-                                    .fontWeight(.semibold)
-                            }
-                            .accessibilityLabel("Done")
                         }
                     }
             }
@@ -1753,7 +1728,7 @@ public struct CurioCollectionFullMapSheet: View {
                 dismiss()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(CurioTypography.sectionHeader)
                     .frame(width: 22, height: 22)
             }
             .buttonStyle(.bordered)
@@ -1763,13 +1738,13 @@ public struct CurioCollectionFullMapSheet: View {
             .keyboardShortcut(.cancelAction)
 
             Image(systemName: "map.fill")
-                .font(.system(size: 16, weight: .semibold))
+                .font(CurioTypography.sectionTitle)
                 .foregroundStyle(CurioAddressTypography.linkBlue)
             VStack(alignment: .leading, spacing: 1) {
                 Text("\(collectionName) Map")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(CurioTypography.sheetTitle)
                 Text("\(entries.count) \(entries.count == 1 ? "location" : "locations")")
-                    .font(.system(size: 12))
+                    .font(CurioTypography.secondaryMeta)
                     .foregroundStyle(.secondary)
                     .contentTransition(.numericText())
             }
@@ -1815,7 +1790,7 @@ public struct CurioCollectionFullMapSheet: View {
                         let isFocused = (focusedEntryID == pair.entry.id)
                         Annotation(pair.entry.documentTitle, coordinate: pair.coordinate) {
                             Image(systemName: "mappin.circle.fill")
-                                .font(.system(size: isFocused ? 28 : 22, weight: .bold))
+                                .font(isFocused ? CurioTypography.focusedMapPinIcon : CurioTypography.brandDisplay)
                                 .foregroundStyle(
                                     CurioAddressTypography.linkBlue,
                                     Color.white
@@ -1994,7 +1969,7 @@ public struct CurioCardMapPreviewStage: View {
                 Map(position: .constant(.region(region)), interactionModes: []) {
                     Annotation("", coordinate: coord) {
                         Image(systemName: "mappin.circle.fill")
-                            .font(.system(size: 20, weight: .bold))
+                            .font(CurioTypography.featureIcon.weight(.bold))
                             .foregroundStyle(accent, Color.white)
                             .shadow(color: .black.opacity(0.24), radius: 2.5, y: 1)
                     }
@@ -2013,13 +1988,13 @@ public struct CurioCardMapPreviewStage: View {
 
                 VStack(spacing: 5) {
                     Image(systemName: "mappin.and.ellipse")
-                        .font(.system(size: 22, weight: .semibold))
+                        .font(CurioTypography.brandDisplay.weight(.semibold))
                         .foregroundStyle(accent)
 
                     let summary = addressValue.label ?? addressValue.singleLineSummary
                     if !summary.isEmpty {
                         Text(summary)
-                            .font(.system(size: 10.5, weight: .medium))
+                            .font(CurioTypography.captionMetaMedium)
                             .foregroundStyle(.secondary)
                             .lineLimit(2)
                             .multilineTextAlignment(.center)

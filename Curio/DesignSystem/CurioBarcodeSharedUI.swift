@@ -54,7 +54,7 @@ public enum CurioBarcodeFriendlyCopy {
         case .auto: return "Automatically picks QR Code, EAN-13/ISBN, UPC, GS1-128, PDF417, or Code 128 from what you enter."
         case .qr: return "Typical use: Website links, Wi-Fi networks, payment QRs, smart-home setup, and multi-line text."
         case .dataMatrix: return "Typical use: Medical device UDI labels, electronics components, lab vials, and surgical instruments."
-        case .pdf417: return "Typical use: AAMVA driver's licenses and state IDs, shipping manifests, and airline boarding passes."
+        case .pdf417: return "Typical use: Shipping manifests, airline boarding passes, and high-density structured transport labels."
         case .aztec: return "Typical use: Transit passes, rail and airline boarding passes, and event tickets."
         case .code128: return "Typical use: Equipment tags, SKUs, serial numbers, and inventory labels (auto A/B/C compression)."
         case .gs1_128: return "Typical use: Supply-chain & healthcare labels encoding GS1 Application Identifiers like (01) GTIN, (17) Expiry, and (10) Lot."
@@ -269,7 +269,7 @@ public struct CurioBarcodePreviewCard: View {
             } else if trimmed.isEmpty {
                 VStack(spacing: 6) {
                     Image(systemName: symbology.isTwoDimensional ? "qrcode" : "barcode")
-                        .font(.system(size: 24, weight: .regular))
+                        .font(CurioTypography.heroIcon.weight(.regular))
                         .foregroundStyle(.tertiary)
                     Text("Enter content below to preview")
                         .font(.subheadline)
@@ -280,7 +280,7 @@ public struct CurioBarcodePreviewCard: View {
             } else {
                 VStack(spacing: 6) {
                     Image(systemName: "info.circle")
-                        .font(.system(size: 20, weight: .regular))
+                        .font(CurioTypography.featureIcon.weight(.regular))
                         .foregroundStyle(.secondary)
                     Text(CurioBarcodeFriendlyCopy.friendlyErrorMessage(for: diag))
                         .font(.subheadline)
@@ -459,19 +459,11 @@ public struct CurioNoteEmbeddedBarcodeCard: View {
             if displayMode != .imageOnly {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(CurioBarcodeFriendlyCopy.friendlyTitle(for: diag.resolvedSymbology))
-                        #if os(macOS)
-                        .font(.system(size: 11.5, weight: .medium))
-                        #else
-                        .font(.caption.weight(.medium))
-                        #endif
+                        .font(CurioTypography.captionMetaMedium)
                         .foregroundStyle(.secondary)
 
                     Text(diag.normalizedPayload.isEmpty ? payload : diag.normalizedPayload)
-                        #if os(macOS)
-                        .font(.system(size: 13, weight: .regular, design: .monospaced))
-                        #else
-                        .font(.system(.footnote, design: .monospaced))
-                        #endif
+                        .font(CurioTypography.codeValue)
                         .foregroundStyle(.primary)
                         .textSelection(.enabled)
                 }
@@ -635,11 +627,7 @@ public struct CurioDocumentBarcodeFieldCard: View {
                 showDataDetails = true
             } label: {
                 Image(systemName: "info.circle")
-                    #if os(macOS)
-                    .font(.system(size: 21.5, weight: .medium))
-                    #else
-                    .font(.title3.weight(.medium))
-                    #endif
+                    .font(CurioTypography.featureIcon)
                     .foregroundStyle(.secondary)
                     .frame(width: 38, height: 38)
                     .background(
@@ -654,11 +642,7 @@ public struct CurioDocumentBarcodeFieldCard: View {
                 VStack(alignment: .leading, spacing: 13) {
                     HStack(spacing: 10) {
                         Text(CurioBarcodeFriendlyCopy.friendlyTitle(for: diag.resolvedSymbology))
-                            #if os(macOS)
-                            .font(.system(size: 15.5, weight: .semibold))
-                            #else
-                            .font(.callout.weight(.semibold))
-                            #endif
+                            .font(CurioTypography.sheetTitle)
                             .foregroundStyle(.primary)
 
                         Spacer()
@@ -673,11 +657,7 @@ public struct CurioDocumentBarcodeFieldCard: View {
                             }
                         } label: {
                             Image(systemName: didCopyData ? "checkmark" : "doc.on.doc")
-                                #if os(macOS)
-                                .font(.system(size: 18, weight: .semibold))
-                                #else
-                                .font(.headline.weight(.semibold))
-                                #endif
+                                .font(CurioTypography.inlineActionIcon)
                                 .foregroundStyle(didCopyData ? CurioSymbolMicroMotion.confirmGreen : .primary)
                                 .frame(width: 36, height: 36)
                                 .background(
@@ -691,11 +671,7 @@ public struct CurioDocumentBarcodeFieldCard: View {
                     }
 
                     Text(codeString)
-                        #if os(macOS)
-                        .font(.system(size: 13.5, design: .monospaced))
-                        #else
-                        .font(.system(.footnote, design: .monospaced))
-                        #endif
+                        .font(CurioTypography.codeValue)
                         .foregroundStyle(.primary)
                         .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
@@ -712,11 +688,7 @@ public struct CurioDocumentBarcodeFieldCard: View {
                             onOpenInStudio()
                         } label: {
                             Text("Open in Barcode Studio")
-                                #if os(macOS)
-                                .font(.system(size: 15.5, weight: .semibold))
-                                #else
-                                .font(.callout.weight(.semibold))
-                                #endif
+                                .font(CurioTypography.sheetTitle)
                                 .foregroundStyle(.white)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 42)
@@ -855,17 +827,26 @@ private struct CurioDynamicScrollFadeState: Equatable, Sendable {
 
     init() {}
 
-    init(from geo: ScrollGeometry, rampDistance: CGFloat = 20.0) {
+    init(from geo: ScrollGeometry, axes: Axis.Set, rampDistance: CGFloat = 20.0) {
         let ramp = max(6.0, rampDistance)
-        let topScrolled = geo.contentOffset.y + geo.contentInsets.top
-        let bottomRem = (geo.contentSize.height + geo.contentInsets.bottom) - (geo.contentOffset.y + geo.containerSize.height)
-        let leadScrolled = geo.contentOffset.x + geo.contentInsets.leading
-        let trailRem = (geo.contentSize.width + geo.contentInsets.trailing) - (geo.contentOffset.x + geo.containerSize.width)
-
-        self.topProgress = Self.quantize(topScrolled / ramp)
-        self.bottomProgress = Self.quantize(bottomRem / ramp)
-        self.leadingProgress = Self.quantize(leadScrolled / ramp)
-        self.trailingProgress = Self.quantize(trailRem / ramp)
+        if axes.contains(.vertical) {
+            let topScrolled = geo.contentOffset.y + geo.contentInsets.top
+            let bottomRem = (geo.contentSize.height + geo.contentInsets.bottom) - (geo.contentOffset.y + geo.containerSize.height)
+            self.topProgress = Self.quantize(topScrolled / ramp)
+            self.bottomProgress = Self.quantize(bottomRem / ramp)
+        } else {
+            self.topProgress = 0
+            self.bottomProgress = 0
+        }
+        if axes.contains(.horizontal) {
+            let leadScrolled = geo.contentOffset.x + geo.contentInsets.leading
+            let trailRem = (geo.contentSize.width + geo.contentInsets.trailing) - (geo.contentOffset.x + geo.containerSize.width)
+            self.leadingProgress = Self.quantize(leadScrolled / ramp)
+            self.trailingProgress = Self.quantize(trailRem / ramp)
+        } else {
+            self.leadingProgress = 0
+            self.trailingProgress = 0
+        }
     }
 }
 
@@ -928,9 +909,11 @@ private struct CurioSmoothScrollFadeModifier: ViewModifier {
 
         content
             .onScrollGeometryChange(for: CurioDynamicScrollFadeState.self) { geo in
-                CurioDynamicScrollFadeState(from: geo, rampDistance: max(14.0, fadeLength * 0.85))
+                CurioDynamicScrollFadeState(from: geo, axes: axes, rampDistance: max(14.0, fadeLength * 0.85))
             } action: { _, next in
-                state = next
+                if next != state {
+                    state = next
+                }
             }
             .curioSynchronizeRetinaMaskScale(
                 isActive: hasV || hasH,
@@ -1059,10 +1042,64 @@ public enum CurioNoteRichTextAttributedCodec {
         let len = attributedString.length
         let splitAt = safeSplitLocation(in: attributedString, proposedUTF16Location: proposedUTF16Location)
         let beforeAttr = attributedString.attributedSubstring(from: NSRange(location: 0, length: splitAt))
-        let afterAttr = attributedString.attributedSubstring(from: NSRange(location: splitAt, length: len - splitAt))
+        let afterAttr = attributedString.attributedSubstring(from: NSRange(splitAt..<(len)))
         return (
             serializeMarkdown(from: beforeAttr).trimmingCharacters(in: .newlines),
             serializeMarkdown(from: afterAttr).trimmingCharacters(in: .newlines)
+        )
+    }
+
+    public static func sliceSelection(
+        from attributedString: NSAttributedString,
+        selectedRange: NSRange,
+        paragraphBlockID: UUID
+    ) -> CurioNoteSelectionSlice? {
+        let len = attributedString.length
+        guard len > 0 else { return nil }
+        let rawNS = attributedString.string as NSString
+
+        let start: Int
+        let end: Int
+
+        if selectedRange.length > 0 {
+            let clampedStart = min(max(0, selectedRange.location), len)
+            let clampedEnd = min(max(clampedStart, NSMaxRange(selectedRange)), len)
+            var startEff = NSRange(location: 0, length: 0)
+            let startLink = (clampedStart < len)
+                ? (attributedString.attribute(linkTargetAttributeKey, at: clampedStart, effectiveRange: &startEff)
+                    ?? attributedString.attribute(.link, at: clampedStart, effectiveRange: &startEff))
+                : nil
+            start = (startLink != nil && startEff.location < clampedStart && clampedStart < NSMaxRange(startEff))
+                ? startEff.location
+                : clampedStart
+            end = safeSplitLocation(in: attributedString, proposedUTF16Location: clampedEnd)
+        } else {
+            let probe = min(max(0, selectedRange.location), max(0, len - 1))
+            let lineRange = rawNS.lineRange(for: NSRange(location: probe, length: 0))
+            var trimmedEnd = NSMaxRange(lineRange)
+            while trimmedEnd > lineRange.location {
+                let ch = rawNS.character(at: trimmedEnd - 1)
+                if ch == 10 || ch == 13 {
+                    trimmedEnd -= 1
+                } else {
+                    break
+                }
+            }
+            start = lineRange.location
+            end = trimmedEnd
+        }
+
+        guard end > start else { return nil }
+        let beforeAttr = attributedString.attributedSubstring(from: NSRange(location: 0, length: start))
+        let selAttr = attributedString.attributedSubstring(from: NSRange(location: start, length: end - start))
+        let afterAttr = attributedString.attributedSubstring(from: NSRange(location: end, length: len - end))
+
+        return CurioNoteSelectionSlice(
+            paragraphBlockID: paragraphBlockID,
+            beforeMarkdown: serializeMarkdown(from: beforeAttr),
+            selectedPlainText: rawNS.substring(with: NSRange(location: start, length: end - start)),
+            selectedMarkdown: serializeMarkdown(from: selAttr),
+            afterMarkdown: serializeMarkdown(from: afterAttr)
         )
     }
 }
@@ -1070,14 +1107,9 @@ public enum CurioNoteRichTextAttributedCodec {
 // MARK: - 9. Empty Barcode Field "Generate Barcode…" CTA & Table Barcode Badge + Grouping Helper
 
 public struct CurioEmptyBarcodeGenerateButton: View {
-    public let isTutorialHighlighted: Bool
     public let onGenerate: () -> Void
 
-    public init(
-        isTutorialHighlighted: Bool = false,
-        onGenerate: @escaping () -> Void
-    ) {
-        self.isTutorialHighlighted = isTutorialHighlighted
+    public init(onGenerate: @escaping () -> Void) {
         self.onGenerate = onGenerate
     }
 
@@ -1085,9 +1117,9 @@ public struct CurioEmptyBarcodeGenerateButton: View {
         Button(action: onGenerate) {
             HStack(spacing: 6) {
                 Image(systemName: "barcode")
-                    .font(.system(size: 12.5, weight: .semibold))
+                    .font(CurioTypography.sectionHeader)
                 Text("Generate Barcode…")
-                    .font(.system(size: 12.5, weight: .semibold))
+                    .font(CurioTypography.sectionHeader)
             }
             .foregroundStyle(Color.blue)
             .padding(.horizontal, 12)
@@ -1099,14 +1131,6 @@ public struct CurioEmptyBarcodeGenerateButton: View {
             .contentShape(Capsule(style: .continuous))
         }
         .buttonStyle(.plain)
-        .curioTutorialTarget(
-            isTutorialHighlighted,
-            step: .generateBarcode,
-            id: "emptyBarcodeFieldGenerateButton",
-            shape: .capsule,
-            priority: 35,
-            insetPadding: 3
-        )
     }
 }
 
@@ -1147,7 +1171,7 @@ public struct CurioTableBarcodeCellBadgeView: View {
             }
 
             Text(payload)
-                .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                .font(CurioTypography.codeSecondary.weight(.medium))
                 .foregroundStyle(.primary)
                 .lineLimit(1)
         }

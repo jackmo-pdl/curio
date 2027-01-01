@@ -3,7 +3,6 @@ import AppKit
 #else
 import UIKit
 #endif
-import CryptoKit
 import CurioCore
 import Foundation
 import Observation
@@ -12,124 +11,15 @@ import StoreKit
 /// Identifies the active unlock channel. Shipping builds use Apple App Store StoreKit 2 In-App Purchase exclusively (`.appStore`).
 public enum CurioDistributionChannel: String, Sendable, Equatable {
     case appStore
-    #if DEBUG
-    case directDMG
-    #endif
 
     public static var current: CurioDistributionChannel {
         .appStore
     }
 }
 
-#if DEBUG
-/// Debug/Test-only offline Ed25519 token payload kept strictly for legacy unit-test assertions; excluded from all Release & App Store builds.
-public struct CurioDirectLicensePayload: Codable, Sendable, Equatable {
-    public let licenseID: String
-    public let purchaserEmail: String
-    public let productID: String
-    public let edition: String
-    public let issuedAt: TimeInterval
-
-    public init(
-        licenseID: String,
-        purchaserEmail: String,
-        productID: String = CurioProStore.lifetimeProductID,
-        edition: String = "lifetime",
-        issuedAt: TimeInterval = Date().timeIntervalSince1970
-    ) {
-        self.licenseID = licenseID
-        self.purchaserEmail = purchaserEmail
-        self.productID = productID
-        self.edition = edition
-        self.issuedAt = issuedAt
-    }
-}
-
-public enum CurioLicenseError: LocalizedError, Sendable, Equatable {
-    case emptyLicenseKey
-    case malformedToken
-    case invalidSignature
-    case wrongProduct(String)
-    case unavailableInAppStoreBuild
-
-    public var errorDescription: String? {
-        switch self {
-        case .emptyLicenseKey:
-            return "Empty token."
-        case .malformedToken:
-            return "Malformed token."
-        case .invalidSignature:
-            return "Signature verification failed."
-        case .wrongProduct(let sku):
-            return "Wrong product (\(sku))."
-        case .unavailableInAppStoreBuild:
-            return "Curio uses Apple App Store In-App Purchase exclusively."
-        }
-    }
-}
-
-public enum CurioLicenseVerifier {
-    public static let tokenPrefix = "CURIO1"
-
-    public static func verify(
-        token rawToken: String,
-        publicKey: Curve25519.Signing.PublicKey? = nil
-    ) throws -> (normalizedToken: String, payload: CurioDirectLicensePayload) {
-        let cleaned = rawToken.components(separatedBy: .whitespacesAndNewlines).joined()
-        guard !cleaned.isEmpty else { throw CurioLicenseError.emptyLicenseKey }
-        let parts = cleaned.split(separator: ".", omittingEmptySubsequences: false)
-        guard parts.count == 3, parts[0] == Substring(tokenPrefix),
-              let verifierKey = publicKey,
-              let payloadData = decodeBase64URL(String(parts[1])),
-              let signatureData = decodeBase64URL(String(parts[2])),
-              signatureData.count == 64 else {
-            throw CurioLicenseError.malformedToken
-        }
-        let signingInput = Data("\(tokenPrefix).\(parts[1])".utf8)
-        guard verifierKey.isValidSignature(signatureData, for: signingInput) else {
-            throw CurioLicenseError.invalidSignature
-        }
-        guard let payload = try? JSONDecoder().decode(CurioDirectLicensePayload.self, from: payloadData) else {
-            throw CurioLicenseError.malformedToken
-        }
-        guard payload.productID == CurioProStore.lifetimeProductID else {
-            throw CurioLicenseError.wrongProduct(payload.productID)
-        }
-        return (cleaned, payload)
-    }
-
-    public static func sign(
-        payload: CurioDirectLicensePayload,
-        privateKey: Curve25519.Signing.PrivateKey
-    ) throws -> String {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        let payloadData = try encoder.encode(payload)
-        let payloadB64URL = encodeBase64URL(payloadData)
-        let signingInput = Data("\(tokenPrefix).\(payloadB64URL)".utf8)
-        let signature = try privateKey.signature(for: signingInput)
-        return "\(tokenPrefix).\(payloadB64URL).\(encodeBase64URL(signature))"
-    }
-
-    public static func encodeBase64URL(_ data: Data) -> String {
-        data.base64EncodedString()
-            .replacingOccurrences(of: "+", with: "-")
-            .replacingOccurrences(of: "/", with: "_")
-            .replacingOccurrences(of: "=", with: "")
-    }
-
-    public static func decodeBase64URL(_ string: String) -> Data? {
-        var b64 = string.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
-        let remainder = b64.count % 4
-        if remainder > 0 { b64.append(String(repeating: "=", count: 4 - remainder)) }
-        return Data(base64Encoded: b64)
-    }
-}
-#endif
-
 /// Manages Curio's Freemium + One-Time Lifetime Pro Unlock (`$12.99`, zero subscriptions):
 /// - **Free Tier**: Unlimited collections & sub-collections, up to **100 documents per collection**,
-///   all 25 field types, formulas, rollups, encrypted secret fields, Touch ID / Face ID locks, catalog auto-fill, and Siri Shortcuts.
+///   all 27 field types, formulas, rollups, encrypted secret fields, Touch ID / Face ID locks, catalog auto-fill, and Siri Shortcuts.
 /// - **Curio Pro**: Unlocked exclusively via Apple App Store StoreKit 2 Non-Consumable IAP (`com.curiodb.app.pro.lifetime`) with Family Sharing.
 @MainActor
 @Observable
@@ -140,11 +30,6 @@ public final class CurioProStore {
 
     public let channel: CurioDistributionChannel
     @ObservationIgnored private let secretStore: SecretStoreProtocol
-    #if DEBUG
-    @ObservationIgnored private let customVerifierPublicKey: Curve25519.Signing.PublicKey?
-    nonisolated private static let debugLicenseAccount = "curio.pro.debug_test_license.v1"
-    public private(set) var activatedDirectLicense: CurioDirectLicensePayload?
-    #endif
 
     // StoreKit 2 state
     public private(set) var lifetimeProduct: Product?
@@ -173,9 +58,6 @@ public final class CurioProStore {
         if let testingOverrideUnlocked {
             return testingOverrideUnlocked
         }
-        if channel == .directDMG {
-            return hasPurchasedStoreKitPro || activatedDirectLicense != nil
-        }
         #endif
         return hasPurchasedStoreKitPro
     }
@@ -201,23 +83,13 @@ public final class CurioProStore {
     public init(
         channel: CurioDistributionChannel = .current,
         secretStore: SecretStoreProtocol = KeychainSecretStore(),
-        customVerifierPublicKey: Curve25519.Signing.PublicKey? = nil,
         testingOverrideUnlocked: Bool? = nil
     ) {
         self.channel = channel
         self.secretStore = secretStore
         #if DEBUG
         self.testingOverrideUnlocked = testingOverrideUnlocked
-        self.customVerifierPublicKey = customVerifierPublicKey
-        if channel == .directDMG,
-           secretStore.hasAccount(Self.debugLicenseAccount),
-           let raw = try? secretStore.readData(account: Self.debugLicenseAccount),
-           let str = String(data: raw, encoding: .utf8),
-           let verified = try? CurioLicenseVerifier.verify(token: str, publicKey: customVerifierPublicKey) {
-            self.activatedDirectLicense = verified.payload
-        }
         #else
-        _ = customVerifierPublicKey
         _ = testingOverrideUnlocked
         #endif
 
@@ -476,29 +348,4 @@ public final class CurioProStore {
             purchaseErrorMessage = "Could not connect to the App Store to restore purchases."
         }
     }
-
-    #if DEBUG
-    @discardableResult
-    public func activateDirectLicense(_ rawInput: String) async -> Bool {
-        guard channel == .directDMG else {
-            purchaseErrorMessage = CurioLicenseError.unavailableInAppStoreBuild.localizedDescription
-            return false
-        }
-        do {
-            let verified = try CurioLicenseVerifier.verify(token: rawInput, publicKey: customVerifierPublicKey)
-            try secretStore.writeData(Data(verified.normalizedToken.utf8), account: Self.debugLicenseAccount)
-            activatedDirectLicense = verified.payload
-            purchaseErrorMessage = nil
-            return true
-        } catch {
-            purchaseErrorMessage = error.localizedDescription
-            return false
-        }
-    }
-
-    public func deactivateDirectLicense() {
-        try? secretStore.deleteData(account: Self.debugLicenseAccount)
-        activatedDirectLicense = nil
-    }
-    #endif
 }
